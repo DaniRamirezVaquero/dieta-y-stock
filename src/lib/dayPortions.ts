@@ -89,7 +89,7 @@ const MACROS_SOLVED = ['protein', 'carbs'] as const
 type Pair = { protein: number; carbs: number }
 // `followers`: en un plato de proporción fija, los periféricos que se escalan con esta principal; su `food` ya trae
 // los macros de la ración entera (fase 53 C).
-type MainSpec = Omit<MainInput, 'food'> & { food: Food; ingredientId: string; followers?: Follower[]; referenceG?: number }
+type MainSpec = Omit<MainInput, 'food'> & { food: Food; ingredientId: string; followers?: Follower[]; referenceG?: number; dishId: string }
 type Composed = { meal: MealType; mains: MainSpec[]; fixed: Macros; free: boolean; replaced?: boolean }
 type ShakePlan = ShakePortion & { macros: Macros }
 type Capped = { protein: boolean; carbs: boolean }
@@ -176,15 +176,15 @@ function dishLines(dish: Dish, catalog: Catalog): FixedLine[] {
     })
 }
 
-// Cada plato suma 100 en su papel: con varios platos, el % de cada principal se divide entre ellos.
+// Cada plato suma 100 en su papel; con varios platos con el mismo papel, el % de cada principal se reparte entre ellos
+// según lo que aporta cada plato (g del macro de ese papel en el punto medio del rango de sus principales), no a partes
+// iguales: así un huevo que solo acompaña un plato pesa menos que un pescado. Los rangos siguen siendo el tope.
 function mainsOf(items: DietItem[], catalog: Catalog): MainSpec[] {
   const dishes = items.flatMap((item) =>
     item.dishId === null ? [] : (catalog.dishes.get(item.dishId) ?? []),
   )
-  const dishesWith = (role: MainSpec['role']) =>
-    dishes.filter((dish) => dish.ingredients.some((ingredient) => ingredient.role === role)).length
 
-  return dishes.flatMap((dish) => {
+  const specs = dishes.flatMap((dish) => {
     const proportion = proportionPlan(dish, catalog.foods)
     return dish.ingredients.flatMap((ingredient): MainSpec[] => {
       if (proportion && isMainRole(ingredient.role) && proportion.leader.id === ingredient.id) {
@@ -193,9 +193,10 @@ function mainsOf(items: DietItem[], catalog: Catalog): MainSpec[] {
           {
             key: ingredient.id,
             ingredientId: ingredient.id,
+            dishId: dish.id,
             role,
             food: proportion.food,
-            share: ingredient.share / dishesWith(role),
+            share: ingredient.share,
             min: proportion.min,
             max: proportion.max,
             followers: proportion.followers,
@@ -210,14 +211,35 @@ function mainsOf(items: DietItem[], catalog: Catalog): MainSpec[] {
         {
           key: ingredient.id,
           ingredientId: ingredient.id,
+          dishId: dish.id,
           role,
           food,
-          share: ingredient.share / dishesWith(role),
+          share: ingredient.share,
           ...portionRange(ingredient, food),
         },
       ]
     })
   })
+  return weighDishes(specs)
+}
+
+const roleGramsPerG = (spec: MainSpec): number =>
+  (spec.role === 'main_protein' ? spec.food.protein : spec.food.carbs) / 100
+
+// Aporte de un plato al papel: Σ (% de la principal × macro por g × punto medio de su rango).
+const dishContribution = (specs: MainSpec[]): number =>
+  specs.reduce((sum, spec) => sum + (spec.share / 100) * roleGramsPerG(spec) * ((spec.min + spec.max) / 2), 0)
+
+function weighDishes(specs: MainSpec[]): MainSpec[] {
+  const dishIdsOf = (role: MainSpec['role']) => [...new Set(specs.filter((spec) => spec.role === role).map((spec) => spec.dishId))]
+  const factor = new Map<string, number>()
+  for (const role of ['main_protein', 'main_carb'] as const) {
+    const ids = dishIdsOf(role)
+    const contributions = ids.map((id) => dishContribution(specs.filter((spec) => spec.role === role && spec.dishId === id)))
+    const total = contributions.reduce((sum, value) => sum + value, 0)
+    ids.forEach((id, i) => factor.set(`${role}:${id}`, total > 0 ? contributions[i] / total : 1 / ids.length))
+  }
+  return specs.map((spec) => ({ ...spec, share: spec.share * (factor.get(`${spec.role}:${spec.dishId}`) ?? 1) }))
 }
 
 // Raciones habituales (g) de lo que la dieta deja «a gusto», por palabra del nombre del alimento. Son estimaciones, nunca

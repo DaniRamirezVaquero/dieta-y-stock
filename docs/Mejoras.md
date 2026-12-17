@@ -234,7 +234,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 86. Repartir la proteína entre platos según la proteína real de cada alimento
 
-- **Estado**: pending · **Depende de**: — · **Descripción**: El motor reparte la proteína (y los hidratos) de una comida a partes iguales entre sus platos; que lo haga según lo que aporta cada alimento (17-12-2026)
+- **Estado**: done (17-12-2026; `weighDishes` en `src/lib/dayPortions.ts`: cada plato pesa por Σ % × macro/g × punto medio del rango de sus principales) · **Depende de**: — · **Descripción**: El motor reparte la proteína (y los hidratos) de una comida a partes iguales entre sus platos; que lo haga según lo que aporta cada alimento (17-12-2026)
 
 **Mejora 86: reparto de proteína entre platos por aporte real** (17-12-2026)
 - **Origen**: al partir platos combinados (por ejemplo «sopa de calabacín con huevo cocido» y «rosada a la plancha») Dani vio que, si una comida lleva dos platos con su principal de proteína, `mainsOf` (`src/lib/dayPortions.ts`) divide el `share_pct` de cada principal entre el nº de platos con ese papel: 50 % y 50 %. El `share_pct` solo reparte **dentro de un plato** (suma 100 por papel y plato), así que no hay forma de pesar un plato frente a otro sin tocar el motor. Hoy lo corrigen los rangos mínimo y máximo de cada principal (el que se topa suelta lo que no cabe y el otro lo cubre), pero un huevo y un pescado empiezan igualados aunque aporten muy distinto.

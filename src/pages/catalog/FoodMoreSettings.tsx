@@ -7,6 +7,7 @@ import { KEEPING_LABEL, LOCATION_LABEL, STOCK_MODE_HINT, STOCK_MODE_LABEL, optio
 import type { FoodDraft, FoodField } from '@/lib/foods'
 import { foodSettingsSummary } from '@/lib/foodSettingsSummary'
 import { mainKindOptionLabel, mainKindsFor, type MainKind } from '@/lib/mainKinds'
+import { portionUnitFitWarning } from '@/lib/portionUnitFit'
 import { DEFAULT_STEP_G } from '@/lib/portionRounding'
 import { cn } from '@/lib/utils'
 import { UnitSelect } from './UnitSelect'
@@ -40,7 +41,8 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
   const [open, setOpen] = useState(false)
   const panelId = useId()
   const hasError = FOLDED_FIELDS.some((field) => invalid(field) !== undefined)
-  const expanded = open || hasError
+  const fitWarning = portionUnitFitWarning(draft)
+  const expanded = open || hasError || fitWarning !== null
 
   function addUnit(unit: { name: string; grams: string }, target: 'portionUnit' | 'purchaseUnit' | 'openUnit') {
     onChange({ units: [...draft.units, { key: crypto.randomUUID(), ...unit }], [target]: unit.name })
@@ -158,6 +160,11 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
             onChange={(portionUnit) => onChange({ portionUnit })}
             onAddUnit={(unit) => addUnit(unit, 'portionUnit')}
           />
+          {fitWarning && (
+            <p role="status" className="rounded-card bg-warning-soft px-3 py-2.5 text-body text-warning-foreground">
+              {fitWarning}
+            </p>
+          )}
           <Field
             label="Redondear a múltiplos de (g)"
             hint={`Vacío: ${DEFAULT_STEP_G.protein} g para proteínas, ${DEFAULT_STEP_G.carb} g para el resto.`}

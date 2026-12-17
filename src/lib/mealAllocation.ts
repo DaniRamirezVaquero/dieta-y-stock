@@ -1,6 +1,6 @@
 import type { StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
-import { foodPack } from '@/lib/foodPack'
+import { foodOpenGrams } from '@/lib/foodPack'
 import type { Food } from '@/lib/foods'
 import type { ProposalLine } from '@/lib/mealConsumption'
 import type { StockItem } from '@/lib/stock'
@@ -98,7 +98,7 @@ export function leftoverAfter(line: ProposalLine, stock: StockItem[], food?: Foo
   const last = used.at(-1)
   if (!last || remaining > 0.005) return null
   // `remaining` es negativo o cero: lo que sobra de la última fila.
-  const grams = restOfPack(last, round2(last.quantity + remaining), foodPack(food)?.grams)
+  const grams = restOfPack(last, round2(last.quantity + remaining), foodOpenGrams(food))
   return grams > 0 && grams <= CULILLO_SHARE * line.quantity ? { itemId: last.id, grams } : null
 }
 
@@ -113,7 +113,7 @@ function without(stock: StockItem[], line: ProposalLine, food: Food | undefined)
   const rest = round2(Math.max(0, -remaining))
   if (rest <= 0) return kept
   if (last.dishId !== null) return [...kept, { ...last, quantity: rest }]
-  const open = restOfPack(last, round2(last.quantity - rest), foodPack(food)?.grams)
+  const open = restOfPack(last, round2(last.quantity - rest), foodOpenGrams(food))
   const openedOn = last.openedOn ?? todayISO()
   // Con un número justo de envases no se abre ninguno: el resto sigue como estaba.
   if (open <= 0) return [...kept, { ...last, quantity: rest }]

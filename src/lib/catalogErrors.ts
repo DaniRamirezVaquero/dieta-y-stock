@@ -21,6 +21,7 @@ const KNOWN_ERRORS: ReadonlyArray<readonly [string, string]> = [
   ['product_not_found', 'Ese producto de Mercadona ya no está en la copia. Busca otro.'],
   ['not_found', NOT_FOUND],
   ['portion_unit_missing', 'La unidad de ración tiene que ser una de las unidades caseras del alimento.'],
+  ['open_unit_missing', 'La unidad suelta tiene que ser una de las unidades caseras del alimento.'],
   ['purchase_unit_missing', 'El formato de compra tiene que ser una de las unidades caseras del alimento.'],
   ['invalid_stock', 'Esa cantidad no vale. Revisa los datos e inténtalo de nuevo.'],
   ['invalid_presence', 'No se ha podido marcar. Recarga e inténtalo de nuevo.'],

@@ -111,6 +111,22 @@ describe('leftoverAfter', () => {
   const opened = (extra: Partial<StockItem> = {}) => item({ openedOn: '2026-11-01', ...extra })
   const packed = { ...FOODS.pollo, units: [{ id: 'u-pack', name: 'paquete', grams: 500 }], purchaseUnitId: 'u-pack' }
 
+  it('con unidad suelta, el resto es el de una lata y no el del pack', () => {
+    const multipack = {
+      ...FOODS.pollo,
+      units: [
+        { id: 'u-pack', name: 'pack', grams: 1080 },
+        { id: 'u-lata', name: 'lata', grams: 180 },
+      ],
+      purchaseUnitId: 'u-pack',
+      openUnitId: 'u-lata',
+    }
+    const closed = item({ quantity: 1080 })
+    expect(leftoverAfter(line(150), [closed], multipack)).toEqual({ itemId: 's1', grams: 30 })
+    expect(leftoverAfter(line(180), [closed], multipack)).toBeNull()
+    expect(leftoverAfter(line(150), [closed], { ...multipack, openUnitId: null })).toBeNull()
+  })
+
   it('lo que le queda al envase es un culillo hasta la mitad de lo que usa la línea', () => {
     expect(leftoverAfter(line(80), [opened({ quantity: 120 })])).toEqual({ itemId: 's1', grams: 40 })
     expect(leftoverAfter(line(80), [opened({ quantity: 200 })])).toBeNull()

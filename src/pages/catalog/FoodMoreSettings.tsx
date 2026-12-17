@@ -18,9 +18,10 @@ const NO_PORTION_UNIT = { value: '', label: 'Ninguna' } as const
 const STAYS_PUT = { value: '', label: 'Se queda donde está' } as const
 const OPENED_LOCATION_OPTIONS = [STAYS_PUT, ...options(LOCATION_LABEL)]
 const NO_MAIN_KIND = { value: '', label: 'Sin tipo' } as const
+const NO_OPEN_UNIT = { value: '', label: 'Ninguna: el envase entero' } as const
 const BY_WEIGHT = { value: '', label: 'Gramos' } as const
 // Campos que viven plegados: si uno falla, el panel se abre solo para que se vea y se pueda enfocar.
-const FOLDED_FIELDS: FoodField[] = ['openDays', 'maxServingG', 'portionStepG', 'portionUnit', 'purchaseStepG', 'purchaseUnit', 'units']
+const FOLDED_FIELDS: FoodField[] = ['openDays', 'maxServingG', 'portionStepG', 'portionUnit', 'purchaseStepG', 'purchaseUnit', 'openUnit', 'units']
 
 // Si se renombra o quita la unidad elegida para la ración o la compra, esa opción deja de usar unidades.
 function keepUnit(current: string, units: FoodDraft['units']): string {
@@ -41,7 +42,7 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
   const hasError = FOLDED_FIELDS.some((field) => invalid(field) !== undefined)
   const expanded = open || hasError
 
-  function addUnit(unit: { name: string; grams: string }, target: 'portionUnit' | 'purchaseUnit') {
+  function addUnit(unit: { name: string; grams: string }, target: 'portionUnit' | 'purchaseUnit' | 'openUnit') {
     onChange({ units: [...draft.units, { key: crypto.randomUUID(), ...unit }], [target]: unit.name })
   }
 
@@ -143,6 +144,7 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
                 units,
                 portionUnit: keepUnit(draft.portionUnit, units),
                 purchaseUnit: keepUnit(draft.purchaseUnit, units),
+                openUnit: keepUnit(draft.openUnit ?? '', units),
               })
             }
           />
@@ -180,6 +182,18 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
             onChange={(purchaseUnit) => onChange({ purchaseUnit })}
             onAddUnit={(unit) => addUnit(unit, 'purchaseUnit')}
           />
+          {draft.purchaseUnit !== '' && (
+            <UnitSelect
+              label="Unidad suelta dentro del envase"
+              hint="La lata de un pack de 6: gastar una entera no deja el pack abierto, solo lo que quede de una empezada."
+              errorId={invalid('openUnit')}
+              none={NO_OPEN_UNIT}
+              units={draft.units}
+              value={draft.openUnit ?? ''}
+              onChange={(openUnit) => onChange({ openUnit })}
+              onAddUnit={(unit) => addUnit(unit, 'openUnit')}
+            />
+          )}
           <Field
             label="Múltiplo de compra (g)"
             hint="Sin rellenar: carnicería de 100 en 100 g y fruta por unidad."

@@ -38,16 +38,19 @@ type Input = {
   base: FieldUnit | null
   text: string
   onText: (text: string) => void
+  // La unidad con la que empieza la fila si no se ha elegido otra (un alimento añadido en piezas, por ejemplo).
+  prefer?: FieldUnit | null
 }
 
-export function useShownUnit({ food, base, text, onText }: Input): ShownUnit {
+export function useShownUnit({ food, base, text, onText, prefer = null }: Input): ShownUnit {
   const [key, setKey] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const listed = food ? foodAmountUnits(food) : [GRAMS_UNIT]
   const named = base ? listed.find((unit) => unit.label.toLocaleLowerCase('es') === base.name.toLocaleLowerCase('es')) : GRAMS_UNIT
   const baseUnit: AmountUnit = named ?? { key: `base:${base?.name}`, label: base?.name ?? GRAMS_UNIT.label, grams: base?.grams ?? 1 }
   const units = named || !food ? listed : [baseUnit, ...listed]
-  const unit = units.find((candidate) => candidate.key === key) ?? baseUnit
+  const preferred = key === null && prefer ? units.find((candidate) => candidate.label.toLocaleLowerCase('es') === prefer.name.toLocaleLowerCase('es')) : undefined
+  const unit = units.find((candidate) => candidate.key === key) ?? preferred ?? baseUnit
   const grams = gramsFromText(text, base)
   const hasSelect = food !== undefined && units.length > 1
   if (unit.key === baseUnit.key) {

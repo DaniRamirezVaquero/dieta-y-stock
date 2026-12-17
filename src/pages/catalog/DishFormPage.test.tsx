@@ -338,7 +338,7 @@ describe('DishFormPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(mocks.saveDish).toHaveBeenCalledWith('h1', {
-      dish: { name: 'Plato', batch_friendly: false, fridge_days: 3, steps: [] },
+      dish: { name: 'Plato', batch_friendly: false, fixed_proportion: false, fridge_days: 3, steps: [] },
       ingredients: [
         { food_id: 'f1', role: 'main_protein', counts_kcal: false, share_pct: 100, min_amount: null, max_amount: null, prep: null, amount: null, unit_id: null, basis: null },
         { food_id: 'f3', role: 'peripheral', counts_kcal: true, share_pct: 100, min_amount: null, max_amount: null, prep: null, amount: 2, unit_id: 'u1', basis: 'serving' },

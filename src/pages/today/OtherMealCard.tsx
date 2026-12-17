@@ -17,6 +17,8 @@ import type { DayPerson, DayView } from './useDayPortions'
 import type { OtherError, Removed } from './useOtherMeal'
 
 type Props = {
+  // Dentro de la tarjeta de su persona: sin tarjeta propia (mejora 45 (4)).
+  inline?: boolean
   person: DayPerson
   single: boolean
   items: OtherItem[]
@@ -78,7 +80,7 @@ function RemoveButton({ name, onClick }: RemoveProps) {
 
 // Lo que una persona comió en casa en lugar de lo del plan: sobras, alimentos del stock o un plato cocinado ahora.
 export function OtherMealCard(props: Props) {
-  const { person, single, items, applied, texts, kcal, error, removed, options, stock, catalog } = props
+  const { inline = false, person, single, items, applied, texts, kcal, error, removed, options, stock, catalog } = props
   const name = person.member.displayName
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
@@ -128,7 +130,13 @@ export function OtherMealCard(props: Props) {
   )
 
   return (
-    <Card ref={ref} role="group" aria-labelledby={titleId} data-other-card={person.member.userId}>
+    <Card
+      ref={ref}
+      role="group"
+      aria-labelledby={titleId}
+      data-other-card={person.member.userId}
+      className={inline ? 'gap-2.5 rounded-inner bg-secondary p-2.5 shadow-none dark:ring-0' : undefined}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <CardTitle id={titleId} className="flex min-w-0 items-start gap-2 break-words">
           {!single && <span aria-hidden className={cn('mt-[5px] size-2.5 shrink-0 rounded-full', DOT_COLOR[person.person])} />}

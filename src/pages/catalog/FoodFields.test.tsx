@@ -163,6 +163,18 @@ describe('FoodFields: elegir un producto de Mercadona', () => {
     expect(current.units).toHaveLength(1)
   })
 
+  it('«Pedir al peso» deja el producto como referencia y quita el botón (34 B)', async () => {
+    render(<Harness search />)
+    await choose(/Filetes pechuga/)
+    await waitFor(() => expect(current.purchaseUnit).toBe('Bandeja'))
+    await userEvent.click(screen.getByRole('button', { name: 'Pedir al peso' }))
+    expect(current.purchaseUnit).toBe('')
+    expect(current.purchaseStepG).not.toBe('')
+    expect(current.mercadonaProduct).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pedir al peso' })).toBeNull()
+    expect(screen.getByText('Se pide al peso: el producto es solo una referencia.')).toBeInTheDocument()
+  })
+
   it('con macros ya traídos no ofrece «Traer macros del producto» otra vez', async () => {
     render(<Harness search />)
     await choose(/Filetes pechuga/)

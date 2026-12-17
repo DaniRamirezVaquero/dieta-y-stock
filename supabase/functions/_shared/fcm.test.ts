@@ -187,7 +187,7 @@ describe('createTokenSource', () => {
 
 describe('buildFcmMessage', () => {
   it('lleva canal, ttl, collapse_key y data solo con strings', () => {
-    const payload = { title: 'T', body: 'B', url: '/stock?sitio=freezer', tag: 'thaw-2026-11-17' }
+    const payload = { title: 'T', body: 'B', url: '/stock?sitio=freezer', tag: 'thaw-2026-11-17', channel: 'descongelar' as const, color: '#3A86C8' }
     const { message } = buildFcmMessage('tok', payload, 14_400, payload.tag)
     expect(message.token).toBe('tok')
     expect(message.notification).toEqual({ title: 'T', body: 'B' })
@@ -195,10 +195,15 @@ describe('buildFcmMessage', () => {
       priority: 'high',
       ttl: '14400s',
       collapse_key: 'thaw-2026-11-17',
-      notification: { channel_id: ANDROID_CHANNEL_ID, tag: 'thaw-2026-11-17' },
+      notification: { channel_id: 'descongelar', tag: 'thaw-2026-11-17', color: '#3A86C8' },
     })
     expect(Object.values(message.data).every((value) => typeof value === 'string')).toBe(true)
     expect(message.data).toEqual({ url: payload.url, tag: payload.tag })
+  })
+
+  it('un canal desconocido cae en el canal por defecto', () => {
+    const payload = { title: 'T', body: 'B', url: '/', tag: 't', channel: 'otro' as never, color: '#2F7D4F' }
+    expect(buildFcmMessage('tok', payload, 60, 't').message.android.notification.channel_id).toBe(ANDROID_CHANNEL_ID)
   })
 })
 

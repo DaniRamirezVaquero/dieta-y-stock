@@ -149,16 +149,22 @@ export function storeToken(token: string | null): void {
   }
 }
 
-// Idempotente: el canal de los avisos (importancia alta) tiene que existir antes de que llegue el primero.
+// Un canal por tipo de aviso, cada uno con su nombre e importancia (el usuario los ajusta en Ajustes de Android).
+// Los ids = ANDROID_CHANNEL_IDS en supabase/functions/_shared/fcm.ts. `avisos` es el por defecto (strings.xml) y el de
+// los avisos sin canal propio.
+export const CHANNELS = [
+  { id: PUSH_CHANNEL_ID, name: 'Avisos', description: 'Comidas apuntadas solas y otros avisos', importance: 4 },
+  { id: 'descongelar', name: 'Descongelar', description: 'Qué sacar del congelador esta noche', importance: 4 },
+  { id: 'cocina', name: 'Antes de cocinar', description: 'Envases abiertos y platos preparados', importance: 3 },
+  { id: 'compra', name: 'Compra', description: 'Lo que falta para hoy o mañana', importance: 4 },
+  { id: 'batido', name: 'Batido', description: 'Recordatorio del batido', importance: 3 },
+] as const
+
+// Idempotente: los canales tienen que existir antes de que llegue el primer aviso de cada tipo (se crean al arrancar).
 export async function ensureChannel(plugin: Plugin): Promise<void> {
-  await plugin.createChannel({
-    id: PUSH_CHANNEL_ID,
-    name: 'Avisos',
-    description: 'Descongelar y antes de cocinar',
-    importance: 4,
-    visibility: 1,
-    vibration: true,
-  })
+  await Promise.all(
+    CHANNELS.map((channel) => plugin.createChannel({ ...channel, visibility: 1, vibration: true })),
+  )
 }
 
 // register() emite `registration` de forma asíncrona: los listeners se añaden antes. null si falla o tarda demasiado.

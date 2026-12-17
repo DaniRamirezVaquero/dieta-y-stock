@@ -4,6 +4,7 @@ import {
   fetchFreshToken,
   FCM_TOKEN_KEY,
   nativePush,
+  CHANNELS,
   PUSH_CHANNEL_ID,
   PUSH_DENIED,
   PUSH_DENIED_NATIVE,
@@ -291,6 +292,9 @@ describe('nativePush', () => {
     const result = await nativePush.subscribe()
     expect(result.data).toEqual({ channel: 'fcm', endpoint: 'tok-123' })
     expect(pluginMock.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: PUSH_CHANNEL_ID, importance: 4 }))
+    expect((pluginMock.createChannel.mock.calls as unknown as Array<[{ id: string }]>).map(([channel]) => channel.id).sort()).toEqual(
+      CHANNELS.map((channel) => channel.id).sort(),
+    )
     expect(localStorage.getItem(FCM_TOKEN_KEY)).toBe('tok-123')
     expect(fakePlugin.removed.sort()).toEqual(['registration', 'registrationError'])
   })
@@ -381,5 +385,12 @@ describe('fetchFreshToken', () => {
     expect(await fetchFreshToken()).toBeNull()
     cap.plugin = false
     expect(await fetchFreshToken()).toBeNull()
+  })
+})
+
+describe('canales de Android', () => {
+  it('sus ids coinciden con los que usa el servidor (ANDROID_CHANNEL_IDS)', async () => {
+    const { ANDROID_CHANNEL_IDS } = await import('../../supabase/functions/_shared/fcm.ts')
+    expect([...ANDROID_CHANNEL_IDS].sort()).toEqual(CHANNELS.map((channel) => channel.id).sort())
   })
 })

@@ -262,6 +262,9 @@ begin
     ('5191', 'Papel higiénico doble rollo', 'Paquete', null, 46, 'ud', 12.0, null, null, null, null, false, true,
       'papel higienico doble rollo paquete');  -- el papel higiénico sirve para probar los productos de la casa
   update public.foods set mercadona_product_id = '2787' where household_id = hid and lower(name) = 'pechuga de pollo';
+  -- 34 C: otra bandeja de pechuga que también sirve como «Pechuga de pollo» (el producto preferido es el de arriba).
+  insert into public.food_products (household_id, food_id, product_id)
+  select hid, f.id, '3724' from public.foods f where f.household_id = hid and lower(f.name) = 'pechuga de pollo';
   update public.foods set mercadona_product_id = '18092' where household_id = hid and lower(name) = 'atún al natural';
 
   -- Avisos (fase 10): horario de ejemplo de Dani (almuerzo laborable a las 14:00).

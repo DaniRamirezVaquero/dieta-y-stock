@@ -146,6 +146,7 @@ export function FoodFormPage() {
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <FoodFields
           draft={draft}
+          householdId={householdId}
           onChange={patch}
           invalid={invalid}
           nameNotice={<SimilarFoodsNotice name={draft.name} foods={householdFoods} excludeId={draft.id} linkTo={foodPath} />}

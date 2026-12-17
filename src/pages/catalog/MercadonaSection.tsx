@@ -5,16 +5,19 @@ import { ProductThumb } from '@/components/ProductThumb'
 import { Button } from '@/components/ui/button'
 import type { FoodDraft } from '@/lib/foods'
 import { productFormatText } from '@/lib/mercadonaFormat'
+import { ExtraProducts } from './ExtraProducts'
 import { macrosSummary, type useMercadonaProduct } from './useMercadonaProduct'
 
 type MercadonaSectionProps = {
   draft: FoodDraft
   mercadona: ReturnType<typeof useMercadonaProduct>
+  // Con la casa y un alimento ya guardado, se pueden añadir más productos que sirvan (fase 34 C).
+  householdId?: string
 }
 
 // Vincula el alimento a un producto de Mercadona. Todo cambia el borrador: se guarda con «Guardar». Solo se pinta con la
 // ficha abierta: en el paso de búsqueda por nombre, Mercadona ya sale en la lista.
-export function MercadonaSection({ draft, mercadona }: MercadonaSectionProps) {
+export function MercadonaSection({ draft, mercadona, householdId }: MercadonaSectionProps) {
   const product = draft.mercadonaProduct
   const [picking, setPicking] = useState(false)
   // Al cerrar el buscador sin elegir, el foco vuelve al botón que lo abrió.
@@ -72,6 +75,16 @@ export function MercadonaSection({ draft, mercadona }: MercadonaSectionProps) {
             </Button>
           )}
           {blocker && <p className="text-label font-normal text-muted-foreground">{blocker}</p>}
+          {householdId && draft.id && (
+            <ExtraProducts
+              key={`${draft.id}:${product.id}`}
+              householdId={householdId}
+              foodId={draft.id}
+              preferredId={product.id}
+              initial={draft.extraProducts ?? []}
+              foodName={draft.name}
+            />
+          )}
           <div role="status" className="empty:hidden">
             {formatNotice && <p className="text-body text-muted-foreground">{formatNotice}</p>}
           </div>

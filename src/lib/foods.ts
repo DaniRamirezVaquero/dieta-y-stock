@@ -51,6 +51,9 @@ export type Food = {
   units: FoodUnit[]
   // Producto de Mercadona vinculado (formato de compra, foto y macros por EAN), o null.
   mercadonaProduct: MercadonaProduct | null
+  // Fase 34 C: otros productos que también sirven (el vinculado de arriba es el preferido). Opcional: lo pueblan las
+  // lecturas de `foods`; sin él (datos de prueba, alimentos nuevos) son ninguno.
+  extraProducts?: MercadonaProduct[]
 }
 
 // Borrador del formulario: los números como texto tal cual se escriben.
@@ -88,6 +91,9 @@ export type FoodDraft = {
   purchaseUnit: string
   // Producto entero (no solo el id) para pintarlo sin recargar; solo se guarda al pulsar «Guardar».
   mercadonaProduct: MercadonaProduct | null
+  // Fase 34 C: los otros productos que sirven, como estaban al abrir la ficha. Se escriben al momento desde la ficha
+  // (`addFoodProduct`/`removeFoodProduct`), no con «Guardar»; aquí solo es el punto de partida.
+  extraProducts?: MercadonaProduct[]
   // La sección de Mercadona se tocó (elegir, cambiar o quitar el producto): solo entonces se manda el vínculo al guardar,
   // para no pisar el que un ticket haya puesto mientras la ficha estaba abierta.
   mercadonaTouched?: boolean
@@ -111,7 +117,7 @@ export { UNIT_GRAMS_MAX }
 const GONE_MESSAGE = 'Ya no existe. Vuelve a la lista y recarga.'
 
 const FOOD_COLUMNS =
-  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, opened_location, is_household, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, mercadona_product_id, mercadona_products(${PRODUCT_COLUMNS}), food_units!food_units_food_fkey(id, name, grams)`
+  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, opened_location, is_household, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
 
 type FoodRow = {
   id: string
@@ -138,6 +144,8 @@ type FoodRow = {
   purchase_unit_id: string | null
   food_units: FoodUnit[]
   mercadona_products: ProductRowInput | null
+  // Fase 34 C: otros productos que también sirven (embebidos desde `food_products`).
+  food_products?: { mercadona_products: ProductRowInput | null }[]
 }
 
 function toFood(row: FoodRow): Food {
@@ -166,6 +174,7 @@ function toFood(row: FoodRow): Food {
     purchaseUnitId: row.purchase_unit_id,
     units: [...row.food_units].sort((a, b) => a.grams - b.grams),
     mercadonaProduct: row.mercadona_products ? toMercadonaProduct(row.mercadona_products) : null,
+    extraProducts: (row.food_products ?? []).flatMap((link) => (link.mercadona_products ? [toMercadonaProduct(link.mercadona_products)] : [])),
   }
 }
 
@@ -250,6 +259,7 @@ export function foodToDraft(food: Food): FoodDraft {
     purchaseStepG: food.purchaseStepG === null ? '' : formatNumber(food.purchaseStepG),
     purchaseUnit: food.units.find((unit) => unit.id === food.purchaseUnitId)?.name ?? '',
     mercadonaProduct: food.mercadonaProduct,
+    extraProducts: food.extraProducts ?? [],
     units: food.units.map((unit) => ({ key: unit.id, id: unit.id, name: unit.name, grams: formatNumber(unit.grams) })),
   }
 }

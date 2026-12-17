@@ -1,4 +1,5 @@
 import { addDays, isoWeekday, mondayOf } from '@/lib/dates'
+import { foodHasProduct } from '@/lib/foodProducts'
 import type { Food } from '@/lib/foods'
 import { productGrams, type MercadonaProduct } from '@/lib/mercadonaFormat'
 import { normalizeSearch } from '@/lib/text'
@@ -117,7 +118,7 @@ export function matchReceipt(
     }
     // Sin alimento por palabras: si el primer producto propuesto ya está vinculado a un alimento, se propone ese.
     const product = suggestions.get(key)?.[0]
-    const linked = product ? foods.find((food) => food.mercadonaProduct?.id === product.id) : undefined
+    const linked = product ? foods.find((food) => foodHasProduct(food, product.id)) : undefined
     if (product && linked) {
       const decision: LineDecision = {
         action: 'stock',

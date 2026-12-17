@@ -448,6 +448,11 @@ export function MealCard({
       ? { ...confirmation, logs: confirmation.logs.filter((log) => otherPeople.some((item) => item.member.userId === log.userId)) }
       : undefined
 
+  // Confirmada sin comer el plato del plan (otra cosa o fuera con registro): el plato va tachado, solo donde nadie lo comió.
+  const notPlanned = (userId: string): boolean =>
+    shownLogs.some((log) => log.userId === userId && (log.status === 'other' || log.status === 'away'))
+  const struckDish = stamped && !entry.isFree && people.every((item) => notPlanned(item.member.userId))
+
   const cardClass = cn(
     'flex scroll-mt-[calc(76px+max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)))] flex-col gap-2.5 rounded-card p-3.5',
     finished ? 'bg-secondary dark:ring-1 dark:ring-border' : 'bg-card dark:ring-1 dark:ring-border',
@@ -485,9 +490,10 @@ export function MealCard({
         label={label}
         isNow={isNow}
         dish={dish}
-        dishes={entry.isFree ? undefined : dishes}
+        dishes={entry.isFree ? undefined : dishes?.map((item) => ({ ...item, struck: stamped && notPlanned(item.userId) }))}
         uneaten={uneaten}
         skipped={entry.isFree ? skipped?.kind : undefined}
+        struck={struckDish}
         missingBadge={confirmation ? missingBadgeText(confirmation.missing, catalog) : null}
         controls={bodyId}
         onToggle={onToggle}

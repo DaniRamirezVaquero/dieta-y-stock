@@ -221,7 +221,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 85. Tachar el plato del plan también cuando se comió «otra cosa» o fuera con registro
 
-- **Estado**: pending · **Depende de**: — · **Descripción**: En Hoy, el nombre del plato del plan va tachado siempre que no se comiera ese plato — también en «otra cosa» y «fuera» con registro, no solo en saltada/fuera/sin registrar (16-12-2026)
+- **Estado**: done (17-12-2026; `struck` en `MealToggle`, calculado en `MealCard` por persona) · **Depende de**: — · **Descripción**: En Hoy, el nombre del plato del plan va tachado siempre que no se comiera ese plato — también en «otra cosa» y «fuera» con registro, no solo en saltada/fuera/sin registrar (16-12-2026)
 
 **Mejora 85: tachado del plato del plan en «otra cosa» y «fuera»** (16-12-2026)
 - **Origen**: Dani esperaba este comportamiento ya implementado y el 16-12-2026 vio su merienda destachada en Mi día y en Casa. Caso real: merienda «Tostadas con pavo y manzana» registrada como «comió otra cosa en casa» (tortitas de arroz 31 g + whey 30 g); desayuno «fuera de casa» con estimación, también destachado. Contrastado contra código y producción ese día: el tachado existe (`STRUCK`/`line-through` en `src/pages/today/MealToggle.tsx`) pero solo se aplica vía `uneatenMark` (`src/lib/mealConfirmationText.ts`), es decir, cuando nadie de los que se ven comió la comida (todos fuera, saltada o sin registrar). Si hay registro de comida — otra cosa o fuera con estimación — la tarjeta pasa a «confirmada» (fondo atenuado + filas de lo comido) y el nombre del plato del plan queda sin tachar.

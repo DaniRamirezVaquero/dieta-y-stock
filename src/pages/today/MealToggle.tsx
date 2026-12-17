@@ -13,11 +13,13 @@ type Props = {
   isNow: boolean
   dish: string
   // Cuando no todos comen lo mismo: el plato de cada persona, en lugar de los dos juntos.
-  dishes?: { userId: string; name: string; person: 1 | 2; dish: string }[]
+  dishes?: { userId: string; name: string; person: 1 | 2; dish: string; struck?: boolean }[]
   // Nadie de quienes se ven la comió (todos fuera, sin registrar o saltada): terminada, con su sello y el plato tachado.
   uneaten?: UneatenMark | null
   // Lo mismo en una comida libre, que no cambia de estado (no es una comida «hecha»): plegada solo lleva la etiqueta.
   skipped?: UneatenMark['kind']
+  // Confirmada, pero nadie de quienes se ven comió este plato (otra cosa o fuera con registro): el plato va tachado.
+  struck?: boolean
   // Lo que faltó al confirmar, en una etiqueta corta (null si no faltó nada): no se pierde al plegar.
   missingBadge: string | null
   // Id del cuerpo que abre y cierra; solo existe cuando la tarjeta está desplegada.
@@ -65,7 +67,7 @@ function UneatenSeal({ kind }: { kind: UneatenMark['kind'] }) {
 
 // Cabecera de toda comida de «Hoy». Es un único botón, el mismo elemento plegada y desplegada, para que el foco no se
 // pierda al pulsarlo: plegada deja la hora, el plato y el chevron; desplegada, solo la hora y el chevron.
-export function MealToggle({ expanded, label, isNow, dish, dishes, uneaten = null, skipped, missingBadge, controls, onToggle, confirmed = false, menu }: Props) {
+export function MealToggle({ expanded, label, isNow, dish, dishes, uneaten = null, skipped, struck = false, missingBadge, controls, onToggle, confirmed = false, menu }: Props) {
   // Terminada, el plato sigue a la vista; confirmada con platos distintos, cada uno va en la fila de su persona.
   const showTitle = uneaten !== null || (confirmed ? !dishes : !expanded)
   // Sin comer, plegada, el «⋯» hace de única señal a la derecha (como en el boceto); sin él, queda el chevron.
@@ -93,14 +95,14 @@ export function MealToggle({ expanded, label, isNow, dish, dishes, uneaten = nul
                   <span className="shrink-0">
                     <PersonDot name={item.name} person={item.person} />
                   </span>
-                  <span className={cn('min-w-0 font-normal', expanded ? 'break-words' : 'truncate', uneaten && STRUCK)}>
+                  <span className={cn('min-w-0 font-normal', expanded ? 'break-words' : 'truncate', (uneaten || item.struck) && STRUCK)}>
                     {item.dish}
                   </span>
                 </span>
               ))}
             </span>
           ) : (
-            <span className={cn('min-w-0 text-body font-[650] break-words', confirmed && !expanded && 'line-clamp-2', uneaten && STRUCK)}>
+            <span className={cn('min-w-0 text-body font-[650] break-words', confirmed && !expanded && 'line-clamp-2', (uneaten || struck) && STRUCK)}>
               {dish}
             </span>
           ))}

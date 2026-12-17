@@ -42,7 +42,8 @@ type FoodSearchSelectProps = {
   mercadona?: boolean
   // Alimentos de la casa que aquí no se pueden elegir: sus productos tampoco se ofrecen como nuevos.
   alsoLinked?: readonly Food[]
-  onCreate: (prefill: FoodPrefill) => void
+  // Sin él no se ofrece crear alimentos ni productos nuevos desde aquí (solo elegir de los que hay).
+  onCreate?: (prefill: FoodPrefill) => void
 }
 
 // Lo de Mercadona, debajo de lo propio: esqueleto, productos o aviso de que no se ha podido buscar.
@@ -74,7 +75,8 @@ export function FoodSearchSelect({
   const [query, setQuery] = useState('')
   const trimmed = query.trim()
   const searching = trimmed.length >= MIN_SEARCH_LENGTH
-  const search = useMercadonaSearch(query, mercadona)
+  const canCreate = onCreate !== undefined
+  const search = useMercadonaSearch(query, mercadona && canCreate)
 
   // Un producto ya vinculado no se repite: sale como el alimento propio, aunque se llame de otra forma.
   const linked = new Set([...foods, ...(alsoLinked ?? [])].flatMap((food) => foodProducts(food).map((product) => product.id)))
@@ -92,7 +94,7 @@ export function FoodSearchSelect({
         ...byProduct.map((food) => ({ ...toOption(food, OWN_GROUP), forced: true })),
       ]
     : [
-        { value: CREATE_FOOD, label: 'Crear alimento nuevo…', pinned: true, icon: 'plus' },
+        ...(canCreate ? [{ value: CREATE_FOOD, label: 'Crear alimento nuevo…', pinned: true, icon: 'plus' as const }] : []),
         ...extraOptions,
         ...foods.map((food) => toOption(food, groupBy?.(food))),
       ]
@@ -118,19 +120,19 @@ export function FoodSearchSelect({
       options={options}
       onQueryChange={setQuery}
       selectedLabel={foodById.get(field.value)?.name ?? labelOfValue(extraOptions, field.value)}
-      onChange={(next, typed) => (next === CREATE_FOOD ? onCreate({ name: sentenceCase(typed) }) : onChange(next))}
+      onChange={(next, typed) => (next === CREATE_FOOD ? onCreate?.({ name: sentenceCase(typed) }) : onChange(next))}
       renderMedia={renderMedia}
       searchLimit={searching ? VISIBLE_OWN : undefined}
-      noResults={searching && mercadona && !allLinked ? nowhere : undefined}
+      noResults={searching && mercadona && canCreate && !allLinked ? nowhere : undefined}
       fixedHeight
       extra={
-        searching && mercadona
+        searching && mercadona && canCreate
           ? (close) => (
               <MercadonaResults
                 search={search}
                 products={products}
                 onChoose={(product) => {
-                  onCreate({ name: product.name, product })
+                  onCreate?.({ name: product.name, product })
                   close()
                 }}
               />
@@ -138,13 +140,13 @@ export function FoodSearchSelect({
           : undefined
       }
       footer={
-        searching
+        searching && canCreate
           ? (close) => (
               <div className="-mx-4 border-t border-border px-4 pt-2">
                 <button
                   type="button"
                   onClick={() => {
-                    onCreate({ name: manualName })
+                    onCreate?.({ name: manualName })
                     close()
                   }}
                   className="flex min-h-12 w-full items-center gap-3 rounded-inner px-2 text-left text-body font-[650] text-primary outline-offset-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"

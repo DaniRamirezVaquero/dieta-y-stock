@@ -8,7 +8,7 @@ import type { OnCreateFood } from './useShoppingNewFood'
 
 const NONE = ''
 
-const macrosText = (food: Food) =>
+export const macrosText = (food: Food) =>
   `${formatNumber(food.kcal, 0)} kcal · proteína ${formatNumber(food.protein)} g · hidratos ${formatNumber(food.carbs)} g · grasa ${formatNumber(food.fat)} g`
 
 type SwapFoodProps = {
@@ -17,7 +17,8 @@ type SwapFoodProps = {
   choices: readonly Food[]
   // Cambia el alimento en la dieta; devuelve el mensaje de error o null si ha ido bien.
   onSwap: (to: Food) => Promise<string | null>
-  onCreateFood: OnCreateFood
+  // Sin él (desde Stock) solo se elige entre los alimentos que ya hay.
+  onCreateFood?: OnCreateFood
 }
 
 // «No es este alimento»: cambia un alimento por otro en toda la dieta (la importación pudo equivocarse). Pide
@@ -63,7 +64,7 @@ export function SwapFood({ food, choices, onSwap, onCreateFood }: SwapFoodProps)
         alsoLinked={[food]}
         value={chosenId}
         onChange={choose}
-        onCreate={(prefill) => onCreateFood(prefill, (created) => choose(created.id))}
+        onCreate={onCreateFood && ((prefill) => onCreateFood(prefill, (created) => choose(created.id)))}
         placeholder="Elige un alimento"
         searchLabel="Buscar alimento"
         emptyText="No hay otros alimentos."

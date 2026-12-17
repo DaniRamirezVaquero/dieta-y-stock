@@ -70,6 +70,8 @@ type TargetBreakdownProps = {
   bodyFatOn?: string | null
   activityLevel: ActivityLevel
   goalAdjustmentPct: number
+  // Fase 62: nombre de la etapa activa, si la hay (el ajuste ya es el suyo).
+  periodName?: string
 }
 
 const NBSP = ' '
@@ -175,7 +177,9 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
   return (
     <Card>
       <div className="flex flex-col gap-0.5">
-        <p className="text-label font-normal text-muted-foreground">Tu objetivo diario</p>
+        <p className="text-label font-normal text-muted-foreground">
+          Tu objetivo diario{props.periodName ? ` · etapa «${props.periodName}»` : ''}
+        </p>
         <p className="text-[48px] leading-none font-[800] tracking-tight tabular-nums">
           {formatDecimal(target.kcal, 0)} <small className="text-[18px] font-normal tracking-normal text-muted-foreground">kcal</small>
         </p>

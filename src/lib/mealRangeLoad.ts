@@ -1,3 +1,4 @@
+import { fetchTargetPeriods } from '@/lib/targetPeriods'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity } from '@/lib/activity'
 import { LOAD_FAILED } from '@/lib/catalogErrors'
 import { addDays, mondayOf } from '@/lib/dates'
@@ -28,12 +29,13 @@ export async function loadRange(householdId: string, dates: string[], now: Date 
   const first = dates[0]
   const last = dates[dates.length - 1]
   const mondays = [...new Set(dates.map(mondayOf))]
-  const [members, profiles, measurements, activity, diets, foods, dishes, plans, confirmations, additions, mealTimes] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plans, confirmations, additions, mealTimes] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
     // Si falla, el objetivo cae al nivel de actividad del perfil.
     fetchDailyActivity(householdId, addDays(first, -ACTIVITY_LOAD_DAYS)),
+    fetchTargetPeriods(householdId),
     fetchDiets(householdId),
     fetchFoods(householdId),
     fetchDishes(householdId),
@@ -67,6 +69,7 @@ export async function loadRange(householdId: string, dates: string[], now: Date 
     profiles: profiles.data,
     measurements: measurements.data,
     activity: activity.data,
+    periods: periods.data ?? [],
     diets: diets.data,
     dietsById,
     foods: foods.data,

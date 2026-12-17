@@ -10,6 +10,7 @@ import { fetchPlanRecords } from '@/lib/plan'
 import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
 import { fetchStock, type StockItem } from '@/lib/stock'
 import type { PlanRecords } from '@/lib/planResolve'
+import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import type { MealTimes } from '@/lib/mealSchedule'
 import { fetchHouseholdMealTimes, fetchMeasurements, fetchProfiles, type Measurement, type Profile } from '@/lib/profiles'
@@ -24,6 +25,8 @@ export type DayData = {
   // Actividad de Health Connect de los últimos 30 días (fase 12a); vacía si no carga.
   // null = la actividad no se pudo cargar.
   activity: DailyActivity[] | null
+  // Etapas del objetivo (fase 62); opcional: sin ellas vale el perfil, y si no cargan «Hoy» no se cae.
+  periods?: TargetPeriod[]
   diets: DietSummary[]
   dietsById: Map<string, Diet>
   foods: Food[]
@@ -44,11 +47,12 @@ export type DayData = {
 
 // Todo lo que hace falta para calcular un día: la casa, sus catálogos y el detalle de las dietas vigentes.
 export async function fetchDayData(householdId: string, date: string): Promise<Result<DayData>> {
-  const [members, profiles, measurements, activity, diets, foods, dishes, plan, stock, presence, confirmations, additions, mealTimes] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plan, stock, presence, confirmations, additions, mealTimes] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
     fetchDailyActivity(householdId, addDays(date, -ACTIVITY_LOAD_DAYS)),
+    fetchTargetPeriods(householdId),
     fetchDiets(householdId),
     fetchFoods(householdId),
     fetchDishes(householdId),
@@ -77,6 +81,7 @@ export async function fetchDayData(householdId: string, date: string): Promise<R
       profiles: profiles.data,
       measurements: measurements.data,
       activity: activity.data,
+      periods: periods.data ?? [],
       diets: diets.data,
       dietsById: new Map(loaded.map((diet) => [diet.id, diet])),
       foods: foods.data,

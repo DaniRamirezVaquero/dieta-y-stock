@@ -23,6 +23,10 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/targetPeriods', async (original) => ({
+  ...(await original<object>()),
+  fetchTargetPeriods: async () => ({ data: [], error: null }),
+}))
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/activity', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/activity')>()),

@@ -198,7 +198,7 @@ export function buildDayView(data: DayData, date: string): DayView {
   const statuses = data.members.map((member) => {
     const profile = data.profiles.find((item) => item.userId === member.userId) ?? null
     const measurements = data.measurements.filter((item) => item.userId === member.userId)
-    return { member, profile, status: targetFor(profile, measurements, localNoon(date), data.activity) }
+    return { member, profile, status: targetFor(profile, measurements, localNoon(date), data.activity, data.periods) }
   })
   const menuOf = (userId: string) => personMenu(menu, data.plan.personChoices, date, userId)
   const readyMenus = statuses.filter((item) => item.status.status === 'ready').map((item) => menuOf(item.member.userId))

@@ -30,6 +30,7 @@ import { MeasurementList } from '@/pages/profile/MeasurementList'
 import { proteinFoodsOf, type ProteinFood } from '@/pages/profile/mealSettings'
 import { ProfileForm, ProfileReadOnly } from '@/pages/profile/ProfileForm'
 import { ProteinWeekCard } from '@/pages/profile/ProteinWeekCard'
+import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { ROUTES } from '@/routes/paths'
 
 type LoadState =
@@ -41,6 +42,7 @@ type LoadState =
       profile: Profile | null
       measurements: Measurement[]
       activity: DailyActivity[] | null
+      periods: TargetPeriod[]
       proteinFoods: ProteinFood[]
       foodsFailed: boolean
       mealTimes: MealTimes
@@ -74,6 +76,7 @@ type ProfileContentProps = {
   profile: Profile | null
   measurements: Measurement[]
   activity: DailyActivity[] | null
+  periods: TargetPeriod[]
   proteinFoods: ProteinFood[]
   foodsFailed: boolean
   mealTimes: MealTimes
@@ -90,6 +93,7 @@ function ProfileContent({
   profile,
   measurements,
   activity,
+  periods,
   proteinFoods,
   foodsFailed,
   mealTimes,
@@ -99,7 +103,7 @@ function ProfileContent({
 }: ProfileContentProps) {
   const [editor, setEditor] = useState<EditorState>({ mode: 'closed' })
   const today = todayISO()
-  const status = targetFor(profile, measurements, new Date(), activity)
+  const status = targetFor(profile, measurements, new Date(), activity, periods)
 
   async function handleProfileSubmit(next: Profile): Promise<string | null> {
     const { data, error } = await saveProfile(membership.householdId, next, today)
@@ -138,7 +142,8 @@ function ProfileContent({
             measuredOn={status.measuredOn}
             bodyFatOn={status.bodyFatOn}
             activityLevel={profile.activityLevel}
-            goalAdjustmentPct={profile.goalAdjustmentPct}
+            goalAdjustmentPct={status.period?.goalAdjustmentPct ?? profile.goalAdjustmentPct}
+            periodName={status.period?.name}
           />
         ) : (
           <Card>
@@ -229,8 +234,9 @@ export function ProfilePage() {
       fetchFoods(householdId),
       fetchMealTimes(householdId, userId),
       fetchDailyActivity(householdId, addDays(todayISO(), -ACTIVITY_LOAD_DAYS)),
+      fetchTargetPeriods(householdId),
     ]).then(
-      ([members, profiles, measurements, foods, mealTimes, activity]) => {
+      ([members, profiles, measurements, foods, mealTimes, activity, periods]) => {
         if (ignore) return
         if (!members.data || !profiles.data || !measurements.data) {
           setState({ status: 'failed' })
@@ -245,6 +251,8 @@ export function ProfilePage() {
           measurements: measurements.data,
           // null = no cargó: el objetivo usa el nivel y lo dice.
           activity: activity.data,
+          // Sin etapas (no cargan o no hay) vale el perfil.
+          periods: (periods.data ?? []).filter((period) => period.userId === userId),
           // Si los alimentos no cargan, el formulario sigue con la lista vacía y lo avisa.
           proteinFoods: proteinFoodsOf(foods.data ?? [], savedFoodId),
           foodsFailed: !foods.data,
@@ -294,6 +302,7 @@ export function ProfilePage() {
           profile={state.profile}
           measurements={state.measurements}
           activity={state.activity}
+          periods={state.periods}
           proteinFoods={state.proteinFoods}
           foodsFailed={state.foodsFailed}
           mealTimes={state.mealTimes}

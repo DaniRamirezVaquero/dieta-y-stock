@@ -6,6 +6,10 @@ import { standardDiet } from '@/test/dayFixtures'
 import { createHandler } from './server'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/targetPeriods', async (original) => ({
+  ...(await original<object>()),
+  fetchTargetPeriods: async () => ({ data: [], error: null }),
+}))
 vi.mock('@/lib/household', () => ({ fetchMyMembership: vi.fn() }))
 vi.mock('@/lib/today', () => ({ fetchDayData: async () => success(dayData()) }))
 vi.mock('@/lib/mealRangeLoad', () => ({ loadRange: async () => success({ views: [], confirmations: [] }) }))

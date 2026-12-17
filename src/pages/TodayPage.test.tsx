@@ -1195,15 +1195,15 @@ describe('TodayPage', () => {
       user.click(within(lunchCard()).getByRole('button', { name: /^Más acciones de/ }))
     const expandLunch = async (user: ReturnType<typeof userEvent.setup>) => user.click(lunchToggle())
 
-    it('una comida pasada sin confirmar ofrece el botón y los enlaces a revisar, otra cosa y fuera', async () => {
+    it('una comida pasada sin confirmar ofrece los enlaces a revisar, otra cosa y fuera, y saltarla', async () => {
       setup()
     await expandAll()
       await screen.findByText('Desayuno · 8:00')
 
       const card = within(lunchCard())
-      expect(card.getByRole('link', { name: 'Revisar antes' })).toHaveAttribute('href', `/comida/${DAY}/lunch`)
-      expect(card.getByRole('link', { name: /^Com(í|imos) fuera$/ })).toHaveAttribute('href', `/comida/${DAY}/lunch?como=fuera`)
-      expect(card.getByRole('link', { name: 'Comimos otra cosa' })).toHaveAttribute('href', `/comida/${DAY}/lunch?como=otra`)
+      expect(card.getByRole('link', { name: 'Hemos comido esto' })).toHaveAttribute('href', `/comida/${DAY}/lunch`)
+      expect(card.getByRole('link', { name: 'Fuera' })).toHaveAttribute('href', `/comida/${DAY}/lunch?como=fuera`)
+      expect(card.getByRole('link', { name: 'Otra cosa' })).toHaveAttribute('href', `/comida/${DAY}/lunch?como=otra`)
     })
 
     it('cada registro real ofrece «Cambiar» y «Deshacer» en el menú, con su persona', async () => {
@@ -1256,7 +1256,7 @@ describe('TodayPage', () => {
 
       const card = within(lunchCard())
       expect(card.getByRole('link', { name: 'Confirmar lo de Laura' })).toHaveAttribute('href', `/comida/${DAY}/lunch?para=u2`)
-      expect(card.queryByRole('button', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
+      expect(card.queryByRole('link', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       await openMenu(user)
       await user.click(card.getByRole('menuitem', { name: 'Deshacer lo de Daniel' }))
@@ -1322,12 +1322,12 @@ describe('TodayPage', () => {
       vi.setSystemTime(new Date(`${DAY}T13:59:00`))
       setup(`/?dia=${DAY}`)
       await screen.findByText('Desayuno · 8:00')
-      expect(within(lunchCard()).queryByRole('button', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
+      expect(within(lunchCard()).queryByRole('link', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
       act(() => {
         vi.setSystemTime(new Date(`${DAY}T14:01:00`))
         document.dispatchEvent(new Event('visibilitychange'))
       })
-      expect(await within(lunchCard()).findByRole('button', { name: 'Hemos comido esto' })).toBeInTheDocument()
+      expect(await within(lunchCard()).findByRole('link', { name: 'Hemos comido esto' })).toBeInTheDocument()
     })
 
     it('la comida libre no se confirma', async () => {
@@ -1335,7 +1335,7 @@ describe('TodayPage', () => {
       mocks.fetchDayData.mockResolvedValue({ data: dayData({ diets: [diet], dietsById: new Map([['d1', diet]]) }), error: null })
       setup()
       await screen.findByText('Comida libre')
-      expect(screen.queryByRole('button', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
     })
 
     describe('toda la casa fuera según el plan', () => {
@@ -1360,7 +1360,7 @@ describe('TodayPage', () => {
         // El nombre accesible dice de qué comida es: puede haber varios «Cambiar» en el día.
         expect(card.getByRole('menuitem', { name: 'Cambiar cómo fue: almuerzo' })).toHaveAttribute('href', `/comida/${DAY}/lunch?como=fuera`)
         expect(card.queryByRole('menuitem', { name: /^Deshacer/ })).not.toBeInTheDocument()
-        expect(card.queryByRole('button', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
+        expect(card.queryByRole('link', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
       })
 
       it('cuenta en las kcal comidas del resumen', async () => {
@@ -1425,7 +1425,7 @@ describe('TodayPage', () => {
 
       expect(within(lunchCard()).getByText(/comió/)).toBeInTheDocument()
       expect(within(lunchCard()).getByText(/fuera de casa \(normal\)/)).toBeInTheDocument()
-      expect(within(lunchCard()).queryByRole('button', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
+      expect(within(lunchCard()).queryByRole('link', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
     })
 
     it('la confirmada empieza plegada: hora, plato y check, sin Deshacer ni ficha', async () => {

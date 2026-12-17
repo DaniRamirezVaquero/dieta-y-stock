@@ -28,7 +28,6 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
 
   // 1. La semana muestra la dieta vigente
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
-  await expect(page.getByText(/Dieta de ejemplo · semana 1 de/)).toBeVisible()
 
   // 2. El lunes: almuerzo con el curry y desayuno con yogur
   await dayButton(page, 'Lunes').click()
@@ -103,38 +102,41 @@ test('elige la semana de la dieta para retomarla y las siguientes siguen el orde
   // La dieta de ejemplo tiene 2 semanas: empieza esta semana, así que esta es la 1 y la siguiente la 2.
   await importDietStartingToday(page, currentMonday())
 
+  // La semana de rotación se lee en el resumen de «Semana de la dieta» (pantalla «Semana»).
+  const rotation = (week: number) => page.getByText(`Va por la ${week} de 2`)
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
-  await expect(page.getByText(/Dieta de ejemplo · semana 1 de/)).toBeVisible()
+  await openWeekTool(page, 'Semana de la dieta')
+  await expect(rotation(1)).toBeVisible()
+  await page.goBack()
   await page.getByRole('button', { name: 'Semana siguiente' }).click()
-  await expect(page.getByText(/Dieta de ejemplo · semana 2 de/)).toBeVisible()
 
   // Se retoma en la semana 1: lo que viene a partir de aquí sigue el orden desde ahí
   await openWeekTool(page, 'Semana de la dieta')
+  await expect(rotation(2)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Volver al orden normal' })).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Semana de la dieta' }).selectOption('1')
   await expect(page.getByRole('status').filter({ hasText: 'va por la semana 1' })).toHaveText(
     /^A partir de la semana del .+, «Dieta de ejemplo» va por la semana 1\.$/,
   )
-  // La pantalla «Semana» ya enseña la dieta nueva; al volver, Plan también.
-  await expect(page.getByText(/Dieta de ejemplo · semana 1 de/)).toBeVisible()
+  await expect(rotation(1)).toBeVisible()
   await page.goBack()
-  await expect(page.getByText(/Dieta de ejemplo · semana 1 de/)).toBeVisible()
   await page.getByRole('button', { name: 'Semana siguiente' }).click()
-  await expect(page.getByText(/Dieta de ejemplo · semana 2 de/)).toBeVisible()
+  await openWeekTool(page, 'Semana de la dieta')
+  await expect(rotation(2)).toBeVisible()
+  await page.goBack()
 
   // Volver al orden normal quita el cambio: la semana retomada recupera la 2 y la siguiente vuelve a ser la 1
   await page.getByRole('button', { name: 'Semana anterior' }).click()
-  await expect(page.getByText(/Dieta de ejemplo · semana 1 de/)).toBeVisible()
   // La herramienta no recuerda que estaba abierta: se llega a ella otra vez desde el menú.
   await openWeekTool(page, 'Semana de la dieta')
+  await expect(rotation(1)).toBeVisible()
   await page.getByRole('button', { name: 'Volver al orden normal' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'vuelve a su orden normal' })).toBeVisible()
-  // El aviso sale antes de recargar: se espera a la cabecera nueva antes de volver a Plan.
-  await expect(page.getByText(/Dieta de ejemplo · semana 2 de/)).toBeVisible()
+  await expect(rotation(2)).toBeVisible()
   await page.goBack()
-  await expect(page.getByText(/Dieta de ejemplo · semana 2 de/)).toBeVisible()
   await page.getByRole('button', { name: 'Semana siguiente' }).click()
-  await expect(page.getByText(/Dieta de ejemplo · semana 1 de/)).toBeVisible()
+  await openWeekTool(page, 'Semana de la dieta')
+  await expect(rotation(1)).toBeVisible()
 })
 
 test('añade una opción propia, queda elegida y se puede elegir otro día', async ({ page }, testInfo) => {

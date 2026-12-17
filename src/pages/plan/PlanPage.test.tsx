@@ -131,7 +131,7 @@ afterEach(() => {
 describe('PlanPage carga', () => {
   it('muestra la semana, la dieta y las comidas del día', async () => {
     setup()
-    expect(await screen.findByText('Dieta dA · semana 1 de 1')).toBeInTheDocument()
+    expect(await screen.findByRole('radio', { name: 'Tostada' })).toBeInTheDocument()
     expect(screen.getByText('2–8 nov')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Lunes 2 nov' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Tostada' })).toBeChecked()
@@ -143,7 +143,7 @@ describe('PlanPage carga', () => {
   })
   it('«Para la nevera» lleva a la hoja de la semana que se está viendo', async () => {
     const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 1')
+    await screen.findByRole('radio', { name: 'Tostada' })
     expect(screen.getByRole('link', { name: 'Para la nevera' })).toHaveAttribute('href', `/plan/imprimir?semana=${MONDAY}`)
     await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
     expect(screen.getByRole('link', { name: 'Para la nevera' })).toHaveAttribute('href', '/plan/imprimir?semana=2026-11-09')
@@ -187,22 +187,14 @@ describe('PlanPage carga', () => {
 describe('PlanPage cabecera', () => {
   const tools = () => screen.getByRole('button', { name: 'Herramientas de la semana' })
 
-  it('lleva la dieta en una sola línea, sin «desde» y sin el bloque «Semana» ni el resumen de la semana', async () => {
+  it('no lleva subtítulo de dieta, ni el bloque «Semana» ni el resumen de la semana', async () => {
     setup()
-    expect(await screen.findByText('Dieta dA · semana 1 de 1')).toBeInTheDocument()
+    await screen.findByRole('radio', { name: 'Tostada' })
+    expect(screen.queryByText(/semana \d de \d/)).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Semana' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Ver lunes/ })).not.toBeInTheDocument()
     expect(screen.queryByText('Semana lista')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Fuera varios días' })).not.toBeInTheDocument()
-  })
-
-  it('dice cuándo acaba la dieta solo si acaba esa semana', async () => {
-    diets = [{ ...weekDiet(), rotationWeeks: 2, startsOn: '2026-10-26' }]
-    mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) =>
-      ok({ ...planWeek(monday, diets, records), nextDietStart: null }),
-    )
-    setup()
-    expect(await screen.findByText('Dieta dA · semana 2 de 2 · acaba el domingo 8 nov')).toBeInTheDocument()
   })
 
   it('el menú «Herramientas de la semana» enlaza a cada herramienta de esa semana', async () => {
@@ -850,7 +842,7 @@ describe('PlanPage «fuera» por regla', () => {
   it('sin regla no dice nada', async () => {
     records = { ...EMPTY, away: [entry] }
     setup()
-    await screen.findByText('Dieta dA · semana 1 de 1')
+    await screen.findByRole('radio', { name: 'Tostada' })
 
     expect(screen.queryByText(/regla semanal/)).not.toBeInTheDocument()
   })

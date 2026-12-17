@@ -1,5 +1,5 @@
 # Despliega en Supabase las Edge Functions que cambian al fusionar en master (solo si el CI pasa: lo llama ci.yml).
-# Las migraciones NO se tocan aquí: se aplican a mano con `apply_migration` antes de fusionar (ver CLAUDE.md).
+# Las migraciones las aplica migrate.yml, que corre justo antes (ver CLAUDE.md).
 name: Desplegar Edge Functions
 
 on:

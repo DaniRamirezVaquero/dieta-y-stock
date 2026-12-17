@@ -1,0 +1,35 @@
+# Aplica en producción las migraciones nuevas de supabase/migrations al fusionar en master (solo si el CI pasa: lo llama ci.yml).
+# Va antes que deploy-functions.yml. Detalles y salvaguardas en scripts/apply-migrations.mjs.
+name: Aplicar migraciones
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Solo listar las pendientes, sin aplicarlas'
+        type: boolean
+        default: true
+
+concurrency:
+  group: migrate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Aplicar migraciones pendientes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then node scripts/apply-migrations.mjs --dry-run; else node scripts/apply-migrations.mjs; fi

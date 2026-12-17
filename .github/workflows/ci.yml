@@ -1,5 +1,5 @@
 # Puerta de entrada: nada se fusiona en master sin que esto pase. En local solo se hacen comprobaciones rápidas de lo tocado.
-# En master, si todo pasa, se despliegan las Edge Functions que hayan cambiado (deploy-functions.yml).
+# En master, si todo pasa, primero se aplican las migraciones nuevas (migrate.yml) y después se despliegan las Edge Functions que hayan cambiado (deploy-functions.yml).
 name: CI
 
 on:
@@ -96,10 +96,19 @@ jobs:
         if: always()
         run: supabase stop --no-backup
 
+  migrate:
+    name: Aplicar migraciones
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [checks, database]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/migrate.yml
+    secrets: inherit
+
   deploy-functions:
     name: Desplegar Edge Functions
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: [checks, database]
+    needs: [migrate]
     permissions:
       contents: read
     uses: ./.github/workflows/deploy-functions.yml

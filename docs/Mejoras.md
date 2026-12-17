@@ -196,7 +196,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 82. En días futuros, si con el batido puesto sigue faltando proteína, proponer subir la dosis
 
-- **Estado**: pending · **Depende de**: 77 · **Descripción**: Con el batido ya añadido el botón desaparece y la propuesta de subida de dosis solo funciona el mismo día con algo comido; en un día futuro corto de proteína no hay salida propuesta (15-12-2026)
+- **Estado**: done (17-12-2026; `proteinForecast` usa el plan entero en días futuros y `ProteinLowCard`/`AddShakeButton` salen desde hoy en adelante) · **Depende de**: 77 · **Descripción**: Con el batido ya añadido el botón desaparece y la propuesta de subida de dosis solo funciona el mismo día con algo comido; en un día futuro corto de proteína no hay salida propuesta (15-12-2026)
 
 **Mejora 82: proponer subida de dosis también en días futuros** (15-12-2026)
 - **Origen**: caso real del 16-12-2026 (bug 77): con el whey de 30 g ya puesto en la merienda la previsión seguía en 139 g de 155 g, pero el botón de añadir desaparece (`hasShakeOn`) y el aviso de proteína baja con subida de dosis (`proteinLow` en `src/lib/proteinForecast.ts`) solo funciona el mismo día con algo comido. En un día futuro Dani queda atrapado sin propuesta de subir a 40-50 g ni sugerencias de alimentos.

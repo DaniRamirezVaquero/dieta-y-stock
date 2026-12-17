@@ -4,6 +4,7 @@ import type { DayPerson, DayView } from '@/lib/dayView'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { shakeAdditionOf, shakeGramsIn, shakeLogged, unmarkedShake } from '@/lib/mealAdditionsView'
+import type { MealAddition } from '@/lib/mealAdditions'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { todayISO } from '@/lib/dates'
 import { macrosOfGrams, ZERO_MACROS } from '@/lib/nutrition'
@@ -140,4 +141,23 @@ export function proteinLow(
   if (!meal) return null
   if (!dose) return withoutShake(view, person, confirmations, date, { ...base, meal }, missing)
   return { ...base, meal, dose, upgrade: true, missingAfterShakeG: Math.max(0, missing - (dose.protein - currentProtein)) }
+}
+
+// Mejora 81: lo que faltaría de proteína si se quitara el batido añadido (el motor pondría su comodín, si lo hay). Es una
+// estimación sobre la previsión actual; null sin objetivo o sin alimento de batido, 0 si seguiría llegando.
+export function missingWithoutAddedShake(
+  view: DayView,
+  person: DayPerson,
+  confirmations: MealConfirmation[],
+  date: string,
+  addition: Pick<MealAddition, 'foodId' | 'grams'>,
+): number | null {
+  if (person.status.status !== 'ready') return null
+  const expected = expectedProtein(view, confirmations, date, person.member.userId)
+  const food = view.catalog.foods.get(addition.foodId)
+  if (expected === null || !food) return null
+  const left = person.portions?.shakeWithoutAddition
+  const leftProtein = left ? macrosOfGrams(view.catalog.foods.get(left.foodId) ?? food, left.grams).protein : 0
+  const after = expected - macrosOfGrams(food, addition.grams).protein + leftProtein
+  return Math.max(0, person.status.target.proteinG - after)
 }

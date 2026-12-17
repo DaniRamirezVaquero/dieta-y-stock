@@ -32,6 +32,7 @@ import { FreeMealSizes } from './FreeMealSizes'
 import { MealConfirmation } from './MealConfirmation'
 import { MealSwitch } from './MealSwitch'
 import { MealToggle } from './MealToggle'
+import { missingWithoutAddedShake } from '@/lib/proteinForecast'
 import { ProteinLowCard } from './ProteinLowCard'
 import { Quantity } from './Quantity'
 import { MoveShakeButton, UnmarkedShakes } from './ShakeActions'
@@ -210,7 +211,10 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: Extras) {
   const macros = log?.macros && planned ? log.macros : planned
   const rows = open ? (
     <>
-      <AddedRows person={dayPerson} meal={entry.meal} catalog={view.catalog} additions={additions} shakeAction={move} />
+      <AddedRows person={dayPerson} meal={entry.meal} catalog={view.catalog} additions={additions}
+        shakeAction={move}
+        missingWithout={(addition) => missingWithoutAddedShake(view, dayPerson, confirmations, date, addition)}
+      />
       <AddShakeButton view={view} person={dayPerson} meal={entry.meal} confirmations={confirmations} date={date} now={now} additions={additions} />
     </>
   ) : (

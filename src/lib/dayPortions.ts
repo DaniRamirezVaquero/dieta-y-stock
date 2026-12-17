@@ -72,6 +72,9 @@ export type DayPortions = {
   // Mejora 78: la comida del batido del perfil no existe (o es libre) hoy y el comodín ha caído a la otra comida de
   // batido: `from` es la del perfil, `reason` por qué no valía y `shake.meal` donde ha caído.
   shakeFallback?: { from: MealType; reason: 'missing' | 'free' } | null
+  // Mejora 81: con un batido añadido a mano, el comodín que pondría el motor si se quitara (null = ninguno). Sin batido
+  // añadido no existe. Sirve para nombrar bien la acción de quitar.
+  shakeWithoutAddition?: ShakePortion | null
 }
 export type Catalog = { foods: Map<string, Food>; dishes: Map<string, Dish> }
 
@@ -592,6 +595,9 @@ export function computeDayPortions(
     }
   }
   const { shake, plan, portions, shortfall } = chosen
+  const withoutAddition = person.shakeAddition
+    ? { shakeWithoutAddition: computeDayPortions(menu, { ...person, shakeAddition: null }, catalog, diners, { forceShake }).shake }
+    : {}
   return {
     userId: person.userId,
     meals: Object.fromEntries(portions.map((portion) => [portion.meal, portion])),
@@ -602,6 +608,7 @@ export function computeDayPortions(
     shortfallReason: { protein: reasonFor(plan, 'protein', shortfall.protein), carbs: reasonFor(plan, 'carbs', shortfall.carbs) },
     shakeSkipped: needsShake ? skipped : null,
     shakeFallback: needsShake && fallback && shake ? { from: person.profile.shakeMeal, reason: fallback.reason } : null,
+    ...withoutAddition,
   }
 }
 

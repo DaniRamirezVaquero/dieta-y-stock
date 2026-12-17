@@ -185,7 +185,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 81. Etiqueta honesta al quitar el batido: «Quitar batido añadido» o «Volver a la dosis del plan, X g»
 
-- **Estado**: pending · **Depende de**: - · **Descripción**: «Volver al plan» no dice si quitar el añadido elimina el batido o devuelve la dosis del comodín del motor; la etiqueta debe decir cuál de las dos cosas va a pasar y con qué dosis (15-12-2026)
+- **Estado**: done (17-12-2026; `shakeWithoutAddition` en `computeDayPortions`, etiquetas en `AddedRows`, `missingWithoutAddedShake` en `proteinForecast`) · **Depende de**: - · **Descripción**: «Volver al plan» no dice si quitar el añadido elimina el batido o devuelve la dosis del comodín del motor; la etiqueta debe decir cuál de las dos cosas va a pasar y con qué dosis (15-12-2026)
 
 **Mejora 81: etiqueta honesta al quitar el batido** (15-12-2026)
 - **Origen**: caso real del 16-12-2026 (bug 77): Dani dio a los tres puntitos y «Volver al plan» para quitar el batido de 50 g de la merienda; el batido desapareció y la previsión volvió a caer. En `src/components/AddedRows.tsx`, si el añadido sustituye al comodín o está movido de comida, quitarlo se llama «Volver al plan» / «Volver a la dosis del plan», pero quitarlo no siempre quita el batido: si hay comodín del motor en esa comida, vuelve la dosis del motor; en su caso, al no haber media mañana (mejora 78), sí desapareció. La etiqueta no dice cuál de las dos cosas va a pasar.

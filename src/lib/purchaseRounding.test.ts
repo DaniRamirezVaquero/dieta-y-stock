@@ -21,6 +21,12 @@ describe('purchaseFormat', () => {
     expect(roundPurchase(1500, arroz)).toEqual({ grams: 2000, units: 2, unitName: 'Paquete' })
   })
 
+  it('«al peso» (fase 34 B): con producto vinculado, pide en gramos y no por envase', () => {
+    const arroz = withProduct(baseProduct, { purchaseStepG: 100 })
+    expect(roundPurchase(75, arroz)).toEqual({ grams: 100, units: null, unitName: null })
+    expect(roundPurchase(1500, arroz)).toEqual({ grams: 1500, units: null, unitName: null })
+  })
+
   it('el formato propio gana al envase del producto', () => {
     expect(purchaseFormat(withProduct(baseProduct, { purchaseStepG: 250 }))).toEqual({ kind: 'step', stepG: 250 })
     const caja = { id: 'u-caja', name: 'caja', grams: 500 }

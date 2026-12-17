@@ -9,6 +9,9 @@ export const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging'
 export const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 // = PUSH_CHANNEL_ID en src/platform/push.ts y default_notification_channel_id en strings.xml: si cambias uno, cambia el resto.
 export const ANDROID_CHANNEL_ID = 'avisos'
+// Un canal por tipo de aviso; tienen que existir en el móvil (src/platform/push.ts, CHANNELS) antes del primer aviso:
+// si no existe, Android usa el canal por defecto del manifiesto (`avisos`).
+export const ANDROID_CHANNEL_IDS: readonly string[] = ['avisos', 'descongelar', 'cocina', 'compra', 'batido']
 export const TOKEN_LIFETIME_S = 3600
 export const TOKEN_REFRESH_MARGIN_S = 300
 // iat algo en el pasado: tolera relojes adelantados (si no, Google responde invalid_grant).
@@ -142,7 +145,11 @@ export function buildFcmMessage(token: string, payload: PushPayload, ttlS: numbe
         priority: 'high',
         ttl: `${ttlS}s`,
         collapse_key: collapseKey,
-        notification: { channel_id: ANDROID_CHANNEL_ID, tag: payload.tag },
+        notification: {
+          channel_id: ANDROID_CHANNEL_IDS.includes(payload.channel) ? payload.channel : ANDROID_CHANNEL_ID,
+          tag: payload.tag,
+          color: payload.color,
+        },
       },
     },
   }

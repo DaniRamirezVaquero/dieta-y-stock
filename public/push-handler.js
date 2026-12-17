@@ -18,6 +18,15 @@ function safePath(url) {
   }
 }
 
+// Hasta 2 acciones de Chrome en Android; todas abren la ruta del aviso. Solo texto plano y corto.
+function safeActions(actions) {
+  if (!Array.isArray(actions)) return []
+  return actions
+    .filter((a) => a && typeof a.action === 'string' && typeof a.title === 'string' && a.title)
+    .slice(0, 2)
+    .map((a) => ({ action: a.action.slice(0, 20), title: a.title.slice(0, 30) }))
+}
+
 self.addEventListener('push', (event) => {
   let data = {}
   try {
@@ -35,6 +44,7 @@ self.addEventListener('push', (event) => {
       icon: ICON,
       badge: BADGE,
       lang: 'es',
+      actions: safeActions(data.actions),
     }),
   )
 })

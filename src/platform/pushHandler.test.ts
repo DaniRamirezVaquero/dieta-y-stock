@@ -66,4 +66,29 @@ describe('push-handler: destino del aviso', () => {
     const options = self.registration.showNotification.mock.calls[0] as unknown as [string, { data: { url: string } }]
     expect(options[1].data.url).toBe('/')
   })
+
+  it('pasa como mucho 2 acciones de texto corto y descarta las inválidas', () => {
+    const { listeners, self } = loadHandler()
+    listeners.push({
+      data: {
+        json: () => ({
+          title: 'T',
+          actions: [{ action: 'open', title: 'Ver la compra' }, { action: 1 }, { action: 'b', title: 'B' }, { action: 'c', title: 'C' }],
+        }),
+      },
+      waitUntil: vi.fn(),
+    })
+    const options = self.registration.showNotification.mock.calls[0] as unknown as [string, { actions: unknown[] }]
+    expect(options[1].actions).toEqual([
+      { action: 'open', title: 'Ver la compra' },
+      { action: 'b', title: 'B' },
+    ])
+  })
+
+  it('sin acciones no pide ninguna', () => {
+    const { listeners, self } = loadHandler()
+    listeners.push({ data: { json: () => ({ title: 'T' }) }, waitUntil: vi.fn() })
+    const options = self.registration.showNotification.mock.calls[0] as unknown as [string, { actions: unknown[] }]
+    expect(options[1].actions).toEqual([])
+  })
 })

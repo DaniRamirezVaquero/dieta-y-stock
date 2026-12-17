@@ -44,7 +44,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 64B. Presentación de las notificaciones
 
-- **Estado**: pending · **Depende de**: - · **Descripción (tabla PRD, parte B)**: Los avisos se presentan con más estilo dentro de lo que permite Android (emoji por tipo, cuerpo en líneas, color y canales; sin negritas ni HTML, que ni FCM ni Web Push admiten) (14-12-2026)
+- **Estado**: hecho 17-12-2026 (rama `claude/project-thread-sozrl3`, sin migración; imagen grande de la PWA no incluida) · **Depende de**: - · **Descripción (tabla PRD, parte B)**: Los avisos se presentan con más estilo dentro de lo que permite Android (emoji por tipo, cuerpo en líneas, color y canales; sin negritas ni HTML, que ni FCM ni Web Push admiten) (14-12-2026)
 
 **Mejora 64B: presentación de las notificaciones (antes fase 64 B)** (14-12-2026)
 - **Goal**: que tocar un aviso siempre lleve a una pantalla útil para esa comida, y que los avisos se reconozcan de un vistazo en la bandeja de Android en vez de ser texto plano soso.

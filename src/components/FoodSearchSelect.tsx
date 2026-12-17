@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { ProductRows, ProductSkeleton } from '@/components/ProductRows'
 import { ProductThumb } from '@/components/ProductThumb'
 import { SearchSelect } from '@/components/SearchSelect'
+import { foodProducts } from '@/lib/foodProducts'
 import type { Food } from '@/lib/foods'
 import { VISIBLE_PRODUCTS, type MercadonaProduct } from '@/lib/mercadonaFormat'
 import { labelOfValue, type SearchOption } from '@/lib/optionSearch'
@@ -76,10 +77,10 @@ export function FoodSearchSelect({
   const search = useMercadonaSearch(query, mercadona)
 
   // Un producto ya vinculado no se repite: sale como el alimento propio, aunque se llame de otra forma.
-  const linked = new Set([...foods, ...(alsoLinked ?? [])].flatMap((food) => (food.mercadonaProduct ? [food.mercadonaProduct.id] : [])))
+  const linked = new Set([...foods, ...(alsoLinked ?? [])].flatMap((food) => foodProducts(food).map((product) => product.id)))
   const products = search.products.filter((product) => !linked.has(product.id))
   const found = new Set(search.products.map((product) => product.id))
-  const isFound = (food: Food) => (food.mercadonaProduct ? found.has(food.mercadonaProduct.id) : false)
+  const isFound = (food: Food) => foodProducts(food).some((product) => found.has(product.id))
 
   const toOption = (food: Food, group?: string): SearchOption<string> => ({ value: food.id, label: food.name, group })
   const byName = searching ? foods.filter((food) => matchesQuery(food.name, trimmed)) : []

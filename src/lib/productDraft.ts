@@ -2,6 +2,7 @@ import { UNIT_GRAMS_MAX } from '@/lib/amountLimits'
 import type { FoodDraft } from '@/lib/foods'
 import { productGrams, purchaseUnitName, type MercadonaProduct } from '@/lib/mercadonaFormat'
 import { formatNumber } from '@/lib/nutrition'
+import { DEFAULT_PURCHASE_STEP_G } from '@/lib/purchaseRounding'
 
 // Con qué arranca la ficha de un alimento nuevo pedido desde un desplegable.
 export type FoodPrefill = { name: string; product?: MercadonaProduct }
@@ -26,6 +27,18 @@ export function purchaseFormatChange(draft: FoodDraft, product: MercadonaProduct
   return { units, purchaseUnit: name, purchaseStepG: '' }
 }
 
+// Fase 34 B. «Al peso»: se pide en gramos y el producto vinculado queda como referencia, no como envase que fuerza la
+// cantidad. Es lo mismo que tener un múltiplo de compra y ninguna unidad de compra (`purchaseFormat` lo respeta antes
+// que el envase del producto), así que no hay campo nuevo ni migración.
+export const isByWeight = (draft: Pick<FoodDraft, 'purchaseUnit' | 'purchaseStepG'>): boolean =>
+  draft.purchaseUnit === '' && draft.purchaseStepG.trim() !== ''
+
+// Pasa a «al peso» con el paso de su tienda (100 g en carnicería y frutería, 10 g en el resto) si no tenía uno.
+export function byWeightChange(draft: Pick<FoodDraft, 'store' | 'purchaseStepG'>): Partial<FoodDraft> {
+  const step = draft.purchaseStepG.trim() !== '' ? draft.purchaseStepG : String(DEFAULT_PURCHASE_STEP_G[draft.store])
+  return { purchaseUnit: '', purchaseStepG: step }
+}
+
 export const formatNoticeText = (product: MercadonaProduct, grams: number) =>
   `Se compra por: ${purchaseUnitName(product)} (${formatNumber(grams)} g)`
 
@@ -42,7 +55,8 @@ export function productChange(
   { useProductName = false }: ProductChangeOptions = {},
 ): { change: Partial<FoodDraft>; notice: string | null } {
   const grams = productGrams(product)
-  const withFormat = draft.purchaseUnit === '' && grams !== null && formatBlocker(grams) === null
+  // Un alimento ya «al peso» conserva su elección: el envase del producto nuevo no la pisa.
+  const withFormat = draft.purchaseUnit === '' && draft.purchaseStepG.trim() === '' && grams !== null && formatBlocker(grams) === null
   return {
     change: {
       mercadonaProduct: product,

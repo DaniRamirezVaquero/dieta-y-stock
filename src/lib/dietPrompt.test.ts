@@ -31,6 +31,12 @@ describe('buildDietPrompt', () => {
     expect(proteins.map((item) => (item as { porcentaje?: number }).porcentaje)).toEqual([40, 60])
   })
 
+  it('pide separar la receta de lo que se compra hecho en vez de un plato combinado (fase 53 A)', () => {
+    const prompt = buildDietPrompt(CATALOG)
+    expect(prompt).toContain('no los juntes en un plato combinado')
+    expect(prompt).toContain('lo comprado es otro elemento de la misma opción')
+  })
+
   it('pide el rango por ración de las principales y la plantilla lo trae', () => {
     const prompt = buildDietPrompt(CATALOG)
     expect(prompt).toContain('`racion_min_g` y `racion_max_g`')

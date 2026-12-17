@@ -1,3 +1,4 @@
+import { foodHasProduct } from '@/lib/foodProducts'
 import type { Food } from '@/lib/foods'
 import { productGrams, type MercadonaProduct } from '@/lib/mercadonaFormat'
 import { formatNumber, parseDecimal } from '@/lib/nutrition'
@@ -54,7 +55,7 @@ export function initialDraft(entry: MatchedLine): LineDraft {
 // productos sin peso como los huevos) y, si hay un alimento vinculado a ese producto, lo elige.
 export function chooseProduct(entry: MatchedLine, draft: LineDraft, product: MercadonaProduct, foods: readonly Food[]): LineDraft {
   const grams = entry.line.weightKg === null ? productGrams(product) : null
-  const linked = foods.find((food) => food.mercadonaProduct?.id === product.id)
+  const linked = foods.find((food) => foodHasProduct(food, product.id))
   return {
     ...draft,
     productId: product.id,

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildDayView } from '@/lib/dayView'
 import { buildMealDetail } from '@/lib/mealDetail'
 import type { MealLog } from '@/lib/mealLogs'
-import { choiceGroup, chosen, expandStock, rowAction } from '@/test/confirmChoice'
+import { chosen, expandStock, rowAction } from '@/test/confirmChoice'
 import { DAY, dayData } from '@/test/dayData'
 import { FOODS } from '@/test/dayFixtures'
 import { ConfirmMealPage } from './ConfirmMealPage'
@@ -170,7 +170,7 @@ describe('ConfirmMealPage · editar, «otra cosa» directa, ✕ y cambiar', () =
     cleanup()
     mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: STOCK }), error: null })
     setup(`/comida/${DAY}/lunch`)
-    await choiceGroup('Daniel')
+    await screen.findByRole('group', { name: 'Daniel' })
     expect(screen.queryByText(/editando lo apuntado/)).not.toBeInTheDocument()
   })
 

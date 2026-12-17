@@ -195,7 +195,7 @@ describe('ConfirmMealPage desde «Mi día»', () => {
   it('sin ?para se pregunta por los dos, sin casilla, y vuelve a «Casa»', async () => {
     const user = userEvent.setup()
     const router = setup('')
-    expect(await screen.findByLabelText('Cómo comió Laura')).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Laura' })).toBeInTheDocument()
     expect(alsoBox()).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
 

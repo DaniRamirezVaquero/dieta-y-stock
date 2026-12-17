@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { BackLink } from '@/components/BackLink'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { PageHeader } from '@/components/PageHeader'
+import { StickySaveBar } from '@/components/StickySaveBar'
 import { PersonDot } from '@/components/PersonDot'
 import { Ban, MapPin, Shuffle, Utensils } from 'lucide-react'
 import { Pills } from '@/components/Pills'
@@ -13,6 +14,10 @@ import { ALREADY_CONFIRMED, NOT_FOUND } from '@/lib/catalogErrors'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import { formatDayInline } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
+import { foodKey } from '@/lib/foodNames'
+import { roundToQuarter } from '@/lib/fractions'
+import { GENERIC_FOODS, GENERIC_UNITS, groupOf } from '@/lib/genericFoods'
+import { allocationText, stockPerLine } from '@/lib/mealAllocation'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines } from '@/lib/dayPortions'
 import { eatingAtHome, shownEntry } from '@/lib/dayView'
@@ -38,6 +43,7 @@ import { defaultAddedGrams, otherConsumption, otherIntake, otherOptions } from '
 import type { Food } from '@/lib/foods'
 import { moveStock } from '@/lib/stock'
 import { ByEyeList } from './ByEyeList'
+import type { FruitChoices } from './FruitChips'
 import { freezable } from './freezable'
 import { FreezeCard } from './FreezeCard'
 import { lineLabels } from './lineLabels'
@@ -48,6 +54,7 @@ import { clearDraft, draftKey, loadDraft, saveDraft, sweepDrafts } from '@/lib/m
 import { EatOutEstimate } from './EatOutEstimate'
 import { PersonPanel, type Choice, type PersonState } from './PersonPanel'
 import { PlanStockCard, type PlanError } from './PlanStockCard'
+import { ReviewStock } from './ReviewStock'
 import type { RowEdit } from './RowActions'
 import { SwapFoodSheet } from './SwapFoodSheet'
 import { doseText } from './useAdditions'
@@ -575,6 +582,41 @@ export function ConfirmMealForm(props: FormProps) {
     rows.add(target.userId, foodId, staple ?? shakeGrams(target, food) ?? swapGrams(target, food), target.key)
   }
 
+  // Mejora 45 (6): si la fila es el genérico «Fruta», chips con la fruta que fue (las de casa primero). Elegir una cambia
+  // la fila por esa fruta en piezas (¼ de paso), sin pasar por el equivalente en gramos: una pieza es una pieza.
+  const pieceGrams = (food: Food) =>
+    food.units.find((unit) => foodKey(unit.name) === 'pieza')?.grams ??
+    food.units.find((unit) => unit.id === food.portionUnitId)?.grams ??
+    GENERIC_UNITS.fruit.grams
+  const atHome = (id: string) => day.stock.some((entry) => entry.foodId === id) || day.presence.get(id)?.inStock === true
+  const fruitChoices = (userId: string, key: string, from: Food, grams: number, edit: RowEdit): FruitChoices | undefined => {
+    if (foodKey(from.name) !== foodKey(GENERIC_FOODS.fruit)) return undefined
+    const options = [...foods.values()]
+      .filter((food) => food.id !== from.id && !food.household && groupOf(food.name) === 'fruit')
+      .sort((a, b) => Number(atHome(b.id)) - Number(atHome(a.id)) || a.name.localeCompare(b.name, 'es'))
+      .slice(0, 6)
+    if (options.length === 0) return undefined
+    return {
+      options: options.map((food) => ({ foodId: food.id, name: food.name, kcal: Math.round((food.kcal * pieceGrams(food)) / 100) })),
+      onPick: (foodId) => {
+        const food = foods.get(foodId)
+        if (!food) return
+        const pieces = Math.max(0.25, roundToQuarter(grams / pieceGrams(from)))
+        edit.onRemove()
+        rows.add(userId, foodId, Math.round(pieces * pieceGrams(food) * 100) / 100, key)
+      },
+      onOther: edit.onSwap,
+    }
+  }
+  const fruitOfMain = (item: DayPerson) => (field: MainField): FruitChoices | undefined => {
+    const food = foods.get(field.foodId)
+    const { userId } = item.member
+    if (!food) return undefined
+    const grams = writtenGrams(field, mains.textsOf(userId)(field)) ?? field.grams
+    return fruitChoices(userId, mainKey(userId, field.ingredientId), food, grams, mainEdit(item)(field))
+
+  }
+
   // Las filas «a ojo» de una persona que no son campos de «Lo que comió» (esos ya se cambian allí): su cantidad va en su
   // tarjeta, con el mismo campo. Quitarla es dejarla a 0 y cambiarla, ponerle otro alimento.
   const eyeRowsOf = (item: DayPerson): EyeRow[] =>
@@ -592,7 +634,8 @@ export function ConfirmMealForm(props: FormProps) {
         reset: () => setByEye(row.foodId, userId, amountText(person.grams, unit)),
         swap: food ? (remove) => setSwap({ userId, key: eyeRowKey(row.foodId, userId), from: { food, grams }, remove }) : undefined,
       })
-      return [{ key: row.foodId, name: row.name, text, unit, invalid: gramsFromText(text, unit) === null, onText: (next) => setByEye(row.foodId, userId, next), edit }]
+      const fruit = food ? fruitChoices(userId, eyeRowKey(row.foodId, userId), food, grams, edit) : undefined
+      return [{ key: row.foodId, name: row.name, text, unit, invalid: gramsFromText(text, unit) === null, onText: (next) => setByEye(row.foodId, userId, next), edit, fruit }]
     })
 
   const eyeInvalid = eaters.map((id) => personOf(id)).flatMap((item) => (item ? eyeRowsOf(item) : [])).find((row) => row.invalid)
@@ -686,6 +729,31 @@ export function ConfirmMealForm(props: FormProps) {
     )
   }
 
+  // «Otra cosa» va dentro de la tarjeta de su persona (mejora 45 (4)).
+  const otherCardOf = (item: DayPerson) => {
+    const userId = item.member.userId
+    return (
+      <OtherMealCard
+        inline
+        person={item}
+        single={firstPerson}
+        items={other.itemsOf(userId)}
+        applied={other.appliedOf(item)}
+        texts={other.texts}
+        kcal={otherIntake(other.appliedOf(item), day, item, entry).kcal}
+        error={other.error?.userId === userId ? other.error : null}
+        removed={other.removed?.userId === userId ? other.removed : null}
+        options={options}
+        stock={day.stock}
+        catalog={day.catalog}
+        onAdd={(value) => other.add(item, value)}
+        onRemove={(key) => other.remove(userId, key)}
+        onUndo={other.undo}
+        onText={(key, text) => other.setText(userId, key, text)}
+      />
+    )
+  }
+
   const mainsOf = (item: DayPerson, own: boolean) => (
     <MainsEditor
       name={item.member.displayName}
@@ -696,6 +764,7 @@ export function ConfirmMealForm(props: FormProps) {
       error={mains.error?.userId === item.member.userId ? mains.error : null}
       onText={(ingredientId, text) => setMain(item.member.userId, ingredientId, text)}
       editOf={mainEdit(item)}
+      fruitOf={fruitOfMain(item)}
       added={addedRows(item)}
       eye={eyeRowsOf(item)}
       onAdd={() => setSwap({ userId: item.member.userId })}
@@ -817,6 +886,25 @@ export function ConfirmMealForm(props: FormProps) {
     return null
   }
 
+  // Mejora 45 (2): «Revisar stock» se abre solo si algo necesita atención.
+  const writtenLines = outgoing.map((line) => ({ ...line, quantity: lineAmount(line, textOf(line)) ?? line.quantity }))
+  const lineStocks = stockPerLine(writtenLines, day.stock, foods)
+  const shortCount = writtenLines.filter((line, index) => line.role !== 'main' && allocationText(line, lineStocks[index]).short > 0).length
+  const stockAttention =
+    planError !== null
+      ? 'Revisa las cantidades'
+      : shortCount > 0
+        ? 'Falta stock'
+        : invalidKeys.size > 0
+          ? 'Revisa las cantidades'
+          : eaters.length > 0 && proposal.batch
+            ? 'Tanda por cocinar'
+            : outgoing.some((line) => culillos.culilloOf(line) !== null)
+              ? 'Queda poco en un envase'
+              : null
+  const [stockOpen, setStockOpen] = useState<boolean | null>(null)
+  const hasLogistics = (eaters.length > 0 && (outgoing.length > 0 || finishRows.length > 0 || proposal.batch !== null)) || candidates.length > 0
+
   const sent = useRef(false)
   useEffect(() => {
     if (!direct || sent.current) return
@@ -858,6 +946,9 @@ export function ConfirmMealForm(props: FormProps) {
             kcal={kcalOf(item)}
             first={firstPerson}
             alone={asked.length === 1}
+            compact={asked.length > 1}
+            differs={allChoice === 'mixed'}
+            other={otherCardOf(item)}
             onChange={(next) => setPerson(item.member.userId, next)}
             away={
               <EatOutEstimate
@@ -904,89 +995,75 @@ export function ConfirmMealForm(props: FormProps) {
           </Card>
         )}
 
-        {otherPeople.map((item) => {
-          const userId = item.member.userId
-          return (
-            <OtherMealCard
-              key={userId}
-              person={item}
-              single={firstPerson}
-              items={other.itemsOf(userId)}
-              applied={other.appliedOf(item)}
-              texts={other.texts}
-              kcal={otherIntake(other.appliedOf(item), day, item, entry).kcal}
-              error={other.error?.userId === userId ? other.error : null}
-              removed={other.removed?.userId === userId ? other.removed : null}
-              options={options}
+        {hasLogistics && (
+          <ReviewStock
+            open={stockOpen ?? stockAttention !== null}
+            onToggle={() => setStockOpen((current) => !(current ?? stockAttention !== null))}
+            attention={stockAttention}
+          >
+          {eaters.length > 0 && outgoing.length > 0 && (
+            <PlanStockCard
+              lines={outgoing}
+              people={day.people}
+              textOf={textOf}
+              invalid={invalidKeys}
               stock={day.stock}
+              foods={day.catalog.foods}
+              error={planError}
+              onText={setLine}
+              culilloOf={culillos.culilloOf}
+              onToggleCulillo={toggleCulillo}
+              editOf={lineEdit}
+            />
+          )}
+
+          {eaters.length > 0 && <ByEyeList rows={finishRows} onToggle={toggleFinished} />}
+
+          {eaters.length > 0 && cook && (
+            <Card>
+              <CardTitle>Cocinas la tanda</CardTitle>
+              <p className="text-body">
+                Salen {cook.servings} raciones: {cook.eatenNow} para hoy y {cook.leftovers} para guardar.
+              </p>
+              <Segmented<StorageLocation>
+                showLabel
+                label={`Dónde guardas las ${cook.leftovers} raciones`}
+                options={PLACE_OPTIONS}
+                value={cookedPlace}
+                onChange={setPlace}
+              />
+            </Card>
+          )}
+
+          {candidates.length > 0 && (
+            <FreezeCard
+              items={candidates}
               catalog={day.catalog}
-              onAdd={(value) => other.add(item, value)}
-              onRemove={(key) => other.remove(userId, key)}
-              onUndo={other.undo}
-              onText={(key, text) => other.setText(userId, key, text)}
+              checked={frozen}
+              onChange={(id, checked) =>
+                setFrozen((current) => {
+                  const next = new Set(current)
+                  if (checked) next.add(id)
+                  else next.delete(id)
+                  return next
+                })
+              }
             />
-          )
-        })}
-
-        {eaters.length > 0 && outgoing.length > 0 && (
-          <PlanStockCard
-            lines={outgoing}
-            people={day.people}
-            textOf={textOf}
-            invalid={invalidKeys}
-            stock={day.stock}
-            foods={day.catalog.foods}
-            error={planError}
-            onText={setLine}
-            culilloOf={culillos.culilloOf}
-            onToggleCulillo={toggleCulillo}
-            editOf={lineEdit}
-          />
+          )}
+          </ReviewStock>
         )}
 
-        {eaters.length > 0 && <ByEyeList rows={finishRows} onToggle={toggleFinished} />}
-
-        {eaters.length > 0 && cook && (
-          <Card>
-            <CardTitle>Cocinas la tanda</CardTitle>
-            <p className="text-body">
-              Salen {cook.servings} raciones: {cook.eatenNow} para hoy y {cook.leftovers} para guardar.
-            </p>
-            <Segmented<StorageLocation>
-              showLabel
-              label={`Dónde guardas las ${cook.leftovers} raciones`}
-              options={PLACE_OPTIONS}
-              value={cookedPlace}
-              onChange={setPlace}
-            />
-          </Card>
-        )}
-
-        {candidates.length > 0 && (
-          <FreezeCard
-            items={candidates}
-            catalog={day.catalog}
-            checked={frozen}
-            onChange={(id, checked) =>
-              setFrozen((current) => {
-                const next = new Set(current)
-                if (checked) next.add(id)
-                else next.delete(id)
-                return next
-              })
-            }
-          />
-        )}
-
-        {error && (
-          <p role="alert" className="text-body text-destructive">
-            {error}
-          </p>
-        )}
-        <Button type="button" className="w-full" disabled={busy} onClick={() => void submit()}>
-          {busy ? 'Guardando…' : takingShake ? 'Guardar con el batido' : editing ? 'Guardar cambios' : consumers > 0 ? confirmLabel : 'Guardar'}
-        </Button>
         <p className="text-label font-normal text-muted-foreground">{NOTE}</p>
+        <StickySaveBar>
+          {error && (
+            <p role="alert" className="text-body text-destructive">
+              {error}
+            </p>
+          )}
+          <Button type="button" className="w-full" disabled={busy} onClick={() => void submit()}>
+            {busy ? 'Guardando…' : takingShake ? 'Guardar con el batido' : editing ? 'Guardar cambios' : consumers > 0 ? confirmLabel : 'Guardar'}
+          </Button>
+        </StickySaveBar>
       </div>
       <SwapFoodSheet
         title={swap?.from ? `Cambiar ${swap.from.food.name}` : 'Añadir un alimento'}

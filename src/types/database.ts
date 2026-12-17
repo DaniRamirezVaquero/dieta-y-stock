@@ -367,14 +367,14 @@ isOneToOne: false
                   ]
                 },"dishes": {
                   Row: {
-                    "batch_friendly": boolean,"created_at": string,"fridge_days": number,"household_id": string,"id": string,"name": string,"steps": (string)[]
+                    "batch_friendly": boolean,"created_at": string,"fixed_proportion": boolean,"fridge_days": number,"household_id": string,"id": string,"name": string,"reference_g": number | null,"steps": (string)[],"total_max_g": number | null,"total_min_g": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_friendly"?: boolean,"created_at"?: string,"fridge_days"?: number,"household_id": string,"id"?: string,"name": string,"steps"?: (string)[]
+                    "batch_friendly"?: boolean,"created_at"?: string,"fixed_proportion"?: boolean,"fridge_days"?: number,"household_id": string,"id"?: string,"name": string,"reference_g"?: number | null,"steps"?: (string)[],"total_max_g"?: number | null,"total_min_g"?: number | null
                   }
                   Update: {
-                    "batch_friendly"?: boolean,"created_at"?: string,"fridge_days"?: number,"household_id"?: string,"id"?: string,"name"?: string,"steps"?: (string)[]
+                    "batch_friendly"?: boolean,"created_at"?: string,"fixed_proportion"?: boolean,"fridge_days"?: number,"household_id"?: string,"id"?: string,"name"?: string,"reference_g"?: number | null,"steps"?: (string)[],"total_max_g"?: number | null,"total_min_g"?: number | null
                   }
                   Relationships: [
                     {
@@ -434,6 +434,32 @@ isOneToOne: false
       columns: ["household_id"]
 isOneToOne: false
       referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"food_products": {
+                  Row: {
+                    "created_at": string,"food_id": string,"household_id": string,"product_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"food_id": string,"household_id": string,"product_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"food_id"?: string,"household_id"?: string,"product_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "food_products_food_fkey"
+      columns: ["household_id","food_id"]
+isOneToOne: false
+      referencedRelation: "foods"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "food_products_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "mercadona_products"
       referencedColumns: ["id"]
     }
                   ]

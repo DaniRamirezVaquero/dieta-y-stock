@@ -271,6 +271,16 @@ describe('foods', () => {
         expect(foodToDraft(data![0]).mercadonaProduct?.id).toBe('2787')
         expect(emptyFoodDraft().mercadonaProduct).toBeNull()
       })
+      it('fetchFoods trae los productos que también sirven y foodToDraft los copia (34 C)', async () => {
+        const embedded = {
+          id: '3724', display_name: 'Pechugas', packaging: 'Bandeja', thumbnail_url: null, size_format: 'kg', unit_size: '0.580',
+          total_units: null, unit_name: null, pack_size: null, drained_weight: null, approx_size: true, is_pack: false, ean: null,
+        }
+        from.mockReturnValue(queryChain({ data: [{ ...row, food_products: [{ mercadona_products: embedded }, { mercadona_products: null }] }], error: null }))
+        const { data } = await fetchFoods('h1')
+        expect(data?.[0].extraProducts?.map((product) => product.id)).toEqual(['3724'])
+        expect(foodToDraft(data![0]).extraProducts?.map((product) => product.id)).toEqual(['3724'])
+      })
     })
 
     describe('ración', () => {

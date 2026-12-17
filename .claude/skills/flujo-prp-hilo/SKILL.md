@@ -55,5 +55,8 @@ No abras la app ni hagas capturas. Cuando la PR exista:
 
 - No fusiona, no aplica migraciones en producción, no despliega funciones a mano, no toca `.env*`.
 - Una fase por hilo; no encadena la siguiente.
-- Pantalla nueva o rediseñada: no la inventa. Si no hay boceto aprobado en `.claude/PRPs/bocetos/`, lo dice y para.
+- Pantalla nueva o rediseñada (o tarjeta que cambia, o controles que cambian de patrón): no la inventa. Si no hay boceto aprobado por Dani, lo prepara así y para:
+  1. Un subagente con `model: opus` diseña el boceto (lee antes `DESIGN.md` y `PRODUCT.md`).
+  2. Lo guarda como HTML autocontenido en `/mnt/project-files/bocetos/<tema>/` y lo **adjunta al mensaje** (`attached_outputs`) para que Dani lo vea renderizado. Nunca un enlace a GitHub, donde solo se ve el código.
+  3. Una vez aprobado, la implementación la hacen subagentes con `model: sonnet`.
 - Habla en español.

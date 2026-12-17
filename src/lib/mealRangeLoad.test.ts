@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => ({
   fetchMealAdditions: vi.fn(),
 }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/targetPeriods', async (original) => ({
+  ...(await original<object>()),
+  fetchTargetPeriods: async () => ({ data: [], error: null }),
+}))
 vi.mock('@/lib/activity', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/activity')>()),
   fetchDailyActivity: mocks.fetchDailyActivity,

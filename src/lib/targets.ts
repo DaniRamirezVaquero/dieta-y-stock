@@ -1,6 +1,7 @@
 import { daysBetween, todayISO } from '@/lib/dates'
 import { ACTIVITY_MIN_DAYS, activityWindow, deriveActivity, type DailyActivity } from '@/lib/activity'
 import type { Measurement, Profile } from '@/lib/profiles'
+import { activePeriodOn, profileWithPeriod, type TargetPeriod } from '@/lib/targetPeriods'
 
 export type Sex = 'female' | 'male'
 export type ActivityLevel = 'sedentary' | 'semisedentary' | 'light' | 'moderate' | 'high'
@@ -148,7 +149,8 @@ function measuredActivity(
 
 // `bodyFatOn`: fecha de la medida de la que sale el % de grasa (null si no hay); puede ser anterior a `measuredOn`.
 export type TargetStatus =
-  | { status: 'ready'; target: DailyTarget; measuredOn: string; bodyFatOn: string | null }
+  // `period`: la etapa (fase 62) que fija el ajuste de ese día; null/ausente = vale el perfil.
+  | { status: 'ready'; target: DailyTarget; measuredOn: string; bodyFatOn: string | null; period?: TargetPeriod | null }
   | { status: 'missingProfile' }
   | { status: 'missingMeasurement' }
 
@@ -157,12 +159,16 @@ export type TargetStatus =
 // más vieja que BODY_FAT_MAX_AGE_DAYS respecto a la del peso (sin grasa fiable se calcula con Mifflin).
 // `activity` null = no se pudo cargar. Indica qué falta si no hay objetivo.
 export function targetFor(
-  profile: Profile | null,
+  baseProfile: Profile | null,
   measurements: Measurement[],
   on: Date,
   activity: DailyActivity[] | null = [],
+  periods: readonly TargetPeriod[] = [],
 ): TargetStatus {
-  if (!profile) return { status: 'missingProfile' }
+  if (!baseProfile) return { status: 'missingProfile' }
+  // Fase 62: la etapa activa ese día sustituye ajuste, proteína y grasa; la fórmula no cambia, cambian las entradas.
+  const period = activePeriodOn(periods, baseProfile.userId, todayISO(on))
+  const profile = profileWithPeriod(baseProfile, period)
   const latest = newest(measurements)
   if (!latest) return { status: 'missingMeasurement' }
   const withFat = newest(measurements.filter((m) => m.bodyFatPct !== null && m.source !== 'health_connect'))
@@ -189,7 +195,7 @@ export function targetFor(
     },
     on,
   )
-  return { status: 'ready', target, measuredOn: latest.measuredOn, bodyFatOn: fat?.measuredOn ?? null }
+  return { status: 'ready', target, measuredOn: latest.measuredOn, bodyFatOn: fat?.measuredOn ?? null, period }
 }
 
 function averageWeight(measurements: Measurement[], lastDay: string): number {

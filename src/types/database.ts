@@ -1113,6 +1113,32 @@ isOneToOne: false
       referencedColumns: ["household_id","id"]
     }
                   ]
+                },"target_periods": {
+                  Row: {
+                    "created_at": string,"ends_on": string | null,"fat_g_per_kg": number | null,"goal_adjustment_pct": number,"household_id": string,"id": string,"name": string,"protein_g_per_kg": number | null,"starts_on": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"ends_on"?: string | null,"fat_g_per_kg"?: number | null,"goal_adjustment_pct": number,"household_id": string,"id"?: string,"name": string,"protein_g_per_kg"?: number | null,"starts_on": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"ends_on"?: string | null,"fat_g_per_kg"?: number | null,"goal_adjustment_pct"?: number,"household_id"?: string,"id"?: string,"name"?: string,"protein_g_per_kg"?: number | null,"starts_on"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "target_periods_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "target_periods_household_id_user_id_fkey"
+      columns: ["household_id","user_id"]
+isOneToOne: false
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
+    }
+                  ]
                 }
           }
           Views: {

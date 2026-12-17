@@ -96,6 +96,10 @@ begin
     (hid, ana_id, current_date - 21, 'renpho', 61.80, 27.5, 41.0, 52.3, null),
     (hid, ana_id, current_date - 3, 'renpho', 61.40, 27.1, 41.1, 52.6, null);
 
+  -- Fase 62: una etapa ya pasada de Dani (no cambia el objetivo de hoy; se ve en su perfil).
+  insert into public.target_periods (household_id, user_id, name, starts_on, ends_on, goal_adjustment_pct)
+  values (hid, dani_id, 'Navidad conservadora', current_date - 60, current_date - 40, -25);
+
   -- Dieta de rotación de 2 semanas, igual todos los días (week y weekday a NULL = todos los días).
   insert into public.diets (household_id, name, starts_on, first_meal, rotation_weeks)
   values (hid, 'Dieta demo', monday, 'breakfast', 2)

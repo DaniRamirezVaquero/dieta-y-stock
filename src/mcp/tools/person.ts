@@ -1,6 +1,7 @@
 import { activitySince, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import { targetMacros } from '@/lib/dayPortions'
 import { MEAL_LABEL } from '@/lib/dietLabels'
+import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { fetchMeasurements, fetchProfiles, type Measurement, type Profile } from '@/lib/profiles'
 import { ageOn, targetFor, type ActivityLevel, type BodyGoal, type TargetStatus } from '@/lib/targets'
 import { dataOf, macrosOut, round, type Owner } from '../shared'
@@ -42,6 +43,7 @@ function targetOut(status: TargetStatus) {
   const { activity } = target
   return {
     ...macrosOut(targetMacros(target)),
+    etapa_activa: status.period ? status.period.name : null,
     proteina_minima_g: target.proteinMinG,
     metabolismo_basal_kcal: target.bmrKcal,
     gasto_diario_kcal: target.tdeeKcal,
@@ -67,14 +69,20 @@ const profileFields = (profile: Profile, now: Date) => ({
   batido: profile.shakeEnabled ? `Sí, en ${MEAL_LABEL[profile.shakeMeal].toLowerCase()}` : 'No',
 })
 
-export type PersonData = { profiles: Profile[]; measurements: Measurement[]; activity: DailyActivity[] | null }
+export type PersonData = {
+  profiles: Profile[]
+  measurements: Measurement[]
+  activity: DailyActivity[] | null
+  // Etapas del objetivo (fase 62); sin ellas vale el perfil.
+  periods?: TargetPeriod[]
+}
 
 export function profileOut(data: PersonData, owner: Owner, now: Date) {
   const profile = data.profiles.find((item) => item.userId === owner.userId) ?? null
   const measurements = data.measurements.filter((item) => item.userId === owner.userId)
   return {
     perfil: profile && profileFields(profile, now),
-    objetivo_diario: targetOut(targetFor(profile, measurements, now, data.activity)),
+    objetivo_diario: targetOut(targetFor(profile, measurements, now, data.activity, data.periods)),
     ultima_medida: measurements.length > 0 ? measurementOut(measurements[0]) : null,
   }
 }
@@ -85,13 +93,14 @@ export function measurementsOut(all: Measurement[], owner: Owner, limit: number,
 }
 
 export async function readProfile(owner: Owner, today: string, now: Date) {
-  const [profiles, measurements, activity] = await Promise.all([
+  const [profiles, measurements, activity, periods] = await Promise.all([
     fetchProfiles(owner.householdId),
     fetchMeasurements(owner.householdId, owner.userId),
     fetchDailyActivity(owner.householdId, activitySince(today)),
+    fetchTargetPeriods(owner.householdId),
   ])
   // Igual que en la app: sin actividad, el objetivo cae al nivel del perfil.
-  const data = { profiles: dataOf(profiles), measurements: dataOf(measurements), activity: activity.data }
+  const data = { profiles: dataOf(profiles), measurements: dataOf(measurements), activity: activity.data, periods: periods.data ?? [] }
   return profileOut(data, owner, now)
 }
 

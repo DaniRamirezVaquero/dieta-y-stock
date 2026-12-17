@@ -1,3 +1,4 @@
+import { fetchTargetPeriods } from '@/lib/targetPeriods'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity } from '@/lib/activity'
 import { LOAD_FAILED } from '@/lib/catalogErrors'
 import { addDays, mondayOf } from '@/lib/dates'
@@ -82,11 +83,12 @@ function shakesOrNone(needs: MealNeed[], data: DayData, dates: string[]): MealNe
 export async function syncMealNeeds(householdId: string, today: string): Promise<Result<null>> {
   const dates = horizonDates(today)
   const mondays = [...new Set([mondayOf(today), mondayOf(addDays(today, NEEDS_HORIZON_DAYS))])]
-  const [members, profiles, measurements, activity, diets, foods, dishes, plans, additions] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plans, additions] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
     fetchDailyActivity(householdId, addDays(today, -ACTIVITY_LOAD_DAYS)),
+    fetchTargetPeriods(householdId),
     fetchDiets(householdId),
     fetchFoods(householdId),
     fetchDishes(householdId),
@@ -125,6 +127,7 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
           profiles: profiles.data,
           measurements: measurements.data,
           activity: activity.data,
+          periods: periods.data ?? [],
           diets: diets.data,
           dietsById,
           foods: foods.data,

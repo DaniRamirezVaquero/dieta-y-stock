@@ -108,6 +108,8 @@ type RowProps = {
 // Plegada: kcal y la proteína frente a su objetivo. Un toque abre las tres barras de macros (el estado se recuerda).
 function TargetRow({ view, entry, portions, menu, people, confirmations, date, now, isToday }: RowProps) {
   const { member, person } = entry
+  // Fase 62: la etapa que fija el objetivo de ese día, si la hay.
+  const period = entry.status.status === 'ready' ? entry.status.period : null
   const [open, setOpen] = usePersistedState(`today:macros-open:${member.userId}`, false, { parse: asBoolean })
   const panelId = useId()
   const eaten = eatenOn({ menu, people }, confirmations, date, now, member.userId)
@@ -148,6 +150,7 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
           <MacroParts intake={eaten ?? ZERO_MACROS} target={target} />{' '}
           <span className="whitespace-nowrap">plan {formatDecimal(planned.kcal, 0)} kcal</span>
         </span>
+        {period && <span className={cn(MACRO_LINE, 'truncate')}>Etapa: {period.name}</span>}
       </button>
       <div id={panelId} hidden={!open} className={cn(open && 'flex flex-col gap-3')}>
         {open && (

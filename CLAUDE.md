@@ -63,6 +63,7 @@ El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus 
 - [`consumo-y-plan.md`](.claude/rules/consumo-y-plan.md): Consumo, plan y salirse del plan (fase 9, retomar la dieta, varios días).
 - [`mercadona.md`](.claude/rules/mercadona.md): Surtido de Mercadona y Open Food Facts (fase 11).
 - [`mcp.md`](.claude/rules/mcp.md): MCP de solo lectura para Claude y Muse (fase 26, ruta B).
+- [`etapas-objetivo.md`](.claude/rules/etapas-objetivo.md): Etapas del objetivo por fechas (fase 62).
 
 ## Diseño
 

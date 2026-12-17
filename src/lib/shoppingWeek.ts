@@ -10,6 +10,7 @@ import { fetchMealConfirmations } from '@/lib/mealLogs'
 import { fetchPlanRange } from '@/lib/plan'
 import { relevantDietIds } from '@/lib/planResolve'
 import { listRange, type ListRange, type ListScope } from '@/lib/shoppingRange'
+import { fetchTargetPeriods } from '@/lib/targetPeriods'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity } from '@/lib/activity'
 import { fetchMeasurements, fetchProfiles } from '@/lib/profiles'
 import { failure, type Result } from '@/lib/result'
@@ -37,12 +38,13 @@ export async function loadShoppingStatic(
   today: string,
   scope: ListScope,
 ): Promise<Result<ShoppingStatic>> {
-  const [members, profiles, measurements, activity, diets, foods, dishes] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
     // Si falla, el objetivo cae al nivel de actividad del perfil.
     fetchDailyActivity(householdId, addDays(monday, -ACTIVITY_LOAD_DAYS)),
+    fetchTargetPeriods(householdId),
     fetchDiets(householdId),
     fetchFoods(householdId, { withHousehold: true }),
     fetchDishes(householdId),
@@ -68,6 +70,7 @@ export async function loadShoppingStatic(
     profiles: profiles.data,
     measurements: measurements.data,
     activity: activity.data,
+    periods: periods.data ?? [],
     diets: diets.data,
     dietsById: new Map(loaded.map((diet) => [diet.id, diet])),
     foods: foods.data,

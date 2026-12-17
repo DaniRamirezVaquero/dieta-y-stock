@@ -21,6 +21,7 @@ import { ShoppingMarginSection } from './ShoppingMarginSection'
 
 import { TargetPanel } from '@/components/TargetSummary'
 import { fetchMeasurements, fetchProfiles, type Measurement, type Profile } from '@/lib/profiles'
+import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import { addDays, todayISO } from '@/lib/dates'
 import { targetFor } from '@/lib/targets'
@@ -166,6 +167,7 @@ function TargetsSection({ householdId }: { householdId: string }) {
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [measurements, setMeasurements] = useState<Measurement[]>([])
   const [activity, setActivity] = useState<DailyActivity[] | null>([])
+  const [periods, setPeriods] = useState<TargetPeriod[]>([])
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
 
@@ -176,8 +178,9 @@ function TargetsSection({ householdId }: { householdId: string }) {
       fetchProfiles(householdId),
       fetchMeasurements(householdId),
       fetchDailyActivity(householdId, addDays(todayISO(), -ACTIVITY_LOAD_DAYS)),
+      fetchTargetPeriods(householdId),
     ]).then(
-      ([loadedMembers, loadedProfiles, loadedMeasurements, loadedActivity]) => {
+      ([loadedMembers, loadedProfiles, loadedMeasurements, loadedActivity, loadedPeriods]) => {
         if (ignore) return
         if (!loadedMembers.data || !loadedProfiles.data || !loadedMeasurements.data) {
           setFailed(true)
@@ -189,6 +192,7 @@ function TargetsSection({ householdId }: { householdId: string }) {
         setMeasurements(loadedMeasurements.data)
         // Si la actividad no carga, el objetivo usa el nivel de actividad del perfil.
         setActivity(loadedActivity.data)
+        setPeriods(loadedPeriods.data ?? [])
         setLoaded(true)
       },
     )
@@ -221,6 +225,7 @@ function TargetsSection({ householdId }: { householdId: string }) {
                 measurements.filter((measurement) => measurement.userId === member.userId),
                 now,
                 activity,
+                periods,
               )}
             />
           ))}

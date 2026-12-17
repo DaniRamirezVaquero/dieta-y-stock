@@ -1,7 +1,8 @@
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines } from '@/lib/dayPortions'
+import type { DietItem } from '@/lib/diets'
 import { homePortions, withoutShakeSwap, type DayPerson, type DayView } from '@/lib/dayView'
-import { isMainRole } from '@/lib/dishes'
+import { isMainRole, type Dish } from '@/lib/dishes'
 import { MAX_GRAMS, MAX_SERVINGS } from '@/lib/mealConsumption'
 import type { Food } from '@/lib/foods'
 import type { ConsumptionLine } from '@/lib/mealLogs'
@@ -14,7 +15,8 @@ import { parseDecimal } from '@/lib/decimal'
 // «Comí en casa, pero otra cosa» (fase 20): lo que una persona apunta en lugar de la opción del plan.
 export type OtherLine = { key: string; foodId: string; name: string; grams: number; counts: boolean }
 export type OtherItem =
-  | { key: string; kind: 'food'; foodId: string; grams: number }
+  // `recommendedG`: la cantidad con que entró, calculada para cubrir el macro principal del alimento en esa comida.
+  | { key: string; kind: 'food'; foodId: string; grams: number; recommendedG?: number }
   // Raciones enteras de un plato preparado que hay en el stock.
   | { key: string; kind: 'leftover'; dishId: string; servings: number }
   // Un plato de la biblioteca que se cocina ahora: sus ingredientes, con las cantidades de su ración.
@@ -123,10 +125,97 @@ export function parseOtherChoice(value: string): OtherChoice | null {
   return match && id !== '' ? { kind: match, id } : null
 }
 
-export function newOtherItem(choice: OtherChoice, key: string, view: DayView, person: DayPerson, entry: MenuEntry): OtherItem | null {
+const RECOMMENDED_ID = 'recommended'
+const MACRO_ROLE = { protein: 'main_protein', carb: 'main_carb' } as const
+
+// Lo que ya cuenta como comido en esa «otra cosa» (alimentos y líneas de platos con cantidad), como líneas con cantidad.
+function loggedItems(others: OtherItem[]): DietItem[] {
+  const parts = others.flatMap((item) =>
+    item.kind === 'food' ? [{ foodId: item.foodId, grams: item.grams }] : item.kind === 'dish' ? item.lines.filter((line) => line.counts) : [],
+  )
+  return parts
+    .filter((part) => Number.isFinite(part.grams) && part.grams > 0)
+    .map((part, index) => ({
+      id: `logged:${index}`,
+      dishId: null,
+      foodId: part.foodId,
+      name: '',
+      amount: part.grams,
+      unitName: null,
+      unitGrams: null,
+    }))
+}
+
+// Gramos de `food` que cubren el macro principal (proteína o hidratos) que le tocaba a esa comida a `person`, según el
+// reparto del motor para el día (como si el alimento fuera la principal de la comida), descontando lo que `others` ya
+// cubre. Respeta los topes de ración del alimento. null: sin objetivo, básico o alimento sin macro principal claro.
+export function recommendedGrams(view: DayView, person: DayPerson, entry: MenuEntry, food: Food, others: OtherItem[] = []): number | null {
+  const role = food.category === 'protein' || food.category === 'carb' ? MACRO_ROLE[food.category] : null
+  if (role === null || food.isStaple) return null
+  const dish: Dish = {
+    id: RECOMMENDED_ID,
+    name: food.name,
+    batchFriendly: false,
+    fridgeDays: 0,
+    steps: [],
+    ingredients: [
+      {
+        id: RECOMMENDED_ID,
+        foodId: food.id,
+        foodName: food.name,
+        role,
+        amount: null,
+        unitId: null,
+        unitName: null,
+        unitGrams: null,
+        basis: null,
+        countsKcal: true,
+        share: 100,
+        minAmount: null,
+        maxAmount: null,
+        prep: null,
+      },
+    ],
+  }
+  const withDish: DayView = { ...view, catalog: { ...view.catalog, dishes: new Map(view.catalog.dishes).set(dish.id, dish) } }
+  const synthetic: MenuEntry = {
+    ...entry,
+    isFree: false,
+    option: {
+      id: `other:${RECOMMENDED_ID}`,
+      name: food.name,
+      description: null,
+      selected: true,
+      own: false,
+      itemGroups: [],
+      items: [
+        { id: 'other', dishId: dish.id, foodId: null, name: dish.name, amount: null, unitName: null, unitGrams: null },
+        ...loggedItems(others),
+      ],
+    },
+  }
+  const grams = scaledMains(withDish, person, entry, synthetic)?.get(RECOMMENDED_ID)
+  if (grams === undefined || !Number.isFinite(grams) || grams <= 0) return null
+  // Con unidad de ración (huevo, lata…), en unidades enteras; si no, en gramos enteros.
+  const unit = food.units.find((candidate) => candidate.id === food.portionUnitId)
+  const rounded = unit && unit.grams > 0 ? Math.max(1, Math.round(grams / unit.grams)) * unit.grams : Math.round(grams)
+  return rounded > 0 ? rounded : null
+}
+
+export function newOtherItem(
+  choice: OtherChoice,
+  key: string,
+  view: DayView,
+  person: DayPerson,
+  entry: MenuEntry,
+  others: OtherItem[] = [],
+): OtherItem | null {
   if (choice.kind === 'food') {
     const food = view.catalog.foods.get(choice.id)
-    return food ? { key, kind: 'food', foodId: food.id, grams: defaultAddedGrams(food) ?? displayUnit(food)?.grams ?? DEFAULT_GRAMS } : null
+    if (!food) return null
+    const recommendedG = recommendedGrams(view, person, entry, food, others)
+    if (recommendedG !== null) return { key, kind: 'food', foodId: food.id, grams: recommendedG, recommendedG }
+    return { key, kind: 'food', foodId: food.id, grams: defaultAddedGrams(food) ?? displayUnit(food)?.grams ?? DEFAULT_GRAMS }
   }
   if (choice.kind === 'leftover') {
     return view.catalog.dishes.has(choice.id) ? { key, kind: 'leftover', dishId: choice.id, servings: 1 } : null

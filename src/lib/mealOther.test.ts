@@ -75,11 +75,49 @@ describe('dishServing', () => {
 
 describe('newOtherItem y otherIntake', () => {
   it('un alimento arranca en su unidad casera, o en 100 g, y suma sus macros', () => {
+    const yogur = newOtherItem({ kind: 'food', id: FOODS.yogur.id }, 'k1', view, dani, lunch)!
+    expect(yogur).toEqual({ key: 'k1', kind: 'food', foodId: FOODS.yogur.id, grams: 100 })
+    const zanahoria = newOtherItem({ kind: 'food', id: FOODS.zanahoria.id }, 'k2', view, dani, lunch)!
+    expect(zanahoria).toEqual({ key: 'k2', kind: 'food', foodId: FOODS.zanahoria.id, grams: 100 })
+    expect(otherIntake([yogur], view, dani, lunch).kcal).toBeCloseTo(60, 5)
+  })
+
+  it('un alimento de proteína o hidratos entra con la cantidad recomendada y su marca (mejora 84)', () => {
+    const pollo = newOtherItem({ kind: 'food', id: FOODS.pollo.id }, 'k1', view, dani, lunch)!
+    if (pollo.kind !== 'food') throw new Error('alimento')
+    expect(pollo.recommendedG).toBeGreaterThan(0)
+    expect(pollo.grams).toBe(pollo.recommendedG)
+    expect(Number.isInteger(pollo.grams)).toBe(true)
+    // El almuerzo pesa más que la merienda: la recomendación sigue el reparto del día.
+    const snack = view.menu.find((entry) => entry.meal === 'snack')!
+    const small = newOtherItem({ kind: 'food', id: FOODS.pollo.id }, 'k2', view, dani, snack)!
+    expect(small.kind === 'food' && small.grams).toBeLessThan(pollo.grams)
+    // Y es de la persona que confirma.
+    const other = newOtherItem({ kind: 'food', id: FOODS.pollo.id }, 'k3', view, laura, lunch)!
+    expect(other).toMatchObject({ kind: 'food' })
+  })
+
+  it('con otros alimentos ya apuntados, la recomendación descuenta lo que cubren', () => {
+    const snack = view.menu.find((entry) => entry.meal === 'snack')!
+    const alone = newOtherItem({ kind: 'food', id: FOODS.pollo.id }, 'k1', view, dani, snack)!
+    const eaten: OtherItem = { key: 'k0', kind: 'food', foodId: FOODS.salmon.id, grams: 150 }
+    const after = newOtherItem({ kind: 'food', id: FOODS.pollo.id }, 'k2', view, dani, snack, [eaten])!
+    if (alone.kind !== 'food' || after.kind !== 'food') throw new Error('alimento')
+    expect(after.grams).toBeLessThan(alone.grams)
+  })
+
+  it('un alimento con unidad de ración se recomienda en unidades enteras', () => {
     const huevo = newOtherItem({ kind: 'food', id: FOODS.huevo.id }, 'k1', view, dani, lunch)!
-    expect(huevo).toMatchObject({ kind: 'food', grams: 60 })
-    const pollo = newOtherItem({ kind: 'food', id: FOODS.pollo.id }, 'k2', view, dani, lunch)!
-    expect(pollo).toMatchObject({ grams: 100 })
-    expect(otherIntake([pollo], view, dani, lunch).kcal).toBeCloseTo(110, 5)
+    if (huevo.kind !== 'food') throw new Error('alimento')
+    expect(huevo.grams % 60).toBe(0)
+  })
+
+  it('mixto, básico o sin objetivo: entra como antes, sin marca', () => {
+    const aove = newOtherItem({ kind: 'food', id: FOODS.aove.id }, 'k1', view, dani, lunch)!
+    expect(aove).not.toHaveProperty('recommendedG')
+    const noTarget = { ...dani, status: { status: 'no_profile' } } as unknown as typeof dani
+    const pollo = newOtherItem({ kind: 'food', id: FOODS.pollo.id }, 'k2', view, noTarget, lunch)!
+    expect(pollo).toEqual({ key: 'k2', kind: 'food', foodId: FOODS.pollo.id, grams: 100 })
   })
 
   it('las sobras arrancan en 1 ración y valen la ración de esa persona', () => {

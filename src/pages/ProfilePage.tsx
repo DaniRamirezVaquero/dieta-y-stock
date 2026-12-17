@@ -29,6 +29,7 @@ import { MeasurementForm } from '@/pages/profile/MeasurementForm'
 import { MeasurementList } from '@/pages/profile/MeasurementList'
 import { proteinFoodsOf, type ProteinFood } from '@/pages/profile/mealSettings'
 import { ProfileForm, ProfileReadOnly } from '@/pages/profile/ProfileForm'
+import { PeriodsSection } from '@/pages/profile/PeriodsSection'
 import { ProteinWeekCard } from '@/pages/profile/ProteinWeekCard'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { ROUTES } from '@/routes/paths'
@@ -82,6 +83,7 @@ type ProfileContentProps = {
   mealTimes: MealTimes
   mealTimesError: string | null
   onProfileSaved: (profile: Profile) => void
+  onPeriodsChange: (update: (current: TargetPeriod[]) => TargetPeriod[]) => void
   // Recibe una función para no depender de la lista capturada al render (guardados casi simultáneos).
   onMeasurementsChange: (update: (current: Measurement[]) => Measurement[]) => void
 }
@@ -99,6 +101,7 @@ function ProfileContent({
   mealTimes,
   mealTimesError,
   onProfileSaved,
+  onPeriodsChange,
   onMeasurementsChange,
 }: ProfileContentProps) {
   const [editor, setEditor] = useState<EditorState>({ mode: 'closed' })
@@ -161,6 +164,17 @@ function ProfileContent({
           <ProteinWeekCard householdId={membership.householdId} profile={profile} target={status.target} />
         </div>
       )}
+
+      <PeriodsSection
+        householdId={membership.householdId}
+        userId={member.userId}
+        canEdit={canEdit}
+        periods={periods}
+        profile={profile}
+        measurements={measurements}
+        activity={activity}
+        onChange={onPeriodsChange}
+      />
 
       <Section title="Perfil">
         {canEdit ? (
@@ -308,6 +322,9 @@ export function ProfilePage() {
           mealTimes={state.mealTimes}
           mealTimesError={state.mealTimesError}
           onProfileSaved={(profile) => setState((current) => (current.status === 'ready' ? { ...current, profile } : current))}
+          onPeriodsChange={(update) =>
+            setState((current) => (current.status === 'ready' ? { ...current, periods: update(current.periods) } : current))
+          }
           onMeasurementsChange={(update) =>
             setState((current) => (current.status === 'ready' ? { ...current, measurements: update(current.measurements) } : current))
           }

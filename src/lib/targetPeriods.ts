@@ -1,3 +1,5 @@
+import { formatDateRange, formatDayRecent } from '@/lib/dates'
+import { formatDecimal } from '@/lib/decimal'
 import { FAT_G_PER_KG, GOAL_ADJUSTMENT_PCT, PROTEIN_G_PER_KG, type Profile } from '@/lib/profiles'
 import { failure, success, type Result } from '@/lib/result'
 import { markPlanChanged } from '@/lib/scheduleSignal'
@@ -203,4 +205,16 @@ export async function deleteTargetPeriod(householdId: string, id: string): Promi
   if (data.length === 0) return failure(PERMISSION_MESSAGE)
   markPlanChanged()
   return success(id)
+}
+
+const MINUS = '−'
+export const signedPct = (pct: number): string =>
+  pct === 0 ? '0 %' : `${pct < 0 ? MINUS : '+'}${formatDecimal(Math.abs(pct))} %`
+
+// «Hasta el 4 ene · −25 %», «11–17 ene · −30 %» o «Desde el 5 ene · −25 %» si no tiene fin.
+export function periodSummary(period: TargetPeriod, today: string): string {
+  const pct = signedPct(period.goalAdjustmentPct)
+  if (period.endsOn === null) return `Desde el ${formatDayRecent(period.startsOn, today)} · ${pct}`
+  if (period.startsOn <= today && today <= period.endsOn) return `Hasta el ${formatDayRecent(period.endsOn, today)} · ${pct}`
+  return `${formatDateRange(period.startsOn, period.endsOn)} · ${pct}`
 }

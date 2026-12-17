@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { PORTION_RANGE_MAX_G } from '@/lib/dishRange'
-import { PREP_MAX_LENGTH } from '@/lib/dishes'
+import { PREP_MAX_LENGTH } from '@/lib/dishPrep'
 import { DISH_STEPS_MAX, DISH_STEP_MAX_LENGTH } from '@/lib/dishSteps'
 import { MAX_ROTATION_WEEKS, isRotationWeek, type RotationWeek } from '@/lib/dietLabels'
 import { normalizeSearch } from '@/lib/text'

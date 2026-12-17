@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { pluralizeUnit } from '@/lib/text'
 import type { Json } from '@/types/database'
 import { markPlanChanged } from '@/lib/scheduleSignal'
+import { PREP_MAX_LENGTH } from '@/lib/dishPrep'
 
 export type DishIngredient = {
   id: string
@@ -66,7 +67,7 @@ export type IngredientDraft = {
   prep: string
 }
 
-export const PREP_MAX_LENGTH = 40
+export { PREP_MAX_LENGTH }
 
 export type DishDraft = {
   id?: string

@@ -15,7 +15,21 @@ const SIZE_NAME: Record<Size, RegExp> = { light: /^Ligera$/, normal: /^Normal$/,
 // Las píldoras de «¿Cómo fue?» de una persona.
 export const choiceGroup = async (name: string) => within(await screen.findByRole('group', { name: `Cómo comió ${name}` }))
 
+// Con varias personas las píldoras de cada una van plegadas tras «Cambiar» (un solo «¿Cómo fue?» arriba): se despliegan.
+async function openChoice(user: UserEvent, name: string) {
+  await screen.findByRole('group', { name })
+  const toggle = screen.queryByRole('button', { name: `Cambiar cómo comió ${name}` })
+  if (toggle) await user.click(toggle)
+}
+
+// Despliega las píldoras de todas las personas (con varias, van plegadas tras «Cambiar»).
+export async function openChoices(user: UserEvent) {
+  await screen.findAllByRole('group')
+  for (const toggle of screen.queryAllByRole('button', { name: /^Cambiar cómo comió / })) await user.click(toggle)
+}
+
 export async function choose(user: UserEvent, name: string, choice: Choice) {
+  await openChoice(user, name)
   await user.click((await choiceGroup(name)).getByRole('button', { name: CHOICE_NAME[choice] }))
 }
 
@@ -26,9 +40,18 @@ export async function chooseSize(user: UserEvent, name: string, size: Size) {
 
 // La opción elegida de una persona (la píldora con aria-pressed).
 export async function chosen(name: string): Promise<Choice> {
-  const group = await choiceGroup(name)
-  const pressed = group.getAllByRole('button').find((button) => button.getAttribute('aria-pressed') === 'true')
-  const found = (Object.keys(CHOICE_NAME) as Choice[]).find((key) => pressed && CHOICE_NAME[key].test(pressed.textContent ?? ''))
+  await screen.findByRole('group', { name })
+  const group = screen.queryByRole('group', { name: `Cómo comió ${name}` })
+  // Plegada (varias personas, todas igual): la elección se lee en el resumen de su tarjeta.
+  const buttons = group
+    ? within(group).getAllByRole('button').filter((button) => button.getAttribute('aria-pressed') === 'true')
+    : []
+  const texts = group
+    ? buttons.map((button) => button.textContent ?? '')
+    : (Object.values(CHOICE_NAME) as RegExp[]).flatMap((pattern) =>
+        within(screen.getByRole('group', { name })).queryAllByText(pattern).map((node) => node.textContent ?? ''),
+      )
+  const found = (Object.keys(CHOICE_NAME) as Choice[]).find((key) => texts.some((text) => CHOICE_NAME[key].test(text)))
   if (!found) throw new Error(`Sin opción elegida para ${name}`)
   return found
 }
@@ -39,13 +62,21 @@ export async function rowAction(user: UserEvent, row: string, action: 'Cambiar' 
   await user.click(await screen.findByRole('menuitem', { name: new RegExp(`^${action}`) }))
 }
 
+// «Revisar stock» llega plegado salvo que algo necesite atención.
+export async function openStock(user: UserEvent) {
+  const toggle = await screen.findByRole('button', { name: /^Revisar stock/ })
+  if (toggle.getAttribute('aria-expanded') === 'false') await user.click(toggle)
+}
+
 // «Sale del stock» llega plegada: se despliega para tocar lo que no falta.
 export async function expandStock(user: UserEvent) {
+  await openStock(user)
   await user.click(await screen.findByRole('button', { name: /^Ver todo lo que sale/ }))
 }
 
 // La misma opción para todas las personas a la vez (las tarjetas ya no llevan un control común).
 export async function chooseAll(user: UserEvent, choice: Choice) {
+  await openChoices(user)
   await screen.findAllByRole('group', { name: /^Cómo comió / })
   for (const group of screen.getAllByRole('group', { name: /^Cómo comió / })) {
     await user.click(within(group).getByRole('button', { name: CHOICE_NAME[choice] }))

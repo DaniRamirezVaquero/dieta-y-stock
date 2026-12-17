@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALREADY_CONFIRMED } from '@/lib/catalogErrors'
 import { buildDayView } from '@/lib/dayView'
-import { choose, chooseAll, chooseSize, chosen, expandStock } from '@/test/confirmChoice'
+import { choose, chooseAll, chooseSize, chosen, expandStock, openStock } from '@/test/confirmChoice'
 import { DAY, dayData } from '@/test/dayData'
 import { FOODS, LENTEJAS_CON_POLLO, SALMON_CON_PATATA, dishItem, option } from '@/test/dayFixtures'
 import { ConfirmMealPage } from './ConfirmMealPage'
@@ -713,6 +713,7 @@ describe('ConfirmMealPage', () => {
     const user = userEvent.setup()
     setup(`/comida/${DAY}/lunch?como=fuera`)
 
+    await openStock(user)
     await user.click(await screen.findByRole('checkbox', { name: /Pechuga de pollo/ }))
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
 
@@ -727,6 +728,7 @@ describe('ConfirmMealPage', () => {
     })
     setup(`/comida/${DAY}/lunch`)
 
+    await openStock(userEvent.setup())
     expect(await screen.findByRole('checkbox', { name: /Pechuga de pollo/ })).toBeInTheDocument()
   })
 
@@ -954,6 +956,7 @@ describe('ConfirmMealPage', () => {
     mocks.moveStock.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar.' } })
     const router = setup(`/comida/${DAY}/lunch?como=fuera`)
 
+    await openStock(user)
     await user.click(await screen.findByRole('checkbox', { name: /Pechuga de pollo/ }))
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
 
@@ -968,6 +971,7 @@ describe('ConfirmMealPage', () => {
       .mockResolvedValueOnce({ data: null, error: null })
     const router = setup(`/comida/${DAY}/lunch?como=fuera`)
 
+    await openStock(user)
     await user.click(await screen.findByRole('checkbox', { name: /Pechuga de pollo/ }))
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('La comida ya está confirmada, pero no se ha podido congelar todo.')
@@ -1001,6 +1005,7 @@ describe('ConfirmMealPage', () => {
 
   it('al congelar, cada envase dice si está abierto o cerrado', async () => {
     setup(`/comida/${DAY}/lunch?como=fuera`)
+    await openStock(userEvent.setup())
     expect(await screen.findByRole('checkbox', { name: /Pechuga de pollo · .* · cerrado/ })).toBeInTheDocument()
   })
 
@@ -1027,7 +1032,7 @@ describe('ConfirmMealPage', () => {
       await user.clear(field)
       await user.type(field, text)
     }
-    const panelOf = (name: string) => screen.getByRole('group', { name: `Cómo comió ${name}` }).closest<HTMLElement>('[data-slot="card"]')!
+    const panelOf = (name: string) => screen.getByRole('group', { name })
     const kcalOf = (name: string) => within(panelOf(name)).getByText(/kcal$/).textContent
 
     it('cada principal sale en el panel de su persona con lo propuesto', async () => {

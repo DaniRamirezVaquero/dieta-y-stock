@@ -3,12 +3,15 @@ import { Fragment, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { RowMenu } from '@/components/RowMenu'
 import { todayISO } from '@/lib/dates'
+import { formatDecimal } from '@/lib/decimal'
+import { SHORTFALL_SHOW_G } from '@/lib/dayPortions'
 import { isShakeMeal, type Catalog } from '@/lib/dayPortions'
 import type { DayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import type { Food } from '@/lib/foods'
 import { roundToQuarter } from '@/lib/fractions'
-import { additionsOf, hasShakeOn, replacesShake } from '@/lib/mealAdditionsView'
+import { additionsOf, hasShakeOn } from '@/lib/mealAdditionsView'
+import type { MealAddition } from '@/lib/mealAdditions'
 import type { AddedItem } from '@/lib/mealDetail'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { expectedProtein, proteinLow } from '@/lib/proteinForecast'
@@ -25,19 +28,36 @@ function amountOf(food: Food | undefined, grams: number) {
 }
 
 // `shakeAction`: lo que va bajo la fila del batido («Mover a la merienda»).
-type RowsProps = { person: DayPerson; meal: MealType; catalog: Catalog; additions: AdditionApi; shakeAction?: ReactNode }
+// `missingWithout`: proteína que faltaría sin el batido añadido (mejora 81).
+type RowsProps = {
+  person: DayPerson
+  meal: MealType
+  catalog: Catalog
+  additions: AdditionApi
+  shakeAction?: ReactNode
+  missingWithout?: (addition: MealAddition) => number | null
+}
 
 // Lo que se ha añadido a esta comida, fila a fila, con «⋯ › Quitar» (solo mientras la persona no la haya confirmado).
-export function AddedRows({ person, meal, catalog, additions, shakeAction }: RowsProps) {
+export function AddedRows({ person, meal, catalog, additions, shakeAction, missingWithout }: RowsProps) {
   const { displayName } = person.member
   return additionsOf(person, meal).map((addition) => {
     const food = catalog.foods.get(addition.foodId)
     const isShake = addition.kind === 'shake'
     const name = isShake ? 'Batido' : (food?.name ?? 'Alimento')
-    const replaces = replacesShake(addition, person.portions?.shake ?? null)
-    // Movido desde la comida del perfil: quitarlo lo devuelve allí.
-    const moved = isShake && person.profile?.shakeMeal !== undefined && person.profile.shakeMeal !== addition.meal
-    const backToPlan = moved ? 'Volver al plan' : 'Volver a la dosis del plan'
+    // Mejora 81: la acción se nombra por lo que pasa de verdad al quitar: el motor pone su comodín (con su dosis) o no
+    // queda batido.
+    const without = person.portions?.shakeWithoutAddition
+    const left = isShake ? (without !== undefined ? without : (person.portions?.shake ?? null)) : null
+    const replaces = left !== null
+    const missing = isShake && !replaces ? (missingWithout?.(addition) ?? 0) : 0
+    const removeLabel = !isShake
+      ? 'Quitar'
+      : replaces
+        ? `Volver a la dosis del plan, ${formatDecimal(left.grams, 0)} g`
+        : missing >= SHORTFALL_SHOW_G
+          ? `Quitar batido añadido, faltarán ${formatDecimal(missing, 0)} g de proteína`
+          : 'Quitar batido añadido'
     // El batido que sustituye a la comida no se suma a nada: sin «+».
     const alone = person.portions?.meals[meal]?.replacedByShake
     return (
@@ -58,7 +78,7 @@ export function AddedRows({ person, meal, catalog, additions, shakeAction }: Row
               label={`Opciones de ${name}`}
               items={[
                 {
-                  label: replaces ? backToPlan : 'Quitar',
+                  label: removeLabel,
                   onSelect: () => additions.remove({ name: displayName, meal }, addition, name),
                   destructive: !replaces,
                 },

@@ -550,6 +550,17 @@ describe('computeDayPortions: batido omitido', () => {
     expect(shakeFallbackText(result.shakeFallback!, 'snack')).toBe('Batido en la merienda: hoy no hay media mañana')
   })
 
+  it('mejora 81: con un batido añadido, shakeWithoutAddition dice qué pondría el motor al quitarlo', () => {
+    const added = { meal: 'snack' as const, foodId: FOODS.whey.id, grams: 30 }
+    const withAdded = computeDayPortions(menuOf(), { ...person(SHORT_PROTEIN, { ...shakeOn, shakeMeal: 'snack' }), shakeAddition: added }, CATALOG, 2)
+    const without = computeDayPortions(menuOf(), person(SHORT_PROTEIN, { ...shakeOn, shakeMeal: 'snack' }), CATALOG, 2)
+    expect(withAdded.shakeWithoutAddition).toEqual(without.shake)
+    expect(without.shakeWithoutAddition).toBeUndefined()
+    // Sin media mañana: al quitarlo, el comodín cae a la merienda (mejora 78).
+    const fell = computeDayPortions(menuOf(), { ...person(SHORT_PROTEIN, { ...shakeOn, shakeMeal: 'mid_morning' }), shakeAddition: added }, CATALOG, 2)
+    expect(fell.shakeWithoutAddition).toMatchObject({ meal: 'snack' })
+  })
+
   it('mejora 78: si la media mañana es libre también cae a la merienda; y al revés', () => {
     const base = standardDiet()
     const freeMid = makeDiet('dx', '2026-10-26', [...base.slots, slot('mid_morning', [], { isFree: true })])
@@ -634,7 +645,7 @@ describe('computeDayPortions: el batido sustituye a la comida', () => {
     const added = { meal: 'snack' as const, foodId: FOODS.whey.id, grams: 60 }
     const without = computeDayPortions(menuOf(), person(SHORT_PROTEIN, replaces), CATALOG, 2)
     const withAdded = computeDayPortions(menuOf(), { ...person(SHORT_PROTEIN, replaces), shakeAddition: added }, CATALOG, 2)
-    expect(withAdded).toEqual(without)
+    expect({ ...withAdded, shakeWithoutAddition: undefined }).toEqual({ ...without, shakeWithoutAddition: undefined })
   })
 
   it('añadir a mano el batido cuando la comida del perfil no existe ese día no recorta las principales (bug 77)', () => {

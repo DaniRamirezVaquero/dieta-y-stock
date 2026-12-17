@@ -35,18 +35,38 @@ describe('AddedRows', () => {
     expect(additions.remove).toHaveBeenCalledWith({ name: 'Daniel', meal: 'breakfast' }, food, 'Huevo')
   })
 
-  it('el batido que sustituye al del plan se quita como «Volver a la dosis del plan»', async () => {
+  it('el batido que sustituye al del plan se quita como «Volver a la dosis del plan, X g»', async () => {
     render(<AddedRows person={personWith([shake], true)} meal="breakfast" catalog={catalog} additions={api()} />)
     await userEvent.click(screen.getByRole('button', { name: 'Opciones de Batido' }))
-    expect(await screen.findByRole('menuitem', { name: /^Volver a la dosis del plan/ })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: /^Volver a la dosis del plan, 30 g/ })).toBeInTheDocument()
   })
 
-  it('un batido movido de su comida se quita como «Volver al plan», y debajo va su acción', async () => {
+  it('sin comodín al quitarlo se llama «Quitar batido añadido»', async () => {
+    render(<AddedRows person={personWith([shake], false)} meal="breakfast" catalog={catalog} additions={api()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Opciones de Batido' }))
+    expect(await screen.findByRole('menuitem', { name: /^Quitar batido añadido(?!,)/ })).toBeInTheDocument()
+  })
+
+  it('sin comodín y con el día corto, dice cuánto faltará', async () => {
+    render(<AddedRows person={personWith([shake], false)} meal="breakfast" catalog={catalog} additions={api()} missingWithout={() => 18.4} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Opciones de Batido' }))
+    expect(await screen.findByRole('menuitem', { name: /^Quitar batido añadido, faltarán 18 g de proteína/ })).toBeInTheDocument()
+  })
+
+  it('manda lo que pondría el motor sin el añadido (shakeWithoutAddition)', async () => {
+    const person = personWith([shake], true)
+    person.portions!.shakeWithoutAddition = null
+    render(<AddedRows person={person} meal="breakfast" catalog={catalog} additions={api()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Opciones de Batido' }))
+    expect(await screen.findByRole('menuitem', { name: /^Quitar batido añadido(?!,)/ })).toBeInTheDocument()
+  })
+
+  it('un batido movido de su comida se quita con la dosis del plan, y debajo va su acción', async () => {
     const moved = { ...personWith([shake], true), profile: { shakeMeal: 'snack' } } as unknown as DayPerson
     render(<AddedRows person={moved} meal="breakfast" catalog={catalog} additions={api()} shakeAction={<p>Acción del batido</p>} />)
     expect(screen.getByText('Acción del batido')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Opciones de Batido' }))
-    expect(await screen.findByRole('menuitem', { name: /^Volver al plan/ })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: /^Volver a la dosis del plan, 30 g/ })).toBeInTheDocument()
   })
 
   it('el batido que sustituye a la comida se pinta sin «+»', () => {

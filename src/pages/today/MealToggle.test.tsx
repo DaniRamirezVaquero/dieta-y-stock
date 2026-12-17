@@ -83,4 +83,21 @@ describe('MealToggle', () => {
     setup({ confirmed: true, expanded: true })
     expect(screen.getByText('Lentejas con verduras y pollo')).not.toHaveClass('line-clamp-2')
   })
+
+  it('confirmada con otra cosa o fuera con registro: el plato del plan va tachado, sin sello', () => {
+    const { container } = setup({ confirmed: true, struck: true })
+    expect(screen.getByText('Lentejas con verduras y pollo')).toHaveClass('line-through', 'text-muted-foreground')
+    expect(container.querySelector('[data-seal]')).toBeNull()
+  })
+
+  it('confirmada según el plan: el plato sin tachar', () => {
+    setup({ confirmed: true })
+    expect(screen.getByText('Lentejas con verduras y pollo')).not.toHaveClass('line-through')
+  })
+
+  it('con platos por persona, solo se tacha el de quien no lo comió', () => {
+    setup({ confirmed: false, dishes: [{ ...DISHES[0], struck: true }, DISHES[1]] })
+    expect(screen.getByText(DISHES[0].dish)).toHaveClass('line-through')
+    expect(screen.getByText(DISHES[1].dish)).not.toHaveClass('line-through')
+  })
 })

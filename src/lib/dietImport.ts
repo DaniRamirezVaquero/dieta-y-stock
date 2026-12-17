@@ -333,7 +333,7 @@ export function buildImportDraft(file: DietFile, catalog: Catalog, context: Buil
         minG: isMain ? amountText(ingredient.racion_min_g) : '',
         maxG: isMain ? amountText(ingredient.racion_max_g) : '',
         rangeUnit: null,
-        prep: '',
+        prep: ingredient.corte?.trim().toLowerCase() ?? '',
       }
       // Los huevos que la IA da en gramos se escriben en huevos.
       return withFoodRangeUnit(built, catalog.foods.find((food) => food.id === foodId))

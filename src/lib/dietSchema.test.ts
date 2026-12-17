@@ -229,6 +229,12 @@ describe('parseDietText', () => {
       ])
     })
 
+    it('el corte es opcional y no pasa de 40 caracteres', () => {
+      expect(parseDish([{ ...lentils, corte: 'en filetes' }]).ok).toBe(true)
+      expect(parseDish([lentils]).ok).toBe(true)
+      expect(parseDish([{ ...lentils, corte: 'x'.repeat(41) }]).ok).toBe(false)
+    })
+
     it('acepta solo el mínimo o solo el máximo', () => {
       expect(parseDish([{ ...lentils, racion_min_g: 60 }]).ok).toBe(true)
       expect(parseDish([{ ...lentils, racion_max_g: 90 }]).ok).toBe(true)

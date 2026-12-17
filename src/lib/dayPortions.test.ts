@@ -136,6 +136,37 @@ describe('computeDayPortions: reparto', () => {
     expect(mains.every((portion) => portion.grams > 0)).toBe(true)
   })
 
+  it('con dos platos, la proteína se reparte según lo que aporta cada principal y no a partes iguales', () => {
+    const rosada = makeFood('f-rosada', 'Rosada', 90, 18, 0, 1)
+    const sopa = makeDish('d-sopa', 'Sopa con huevo', [
+      ingredient(FOODS.huevo, { id: 'i-huevo-sopa', role: 'main_protein', minAmount: 50, maxAmount: 120 }),
+    ])
+    const pescado = makeDish('d-rosada', 'Rosada a la plancha', [
+      ingredient(rosada, { id: 'i-rosada', role: 'main_protein' }),
+    ])
+    const diet = makeDiet('dx', '2026-10-26', [
+      slot('lunch', [option('Sopa y rosada', [dishItem(sopa), dishItem(pescado)])]),
+    ])
+    const result = computeDayPortions(dayWith(diet), person(90, {}, 2600, 100), catalogWith([sopa, pescado], [rosada]), 2)
+    const catalog = catalogWith([sopa, pescado], [rosada])
+    const [egg, fish] = result.meals.lunch!.mains.map(
+      (portion) => macrosOfGrams(catalog.foods.get(portion.foodId)!, portion.grams).protein,
+    )
+    expect(egg + fish).toBeGreaterThan(30)
+    expect(egg / (egg + fish)).toBeLessThan(0.35)
+    expect(fish).toBeGreaterThan(egg * 2)
+  })
+
+  it('con dos platos que aportan lo mismo, el reparto sigue siendo a partes iguales', () => {
+    const rosada = makeFood('f-rosada', 'Rosada', 90, 18, 0, 1)
+    const a = makeDish('d-a', 'Rosada a', [ingredient(rosada, { id: 'i-a', role: 'main_protein' })])
+    const b = makeDish('d-b', 'Rosada b', [ingredient(rosada, { id: 'i-b', role: 'main_protein' })])
+    const diet = makeDiet('dx', '2026-10-26', [slot('lunch', [option('Dos', [dishItem(a), dishItem(b)])])])
+    const result = computeDayPortions(dayWith(diet), person(90, {}, 2600, 100), catalogWith([a, b], [rosada]), 2)
+    const [first, second] = result.meals.lunch!.mains
+    expect(first.grams).toBeCloseTo(second.grams, 5)
+  })
+
   it('si todo es fijo, lo planificado es la suma de lo fijo', () => {
     const diet = makeDiet('dx', '2026-10-26', [
       slot('breakfast', [option('Pan', [foodItem(FOODS.pan, 60)])]),

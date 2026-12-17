@@ -231,3 +231,14 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 - **Relación**: mejora 45 (confirmación en Hoy), mejora 84 (cantidad recomendada en «otra cosa»).
 - **Tamaño**: N1 (condición de tachado en `MealToggle`/`MealCard` + tests; sin migración).
 - **Success signal**: la merienda de Dani registrada como «otra cosa» muestra «Tostadas con pavo y manzana» tachado en Mi día, con las tortitas y el whey sin tachar en su fila; en Casa, si Ana comió el plan, su plato no aparece tachado.
+
+### 86. Repartir la proteína entre platos según la proteína real de cada alimento
+
+- **Estado**: pending · **Depende de**: — · **Descripción**: El motor reparte la proteína (y los hidratos) de una comida a partes iguales entre sus platos; que lo haga según lo que aporta cada alimento (17-12-2026)
+
+**Mejora 86: reparto de proteína entre platos por aporte real** (17-12-2026)
+- **Origen**: al partir platos combinados (por ejemplo «sopa de calabacín con huevo cocido» y «rosada a la plancha») Dani vio que, si una comida lleva dos platos con su principal de proteína, `mainsOf` (`src/lib/dayPortions.ts`) divide el `share_pct` de cada principal entre el nº de platos con ese papel: 50 % y 50 %. El `share_pct` solo reparte **dentro de un plato** (suma 100 por papel y plato), así que no hay forma de pesar un plato frente a otro sin tocar el motor. Hoy lo corrigen los rangos mínimo y máximo de cada principal (el que se topa suelta lo que no cabe y el otro lo cubre), pero un huevo y un pescado empiezan igualados aunque aporten muy distinto.
+- **Qué hacer**: repartir el objetivo de cada papel entre los platos de la comida en proporción a la proteína (o hidratos) que aporta cada principal en el punto medio de su rango, en lugar de a partes iguales; los rangos siguen como tope. Conservar el comportamiento actual dentro de un plato (`share_pct`).
+- **Fuera de alcance**: cambiar `share_pct`, el modelo de datos o los platos de proporción fija.
+- **Tamaño**: N2 (cambio en `mainsOf` y `fillRole` con tests de reparto; sin migración si se calcula al vuelo).
+- **Success signal**: una comida con «sopa con huevo» y «rosada» da un huevo cerca de su ración habitual y el resto de la proteína en la rosada, sin tocar ningún porcentaje a mano.

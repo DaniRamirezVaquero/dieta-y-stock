@@ -37,6 +37,7 @@ const KNOWN_ERRORS: ReadonlyArray<readonly [string, string]> = [
   ['foods_macros_le_100', 'Proteína, hidratos y grasa no pueden pasar de 100 g.'],
   ['food_units_food_name_key', 'Hay dos unidades con el mismo nombre.'],
   ['food_in_dish', 'Algún plato ya lleva ese alimento. Cámbialo a mano en ese plato y vuelve a intentarlo.'],
+  ['invalid_proportion', 'Un plato de proporción fija lleva una sola principal y los gramos de la receta.'],
   ['dish_ingredients_dish_food_key', 'Ese alimento está dos veces en el plato.'],
   ['invalid_shares', 'Los porcentajes de las principales tienen que sumar 100.'],
   ['dish_ingredients_food_fkey', 'Lo usa algún plato. Quítalo del plato antes de borrarlo.'],

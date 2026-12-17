@@ -1,5 +1,6 @@
 import { GlassWater } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { todayISO } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
 import { SHORTFALL_SHOW_G } from '@/lib/dayWarnings'
 import type { DayView } from '@/lib/dayView'
@@ -40,7 +41,7 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
         <GlassWater className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
         <span>
           <strong>
-            {displayName}, hoy vas a quedarte en ~{formatDecimal(low.forecastG, 0)} g de proteína
+            {displayName}, {date === todayISO(now) ? 'hoy' : 'ese día'} vas a quedarte en ~{formatDecimal(low.forecastG, 0)} g de proteína
           </strong>{' '}
           (objetivo {formatDecimal(low.targetG, 0)}).
         </span>

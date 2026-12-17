@@ -5,7 +5,8 @@ import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { shakeAdditionOf, shakeGramsIn, shakeLogged, unmarkedShake } from '@/lib/mealAdditionsView'
 import type { MealConfirmation } from '@/lib/mealLogs'
-import { macrosOfGrams } from '@/lib/nutrition'
+import { todayISO } from '@/lib/dates'
+import { macrosOfGrams, ZERO_MACROS } from '@/lib/nutrition'
 import { hasLog } from '@/lib/pendingMeals'
 import { proteinSuggestions } from '@/lib/proteinSuggestions'
 import { belowProteinTarget } from '@/lib/targetTolerance'
@@ -48,7 +49,7 @@ export function expectedProtein(view: DayView, confirmations: MealConfirmation[]
 }
 
 // Lo comido (`eatenOn`: registros y libres ya contadas) más lo que queda, y las comidas que aún hay que hacer en casa.
-// null sin objetivo, sin nada comido todavía (el aviso no salta a ciegas) o sin nada por hacer.
+// null sin objetivo, sin nada comido todavía hoy (el aviso no salta a ciegas; en un día futuro vale el plan entero) o sin nada por hacer.
 export function proteinForecast(
   view: DayView,
   confirmations: MealConfirmation[],
@@ -59,7 +60,8 @@ export function proteinForecast(
   const person = view.people.find((item) => item.member.userId === userId)
   const forecastG = expectedProtein(view, confirmations, date, userId)
   if (!person || forecastG === null) return null
-  const eaten = eatenOn(view, confirmations, date, now, userId)
+  // Un día futuro (mejora 82) no tiene nada comido: la previsión es el plan entero.
+  const eaten = date > todayISO(now) ? ZERO_MACROS : eatenOn(view, confirmations, date, now, userId)
   const pending = MEAL_ORDER.filter((meal) => isPending(person, meal, confirmations, date))
   if (!eaten || (pending.length === 0 && !unmarkedShake(person, confirmations, date))) return null
   return { eatenG: eaten.protein, pendingG: forecastG - eaten.protein, forecastG, pending }
@@ -82,7 +84,7 @@ function withoutShake(
   return { ...low, meal: help.suggestions[0].meal, dose: null, upgrade: false, missingAfterShakeG: missing }
 }
 
-// Aviso del mismo día (fase 36 C) y único disparador de ayuda con la proteína: la previsión no llega al objetivo. Propone
+// Aviso de hoy y de los días futuros (fase 36 C, mejora 82) y único disparador de ayuda con la proteína: la previsión no llega al objetivo. Propone
 // el batido (nuevo o subiendo el del plan) y, si no lo hay o ya se tomó hoy, alimentos de casa.
 export function proteinLow(
   view: DayView,

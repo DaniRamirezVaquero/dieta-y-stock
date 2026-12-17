@@ -135,7 +135,7 @@ export function AddShakeButton({ view, person, meal, confirmations, date, now, a
   if (!dose) return null
   const { displayName, userId } = person.member
   // Con el aviso de proteína baja en esta misma tarjeta, el batido ya se ofrece arriba: no se pide dos veces.
-  const low = date === todayISO(now) ? proteinLow(view, confirmations, date, now, userId) : null
+  const low = date >= todayISO(now) ? proteinLow(view, confirmations, date, now, userId) : null
   if (low?.dose && low.meal === meal) return null
   const amount = doseText(dose.grams)
   // Si ni la dosis máxima llega, se dice antes de pulsar (bug 77).

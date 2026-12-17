@@ -309,3 +309,53 @@ describe('el batido sin marcar de una comida ya apuntada (fase 46)', () => {
     expect(proteinLow(view, all, DAY, NOW, 'u1')).toBeNull()
   })
 })
+
+describe('días futuros (mejora 82)', () => {
+  // Dos días antes: DAY es futuro y no hay nada comido.
+  const BEFORE = new Date(`${DAY}T10:00:00`)
+  BEFORE.setDate(BEFORE.getDate() - 2)
+
+  it('un día futuro sin nada comido tiene previsión: el plan entero', () => {
+    const view = build()
+    const forecast = proteinForecast(view, [], DAY, BEFORE, 'u1')!
+    expect(forecast.eatenG).toBe(0)
+    expect(forecast.forecastG).toBeCloseTo(expectedProtein(view, [], DAY, 'u1')!, 5)
+    expect(forecast.pending).toEqual(['breakfast', 'lunch', 'snack', 'dinner'])
+  })
+
+  it('hoy sin nada comido sigue sin previsión', () => {
+    expect(proteinForecast(build(), [], DAY, new Date(`${DAY}T08:00:00`), 'u1')).toBeNull()
+  })
+
+  it('con el batido añadido corto y la previsión corta, propone subir la dosis', () => {
+    // Caso del 16-12-2026: whey de 30 g ya puesto y la previsión no llega.
+    const view = build({ additions: [addition({ kind: 'shake', foodId: FOODS.whey.id, grams: 30 })] }, { ...shaky, proteinGPerKg: 3 })
+    const low = proteinLow(view, [], DAY, BEFORE, 'u1')!
+    expect(low).toMatchObject({ meal: 'snack', upgrade: true })
+    expect(low.forecastG).toBeLessThan(low.targetG)
+    expect(low.dose!.grams).toBeGreaterThan(30)
+    // Invariante del bug 77: aceptar la dosis sube la previsión en esa proteína.
+    const after = build(
+      { additions: [addition({ kind: 'shake', foodId: FOODS.whey.id, grams: low.dose!.grams })] },
+      { ...shaky, proteinGPerKg: 3 },
+    )
+    const gained = proteinLow(after, [], DAY, BEFORE, 'u1')
+    const raise = (low.dose!.grams - 30) * 0.8
+    expect((gained?.forecastG ?? expectedProtein(after, [], DAY, 'u1')!) - low.forecastG).toBeCloseTo(raise, 0)
+  })
+
+  it('con el batido ya en el máximo y la previsión corta, solo ofrece alimentos de casa', () => {
+    const view = build({}, { ...shaky, proteinGPerKg: 3 })
+    expect(view.people[0].portions!.shake!.grams).toBe(50)
+    const low = proteinLow(view, [], DAY, BEFORE, 'u1')!
+    expect(low.dose).toBeNull()
+    expect(low.missingAfterShakeG).toBeGreaterThan(0)
+  })
+
+  it('con la previsión corta y sin batido, propone uno nuevo', () => {
+    const view = build({}, { ...shaky, shakeEnabled: false, proteinGPerKg: 3.2 })
+    const low = proteinLow(view, [], DAY, BEFORE, 'u1')
+    expect(low).not.toBeNull()
+    expect(low!.dose).toBeNull()
+  })
+})

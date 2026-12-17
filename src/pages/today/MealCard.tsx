@@ -537,7 +537,7 @@ export function MealCard({
           {/* Confirmada, quién comió qué ya se lee en las filas. */}
           {mixed && !finished && <WhoEatsWhat groups={groups} />}
           <StockNotices notices={complete ? afterMealNotices(notices) : notices} finish={finishPack} />
-          {date === todayISO(now) &&
+          {date >= todayISO(now) &&
             people.map((item) => (
               <ProteinLowCard
                 key={item.member.userId}

@@ -18,6 +18,7 @@ import { FoodTotal } from './FoodTotal'
 import { IN_LOCATION, LOCATION_ICON } from './locationView'
 import { StockRow } from './StockRow'
 import { UseFoodForm } from './UseFoodForm'
+import { UseInsteadOf } from './UseInsteadOf'
 import { RELOAD_FAILED, useFinish } from './useFinish'
 import { useStockData } from './useStockData'
 
@@ -165,6 +166,18 @@ export function StockFoodPage() {
           >
             Añadir al stock
           </Link>
+        )}
+        {householdId && !food.household && (
+          <UseInsteadOf
+            key={food.id}
+            householdId={householdId}
+            food={food}
+            choices={[...data.foods.values()].filter((candidate) => !candidate.household)}
+            onDone={async (text) => {
+              const reloaded = await reload()
+              tell(reloaded ? text : RELOAD_FAILED, !reloaded)
+            }}
+          />
         )}
         <FloatingNotice
           ref={noticeRef}

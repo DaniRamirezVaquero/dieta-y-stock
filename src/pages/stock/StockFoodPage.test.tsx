@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   spendFoodStock: vi.fn(),
   fetchFoods: vi.fn(),
   fetchDishes: vi.fn(),
+  replaceDietFood: vi.fn(),
 }))
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
@@ -30,6 +31,7 @@ vi.mock('@/lib/foodPresence', async (importOriginal) => ({
   fetchFoodPresence: mocks.fetchFoodPresence,
 }))
 vi.mock('@/lib/dishes', () => ({ fetchDishes: mocks.fetchDishes }))
+vi.mock('@/lib/replaceFood', () => ({ replaceDietFood: mocks.replaceDietFood }))
 
 const ok = <T,>(data: T) => ({ data, error: null })
 
@@ -350,4 +352,41 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
 
     expect(mocks.setStockQuantity).toHaveBeenCalledWith('h1', 'l', 2000, 'consume')
     expect(await screen.findByText(`${lot.name}: un envase acabado, quedan 2 botellas.`)).toBeInTheDocument()
-  })})
+  })
+  it('«Usar este en lugar de…» cambia en la dieta el alimento elegido por este, tras ver los macros', async () => {
+    mocks.fetchFoodPresence.mockResolvedValue(ok(new Map()))
+    mocks.fetchDishes.mockResolvedValue(ok([]))
+    mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
+    mocks.replaceDietFood.mockResolvedValue(ok(3))
+    mocks.fetchStock.mockResolvedValue(ok([item({ quantity: 900 })]))
+    setup(FOODS.pollo.id)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Usar este en lugar de…' }))
+    expect(screen.getByRole('button', { name: 'Cambiar en la dieta' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: /Usar en lugar de/ }))
+    await userEvent.click(await screen.findByRole('button', { name: FOODS.lentejas.name }))
+
+    expect(screen.getByText(`Ahora: ${FOODS.lentejas.name}`)).toBeInTheDocument()
+    expect(screen.getByText(`Después: ${FOODS.pollo.name}`)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar en la dieta' }))
+
+    expect(mocks.replaceDietFood).toHaveBeenCalledWith('h1', FOODS.lentejas.id, FOODS.pollo.id)
+    expect(await screen.findByText(`${FOODS.pollo.name} se usa en lugar de ${FOODS.lentejas.name} en la dieta.`)).toBeInTheDocument()
+  })
+
+  it('un fallo al cambiar se dice en el panel', async () => {
+    mocks.fetchFoodPresence.mockResolvedValue(ok(new Map()))
+    mocks.fetchDishes.mockResolvedValue(ok([]))
+    mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
+    mocks.replaceDietFood.mockResolvedValue({ data: null, error: { message: 'Algún plato ya lleva ese alimento.' } })
+    mocks.fetchStock.mockResolvedValue(ok([item({ quantity: 900 })]))
+    setup(FOODS.pollo.id)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Usar este en lugar de…' }))
+    await userEvent.click(screen.getByRole('button', { name: /Usar en lugar de/ }))
+    await userEvent.click(await screen.findByRole('button', { name: FOODS.lentejas.name }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar en la dieta' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algún plato ya lleva ese alimento.')
+  })
+})

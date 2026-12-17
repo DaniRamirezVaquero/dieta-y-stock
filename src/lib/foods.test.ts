@@ -235,6 +235,7 @@ describe('foods', () => {
           portion_step_g: null,
           purchase_step_g: null,
           purchase_unit: null,
+          open_unit: null,
           portion_unit: null,
         },
         units: [{ id: 'u1', name: 'ud', grams: 110 }],
@@ -349,6 +350,19 @@ describe('foods', () => {
       it('la unidad de compra anula el múltiplo y se envía por nombre', () => {
         const { data } = validateFoodDraft(withUnit({ purchaseUnit: ' lata ', purchaseStepG: '100' }))
         expect(data?.food).toMatchObject({ purchase_step_g: null, purchase_unit: 'Lata' })
+      })
+
+      it('la unidad suelta del envase se envía por nombre y exige unidad de compra', () => {
+        const units = [
+          { key: 'k1', name: 'Pack', grams: '1080' },
+          { key: 'k2', name: 'Lata', grams: '180' },
+        ]
+        const ok = validateFoodDraft(validDraft({ units, purchaseUnit: 'Pack', openUnit: ' lata ' }))
+        expect(ok.data?.food).toMatchObject({ purchase_unit: 'Pack', open_unit: 'Lata' })
+        expect(validateFoodDraft(validDraft({ units, openUnit: 'Lata' })).error?.field).toBe('openUnit')
+        expect(validateFoodDraft(validDraft({ units, purchaseUnit: 'Pack', openUnit: 'Pack' })).error?.field).toBe('openUnit')
+        expect(validateFoodDraft(validDraft({ units, purchaseUnit: 'Pack', openUnit: 'Caja' })).error?.field).toBe('openUnit')
+        expect(validateFoodDraft(validDraft({ units, purchaseUnit: 'Pack' })).data?.food).toMatchObject({ open_unit: null })
       })
 
       it('fetchFoods y foodToDraft recuperan el formato de compra', async () => {

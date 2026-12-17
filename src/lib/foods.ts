@@ -14,7 +14,7 @@ import { proposeOpenDays, proposeOpenedLocation, proposeStockMode } from '@/lib/
 export type FoodUnit = { id: string; name: string; grams: number }
 
 // Campos del formulario a los que puede apuntar un error de validación.
-export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'units' | 'openDays'
+export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'units' | 'openDays' | 'openUnit'
 
 export type Food = {
   id: string
@@ -48,6 +48,8 @@ export type Food = {
   // Formato de compra: múltiplo en gramos (null = el habitual de su tienda) o unidad casera (excluyentes).
   purchaseStepG: number | null
   purchaseUnitId: string | null
+  // Bug 49 B: unidad suelta dentro del envase (la lata de un pack): gastar una entera no deja el pack «abierto». Opcional: sin ella, el envase entero es lo que se abre.
+  openUnitId?: string | null
   units: FoodUnit[]
   // Producto de Mercadona vinculado (formato de compra, foto y macros por EAN), o null.
   mercadonaProduct: MercadonaProduct | null
@@ -89,6 +91,8 @@ export type FoodDraft = {
   purchaseStepG: string
   // Nombre de la unidad de compra ('' = ninguna), como la de ración.
   purchaseUnit: string
+  // Bug 49 B: nombre de la unidad suelta dentro del envase ('' = ninguna).
+  openUnit?: string
   // Producto entero (no solo el id) para pintarlo sin recargar; solo se guarda al pulsar «Guardar».
   mercadonaProduct: MercadonaProduct | null
   // Fase 34 C: los otros productos que sirven, como estaban al abrir la ficha. Se escriben al momento desde la ficha
@@ -117,7 +121,7 @@ export { UNIT_GRAMS_MAX }
 const GONE_MESSAGE = 'Ya no existe. Vuelve a la lista y recarga.'
 
 const FOOD_COLUMNS =
-  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, opened_location, is_household, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
+  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, opened_location, is_household, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
 
 type FoodRow = {
   id: string
@@ -142,6 +146,7 @@ type FoodRow = {
   portion_unit_id: string | null
   purchase_step_g: number | null
   purchase_unit_id: string | null
+  open_unit_id?: string | null
   food_units: FoodUnit[]
   mercadona_products: ProductRowInput | null
   // Fase 34 C: otros productos que también sirven (embebidos desde `food_products`).
@@ -172,6 +177,7 @@ function toFood(row: FoodRow): Food {
     portionUnitId: row.portion_unit_id,
     purchaseStepG: row.purchase_step_g,
     purchaseUnitId: row.purchase_unit_id,
+    openUnitId: row.open_unit_id ?? null,
     units: [...row.food_units].sort((a, b) => a.grams - b.grams),
     mercadonaProduct: row.mercadona_products ? toMercadonaProduct(row.mercadona_products) : null,
     extraProducts: (row.food_products ?? []).flatMap((link) => (link.mercadona_products ? [toMercadonaProduct(link.mercadona_products)] : [])),
@@ -221,6 +227,7 @@ export function emptyFoodDraft(): FoodDraft {
     portionUnit: '',
     purchaseStepG: '',
     purchaseUnit: '',
+    openUnit: '',
     mercadonaProduct: null,
     units: [],
   }
@@ -258,6 +265,7 @@ export function foodToDraft(food: Food): FoodDraft {
     portionUnit: food.units.find((unit) => unit.id === food.portionUnitId)?.name ?? '',
     purchaseStepG: food.purchaseStepG === null ? '' : formatNumber(food.purchaseStepG),
     purchaseUnit: food.units.find((unit) => unit.id === food.purchaseUnitId)?.name ?? '',
+    openUnit: food.units.find((unit) => unit.id === food.openUnitId)?.name ?? '',
     mercadonaProduct: food.mercadonaProduct,
     extraProducts: food.extraProducts ?? [],
     units: food.units.map((unit) => ({ key: unit.id, id: unit.id, name: unit.name, grams: formatNumber(unit.grams) })),
@@ -378,6 +386,17 @@ function validatePurchase(draft: FoodDraft, units: UnitInput[]): Result<PortionI
   return { data: { stepG: roundToTenth(parsed), unit: null }, error: null }
 }
 
+// Unidad suelta dentro del envase: opcional, y solo tiene sentido con unidad de compra (el pack).
+function validateOpenUnit(draft: FoodDraft, units: UnitInput[], purchaseUnit: string | null): Result<string | null> {
+  const text = (draft.openUnit ?? '').trim()
+  if (text === '') return { data: null, error: null }
+  const unit = units.find((candidate) => candidate.name.toLowerCase() === text.toLowerCase())
+  if (!unit) return failure('Elige una unidad de la lista para la unidad suelta.', 'openUnit')
+  if (purchaseUnit === null) return failure('La unidad suelta va dentro de un envase: elige antes la unidad de compra.', 'openUnit')
+  if (unit.name === purchaseUnit) return failure('La unidad suelta tiene que ser distinta de la de compra.', 'openUnit')
+  return { data: unit.name, error: null }
+}
+
 export function validateFoodDraft(draft: FoodDraft): Result<SaveFoodInput> {
   const name = draft.name.trim()
   if (name.length === 0) return failure('Escribe el nombre del alimento.', 'name')
@@ -416,6 +435,8 @@ export function validateFoodDraft(draft: FoodDraft): Result<SaveFoodInput> {
 
   const purchase = validatePurchase(draft, units.data)
   if (purchase.error) return purchase
+  const openUnit = validateOpenUnit(draft, units.data, purchase.data.unit)
+  if (openUnit.error) return openUnit
 
   return {
     data: {
@@ -441,6 +462,7 @@ export function validateFoodDraft(draft: FoodDraft): Result<SaveFoodInput> {
         portion_unit: portion.data.unit,
         purchase_step_g: purchase.data.stepG,
         purchase_unit: purchase.data.unit,
+        open_unit: openUnit.data,
         ...(draft.mercadonaTouched ? { mercadona_product_id: draft.mercadonaProduct?.id ?? '' } : {}),
       },
       units: units.data.map((unit) => ({ ...unit })),

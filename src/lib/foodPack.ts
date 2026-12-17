@@ -14,3 +14,10 @@ export function foodPack(food: Food | undefined): Pack | null {
   const grams = product ? productGrams(product) : null
   return product && grams !== null ? { grams, name: purchaseUnitName(product) } : null
 }
+
+// Bug 49 B: lo que se abre al gastar de un lote cerrado. Con unidad suelta (la lata del pack) es esa unidad; sin ella,
+// el envase entero. Espejo de la unidad que usan private.consume_food y private.open_stock_item.
+export function foodOpenGrams(food: Food | undefined): number | undefined {
+  const unit = food?.openUnitId ? food.units.find((candidate) => candidate.id === food.openUnitId) : undefined
+  return unit?.grams ?? foodPack(food)?.grams
+}

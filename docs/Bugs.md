@@ -4,7 +4,7 @@ Correcciones de comportamiento incorrecto: algo que hoy funciona mal. Separado d
 
 ### 49. Multipacks
 
-- **Estado**: pending · **Depende de**: 34 · **Descripción (tabla PRD)**: El multipack (atún, huevos) se compra como pack pero lo «abierto» es una unidad; revisar en producción los alimentos con pack de Mercadona (nota 13); el desplegable de unidad pasa a la 55 y el peso al congelar a la 54 (revisión 11-12-2026)
+- **Estado**: hecho 17-12-2026, parte B (migración `food_open_unit`; A→55 y C→54 siguen fuera; los alimentos de producción con pack hay que ajustarlos a mano en su ficha, ver nota en `.claude/rules/stock-y-compra.md`) · **Depende de**: 34 · **Descripción (tabla PRD)**: El multipack (atún, huevos) se compra como pack pero lo «abierto» es una unidad; revisar en producción los alimentos con pack de Mercadona (nota 13); el desplegable de unidad pasa a la 55 y el peso al congelar a la 54 (revisión 11-12-2026)
 
 **Bug 49 (antes fase 49): Multipacks** (antes «Unidades, multipacks y paquetes»; revisión 11-12-2026: la A pasa a la 55 y la C a la 54) (10-12-2026; [notas](../../../docs/Notas_app_dieta_stock_para_Claude_Code.md) 15, 13 y 10)
 - **A. Desplegable de unidad**: en todo sitio donde se elige una cantidad de un alimento con varias unidades, la unidad es un desplegable.

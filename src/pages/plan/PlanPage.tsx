@@ -18,7 +18,6 @@ import { planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
 import { BatchEditor } from './BatchEditor'
 import { BatchSection, type SavedBatch } from './BatchSection'
 import { DayStrip } from './DayStrip'
-import { dietSubtitle } from './dietSubtitle'
 import { MissingDietMeals } from './MissingDietMeals'
 import { mondayFromParam } from './mondayFromParam'
 import { OwnOptionForm } from './OwnOptionForm'
@@ -118,7 +117,6 @@ export function PlanPage() {
     <>
       <PageHeader
         title="Plan"
-        subtitle={current ? dietSubtitle(current) : null}
         action={
           <div className="flex items-start gap-1">
             <Button asChild variant="outline">

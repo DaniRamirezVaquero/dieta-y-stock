@@ -1,6 +1,4 @@
-import { addDays, formatDayInline, formatDayLong } from '@/lib/dates'
-import type { DietSummary } from '@/lib/diets'
-import { rotationWeekOn } from '@/lib/diets'
+import { formatDayLong } from '@/lib/dates'
 import { rotates } from '@/lib/planRotation'
 import type { PlanDay } from '@/lib/planResolve'
 
@@ -44,19 +42,4 @@ export function marksText(marks: DayMarks): string[] {
 
 export function dayLabel(day: PlanDay, people: Person[]): string {
   return [formatDayLong(day.date), ...marksText(dayMarks(day, people))].join(', ')
-}
-
-// El último día de la dieta, si se sabe que acaba: la última semana de su rotación (de dos o más semanas) y ninguna
-// dieta posterior. `nextStart` undefined = no se sabe si hay otra.
-export function dietEndsOn(diet: DietSummary, monday: string, nextStart: string | null | undefined): string | null {
-  if (nextStart !== null || diet.rotationWeeks < 2) return null
-  return rotationWeekOn(diet, monday) === diet.rotationWeeks ? addDays(monday, 6) : null
-}
-
-// «Dieta A · semana 1 de 2» (+ «acaba el domingo 21 dic» si toca).
-export function dietVigencia(diet: DietSummary, monday: string, nextStart: string | null | undefined): string {
-  const parts = [diet.name, `semana ${rotationWeekOn(diet, monday)} de ${diet.rotationWeeks}`]
-  const ends = dietEndsOn(diet, monday, nextStart)
-  if (ends) parts.push(`acaba el ${formatDayInline(ends)}`)
-  return parts.join(' · ')
 }

@@ -20,7 +20,6 @@ import { AwayRange } from './AwayRange'
 import { AwayRules } from './AwayRules'
 import { CopyWeek } from './CopyWeek'
 import { DietWeekPicker } from './DietWeekPicker'
-import { dietSubtitle } from './dietSubtitle'
 import { mondayFromParam } from './mondayFromParam'
 import { PlanLoadError } from './PlanLoadError'
 import { leftBatchesText } from './planText'
@@ -79,7 +78,7 @@ export function WeekToolsPage() {
     setOpenTools((now) => (now.includes(tool) ? now.filter((other) => other !== tool) : [...now, tool]))
 
   const current = week?.monday === monday ? week : null
-  const subtitle = [formatWeekRange(monday), current ? dietSubtitle(current) : null].filter(Boolean).join(' · ')
+  const subtitle = formatWeekRange(monday)
 
   const header = (
     <>

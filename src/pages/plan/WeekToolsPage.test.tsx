@@ -92,7 +92,7 @@ describe('WeekToolsPage cabecera y carga', () => {
   it('lleva atrás a Plan en esa semana y dice la semana y la dieta', async () => {
     const { user, router } = setup()
     expect(await screen.findByRole('heading', { name: 'Semana' })).toBeInTheDocument()
-    expect(screen.getByText('2–8 nov · Dieta dA · semana 1 de 1')).toBeInTheDocument()
+    expect(screen.getByText('2–8 nov')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Plan' })).toHaveAttribute('href', `/plan?semana=${MONDAY}`)
     await user.click(screen.getByRole('link', { name: 'Plan' }))
     expect(router.state.location.pathname).toBe('/plan')

@@ -12,7 +12,7 @@ const mealCard = (page: Page, meal: string) =>
   page.locator('[data-slot=card]').filter({ has: page.getByRole('heading', { name: meal, exact: true }) })
 
 // El chip de «fuera» de una comida se llama como su resumen («En casa», «Daniel fuera»…) y despliega los interruptores.
-const awayChip = (page: Page, meal: string) => mealCard(page, meal).getByRole('button', { name: /(en casa|fuera)$/ })
+const awayChip = (page: Page, meal: string) => mealCard(page, meal).getByRole('button', { name: /(en casa|fuera)$/i })
 
 test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({ page }, testInfo) => {
   const stamp = `${testInfo.project.name}-${Date.now()}`

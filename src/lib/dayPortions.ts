@@ -1,4 +1,4 @@
-import type { MealType } from '@/lib/dietLabels'
+import { MEAL_LABEL, mealWithArticle, type MealType } from '@/lib/dietLabels'
 import type { MenuEntry } from '@/lib/dayMenu'
 import type { DietItem } from '@/lib/diets'
 import { isMainRole, type Dish } from '@/lib/dishes'
@@ -69,6 +69,9 @@ export type DayPortions = {
   shortfallReason: { protein: ShortfallReason | null; carbs: ShortfallReason | null }
   // Batido que hacía falta y no se ha podido añadir: la comida elegida no existe hoy o es libre.
   shakeSkipped: { meal: MealType; reason: 'missing' | 'free' } | null
+  // Mejora 78: la comida del batido del perfil no existe (o es libre) hoy y el comodín ha caído a la otra comida de
+  // batido: `from` es la del perfil, `reason` por qué no valía y `shake.meal` donde ha caído.
+  shakeFallback?: { from: MealType; reason: 'missing' | 'free' } | null
 }
 export type Catalog = { foods: Map<string, Food>; dishes: Map<string, Dish> }
 
@@ -451,6 +454,19 @@ function shakeFor(profile: Profile, shakeMeal: MealType, composed: Composed[], c
   return { doses: shakeDoses(profile, food), meal: shakeMeal, food, skipped: null }
 }
 
+// La otra comida de batido (merienda si el perfil dice media mañana, y al revés).
+const otherShakeMeal = (meal: MealType): ShakeMeal | null => (meal === 'mid_morning' ? 'snack' : meal === 'snack' ? 'mid_morning' : null)
+
+// Mejora 78: si la comida del batido del perfil no existe o es libre ese día y no hay un batido añadido a mano, el
+// comodín cae a la otra comida de batido, si esa existe y no es libre.
+function fallbackShakeMeal(profile: Profile, composed: Composed[]): { meal: ShakeMeal; reason: 'missing' | 'free' } | null {
+  const own = composed.find((candidate) => candidate.meal === profile.shakeMeal)
+  if (own && !own.free) return null
+  const other = otherShakeMeal(profile.shakeMeal)
+  const candidate = other && composed.find((meal) => meal.meal === other)
+  return other && candidate && !candidate.free ? { meal: other, reason: own ? 'free' : 'missing' } : null
+}
+
 // La comida del batido, si se ha añadido uno a mano en ella (y existe y no es libre).
 function mealWithAddedShake({ shakeAddition: added }: PersonInput, shakeMeal: MealType, composed: Composed[], catalog: Catalog): MealType | null {
   const meal = composed.find((candidate) => candidate.meal === shakeMeal)
@@ -550,7 +566,8 @@ export function computeDayPortions(
   // del perfil no existe o es libre, lo añadido va encima y no entra en el reparto: si no, el motor pondría un
   // comodín en la comida añadida y recortaría las principales (bug 77).
   const profileMeal = composed.find((candidate) => candidate.meal === person.profile.shakeMeal)
-  const shakeMeal = profileMeal && !profileMeal.free ? shakeMealOf(person.profile, person.shakeAddition) : person.profile.shakeMeal
+  const fallback = person.shakeAddition ? null : fallbackShakeMeal(person.profile, composed)
+  const shakeMeal = profileMeal && !profileMeal.free ? shakeMealOf(person.profile, person.shakeAddition) : (fallback?.meal ?? person.profile.shakeMeal)
   const { doses, food, skipped } = shakeFor(person.profile, shakeMeal, composed, catalog)
   // Un almuerzo o una cena no se sustituyen nunca: ahí el batido solo llega como remedio a la proteína baja.
   const replaces = person.profile.shakeEnabled && person.profile.shakeReplacesMeal && isShakeMeal(shakeMeal)
@@ -584,5 +601,12 @@ export function computeDayPortions(
     shortfall,
     shortfallReason: { protein: reasonFor(plan, 'protein', shortfall.protein), carbs: reasonFor(plan, 'carbs', shortfall.carbs) },
     shakeSkipped: needsShake ? skipped : null,
+    shakeFallback: needsShake && fallback && shake ? { from: person.profile.shakeMeal, reason: fallback.reason } : null,
   }
+}
+
+// Mejora 78: dónde ha caído el comodín y por qué («Batido en la merienda: hoy no hay media mañana»).
+export function shakeFallbackText(fallback: NonNullable<DayPortions['shakeFallback']>, to: MealType): string {
+  const why = fallback.reason === 'free' ? `${mealWithArticle(fallback.from)} es libre` : `no hay ${MEAL_LABEL[fallback.from].toLowerCase()}`
+  return `Batido en ${mealWithArticle(to)}: hoy ${why}`
 }

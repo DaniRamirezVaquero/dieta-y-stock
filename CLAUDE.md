@@ -67,6 +67,7 @@ El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus 
 
 - `PRODUCT.md` (producto, voz) y `DESIGN.md` (tokens y reglas visuales, estilo «Táper» + paleta «Huerta») son la fuente de verdad del diseño. `.impeccable/design.json` es su anexo legible por máquina.
 - Todo plan (`/prp-plan`) que toque UI incluye `DESIGN.md` y `PRODUCT.md` como lectura obligatoria P0 y rellena su sección «UX Design» con los componentes y tokens de `DESIGN.md`.
+- Boceto previo (aprobado por Dani) solo para cambios de UI **grandes**: una pantalla nueva, rediseñar una tarjeta o cambiar el patrón de un grupo de controles (p. ej. enlaces → botones). Un botón o texto suelto que encaja a todas luces no lo necesita. Esto prevalece sobre la autonomía.
 - Colores solo vía tokens semánticos de `src/index.css` (variables shadcn + `--warning*`, `--person-1/2`), nunca hex sueltos en componentes. Modo oscuro solo por `prefers-color-scheme` (variante `dark:` = media query, sin clase `.dark`). Usar las utilidades `rounded-card/inner/control/sheet/check` y `shadow-recipiente/ahora/flotante/elegido`.
 - Fuente única Figtree; cantidades con `tabular-nums`; zonas táctiles ≥ 44 px; iconos Lucide.
 - Al cerrar una tarea de UI: comprobar la pantalla en móvil (390 px) en claro y oscuro, y pasar `/impeccable critique` o `/impeccable audit` sobre ella. Si cambia el sistema visual, actualizar `DESIGN.md` con `/impeccable document`.

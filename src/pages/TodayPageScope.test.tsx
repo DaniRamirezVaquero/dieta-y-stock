@@ -108,8 +108,8 @@ describe('TodayPage · «Mi día · Casa»', () => {
     expect(pressed('Mi día')).toBe('true')
     expect(card.getByText('Daniel')).toBeInTheDocument()
     expect(screen.queryByText('Laura')).not.toBeInTheDocument()
-    expect(card.getByRole('link', { name: 'Revisar antes' })).toHaveAttribute('href', `/comida/${DAY}/lunch?para=yo`)
-    expect(card.getByRole('link', { name: /^Com(í|imos) fuera$/ })).toHaveAttribute(
+    expect(card.getByRole('link', { name: /^H(e|emos) comido esto$/ })).toHaveAttribute('href', `/comida/${DAY}/lunch?para=yo`)
+    expect(card.getByRole('link', { name: 'Fuera' })).toHaveAttribute(
       'href',
       `/comida/${DAY}/lunch?como=fuera&para=yo`,
     )
@@ -132,7 +132,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
     expect(router.state.location.search).toBe(`?dia=${DAY}&vista=casa`)
     const card = await openLunch()
     expect(card.getByText('Laura')).toBeInTheDocument()
-    expect(card.getByRole('link', { name: 'Revisar antes' })).toHaveAttribute('href', `/comida/${DAY}/lunch`)
+    expect(card.getByRole('link', { name: /^H(e|emos) comido esto$/ })).toHaveAttribute('href', `/comida/${DAY}/lunch`)
 
     await click(screen.getByRole('button', { name: 'Mi día' }))
     expect(router.state.location.search).toBe(`?dia=${DAY}`)
@@ -144,7 +144,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
     const card = await openLunch()
 
     expect(screen.queryByRole('button', { name: 'Mi día' })).not.toBeInTheDocument()
-    expect(card.getByRole('link', { name: 'Revisar antes' })).toHaveAttribute('href', `/comida/${DAY}/lunch`)
+    expect(card.getByRole('link', { name: /^H(e|emos) comido esto$/ })).toHaveAttribute('href', `/comida/${DAY}/lunch`)
   })
 
   it('lo que confirma la otra persona no confirma lo mío', async () => {
@@ -154,7 +154,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
     expect(lunchCard().querySelector('.lucide-circle-check')).toBeNull()
     const card = await openLunch()
 
-    expect(card.getByRole('button', { name: 'He comido esto' })).toBeInTheDocument()
+    expect(card.getByRole('link', { name: 'He comido esto' })).toBeInTheDocument()
     expect(card.queryByRole('button', { name: /^Deshacer/ })).not.toBeInTheDocument()
     expect(card.queryByText(/Laura/)).not.toBeInTheDocument()
   })
@@ -289,7 +289,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
         'href',
         `/comida/${DAY}/lunch?como=fuera&para=yo`,
       )
-      expect(card.queryByRole('button', { name: 'He comido esto' })).not.toBeInTheDocument()
+      expect(card.queryByRole('link', { name: 'He comido esto' })).not.toBeInTheDocument()
       // Una sola vez: sin el panel de cantidades repitiendo «Come fuera».
       expect(card.queryByText('Come fuera')).not.toBeInTheDocument()
     })
@@ -299,7 +299,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
       setup()
       const card = await openLunch()
 
-      expect(card.getByRole('button', { name: 'He comido esto' })).toBeInTheDocument()
+      expect(card.getByRole('link', { name: 'He comido esto' })).toBeInTheDocument()
       expect(card.queryByText(/estaba planificado/)).not.toBeInTheDocument()
     })
 

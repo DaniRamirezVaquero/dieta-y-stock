@@ -174,7 +174,7 @@ test('consumo: confirmar una comida baja el stock, se deshace y una comida fuera
   await page.goto('/')
   const lunch = mealCard(page, 'Lentejas con verduras y pollo')
   await expand(page, 'Lentejas con verduras y pollo')
-  await lunch.getByRole('link', { name: 'Revisar antes' }).click()
+  await lunch.getByRole('link', { name: /^H(e|emos) comido esto$/ }).click()
   await expect(page.getByRole('heading', { name: 'Lentejas con verduras y pollo', level: 1 })).toBeVisible()
   await expect(page.getByText('del abierto')).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Pechuga de pollo' })).toBeVisible()
@@ -190,7 +190,7 @@ test('consumo: confirmar una comida baja el stock, se deshace y una comida fuera
   // Con todos «comió esto» la tarjeta solo dice «Confirmada».
   await expand(page, 'Lentejas con verduras y pollo')
   await expect(lunch.getByText('Confirmada', { exact: true })).toBeVisible()
-  await expect(lunch.getByRole('button', { name: 'Hemos comido esto' })).toHaveCount(0)
+  await expect(lunch.getByRole('link', { name: 'Hemos comido esto' })).toHaveCount(0)
   await expect(page.getByText(/^comido [1-9][\d.]* \/ [\d.]+ kcal/).first()).toBeVisible()
   // El resumen de pendientes sigue contando las comidas sin confirmar.
   await expect(page.getByText(/\d+ comidas? por confirmar/)).toBeVisible()
@@ -218,7 +218,7 @@ test('consumo: confirmar una comida baja el stock, se deshace y una comida fuera
   await lunch.getByRole('button', { name: 'Más acciones de esta comida' }).click()
   await lunch.getByRole('menuitem', { name: /^Deshacer/ }).click()
   await lunch.getByRole('button', { name: 'Deshacer' }).click()
-  await expect(lunch.getByRole('button', { name: 'Hemos comido esto' })).toBeVisible()
+  await expect(lunch.getByRole('link', { name: 'Hemos comido esto' })).toBeVisible()
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(page.getByRole('link', { name: /Pechuga de pollo/ }).getByText('500 g')).toBeVisible()
 
@@ -275,7 +275,7 @@ test('consumo: editar una comida confirmada con ✕ devuelve al stock lo quitado
   await page.getByRole('navigation').getByRole('link', { name: 'Hoy', exact: true }).click()
   const snack = mealCard(page, 'Yogur natural')
   await expand(page, 'Yogur natural')
-  await snack.getByRole('link', { name: /Comí otra cosa|Comimos otra cosa/ }).click()
+  await snack.getByRole('link', { name: 'Otra cosa' }).click()
   await expect(page.getByRole('heading', { name: '¿Qué comiste?' })).toBeVisible()
 })
 
@@ -321,7 +321,7 @@ test('consumo: «Se acabó» de lo «a ojo» al confirmar lo quita de Stock y de
   await lunch.getByRole('button', { name: 'Más acciones de esta comida' }).click()
   await lunch.getByRole('menuitem', { name: /^Deshacer/ }).click()
   await lunch.getByRole('button', { name: 'Deshacer' }).click()
-  await expect(lunch.getByRole('button', { name: 'Hemos comido esto' })).toBeVisible()
+  await expect(lunch.getByRole('link', { name: 'Hemos comido esto' })).toBeVisible()
   await page.goto('/stock?sitio=fridge')
   await expect(inStock).toBeVisible()
 })

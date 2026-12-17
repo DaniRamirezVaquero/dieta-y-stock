@@ -188,7 +188,7 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   // Se vuelve a lo último que se eligió; aquí interesa lo propio.
   await page.getByRole('button', { name: 'Mi día', exact: true }).click()
   await expandMeals(page)
-  await lunch.getByRole('link', { name: 'Revisar antes' }).click()
+  await lunch.getByRole('link', { name: /^H(e|emos) comido esto$/ }).click()
   await page.getByRole('checkbox', { name: /^Daniel también: comió lo del plan/ }).check()
   await page.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page).toHaveURL(/\/(\?dia=[\d-]+)?$/)
@@ -196,9 +196,10 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await expect(lunch.getByText('Confirmada', { exact: true })).toBeVisible()
   // El desayuno lo confirma solo para sí: en «Casa» falta lo de Daniel
   const breakfast = mealCard(page, 'Tostada con pavo')
-  // En un toque, sin salir de «Hoy».
-  await breakfast.getByRole('button', { name: 'He comido esto' }).click()
-  await expect(page.getByText('Apuntado lo del plan en el desayuno.')).toBeVisible()
+  // «He comido esto» abre la revisión; sin tocar nada, confirmar guarda lo del plan.
+  await breakfast.getByRole('link', { name: 'He comido esto' }).click()
+  await page.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(page).toHaveURL(/\/(\?dia=[\d-]+)?$/)
   await expandMeals(page)
   await expect(breakfast.getByText('Confirmada', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Casa', exact: true }).click()
@@ -284,7 +285,7 @@ test('Si la previsión de proteína no llega al mínimo, «Hoy» propone el bati
   await expect(page.getByText(/hoy vas a quedarte en/)).toHaveCount(0)
   const breakfast = mealCard(page, 'Tostada con pavo')
   // Por el formulario: así no queda otro «Deshacer» a la vista además del del batido.
-  await breakfast.getByRole('link', { name: 'Revisar antes' }).click()
+  await breakfast.getByRole('link', { name: /^H(e|emos) comido esto$/ }).click()
   await page.getByRole('button', { name: 'Saltada', exact: true }).click()
   // Sin nada que gastar del stock, el botón se llama «Guardar».
   await page.getByRole('button', { name: /^(Confirmar|Guardar)$/ }).click()
@@ -311,7 +312,7 @@ test('Si la previsión de proteína no llega al mínimo, «Hoy» propone el bati
 async function skipBreakfast(page: Page) {
   await page.getByRole('link', { name: 'Hoy', exact: true }).click()
   await expandMeals(page)
-  await mealCard(page, 'Tostada con pavo').getByRole('button', { name: /^(Me la he|Nos la hemos) saltado$/ }).click()
+  await mealCard(page, 'Tostada con pavo').getByRole('button', { name: 'Saltada', exact: true }).click()
   await expect(page.getByText(/^Apuntado que (te has|os habéis) saltado el desayuno\.$/)).toBeVisible()
   await expandMeals(page)
 }

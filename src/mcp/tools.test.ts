@@ -1,0 +1,200 @@
+import { describe, expect, it, vi } from 'vitest'
+import { buildDayView } from '@/lib/dayView'
+import { eatenOn } from '@/lib/freeMealIntake'
+import type { MealConfirmation } from '@/lib/mealLogs'
+import type { StockItem } from '@/lib/stock'
+import { DANIEL_PROFILE, DAY, dayData, LAURA_PROFILE, measurement } from '@/test/dayData'
+import { FOODS, makeFood, standardDiet } from '@/test/dayFixtures'
+import { dayOut } from './tools/day'
+import { dietOut } from './tools/diet'
+import { measurementsOut, profileOut } from './tools/person'
+import { confirmationsOut, planOut } from './tools/range'
+import { stockOut } from './tools/stock'
+
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
+const OWNER = { userId: 'u1', householdId: 'h1' }
+const NOW = new Date(`${DAY}T16:00:00`)
+
+// Cifras de Laura que no pueden salir de otro sitio: si una aparece en una respuesta, es una fuga.
+const LAURA_NUMBERS = { kcal: 7771, protein: 7772, carbs: 7773, fat: 7774 }
+const confirmations: MealConfirmation[] = [
+  {
+    date: DAY,
+    meal: 'lunch',
+    missing: [{ foodId: 'f-pollo', dishId: null, quantity: 7775 }],
+    logs: [
+      {
+        userId: 'u2',
+        status: 'away',
+        awaySize: 'normal',
+        macros: LAURA_NUMBERS,
+        estimate: { text: 'Pizza de Laura', source: 'google' },
+      },
+      { userId: 'u1', status: 'eaten', awaySize: null, macros: { kcal: 801, protein: 61, carbs: 81, fat: 21 } },
+    ],
+  },
+]
+
+const expectNothingOfLaura = (output: unknown) => {
+  const text = JSON.stringify(output)
+  expect(text).not.toMatch(/Laura|u2|777\d/)
+}
+
+describe('plan_del_dia', () => {
+  const data = dayData({ confirmations })
+
+  it('da mi objetivo, lo comido y los gramos de cada comida, como «Hoy»', () => {
+    const out = dayOut(data, DAY, OWNER, NOW)
+    const view = buildDayView(data, DAY)
+    const me = view.people.find((person) => person.member.userId === 'u1')!
+    expect(out.fecha).toBe(DAY)
+    expect(out.objetivo).toMatchObject({ kcal: me.portions!.target.kcal })
+    expect(out.comido_hasta_ahora?.kcal).toBe(Math.round(eatenOn(view, confirmations, DAY, NOW, 'u1')!.kcal))
+
+    const lunch = out.comidas.find((meal) => meal.comida === 'Almuerzo')!
+    expect(lunch.registro).toMatchObject({ estado: 'comido según el plan', macros: { kcal: 801 } })
+    const main = me.portions!.meals.lunch!.mains[0]
+    expect(lunch.alimentos).toContainEqual(expect.objectContaining({ alimento: main.foodName, gramos: Math.round(main.grams) }))
+    expect(out.comidas.find((meal) => meal.comida === 'Cena')?.registro).toBe('sin confirmar')
+  })
+
+  it('no enseña nada de la otra persona', () => {
+    expectNothingOfLaura(dayOut(data, DAY, OWNER, NOW))
+  })
+
+  it('una comida marcada como fuera no lleva alimentos', () => {
+    const away = dayData({
+      plan: { choices: [], personChoices: [], away: [{ date: DAY, meal: 'dinner', userId: 'u1' }], batches: [] },
+    })
+    const dinner = dayOut(away, DAY, OWNER, NOW).comidas.find((meal) => meal.comida === 'Cena')!
+    expect(dinner).toMatchObject({ fuera_segun_el_plan: true })
+    expect(dinner).not.toHaveProperty('alimentos')
+  })
+
+  it('sin medida dice qué falta en vez de inventar un objetivo', () => {
+    const out = dayOut(dayData({ measurements: [] }), DAY, OWNER, NOW)
+    expect(out.objetivo).toContain('falta una medida')
+    expect(out.planificado).toBeNull()
+  })
+})
+
+describe('plan_de_varios_dias y mis_confirmaciones', () => {
+  const range = { views: [{ date: DAY, view: buildDayView(dayData({ confirmations }), DAY) }], confirmations }
+
+  it('da el menú de la casa con mis macros', () => {
+    const [day] = planOut(range, OWNER)
+    expect(day.comidas.length).toBeGreaterThan(0)
+    expect(day.comidas[0]).toMatchObject({ plan_de_la_casa: expect.any(String), mis_macros: { kcal: expect.any(Number) } })
+    expectNothingOfLaura(planOut(range, OWNER))
+  })
+
+  it('solo salen mis registros', () => {
+    const out = confirmationsOut(range, OWNER)
+    expect(out).toEqual([expect.objectContaining({ fecha: DAY, comida: 'Almuerzo', macros: expect.objectContaining({ kcal: 801 }) })])
+    expectNothingOfLaura(out)
+  })
+
+  it('una comida que solo ha confirmado la otra persona no aparece', () => {
+    const onlyLaura = [{ ...confirmations[0], logs: [confirmations[0].logs[0]] }]
+    expect(confirmationsOut({ ...range, confirmations: onlyLaura }, OWNER)).toEqual([])
+  })
+
+  it('traduce lo apuntado a nombres y deja fuera lo de otra persona', () => {
+    const detail = {
+      v: 1 as const,
+      mains: {},
+      lines: { 'main:u2:x': 7776 },
+      other: [{ key: 'k', kind: 'food' as const, foodId: 'f-salmon', grams: 150 }],
+      added: [
+        { key: 'a', userId: 'u1', foodId: 'f-huevo', grams: 60 },
+        { key: 'b', userId: 'u2', foodId: 'f-huevo', grams: 7777 },
+      ],
+      finished: [],
+      byEye: [],
+    }
+    const mine = { ...confirmations[0].logs[1], status: 'other' as const, detail }
+    const out = confirmationsOut({ ...range, confirmations: [{ ...confirmations[0], logs: [mine] }] }, OWNER)
+    expect(out[0].apuntado).toEqual([
+      { alimento: 'Huevo', gramos: 60 },
+      { alimento: 'Salmón', gramos: 150 },
+    ])
+    expectNothingOfLaura(out)
+  })
+})
+
+describe('mi_perfil y mis_medidas', () => {
+  const measurements = [measurement('u2', 77.7, 28), measurement('u1', 83, 22)]
+
+  it('solo usan mis datos aunque lleguen los de toda la casa', () => {
+    const out = profileOut({ profiles: [LAURA_PROFILE, DANIEL_PROFILE], measurements, activity: [] }, OWNER, NOW)
+    expect(out.perfil).toMatchObject({ sexo: 'Hombre', objetivo: 'Perder grasa' })
+    expect(out.ultima_medida).toMatchObject({ peso_kg: 83 })
+    expect(JSON.stringify(out)).not.toContain('77.7')
+    expect(measurementsOut(measurements, OWNER, 30)).toMatchObject({ total: 1, medidas: [{ peso_kg: 83 }] })
+  })
+
+  it('el histórico respeta el límite y la fecha', () => {
+    const mine = ['2026-11-03', '2026-11-02', '2026-11-01'].map((day) => ({ ...measurement('u1', 80, 20), measuredOn: day }))
+    expect(measurementsOut(mine, OWNER, 1, '2026-11-02')).toMatchObject({ total: 2, medidas: [{ fecha: '2026-11-03' }] })
+  })
+
+  it('sin perfil ni medida lo dice', () => {
+    expect(profileOut({ profiles: [], measurements: [], activity: null }, OWNER, NOW)).toEqual({
+      perfil: null,
+      objetivo_diario: 'Falta completar el perfil',
+      ultima_medida: null,
+    })
+  })
+})
+
+describe('dieta_vigente', () => {
+  it('da los bloques de la semana con lo que lleva cada opción', () => {
+    const out = dietOut(standardDiet(), null, DAY)
+    expect(out.semana_mostrada).toBe(out.semana_actual)
+    expect(out.bloques[0]).toMatchObject({ comida: 'Desayuno', opciones: [{ lleva: expect.any(Array) }] })
+  })
+
+  it('avisa si la dieta no tiene esa semana', () => {
+    expect(dietOut(standardDiet(), null, DAY, 4).aviso).toContain('semana 4')
+  })
+})
+
+describe('stock_de_casa', () => {
+  const pack = (extra: Partial<StockItem>): StockItem => ({
+    id: 's', foodId: 'f-pollo', dishId: null, location: 'fridge', openedOn: null, listWeek: null, createdAt: '', quantity: 400, ...extra,
+  })
+  const fruit = makeFood('f-fruta', 'Fruta', 50, 1, 12, 0, { stockMode: 'presence', location: 'fridge' })
+  const data = {
+    stock: [
+      pack({ id: 's1', openedOn: '2026-11-01' }),
+      pack({ id: 's2', location: 'freezer', quantity: 600 }),
+      pack({ id: 's3', foodId: 'f-arroz', location: 'pantry', quantity: 0 }),
+      pack({ id: 's4', foodId: null, dishId: 'd1', quantity: 2 }),
+    ],
+    foods: [{ ...FOODS.pollo, openDays: 2 }, FOODS.arroz, fruit],
+    dishes: [{ id: 'd1', name: 'Lentejas estofadas', batchFriendly: true, fridgeDays: 3, steps: [], ingredients: [] }],
+    presence: new Map([['f-fruta', { foodId: 'f-fruta', inStock: true, listWeek: null }]]),
+  }
+
+  it('agrupa por alimento, con sus envases, lo preparado y lo que va a ojo', () => {
+    const out = stockOut(data, {}, DAY)
+    expect(out.alimentos).toEqual([
+      expect.objectContaining({
+        alimento: 'Pechuga de pollo',
+        gramos: 1000,
+        envases: [
+          { sitio: 'Nevera', gramos: 400, abierto_desde: '2026-11-01', gastar_hasta: '2026-11-03' },
+          { sitio: 'Congelador', gramos: 600 },
+        ],
+      }),
+    ])
+    expect(out.platos_preparados).toEqual([{ plato: 'Lentejas estofadas', raciones: 2, sitio: 'Nevera' }])
+    expect(out.a_ojo_hay).toEqual(['Fruta'])
+  })
+
+  it('filtra por sitio y por nombre sin tildes ni mayúsculas', () => {
+    expect(stockOut(data, { location: 'freezer' }, DAY).alimentos[0].gramos).toBe(600)
+    expect(stockOut(data, { search: 'LENTEJAS' }, DAY)).toMatchObject({ alimentos: [], platos_preparados: [{ raciones: 2 }] })
+  })
+})

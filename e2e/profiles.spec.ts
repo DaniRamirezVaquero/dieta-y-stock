@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const PASSWORD = 'secreto-123'
+
+async function signUp(page: Page, email: string) {
+  await page.goto('/crear-cuenta')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Crear cuenta' }).click()
+  await expect(page.getByRole('heading', { name: 'Tu casa' })).toBeVisible()
+}
+
+async function signIn(page: Page, email: string) {
+  await page.goto('/entrar')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
+}
+
+async function fillProfile(page: Page, birthDate: string, height: string) {
+  await page.getByLabel('Nacimiento').fill(birthDate)
+  await page.getByLabel('Altura (cm)').fill(height)
+  await page.getByRole('button', { name: 'Guardar perfil' }).click()
+  await expect(page.getByText('Perfil guardado.')).toBeVisible()
+}
+
+async function addMeasurement(page: Page, weight: string, bodyFat: string) {
+  await page.getByRole('button', { name: '+ Nueva medida' }).click()
+  await page.getByLabel('Peso (kg)').fill(weight)
+  await page.getByLabel('Grasa (%)').fill(bodyFat)
+  await page.getByRole('button', { name: 'Guardar medida' }).click()
+}
+
+test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, testInfo) => {
+  const stamp = `${testInfo.project.name}-${Date.now()}`
+  const adminEmail = `admin+${stamp}@test.local`
+  const viewerEmail = `viewer+${stamp}@test.local`
+
+  // Daniel crea la casa
+  await signUp(page, adminEmail)
+  await page.getByRole('button', { name: /Monto la casa/ }).click()
+  await page.getByLabel('Nombre de la casa').fill('Casa de Daniel')
+  await page.getByLabel('Tu nombre').fill('Daniel')
+  await page.getByRole('button', { name: 'Crear mi casa' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  const code = (await page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/).textContent()) ?? ''
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+
+  // La pareja se une
+  await signUp(page, viewerEmail)
+  await page.getByRole('button', { name: /Me invitan/ }).click()
+  await page.getByLabel('Código de la casa').fill(code)
+  await page.getByLabel('Tu nombre').fill('Pareja')
+  await page.getByRole('button', { name: 'Unirme' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+
+  // Daniel: sin perfil → perfil → medida → objetivo
+  await signIn(page, adminEmail)
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await expect(page.getByRole('link', { name: /Daniel/ })).toContainText('Falta el perfil')
+  await page.getByRole('link', { name: /Daniel/ }).click()
+  await page.getByRole('button', { name: 'Hombre' }).click()
+  await page.getByRole('button', { name: 'Perder grasa' }).click()
+  await fillProfile(page, '1990-05-10', '178')
+  await expect(page.getByText('Añade una medida para calcular el objetivo.')).toBeVisible()
+  await addMeasurement(page, '80', '20')
+  await expect(page.getByText(/masa magra de 64 kg/)).toBeVisible()
+  await expect(page.getByText('1.928').first()).toBeVisible()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+
+  // La pareja: lee el perfil de Daniel y edita el suyo
+  await signIn(page, viewerEmail)
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await expect(page.getByRole('link', { name: /Daniel/ })).toContainText('1.928')
+  await page.getByRole('link', { name: /Daniel/ }).click()
+  await expect(page.getByText('Solo Daniel puede cambiar sus datos.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar perfil' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '+ Nueva medida' })).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Volver a Más' }).click()
+  await page.getByRole('link', { name: /Pareja/ }).click()
+  await page.getByRole('button', { name: 'Mujer' }).click()
+  await fillProfile(page, '1992-03-01', '165')
+  await addMeasurement(page, '60', '25')
+  await expect(page.getByText(/masa magra de 45 kg/)).toBeVisible()
+})

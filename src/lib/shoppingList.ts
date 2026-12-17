@@ -1,0 +1,348 @@
+import type { StoreKind } from '@/lib/catalogLabels'
+import type { FoodPresence } from '@/lib/foodPresence'
+import type { Food } from '@/lib/foods'
+import type { MercadonaAisle } from '@/lib/mercadona'
+import { roundPurchase, type PurchaseAmount } from '@/lib/purchaseRounding'
+import type { RotationWeek } from '@/lib/dietLabels'
+import type { FoodNeed, NeedNote, NeedUse, NeedsResult, PersonWithoutTarget } from '@/lib/shoppingNeeds'
+import type { StockItem, WeekPurchase } from '@/lib/stock'
+import { filterAisles, groupByAisle, type ShoppingAisle } from '@/lib/shoppingAisles'
+import { availableByFood, openState } from '@/lib/stockView'
+
+// Por debajo de esto (un céntimo de gramo) una diferencia es ruido de coma flotante, no una falta.
+const GRAMS_TOLERANCE = 0.01
+const round2 = (grams: number): number => Math.round(grams * 100) / 100
+const settle = (grams: number): number => {
+  const rounded = round2(grams)
+  return rounded < GRAMS_TOLERANCE ? 0 : rounded
+}
+
+// Margen sobre las principales (lo que escala con el objetivo): si las raciones suben a mitad de semana, no falta nada.
+export const SHOPPING_MARGIN_DEFAULT = 5
+export const SHOPPING_MARGIN_MAX = 20
+
+// Un envase abierto de lo que se usa a ojo cuenta como medio hasta «Se acabó».
+export const BY_PACK_OPEN_SHARE = 0.5
+
+export const STORE_ORDER: StoreKind[] = ['greengrocer', 'butcher', 'mercadona', 'other']
+const COLLATOR = new Intl.Collator('es')
+
+export type ShoppingRow = {
+  foodId: string
+  name: string
+  store: StoreKind
+  // Semana de compra de la fila (el lunes que se manda como list_week al comprar).
+  listWeek: string
+  // Semanas de compra cuyas compras cuenta esta fila: la suya y, en el grupo principal, las de semanas del rango
+  // que ningún otro grupo reclama (lo comprado para esas semanas no vuelve a pedirse ni cuenta como stock).
+  purchaseWeeks: string[]
+  // null = «a gusto», sin cantidad.
+  toBuy: PurchaseAmount | null
+  // Gramos comprados para esta semana de compra.
+  bought: number
+  // Gramos en casa, sin lo comprado para esta lista (en «Compra de la semana N», lo que sobra de las anteriores).
+  inStock: number
+  checked: boolean
+  // La fila existe solo por el margen: sin él, lo que hay en casa cubriría la necesidad.
+  marginOnly: boolean
+  notes: NeedNote[]
+  // Para qué comidas es (vacío en las filas de presencia y de casa).
+  uses: NeedUse[]
+  // Fila de un alimento «hay / no hay»: se marca sin cantidad; `pieces` orienta con las raciones que pide el plan
+  // (null si el alimento no tiene unidad de ración). null en las filas normales.
+  presence: { pieces: number | null } | null
+  // Producto de la casa (papel higiénico…): no viene del plan, está en la lista mientras no «haya».
+  household: boolean
+}
+// `aisles`: solo en Mercadona y si se conocen los pasillos; `rows` va entonces en el orden de las secciones.
+export type ShoppingStore = { store: StoreKind; rows: ShoppingRow[]; checked: number; aisles?: ShoppingAisle<ShoppingRow>[] }
+export type PendingStore = { store: StoreKind; rows: ShoppingRow[]; aisles?: ShoppingAisle<ShoppingRow>[] }
+// Lo que no se congela y se compra en su semana: un grupo por semana de compra posterior a la primera.
+export type FreshWeek = { monday: string; week: RotationWeek | null; rows: ShoppingRow[]; checked: number }
+// `present`: hay en casa un alimento «hay / no hay», sin gramos que enseñar.
+export type CoveredFood = { foodId: string; name: string; inStock: number; present?: boolean }
+export type ShoppingList = {
+  stores: ShoppingStore[]
+  freshWeeks: FreshWeek[]
+  covered: CoveredFood[]
+  // Filas que esta vez no se compran («Esta vez no»): salen de las pendientes y no cuentan en «Llevas X de Y».
+  skipped: ShoppingRow[]
+  // Alguna fila de la lista lleva principales, y por tanto margen.
+  hasMargin: boolean
+  peopleWithoutTarget: PersonWithoutTarget[]
+}
+export type ShoppingListInput = {
+  needs: NeedsResult
+  foods: Map<string, Food>
+  stock: StockItem[]
+  purchases: WeekPurchase[]
+  // Lunes de las semanas de compra; mondays[0] es la clave de la lista.
+  mondays: string[]
+  weekOf?: (monday: string) => RotationWeek | null
+  presence?: ReadonlyMap<string, FoodPresence>
+  // % de más sobre lo que escala con el objetivo (ajuste de la casa).
+  marginPct?: number
+  // Hoy (ISO): con él, un envase abierto cuya fecha límite ya pasó deja de contar como stock disponible.
+  today?: string
+  // Pasillos de Mercadona (subcategoría → sección); sin ellos, Mercadona va en una sola sección, como el resto.
+  aisles?: ReadonlyMap<number, MercadonaAisle>
+  // `rowKey` de las filas que esta vez no se compran. Una fila ya comprada se queda en «Comprado»; un producto de la
+  // casa tiene su propia X y no se salta.
+  skips?: ReadonlySet<string>
+}
+
+// Clave de una fila: el mismo alimento puede estar en el grupo principal y en «Compra de la semana N».
+export const rowKey = (row: Pick<ShoppingRow, 'listWeek' | 'foodId'>) => `${row.listWeek}|${row.foodId}`
+
+type RowResult = { row?: ShoppingRow; covered?: CoveredFood; leftover: number; margin: boolean }
+
+// Una necesidad contra lo que hay en casa y lo ya comprado para su semana de compra. Histéresis: con algo comprado,
+// la fila solo vuelve a pedir si el stock no cubre la necesidad sin margen (y entonces repone hasta el margen).
+function rowFor(
+  need: FoodNeed,
+  food: Food,
+  inStock: number,
+  boughtGrams: number,
+  listWeek: string,
+  purchaseWeeks: string[],
+  marginPct: number,
+): RowResult {
+  const bought = round2(boughtGrams)
+  // `real`: lo que falta sin margen; `target`: lo que falta con él.
+  const real = settle(Math.max(0, need.grams - inStock))
+  const target = settle(Math.max(0, need.grams + need.scalableGrams * (marginPct / 100) - inStock))
+  const base = { foodId: food.id, name: food.name, store: food.store, listWeek, purchaseWeeks, bought, inStock, notes: need.notes, uses: need.uses, presence: null, household: false }
+  // Lo comprado también se gasta y también sobra: pasa a la semana siguiente igual que lo que ya había en casa.
+  const leftover = Math.max(0, inStock + bought - need.grams)
+  const withMargin = (row: ShoppingRow): RowResult => ({ row, leftover, margin: need.scalableGrams > 0 && marginPct > 0 })
+
+  if (bought > 0) {
+    if (settle(real - bought) > 0) {
+      return withMargin({ ...base, toBuy: roundPurchase(settle(target - bought), food), checked: false, marginOnly: false })
+    }
+    // Si lo comprado no cae justo en el formato de compra, se enseña tal cual, en gramos.
+    const rounded = roundPurchase(bought, food)
+    const toBuy = rounded.grams === bought ? rounded : { grams: bought, units: null, unitName: null }
+    return withMargin({ ...base, toBuy, checked: true, marginOnly: false })
+  }
+  if (target > 0) return withMargin({ ...base, toBuy: roundPurchase(target, food), checked: false, marginOnly: real === 0 })
+  if (need.grams === 0 && need.toTaste && inStock === 0) return withMargin({ ...base, toBuy: null, checked: false, marginOnly: false })
+  return {
+    covered: inStock > 0 ? { foodId: food.id, name: food.name, inStock } : undefined,
+    leftover,
+    margin: false,
+  }
+}
+
+// Un alimento «hay / no hay» nunca se reparte por semanas ni lleva cantidad: marcado si lo puso comprado esta lista,
+// en casa si se apuntó de otra forma y pendiente si no hay.
+function presenceRow(need: FoodNeed, food: Food, presence: FoodPresence | undefined, mondays: string[]): RowResult {
+  const fromList = presence?.listWeek != null && mondays.includes(presence.listWeek)
+  // Lo añadido a mano sale aunque haya.
+  if (presence?.inStock && !fromList && !need.notes.includes('extra')) {
+    return { covered: { foodId: food.id, name: food.name, inStock: 0, present: true }, leftover: 0, margin: false }
+  }
+  const portion = food.units.find((unit) => unit.id === food.portionUnitId)
+  const row: ShoppingRow = {
+    foodId: food.id,
+    name: food.name,
+    store: food.store,
+    listWeek: mondays[0],
+    purchaseWeeks: mondays,
+    toBuy: null,
+    bought: 0,
+    inStock: 0,
+    checked: presence?.inStock === true,
+    marginOnly: false,
+    notes: need.notes,
+    uses: need.uses,
+    presence: { pieces: portion && portion.grams > 0 && need.grams > 0 ? Math.ceil(need.grams / portion.grams) : null },
+    household: false,
+  }
+  return { row, leftover: 0, margin: false }
+}
+
+// Un producto de la casa está en la lista mientras no «haya»; si se marcó comprado desde esta lista sigue ahí, marcado,
+// y cuando ya estaba en casa por otra vía no sale.
+function householdRow(food: Food, presence: FoodPresence | undefined, mondays: string[]): ShoppingRow | null {
+  const fromList = presence?.listWeek != null && mondays.includes(presence.listWeek)
+  if (presence?.inStock && !fromList) return null
+  return {
+    foodId: food.id,
+    name: food.name,
+    store: food.store,
+    listWeek: mondays[0],
+    purchaseWeeks: mondays,
+    toBuy: null,
+    bought: 0,
+    inStock: 0,
+    checked: presence?.inStock === true,
+    marginOnly: false,
+    notes: [],
+    uses: [],
+    presence: { pieces: null },
+    household: true,
+  }
+}
+
+function isExpiredOpen(item: StockItem, foods: Map<string, Food>, today: string): boolean {
+  if (item.foodId === null || item.openedOn === null || item.location === 'freezer') return false
+  const deadline = openState(item.openedOn, foods.get(item.foodId)?.openDays ?? null, today).deadline
+  return deadline !== null && deadline < today
+}
+
+// Gramos en casa que cuentan para la compra: lo comprado para esta lista ya cuenta como comprado y el envase abierto
+// de lo que se usa a ojo cuenta solo en parte.
+function countedStock(
+  stock: StockItem[],
+  foods: Map<string, Food>,
+  mondays: ReadonlySet<string>,
+  today?: string,
+): Map<string, number> {
+  // Un abierto caducado (misma regla que el aviso: `openState`) no cubre nada; el día límite sí cuenta. Lo del
+  // congelador no se estropea.
+  const usable = today === undefined ? stock : stock.filter((item) => !isExpiredOpen(item, foods, today))
+  const grams = availableByFood(usable, mondays)
+  for (const item of usable) {
+    if (item.foodId === null || item.openedOn === null || foods.get(item.foodId)?.stockMode !== 'by_pack') continue
+    if (item.listWeek !== null && mondays.has(item.listWeek)) continue
+    grams.set(item.foodId, (grams.get(item.foodId) ?? 0) - item.quantity * (1 - BY_PACK_OPEN_SHARE))
+  }
+  return grams
+}
+
+// Necesidad del plan (con el margen de la casa en las principales) − stock en casa − lo comprado para cada semana
+// de compra que aún queda en casa, redondeado al formato de compra. Lo «Se compra en su semana» se reparte por
+// semana (el stock cubre primero el grupo principal y su sobrante pasa a la semana siguiente); lo demás va
+// entero al grupo principal.
+export function buildShoppingList({ needs, foods, stock, purchases, mondays, weekOf, presence, aisles, today, skips, marginPct = SHOPPING_MARGIN_DEFAULT }: ShoppingListInput): ShoppingList {
+  const inStockOf = countedStock(stock, foods, new Set(mondays), today)
+  const boughtOf = new Map<string, number>()
+  for (const purchase of purchases) {
+    const key = rowKey({ listWeek: purchase.listWeek, foodId: purchase.foodId })
+    boughtOf.set(key, (boughtOf.get(key) ?? 0) + purchase.grams)
+  }
+
+  const mainRows: ShoppingRow[] = []
+  const freshRows = new Map<string, ShoppingRow[]>()
+  const covered: CoveredFood[] = []
+  let hasMargin = false
+  for (const total of needs.needs.values()) {
+    const food = foods.get(total.foodId)
+    if (!food) continue
+    if (food.stockMode === 'presence') {
+      const result = presenceRow(total, food, presence?.get(food.id), mondays)
+      if (result.row) mainRows.push(result.row)
+      if (result.covered) covered.push(result.covered)
+      continue
+    }
+    const split = food.keeping === 'weekly' && mondays.length > 1
+    // Una necesidad por semana de compra (undefined = esa semana no la pide).
+    const groups = mondays.map((monday, index) => ({
+      monday,
+      need: split ? needs.byWeek.get(monday)?.get(food.id) : index === 0 ? total : undefined,
+    }))
+    const claimed = new Set(groups.slice(1).flatMap((group) => (group.need ? [group.monday] : [])))
+    let leftover = inStockOf.get(food.id) ?? 0
+    let produced = false
+    let mainCovered: CoveredFood | undefined
+    for (const [index, { monday, need }] of groups.entries()) {
+      if (!need) continue
+      // El grupo principal también cuenta lo comprado para semanas del rango que ningún otro grupo pide.
+      const weeks = index === 0 ? mondays.filter((week) => !claimed.has(week)) : [monday]
+      const boughtGrams = weeks.reduce((sum, week) => sum + (boughtOf.get(rowKey({ listWeek: week, foodId: food.id })) ?? 0), 0)
+      const result = rowFor(need, food, leftover, boughtGrams, monday, weeks, marginPct)
+      leftover = result.leftover
+      if (result.row) {
+        produced = true
+        if (index === 0) mainRows.push(result.row)
+        else freshRows.set(monday, [...(freshRows.get(monday) ?? []), result.row])
+        if (result.margin) hasMargin = true
+      } else if (index === 0) mainCovered = result.covered
+    }
+    // Sin fila en ningún grupo, lo que hay en casa lo cubre (también un «weekly» sin nada en la primera semana).
+    if (!produced) {
+      const inStock = inStockOf.get(food.id) ?? 0
+      const entry = mainCovered ?? (groups[0].need ? undefined : inStock > 0 ? { foodId: food.id, name: food.name, inStock } : undefined)
+      if (entry) covered.push(entry)
+    }
+  }
+
+  // Los productos de la casa no salen de ninguna necesidad del plan: entran por ser de casa y no haber.
+  for (const food of foods.values()) {
+    if (!food.household) continue
+    const row = householdRow(food, presence?.get(food.id), mondays)
+    if (row) mainRows.push(row)
+  }
+
+  const byName = (a: { name: string }, b: { name: string }) => COLLATOR.compare(a.name, b.name)
+  // Lo saltado sale de las pendientes antes de repartir por tiendas y semanas.
+  const skipped: ShoppingRow[] = []
+  const isSkipped = (row: ShoppingRow): boolean => {
+    const skip = !row.checked && !row.household && skips?.has(rowKey(row)) === true
+    if (skip) skipped.push(row)
+    return skip
+  }
+  const keptMain = mainRows.filter((row) => !isSkipped(row))
+  for (const [monday, rows] of freshRows) freshRows.set(monday, rows.filter((row) => !isSkipped(row)))
+  mainRows.splice(0, mainRows.length, ...keptMain)
+  return {
+    stores: STORE_ORDER.flatMap((store): ShoppingStore[] => {
+      const ofStore = mainRows.filter((row) => row.store === store).sort(byName)
+      if (ofStore.length === 0) return []
+      const checked = ofStore.filter((row) => row.checked).length
+      if (store !== 'mercadona' || !aisles) return [{ store, rows: ofStore, checked }]
+      const grouped = groupByAisle(ofStore, foods, aisles)
+      // Si ninguna fila tiene pasillo conocido, un único «Otros» no aporta nada: va como las demás tiendas.
+      if (grouped.every((aisle) => aisle.id === null)) return [{ store, rows: ofStore, checked }]
+      return [{ store, rows: grouped.flatMap((aisle) => aisle.rows), checked, aisles: grouped }]
+    }),
+    freshWeeks: [...freshRows.entries()]
+      .filter(([, rows]) => rows.length > 0)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([monday, rows]) => ({
+        monday,
+        week: weekOf?.(monday) ?? null,
+        rows: rows.sort(byName),
+        checked: rows.filter((row) => row.checked).length,
+      })),
+    covered: covered.sort(byName),
+    skipped: skipped.sort(byName),
+    hasMargin,
+    peopleWithoutTarget: needs.peopleWithoutTarget,
+  }
+}
+
+// Reparte la lista para usarla en la tienda: cada tienda (y cada pasillo) conserva solo lo que falta y lo ya
+// marcado va a un grupo aparte, en el orden de las tiendas.
+export function splitBought(
+  stores: ShoppingStore[],
+  isBought: (row: ShoppingRow) => boolean,
+): { pending: PendingStore[]; done: ShoppingRow[] } {
+  const pending: PendingStore[] = []
+  const done: ShoppingRow[] = []
+  for (const group of stores) {
+    const rows: ShoppingRow[] = []
+    for (const row of group.rows) (isBought(row) ? done : rows).push(row)
+    if (rows.length === 0) continue
+    const left = (row: ShoppingRow) => !isBought(row)
+    pending.push(group.aisles ? { store: group.store, rows, aisles: filterAisles(group.aisles, left) } : { store: group.store, rows })
+  }
+  return { pending, done }
+}
+
+// Lo mismo para «Compra de la semana N»: cada semana conserva solo lo que falta y lo marcado va a `done`
+// (que la lista junta con el de las tiendas en «Comprado»).
+export function splitFreshWeeks(
+  freshWeeks: FreshWeek[],
+  isBought: (row: ShoppingRow) => boolean,
+): { pending: FreshWeek[]; done: ShoppingRow[] } {
+  const pending: FreshWeek[] = []
+  const done: ShoppingRow[] = []
+  for (const week of freshWeeks) {
+    const rows = week.rows.filter((row) => !isBought(row))
+    done.push(...week.rows.filter(isBought))
+    if (rows.length > 0) pending.push({ ...week, rows })
+  }
+  return { pending, done }
+}

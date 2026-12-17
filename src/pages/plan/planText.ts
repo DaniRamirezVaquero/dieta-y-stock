@@ -1,0 +1,98 @@
+import { formatDayInline, isoWeekday } from '@/lib/dates'
+import { WEEKDAY_LABEL, WEEKDAY_SHORT, type MealType } from '@/lib/dietLabels'
+
+export const servingsLabel = (count: number): string => (count === 1 ? '1 ración' : `${count} raciones`)
+
+export const timesLabel = (count: number): string => (count === 1 ? '1 vez' : `${count} veces`)
+
+// «2 recién hechas · 1 a la nevera · 2 al congelador»; omite las partes a cero.
+export function locationLabel(split: { fresh: number; fridge: number; freezer: number }): string {
+  return [
+    split.fresh > 0 && `${split.fresh} ${split.fresh === 1 ? 'recién hecha' : 'recién hechas'}`,
+    split.fridge > 0 && `${split.fridge} a la nevera`,
+    split.freezer > 0 && `${split.freezer} al congelador`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+const MEAL_WITH_ARTICLE: Record<MealType, string> = {
+  breakfast: 'El desayuno',
+  mid_morning: 'La media mañana',
+  lunch: 'El almuerzo',
+  snack: 'La merienda',
+  dinner: 'La cena',
+}
+
+// «los 7 desayunos», «las 5 cenas».
+const MEALS_PLURAL: Record<MealType, [article: string, noun: string]> = {
+  breakfast: ['los', 'desayunos'],
+  mid_morning: ['las', 'medias mañanas'],
+  lunch: ['los', 'almuerzos'],
+  snack: ['las', 'meriendas'],
+  dinner: ['las', 'cenas'],
+}
+
+// «los 14 almuerzos».
+export const allMealsText = (meal: MealType, count: number): string => {
+  const [article, noun] = MEALS_PLURAL[meal]
+  return `${article} ${count} ${noun}`
+}
+
+// El bloque de un día se repite en cada vuelta de la dieta: no es una sola vez.
+export function onlyThisDayText(date: string, week: number | null, rotationWeeks: number): string {
+  const weekday = WEEKDAY_LABEL[isoWeekday(date)].toLowerCase()
+  // «lunes»…«viernes» no cambian en plural; «sábado» y «domingo», sí.
+  const plural = weekday.endsWith('s') ? weekday : `${weekday}s`
+  const inWeek = rotationWeeks > 1 && week !== null ? ` de la semana ${week} de la dieta` : ''
+  return `Solo se podrá elegir los ${plural}${inWeek}.`
+}
+
+export const ownOptionFailedNotice = (optionName: string, reason: string): string =>
+  `No se ha añadido «${optionName}». ${reason}`
+
+// Aviso tras crear una opción propia; sin `chosen`, se guardó pero no se pudo poner en ese día.
+export function ownOptionNotice(optionName: string, date: string, chosen: boolean): string {
+  return chosen
+    ? `Opción «${optionName}» añadida y elegida para el ${formatDayInline(date)}.`
+    : `«${optionName}» se ha añadido, pero no se ha podido elegir para el ${formatDayInline(date)}: elígela en su comida.`
+}
+
+// «los 4 desayunos de hoy en adelante» si la semana ya está empezada; si no, «de la semana».
+function reachText(meal: MealType, reach: number, started: boolean): string {
+  const [article, noun] = MEALS_PLURAL[meal]
+  return `${article} ${reach} ${noun} ${started ? 'de hoy en adelante' : 'de la semana'}`
+}
+
+// Aviso de «Para toda la semana».
+export function wholeWeekNotice(meal: MealType, optionName: string, reach: number, started: boolean): string {
+  return `«${optionName}» en ${reachText(meal, reach, started)}.`
+}
+
+// «Para toda la semana» sin nada que cambiar; si no la ofrecen los 7 días, dice en cuántas comidas está.
+export function wholeWeekAlreadyNotice(meal: MealType, optionName: string, reach: number, started: boolean): string {
+  if (reach === 7) return `«${optionName}» ya está toda la semana.`
+  const offered = started ? '' : ' que la ofrecen'
+  return `«${optionName}» ya está en ${reachText(meal, reach, started)}${offered}.`
+}
+
+// Cola de un aviso cuando los cambios sacan comidas de sus tandas; vacía si no sacan ninguna.
+export function leftBatchesText(count: number): string {
+  if (count === 0) return ''
+  return count === 1 ? ' Una comida ha salido de su tanda.' : ` ${count} comidas han salido de sus tandas.`
+}
+
+// «mié 4»: día corto en minúscula para frases corridas.
+const shortDayLabel = (date: string): string => `${WEEKDAY_SHORT[isoWeekday(date)].toLowerCase()} ${Number(date.slice(8))}`
+
+// Aviso tras cambiar la opción de una comida que estaba en una tanda (la saca de ella).
+export function batchExitNotice(meal: { date: string; meal: MealType }, dishName: string, batchUndone: boolean): string {
+  const exit = `${MEAL_WITH_ARTICLE[meal.meal]} del ${shortDayLabel(meal.date)} ha salido de la tanda de ${dishName}`
+  return batchUndone ? `${exit}, que se ha deshecho al quedarse con una sola comida.` : `${exit}.`
+}
+
+// «lun, mar, mié»: días distintos, en orden, de las comidas dadas.
+export function weekdaysLabel(dates: string[]): string {
+  const days = [...new Set(dates)].sort().map((date) => WEEKDAY_SHORT[isoWeekday(date)].toLowerCase())
+  return days.join(', ')
+}

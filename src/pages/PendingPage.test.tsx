@@ -1,0 +1,391 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useLocation } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DANIEL_PROFILE, LAURA_PROFILE, dayData, PROTEIN_SHORT_PROFILES } from '@/test/dayData'
+import { FOODS } from '@/test/dayFixtures'
+import { DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
+import { DEFAULT_NOTIFICATION_SETTINGS } from '@/lib/notifications'
+import type { PendingMeal } from '@/lib/pendingMeals'
+import { PendingPage } from './PendingPage'
+
+const mocks = vi.hoisted(() => ({
+  useAuth: vi.fn(),
+  fetchDayData: vi.fn(),
+  fetchPendingMeals: vi.fn(),
+  fetchMealNeeds: vi.fn(),
+  fetchNotificationSettings: vi.fn(),
+  fetchMealTimes: vi.fn(),
+  moveStock: vi.fn(),
+}))
+
+vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/today', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/today')>()),
+  fetchDayData: mocks.fetchDayData,
+}))
+vi.mock('@/lib/mealNeedsSync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/mealNeedsSync')>()),
+  fetchMealNeeds: mocks.fetchMealNeeds,
+}))
+vi.mock('@/lib/notifications', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/notifications')>()),
+  fetchNotificationSettings: mocks.fetchNotificationSettings,
+}))
+vi.mock('@/lib/profiles', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/profiles')>()),
+  fetchMealTimes: mocks.fetchMealTimes,
+}))
+vi.mock('@/lib/stock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/stock')>()),
+  moveStock: mocks.moveStock,
+}))
+vi.mock('@/lib/pendingMeals', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/pendingMeals')>()),
+  fetchPendingMeals: mocks.fetchPendingMeals,
+}))
+
+const frozen = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  foodId: FOODS.salmon.id,
+  dishId: null,
+  location: 'freezer' as const,
+  openedOn: null,
+  listWeek: null,
+  createdAt: '2026-11-01T10:00:00Z',
+  quantity: 400,
+  ...extra,
+})
+// Con este objetivo los platos cubren los macros: el día no trae avisos de la dieta.
+// Sin avisos de la dieta: con el tope de redistribución hace falta una comida fuerte para que nada quede sin cubrir.
+const calm = { goalAdjustmentPct: -25, lunchSharePct: 60 }
+const calmDay = (extra: Parameters<typeof dayData>[0] = {}) =>
+  dayData({ profiles: [{ ...DANIEL_PROFILE, ...calm }, { ...LAURA_PROFILE, ...calm }], ...extra })
+const withStock = (...stock: ReturnType<typeof frozen>[]) =>
+  mocks.fetchDayData.mockResolvedValue({ data: calmDay({ stock }), error: null })
+const BOTH = ['u1', 'u2']
+const pending: PendingMeal[] = [
+  { date: '2026-11-02', meal: 'lunch', userIds: BOTH },
+  { date: '2026-11-02', meal: 'dinner', userIds: BOTH },
+  { date: '2026-11-01', meal: 'lunch', userIds: BOTH },
+  { date: '2026-10-31', meal: 'lunch', userIds: BOTH },
+  { date: '2026-10-30', meal: 'lunch', userIds: BOTH },
+]
+const needs = [{ date: '2026-11-03', meal: 'lunch', foodIds: [FOODS.salmon.id], dishIds: [], dinerIds: ['u1'], foodGrams: {} }]
+
+function StateProbe() {
+  return <div data-testid="nav-state">{JSON.stringify(useLocation().state)}</div>
+}
+
+function setup(state?: { notice: string }, search = '') {
+  render(
+    <MemoryRouter initialEntries={[{ pathname: '/pendientes', search, state }]}>
+      <StateProbe />
+      <PendingPage />
+    </MemoryRouter>,
+  )
+}
+
+describe('PendingPage', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 3, 9, 0))
+    mocks.useAuth.mockReturnValue({
+      status: 'signedIn',
+      session: { user: { id: 'u1' } },
+      membership: { householdId: 'h1', householdName: 'Casa', role: 'admin', displayName: 'x' },
+    })
+    mocks.fetchDayData.mockResolvedValue({ data: calmDay(), error: null })
+    mocks.fetchPendingMeals.mockResolvedValue({ data: [], error: null })
+    mocks.fetchMealNeeds.mockResolvedValue({ data: [], error: null })
+    mocks.fetchNotificationSettings.mockResolvedValue({ data: DEFAULT_NOTIFICATION_SETTINGS, error: null })
+    mocks.moveStock.mockResolvedValue({ data: null, error: null })
+    mocks.fetchMealTimes.mockResolvedValue({ data: DEFAULT_MEAL_TIMES, error: null })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('enseña «Descongelar» y «Por confirmar» con la lista completa, la más reciente primero', async () => {
+    mocks.fetchMealNeeds.mockResolvedValue({ data: needs, error: null })
+    mocks.fetchPendingMeals.mockResolvedValue({ data: pending, error: null })
+    withStock(frozen('s1'))
+    setup()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pendientes' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Descongelar' }, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText('Para hoy').closest('div[class*="bg-card"]')).toHaveTextContent('Salmónalmuerzo de hoy')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Por confirmar' })).toBeInTheDocument()
+    const days = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    expect(days).toEqual(['Ayer', 'Domingo 1 nov', 'Sábado 31 oct', 'Viernes 30 oct'])
+    const yesterday = screen.getByRole('heading', { level: 3, name: 'Ayer' }).parentElement as HTMLElement
+    const rows = within(yesterday).getAllByRole('link')
+    expect(rows.map((link) => link.textContent)).toEqual(['Cena de ayer', 'Almuerzo de ayer'])
+    expect(rows[0]).toHaveAttribute('href', '/?dia=2026-11-02&comida=dinner')
+    expect(rows[1]).toHaveAttribute('href', '/?dia=2026-11-02&comida=lunch')
+    expect(rows[0]).toHaveClass('min-h-12', 'focus-visible:outline-ring')
+    expect(rows[0]).not.toHaveClass('underline')
+    expect(rows[0].querySelector('.lucide-chevron-right')).not.toBeNull()
+    expect(screen.queryByText(/Ver las/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/')
+    expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+  })
+
+  describe('«Mi día · Casa»', () => {
+    // Daniel ya confirmó la cena de ayer: solo la tiene pendiente Laura.
+    const split: PendingMeal[] = [
+      { date: '2026-11-02', meal: 'lunch', userIds: ['u1', 'u2'] },
+      { date: '2026-11-02', meal: 'dinner', userIds: ['u2'] },
+    ]
+    const asLaura = () =>
+      mocks.useAuth.mockReturnValue({
+        status: 'signedIn',
+        session: { user: { id: 'u2' } },
+        membership: { householdId: 'h1', householdName: 'Casa', role: 'viewer', displayName: 'x' },
+      })
+    const rows = async () => {
+      const heading = await screen.findByRole('heading', { level: 3, name: 'Ayer' })
+      return within(heading.parentElement as HTMLElement).getAllByRole('link')
+    }
+
+    beforeEach(() => mocks.fetchPendingMeals.mockResolvedValue({ data: split, error: null }))
+
+    it('abre en «Mi día» y lista solo lo de quien mira', async () => {
+      setup()
+
+      expect((await rows()).map((link) => link.textContent)).toEqual(['Almuerzo de ayer'])
+      expect(screen.getByRole('button', { name: 'Mi día' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByText(/Faltan?$/)).not.toBeInTheDocument()
+    })
+
+    it('la otra persona ve en su móvil sus dos comidas', async () => {
+      asLaura()
+      setup()
+
+      expect((await rows()).map((link) => link.textContent)).toEqual(['Cena de ayer', 'Almuerzo de ayer'])
+    })
+
+    it('quien no tiene nada pendiente ve «Todo al día» aunque a la otra persona le falte', async () => {
+      mocks.fetchPendingMeals.mockResolvedValue({ data: split.slice(1), error: null })
+      setup()
+
+      expect(await screen.findByText('Todo al día')).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Por confirmar' })).not.toBeInTheDocument()
+    })
+
+    it('«Casa» enseña las de los dos con quién falta y conserva la vista en los enlaces', async () => {
+      const user = userEvent.setup()
+      setup()
+      await user.click(await screen.findByRole('button', { name: 'Casa' }))
+
+      const [dinner, lunch] = await rows()
+      expect(dinner).toHaveTextContent('FaltaLaura')
+      expect(lunch).toHaveTextContent('FaltanDanielyLaura')
+      expect(lunch).toHaveAttribute('href', '/?dia=2026-11-02&comida=lunch&vista=casa')
+      expect(screen.getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/?vista=casa')
+      expect(screen.getByRole('link', { name: 'Resolver varios días' })).toHaveAttribute(
+        'href',
+        '/pendientes/varios-dias?vista=casa',
+      )
+    })
+
+    it('con ?vista=casa abre en «Casa» y el aviso de vuelta no la pierde', async () => {
+      mocks.fetchPendingMeals.mockResolvedValue({ data: [], error: null })
+      setup({ notice: '3 comidas marcadas como fuera.' }, '?vista=casa')
+
+      expect(await screen.findByText('No tenéis nada que descongelar, revisar ni confirmar.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Casa' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('sin nada mío pero con otras cosas en pantalla, «Por confirmar» lo dice en vez de desaparecer', async () => {
+      mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: PROTEIN_SHORT_PROFILES }), error: null })
+      mocks.fetchPendingMeals.mockResolvedValue({ data: split.slice(1), error: null })
+      setup()
+
+      expect(await screen.findByText('No te falta ninguna comida por confirmar.')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Por confirmar' })).toBeInTheDocument()
+      expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+    })
+
+    it('con una sola persona en la casa no hay selector', async () => {
+      mocks.fetchDayData.mockResolvedValue({
+        data: calmDay({ members: [{ userId: 'u1', role: 'admin', displayName: 'Daniel', color: 'p1' }] }),
+        error: null,
+      })
+      setup()
+
+      await screen.findByRole('heading', { level: 2, name: 'Por confirmar' })
+      expect(screen.queryByRole('button', { name: 'Mi día' })).not.toBeInTheDocument()
+    })
+  })
+
+  it('la tarjeta «¿Varios días sin apuntar?» sale siempre, también con «Todo al día»', async () => {
+    setup()
+
+    expect(await screen.findByText('Todo al día')).toBeInTheDocument()
+    expect(screen.getByText('¿Varios días sin apuntar?')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'Resolver varios días' })
+    expect(link).toHaveAttribute('href', '/pendientes/varios-dias?quien=yo')
+  })
+
+  it('anuncia el aviso con el que se vuelve de resolver varios días', async () => {
+    setup({ notice: '38 comidas marcadas como fuera.' })
+
+    expect(await screen.findByText('Todo al día')).toBeInTheDocument()
+    expect(screen.getAllByRole('status').some((node) => node.textContent === '38 comidas marcadas como fuera.')).toBe(true)
+  })
+
+  it('el aviso se ve en pantalla (no solo para el lector) y se borra del historial', async () => {
+    setup({ notice: '38 comidas marcadas como fuera.' })
+
+    const notice = await screen.findByText('38 comidas marcadas como fuera.')
+    expect(notice.closest('[role="status"]')).not.toHaveClass('sr-only')
+    expect(notice.closest('[role="status"]')).toHaveClass('bg-secondary')
+    expect(screen.getByTestId('nav-state')).toHaveTextContent('null')
+  })
+
+  it('sin aviso, la región de estado sigue montada pero oculta', async () => {
+    setup()
+
+    await screen.findByText('Todo al día')
+    expect(screen.getAllByRole('status').some((node) => node.classList.contains('sr-only'))).toBe(true)
+  })
+
+  it('sin nada que descongelar, solo sale «Por confirmar»', async () => {
+    mocks.fetchPendingMeals.mockResolvedValue({ data: pending.slice(0, 1), error: null })
+    setup()
+
+    await screen.findByRole('heading', { level: 2, name: 'Por confirmar' })
+    expect(screen.queryByRole('heading', { name: 'Descongelar' })).not.toBeInTheDocument()
+  })
+
+  it('sin nada pendiente muestra «Todo al día»', async () => {
+    setup()
+
+    expect(await screen.findByText('Todo al día')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Por confirmar' })).not.toBeInTheDocument()
+  })
+
+  it('con avisos de la dieta de hoy, salen después de «Descongelar» y «Por confirmar», que es lo que cambia con la vista', async () => {
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [frozen('s1')], profiles: PROTEIN_SHORT_PROFILES }), error: null })
+    mocks.fetchMealNeeds.mockResolvedValue({ data: needs, error: null })
+    mocks.fetchPendingMeals.mockResolvedValue({ data: pending.slice(0, 1), error: null })
+    setup()
+
+    await screen.findByRole('heading', { level: 2, name: 'Descongelar' }, { timeout: 3000 })
+    await screen.findByRole('heading', { level: 2, name: 'Por confirmar' })
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(headings).toEqual(['Descongelar', 'Por confirmar', 'Avisos de la dieta'])
+    const section = screen.getByRole('heading', { level: 2, name: 'Avisos de la dieta' }).closest('section') as HTMLElement
+    expect(within(section).getAllByRole('status')[0]).toHaveTextContent(/le faltan \d+ g de proteína hoy\./)
+    expect(within(section).getAllByRole('status')[0]).toHaveClass('bg-warning-soft')
+    expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+  })
+
+  it('sin nada que descongelar ni confirmar pero con avisos, no sale «Todo al día»', async () => {
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: PROTEIN_SHORT_PROFILES }), error: null })
+    setup()
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Avisos de la dieta' })).toBeInTheDocument()
+    await vi.waitFor(() => expect(mocks.fetchPendingMeals).toHaveBeenCalled())
+    expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+  })
+
+  it('sin avisos no sale «Avisos de la dieta» y el vacío usa el texto nuevo', async () => {
+    setup()
+
+    expect(await screen.findByText('No tienes nada que descongelar, revisar ni confirmar.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Avisos de la dieta' })).not.toBeInTheDocument()
+  })
+
+  it('«Pasar a la nevera» mueve el envase y recarga el día', async () => {
+    const user = userEvent.setup()
+    mocks.fetchMealNeeds.mockResolvedValue({ data: needs, error: null })
+    withStock(frozen('s1'))
+    setup()
+    await screen.findByText('Para hoy', undefined, { timeout: 3000 })
+    const calls = mocks.fetchDayData.mock.calls.length
+    withStock(frozen('s1', { location: 'fridge' }))
+
+    await user.click(screen.getByRole('button', { name: /Pasar a la nevera/ }))
+
+    expect(mocks.moveStock).toHaveBeenCalledWith('h1', 's1', 'fridge')
+    await vi.waitFor(() => expect(mocks.fetchDayData.mock.calls.length).toBeGreaterThan(calls))
+    await vi.waitFor(() => expect(screen.queryByText('Para hoy')).not.toBeInTheDocument())
+    expect(await screen.findByText('Todo al día')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Salmón pasado a la nevera.')
+  })
+
+  it('el aviso de descongelar no es una región «status» y es una lista sin tinte de aviso', async () => {
+    mocks.fetchMealNeeds.mockResolvedValue({ data: needs, error: null })
+    withStock(frozen('s1'))
+    setup()
+    await screen.findByText('Para hoy', undefined, { timeout: 3000 })
+
+    const block = screen.getByText('Para hoy').closest('div[class*="bg-card"]') as HTMLElement
+    expect(block).not.toHaveAttribute('role')
+    // Lista normal, sin tinte de aviso: un solo botón por fila.
+    expect(block).not.toHaveClass('bg-warning-soft')
+    expect(within(block).getAllByRole('button', { name: /Pasar a la nevera/ })).toHaveLength(1)
+  })
+
+  it('títulos sin repetir: «Descongelar» y, dentro, «Para hoy» y «Para mañana»', async () => {
+    vi.setSystemTime(new Date(2026, 10, 3, 21, 30))
+    mocks.fetchMealNeeds.mockResolvedValue({
+      data: [...needs, { ...needs[0], date: '2026-11-04', foodIds: [FOODS.pollo.id] }],
+      error: null,
+    })
+    withStock(frozen('s1'), frozen('s2', { foodId: FOODS.pollo.id }))
+    setup()
+
+    expect(await screen.findByText('Para mañana: sácalo esta noche', undefined, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText('Saca del congelador')).not.toBeInTheDocument()
+  })
+
+  it('si mover falla, enseña el error y no recarga', async () => {
+    const user = userEvent.setup()
+    mocks.moveStock.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar.' } })
+    mocks.fetchMealNeeds.mockResolvedValue({ data: needs, error: null })
+    withStock(frozen('s1'))
+    setup()
+    await screen.findByText('Para hoy', undefined, { timeout: 3000 })
+    const calls = mocks.fetchDayData.mock.calls.length
+
+    await user.click(screen.getByRole('button', { name: /Pasar a la nevera/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido pasar a la nevera. Prueba otra vez.')
+    expect(screen.queryByText('No se ha podido guardar.')).not.toBeInTheDocument()
+    expect(mocks.fetchDayData.mock.calls.length).toBe(calls)
+  })
+
+  it('con varios envases ofrece elegir en el congelador', async () => {
+    mocks.fetchMealNeeds.mockResolvedValue({ data: needs, error: null })
+    withStock(frozen('s1'), frozen('s2'))
+    setup()
+
+    const link = await screen.findByRole('link', { name: 'Elegir en el congelador' }, { timeout: 3000 })
+    expect(link).toHaveAttribute('href', '/stock?sitio=freezer')
+    expect(screen.queryByRole('button', { name: /Pasar a la nevera/ })).not.toBeInTheDocument()
+  })
+
+  it('si no se puede cargar el día, enseña el error con «Reintentar»', async () => {
+    const user = userEvent.setup()
+    mocks.fetchDayData.mockResolvedValueOnce({ data: null, error: { message: 'x' } })
+    setup()
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('Todo al día')).toBeInTheDocument()
+  })
+
+  it('si fallan las comidas pendientes, lo dice y deja reintentar', async () => {
+    const user = userEvent.setup()
+    mocks.fetchPendingMeals.mockResolvedValueOnce({ data: null, error: { message: 'x' } })
+    setup()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar las comidas pendientes.')
+    expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('Todo al día')).toBeInTheDocument()
+  })
+})

@@ -1,0 +1,315 @@
+import { MAX_GRAMS, MAX_SERVINGS } from '@/lib/amountLimits'
+import type { MenuEntry } from '@/lib/dayMenu'
+import { fixedLines, type Catalog } from '@/lib/dayPortions'
+import { homePortions, mealGroups, withoutShakeSwap, type DayView, type MealGroup } from '@/lib/dayView'
+import type { MealType } from '@/lib/dietLabels'
+import { isByEye } from '@/lib/foods'
+import { planBatch, type BatchContext, type BatchCook, type BatchPlan } from '@/lib/mealBatch'
+import { additionsOf, shakeGramsIn } from '@/lib/mealAdditionsView'
+import type { ConsumptionLine } from '@/lib/mealLogs'
+import { fieldUnit, type FieldUnit } from '@/lib/mealUnits'
+import { optionHasDish } from '@/lib/planResolve'
+import type { StockItem } from '@/lib/stock'
+import { displayUnit, preparedByDish } from '@/lib/stockView'
+import { pluralizeUnit } from '@/lib/text'
+
+// main: principal propia · fixed: fijo (propio, o de la olla) · shake: batido · added: alimento añadido a mano a la comida
+// (fase 36 C) · dish: ración preparada · cook: lo que gasta la tanda que se cocina ahora.
+export type LineRole = 'main' | 'fixed' | 'shake' | 'added' | 'dish' | 'cook'
+export type ProposalLine = {
+  key: string
+  target: { foodId: string } | { dishId: string }
+  name: string
+  // Gramos, o raciones si es un plato preparado.
+  quantity: number
+  unit: 'g' | 'servings'
+  // «2 ud» si son unidades exactas de la unidad de ración o de compra del alimento.
+  hint: string | null
+  // La unidad en que va el campo («¼ aguacate», «2 yogures»); null = en gramos.
+  fieldUnit?: FieldUnit | null
+  // Cuántas de las personas que comen ahora entran en la cantidad (las raciones guardadas de una tanda no cuentan).
+  diners: number
+  // De quién es la salida; null = de la comida (la olla o la tanda).
+  owner: string | null
+  role: LineRole
+  // Los ingredientes que suma una línea de principales (role 'main'): sus gramos se corrigen uno a uno.
+  ingredientIds?: string[]
+}
+export type Proposal = {
+  lines: ProposalLine[]
+  batch: BatchCook | null
+  // Quienes comen ahora de la olla o de la tanda de la comida.
+  sharers: string[]
+}
+
+const COLLATOR = new Intl.Collator('es')
+const DECIMALS_FACTOR = 10
+const WHOLE_UNIT_TOLERANCE = 0.005
+
+export { MAX_GRAMS, MAX_SERVINGS }
+
+// «g», «ración» o «raciones» según la cantidad.
+export function quantityLabel(line: ProposalLine, quantity = line.quantity): string {
+  return line.unit === 'servings' ? pluralizeUnit(quantity, 'ración').replace(/^\S+\s/, '') : 'g'
+}
+
+const round1 = (value: number) => Math.round(value * DECIMALS_FACTOR) / DECIMALS_FACTOR
+
+function unitHint(grams: number, catalog: Catalog, foodId: string): string | null {
+  const unit = displayUnit(catalog.foods.get(foodId))
+  if (!unit) return null
+  const count = grams / unit.grams
+  return Math.abs(count - Math.round(count)) < WHOLE_UNIT_TOLERANCE ? pluralizeUnit(Math.round(count), unit.name) : null
+}
+
+const dishIdsOf = (entry: MenuEntry): string[] => [
+  ...new Set((entry.option?.items ?? []).flatMap((item) => (item.dishId === null ? [] : [item.dishId]))),
+]
+
+function dishOfIngredients(entry: MenuEntry, catalog: Catalog): Map<string, string> {
+  return new Map(
+    dishIdsOf(entry).flatMap((dishId) =>
+      (catalog.dishes.get(dishId)?.ingredients ?? []).map((ingredient) => [ingredient.id, dishId] as const),
+    ),
+  )
+}
+
+const idsOf = (group: MealGroup) => group.people.map((person) => person.member.userId)
+
+// Los platos preparados que cubren cada grupo; las raciones listas se van gastando grupo a grupo.
+function coverByPrepared(groups: MealGroup[], prepared: Map<string, number>): Array<Set<string>> {
+  const left = new Map(prepared)
+  return groups.map(
+    ({ entry, people }) =>
+      new Set(
+        dishIdsOf(entry).filter((dishId) => {
+          const servings = left.get(dishId) ?? 0
+          if (servings < people.length) return false
+          left.set(dishId, servings - people.length)
+          return true
+        }),
+      ),
+  )
+}
+
+type Total = {
+  role: LineRole
+  id: string
+  owner: string | null
+  quantity: number
+  covers: Set<string>
+  ingredientIds: string[]
+}
+
+// Lo que sale, sumado por papel, alimento (o plato) y dueño, y quién de los que comen entra en cada cantidad.
+class Totals {
+  readonly lines = new Map<string, Total>()
+  // Plato → opción que ya ha puesto lo de su olla.
+  private readonly pots = new Map<string, string>()
+
+  add(role: LineRole, id: string, owner: string | null, quantity: number, who: string[]) {
+    const key = `${role}:${id}:${owner ?? 'meal'}`
+    const total = this.lines.get(key) ?? { role, id, owner, quantity: 0, covers: new Set<string>(), ingredientIds: [] }
+    const next = { ...total, quantity: total.quantity + quantity, covers: new Set([...total.covers, ...who]) }
+    this.lines.set(key, next)
+    return { key, next }
+  }
+
+  addMain(main: { ingredientId: string; foodId: string; grams: number }, userId: string) {
+    const { key, next } = this.add('main', main.foodId, userId, main.grams, [userId])
+    this.lines.set(key, { ...next, ingredientIds: [...next.ingredientIds, main.ingredientId] })
+  }
+
+  // Lo de una olla sale una sola vez: si dos opciones llevan el mismo plato, solo cuenta la primera.
+  addPot(role: LineRole, pot: { dishId: string; optionId: string }, foodId: string, grams: number, who: string[]) {
+    const first = this.pots.get(pot.dishId) ?? pot.optionId
+    this.pots.set(pot.dishId, first)
+    this.add(role, foodId, null, first === pot.optionId ? grams : 0, who)
+  }
+}
+
+type Cooking = { plan: BatchPlan; groups: Set<MealGroup> }
+
+// La tanda que se cocina ahora: solo si nadie ha comido aún de la olla, alguien come una opción con su plato y no hay
+// raciones listas para ella.
+function cookingNow(input: ProposalInput, groups: MealGroup[], covered: Array<Set<string>>): Cooking | null {
+  const { batch, view, meal, date, started } = input
+  if (!batch || started) return null
+  const cooking = groups.filter(
+    (group, index) => optionHasDish(group.entry.option, batch.dishId) && !covered[index].has(batch.dishId),
+  )
+  if (cooking.length === 0) return null
+  const plan = planBatch({ batch, view, eating: cooking.flatMap(idsOf), meal, date })
+  return plan ? { plan, groups: new Set(cooking) } : null
+}
+
+type GroupInput = { group: MealGroup; covered: Set<string>; cooking: Cooking | null; started: boolean }
+
+// Lo de quienes comen esa opción: la ración preparada de cada uno, sus principales (las de la tanda, por todas sus
+// raciones y a la olla), su batido y lo fijo.
+function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInput, catalog: Catalog) {
+  const { entry, people } = group
+  const batchDishId = cooking?.groups.has(group) ? cooking.plan.cook.dishId : null
+  const dishOfIngredient = dishOfIngredients(entry, catalog)
+  const ids = idsOf(group)
+
+  for (const person of people) {
+    const userId = person.member.userId
+    for (const dishId of covered) totals.add('dish', dishId, userId, 1, [userId])
+    if (person.portions === null) continue
+    for (const main of person.portions.meals[entry.meal]?.mains ?? []) {
+      const dishId = dishOfIngredient.get(main.ingredientId) ?? null
+      if (dishId !== null && covered.has(dishId)) continue
+      if (dishId !== null && dishId === batchDishId) {
+        const servings = cooking?.plan.servingsOf.get(userId) ?? 0
+        totals.add('cook', main.foodId, null, main.grams * servings, [userId])
+      } else totals.addMain(main, userId)
+    }
+    // Un batido añadido en la comida del comodín sustituye su dosis; en otra comida es el único (mealAdditionsView.ts).
+    const shake = shakeGramsIn(person, entry.meal)
+    if (shake) totals.add('shake', shake.foodId, userId, shake.grams, [userId])
+    for (const added of additionsOf(person, entry.meal)) {
+      if (added.kind === 'protein') totals.add('added', added.foodId, userId, added.grams, [userId])
+    }
+  }
+
+  const optionId = entry.option?.id ?? ''
+  for (const line of fixedLines(entry, catalog)) {
+    const { dishId, foodId, grams } = line
+    if (line.isStaple || grams === null || (dishId !== null && covered.has(dishId))) continue
+    // Solo las líneas de un plato van «para varios días» (la olla, de la primera persona) o a la tanda.
+    if (dishId !== null && line.basis === 'batch') {
+      if (!started) totals.addPot('fixed', { dishId, optionId }, foodId, grams, ids)
+    } else if (cooking && dishId !== null && dishId === batchDishId) {
+      totals.addPot('cook', { dishId, optionId }, foodId, grams * cooking.plan.cook.servings, ids)
+    } else for (const userId of ids) totals.add('fixed', foodId, userId, grams, [userId])
+  }
+}
+
+// Las raciones de la tanda de quien no come de ella ahora: sus principales de ese plato, con la opción que lo lleva
+// (la suya de hoy si lo tiene; si no, la de quienes cocinan).
+function addSaved(totals: Totals, input: ProposalInput, cooking: Cooking) {
+  const { view, meal } = input
+  const dishId = cooking.plan.cook.dishId
+  const [first] = cooking.groups
+  const eatingIds = new Set([...cooking.groups].flatMap(idsOf))
+
+  for (const person of view.people) {
+    const servings = cooking.plan.servingsOf.get(person.member.userId) ?? 0
+    if (eatingIds.has(person.member.userId) || servings === 0) continue
+    const own = person.planMenu.find((entry) => entry.meal === meal)
+    const entry = own && optionHasDish(own.option, dishId) ? own : first.entry
+    const menu = person.planMenu.map((item) => (item.meal === meal ? entry : item))
+    const dishOfIngredient = dishOfIngredients(entry, view.catalog)
+    for (const main of homePortions(view, withoutShakeSwap(person), meal, menu)?.meals[meal]?.mains ?? []) {
+      if (dishOfIngredient.get(main.ingredientId) === dishId) {
+        totals.add('cook', main.foodId, null, main.grams * servings, [])
+      }
+    }
+  }
+}
+
+function toLine(key: string, total: Total, catalog: Catalog): ProposalLine | null {
+  const { role, id, owner, covers } = total
+  const common = { key, owner, role, diners: covers.size }
+  if (role === 'dish') {
+    const dish = catalog.dishes.get(id)
+    return dish
+      ? { ...common, target: { dishId: id }, name: dish.name, quantity: total.quantity, unit: 'servings', hint: null }
+      : null
+  }
+  const food = catalog.foods.get(id)
+  const quantity = round1(total.quantity)
+  // Lo «a ojo» no sale del stock al confirmar: la leche baja con «Se acabó» y la fruta es «hay / no hay».
+  // Una principal a 0 g se queda: al confirmar se puede decir que sí se comió.
+  if (!food || quantity < 0 || (quantity === 0 && role !== 'main') || isByEye(food)) return null
+  // El batido se escribe siempre en gramos, sin cacitos.
+  const inGrams = role === 'shake'
+  const hint = inGrams ? null : unitHint(quantity, catalog, id)
+  const ingredients = role === 'main' ? { ingredientIds: total.ingredientIds } : {}
+  return { ...common, ...ingredients, target: { foodId: id }, name: food.name, quantity, unit: 'g', hint, fieldUnit: inGrams ? null : fieldUnit(food, quantity) }
+}
+
+// Primero lo de cada persona (en su orden) y al final lo de la comida; dentro, los platos antes que los alimentos.
+function sortLines(lines: ProposalLine[], view: DayView): ProposalLine[] {
+  const order = view.people.map((person) => person.member.userId)
+  const rank = (line: ProposalLine) => (line.owner === null ? order.length : order.indexOf(line.owner))
+  const kind = (line: ProposalLine) => ('dishId' in line.target ? 0 : 1)
+  return lines.sort((a, b) => rank(a) - rank(b) || kind(a) - kind(b) || COLLATOR.compare(a.name, b.name))
+}
+
+type ProposalInput = {
+  meal: MealType
+  view: DayView
+  eaters: string[]
+  stock: StockItem[]
+  batch: BatchContext | null
+  date: string
+  // Alguien ya comió de la olla de esta comida: ni olla ni tanda otra vez.
+  started: boolean
+}
+
+// ¿Su opción lleva algo de olla? Un fijo «para varios días» o el plato de la tanda.
+const hasPot = (entry: MenuEntry, batch: BatchContext | null, catalog: Catalog) =>
+  (batch !== null && optionHasDish(entry.option, batch.dishId)) ||
+  fixedLines(entry, catalog).some(
+    (line) => line.basis === 'batch' && line.dishId !== null && line.grams !== null && !line.isStaple,
+  )
+
+// Lo que sale del stock en una comida, persona a persona: los platos preparados que la cubren y los alimentos de los
+// demás platos. Solo cuentan quienes comen (`eaters`), cada uno con su opción. Es la versión de una sola comida de
+// computeNeeds (shoppingNeeds.ts). Con tanda, sale la tanda entera (ver mealBatch.ts).
+export function consumptionProposal(input: ProposalInput): Proposal {
+  const { meal, view, eaters, stock, batch, started } = input
+  const catalog = view.catalog
+  const groups = eaters.length === 0 ? [] : mealGroups(view, meal, eaters)
+  if (groups.length === 0) return { lines: [], batch: null, sharers: [] }
+
+  const covered = coverByPrepared(groups, preparedByDish(stock))
+  const cooking = cookingNow(input, groups, covered)
+  const totals = new Totals()
+  groups.forEach((group, index) => addGroup(totals, { group, covered: covered[index], cooking, started }, catalog))
+  if (cooking) addSaved(totals, input, cooking)
+
+  const lines = [...totals.lines].flatMap(([key, total]) => toLine(key, total, catalog) ?? [])
+  // Con la olla ya empezada, come de ella quien tiene una opción que la lleva; si no, quien entra en lo que sale ahora.
+  const sharers = started
+    ? groups.filter((group) => hasPot(group.entry, batch, catalog)).flatMap(idsOf)
+    : [...totals.lines.values()].filter((total) => total.owner === null).flatMap((total) => [...total.covers])
+  // Quien cocina la tanda come de ella aunque no tenga objetivo (ni, por tanto, ración contada).
+  const cooks = cooking ? [...cooking.groups].flatMap(idsOf) : []
+  return {
+    lines: sortLines(lines, view),
+    batch: cooking?.plan.cook ?? null,
+    sharers: [...new Set([...sharers, ...cooks])],
+  }
+}
+
+// Gramos de cada alimento que usa una comida, contando a quienes no están fuera. Sin tanda: es la ración de hoy.
+// Con `onlyPending`, solo quienes aún no tienen registro: lo de quien ya comió ya salió del stock.
+export function mealUsage(entry: MenuEntry, view: DayView, date: string, { onlyPending = false } = {}): Map<string, number> {
+  const logged = new Set(
+    onlyPending
+      ? view.confirmations
+          .filter((item) => item.date === date && item.meal === entry.meal)
+          .flatMap((item) => item.logs.map((log) => log.userId))
+      : [],
+  )
+  const eaters = view.people
+    .filter((person) => !person.awayMeals.includes(entry.meal) && !logged.has(person.member.userId))
+    .map((person) => person.member.userId)
+  const input = { meal: entry.meal, view, eaters, stock: view.stock, batch: null, date, started: false }
+  const usage = new Map<string, number>()
+  for (const { target, quantity } of consumptionProposal(input).lines) {
+    if ('foodId' in target) usage.set(target.foodId, round1((usage.get(target.foodId) ?? 0) + quantity))
+  }
+  return usage
+}
+
+// Lo que de verdad resta del stock: fuera los alimentos «a ojo», que solo cuentan en los macros.
+export function withoutByEye(lines: ConsumptionLine[], catalog: Catalog): ConsumptionLine[] {
+  return lines.filter((line) => {
+    const food = 'foodId' in line ? catalog.foods.get(line.foodId) : undefined
+    return !food || !isByEye(food)
+  })
+}

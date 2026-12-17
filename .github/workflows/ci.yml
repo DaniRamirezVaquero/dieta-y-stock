@@ -1,0 +1,106 @@
+# Puerta de entrada: nada se fusiona en master sin que esto pase. En local solo se hacen comprobaciones rápidas de lo tocado.
+# En master, si todo pasa, se despliegan las Edge Functions que hayan cambiado (deploy-functions.yml).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Typecheck, lint, tests y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Los tests importan src/lib/supabase.ts, que exige estas variables (en local salen de .env.local). Valores falsos.
+    env:
+      VITE_SUPABASE_URL: https://ci.invalid
+      VITE_SUPABASE_ANON_KEY: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:coverage
+      - run: npm run build
+      - name: Empaquetar el MCP
+        run: npm run mcp:build
+
+  database:
+    name: Base de datos (pgTAP) y E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Arrancar Supabase local
+        run: |
+          npm run mcp:build   # config.toml referencia supabase/functions/mcp/server.bundle.js
+          cp supabase/functions/.env.example supabase/functions/.env
+          sed -i 's/^GEMINI_FAKE=.*/GEMINI_FAKE=1/' supabase/functions/.env
+          supabase start -x studio,imgproxy,vector,logflare
+
+      - name: Tests pgTAP (RLS y RPC)
+        run: supabase test db
+
+      - name: Variables del E2E
+        run: |
+          supabase status -o env > /tmp/supabase.env
+          set -a; . /tmp/supabase.env; set +a
+          {
+            echo "VITE_SUPABASE_URL=$API_URL"
+            echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY"
+            # Clave pública VAPID de usar y tirar: el E2E de avisos la exige para activarlos.
+            node scripts/generate-vapid-keys.mjs | grep '^VITE_VAPID_PUBLIC_KEY='
+          } | tee .env.local >> "$GITHUB_ENV"
+
+      - run: npx playwright install --with-deps chromium
+      - name: E2E (móvil, claro y oscuro)
+        run: npm run test:e2e -- --trace off
+
+      - name: Informe del E2E
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Registros de Supabase
+        if: failure()
+        run: docker ps -a --format '{{.Names}} {{.Status}}'
+
+      - name: Parar Supabase
+        if: always()
+        run: supabase stop --no-backup
+
+  deploy-functions:
+    name: Desplegar Edge Functions
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [checks, database]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-functions.yml
+    secrets: inherit

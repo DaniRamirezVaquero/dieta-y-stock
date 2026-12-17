@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <style>
+    .bg { fill: #2F6B4F }
+    .tapper { fill: #FFFFFF }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #7CC79C }
+      .tapper { fill: #0B1A12 }
+    }
+  </style>
+  <rect class="bg" width="512" height="512" rx="112"/>
+  <rect class="tapper" x="216" y="104" width="80" height="52" rx="22"/>
+  <rect class="tapper" x="96" y="160" width="320" height="84" rx="30"/>
+  <rect class="tapper" x="120" y="264" width="272" height="148" rx="38"/>
+</svg>

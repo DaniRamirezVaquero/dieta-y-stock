@@ -1,0 +1,51 @@
+---
+name: flujo-prp-hilo
+description: "Flujo PRP corto para hilos en la nube (sin Codex, Gemini, Playwright local ni MCP de producción): implementa una fase de un PRD de .claude/PRPs en una rama, valida, revisa, cierra la fase en el PRD y abre la PR en borrador. No migra producción, no despliega funciones y no fusiona. Úsala cuando un hilo de proyecto reciba «implementa la fase N» o «siguiente fase»."
+argument-hint: "[fase N | ruta del PRD + fase]"
+---
+
+# Flujo PRP para hilos
+
+Un hilo implementa **una fase** y se para en la PR. Producción, fusión y bocetos los gestiona quien coordina o Dani.
+
+## 1. Arranque
+
+1. Lee la fase en el PRD (`.claude/PRPs/prds/`), su fila en «Parallelism Notes», la regla del área en `.claude/rules/` y, si toca UI, `DESIGN.md` y `PRODUCT.md`.
+2. Elige nivel y dilo en una línea:
+   - **N1**: UI o lógica pura, sin migración ni RPC. Sin fichero de plan.
+   - **N2**: migración, RPC o RLS acotadas. `/prp-plan` y se sigue sin parar.
+   - **N3**: varias áreas o bloques independientes. Se implementa solo la parte pedida y se avisa de las siguientes.
+3. Si el PRD no resuelve una decisión de producto, junta todas las dudas en **una sola** pregunta con tu recomendación primero; si no, no preguntes.
+
+## 2. Implementación
+
+- `/prp-implement <plan>` (N2/N3) o `/nueva-feature` (N1). Tests en todo lo nuevo; un bug se arregla con un test de regresión.
+- Rama desde `origin/master`. Commits convencionales, sin atribuciones. Nada de secretos.
+- Tablas nuevas: plantilla RLS del `CLAUDE.md`, test pgTAP y ampliar `supabase/seed.sql`.
+- Todo lo hace este hilo; no se delega en otras herramientas.
+
+## 3. Validación
+
+Local, rápida y solo de lo tocado: `npm run typecheck`, `npm run lint` y `npx vitest run <ficheros afectados>` (no la suite entera). `npm run build` si cambia algo de build o de rutas. La suite completa con cobertura, `db:test` (pgTAP) y el E2E los ejecuta el CI de la PR (`.github/workflows/ci.yml`): espera a que esté en verde y, si falla, arregla solo lo que falló. Lo que no se pueda ejecutar se dice tal cual, no se da por bueno.
+
+Luego `/code-review high` y se aplica lo que se sostenga, con un test por cada arreglo de lógica.
+
+## 4. Cerrar la fase (en el mismo cambio)
+
+- PRD: la fase pasa a `complete` con enlace al plan (movido a `plans/completed/`) o al informe; se marcan las Open Questions resueltas.
+- Notas técnicas a la regla de su área en `.claude/rules/`, nunca a `CLAUDE.md`.
+
+## 5. PR y mensaje final
+
+Push y PR en borrador. El mensaje final lleva: qué se hizo, enlace de la PR, resultado de las comprobaciones locales y del CI, y una lista **«Pendiente para Dani/coordinador»** con, si aplica:
+
+- migraciones nuevas por aplicar con `apply_migration` (nombre del fichero, sin fecha) **antes** de fusionar;
+- secretos o pasos manuales;
+- revisión visual en móvil (390 px, claro y oscuro) si hay UI, porque este entorno no la hace.
+
+## Límites
+
+- No fusiona, no aplica migraciones en producción, no despliega funciones a mano, no toca `.env*`.
+- Una fase por hilo; no encadena la siguiente.
+- Pantalla nueva o rediseñada: no la inventa. Si no hay boceto aprobado en `.claude/PRPs/bocetos/`, lo dice y para.
+- Habla en español.

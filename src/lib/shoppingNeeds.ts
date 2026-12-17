@@ -1,0 +1,189 @@
+import { fixedLines } from '@/lib/dayPortions'
+import { mealGroups, type DayView } from '@/lib/dayView'
+import type { MealType } from '@/lib/dietLabels'
+import { mondayOf } from '@/lib/dates'
+import type { CookingBatch } from '@/lib/planResolve'
+
+export type PersonWithoutTarget = { userId: string; name: string }
+export type NeedNote = 'batch' | 'shake' | 'extra'
+// Para qué comida es una parte de la necesidad: plato (o nombre de la opción si es un alimento suelto; null = batido).
+// `prep`: corte o preparación del alimento en ese plato («en filetes»); ausente si no se guardó.
+export type NeedUse = { date: string; meal: MealType; dishName: string | null; grams: number; prep?: string | null }
+export type FoodNeed = {
+  foodId: string
+  grams: number
+  // Gramos de principales: lo que escala con el objetivo y lleva margen en la compra (≤ grams).
+  scalableGrams: number
+  toTaste: boolean
+  notes: NeedNote[]
+  // Primer día de la lista en que hace falta (también si es «a gusto»); null si no hay ninguno.
+  firstDate: string | null
+  // De qué comidas sale (en el total y en cada semana); las de «a gusto» no llevan gramos y no entran.
+  uses: NeedUse[]
+}
+export type CoveredMeal = { date: string; meal: MealType; dishId: string }
+export type NeedsResult = {
+  needs: Map<string, FoodNeed>
+  // Lo mismo repartido por semana: lunes → alimento → necesidad de esa semana (`firstDate` dentro de ella).
+  byWeek: Map<string, Map<string, FoodNeed>>
+  coveredMeals: CoveredMeal[]
+  // Quienes comen pero no tienen perfil o medida: sus raciones principales no entran.
+  peopleWithoutTarget: PersonWithoutTarget[]
+}
+export type NeedsInput = {
+  days: Array<{ date: string; view: DayView }>
+  batches: CookingBatch[]
+  // Raciones listas por plato (preparedByDish).
+  prepared: Map<string, number>
+  // Hoy (ISO): una tanda que se cocinó antes ya está hecha y no vuelve a la lista.
+  today: string
+}
+
+const emptyNeed = (foodId: string): FoodNeed => ({ foodId, grams: 0, scalableGrams: 0, toTaste: false, notes: [], firstDate: null, uses: [] })
+const earliest = (current: string | null, date: string) => (current === null || date < current ? date : current)
+
+// Suma los gramos al uso de la misma comida y plato (varios comensales o líneas del mismo alimento).
+function withUse(uses: NeedUse[], use: NeedUse): NeedUse[] {
+  const same = uses.findIndex((other) => other.date === use.date && other.meal === use.meal && other.dishName === use.dishName && (other.prep ?? null) === (use.prep ?? null))
+  if (same === -1) return [...uses, use]
+  return uses.map((other, index) => (index === same ? { ...other, grams: other.grams + use.grams } : other))
+}
+
+// Acumula el total y el reparto por semana (lunes de la fecha) en una sola pasada.
+class Accumulator {
+  readonly needs = new Map<string, FoodNeed>()
+  readonly byWeek = new Map<string, Map<string, FoodNeed>>()
+
+  private update(foodId: string, date: string, change: (current: FoodNeed) => FoodNeed, use?: NeedUse) {
+    const week = mondayOf(date)
+    const weekNeeds = this.byWeek.get(week) ?? new Map<string, FoodNeed>()
+    this.byWeek.set(week, weekNeeds)
+    for (const target of [this.needs, weekNeeds]) {
+      const current = target.get(foodId) ?? emptyNeed(foodId)
+      const next = { ...change(current), firstDate: earliest(current.firstDate, date) }
+      target.set(foodId, use ? { ...next, uses: withUse(next.uses, use) } : next)
+    }
+  }
+
+  add(foodId: string, grams: number, date: string, use: Pick<NeedUse, 'meal' | 'dishName' | 'prep'>, note?: NeedNote, scalable = false) {
+    this.update(
+      foodId,
+      date,
+      (current) => ({
+        ...current,
+        grams: current.grams + grams,
+        scalableGrams: current.scalableGrams + (scalable ? grams : 0),
+        notes: note && !current.notes.includes(note) ? [...current.notes, note] : current.notes,
+      }),
+      { date, grams, ...use },
+    )
+  }
+
+  markToTaste(foodId: string, date: string) {
+    this.update(foodId, date, (current) => ({ ...current, toTaste: true }))
+  }
+}
+
+// Lo que pide el plan de los días de la lista, comida a comida, opción a opción y solo para quien no come fuera:
+// principales de cada persona, fijos por ración o por tanda (una vez por tanda si la comida está en una
+// de ese plato) y batido. Los platos preparados cubren, por orden, comidas enteras; los básicos de despensa
+// (alimento marcado como básico) y las comidas libres no entran, y un básico del plato que no es de despensa
+// (vino, albahaca) entra sin cantidad. Una tanda ya cocinada (cookOn antes de hoy) no cuenta: ni sus fijos de
+// tanda ni las principales de sus platos en las comidas pendientes. Quien ya tiene la comida apuntada
+// (`view.confirmations`) no pide nada: lo suyo ya salió del stock; y la olla de un plato que alguien ya sacó,
+// tampoco se pide para quien falta.
+export function computeNeeds({ days, batches, prepared, today }: NeedsInput): NeedsResult {
+  const acc = new Accumulator()
+  const servingsLeft = new Map(prepared)
+  const coveredMeals: CoveredMeal[] = []
+  const withoutTarget: PersonWithoutTarget[] = []
+  const batchesSeen = new Set<string>()
+  // Comida y plato → opción que ya ha pedido lo de su olla.
+  const pots = new Map<string, string>()
+
+  // Cada comida de cada día, una vez por opción que se come: quien elige otra pide sus propios ingredientes.
+  const pending = days.flatMap(({ date, view }) =>
+    view.menu.flatMap(({ meal }) => {
+      const logs = view.confirmations.find((item) => item.date === date && item.meal === meal)?.logs ?? []
+      const fromPot = logs.filter((log) => log.fromPot).map((log) => log.userId)
+      const potsOut = new Set(
+        mealGroups(view, meal, fromPot).flatMap((group) => group.entry.option?.items.map((item) => item.dishId) ?? []),
+      )
+      return mealGroups(view, meal).flatMap(({ entry, people }) => {
+        const left = people.filter((person) => !logs.some((log) => log.userId === person.member.userId))
+        return left.length > 0 ? [{ date, view, entry, people: left, potsOut }] : []
+      })
+    }),
+  )
+
+  for (const { date, view, entry, people: present, potsOut } of pending) {
+    if (entry.option === null) continue
+    const dishIds = [...new Set(entry.option.items.flatMap((item) => (item.dishId === null ? [] : [item.dishId])))]
+    const coveredDishes = new Set<string>()
+    for (const dishId of dishIds) {
+      if ((servingsLeft.get(dishId) ?? 0) < present.length) continue
+      servingsLeft.set(dishId, (servingsLeft.get(dishId) ?? 0) - present.length)
+      coveredDishes.add(dishId)
+      coveredMeals.push({ date, meal: entry.meal, dishId })
+    }
+    const dishOfIngredient = new Map<string, string>()
+    for (const dishId of dishIds) {
+      for (const ingredient of view.catalog.dishes.get(dishId)?.ingredients ?? []) dishOfIngredient.set(ingredient.id, dishId)
+    }
+    const dishName = (dishId: string | null) => (dishId === null ? entry.option?.name ?? null : (view.catalog.dishes.get(dishId)?.name ?? null))
+    // El corte es de la pareja plato + alimento.
+    const prepOf = (dishId: string | null, foodId: string): string | undefined =>
+      dishId === null ? undefined : (view.catalog.dishes.get(dishId)?.ingredients.find((item) => item.foodId === foodId)?.prep ?? undefined)
+    const batchOfDish = (dishId: string | null) =>
+      dishId === null
+        ? undefined
+        : batches.find(
+            (batch) => batch.dishId === dishId && batch.meals.some((meal) => meal.date === date && meal.meal === entry.meal),
+          )
+
+    for (const person of present) {
+      if (person.portions === null) {
+        if (!withoutTarget.some((other) => other.userId === person.member.userId)) {
+          withoutTarget.push({ userId: person.member.userId, name: person.member.displayName })
+        }
+        continue
+      }
+      for (const main of person.portions.meals[entry.meal]?.mains ?? []) {
+        const dishId = dishOfIngredient.get(main.ingredientId) ?? null
+        if (dishId !== null && coveredDishes.has(dishId)) continue
+        const batch = batchOfDish(dishId)
+        if (batch && batch.cookOn < today) continue
+        acc.add(main.foodId, main.grams, date, { meal: entry.meal, dishName: dishName(dishId), prep: prepOf(dishId, main.foodId) }, batch ? 'batch' : undefined, true)
+      }
+      const shake = person.portions.shake
+      if (shake && shake.meal === entry.meal) acc.add(shake.foodId, shake.grams, date, { meal: entry.meal, dishName: null }, 'shake')
+    }
+
+    for (const line of fixedLines(entry, view.catalog)) {
+      if (line.alwaysAtHome || (line.dishId !== null && coveredDishes.has(line.dishId))) continue
+      if (line.basis === 'batch' && potsOut.has(line.dishId)) continue
+      if (line.isStaple || line.grams === null) {
+        acc.markToTaste(line.foodId, date)
+        continue
+      }
+      const use = { meal: entry.meal, dishName: dishName(line.dishId), prep: prepOf(line.dishId, line.foodId) }
+      const batch = line.basis === 'batch' ? batchOfDish(line.dishId) : undefined
+      if (batch && batch.cookOn < today) continue
+      if (batch) {
+        const key = `${batch.id}|${line.foodId}|${line.grams}`
+        if (batchesSeen.has(key)) continue
+        batchesSeen.add(key)
+        acc.add(line.foodId, line.grams, date, use, 'batch')
+      } else if (line.basis === 'batch') {
+        // Dos opciones de la misma comida con el mismo plato comparten la olla.
+        const pot = `${date}|${entry.meal}|${line.dishId}`
+        const owner = pots.get(pot) ?? entry.option.id
+        pots.set(pot, owner)
+        if (owner === entry.option.id) acc.add(line.foodId, line.grams, date, use)
+      } else {
+        acc.add(line.foodId, line.grams * present.length, date, use)
+      }
+    }
+  }
+  return { needs: acc.needs, byWeek: acc.byWeek, coveredMeals, peopleWithoutTarget: withoutTarget }
+}

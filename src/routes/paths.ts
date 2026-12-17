@@ -1,0 +1,115 @@
+import type { StorageLocation } from '@/lib/catalogLabels'
+import type { MealType } from '@/lib/dietLabels'
+import type { ListScope } from '@/lib/shoppingRange'
+
+export const ROUTES = {
+  today: '/',
+  pending: '/pendientes',
+  resolveRange: '/pendientes/varios-dias',
+  plan: '/plan',
+  printPlan: '/plan/imprimir',
+  stock: '/stock',
+  newStock: '/stock/nuevo',
+  receipt: '/stock/ticket',
+  reviewStock: '/stock/revisar',
+  shopping: '/compra',
+  storeShopping: '/compra/guardar',
+  more: '/mas',
+  notifications: '/mas/avisos',
+  health: '/mas/salud',
+  profile: '/mas/perfil/:userId',
+  foods: '/mas/alimentos',
+  newFood: '/mas/alimentos/nuevo',
+  dishes: '/mas/platos',
+  newDish: '/mas/platos/nuevo',
+  diets: '/mas/dietas',
+  importDiet: '/mas/dietas/importar',
+  cookingCard: '/ficha/:date/:meal',
+  confirmMeal: '/comida/:date/:meal',
+  signIn: '/entrar',
+  signUp: '/crear-cuenta',
+  welcome: '/bienvenida',
+} as const
+
+// La lista de la compra y «Dónde guardar» comparten la semana (?semana=) y el alcance (?alcance=) de la lista.
+const listQuery = (monday: string, scope: ListScope) => `?semana=${monday}&alcance=${scope === 'week' ? 'semana' : 'dieta'}`
+export const shoppingPath = (monday: string, scope: ListScope) => `${ROUTES.shopping}${listQuery(monday, scope)}`
+export const storeShoppingPath = (monday: string, scope: ListScope) => `${ROUTES.storeShopping}${listQuery(monday, scope)}`
+export const stockItemPath = (id: string) => `${ROUTES.stock}/${id}`
+// Ficha de un alimento del stock; con `location`, «Stock» vuelve a ese sitio.
+export const stockFoodPath = (foodId: string, location?: StorageLocation) =>
+  `${ROUTES.stock}/alimento/${foodId}${location ? `?sitio=${location}` : ''}`
+// «Añadir al stock»; con `foodId`, con ese alimento ya elegido.
+export const newStockPath = (foodId?: string) => `${ROUTES.newStock}${foodId ? `?alimento=${foodId}` : ''}`
+export const stockLocationPath = (location: StorageLocation) => `${ROUTES.stock}?sitio=${location}`
+export const profilePath = (userId: string) => `/mas/perfil/${userId}`
+export const foodPath = (id: string) => `${ROUTES.foods}/${id}`
+export const dishPath = (id: string) => `${ROUTES.dishes}/${id}`
+export const dietPath = (id: string) => `${ROUTES.diets}/${id}`
+export const dietChoicesPath = (id: string) => `${dietPath(id)}/opciones`
+// «Plan» en una semana y, con `dishId`, la revisión de la tanda de ese plato.
+export const planPath = (monday: string, dishId?: string) =>
+  `${ROUTES.plan}?semana=${monday}${dishId ? `&tanda=${dishId}` : ''}`
+// «Para la nevera»: la hoja imprimible de una semana.
+export const printPlanPath = (monday: string) => `${ROUTES.printPlan}?semana=${monday}`
+// «Hoy» y «Pendientes» enseñan lo de quien mira («Mi día», sin parámetro) o lo de la casa (?vista=casa).
+export type DayScope = 'mine' | 'house'
+export const VIEW_PARAM = 'vista'
+const HOUSE_VIEW = 'casa'
+export const scopeFrom = (params: URLSearchParams): DayScope => (params.get(VIEW_PARAM) === HOUSE_VIEW ? 'house' : 'mine')
+// Pone o quita la vista en unos parámetros.
+export function withScope(params: URLSearchParams, scope: DayScope): URLSearchParams {
+  const next = new URLSearchParams(params)
+  if (scope === 'house') next.set(VIEW_PARAM, HOUSE_VIEW)
+  else next.delete(VIEW_PARAM)
+  return next
+}
+const withQuery = (path: string, params: URLSearchParams) => {
+  const query = params.toString()
+  return query ? `${path}?${query}` : path
+}
+export const pendingPath = (scope: DayScope = 'mine') => withQuery(ROUTES.pending, withScope(new URLSearchParams(), scope))
+export const cookingCardPath = (date: string, meal: MealType, scope: DayScope = 'mine') =>
+  withQuery(`/ficha/${date}/${meal}`, withScope(new URLSearchParams(), scope))
+
+// ?para=: de quién se pregunta al confirmar («yo» o el id de una persona); sin él, de todos los que faltan.
+export const FOR_PARAM = 'para'
+export const FOR_ME = 'yo'
+// ?editar=1: editar lo ya confirmado de esa persona, en vez de confirmar.
+export const EDIT_PARAM = 'editar'
+// ?batido=1: al editar, el batido que se quedó sin marcar entra ya contado («Lo he tomado»).
+export const SHAKE_PARAM = 'batido'
+type ConfirmOptions = { mode?: 'fuera' | 'otra'; person?: string; edit?: boolean; shake?: boolean }
+export function confirmMealPath(date: string, meal: MealType, options: ConfirmOptions = {}): string {
+  const params = new URLSearchParams()
+  if (options.mode) params.set('como', options.mode)
+  if (options.person) params.set(FOR_PARAM, options.person)
+  if (options.edit) params.set(EDIT_PARAM, '1')
+  if (options.shake) params.set(SHAKE_PARAM, '1')
+  return withQuery(`/comida/${date}/${meal}`, params)
+}
+
+export const RANGE_FROM_PARAM = 'desde'
+export const RANGE_TO_PARAM = 'hasta'
+// ?quien=yo: «Resolver varios días» empieza solo con quien mira.
+export const RANGE_WHO_PARAM = 'quien'
+// «Resolver varios días», con el rango ya puesto si se da (un solo día: from = to). Desde «Mi día» solo va quien mira.
+export function resolveRangePath(scope: DayScope, range?: { from: string; to: string }): string {
+  const params = new URLSearchParams()
+  if (range) {
+    params.set(RANGE_FROM_PARAM, range.from)
+    params.set(RANGE_TO_PARAM, range.to)
+  }
+  if (scope === 'mine') params.set(RANGE_WHO_PARAM, FOR_ME)
+  return withQuery(ROUTES.resolveRange, withScope(params, scope))
+}
+// «Hoy» (sin parámetro) o un día concreto; el parámetro es el mismo que lee TodayPage.
+export const DAY_PARAM = 'dia'
+export const MEAL_PARAM = 'comida'
+// Con `meal`, «Hoy» se abre desplazado a esa comida.
+export function todayPath(date: string, today: string, meal?: MealType, scope: DayScope = 'mine'): string {
+  const params = new URLSearchParams()
+  if (date !== today) params.set(DAY_PARAM, date)
+  if (meal) params.set(MEAL_PARAM, meal)
+  return withQuery(ROUTES.today, withScope(params, scope))
+}

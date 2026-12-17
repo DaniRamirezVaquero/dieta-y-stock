@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Albahaca de DESIGN.md: fondo del icono de la app. -->
+    <color name="ic_launcher_background">#2F6B4F</color>
+    <!-- Fondo de la pantalla de arranque = background de DESIGN.md (claro y oscuro en values-night). -->
+    <color name="splash_background">#F3F5EF</color>
+</resources>

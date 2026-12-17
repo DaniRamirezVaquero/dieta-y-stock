@@ -1,0 +1,661 @@
+import { CookingPot, GlassWater, Pencil, TriangleAlert } from 'lucide-react'
+import { Fragment, type Ref } from 'react'
+import { Link } from 'react-router'
+import { PersonDot } from '@/components/PersonDot'
+import { MISSING_TEXT } from '@/components/TargetSummary'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { formatDecimal } from '@/lib/decimal'
+import { MEAL_LABEL } from '@/lib/dietLabels'
+import { freeMarkOf, freeMealTitle } from '@/lib/freeMeal'
+import { missingBadgeText, uneatenMark } from '@/lib/mealConfirmationText'
+import type { MealConfirmation as Confirmation } from '@/lib/mealLogs'
+import type { MenuEntry } from '@/lib/dayMenu'
+import { fixedLines, type Catalog, type FixedLine, type MainPortion, type ShakePortion } from '@/lib/dayPortions'
+import { optionGroups, shownEntry, type MealGroup } from '@/lib/dayView'
+import { afterMealNotices, type StockNotice } from '@/lib/stockView'
+import { isByEye } from '@/lib/foods'
+import { additionsOf, eatenAdditions, leftShakeOut, shakeLineKey, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
+import { addMacros, macrosOfGrams, ZERO_MACROS, type Macros } from '@/lib/nutrition'
+import { pluralizeUnit } from '@/lib/text'
+import { todayISO } from '@/lib/dates'
+import { cn } from '@/lib/utils'
+import { mealTimeOf, type MealTimes } from '@/lib/mealSchedule'
+import { hasLog, isConfirmable, needsConfirmation } from '@/lib/pendingMeals'
+import { rotates, rotationOption } from '@/lib/planRotation'
+import { pendingShake } from '@/lib/shakeMove'
+import type { CookingBatch } from '@/lib/planResolve'
+import { cookingCardPath, profilePath, type DayScope } from '@/routes/paths'
+import { AddedRows, AddShakeButton, LoggedAddedRows } from './AddedRows'
+import { ConfirmedMenu, ConfirmedRows, useConfirmedActions } from './ConfirmedMeal'
+import { FreeMealSizes } from './FreeMealSizes'
+import { MealConfirmation } from './MealConfirmation'
+import { MealSwitch } from './MealSwitch'
+import { MealToggle } from './MealToggle'
+import { ProteinLowCard } from './ProteinLowCard'
+import { Quantity } from './Quantity'
+import { MoveShakeButton, UnmarkedShakes } from './ShakeActions'
+import { StockNotices } from './StockNotices'
+import { useAdditions, type AdditionNotice } from './useAdditions'
+import type { DayPerson, DayView } from './useDayPortions'
+import type { FinishPack } from './useFinishPack'
+
+const quantityText = (amount: number, unitName: string | null): string =>
+  unitName === null ? `${formatDecimal(amount)} g` : pluralizeUnit(amount, unitName)
+
+// «8:00» en lugar de «08:00».
+const timeText = (time: string) => time.replace(/^0/, '')
+
+// Nombre de la persona y, si tiene cantidades, las kcal de la comida.
+function PanelHeader({ dayPerson, macros }: { dayPerson: DayPerson; macros: Macros | null }) {
+  const { member, person } = dayPerson
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+      <PersonDot name={member.displayName} person={person} />
+      {macros && (
+        <span className="text-label font-normal whitespace-nowrap tabular-nums text-muted-foreground">
+          {formatDecimal(macros.kcal, 0)} kcal
+        </span>
+      )}
+    </div>
+  )
+}
+
+function MacrosLine({ macros }: { macros: Macros }) {
+  const parts: ReadonlyArray<[string, string, number]> = [
+    ['P', 'proteína', macros.protein],
+    ['H', 'hidratos', macros.carbs],
+    ['G', 'grasa', macros.fat],
+  ]
+  return (
+    <p className="flex gap-x-1.5 text-label font-normal whitespace-nowrap tabular-nums text-muted-foreground">
+      {parts.map(([letter, title, value], index) => (
+        <Fragment key={letter}>
+          {index > 0 && <span aria-hidden>·</span>}
+          <span>
+            <abbr title={title} className="no-underline">
+              {letter}
+            </abbr>{' '}
+            {formatDecimal(value, 0)}
+          </span>
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
+// Con la comida confirmada, la cantidad que se comió de verdad (`detail.mains`); si difiere del plan, se marca con un
+// lápiz y el plan queda en el título y para lectores de pantalla.
+function MainRow({ main, eaten }: { main: MainPortion; eaten?: number }) {
+  const changed = eaten !== undefined && Math.abs(eaten - main.grams) >= 0.05
+  const units = changed && main.units !== null && main.grams > 0 ? (main.units * eaten) / main.grams : main.units
+  const grams = changed ? eaten : main.grams
+  return (
+    <div className="flex items-baseline justify-between gap-1">
+      <span className="min-w-0 text-body break-words">{main.foodName}</span>
+      <span className="flex items-baseline gap-1" title={changed ? `Plan: ${formatDecimal(main.grams)} g` : undefined}>
+        {changed && (
+          <>
+            <Pencil className="size-3 shrink-0 self-center text-muted-foreground" strokeWidth={1.9} aria-hidden />
+            <span className="sr-only">Cambiada; el plan eran {formatDecimal(main.grams)} g</span>
+          </>
+        )}
+        <Quantity grams={grams} units={units} unitName={main.unitName} />
+      </span>
+    </div>
+  )
+}
+
+// Lo que la persona registró de esta comida, si lo hay y no es un «fuera» derivado.
+function ownLog(dayPerson: DayPerson, meal: MenuEntry['meal'], { confirmations, date }: Extras) {
+  const log = confirmations
+    .find((item) => item.date === date && item.meal === meal)
+    ?.logs.find((candidate) => candidate.userId === dayPerson.member.userId)
+  return log && !log.auto ? log : undefined
+}
+
+// `alone`: el batido sustituye a la comida, así que no se pinta como algo que se suma («+»).
+function ShakeRow({ shake, alone }: { shake: Pick<ShakePortion, 'grams'>; alone?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-1">
+      <span className="flex min-w-0 items-center gap-1 text-body">
+        <GlassWater className="size-4 shrink-0 self-center" strokeWidth={1.9} aria-hidden />
+        {alone ? 'Batido' : '+ Batido'}
+      </span>
+      <Quantity grams={shake.grams} units={null} unitName={null} />
+    </div>
+  )
+}
+
+// Quien no tiene perfil o medida no tiene cantidades: se le lleva a donde arreglarlo.
+function MissingTarget({ member, status }: { member: DayPerson['member']; status: DayPerson['status'] }) {
+  if (status.status === 'ready') return null
+  return (
+    <Link to={profilePath(member.userId)} className="inline-flex min-h-11 items-center gap-1.5 text-body underline">
+      <TriangleAlert className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />
+      {MISSING_TEXT[status.status]}
+    </Link>
+  )
+}
+
+// Marcado «fuera» en el plan: esa comida no tiene cantidades para esta persona.
+function AwayNote() {
+  return <p className="text-body text-muted-foreground">Come fuera</p>
+}
+
+const isAway = (dayPerson: DayPerson, entry: MenuEntry) => dayPerson.awayMeals.includes(entry.meal)
+
+// Lo que hace falta para añadir cosas a la comida de una persona (fase 36 C).
+type Extras = {
+  view: DayView
+  confirmations: Confirmation[]
+  date: string
+  now: Date
+  additions: ReturnType<typeof useAdditions>
+  // La tarjeta está terminada (teñida): los paneles van sobre superficie para no fundirse con ella.
+  tinted: boolean
+}
+
+// El batido que el plan pone en esta comida pero no cuenta en ella: sin marcar, o ya tomado en otra.
+function shakeLeftOut(dayPerson: DayPerson, meal: MenuEntry['meal'], { confirmations, date, now }: Extras) {
+  const pending = pendingShake(dayPerson, { meal, confirmations, date, now })
+  if (pending) return pending
+  const added = additionsOf(dayPerson, meal).some((item) => item.kind === 'shake')
+  const shake = dayPerson.portions?.shake
+  return !added && shake?.meal === meal && shakeTakenElsewhere(dayPerson, confirmations, date, meal) ? shake : null
+}
+
+const panelClass = (tinted: boolean) => cn('flex min-w-0 flex-col gap-1.5 rounded-inner p-2.5', tinted ? 'bg-card' : 'bg-secondary')
+
+// Los gramos del batido añadido que se tomó en esta comida: confirmada, sus filas editables ya no salen.
+function takenAddedShake(dayPerson: DayPerson, meal: MenuEntry['meal'], extras: Extras): number {
+  const added = additionsOf(dayPerson, meal).find((item) => item.kind === 'shake')
+  const log = ownLog(dayPerson, meal, extras)
+  if (!added || !log) return 0
+  const saved = log.detail?.lines[shakeLineKey(added.foodId, log.userId)]
+  if (saved !== undefined) return saved
+  // La whey «a ojo» no guarda línea: se tomó con la comida, salvo que esta se apuntara sin el batido.
+  const whey = extras.view.catalog.foods.get(added.foodId)
+  const ate = log.status === 'eaten' || log.status === 'adjusted'
+  return whey && isByEye(whey) && ate && !leftShakeOut(log, added.foodId) ? added.grams : 0
+}
+
+// Lo planificado de la comida con lo añadido a mano, y las filas de lo añadido: las del plan (con «Añadir batido»
+// debajo) o, ya confirmada, lo que se comió de ellas y lo añadido al confirmar.
+function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: Extras) {
+  const { view, confirmations, date, now, additions } = extras
+  const { userId } = dayPerson.member
+  const meal = dayPerson.portions?.meals[entry.meal]
+  const open = !hasLog(confirmations, date, entry.meal, userId)
+  const hasShakeAdded = additionsOf(dayPerson, entry.meal).some((item) => item.kind === 'shake')
+  // Apuntada sin el batido, este se enseña aparte («sin marcar»), no como parte de la comida.
+  const leftOut = shakeLeftOut(dayPerson, entry.meal, extras)
+  const shake = dayPerson.portions?.shake
+  // Confirmada: lo registrado manda sobre lo planificado.
+  const log = ownLog(dayPerson, entry.meal, extras)
+  const addedOnConfirm = log?.detail?.added.filter((item) => item.userId === userId && item.grams > 0) ?? []
+  // Quitado el batido del plan y vuelto a poner con «+ Añadir»: solo se enseña lo añadido.
+  const reAdded = (foodId: string) =>
+    log?.detail?.lines[shakeLineKey(foodId, userId)] === 0 && addedOnConfirm.some((item) => item.foodId === foodId)
+  const comodin = shake?.meal === entry.meal && !hasShakeAdded && !leftOut && !reAdded(shake.foodId) ? shake : null
+  const move = open ? (
+    <MoveShakeButton view={view} person={dayPerson} meal={entry.meal} confirmations={confirmations} date={date} now={now} additions={additions} />
+  ) : null
+  const withAdditions = meal ? addMacros(meal.macros, dayPerson.addedMacros[entry.meal] ?? ZERO_MACROS) : null
+  const whey = leftOut ? view.catalog.foods.get(leftOut.foodId) : undefined
+  const planned = withAdditions && leftOut && whey ? addMacros(withAdditions, macrosOfGrams(whey, -leftOut.grams)) : withAdditions
+  const macros = log?.macros && planned ? log.macros : planned
+  const rows = open ? (
+    <>
+      <AddedRows person={dayPerson} meal={entry.meal} catalog={view.catalog} additions={additions} shakeAction={move} />
+      <AddShakeButton view={view} person={dayPerson} meal={entry.meal} confirmations={confirmations} date={date} now={now} additions={additions} />
+    </>
+  ) : (
+    <LoggedAddedRows
+      items={log ? [...eatenAdditions(dayPerson, entry.meal, log), ...addedOnConfirm] : []}
+      catalog={view.catalog}
+      shakeFoodId={dayPerson.profile?.shakeFoodId ?? null}
+      alone={meal?.replacedByShake}
+    />
+  )
+  const taken = open ? 0 : takenAddedShake(dayPerson, entry.meal, extras)
+  const shakeRow = comodin ? (
+    <>
+      <ShakeRow shake={comodin} alone={meal?.replacedByShake} />
+      {move}
+    </>
+  ) : taken > 0 ? (
+    <ShakeRow shake={{ grams: taken }} alone={meal?.replacedByShake} />
+  ) : null
+  return { meal, macros, shakeRow, rows, eaten: log?.detail?.mains }
+}
+
+// `fixed`: lo fijo de su opción, cuando no todos comen la misma y no se puede listar una vez para la comida.
+function PersonPanel({ entry, dayPerson, fixed, extras }: { entry: MenuEntry; dayPerson: DayPerson; fixed?: FixedLine[]; extras: Extras }) {
+  const { member, status } = dayPerson
+  const { meal, macros, shakeRow, rows, eaten } = addedBits(entry, dayPerson, extras)
+
+  return (
+    <div className={panelClass(extras.tinted)}>
+      <PanelHeader dayPerson={dayPerson} macros={macros} />
+      {isAway(dayPerson, entry) ? (
+        <AwayNote />
+      ) : meal && macros ? (
+        <>
+          {meal.mains.map((main) => (
+            <MainRow key={main.ingredientId} main={main} eaten={eaten?.[main.ingredientId]} />
+          ))}
+          {shakeRow}
+          {fixed && <FixedSummary lines={fixed} />}
+          {rows}
+          <MacrosLine macros={macros} />
+        </>
+      ) : (
+        <>
+          <MissingTarget member={member} status={status} />
+          {fixed && <FixedSummary lines={fixed} />}
+        </>
+      )}
+    </div>
+  )
+}
+
+// Quién come qué, cuando no todos comen lo mismo.
+function WhoEatsWhat({ groups }: { groups: MealGroup[] }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {groups.flatMap(({ entry, people }) =>
+        people.map(({ member, person }) => (
+          <li key={member.userId} className="text-body break-words">
+            <PersonDot name={member.displayName} person={person} />
+            <span>: {entry.option?.name}</span>
+          </li>
+        )),
+      )}
+    </ul>
+  )
+}
+
+function fixedText(line: FixedLine): string {
+  if (line.amount === null) {
+    return line.estimatedG === null ? `${line.foodName} · a gusto` : `${line.foodName} · a gusto (cuenta ≈ ${line.estimatedG} g, estimado)`
+  }
+  return `${line.foodName} ${quantityText(line.amount, line.unitName)}`
+}
+
+// «Por persona: …» con lo de cada ración y «Para varios días: …» con lo de la tanda.
+function FixedSummary({ lines }: { lines: FixedLine[] }) {
+  const counted = lines.filter((line) => line.amount !== null)
+  const batch = counted.filter((line) => line.basis === 'batch')
+  const perServing = counted.filter((line) => line.basis !== 'batch')
+  if (counted.length === 0) return null
+  return (
+    <p className="text-label font-normal text-muted-foreground">
+      {perServing.length > 0 && <>Por persona: {perServing.map(fixedText).join(' · ')}</>}
+      {perServing.length > 0 && batch.length > 0 && ' · '}
+      {batch.length > 0 && <>Para varios días: {batch.map(fixedText).join(' · ')}</>}
+    </p>
+  )
+}
+
+// ¿Ha confirmado cada persona de la casa lo suyo?
+const isComplete = (confirmation: Confirmation | undefined, people: DayPerson[]): boolean =>
+  confirmation !== undefined &&
+  people.every((item) => confirmation.logs.some((log) => log.userId === item.member.userId))
+
+type MealCardProps = {
+  entry: MenuEntry
+  // Menú de la casa del día: de ahí sale la parte del objetivo de una comida libre.
+  menu: MenuEntry[]
+  // Quienes se ven: en «Mi día», solo quien mira.
+  people: DayPerson[]
+  mine: boolean
+  scope: DayScope
+  catalog: Catalog
+  isNow: boolean
+  date: string
+  notices: StockNotice[]
+  // «¿Se acabó?» de los envases abiertos de los que queda poco.
+  finishPack: FinishPack
+  // Hora de esta comida según el horario de quien mira (HH:MM).
+  // Horario de quien mira: la hora que se pinta y desde cuándo puede confirmar (pendingMeals.ts).
+  times: MealTimes
+  householdId: string
+  now: Date
+  confirmation: Confirmation | undefined
+  // Se cambió lo confirmado (deshacer, marcar una libre…): «Hoy» recarga el día.
+  onChanged: () => void
+  // Plegada o desplegada: lo decide «Hoy» (la de «Ahora» y la pedida en la dirección empiezan abiertas).
+  open: boolean
+  onToggle: () => void
+  // Para «Cambiar desayuno» (fase 33); sin ella la tarjeta no ofrece cambiar.
+  rotation?: { batches: CookingBatch[]; perPerson: boolean; userId: string }
+  // La tarjeta marcada «Ahora»: a ella se desplaza «Hoy» al abrirse.
+  ref?: Ref<HTMLElement>
+  // El día entero y todas sus confirmaciones: de ahí salen el aviso de proteína baja y «Añadir batido» (fase 36 C).
+  view: DayView
+  dayConfirmations: Confirmation[]
+  // Lo añadido o quitado de una comida, o confirmarla: «Hoy» lo enseña con «Deshacer».
+  onNotice: (notice: AdditionNotice) => void
+}
+
+// Componente de firma «Comida»: la hora, el plato y, lado a lado, lo que le toca a cada persona.
+export function MealCard({
+  entry,
+  menu,
+  people,
+  mine,
+  scope,
+  catalog,
+  isNow,
+  date,
+  notices,
+  finishPack,
+  times,
+  householdId,
+  now,
+  confirmation,
+  onChanged,
+  open,
+  onToggle,
+  rotation,
+  ref,
+  view,
+  dayConfirmations,
+  onNotice,
+}: MealCardProps) {
+  const additions = useAdditions({ householdId, onChanged, onNotice })
+  // El estado de la tarjeta (terminada o no) se sabe más abajo; las filas de cada persona lo reciben en `extras`.
+  const dayExtras = { view, confirmations: dayConfirmations, date, now, additions }
+  const cardId = `meal-${date}-${entry.meal}`
+  const bodyId = `${cardId}-body`
+  const label = `${MEAL_LABEL[entry.meal]} · ${timeText(mealTimeOf(times, entry.meal, date))}`
+  // Quienes comen en casa, por opción. Si todos comen la misma, esa es la de la tarjeta aunque no sea la de la casa.
+  const present = people.filter((item) => !isAway(item, entry))
+  const groups = optionGroups(entry, present)
+  const mixed = groups.length > 1
+  const shown = shownEntry(entry, present)
+  // Una libre dice cómo fue si todos los que se ven la marcaron igual.
+  const freeMarks = entry.isFree ? people.map((item) => freeMarkOf(confirmation, item.member.userId)) : []
+  const dish = entry.isFree ? freeMealTitle(freeMarks) : (shown.option?.name ?? 'Comida libre')
+  const dishes = mixed
+    ? groups.flatMap((group) =>
+        group.people.map(({ member, person }) => ({
+          userId: member.userId,
+          name: member.displayName,
+          person,
+          dish: group.entry.option?.name ?? 'Comida libre',
+        })),
+      )
+    : undefined
+  const lines = fixedLines(shown, catalog)
+  const scalable = people.some((item) => (item.portions?.meals[entry.meal]?.mains.length ?? 0) > 0)
+  const hasDish = [shown, ...groups.map((group) => group.entry)].some(
+    (eaten) => eaten.option?.items.some((item) => item.dishId !== null) ?? false,
+  )
+  const columns = people.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+  // Con alguien de la vista por confirmar, plegada no se da por hecha.
+  const complete = isComplete(confirmation, people)
+  const isShown = (userId: string) => people.some((item) => item.member.userId === userId)
+  const done =
+    complete && confirmation ? { ...confirmation, logs: confirmation.logs.filter((log) => isShown(log.userId)) } : undefined
+  // En «Mi día», lo que se resolvió solo ya lo dice el pie: sin panel que repita que como fuera.
+  const resolvedAway = mine && (done?.logs.every((log) => log.auto) ?? false)
+
+  // Nadie de quienes se ven la comió: terminada, pero sin filas de lo que hizo cada uno.
+  const skipped = done ? uneatenMark(done.logs, people) : null
+  const uneaten = entry.isFree ? null : skipped
+  // Confirmada por todos los que se ven: la tarjeta cambia de estado, no solo de texto. En una libre hace falta
+  // que cada uno la haya marcado de verdad (tamaño o estimación): lo resuelto solo no la da por confirmada.
+  const stamped =
+    done !== undefined &&
+    done.logs.length > 0 &&
+    uneaten === null &&
+    (!entry.isFree || done.logs.every((log) => !log.auto))
+  const finished = stamped || uneaten !== null
+  const extras: Extras = { ...dayExtras, tinted: finished }
+  const shakers = people.filter((item) => item.portions?.shake?.meal === entry.meal && !shakeLeftOut(item, entry.meal, extras))
+  // Sin registro real de quien se ve: confirmada, ya no se cambia. En «Casa» no se ofrece si todos comen una opción
+  // propia: cambiar la de la casa no se vería.
+  const canSwitch =
+    rotates(entry.slot) &&
+    !entry.isFree &&
+    !mixed &&
+    !resolvedAway &&
+    // Sustituida por el batido, cambiar de opción no se vería.
+    !people.some((item) => item.portions?.meals[entry.meal]?.replacedByShake) &&
+    (rotation?.perPerson || shown.option?.id === entry.option?.id) &&
+    !(confirmation?.logs.some((log) => isShown(log.userId) && !log.auto) ?? false)
+  const confirmable = needsConfirmation(entry) && isConfirmable(date, entry.meal, now, times)
+  const shownLogs = confirmation?.logs.filter((log) => isShown(log.userId)) ?? []
+  const actions = useConfirmedActions({
+    householdId,
+    date,
+    meal: entry.meal,
+    people,
+    logs: shownLogs,
+    allLogs: confirmation?.logs ?? [],
+    mine,
+    confirmable,
+    onUndone: onChanged,
+  })
+
+  // Una libre solo enseña aquí lo de quien tiene otro registro (la comida dejó de ser libre tras confirmarla): lo
+  // marcado ligera o copiosa lo cuentan las píldoras.
+  const otherPeople = people.filter((_, index) => freeMarks[index]?.kind === 'other')
+  const otherConfirmation =
+    confirmation && otherPeople.length > 0
+      ? { ...confirmation, logs: confirmation.logs.filter((log) => otherPeople.some((item) => item.member.userId === log.userId)) }
+      : undefined
+
+  const cardClass = cn(
+    'flex scroll-mt-[calc(76px+max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)))] flex-col gap-2.5 rounded-card p-3.5',
+    finished ? 'bg-secondary dark:ring-1 dark:ring-border' : 'bg-card dark:ring-1 dark:ring-border',
+    // Terminada va sin sombra; solo el anillo de «Ahora» se conserva.
+    isNow ? 'shadow-ahora' : finished ? 'shadow-none' : 'shadow-recipiente',
+  )
+
+  const shakeBadges = shakers.map((item) => (
+    <Badge key={item.member.userId} className={cn(finished && 'bg-card')}>
+      <GlassWater strokeWidth={1.9} aria-hidden />
+      Batido · {item.member.displayName}
+    </Badge>
+  ))
+
+  const unmarked = (
+    <UnmarkedShakes
+      view={view}
+      people={people}
+      mine={mine}
+      tinted={finished}
+      meal={entry.meal}
+      confirmations={dayConfirmations}
+      date={date}
+      now={now}
+      additions={additions}
+    />
+  )
+  // Abierta y aún por terminar, el nombre del plato está en el cuerpo: el batido sin marcar va debajo de él.
+  const unmarkedInBody = open && !finished
+
+  return (
+    <article ref={ref} id={cardId} aria-current={isNow ? 'time' : undefined} className={cardClass}>
+      <MealToggle
+        expanded={open}
+        label={label}
+        isNow={isNow}
+        dish={dish}
+        dishes={entry.isFree ? undefined : dishes}
+        uneaten={uneaten}
+        skipped={entry.isFree ? skipped?.kind : undefined}
+        missingBadge={confirmation ? missingBadgeText(confirmation.missing, catalog) : null}
+        controls={bodyId}
+        onToggle={onToggle}
+        confirmed={stamped}
+        menu={finished && actions.items.length > 0 ? <ConfirmedMenu actions={actions} /> : undefined}
+      />
+      {uneaten && actions.undo}
+      {stamped && (
+        <>
+          <ConfirmedRows
+            people={people}
+            logs={shownLogs}
+            dishes={dishes && new Map(dishes.map((item) => [item.userId, item.dish]))}
+            expanded={open}
+          />
+          {actions.undo}
+        </>
+      )}
+      {!unmarkedInBody && unmarked}
+      {open && (
+        <div id={bodyId} className="flex flex-col gap-2.5">
+          {shakers.length > 0 && <div className="flex flex-wrap gap-1.5">{shakeBadges}</div>}
+          {!finished && <h2 className="text-title text-balance">{entry.isFree ? dish : (shown.option?.name ?? 'Comida libre')}</h2>}
+          {unmarkedInBody && unmarked}
+          {rotation && shown.option && canSwitch && (
+            <MealSwitch
+              entry={entry}
+              shown={shown.option}
+              defaultOption={rotationOption(entry.slot, entry.diet.startsOn, date)}
+              date={date}
+              householdId={householdId}
+              onChanged={onChanged}
+              {...rotation}
+            />
+          )}
+          {/* Confirmada, quién comió qué ya se lee en las filas. */}
+          {mixed && !finished && <WhoEatsWhat groups={groups} />}
+          <StockNotices notices={complete ? afterMealNotices(notices) : notices} finish={finishPack} />
+          {date === todayISO(now) &&
+            people.map((item) => (
+              <ProteinLowCard
+                key={item.member.userId}
+                view={view}
+                person={item}
+                meal={entry.meal}
+                confirmations={dayConfirmations}
+                date={date}
+                now={now}
+                additions={additions}
+              />
+            ))}
+          {entry.isFree ? (
+            <>
+              {!finished && (
+                <p className="text-body text-muted-foreground">Come lo que quieras: esta comida no cuenta en el reparto.</p>
+              )}
+              <FreeMealSizes
+                entry={entry}
+                menu={menu}
+                people={people}
+                mine={mine}
+                confirmation={confirmation}
+                date={date}
+                now={now}
+                times={times}
+                householdId={householdId}
+                onChanged={onChanged}
+                summaryShown={stamped}
+              />
+            </>
+          ) : resolvedAway ? null : (
+            <>
+              {scalable || mixed ? (
+                <div className={cn('grid gap-2', columns)}>
+                  {people.map((item) => (
+                    <PersonPanel
+                      key={item.member.userId}
+                      entry={entry}
+                      dayPerson={item}
+                      extras={extras}
+                      fixed={
+                        mixed
+                          ? fixedLines(item.menu.find((own) => own.meal === entry.meal) ?? entry, catalog)
+                          : undefined
+                      }
+                    />
+                  ))}
+                </div>
+              ) : (
+                <FixedMeal entry={entry} lines={lines} people={people} columns={columns} extras={extras} />
+              )}
+              {scalable && !mixed && <FixedSummary lines={lines} />}
+            </>
+          )}
+          {hasDish && (
+            <Button asChild variant="outline" className="w-full">
+              <Link to={cookingCardPath(date, entry.meal, scope)}>
+                <CookingPot strokeWidth={1.9} aria-hidden />
+                Ver ficha
+              </Link>
+            </Button>
+          )}
+          {(!entry.isFree || otherPeople.length > 0) && (
+            <MealConfirmation
+              // Sin comer, el «⋯» y la pregunta de deshacer ya van en la cabecera.
+              actions={uneaten ? { ...actions, items: [], undo: null } : actions}
+              // «Sin registrar» y «saltada» no tienen más que contar; «fuera» sí (el tamaño, o que estaba planificado).
+              showSummary={!stamped && uneaten?.kind !== 'unrecorded' && uneaten?.kind !== 'skipped'}
+              entry={entry}
+              quick={{ householdId, view, onNotice, onChanged }}
+              people={entry.isFree ? otherPeople : people}
+              mine={mine}
+              catalog={catalog}
+              date={date}
+              now={now}
+              times={times}
+              confirmation={entry.isFree ? otherConfirmation : confirmation}
+            />
+          )}
+        </div>
+      )}
+    </article>
+  )
+}
+
+// Comida sin principales: lo fijo se lista una vez y cada persona ve sus kcal.
+function FixedMeal({
+  entry,
+  lines,
+  people,
+  columns,
+  extras,
+}: {
+  entry: MenuEntry
+  lines: FixedLine[]
+  people: DayPerson[]
+  columns: string
+  extras: Extras
+}) {
+  return (
+    <>
+      {lines.length > 0 && <p className="text-body">{lines.map(fixedText).join(' · ')}</p>}
+      <div className={cn('grid gap-2', columns)}>
+        {people.map((dayPerson) => (
+          <FixedPanel key={dayPerson.member.userId} entry={entry} dayPerson={dayPerson} extras={extras} />
+        ))}
+      </div>
+    </>
+  )
+}
+
+function FixedPanel({ entry, dayPerson, extras }: { entry: MenuEntry; dayPerson: DayPerson; extras: Extras }) {
+  const { member, status } = dayPerson
+  const { meal, macros, shakeRow, rows } = addedBits(entry, dayPerson, extras)
+  return (
+    <div className={panelClass(extras.tinted)}>
+      <PanelHeader dayPerson={dayPerson} macros={macros} />
+      {isAway(dayPerson, entry) ? (
+        <AwayNote />
+      ) : meal && macros ? (
+        <>
+          {shakeRow}
+          {rows}
+          <MacrosLine macros={macros} />
+        </>
+      ) : (
+        <MissingTarget member={member} status={status} />
+      )}
+    </div>
+  )
+}

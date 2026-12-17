@@ -1,0 +1,148 @@
+import { useState } from 'react'
+import { isNumber, listOf, usePersistedState } from '@/lib/usePersistedState'
+import { TriangleAlert } from 'lucide-react'
+import { FoldSection } from '@/components/FoldSection'
+import { Card } from '@/components/ui/card'
+import { mainSlotsByWeek, type ChoiceDraft, type DraftError, type SlotChoice, type WeekChoices } from '@/lib/dietChoices'
+import { MEAL_LABEL, WEEKDAY_LABEL } from '@/lib/dietLabels'
+import type { DietSlot } from '@/lib/diets'
+import { ChoiceRow } from './ChoiceRow'
+
+type MainMealChoicesProps = {
+  dietId: string
+  slots: SlotChoice[]
+  rotationWeeks: number
+  draft: ChoiceDraft
+  error: DraftError | null
+  onPick: (slot: DietSlot, optionId: string) => void
+}
+
+type SlotFieldsProps = Pick<MainMealChoicesProps, 'draft' | 'error' | 'onPick'> & {
+  slot: DietSlot
+  // Lo que se lee en la cabecera; el prefijo solo lo oyen los lectores (dentro de una semana ya se ve).
+  label: string
+  hiddenPrefix?: string
+}
+
+function SlotFields({ slot, label, hiddenPrefix, draft, error, onPick }: SlotFieldsProps) {
+  const message = error?.key === slot.id ? error.message : null
+  const errorId = `choices-error-${slot.id}`
+  return (
+    <>
+      <fieldset aria-describedby={message ? errorId : undefined}>
+        <legend className="pb-1 text-label text-muted-foreground">
+          {hiddenPrefix && <span className="sr-only">{hiddenPrefix}</span>}
+          {`${label} · ${MEAL_LABEL[slot.meal]}`}
+        </legend>
+        {slot.allOptions.map((option) => (
+          <ChoiceRow
+            key={option.id}
+            type="radio"
+            name={`slot-${slot.id}`}
+            checked={draft.options[option.id] === true}
+            onChange={() => onPick(slot, option.id)}
+            label={option.name}
+            description={option.description}
+          />
+        ))}
+      </fieldset>
+      {message && (
+        <p id={errorId} role="alert" className="text-body text-destructive">
+          {message}
+        </p>
+      )}
+    </>
+  )
+}
+
+// Las comidas sin guardar ya salen marcadas: se dice que es solo una propuesta.
+function ProposalNotice({ count }: { count: number }) {
+  if (count === 0) return null
+  return (
+    <p className="flex items-start gap-2.5 rounded-card bg-warning-soft px-3 py-[11px] text-[13.5px] text-warning-foreground">
+      <TriangleAlert className="size-5 shrink-0" strokeWidth={1.9} aria-hidden />
+      <span className="tabular-nums">
+        <strong>{count === 1 ? '1 comida sin guardar.' : `${count} comidas sin guardar.`}</strong> Lo marcado es una
+        propuesta: se fija con «Guardar opciones».
+      </span>
+    </p>
+  )
+}
+
+const dayLabel = (slot: DietSlot): string => (slot.weekday === null ? 'Todos los días' : WEEKDAY_LABEL[slot.weekday])
+
+// Abierta de entrada la primera semana con algo sin elegir; si está todo elegido, la primera.
+function firstOpenWeeks(groups: WeekChoices[]): Set<number> {
+  const weeks = groups.filter((group) => group.week !== null)
+  const first = weeks.find((group) => group.pending > 0) ?? weeks[0]
+  return new Set(first?.week ? [first.week] : [])
+}
+
+// Qué semanas están desplegadas. Un error en una semana plegada la abre.
+function useOpenWeeks(dietId: string, groups: WeekChoices[], error: DraftError | null) {
+  // Las semanas abiertas se recuerdan al salir y volver (por dieta).
+  const [openList, setOpenList] = usePersistedState<number[]>(`diets:choices:${dietId}:open`, [...firstOpenWeeks(groups)], {
+    parse: listOf(isNumber),
+  })
+  const open = new Set(openList)
+  const setOpen = (update: (current: Set<number>) => Set<number>) => setOpenList([...update(new Set(openList))])
+  const [seenError, setSeenError] = useState(error)
+  if (error !== seenError) {
+    setSeenError(error)
+    const week = groups.find((group) => group.slots.some(({ slot }) => slot.id === error?.key))?.week
+    if (week) setOpen((current) => new Set(current).add(week))
+  }
+  const toggle = (week: number) =>
+    setOpen((current) => {
+      const next = new Set(current)
+      if (!next.delete(week)) next.add(week)
+      return next
+    })
+  return { open, toggle }
+}
+
+// Almuerzos y cenas con alternativa: una por comida. En una dieta de varias semanas, cada semana se pliega.
+export function MainMealChoices({ dietId, slots, rotationWeeks, draft, error, onPick }: MainMealChoicesProps) {
+  const groups = mainSlotsByWeek(slots)
+  const { open, toggle } = useOpenWeeks(dietId, groups, error)
+  if (slots.length === 0) return null
+  const shared = { draft, error, onPick }
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="mt-[18px] flex flex-col gap-1">
+        <h2 className="text-section">Almuerzos y cenas con alternativa</h2>
+        <p className="text-label font-normal text-muted-foreground">
+          Elige una por comida; las demás no saldrán en el plan.
+        </p>
+      </div>
+      <ProposalNotice count={groups.reduce((total, group) => total + group.pending, 0)} />
+      {groups.map(({ week, slots: own, pending }) =>
+        week === null || rotationWeeks <= 1 ? (
+          own.map(({ slot, label }) => (
+            <Card key={slot.id} data-choice-key={slot.id}>
+              <SlotFields slot={slot} label={label} {...shared} />
+            </Card>
+          ))
+        ) : (
+          <FoldSection
+            key={week}
+            id={`choices-week-${week}`}
+            headingLevel="h3"
+            title={`Semana ${week}`}
+            summary={pending > 0 ? `${pending} sin guardar` : undefined}
+            open={open.has(week)}
+            onToggle={() => toggle(week)}
+          >
+            <div className="flex flex-col px-1 pt-1">
+              {own.map(({ slot }) => (
+                <div key={slot.id} data-choice-key={slot.id} className="border-t border-border pt-3 pb-1">
+                  <SlotFields slot={slot} label={dayLabel(slot)} hiddenPrefix={`Semana ${week} · `} {...shared} />
+                </div>
+              ))}
+            </div>
+          </FoldSection>
+        ),
+      )}
+    </section>
+  )
+}

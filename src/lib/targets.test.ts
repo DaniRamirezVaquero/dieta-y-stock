@@ -1,0 +1,236 @@
+import { describe, expect, it } from 'vitest'
+import type { Measurement, Profile } from '@/lib/profiles'
+import { ageOn, computeDailyTarget, targetFor, type TargetInput } from './targets'
+
+const TODAY = new Date(2026, 10, 1) // 1 nov 2026
+
+const BASE: TargetInput = {
+  sex: 'male',
+  birthDate: '1990-05-10',
+  heightCm: 180,
+  activityLevel: 'light',
+  goalAdjustmentPct: -20,
+  proteinGPerKg: 2,
+  proteinMinGPerKg: 1.6,
+  fatGPerKg: 0.8,
+  weightKg: 80,
+  bodyFatPct: 20,
+}
+
+describe('computeDailyTarget', () => {
+  it('usa Katch-McArdle cuando hay % de grasa', () => {
+    const target = computeDailyTarget(BASE, TODAY)
+
+    expect(target).toMatchObject({
+      method: 'katch_mcardle',
+      leanMassKg: 64,
+      bmrKcal: 1752,
+      tdeeKcal: 2410,
+      kcal: 1928,
+      proteinG: 160,
+      proteinMinG: 128,
+      fatG: 64,
+      carbsG: 178,
+      carbsClamped: false,
+    })
+  })
+
+  it('usa Mifflin-St Jeor para una mujer sin % de grasa', () => {
+    const target = computeDailyTarget(
+      {
+        ...BASE,
+        sex: 'female',
+        birthDate: '1996-06-01',
+        heightCm: 165,
+        weightKg: 60,
+        bodyFatPct: null,
+        activityLevel: 'moderate',
+        goalAdjustmentPct: 0,
+      },
+      TODAY,
+    )
+
+    expect(target).toMatchObject({
+      method: 'mifflin_st_jeor',
+      leanMassKg: null,
+      bmrKcal: 1320,
+      kcal: 2046,
+      proteinG: 120,
+      proteinMinG: 96,
+      fatG: 48,
+      carbsG: 284,
+    })
+  })
+
+  it('el nivel semisedentario queda entre sedentario y ligero (× 1,3)', () => {
+    const input = { ...BASE, birthDate: '1986-01-01', bodyFatPct: null, goalAdjustmentPct: 0 }
+    const kcal = (activityLevel: TargetInput['activityLevel']) => computeDailyTarget({ ...input, activityLevel }, TODAY).kcal
+
+    expect(kcal('semisedentary')).toBe(Math.round(1730 * 1.3))
+    expect(kcal('semisedentary')).toBeGreaterThan(kcal('sedentary'))
+    expect(kcal('semisedentary')).toBeLessThan(kcal('light'))
+  })
+
+  it('usa Mifflin-St Jeor para un hombre sin % de grasa', () => {
+    const target = computeDailyTarget(
+      { ...BASE, birthDate: '1986-01-01', bodyFatPct: null, activityLevel: 'sedentary', goalAdjustmentPct: 0 },
+      TODAY,
+    )
+
+    expect(target.bmrKcal).toBe(1730)
+    expect(target.kcal).toBe(2076)
+  })
+
+  it('suma el ajuste al ganar músculo', () => {
+    const target = computeDailyTarget(
+      { ...BASE, weightKg: 70, bodyFatPct: 15, activityLevel: 'high', goalAdjustmentPct: 10 },
+      TODAY,
+    )
+
+    expect(target.leanMassKg).toBeCloseTo(59.5)
+    expect(target.kcal).toBe(3141)
+  })
+
+  it('recorta los hidratos a 0 g y lo avisa', () => {
+    const target = computeDailyTarget(
+      { ...BASE, weightKg: 120, bodyFatPct: 10, activityLevel: 'sedentary', goalAdjustmentPct: -40, proteinGPerKg: 3.5 },
+      TODAY,
+    )
+
+    expect(target.carbsG).toBe(0)
+    expect(target.carbsClamped).toBe(true)
+  })
+})
+
+describe('ageOn', () => {
+  it('cuenta años cumplidos alrededor del cumpleaños', () => {
+    expect(ageOn('1990-11-02', new Date(2026, 10, 1))).toBe(35)
+    expect(ageOn('1990-11-02', new Date(2026, 10, 2))).toBe(36)
+    expect(ageOn('1990-05-10', new Date(2026, 10, 1))).toBe(36)
+  })
+
+  it('resuelve el 29 de febrero', () => {
+    expect(ageOn('2000-02-29', new Date(2025, 1, 28))).toBe(24)
+    expect(ageOn('2000-02-29', new Date(2025, 2, 1))).toBe(25)
+  })
+})
+
+const PROFILE: Profile = {
+  userId: 'u1',
+  sex: 'male',
+  birthDate: '1990-05-10',
+  heightCm: 180,
+  activityLevel: 'light',
+  useHealthActivity: false,
+  goal: 'lose_fat',
+  goalAdjustmentPct: -20,
+  proteinGPerKg: 2,
+  proteinMinGPerKg: 1.6,
+  fatGPerKg: 0.8,
+  lunchSharePct: 55,
+  shakeEnabled: false,
+  shakeMeal: 'snack',
+  shakeFoodId: null,
+  shakeReplacesMeal: false,
+}
+
+const measurement = (measuredOn: string, weightKg: number): Measurement => ({
+  id: measuredOn,
+  userId: 'u1',
+  measuredOn,
+  source: 'manual',
+  weightKg,
+  bodyFatPct: 20,
+  muscleMassKg: null,
+  boneMassKg: null,
+  waterPct: null,
+  visceralFat: null,
+  deviceBmrKcal: null,
+  waistCm: null,
+  hipCm: null,
+  notes: null,
+})
+
+describe('targetFor', () => {
+  it('el mínimo de proteína sale del mismo peso que el objetivo', () => {
+    const result = targetFor({ ...PROFILE, proteinGPerKg: 2, proteinMinGPerKg: 1.6 }, [measurement('2026-10-24', 78)], TODAY)
+
+    expect(result.status === 'ready' && [result.target.proteinG, result.target.proteinMinG]).toEqual([156, 125])
+  })
+
+  it('avisa de que falta el perfil', () => {
+    expect(targetFor(null, [measurement('2026-10-24', 80)], TODAY)).toEqual({ status: 'missingProfile' })
+  })
+
+  it('avisa de que falta una medida', () => {
+    expect(targetFor(PROFILE, [], TODAY)).toEqual({ status: 'missingMeasurement' })
+  })
+
+  it('usa la medida de fecha mayor aunque lleguen desordenadas', () => {
+    const result = targetFor(
+      PROFILE,
+      [measurement('2026-10-10', 90), measurement('2026-10-24', 80), measurement('2026-10-01', 95)],
+      TODAY,
+    )
+
+    expect(result.status).toBe('ready')
+    if (result.status === 'ready') {
+      expect(result.measuredOn).toBe('2026-10-24')
+      expect(result.target.kcal).toBe(1928)
+    }
+  })
+  describe('peso medio y grasa fiable', () => {
+    const at = (
+      measuredOn: string,
+      weightKg: number,
+      source: Measurement['source'],
+      bodyFatPct: number | null,
+    ): Measurement => ({ ...measurement(measuredOn, weightKg), source, bodyFatPct })
+
+    it('ignora la grasa de Health Connect más reciente en favor de la de la Tanita', () => {
+      const result = targetFor(
+        PROFILE,
+        [at('2026-10-10', 80, 'tanita', 19.4), at('2026-10-24', 80, 'health_connect', 15.6)],
+        TODAY,
+      )
+
+      expect(result.status).toBe('ready')
+      if (result.status === 'ready') {
+        expect(result.bodyFatOn).toBe('2026-10-10')
+        expect(result.target.leanMassKg).toBeCloseTo(80 * (1 - 0.194), 5)
+      }
+    })
+
+    it('cae a Mifflin si solo hay grasa de Health Connect', () => {
+      const result = targetFor(PROFILE, [at('2026-10-24', 80, 'health_connect', 15.6)], TODAY)
+
+      expect(result.status).toBe('ready')
+      if (result.status === 'ready') {
+        expect(result.target.method).toBe('mifflin_st_jeor')
+        expect(result.bodyFatOn).toBeNull()
+      }
+    })
+
+    it('usa la media del peso de los 7 días que terminan en la última medida', () => {
+      const result = targetFor(
+        PROFILE,
+        [
+          at('2026-10-17', 100, 'manual', 20), // 7 días antes: fuera
+          at('2026-10-18', 82, 'health_connect', null), // 6 días antes: dentro
+          at('2026-10-21', 80, 'health_connect', null),
+          at('2026-10-24', 78, 'health_connect', null),
+        ],
+        TODAY,
+      )
+
+      expect(result.status).toBe('ready')
+      if (result.status === 'ready') expect(result.target.proteinG).toBe(160) // 2 g/kg × media 80 kg
+    })
+
+    it('con una sola medida da lo mismo que su peso', () => {
+      const single = targetFor(PROFILE, [measurement('2026-10-24', 80)], TODAY)
+
+      expect(single.status === 'ready' && single.target.kcal).toBe(1928)
+    })
+  })
+})

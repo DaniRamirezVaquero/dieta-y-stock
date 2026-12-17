@@ -1,0 +1,118 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { StockItem } from '@/lib/stock'
+import type { ThawReminder } from '@/lib/thawReminders'
+import { ThawNotice } from './ThawNotice'
+
+const mocks = vi.hoisted(() => ({ moveStock: vi.fn(), moveStockPart: vi.fn() }))
+vi.mock('@/lib/stock', () => ({ moveStock: mocks.moveStock, moveStockPart: mocks.moveStockPart }))
+
+const TODAY = '2026-11-03'
+const PACK = { grams: 360, name: 'Paquete' }
+const item = (id: string, quantity: number): StockItem => ({
+  id,
+  foodId: 'f-gambas',
+  dishId: null,
+  location: 'freezer',
+  openedOn: null,
+  listWeek: null,
+  createdAt: `2026-11-0${id.slice(1)}T10:00:00Z`,
+  quantity,
+})
+const reminder = (extra: Partial<ThawReminder>): ThawReminder => ({
+  kind: 'food',
+  id: 'f-gambas',
+  name: 'Gambas peladas',
+  date: '2026-11-04',
+  meal: 'lunch',
+  freezerItems: [item('s1', 360), item('s2', 360), item('s3', 360)],
+  missingGrams: 300,
+  pack: PACK,
+  cuts: [],
+  ...extra,
+})
+
+const onMoved = vi.fn()
+const setup = (reminders: ThawReminder[]) =>
+  render(
+    <MemoryRouter>
+      <ThawNotice reminders={reminders} today={TODAY} householdId="h1" onMoved={onMoved} />
+    </MemoryRouter>,
+  )
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.moveStock.mockResolvedValue({ data: null, error: null })
+  mocks.moveStockPart.mockResolvedValue({ data: 'x', error: null })
+})
+
+describe('ThawNotice', () => {
+  it('con un corte guardado lo dice junto al nombre', () => {
+    setup([reminder({ cuts: [{ prep: 'en filetes', meal: 'lunch', grams: 300 }] })])
+    expect(screen.getByText('Gambas peladas (en filetes)')).toBeInTheDocument()
+  })
+
+  it('con dos cortes, una línea por corte con su comida y gramos', () => {
+    setup([
+      reminder({
+        cuts: [
+          { prep: 'en filetes', meal: 'lunch', grams: 350 },
+          { prep: 'en tiras', meal: 'dinner', grams: 250 },
+        ],
+      }),
+    ])
+    expect(screen.getByText(/en filetes · almuerzo · 350 g/)).toBeInTheDocument()
+    expect(screen.getByText(/en tiras · cena · 250 g/)).toBeInTheDocument()
+  })
+
+  it('dice cuánto sacar y mueve solo eso', async () => {
+    setup([reminder({})])
+    expect(screen.getByText('300 g')).toBeInTheDocument()
+    expect(screen.getByText(/de un paquete de 360 g/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pasar a la nevera: Gambas peladas' }))
+
+    expect(mocks.moveStockPart).toHaveBeenCalledTimes(1)
+    expect(mocks.moveStockPart).toHaveBeenCalledWith('h1', 's1', 300, 'fridge')
+    expect(onMoved).toHaveBeenCalledWith('Gambas peladas')
+  })
+
+  it('450 g con paquetes de 360: un paquete entero y 90 g de otro', async () => {
+    setup([reminder({ missingGrams: 450 })])
+    expect(screen.getByText('1 paquete + 90 g')).toBeInTheDocument()
+    expect(screen.getByText(/450 g en total/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cambiar cantidad|Más:|Menos:/ })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pasar a la nevera: Gambas peladas' }))
+
+    expect(mocks.moveStockPart.mock.calls.map((call) => [call[1], call[2]])).toEqual([
+      ['s1', 360],
+      ['s2', 90],
+    ])
+  })
+
+  it('sin gramos y con un solo envase, lo pasa entero como antes', async () => {
+    setup([reminder({ missingGrams: null, pack: null, freezerItems: [item('s1', 500)] })])
+    await userEvent.click(screen.getByRole('button', { name: 'Pasar a la nevera: Gambas peladas' }))
+    expect(mocks.moveStock).toHaveBeenCalledWith('h1', 's1', 'fridge')
+    expect(mocks.moveStockPart).not.toHaveBeenCalled()
+  })
+
+  it('sin gramos y con varios envases, deja elegir en el congelador', () => {
+    setup([reminder({ missingGrams: null, pack: null })])
+    expect(screen.getByRole('link', { name: 'Elegir en el congelador' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Pasar a la nevera/ })).not.toBeInTheDocument()
+  })
+
+  it('si un movimiento falla, para y lo avisa', async () => {
+    mocks.moveStockPart.mockResolvedValueOnce({ data: 'x', error: null }).mockResolvedValueOnce({ data: null, error: { message: 'x' } })
+    setup([reminder({ missingGrams: 700 })])
+    await userEvent.click(screen.getByRole('button', { name: 'Pasar a la nevera: Gambas peladas' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido pasar a la nevera')
+    expect(mocks.moveStockPart).toHaveBeenCalledTimes(2)
+    expect(onMoved).not.toHaveBeenCalled()
+  })
+})

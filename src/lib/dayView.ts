@@ -1,0 +1,234 @@
+import { buildDayMenu, personMenu, plannedOption, type MenuEntry } from '@/lib/dayMenu'
+import { computeDayPortions, type Catalog, type DayPortions } from '@/lib/dayPortions'
+import type { MealType } from '@/lib/dietLabels'
+import { DEFAULT_MEAL_TIMES, type MealTimes } from '@/lib/mealSchedule'
+import type { ShakeMeal } from '@/lib/profiles'
+import { rotationWeekOn } from '@/lib/diets'
+import type { FoodPresence } from '@/lib/foodPresence'
+import type { MealAddition } from '@/lib/mealAdditions'
+import { addedMacrosByMeal, shakeAdditionOf, type AddedMacros } from '@/lib/mealAdditionsView'
+import type { MealConfirmation } from '@/lib/mealLogs'
+import type { Member } from '@/lib/household'
+import type { StockItem } from '@/lib/stock'
+import type { DayData } from '@/lib/today'
+import type { CookingBatch } from '@/lib/planResolve'
+import type { Profile } from '@/lib/profiles'
+import { targetFor, type TargetStatus } from '@/lib/targets'
+
+export type DayPerson = {
+  member: Member
+  profile: Profile | null
+  person: 1 | 2
+  status: TargetStatus
+  portions: DayPortions | null
+  // Comidas del día que esta persona hace fuera (plan): no tienen cantidades.
+  awayMeals: MealType[]
+  // Lo que come esta persona: el menú de la casa con sus opciones propias. Con «el batido sustituye a la comida», la
+  // comida sustituida lleva una opción vacía (sin fijos, platos ni principales): quien lea `menu` no cuenta nada de ella.
+  menu: MenuEntry[]
+  // El mismo menú sin esa sustitución: lo que hay que dar al motor para recalcular el día (`homePortions`).
+  planMenu: MenuEntry[]
+  // Lo añadido a sus comidas de hoy (fase 36 C): suma sobre `portions`, que no lo conoce.
+  additions: MealAddition[]
+  // Los macros de esa suma por comida, ya con el batido que sustituye al del comodín (mealAdditionsView.ts).
+  addedMacros: AddedMacros
+  // Su horario de comidas: a qué hora cuenta lo que se deriva solo para esta persona (pendingMeals.ts).
+  mealTimes: MealTimes
+}
+export type DayView = {
+  menu: MenuEntry[]
+  // La casa ya tiene alguna dieta (aunque ninguna cubra el día).
+  hasDiets: boolean
+  people: DayPerson[]
+  catalog: Catalog
+  // «Semana 2 · Dieta de noviembre» de la dieta de la primera comida del día.
+  dietLabel: string | null
+  // Envases con cantidad: de ahí salen los avisos de cada comida.
+  stock: StockItem[]
+  // «Hay / no hay» de los alimentos a ojo sin envases.
+  presence: Map<string, FoodPresence>
+  // Comidas del día ya confirmadas.
+  confirmations: MealConfirmation[]
+  // Tandas con comidas en la semana del día (recortadas a la semana).
+  batches: CookingBatch[]
+}
+
+// Mediodía para que el cambio de hora no mueva la fecha al construir la fecha local.
+const localNoon = (date: string) => new Date(`${date}T12:00:00`)
+
+function dietLabelOf(menu: MenuEntry[], date: string): string | null {
+  const diet = menu[0]?.diet
+  if (!diet) return null
+  return diet.rotationWeeks === 1 ? diet.name : `Semana ${rotationWeekOn(diet, date)} · ${diet.name}`
+}
+
+const awayMealsOf = (data: DayData, userId: string, date: string): MealType[] =>
+  data.plan.away.filter((entry) => entry.date === date && entry.userId === userId).map((entry) => entry.meal)
+
+// Para quien come fuera, esa comida cuenta como libre: guarda su parte del objetivo y no se compensa en el resto del día.
+const menuFor = (menu: MenuEntry[], awayMeals: MealType[]): MenuEntry[] =>
+  menu.map((entry) => (awayMeals.includes(entry.meal) ? { ...entry, isFree: true } : entry))
+
+const optionOf = (menu: MenuEntry[], meal: MealType) => menu.find((entry) => entry.meal === meal)
+
+// ¿Es una opción de su bloque? El plato de «Otra cosa» se monta como opción y no lo es.
+const isFromSlot = (entry: MenuEntry | undefined) =>
+  entry?.slot.options.some((option) => option.id === entry.option?.id) ?? false
+
+// Entre cuántos se reparte lo de la tanda en cada comida: quienes (de `others`, los menús de la gente con objetivo)
+// comen la misma opción que `menu`. Un plato que no es una opción del bloque (el de «Otra cosa») se reparte como la
+// opción planificada de la persona.
+const dinersOf = (menu: MenuEntry[], planned: MenuEntry[], others: MenuEntry[][]) => (meal: MealType) => {
+  const entry = optionOf(menu, meal)
+  const id = (isFromSlot(entry) ? entry : optionOf(planned, meal))?.option?.id
+  return others.filter((other) => optionOf(other, meal)?.option?.id === id).length
+}
+
+// La persona sin «el batido sustituye a la comida»: para calcular la ración de un plato que sí se come en esa comida.
+export const withoutShakeSwap = (person: DayPerson): DayPerson =>
+  person.profile ? { ...person, profile: { ...person.profile, shakeReplacesMeal: false } } : person
+
+// Las cantidades del día de una persona contando con que come en casa en `meal`, aunque el plan le tuviera fuera.
+// `menu` permite calcularlas con otra opción en esa comida (fase 20). null sin objetivo (perfil o medida).
+export function homePortions(view: DayView, person: DayPerson, meal: MealType, menu: MenuEntry[] = person.planMenu): DayPortions | null {
+  if (person.status.status !== 'ready' || !person.profile) return null
+  const away = person.awayMeals.filter((item) => item !== meal)
+  const { userId } = person.member
+  const ready = view.people.filter((item) => item.portions !== null || item.member.userId === userId)
+  // Con otra opción del bloque en `menu`, esta persona cuenta como comensal de ella.
+  const menuOf = (item: DayPerson) => (item.member.userId === userId && isFromSlot(optionOf(menu, meal)) ? menu : item.planMenu)
+  return computeDayPortions(
+    menuFor(menu, away),
+    { userId, target: person.status.target, profile: person.profile, shakeAddition: shakeAdditionOf(person) },
+    view.catalog,
+    dinersOf(menu, person.planMenu, ready.map(menuOf)),
+  )
+}
+
+// La persona tal como queda si come en casa en `meal`: quien la tenía «Fuera» no tiene cantidades en `portions`.
+export function eatingAtHome(view: DayView, person: DayPerson, meal: MealType): DayPerson {
+  if (!person.awayMeals.includes(meal)) return person
+  const portions = homePortions(view, person, meal)
+  return {
+    ...person,
+    portions,
+    menu: withoutReplaced(person.planMenu, portions),
+    // Lo añadido se mide contra el batido de estas cantidades: si no, uno que lo sustituye contaría dos veces.
+    addedMacros: addedMacrosByMeal(person.additions, portions?.shake ?? null, view.catalog),
+    awayMeals: person.awayMeals.filter((item) => item !== meal),
+  }
+}
+
+// La dosis del batido si pasa a `to`: con «el batido sustituye a la comida» esa comida deja de cubrir su parte, así que
+// se calcula con el día sin ella (la del comodín, que ya lo hace). null sin ajuste, sin objetivo o sin dosis posible.
+export function shakeDoseAt(view: DayView, person: DayPerson, to: ShakeMeal): { foodId: string; grams: number } | null {
+  const { profile } = person
+  if (person.status.status !== 'ready' || !profile?.shakeEnabled || !profile.shakeReplacesMeal || !profile.shakeFoodId) return null
+  const foodId = profile.shakeFoodId
+  const { userId } = person.member
+  const ready = view.people.filter((item) => item.portions !== null || item.member.userId === userId)
+  const portions = computeDayPortions(
+    menuFor(person.planMenu, person.awayMeals),
+    { userId, target: person.status.target, profile, shakeAddition: { meal: to, foodId, grams: 0 } },
+    view.catalog,
+    dinersOf(person.planMenu, person.planMenu, ready.map((item) => item.planMenu)),
+    { forceShake: true },
+  )
+  return portions.shake?.meal === to ? { foodId, grams: portions.shake.grams } : null
+}
+
+export type MealGroup = { entry: MenuEntry; people: DayPerson[] }
+
+// Reparte `people` según la opción que come cada uno en la comida de `house`; la de la casa va primero y el resto en
+// el orden del bloque. Solo salen las opciones que come alguien; una comida libre o sin opción no tiene grupos.
+export function optionGroups(house: MenuEntry, people: DayPerson[]): MealGroup[] {
+  if (house.isFree || house.option === null) return []
+  const houseId = house.option.id
+  const inSlot = [house.option, ...house.slot.options.filter((option) => option.id !== houseId)]
+  // La comida que el batido sustituye es una opción vacía que no es del bloque: va aparte, después de las del bloque.
+  const replaced = people.flatMap((person) => {
+    const option = optionOf(person.menu, house.meal)?.option
+    return option && !inSlot.some((item) => item.id === option.id) ? [option] : []
+  })
+  const ordered = [...inSlot, ...replaced.filter((option, index) => replaced.findIndex((item) => item.id === option.id) === index)]
+  return ordered.flatMap((option): MealGroup[] => {
+    const eating = people.filter((person) => (optionOf(person.menu, house.meal)?.option?.id ?? houseId) === option.id)
+    return eating.length > 0 ? [{ entry: { ...house, option }, people: eating }] : []
+  })
+}
+
+// La opción con la que se presenta la comida de `house`: si todos los de `people` comen la misma, esa; si no (o no
+// come nadie), la de la casa cuando alguien la come.
+export function shownEntry(house: MenuEntry, people: DayPerson[]): MenuEntry {
+  const groups = optionGroups(house, people)
+  const ofHouse = groups.find((group) => group.entry.option?.id === house.option?.id)
+  return (groups.length > 1 ? ofHouse : undefined)?.entry ?? groups[0]?.entry ?? house
+}
+
+// Quienes comen en casa esa comida, agrupados por la opción que comen. `eaters` (quienes comen ahora, al confirmar)
+// sustituye a «no está fuera según el plan»; quien el plan tenía fuera sale con sus cantidades en casa.
+export function mealGroups(view: DayView, meal: MealType, eaters?: string[]): MealGroup[] {
+  const house = optionOf(view.menu, meal)
+  if (!house) return []
+  const eating = view.people.filter((person) =>
+    eaters ? eaters.includes(person.member.userId) : !person.awayMeals.includes(meal),
+  )
+  return optionGroups(house, eating.map((person) => eatingAtHome(view, person, meal)))
+}
+
+// El id de esa opción vacía es el mismo para todos: quienes sustituyen la comida van juntos, aparte de quienes la comen.
+const REPLACED_OPTION_ID = 'replaced-by-shake'
+
+// El menú de quien toma el batido en lugar de una comida: esa comida pasa a una opción vacía.
+function withoutReplaced(menu: MenuEntry[], portions: DayPortions | null): MenuEntry[] {
+  return menu.map((entry) => {
+    if (!entry.option || !portions?.meals[entry.meal]?.replacedByShake) return entry
+    const option = { ...entry.option, id: REPLACED_OPTION_ID, name: 'Batido', description: null, items: [], itemGroups: [] }
+    return { ...entry, option }
+  })
+}
+
+// El día de la casa: menú vigente y cantidades de cada persona que tenga perfil y medida.
+export function buildDayView(data: DayData, date: string): DayView {
+  const menu = buildDayMenu(data.dietsById, data.diets, date, plannedOption(data.plan.choices, date))
+  const catalog: Catalog = {
+    foods: new Map(data.foods.map((food) => [food.id, food])),
+    dishes: new Map(data.dishes.map((dish) => [dish.id, dish])),
+  }
+  const statuses = data.members.map((member) => {
+    const profile = data.profiles.find((item) => item.userId === member.userId) ?? null
+    const measurements = data.measurements.filter((item) => item.userId === member.userId)
+    return { member, profile, status: targetFor(profile, measurements, localNoon(date), data.activity) }
+  })
+  const menuOf = (userId: string) => personMenu(menu, data.plan.personChoices, date, userId)
+  const readyMenus = statuses.filter((item) => item.status.status === 'ready').map((item) => menuOf(item.member.userId))
+
+  const people = statuses.map(({ member, profile, status }): DayPerson => {
+    const awayMeals = awayMealsOf(data, member.userId, date)
+    const own = menuOf(member.userId)
+    const additions = (data.additions ?? []).filter((item) => item.userId === member.userId && item.date === date)
+    const portions =
+      status.status === 'ready' && profile
+        ? computeDayPortions(
+            menuFor(own, awayMeals),
+            { userId: member.userId, target: status.target, profile, shakeAddition: shakeAdditionOf({ additions }) },
+            catalog,
+            dinersOf(own, own, readyMenus),
+          )
+        : null
+    return {
+      member,
+      profile,
+      person: member.color === 'p2' ? 2 : 1,
+      status,
+      portions,
+      awayMeals,
+      menu: withoutReplaced(own, portions),
+      planMenu: own,
+      additions,
+      addedMacros: addedMacrosByMeal(additions, portions?.shake ?? null, catalog),
+      mealTimes: data.mealTimes?.get(member.userId) ?? DEFAULT_MEAL_TIMES,
+    }
+  })
+  return { menu, hasDiets: data.diets.length > 0, people, catalog, dietLabel: dietLabelOf(menu, date), stock: data.stock, presence: data.presence, confirmations: data.confirmations, batches: data.plan.batches }
+}

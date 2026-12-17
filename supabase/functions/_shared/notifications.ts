@@ -1,0 +1,433 @@
+// Lógica pura de los avisos push que comparten la Edge Function y los tests (sin Deno, jsr: ni npm:).
+// Los nombres de comida y de sitio se repiten aquí a propósito: la función no puede importar de src/.
+
+export type MealKey = 'breakfast' | 'mid_morning' | 'lunch' | 'snack' | 'dinner'
+export type LocationKey = 'pantry' | 'fridge' | 'freezer'
+
+// Tal como los devuelve public.claim_due_notifications.
+export type NotificationItem =
+  // `grams`, `pack_grams` y `pack_name` pueden faltar o ser null (la función puede desplegarse antes que la migración,
+  // o no haberse subido los gramos de la comida): entonces el aviso sale sin cantidad.
+  | {
+      type: 'food'
+      name: string
+      quantity: number
+      meal: MealKey
+      grams?: number | null
+      pack_grams?: number | null
+      pack_name?: string | null
+      // Fase 34 A: corte del alimento en cada plato de ese día («en filetes»), con los gramos y la comida. Puede faltar
+      // si la función se despliega antes que la migración.
+      cuts?: Array<{ prep: string; grams?: number | null; meal: MealKey }>
+    }
+  | { type: 'dish'; name: string; quantity: number; meal: MealKey }
+  // Solo los alimentos con «Abierto dura» (open_days): el resto de abiertos no avisa.
+  // `open_days` puede faltar si la función se despliega antes que la migración: entonces no hay fecha límite.
+  | { type: 'opened'; name: string; location: LocationKey; opened_on: string; open_days?: number }
+  | { type: 'prepared'; name: string; servings: number; location: LocationKey }
+  | { type: 'auto_confirmed'; meal: MealKey; kcal: number | null }
+  | { type: 'shake'; meal: MealKey; logged: boolean }
+  // «Falta para mañana»: `need_grams` es null si la comida no subió gramos.
+  | {
+      type: 'missing'
+      name: string
+      meal: MealKey
+      mode: 'weighed' | 'by_pack' | 'presence'
+      have_grams: number
+      need_grams: number | null
+    }
+
+// Web Push (endpoint https + claves) o token de FCM (en endpoint, sin claves). Ver private.push_targets.
+export type PushSubscriptionRow =
+  | { id: string; channel: 'web'; endpoint: string; p256dh: string; auth: string }
+  | { id: string; channel: 'fcm'; endpoint: string; p256dh: null; auth: null }
+
+export type DueNotification = {
+  log_id: number
+  user_id: string
+  kind: 'thaw' | 'cooking' | 'missing' | 'missing_today' | 'missing_meal' | 'auto_confirmed' | 'shake' | 'shake_late'
+  meal_date: string
+  meal: MealKey | null
+  // Fecha local de quien recibe el aviso (para «abierto hace N días»).
+  today: string
+  // La comida tiene algún plato (receta). Ausente si la función se desplegó antes que la migración.
+  has_recipe?: boolean
+  items: NotificationItem[]
+  subscriptions: PushSubscriptionRow[]
+}
+
+export type PushPayload = { title: string; body: string; url: string; tag: string }
+
+export const MAX_BODY_CHARS = 180
+export const THAW_TTL_S = 4 * 60 * 60
+export const COOKING_TTL_S = 30 * 60
+export const MISSING_MEAL_TTL_S = 60 * 60
+export const SHAKE_TTL_S = 60 * 60
+const MS_PER_DAY = 86_400_000
+
+const MEAL_WITH_ARTICLE: Record<MealKey, string> = {
+  breakfast: 'el desayuno',
+  mid_morning: 'la media mañana',
+  lunch: 'el almuerzo',
+  snack: 'la merienda',
+  dinner: 'la cena',
+}
+const MEAL_SHORT: Record<MealKey, string> = {
+  breakfast: 'desayuno',
+  mid_morning: 'media mañana',
+  lunch: 'almuerzo',
+  snack: 'merienda',
+  dinner: 'cena',
+}
+const LOCATION_IN: Record<LocationKey, string> = {
+  pantry: 'en la despensa',
+  fridge: 'en la nevera',
+  freezer: 'en el congelador',
+}
+
+export const ttlFor = (kind: DueNotification['kind']): number =>
+  kind === 'cooking'
+    ? COOKING_TTL_S
+    : kind === 'missing_meal'
+      ? MISSING_MEAL_TTL_S
+      : kind === 'shake' || kind === 'shake_late'
+        ? SHAKE_TTL_S
+        : THAW_TTL_S
+
+// 404 y 410: el servicio push dice que la suscripción ya no existe.
+export const isGoneStatus = (status: number): boolean => status === 404 || status === 410
+
+// Comparación de longitud constante; un secreto esperado vacío nunca vale.
+export function isValidCronSecret(given: string | null, expected: string): boolean {
+  if (given === null || expected === '') return false
+  const encoder = new TextEncoder()
+  const a = encoder.encode(given)
+  const b = encoder.encode(expected)
+  let diff = a.length ^ b.length
+  const length = Math.max(a.length, b.length)
+  for (let i = 0; i < length; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0)
+  return diff === 0
+}
+
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1)
+const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+function joinList(parts: string[]): string {
+  if (parts.length <= 1) return parts.join('')
+  return `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`
+}
+
+const servingsText = (servings: number): string =>
+  `${Number.isInteger(servings) ? servings : servings.toFixed(1).replace('.', ',')} rac.`
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / MS_PER_DAY)
+}
+
+function sinceText(openedOn: string, today: string): string {
+  const days = Math.max(0, daysBetween(openedOn, today))
+  if (days === 0) return 'hoy'
+  if (days === 1) return 'ayer'
+  return `hace ${days} días`
+}
+
+const WEEKDAY = new Intl.DateTimeFormat('es-ES', { weekday: 'long', timeZone: 'UTC' })
+const SHORT_DAY = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+// Último día del abierto (apertura + open_days) dicho como en la app: «gástalo antes del viernes».
+function deadlineText(openedOn: string, openDays: number, today: string): string {
+  const deadline = new Date(Date.parse(`${openedOn}T00:00:00Z`) + openDays * MS_PER_DAY)
+  const days = daysBetween(today, deadline.toISOString().slice(0, 10))
+  if (days < 0) return 'ya pasó su fecha'
+  if (days === 0) return 'gástalo hoy'
+  if (days === 1) return 'gástalo mañana'
+  if (days < 7) return `gástalo antes del ${WEEKDAY.format(deadline)}`
+  return `gástalo antes del ${SHORT_DAY.format(deadline).replace(/\./g, '')}`
+}
+
+const truncate = (text: string): string =>
+  text.length <= MAX_BODY_CHARS ? text : `${text.slice(0, MAX_BODY_CHARS - 1).trimEnd()}…`
+
+// Copia pequeña de pluralizeName (src/lib/text.ts): la función no puede importar de src/.
+function pluralizeName(name: string): string {
+  if (/[sx]$/i.test(name) || /\d$/.test(name)) return name
+  if (/ión$/i.test(name)) return name.replace(/ión$/i, 'iones')
+  return /[aeiouáéíóúck]$/i.test(name) ? `${name}s` : `${name}es`
+}
+
+const isPositive = (value: number | null | undefined): value is number => typeof value === 'number' && value > 0
+
+// «1 paquete de 360 g», «1 paquete + 90 g» (paquetes enteros y parte de otro) o «300 g»; null si no se conoce la cantidad.
+function foodAmount(item: Extract<NotificationItem, { type: 'food' }>): string | null {
+  if (!isPositive(item.grams)) return null
+  const packGrams = item.pack_grams
+  if (!isPositive(packGrams) || !item.pack_name) return `${Math.round(item.grams)} g`
+  const count = Math.floor((item.grams + 0.5) / packGrams)
+  if (count === 0) return `${Math.round(item.grams)} g`
+  const name = item.pack_name.toLowerCase()
+  const label = `${count} ${count === 1 ? name : pluralizeName(name)}`
+  const rest = item.grams - count * packGrams
+  return rest > 0.5 ? `${label} + ${Math.round(rest)} g` : `${label} de ${Math.round(packGrams)} g`
+}
+
+function thawBody(items: NotificationItem[]): string {
+  const parts = items.flatMap((item) => {
+    if (item.type === 'food' && item.cuts && item.cuts.length > 0) {
+      // Una línea por corte y comida, con sus gramos, sin sumarlos en un total mudo.
+      return item.cuts.map((cut) => {
+        const grams = isPositive(cut.grams) ? `${Math.round(cut.grams)} g, ` : ''
+        return `${lowerFirst(item.name)} (${cut.prep}, ${grams}${MEAL_SHORT[cut.meal]})`
+      })
+    }
+    if (item.type === 'food') {
+      const amount = foodAmount(item)
+      return [`${lowerFirst(item.name)} (${amount ? `${amount}, ` : ''}${MEAL_SHORT[item.meal]})`]
+    }
+    if (item.type === 'dish') return [`${lowerFirst(item.name)}, ${servingsText(item.quantity)} (${MEAL_SHORT[item.meal]})`]
+    return []
+  })
+  return `Pasa a la nevera: ${joinList(parts)}.`
+}
+
+const deadlinePart = (item: Extract<NotificationItem, { type: 'opened' }>, today: string): string[] =>
+  typeof item.open_days === 'number' ? [deadlineText(item.opened_on, item.open_days, today)] : []
+
+function cookingBody(items: NotificationItem[], today: string): string {
+  const opened = items.flatMap((item) =>
+    item.type === 'opened'
+      ? [
+          [
+            lowerFirst(item.name),
+            ` (${[LOCATION_IN[item.location], sinceText(item.opened_on, today), ...deadlinePart(item, today)].join(', ')})`,
+          ].join(''),
+        ]
+      : [],
+  )
+  const prepared = items.flatMap((item) =>
+    item.type === 'prepared'
+      ? [`${lowerFirst(item.name)}, ${servingsText(item.servings)} (${LOCATION_IN[item.location]})`]
+      : [],
+  )
+  const sentences: string[] = []
+  if (opened.length > 0) sentences.push(`Abierto: ${opened.join(', ')}.`)
+  if (prepared.length > 0) sentences.push(`Preparado: ${prepared.join(', ')}.`)
+  return sentences.join(' ')
+}
+
+function missingParts(items: NotificationItem[]): string[] {
+  return items.flatMap((item) => {
+    if (item.type !== 'missing') return []
+    const name = lowerFirst(item.name)
+    const have = Math.round(item.have_grams)
+    if (item.mode !== 'weighed' || have === 0) return [`no hay ${name}`]
+    if (item.need_grams === null) return [`falta ${name}`]
+    return [`falta ${name} (hay ${have} g de ${Math.round(item.need_grams)} g)`]
+  })
+}
+
+function missingBody(items: NotificationItem[]): string {
+  const parts = missingParts(items)
+  return `Para mañana: ${parts.join(' · ')}`
+}
+
+export function buildPayload(due: DueNotification): PushPayload {
+  if (due.kind === 'thaw') {
+    return {
+      title: 'Descongela esta noche',
+      body: truncate(thawBody(due.items)),
+      url: '/pendientes',
+      tag: `thaw-${due.meal_date}`,
+    }
+  }
+  if (due.kind === 'missing') {
+    return {
+      title: 'Falta para mañana',
+      body: truncate(missingBody(due.items)),
+      url: '/compra',
+      tag: `missing-${due.meal_date}`,
+    }
+  }
+  if (due.kind === 'missing_today') {
+    const parts = missingParts(due.items)
+    return {
+      title: 'Falta para hoy',
+      body: truncate(`Para hoy: ${parts.join(' · ')}`),
+      url: '/compra',
+      tag: `missing-today-${due.meal_date}`,
+    }
+  }
+  if (due.kind === 'missing_meal') {
+    const meal = due.meal ?? 'lunch'
+    const parts = missingParts(due.items)
+    return {
+      title: upperFirst(`${MEAL_SHORT[meal]} en 1 h`),
+      body: truncate(upperFirst(parts.join(' · '))),
+      url: '/compra',
+      tag: `missing-meal-${due.meal_date}-${meal}`,
+    }
+  }
+  const meal = due.meal ?? 'lunch'
+  if (due.kind === 'auto_confirmed') {
+    const titles: Record<MealKey, string> = {
+      breakfast: 'Desayuno apuntado solo',
+      mid_morning: 'Media mañana apuntada sola',
+      lunch: 'Almuerzo apuntado solo',
+      snack: 'Merienda apuntada sola',
+      dinner: 'Cena apuntada sola',
+    }
+    const item = due.items.find((candidate): candidate is Extract<NotificationItem, { type: 'auto_confirmed' }> => candidate.type === 'auto_confirmed')
+    return {
+      title: titles[meal],
+      body: truncate(item?.kcal === null || item?.kcal === undefined
+        ? 'Lo del plan. Tócalo si fue distinto.'
+        : `Lo del plan · ${Math.round(item.kcal)} kcal. Tócalo si fue distinto.`),
+      url: `/comida/${due.meal_date}/${meal}?para=${due.user_id}&editar=1`,
+      tag: `auto-${due.meal_date}-${meal}`,
+    }
+  }
+  if (due.kind === 'shake' || due.kind === 'shake_late') {
+    const item = due.items.find((candidate): candidate is Extract<NotificationItem, { type: 'shake' }> => candidate.type === 'shake')
+    const shakeMeal: Record<MealKey, string> = {
+      breakfast: 'el del desayuno',
+      mid_morning: 'el de la media mañana',
+      lunch: 'el del almuerzo',
+      snack: 'el de la merienda',
+      dinner: 'el de la cena',
+    }
+    const body = due.kind === 'shake'
+      ? `Es ${shakeMeal[meal]}. Márcalo al tomarlo.`
+      : `${upperFirst(shakeMeal[meal])} sigue sin marcar.`
+    const url = `/comida/${due.meal_date}/${meal}?para=${due.user_id}&batido=1${item?.logged ? '&editar=1' : ''}`
+    return {
+      title: due.kind === 'shake' ? 'Toca el batido' : '¿Te tomaste el batido?',
+      body: truncate(body),
+      url,
+      tag: `shake-${due.meal_date}`,
+    }
+  }
+  // Con receta, a la ficha de cocina; sin ella (merienda de alimentos sueltos…) o sin el dato, al detalle de la comida.
+  const recipe = due.has_recipe === true
+  return {
+    title: recipe ? upperFirst(`antes de cocinar ${MEAL_WITH_ARTICLE[meal]}`) : upperFirst(`antes de ${MEAL_WITH_ARTICLE[meal]}`),
+    body: truncate(cookingBody(due.items, due.today)),
+    url: recipe ? `/ficha/${due.meal_date}/${meal}` : `/comida/${due.meal_date}/${meal}?para=${due.user_id}`,
+    tag: `cooking-${due.meal_date}-${meal}`,
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Bucle de envío. El envío y el registro se inyectan para poder probarlo sin Deno ni red.
+
+export const SEND_TIMEOUT_MS = 10_000
+
+export type SendOutcome = { ok: boolean; gone: boolean }
+export type Sender = (due: DueNotification, subscription: PushSubscriptionRow) => Promise<SendOutcome>
+export type DeliveryResult = { log_id: number; sent: number; failed: number; gone: string[] }
+// Devuelve un código de error (sin datos personales) o null si fue bien; también puede lanzar.
+export type Recorder = (result: DeliveryResult) => Promise<string | null>
+export type DeliverOptions = {
+  timeoutMs?: number
+  // Solo pasos y códigos: nunca endpoints, claves ni textos.
+  onError?: (step: 'send' | 'record', reason: string) => void
+}
+
+const FAILED: SendOutcome = { ok: false, gone: false }
+
+// Un envío que se cuelga o lanza cuenta como fallido, y no impide los demás avisos.
+async function safeSend(
+  send: Sender,
+  due: DueNotification,
+  subscription: PushSubscriptionRow,
+  timeoutMs: number,
+  onError: NonNullable<DeliverOptions['onError']>,
+): Promise<SendOutcome> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), timeoutMs)
+  })
+  try {
+    const outcome = await Promise.race([send(due, subscription), timeout])
+    if (outcome === 'timeout') {
+      onError('send', 'timeout')
+      return FAILED
+    }
+    return outcome
+  } catch {
+    onError('send', 'threw')
+    return FAILED
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+type Attempt = { subscription: PushSubscriptionRow; outcome: SendOutcome }
+
+// «El APK manda» con respaldo: primero las suscripciones `fcm` (todas a la vez). Si alguna sale bien, las `web` no se
+// usan (así no hay avisos duplicados). Si ninguna sale bien (fallan, caducan o FCM no está configurado), se envía a las
+// `web`. Sin `fcm`, se envía a todas las `web`. Devuelve solo los intentos hechos.
+export async function deliverToPerson(
+  notification: DueNotification,
+  send: Sender,
+  timeoutMs: number,
+  onError: NonNullable<DeliverOptions['onError']>,
+): Promise<Attempt[]> {
+  const attemptAll = (subscriptions: PushSubscriptionRow[]): Promise<Attempt[]> =>
+    Promise.all(
+      subscriptions.map(async (subscription) => ({
+        subscription,
+        outcome: await safeSend(send, notification, subscription, timeoutMs, onError),
+      })),
+    )
+  const native = notification.subscriptions.filter((subscription) => subscription.channel === 'fcm')
+  const web = notification.subscriptions.filter((subscription) => subscription.channel === 'web')
+  if (native.length === 0) return attemptAll(web)
+  const nativeAttempts = await attemptAll(native)
+  if (nativeAttempts.some((attempt) => attempt.outcome.ok)) return nativeAttempts
+  return [...nativeAttempts, ...(await attemptAll(web))]
+}
+
+export async function deliverAll(
+  due: DueNotification[],
+  send: Sender,
+  record: Recorder,
+  options: DeliverOptions = {},
+): Promise<{ sent: number; failed: number }> {
+  const timeoutMs = options.timeoutMs ?? SEND_TIMEOUT_MS
+  const onError = options.onError ?? (() => {})
+  let sent = 0
+  let failed = 0
+  for (const notification of due) {
+    const attempts = await deliverToPerson(notification, send, timeoutMs, onError)
+    const okCount = attempts.filter((attempt) => attempt.outcome.ok).length
+    const failedCount = attempts.length - okCount
+    const gone = attempts.filter((attempt) => attempt.outcome.gone).map((attempt) => attempt.subscription.id)
+    sent += okCount
+    failed += failedCount
+    try {
+      const reason = await record({ log_id: notification.log_id, sent: okCount, failed: failedCount, gone })
+      if (reason) onError('record', reason)
+    } catch {
+      onError('record', 'threw')
+    }
+  }
+  return { sent, failed }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Reparto por canal. Un canal sin configurar es `null`: sus envíos fallan sin borrar nada (así el respaldo web sigue).
+
+export type ChannelSenders = {
+  web: ((due: DueNotification, subscription: Extract<PushSubscriptionRow, { channel: 'web' }>) => Promise<SendOutcome>) | null
+  fcm: ((due: DueNotification, subscription: Extract<PushSubscriptionRow, { channel: 'fcm' }>) => Promise<SendOutcome>) | null
+}
+
+export function routeSend(senders: ChannelSenders): Sender {
+  return async (due, subscription) => {
+    if (subscription.channel === 'fcm') return senders.fcm ? senders.fcm(due, subscription) : FAILED
+    return senders.web ? senders.web(due, subscription) : FAILED
+  }
+}
+
+// Sin ningún canal configurado no se reclama nada (503): así no se gastan los avisos.
+export const hasAnyChannel = (senders: Pick<ChannelSenders, 'web' | 'fcm'>): boolean =>
+  senders.web !== null || senders.fcm !== null

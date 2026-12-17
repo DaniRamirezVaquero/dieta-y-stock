@@ -1,0 +1,251 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/figtree";
+
+/* Modo oscuro: sigue al sistema (DESIGN.md), sin interruptor propio */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Figtree Variable', system-ui, sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-field-border: var(--field-border);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-scrim: var(--scrim);
+    --color-background: var(--background);
+    /* Tokens propios de Táper + Huerta */
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-person-1: var(--person-1);
+    --color-person-2: var(--person-2);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+    --radius-check: 7px;
+    --radius-inner: 14px;
+    --radius-control: 16px;
+    --radius-card: 20px;
+    --radius-sheet: 24px;
+    --shadow-recipiente: 0 2px 8px -2px rgb(16 24 20 / 0.1), 0 1px 2px rgb(16 24 20 / 0.06);
+    --shadow-ahora: 0 0 0 2px var(--primary), 0 6px 16px -6px rgb(16 24 20 / 0.18);
+    --shadow-flotante: 0 6px 18px -6px rgb(0 0 0 / 0.25);
+    --shadow-elegido: 0 1px 3px rgb(0 0 0 / 0.12);
+    --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Paleta «Huerta», modo claro (valores en DESIGN.md) */
+:root {
+    --background: #F3F5EF;
+    --foreground: #17211B;
+    --scrim: rgb(16 24 20 / 0.45);
+    --card: #FFFFFF;
+    --card-foreground: #17211B;
+    --popover: #FFFFFF;
+    --popover-foreground: #17211B;
+    --primary: #2F6B4F;
+    --primary-foreground: #FFFFFF;
+    --secondary: #E6ECE2;
+    --secondary-foreground: #17211B;
+    --muted: #E6ECE2;
+    --muted-foreground: #4C5A50;
+    --accent: #E6ECE2;
+    --accent-foreground: #17211B;
+    --destructive: #B42318;
+    --destructive-foreground: #FFFFFF;
+    --border: #D3DBCF;
+    --input: #D3DBCF;
+    --ring: #2F6B4F;
+    --field-border: #7E8A80;
+    --warning: #A9560F;
+    --warning-soft: #FBEBD9;
+    --warning-foreground: #7A3D08;
+    --person-1: #2F6B4F;
+    --person-2: #8A3F6B;
+    --chart-1: #2F6B4F;
+    --chart-2: #8A3F6B;
+    --chart-3: #A9560F;
+    --chart-4: #4C5A50;
+    --chart-5: #D3DBCF;
+    --radius: 1rem;
+    --sidebar: #FFFFFF;
+    --sidebar-foreground: #17211B;
+    --sidebar-primary: #2F6B4F;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #E6ECE2;
+    --sidebar-accent-foreground: #17211B;
+    --sidebar-border: #D3DBCF;
+    --sidebar-ring: #2F6B4F;
+    color-scheme: light dark;
+}
+
+/* Paleta «Huerta», modo oscuro */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --background: #0F1411;
+        --foreground: #E8EEE9;
+        --scrim: rgb(0 0 0 / 0.62);
+        --card: #18201B;
+        --card-foreground: #E8EEE9;
+        --popover: #18201B;
+        --popover-foreground: #E8EEE9;
+        --primary: #7CC79C;
+        --primary-foreground: #0B1A12;
+        --secondary: #222C26;
+        --secondary-foreground: #E8EEE9;
+        --muted: #222C26;
+        --muted-foreground: #A3B2A8;
+        --accent: #222C26;
+        --accent-foreground: #E8EEE9;
+        --destructive: #FF8A7A;
+        --destructive-foreground: #2A0B07;
+        --border: #2E3A33;
+        --input: #2E3A33;
+        --ring: #7CC79C;
+        --field-border: #6A7B70;
+        --warning: #F2A65A;
+        --warning-soft: #3A2A18;
+        --warning-foreground: #F7C189;
+        --person-1: #7CC79C;
+        --person-2: #E39BC6;
+        --chart-1: #7CC79C;
+        --chart-2: #E39BC6;
+        --chart-3: #F2A65A;
+        --chart-4: #A3B2A8;
+        --chart-5: #2E3A33;
+        --sidebar: #18201B;
+        --sidebar-foreground: #E8EEE9;
+        --sidebar-primary: #7CC79C;
+        --sidebar-primary-foreground: #0B1A12;
+        --sidebar-accent: #222C26;
+        --sidebar-accent-foreground: #E8EEE9;
+        --sidebar-border: #2E3A33;
+        --sidebar-ring: #7CC79C;
+    }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-body text-foreground;
+    }
+  html {
+    @apply font-sans;
+    /* La barra inferior flota: lo que recibe el foco se desplaza hasta quedar por encima (mismo hueco que en AppLayout). */
+    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+  /* Con la barra de guardar fija, un campo enfocado no queda debajo de ella. En pantallas bajas (teclado abierto)
+     no se fija (StickySaveBar), así que no hace falta el hueco. */
+  @media (min-height: 501px) {
+    html:has([data-save-bar]) {
+      scroll-padding-bottom: calc(224px + env(safe-area-inset-bottom));
+      }
+    }
+  ::selection {
+    @apply bg-primary text-primary-foreground;
+    }
+}
+
+/* Impresión (hoy solo «Para la nevera»): A4 sin márgenes del navegador, que pone los suyos la propia hoja, y
+   siempre en claro aunque el sistema esté en oscuro. Va después de la paleta oscura para ganarle. */
+@page {
+    size: A4 portrait;
+    margin: 0;
+}
+
+@media print {
+    :root {
+        --background: #FFFFFF;
+        --foreground: #17211B;
+        --muted-foreground: #4C5A50;
+        --border: #D3DBCF;
+        --primary: #2F6B4F;
+        color-scheme: light;
+    }
+}
+
+/* Tramo rayado del plan en las barras de «Hoy»; `--bar-color` es el de la persona. */
+@utility bar-plan {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--bar-color) 55%, transparent) 0 3px,
+    color-mix(in srgb, var(--bar-color) 15%, transparent) 3px 6px
+  );
+}
+
+/* Jerarquía tipográfica de DESIGN.md */
+@utility text-display {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+@utility text-title {
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+@utility text-section {
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+@utility text-body {
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 400;
+}
+
+@utility text-label {
+  font-size: 12.5px;
+  line-height: 1.3;
+  font-weight: 650;
+}
+
+@utility text-quantity {
+  font-size: 21px;
+  line-height: 1.1;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}

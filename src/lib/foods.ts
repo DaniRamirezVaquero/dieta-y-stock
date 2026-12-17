@@ -1,0 +1,520 @@
+import type { FoodCategory, FoodKeeping, FoodStockMode, StorageLocation, StoreKind } from '@/lib/catalogLabels'
+import { UNIT_GRAMS_MAX } from '@/lib/amountLimits'
+import { DELETE_FAILED, LOAD_FAILED, catalogErrorMessage } from '@/lib/catalogErrors'
+import { type MainKind } from '@/lib/mainKinds'
+import { PRODUCT_COLUMNS, toMercadonaProduct, type MercadonaProduct, type ProductRowInput } from '@/lib/mercadonaFormat'
+import { formatNumber, parseDecimal } from '@/lib/nutrition'
+import { productChange } from '@/lib/productDraft'
+import { failure, type FailureDetail, type Result } from '@/lib/result'
+import { supabase } from '@/lib/supabase'
+import type { Json } from '@/types/database'
+import { markPlanChanged } from '@/lib/scheduleSignal'
+import { proposeOpenDays, proposeOpenedLocation, proposeStockMode } from '@/lib/stockDefaults'
+
+export type FoodUnit = { id: string; name: string; grams: number }
+
+// Campos del formulario a los que puede apuntar un error de validación.
+export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'units' | 'openDays'
+
+export type Food = {
+  id: string
+  name: string
+  category: FoodCategory
+  kcal: number
+  protein: number
+  carbs: number
+  fat: number
+  store: StoreKind
+  location: StorageLocation
+  isStaple: boolean
+  // Cómo se conserva: 'weekly' se compra en su semana; 'keeps' y 'weekly' nunca van al congelador.
+  keeping: FoodKeeping
+  // Cómo se gasta: 'weighed' sale del stock al confirmar; «a ojo», no ('by_pack' por envase, 'presence' hay o no hay).
+  stockMode: FoodStockMode
+  // Días que dura abierto; null = no caduca al abrirse (no avisa ni notifica).
+  openDays: number | null
+  // false = se usa congelado (el pan que se tuesta): no avisa ni notifica de descongelarlo.
+  thawNeeded: boolean
+  // A dónde va un envase al abrirse; null = se queda donde está.
+  openedLocation: StorageLocation | null
+  // Producto de la casa (papel higiénico…): no es comida, siempre «hay / no hay», y dietas y platos no lo ven.
+  household: boolean
+  maxServingG: number | null
+  // Tipo de principal (proteína o hidrato) que fija el tope o el mínimo de su ración; null = sin tipo.
+  mainKind: MainKind | null
+  // Paso práctico de ración en gramos (null = el de su categoría) o unidad entera de ración (excluyentes).
+  portionStepG: number | null
+  portionUnitId: string | null
+  // Formato de compra: múltiplo en gramos (null = el habitual de su tienda) o unidad casera (excluyentes).
+  purchaseStepG: number | null
+  purchaseUnitId: string | null
+  units: FoodUnit[]
+  // Producto de Mercadona vinculado (formato de compra, foto y macros por EAN), o null.
+  mercadonaProduct: MercadonaProduct | null
+}
+
+// Borrador del formulario: los números como texto tal cual se escriben.
+export type FoodDraft = {
+  id?: string
+  name: string
+  category: FoodCategory
+  kcal: string
+  protein: string
+  carbs: string
+  fat: string
+  store: StoreKind
+  location: StorageLocation
+  isStaple: boolean
+  keeping: FoodKeeping
+  stockMode: FoodStockMode
+  // Días que dura abierto ('' = no caduca al abrirse).
+  openDays: string
+  // false = se usa sin descongelar (no avisa de sacarlo del congelador).
+  thawNeeded: boolean
+  // A dónde va al abrirse ('' = se queda donde está).
+  openedLocation: StorageLocation | ''
+  // La persona ya eligió «Cómo se gasta» / «Abierto dura» / «Abierto, va a»: un alimento nuevo deja de proponerlos solo.
+  stockModeTouched?: boolean
+  openDaysTouched?: boolean
+  openedLocationTouched?: boolean
+  maxServingG: string
+  // Tipo de ración ('' = sin tipo).
+  mainKind: MainKind | ''
+  portionStepG: string
+  // Nombre de la unidad de ración ('' = ninguna): las unidades nuevas aún no tienen id.
+  portionUnit: string
+  purchaseStepG: string
+  // Nombre de la unidad de compra ('' = ninguna), como la de ración.
+  purchaseUnit: string
+  // Producto entero (no solo el id) para pintarlo sin recargar; solo se guarda al pulsar «Guardar».
+  mercadonaProduct: MercadonaProduct | null
+  // La sección de Mercadona se tocó (elegir, cambiar o quitar el producto): solo entonces se manda el vínculo al guardar,
+  // para no pisar el que un ticket haya puesto mientras la ficha estaba abierta.
+  mercadonaTouched?: boolean
+  // key: identidad estable de la fila en la pantalla (el id si ya existe).
+  units: Array<{ key: string; id?: string; name: string; grams: string }>
+}
+
+export type SaveFoodInput = {
+  food: Json
+  units: Json
+}
+
+const FOOD_NAME_MAX = 80
+const UNIT_NAME_MAX = 30
+const KCAL_MAX = 900
+const MACRO_TOTAL_MAX = 100
+const MAX_SERVING_LIMIT_G = 2000
+const PORTION_STEP_LIMIT_G = 500
+const PURCHASE_STEP_LIMIT_G = 5000
+export { UNIT_GRAMS_MAX }
+const GONE_MESSAGE = 'Ya no existe. Vuelve a la lista y recarga.'
+
+const FOOD_COLUMNS =
+  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, opened_location, is_household, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, mercadona_product_id, mercadona_products(${PRODUCT_COLUMNS}), food_units!food_units_food_fkey(id, name, grams)`
+
+type FoodRow = {
+  id: string
+  name: string
+  category: FoodCategory
+  kcal_100g: number
+  protein_100g: number
+  carbs_100g: number
+  fat_100g: number
+  default_store: StoreKind
+  default_location: StorageLocation
+  is_pantry_staple: boolean
+  keeping: FoodKeeping
+  stock_mode: FoodStockMode
+  open_days: number | null
+  thaw_needed: boolean
+  opened_location: StorageLocation | null
+  is_household: boolean
+  max_serving_g: number | null
+  main_kind: MainKind | null
+  portion_step_g: number | null
+  portion_unit_id: string | null
+  purchase_step_g: number | null
+  purchase_unit_id: string | null
+  food_units: FoodUnit[]
+  mercadona_products: ProductRowInput | null
+}
+
+function toFood(row: FoodRow): Food {
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    kcal: row.kcal_100g,
+    protein: row.protein_100g,
+    carbs: row.carbs_100g,
+    fat: row.fat_100g,
+    store: row.default_store,
+    location: row.default_location,
+    isStaple: row.is_pantry_staple,
+    keeping: row.keeping,
+    stockMode: row.stock_mode,
+    openDays: row.open_days,
+    thawNeeded: row.thaw_needed,
+    openedLocation: row.opened_location,
+    household: row.is_household,
+    maxServingG: row.max_serving_g,
+    mainKind: row.main_kind,
+    portionStepG: row.portion_step_g,
+    portionUnitId: row.portion_unit_id,
+    purchaseStepG: row.purchase_step_g,
+    purchaseUnitId: row.purchase_unit_id,
+    units: [...row.food_units].sort((a, b) => a.grams - b.grams),
+    mercadonaProduct: row.mercadona_products ? toMercadonaProduct(row.mercadona_products) : null,
+  }
+}
+
+// Lo «a ojo» cuenta en macros y en la compra, pero no resta del stock al confirmar.
+export const isByEye = (food: Pick<Food, 'stockMode'>): boolean => food.stockMode !== 'weighed'
+
+// Sin `withHousehold`, solo la comida (dietas, platos, catálogo); con él, también los productos de la casa, que
+// necesitan la lista de la compra y Stock.
+export async function fetchFoods(householdId: string, { withHousehold = false } = {}): Promise<Result<Food[]>> {
+  let query = supabase.from('foods').select(FOOD_COLUMNS).eq('household_id', householdId)
+  if (!withHousehold) query = query.eq('is_household', false)
+  const { data, error } = await query.order('name')
+
+  if (error) return failure(error.message)
+  return { data: data.map(toFood), error: null }
+}
+
+export async function fetchFood(foodId: string): Promise<Result<Food | null>> {
+  const { data, error } = await supabase.from('foods').select(FOOD_COLUMNS).eq('id', foodId).maybeSingle()
+
+  if (error) return failure(error.message)
+  return { data: data ? toFood(data) : null, error: null }
+}
+
+export function emptyFoodDraft(): FoodDraft {
+  return {
+    name: '',
+    category: 'other',
+    kcal: '',
+    protein: '',
+    carbs: '',
+    fat: '',
+    store: 'mercadona',
+    location: 'pantry',
+    isStaple: false,
+    keeping: 'freezes',
+    stockMode: 'weighed',
+    openDays: '',
+    thawNeeded: true,
+    openedLocation: '',
+    maxServingG: '',
+    mainKind: '',
+    portionStepG: '',
+    portionUnit: '',
+    purchaseStepG: '',
+    purchaseUnit: '',
+    mercadonaProduct: null,
+    units: [],
+  }
+}
+
+// Borrador de un alimento nuevo creado desde otro flujo (plato, ticket, stock), con lo que ya se sabe de él.
+export function quickFoodDraft(
+  prefill: Partial<Pick<FoodDraft, 'name' | 'category' | 'store' | 'location' | 'mercadonaProduct'>> = {},
+): FoodDraft {
+  const draft = { ...emptyFoodDraft(), ...prefill }
+  const product = prefill.mercadonaProduct
+  return product ? { ...draft, ...productChange(draft, product, { useProductName: true }).change } : draft
+}
+
+export function foodToDraft(food: Food): FoodDraft {
+  return {
+    id: food.id,
+    name: food.name,
+    category: food.category,
+    kcal: formatNumber(food.kcal),
+    protein: formatNumber(food.protein),
+    carbs: formatNumber(food.carbs),
+    fat: formatNumber(food.fat),
+    store: food.store,
+    location: food.location,
+    isStaple: food.isStaple,
+    keeping: food.keeping,
+    stockMode: food.stockMode,
+    openDays: food.openDays === null ? '' : String(food.openDays),
+    thawNeeded: food.thawNeeded,
+    openedLocation: food.openedLocation ?? '',
+    maxServingG: food.maxServingG === null ? '' : formatNumber(food.maxServingG),
+    mainKind: food.mainKind ?? '',
+    portionStepG: food.portionStepG === null ? '' : formatNumber(food.portionStepG),
+    portionUnit: food.units.find((unit) => unit.id === food.portionUnitId)?.name ?? '',
+    purchaseStepG: food.purchaseStepG === null ? '' : formatNumber(food.purchaseStepG),
+    purchaseUnit: food.units.find((unit) => unit.id === food.purchaseUnitId)?.name ?? '',
+    mercadonaProduct: food.mercadonaProduct,
+    units: food.units.map((unit) => ({ key: unit.id, id: unit.id, name: unit.name, grams: formatNumber(unit.grams) })),
+  }
+}
+
+// Las columnas guardan un decimal: se redondea antes de validar para que lo que se
+// comprueba aquí (p. ej. la suma de macros) sea lo mismo que guarda Postgres.
+const roundToTenth = (value: number) => Math.round(value * 10) / 10
+
+function numberInRange(text: string, min: number, max: number, message: string, field: FoodField): Result<number> {
+  const parsed = parseDecimal(text)
+  const value = parsed === null ? null : roundToTenth(parsed)
+  if (value === null || value < min || value > max) return failure(message, field)
+  return { data: value, error: null }
+}
+
+type UnitInput = { id?: string; name: string; grams: number }
+
+function validateUnits(units: FoodDraft['units']): Result<UnitInput[]> {
+  const clean: UnitInput[] = []
+  const seen = new Set<string>()
+
+  for (const unit of units) {
+    const name = unit.name.trim()
+    if (name === '' && unit.grams.trim() === '') continue
+    if (name === '') return failure('Pon el nombre de cada unidad.', 'units')
+    if (name.length > UNIT_NAME_MAX) {
+      return failure(`El nombre de la unidad admite hasta ${UNIT_NAME_MAX} caracteres.`, 'units')
+    }
+    const parsed = parseDecimal(unit.grams)
+    const grams = parsed === null ? null : roundToTenth(parsed)
+    if (grams === null || grams <= 0 || grams > UNIT_GRAMS_MAX) {
+      return failure(`Revisa los gramos de «${name}»: entre 0 y ${UNIT_GRAMS_MAX}.`, 'units')
+    }
+    const key = name.toLowerCase()
+    if (seen.has(key)) return failure('Hay dos unidades con el mismo nombre.', 'units')
+    seen.add(key)
+    clean.push(unit.id ? { id: unit.id, name, grams } : { name, grams })
+  }
+
+  return { data: clean, error: null }
+}
+
+const OPEN_DAYS_MAX = 365
+
+// «Abierto dura»: días enteros; vacío (o un alimento «hay / no hay») = no caduca al abrirse.
+function validateOpenDays(draft: FoodDraft): Result<number | null> {
+  const text = draft.openDays.trim()
+  if (text === '' || draft.stockMode === 'presence') return { data: null, error: null }
+  const days = Number(text)
+  if (!Number.isInteger(days) || days < 1 || days > OPEN_DAYS_MAX) {
+    return failure(`«Abierto dura» va de 1 a ${OPEN_DAYS_MAX} días.`, 'openDays')
+  }
+  return { data: days, error: null }
+}
+
+// Lo que se propone para un alimento nuevo mientras la persona no haya elegido «Cómo se gasta» ni «Abierto dura»:
+// devuelve el cambio con la propuesta añadida. Un alimento que ya existe no cambia solo.
+export function withStockProposal(draft: FoodDraft, change: Partial<FoodDraft>): Partial<FoodDraft> {
+  if (draft.id !== undefined) return change
+  const merged = { ...draft, ...change }
+  const input = {
+    name: merged.name,
+    category: merged.category,
+    store: merged.store,
+    location: merged.location,
+    product: merged.mercadonaProduct,
+  }
+  const proposal: Partial<FoodDraft> = {}
+  if (!merged.stockModeTouched) {
+    const mode = proposeStockMode(input)
+    if (mode !== merged.stockMode) proposal.stockMode = mode
+  }
+  if (!merged.openDaysTouched) {
+    const days = proposeOpenDays(input)
+    const text = days === null ? '' : String(days)
+    if (text !== merged.openDays) proposal.openDays = text
+  }
+  if (!merged.openedLocationTouched) {
+    const place = proposeOpenedLocation(input)
+    if ((place ?? '') !== merged.openedLocation) proposal.openedLocation = place ?? ''
+  }
+  return { ...change, ...proposal }
+}
+
+type PortionInput = { stepG: number | null; unit: string | null }
+
+// La ración por unidades enteras y el paso en gramos se excluyen: con unidad, el paso se descarta.
+function validatePortion(draft: FoodDraft, units: UnitInput[]): Result<PortionInput> {
+  const unitText = draft.portionUnit.trim()
+  if (unitText !== '') {
+    const unit = units.find((candidate) => candidate.name.toLowerCase() === unitText.toLowerCase())
+    if (!unit) return failure('Elige una unidad de la lista para la ración.', 'portionUnit')
+    return { data: { stepG: null, unit: unit.name }, error: null }
+  }
+  if (draft.portionStepG.trim() === '') return { data: { stepG: null, unit: null }, error: null }
+  const parsed = parseDecimal(draft.portionStepG)
+  if (parsed === null || parsed <= 0 || parsed > PORTION_STEP_LIMIT_G) {
+    return failure(`El paso de ración va de más de 0 a ${PORTION_STEP_LIMIT_G} g.`, 'portionStepG')
+  }
+  return { data: { stepG: roundToTenth(parsed), unit: null }, error: null }
+}
+
+// Igual que la ración: con unidad de compra, el múltiplo en gramos se descarta.
+function validatePurchase(draft: FoodDraft, units: UnitInput[]): Result<PortionInput> {
+  const unitText = draft.purchaseUnit.trim()
+  if (unitText !== '') {
+    const unit = units.find((candidate) => candidate.name.toLowerCase() === unitText.toLowerCase())
+    if (!unit) return failure('Elige una unidad de la lista para la compra.', 'purchaseUnit')
+    return { data: { stepG: null, unit: unit.name }, error: null }
+  }
+  if (draft.purchaseStepG.trim() === '') return { data: { stepG: null, unit: null }, error: null }
+  const parsed = parseDecimal(draft.purchaseStepG)
+  if (parsed === null || parsed <= 0 || parsed > PURCHASE_STEP_LIMIT_G) {
+    return failure(`El múltiplo de compra va de más de 0 a ${PURCHASE_STEP_LIMIT_G} g.`, 'purchaseStepG')
+  }
+  return { data: { stepG: roundToTenth(parsed), unit: null }, error: null }
+}
+
+export function validateFoodDraft(draft: FoodDraft): Result<SaveFoodInput> {
+  const name = draft.name.trim()
+  if (name.length === 0) return failure('Escribe el nombre del alimento.', 'name')
+  if (name.length > FOOD_NAME_MAX) return failure(`El nombre admite hasta ${FOOD_NAME_MAX} caracteres.`, 'name')
+
+  const kcal = numberInRange(draft.kcal, 0, KCAL_MAX, `Revisa las kcal: entre 0 y ${KCAL_MAX}.`, 'kcal')
+  if (kcal.error) return kcal
+  const protein = numberInRange(draft.protein, 0, MACRO_TOTAL_MAX, 'Revisa la proteína: entre 0 y 100 g.', 'protein')
+  if (protein.error) return protein
+  const carbs = numberInRange(draft.carbs, 0, MACRO_TOTAL_MAX, 'Revisa los hidratos: entre 0 y 100 g.', 'carbs')
+  if (carbs.error) return carbs
+  const fat = numberInRange(draft.fat, 0, MACRO_TOTAL_MAX, 'Revisa la grasa: entre 0 y 100 g.', 'fat')
+  if (fat.error) return fat
+  if (protein.data + carbs.data + fat.data > MACRO_TOTAL_MAX) {
+    return failure('Proteína, hidratos y grasa no pueden pasar de 100 g.', 'protein')
+  }
+
+  // El máximo por ración solo existe para proteínas (el campo solo se ve con ese tipo).
+  let maxServing: number | null = null
+  if (draft.category === 'protein' && draft.maxServingG.trim() !== '') {
+    const parsed = parseDecimal(draft.maxServingG)
+    if (parsed === null || parsed <= 0 || parsed > MAX_SERVING_LIMIT_G) {
+      return failure(`Revisa el máximo por ración: entre 0 y ${MAX_SERVING_LIMIT_G} g.`, 'maxServingG')
+    }
+    maxServing = roundToTenth(parsed)
+  }
+
+  const openDays = validateOpenDays(draft)
+  if (openDays.error) return openDays
+
+  const units = validateUnits(draft.units)
+  if (units.error) return units
+
+  const portion = validatePortion(draft, units.data)
+  if (portion.error) return portion
+
+  const purchase = validatePurchase(draft, units.data)
+  if (purchase.error) return purchase
+
+  return {
+    data: {
+      food: {
+        ...(draft.id ? { id: draft.id } : {}),
+        name,
+        category: draft.category,
+        kcal_100g: kcal.data,
+        protein_100g: protein.data,
+        carbs_100g: carbs.data,
+        fat_100g: fat.data,
+        default_store: draft.store,
+        default_location: draft.location,
+        is_pantry_staple: draft.isStaple,
+        keeping: draft.keeping,
+        stock_mode: draft.stockMode,
+        open_days: openDays.data,
+        thaw_needed: draft.thawNeeded,
+        opened_location: draft.openedLocation,
+        max_serving_g: maxServing,
+        main_kind: draft.mainKind,
+        portion_step_g: portion.data.stepG,
+        portion_unit: portion.data.unit,
+        purchase_step_g: purchase.data.stepG,
+        purchase_unit: purchase.data.unit,
+        ...(draft.mercadonaTouched ? { mercadona_product_id: draft.mercadonaProduct?.id ?? '' } : {}),
+      },
+      units: units.data.map((unit) => ({ ...unit })),
+    },
+    error: null,
+  }
+}
+
+export async function saveFood(householdId: string, input: SaveFoodInput): Promise<Result<string>> {
+  const { data, error } = await supabase.rpc('save_food', {
+    hid: householdId,
+    food: input.food,
+    units: input.units,
+  })
+  if (error) return failure(catalogErrorMessage(error))
+  // Cambiar si es básico de despensa cambia lo que lleva cada comida (meal_needs).
+  markPlanChanged()
+  return { data, error: null }
+}
+
+// Cambia solo el comercio (desde la fila de la lista de la compra), sin reenviar la ficha.
+export async function setFoodStore(householdId: string, foodId: string, store: StoreKind): Promise<Result<StoreKind>> {
+  const { error } = await supabase.rpc('set_food_store', { hid: householdId, fid: foodId, new_store: store })
+  if (error) return failure(catalogErrorMessage(error))
+  markPlanChanged()
+  return { data: store, error: null }
+}
+
+const SAVED_NOT_READ = 'Se ha guardado, pero no hemos podido leerlo. Vuelve a intentarlo.'
+
+// `savedId` ya está guardado en el servidor aunque falte `food`: reintentar con él solo relee, no vuelve a crear.
+export type CreateFoodResult = { food: Food | null; savedId: string | null; error: FailureDetail | null }
+
+export async function createFood(householdId: string, input: SaveFoodInput, savedId?: string | null): Promise<CreateFoodResult> {
+  let id = savedId ?? null
+  if (id === null) {
+    const saved = await saveFood(householdId, input)
+    if (saved.error) return { food: null, savedId: null, error: saved.error }
+    id = saved.data
+  }
+  const read = await fetchFood(id)
+  if (read.error || read.data === null) return { food: null, savedId: id, error: { message: SAVED_NOT_READ } }
+  return { food: read.data, savedId: id, error: null }
+}
+
+// Alimento ya guardado cuya lectura falló, ligado a dónde se creaba (ingrediente, línea…) y a lo que se guardó:
+// solo se reutiliza si la clave y el contenido son los mismos; si no, el siguiente guardado crea otro alimento.
+export type PendingFood = { key: string; signature: string; id: string }
+
+export const pendingFoodId = (pending: PendingFood | null, key: string, input: SaveFoodInput): string | null =>
+  pending !== null && pending.key === key && pending.signature === JSON.stringify(input) ? pending.id : null
+
+export const toPendingFood = (key: string, input: SaveFoodInput, savedId: string | null): PendingFood | null =>
+  savedId === null ? null : { key, signature: JSON.stringify(input), id: savedId }
+
+// Al cancelar con un alimento ya guardado, se intenta leerlo para que aparezca en las listas; si falla, no bloquea.
+export async function recoverPendingFood(pending: PendingFood | null): Promise<Food | null> {
+  if (pending === null) return null
+  try {
+    const read = await fetchFood(pending.id)
+    return read.error ? null : read.data
+  } catch {
+    return null
+  }
+}
+
+export async function deleteFood(foodId: string): Promise<Result<null>> {
+  const { data, error } = await supabase.from('foods').delete().eq('id', foodId).select('id')
+  if (error) return failure(catalogErrorMessage(error, DELETE_FAILED))
+  if (data.length === 0) return failure(GONE_MESSAGE)
+  markPlanChanged()
+  return { data: null, error: null }
+}
+
+// Crea los genéricos de grupo («Fruta», «Frutos secos»…) que la casa no tenga; devuelve cuántos.
+export async function ensureGenericFoods(householdId: string): Promise<Result<number>> {
+  const { data, error } = await supabase.rpc('load_generic_foods', { hid: householdId })
+  return error ? failure(catalogErrorMessage(error, LOAD_FAILED)) : { data, error: null }
+}
+
+export async function loadStarterCatalog(householdId: string): Promise<Result<number>> {
+  const { data, error } = await supabase.rpc('load_starter_catalog', { hid: householdId })
+  if (error) return failure(catalogErrorMessage(error, LOAD_FAILED))
+  // El catálogo ya está cargado: si fallan los genéricos no se da por fallido (la importación los vuelve a pedir).
+  await ensureGenericFoods(householdId)
+  return { data, error: null }
+}

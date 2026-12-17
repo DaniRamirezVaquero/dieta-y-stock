@@ -1,0 +1,129 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { describe, expect, it } from 'vitest'
+import { addDays, todayISO } from '@/lib/dates'
+import type { DailyTarget } from '@/lib/targets'
+import { ACTIVITY_UNAVAILABLE_TEXT, formulaTokens, insufficientText, staleActivityText, TargetBreakdown, TargetPanel } from './TargetSummary'
+
+const KATCH: DailyTarget = {
+  kcal: 1928,
+  proteinG: 160,
+  proteinMinG: 128,
+  fatG: 64,
+  carbsG: 178,
+  method: 'katch_mcardle',
+  leanMassKg: 64,
+  bmrKcal: 1752,
+  tdeeKcal: 2410,
+  carbsClamped: false,
+  activity: { source: 'level' },
+}
+
+function panel(status: Parameters<typeof TargetPanel>[0]['status']) {
+  render(
+    <MemoryRouter>
+      <TargetPanel name="Daniel" person={1} status={status} href="/mas/perfil/u1" />
+    </MemoryRouter>,
+  )
+}
+
+describe('TargetPanel', () => {
+  it('muestra kcal y macros cuando hay objetivo', () => {
+    panel({ status: 'ready', target: KATCH, measuredOn: '2026-10-24', bodyFatOn: '2026-10-24' })
+
+    expect(screen.getByRole('link', { name: /Daniel/ })).toHaveAttribute('href', '/mas/perfil/u1')
+    expect(screen.getByText(/1\.928/)).toBeInTheDocument()
+    expect(screen.getByText(/160 g/)).toBeInTheDocument()
+    expect(screen.getByText(/178 g/)).toBeInTheDocument()
+  })
+
+  it('pide el perfil si falta', () => {
+    panel({ status: 'missingProfile' })
+    expect(screen.getByText('Falta el perfil')).toBeInTheDocument()
+  })
+
+  it('pide una medida si falta', () => {
+    panel({ status: 'missingMeasurement' })
+    expect(screen.getByText('Añade una medida')).toBeInTheDocument()
+  })
+})
+
+// El normalizador de Testing Library convierte el espacio duro en normal: se compara el texto exacto.
+
+function breakdown(props: Partial<React.ComponentProps<typeof TargetBreakdown>> & { target: DailyTarget }) {
+  render(
+    <MemoryRouter>
+      <TargetBreakdown measuredOn="2026-10-24" activityLevel="light" goalAdjustmentPct={-20} {...props} />
+    </MemoryRouter>,
+  )
+}
+
+const chips = () =>
+  [...document.querySelectorAll('span.flex.flex-col.items-center')].map((node) => (node.textContent ?? '').replace(/\s+/g, ' '))
+
+describe('TargetBreakdown', () => {
+  it('muestra el objetivo grande, los macros en columnas y la fórmula en fichas', () => {
+    breakdown({ target: KATCH })
+
+    expect(screen.getByText('Tu objetivo diario')).toBeInTheDocument()
+    expect(chips()).toEqual(['1.752basal', '1,375actividad', "20 %objetivo", '1.928kcal'])
+    expect(screen.getByText('Basal por tu masa magra de 64 kg (medida del 24 oct).')).toBeInTheDocument()
+    expect(screen.getByText(/manda la pauta de tu nutricionista/)).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('sin ajuste no hay ficha de objetivo', () => {
+    breakdown({ target: KATCH, goalAdjustmentPct: 0 })
+    expect(screen.queryByText('objetivo')).not.toBeInTheDocument()
+  })
+
+  it('el ajuste positivo suma', () => {
+    expect(formulaTokens({ target: KATCH, measuredOn: '2026-10-24', activityLevel: 'light', goalAdjustmentPct: 10 }).map((token) => (token.kind === 'op' ? token.text : token.label))).toEqual(
+      ['basal', '×', 'actividad', '+', 'objetivo', '=', 'kcal'],
+    )
+  })
+
+  it('dice que la basal es estimada cuando no hay % de grasa', () => {
+    breakdown({ goalAdjustmentPct: 0, target: { ...KATCH, method: 'mifflin_st_jeor', leanMassKg: null, bmrKcal: 1320 } })
+    expect(screen.getByText(/Sin % de grasa: basal estimada con peso, altura y edad/)).toBeInTheDocument()
+  })
+
+  it('con actividad medida: basal × digestión + kcal de actividad, y de cuántos días', () => {
+    breakdown({
+      goalAdjustmentPct: -15,
+      target: { ...KATCH, bmrKcal: 1790, tdeeKcal: 2419, kcal: 2056, activity: { source: 'measured', activeKcal: 450, days: 6, discarded: 1, lastDay: todayISO() } },
+    })
+    expect(chips()).toEqual(['1.790basal', '1,1digestión', '450actividad', "15 %objetivo", '2.056kcal'])
+    expect(screen.getByText(/Actividad: mediana de 6 días \(kcal totales − basal, 1 descartado por atípicos\)/)).toBeInTheDocument()
+  })
+
+  it('con el último dato de hace más de 3 días avisa de que hay que sincronizar; con uno fresco, no', () => {
+    const measured = (lastDay: string) => ({ source: 'measured' as const, activeKcal: 450, days: 6, discarded: 0, lastDay })
+    breakdown({ target: { ...KATCH, activity: measured(addDays(todayISO(), -6)) } })
+    expect(screen.getByRole('status')).toHaveTextContent(staleActivityText(6))
+    cleanup()
+    breakdown({ target: { ...KATCH, activity: measured(addDays(todayISO(), -2)) } })
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('con pocos días dice cuántos hay, cuántos hacen falta, el nivel y enlaza a Salud', () => {
+    breakdown({ target: { ...KATCH, activity: { source: 'insufficient', days: 2, discarded: 0 } } })
+    expect(screen.getByRole('status')).toHaveTextContent(insufficientText(2, 'Ligero'))
+    expect(screen.getByRole('link', { name: 'Ver Salud' })).toHaveAttribute('href', '/mas/salud')
+  })
+
+  it('si la actividad no se pudo cargar lo dice', () => {
+    breakdown({ target: { ...KATCH, activity: { source: 'unavailable' } } })
+    expect(screen.getByRole('status')).toHaveTextContent(`${ACTIVITY_UNAVAILABLE_TEXT} «Ligero».`)
+  })
+
+  it('si la grasa es de otra medida, dice de qué fecha', () => {
+    breakdown({ target: KATCH, bodyFatOn: '2026-10-20' })
+    expect(screen.getByText(/medida del 24 oct y % de grasa del 20 oct/)).toBeInTheDocument()
+  })
+
+  it('avisa cuando los hidratos se recortan', () => {
+    breakdown({ goalAdjustmentPct: 10, target: { ...KATCH, carbsG: 0, carbsClamped: true } })
+    expect(screen.getByRole('status')).toHaveTextContent('Los hidratos se quedan en 0 g')
+  })
+})

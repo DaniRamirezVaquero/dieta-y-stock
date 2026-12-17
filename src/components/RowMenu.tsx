@@ -1,0 +1,117 @@
+import { Ellipsis } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+
+export type RowMenuItem = {
+  label: string
+  // Una acción, o una dirección (un enlace de verdad: se puede abrir aparte).
+  onSelect?: () => void
+  to?: string
+  destructive?: boolean
+  // Lo que oye el lector tras la palabra visible; por defecto el nombre de la fila (vacío = nada).
+  srName?: string
+}
+
+type Props = {
+  // De qué fila es: «Quitar» suena «Quitar Pechuga de pollo» al lector de pantalla.
+  name: string
+  items: RowMenuItem[]
+  // Para quien abre el menú desde un sitio con otro nombre: «Más acciones de…».
+  label?: string
+}
+
+// El menú «⋯» de una fila o tarjeta: una sola puerta de 44 px para las acciones que no son la principal.
+export function RowMenu({ name, items, label = `Más acciones de ${name}` }: Props) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menuId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    const away = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [open])
+
+  const close = () => {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation()
+      close()
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    const all = [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    const at = all.indexOf(document.activeElement as HTMLElement)
+    const next = event.key === 'ArrowDown' ? (at + 1) % all.length : (at - 1 + all.length) % all.length
+    all[next]?.focus()
+  }
+
+  return (
+    <div ref={root} className="relative shrink-0" onKeyDown={onKeyDown}>
+      <Button
+        ref={trigger}
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Ellipsis className="size-5" strokeWidth={1.9} aria-hidden />
+      </Button>
+      {open && (
+        <div
+          id={menuId}
+          role="menu"
+          aria-label={label}
+          className="absolute right-0 top-full z-20 mt-1 flex min-w-40 flex-col rounded-inner bg-card p-1 shadow-flotante ring-1 ring-border"
+        >
+          {items.map((item) => {
+            const className = cn(
+              'flex min-h-11 items-center rounded-control px-3 text-left text-body font-[650] whitespace-nowrap hover:bg-muted focus-visible:bg-muted focus-visible:outline-none',
+              item.destructive && 'text-destructive',
+            )
+            const text = (
+              <>
+                {item.label}
+                {(item.srName ?? name) !== '' && <span className="sr-only"> {item.srName ?? name}</span>}
+              </>
+            )
+            return item.to ? (
+              <Link key={item.label} to={item.to} role="menuitem" className={className} onClick={() => setOpen(false)}>
+                {text}
+              </Link>
+            ) : (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                className={className}
+                onClick={() => {
+                  setOpen(false)
+                  item.onSelect?.()
+                }}
+              >
+                {text}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

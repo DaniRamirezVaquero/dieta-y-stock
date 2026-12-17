@@ -1,0 +1,250 @@
+import { CalendarRange, ChevronRight, CircleCheck } from 'lucide-react'
+import { Fragment, useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
+import { BackLink } from '@/components/BackLink'
+import { Loading } from '@/components/Loading'
+import { PageHeader } from '@/components/PageHeader'
+import { PersonDot } from '@/components/PersonDot'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { addDays, formatDayLong, todayISO } from '@/lib/dates'
+import { todayWarnings } from '@/lib/dayWarnings'
+import { withAutoAway } from '@/lib/mealAutoAway'
+import { MEAL_LABEL, MEAL_ORDER } from '@/lib/dietLabels'
+import { pendingOf, type PendingMeal } from '@/lib/pendingMeals'
+import { DAY_LOAD_FAILED } from '@/lib/today'
+import { resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
+import { DayWarnings } from './today/DayWarnings'
+import { ScopeSwitch } from './today/ScopeSwitch'
+import { ThawNotice } from './today/ThawNotice'
+import { useDayPortions, type DayPerson } from './today/useDayPortions'
+import { scopedPeople, useDayScope } from './today/useDayScope'
+import { useMealTimes } from './today/useMealTimes'
+import { useNow } from './today/useNow'
+import { usePendingMeals, type PendingMealsState } from './today/usePendingMeals'
+import { useThawReminders } from './today/useThawReminders'
+
+const PENDING_FAILED = 'No se han podido cargar las comidas pendientes.'
+
+const dayName = (date: string, today: string) => (date === addDays(today, -1) ? 'Ayer' : formatDayLong(date))
+
+const newestFirst = (a: PendingMeal, b: PendingMeal) =>
+  b.date.localeCompare(a.date) || MEAL_ORDER.indexOf(b.meal) - MEAL_ORDER.indexOf(a.meal)
+
+type RowProps = {
+  item: PendingMeal
+  today: string
+  scope: DayScope
+  // En «Casa», quiénes pueden faltar: la fila dice a quién le falta.
+  people: DayPerson[]
+}
+
+function MealRow({ item, today, scope, people }: RowProps) {
+  const missing = people.filter((person) => item.userIds.includes(person.member.userId))
+  return (
+    <li className="border-t border-border first:border-t-0">
+      <Link
+        to={todayPath(item.date, today, item.meal, scope)}
+        className="flex min-h-12 items-center justify-between gap-2 rounded-inner py-1.5 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+      >
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span>
+            {MEAL_LABEL[item.meal]}
+            <span className="sr-only"> de {dayName(item.date, today).toLowerCase()}</span>
+          </span>
+          {missing.length > 0 && (
+            <span className="flex flex-wrap items-center gap-x-2 text-label font-normal text-muted-foreground">
+              {missing.length === 1 ? 'Falta' : 'Faltan'}
+              {missing.map(({ member, person }, index) => (
+                <Fragment key={member.userId}>
+                  {index > 0 && <span className="sr-only">y</span>}
+                  <PersonDot name={member.displayName} person={person} />
+                </Fragment>
+              ))}
+            </span>
+          )}
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
+      </Link>
+    </li>
+  )
+}
+
+// Las comidas por confirmar, agrupadas por día (el más reciente primero).
+function groupByDay(meals: PendingMeal[]): Array<{ date: string; meals: PendingMeal[] }> {
+  const groups: Array<{ date: string; meals: PendingMeal[] }> = []
+  for (const item of [...meals].sort(newestFirst)) {
+    const last = groups.at(-1)
+    if (last?.date === item.date) last.meals.push(item)
+    else groups.push({ date: item.date, meals: [item] })
+  }
+  return groups
+}
+
+type SectionProps = Omit<RowProps, 'item'> & {
+  state: PendingMealsState
+  // En «Mi día», quien mira; null = las de la casa.
+  userId: string | null
+  // Hay algo más en la pantalla: sin comidas mías, la sección lo dice en vez de desaparecer.
+  sayWhenDone: boolean
+}
+
+function MealsSection({ state, userId, sayWhenDone, ...row }: SectionProps) {
+  const { today } = row
+  if (state.status === 'loading') return <Loading />
+  if (state.status === 'failed') {
+    return (
+      <section className="flex flex-col items-start gap-2">
+        <p role="alert" className="text-body text-destructive">
+          {PENDING_FAILED}
+        </p>
+        <Button type="button" variant="outline" onClick={state.reload}>
+          Reintentar
+        </Button>
+      </section>
+    )
+  }
+  const meals = pendingOf(state.meals, userId)
+  const onlyOthers = meals.length === 0 && state.meals.length > 0
+  if (meals.length === 0 && !(onlyOthers && sayWhenDone)) return null
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="pending-meals">
+      <h2 id="pending-meals" className="text-section">
+        Por confirmar
+      </h2>
+      {onlyOthers && <p className="text-body text-muted-foreground">No te falta ninguna comida por confirmar.</p>}
+      {groupByDay(meals).map((group) => (
+        <div key={group.date} className="flex flex-col gap-1.5">
+          <h3 className="text-label text-muted-foreground">{dayName(group.date, today)}</h3>
+          <Card className="gap-0 py-1">
+            <ul className="flex flex-col">
+              {group.meals.map((item) => (
+                <MealRow key={item.meal} item={item} {...row} />
+              ))}
+            </ul>
+          </Card>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+export function PendingPage() {
+  const auth = useAuth()
+  const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
+  const userId = auth.status === 'signedIn' ? auth.session.user.id : null
+  const now = useNow()
+  const today = todayISO(now)
+  const day = useDayPortions(householdId, today)
+  const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
+  const thaw = useThawReminders({
+    householdId,
+    userId,
+    today,
+    now,
+    view: day.status === 'ready' ? day : null,
+    mealTimes: mealTimesLoaded ? mealTimes : null,
+  })
+  // Región siempre montada: el aviso se anuncia aunque la fila movida desaparezca al recargar.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [announcement, setAnnouncement] = useState<string>(() => (location.state as { notice?: string } | null)?.notice ?? '')
+  // El aviso se lee una vez: se borra del historial para que no reaparezca al recargar o volver atrás.
+  useEffect(() => {
+    if ((location.state as { notice?: string } | null)?.notice) {
+      navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+    }
+    // Solo al montar: el estado que importa es el de la llegada.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const handleMoved = (name: string) => {
+    setAnnouncement(`${name} pasado a la nevera.`)
+    if (day.status === 'ready') day.reload()
+  }
+  const meals = usePendingMeals(householdId, today, 0)
+  const warnings =
+    day.status === 'ready' ? todayWarnings(day, withAutoAway(day, today, now), today, now) : []
+  const [scope, setScope] = useDayScope()
+  const { choosable, mine, shown } = scopedPeople(day.status === 'ready' ? day.people : [], scope, userId)
+  const onlyUserId = mine ? userId : null
+  // «Casa» en una casa de varios: se dice a quién le falta cada comida.
+  const wholeHouse = choosable && !mine
+  // Nada que descongelar ni revisar, y nada por confirmar en la vista.
+  const upToDate =
+    thaw.length === 0 && warnings.length === 0 && meals.status === 'ready' && pendingOf(meals.meals, onlyUserId).length === 0
+
+  return (
+    <>
+      <BackLink to={todayPath(today, today, undefined, scope)} label="Hoy" />
+      <PageHeader title="Pendientes" />
+      <p
+        role="status"
+        className={announcement ? 'mb-4 flex items-start gap-2 rounded-card bg-secondary p-3 text-body' : 'sr-only'}
+      >
+        {announcement && <CircleCheck className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />}
+        <span>{announcement}</span>
+      </p>
+      {day.status === 'loading' && <Loading />}
+      {day.status === 'failed' && (
+        <Card>
+          <p role="alert" className="text-body text-destructive">
+            {DAY_LOAD_FAILED}
+          </p>
+          <Button type="button" variant="outline" onClick={day.reload}>
+            Reintentar
+          </Button>
+        </Card>
+      )}
+      {day.status === 'ready' && (
+        <div className="flex flex-col gap-4">
+          {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
+          {thaw.length > 0 && householdId && (
+            <section className="flex flex-col gap-2" aria-labelledby="pending-thaw">
+              <h2 id="pending-thaw" className="text-section">
+                Descongelar
+              </h2>
+              <ThawNotice reminders={thaw} today={today} householdId={householdId} onMoved={handleMoved} />
+            </section>
+          )}
+          {/* Antes que los avisos: es lo que cambia con «Mi día · Casa» y tiene que verse al cambiar. */}
+          <MealsSection
+            state={meals}
+            userId={onlyUserId}
+            sayWhenDone={thaw.length > 0 || warnings.length > 0}
+            today={today}
+            scope={scope}
+            people={wholeHouse ? shown : []}
+          />
+          {warnings.length > 0 && (
+            <section className="flex flex-col gap-2" aria-labelledby="pending-warnings">
+              <h2 id="pending-warnings" className="text-section">
+                Avisos de la dieta
+              </h2>
+              <DayWarnings warnings={warnings} mealLink={(meal) => todayPath(today, today, meal, scope)} />
+            </section>
+          )}
+          {/* Siempre visible: el viaje puede quedar fuera de los días que se enseñan arriba. */}
+          <Card>
+            <p className="text-section">¿Varios días sin apuntar?</p>
+            <Button asChild variant="outline">
+              <Link to={resolveRangePath(scope)}>
+                <CalendarRange aria-hidden />
+                Resolver varios días
+              </Link>
+            </Button>
+          </Card>
+          {upToDate && (
+            <Card className="items-center py-6 text-center">
+              <CircleCheck className="size-8 text-muted-foreground" strokeWidth={1.9} aria-hidden />
+              <p className="text-section">Todo al día</p>
+              <p className="text-body text-muted-foreground">
+                {wholeHouse ? 'No tenéis' : 'No tienes'} nada que descongelar, revisar ni confirmar.
+              </p>
+            </Card>
+          )}
+        </div>
+      )}
+    </>
+  )
+}

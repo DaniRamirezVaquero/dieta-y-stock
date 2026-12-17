@@ -1,0 +1,72 @@
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { Field } from '@/components/Field'
+import { CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { fetchShoppingMargin, setShoppingMargin } from '@/lib/household'
+import { SHOPPING_MARGIN_DEFAULT, SHOPPING_MARGIN_MAX } from '@/lib/shoppingList'
+
+// Margen de la compra: lo puede cambiar cualquier miembro (es un ajuste de la compra, no de la casa).
+export function ShoppingMarginSection({ householdId }: { householdId: string }) {
+  const errorId = useId()
+  const [text, setText] = useState(String(SHOPPING_MARGIN_DEFAULT))
+  const [saved, setSaved] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let ignore = false
+    void fetchShoppingMargin(householdId).then(({ data }) => {
+      if (ignore || data === null) return
+      setText(String(data))
+    })
+    return () => {
+      ignore = true
+    }
+  }, [householdId])
+
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaved(null)
+    const value = Number(text)
+    setSaving(true)
+    const result = await setShoppingMargin(householdId, text.trim() === '' ? Number.NaN : value)
+    setSaving(false)
+    if (result.error) {
+      setError(result.error.message)
+      return
+    }
+    setError(null)
+    setSaved(result.data)
+  }
+
+  return (
+    <form onSubmit={handleSave} className="flex flex-col gap-3 border-t border-border pt-3">
+      <CardTitle>Margen de la compra</CardTitle>
+      <Field
+        label="% de más sobre lo que depende de vuestro objetivo"
+        hint={`Entre 0 y ${SHOPPING_MARGIN_MAX}. Con 0 la lista pide justo lo que marca el plan.`}
+        inputMode="numeric"
+        className="h-11 tabular-nums"
+        errorId={error ? errorId : undefined}
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value)
+          setSaved(null)
+        }}
+      />
+      {error && (
+        <p id={errorId} role="alert" className="text-body text-destructive">
+          {error}
+        </p>
+      )}
+      {saved !== null && (
+        <p role="status" className="text-body text-muted-foreground">
+          Margen guardado: {saved} %.
+        </p>
+      )}
+      <Button type="submit" variant="outline" disabled={saving} className="min-h-11 self-start">
+        {saving ? 'Guardando…' : 'Guardar margen'}
+      </Button>
+    </form>
+  )
+}

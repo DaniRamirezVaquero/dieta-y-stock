@@ -1,0 +1,410 @@
+---
+name: Gestión Dieta y Stock
+description: Plan de comidas y despensa compartida de una casa; estilo «Táper» con paleta «Huerta».
+colors:
+  background: "#F3F5EF"
+  surface: "#FFFFFF"
+  surface-tint: "#E6ECE2"
+  ink: "#17211B"
+  ink-muted: "#4C5A50"
+  line: "#D3DBCF"
+  field-border: "#7E8A80"
+  albahaca: "#2F6B4F"
+  on-albahaca: "#FFFFFF"
+  calabaza: "#A9560F"
+  calabaza-soft: "#FBEBD9"
+  calabaza-ink: "#7A3D08"
+  person-1: "#2F6B4F"
+  person-2: "#8A3F6B"
+  destructive: "#B42318"
+  on-destructive: "#FFFFFF"
+  background-dark: "#0F1411"
+  surface-dark: "#18201B"
+  surface-tint-dark: "#222C26"
+  ink-dark: "#E8EEE9"
+  ink-muted-dark: "#A3B2A8"
+  line-dark: "#2E3A33"
+  field-border-dark: "#6A7B70"
+  albahaca-dark: "#7CC79C"
+  on-albahaca-dark: "#0B1A12"
+  calabaza-dark: "#F2A65A"
+  calabaza-soft-dark: "#3A2A18"
+  calabaza-ink-dark: "#F7C189"
+  person-1-dark: "#7CC79C"
+  person-2-dark: "#E39BC6"
+  destructive-dark: "#FF8A7A"
+  on-destructive-dark: "#2A0B07"
+typography:
+  display:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "26px"
+    fontWeight: 750
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "19px"
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: "-0.01em"
+  section:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 700
+    lineHeight: 1.3
+  body:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.45
+  label:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "12.5px"
+    fontWeight: 650
+    lineHeight: 1.3
+  notice:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "13.5px"
+    fontWeight: 400
+    lineHeight: 1.4
+  nav:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "11px"
+    fontWeight: 600
+    lineHeight: 1.2
+  badge:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "11.5px"
+    fontWeight: 650
+    lineHeight: 1.2
+  quantity:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "21px"
+    fontWeight: 750
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
+    fontFeature: "\"tnum\" 1"
+rounded:
+  check: "7px"
+  inner: "14px"
+  control: "16px"
+  card: "20px"
+  sheet: "24px"
+  pill: "999px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "24px"
+components:
+  button-primary:
+    backgroundColor: "{colors.albahaca}"
+    textColor: "{colors.on-albahaca}"
+    rounded: "{rounded.control}"
+    height: "44px"
+    padding: "0 16px"
+  card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.card}"
+    padding: "14px"
+  person-panel:
+    backgroundColor: "{colors.surface-tint}"
+    rounded: "{rounded.inner}"
+    padding: "10px"
+  badge:
+    backgroundColor: "{colors.surface-tint}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "2px 8px"
+  badge-warning:
+    backgroundColor: "{colors.calabaza-soft}"
+    textColor: "{colors.calabaza-ink}"
+    rounded: "{rounded.pill}"
+    padding: "2px 8px"
+  alert-warning:
+    backgroundColor: "{colors.calabaza-soft}"
+    textColor: "{colors.calabaza-ink}"
+    rounded: "{rounded.card}"
+    padding: "11px 12px"
+  segmented:
+    backgroundColor: "{colors.surface-tint}"
+    rounded: "{rounded.control}"
+    padding: "4px"
+  nav-bar:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.sheet}"
+    padding: "6px"
+  nav-item-active:
+    backgroundColor: "{colors.surface-tint}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    width: "52px"
+    height: "28px"
+---
+
+# Design System: Gestión Dieta y Stock
+
+## Overview
+
+**Creative North Star: "La nevera ordenada"**
+
+Cada cosa está en su táper, etiquetada y a mano. La interfaz agrupa la información en superficies suaves y redondeadas, como recipientes. Cada recipiente contiene una sola cosa: una comida, un envase o un producto de la lista. Fuera de ellos no queda nada suelto. El verde albahaca hace de marca y de acción, y la calabaza solo aparece cuando algo pide atención: descongelar, un envase abierto o un aviso. Es una herramienta de uso diario, con las manos ocupadas en la cocina o en el súper. La amabilidad viene de las formas y de la voz, no de la decoración.
+
+La densidad es media. Caben dos personas lado a lado en cada comida, pero los controles nunca se aprietan. La jerarquía sale del tamaño, del peso y del recipiente; nunca de líneas de colores ni de degradados. El modo oscuro se diseña a la vez que el claro y la app sigue el ajuste del sistema.
+
+**Key Characteristics:**
+- Recipientes redondeados (20 px) con sombra corta y suave; los paneles internos son tintados (14 px).
+- Una sola familia tipográfica (Figtree) y cantidades en cifras tabulares grandes.
+- Verde para la marca y la acción, calabaza solo para los avisos y un color propio por persona.
+- Barra de navegación inferior flotante, con píldora en la pestaña activa.
+- Texto, siempre: el color nunca es la única señal.
+
+**Referencia visual aprobada:** `.claude/PRPs/design/propuestas-estilo.html`, propuesta «Táper» con la paleta «Huerta». Si este documento y el mockup discrepan, manda este documento.
+
+## Personalidad
+
+**Ordenada, cercana y rotunda.**
+
+*Una nevera bien ordenada con notas a mano: cada cosa en su táper, las cifras que importan bien grandes y nada que haya que descifrar.*
+
+- **Ordenada:** cada cosa vive en su recipiente y en su sitio; las cifras se alinean y la jerarquía se ve de un vistazo.
+- **Cercana:** tuteo, formas redondas y verde de huerta; nunca suena a hoja de cálculo ni a panel de administración.
+- **Rotunda:** en cada pantalla hay un protagonista claro (los gramos, las kcal, la acción que toca) y lo demás se queda en segundo plano. Un estado terminado se ve terminado.
+
+## Pantallas de referencia (aprobadas el 04-12-2026)
+
+Daniel ha aprobado la estética actual. Estas capturas son el modelo de cualquier pantalla nueva o rediseñada: una pantalla nueva debe parecer de la misma familia sin repetir sus defectos.
+
+| Pantalla | Claro | Oscuro | Qué fija |
+|---|---|---|---|
+| **Compra** | [compra-claro](docs/design/referencia/compra-claro.png) | [compra-oscuro](docs/design/referencia/compra-oscuro.png) | Filas de lista: check a la izquierda, nombre, cantidad grande tabular con unidad pequeña y acciones de icono de 44 px; grupos plegables por tienda con icono y recuento. |
+| **Hoy** | [hoy-claro](docs/design/referencia/hoy-claro.png) | [hoy-oscuro](docs/design/referencia/hoy-oscuro.png) | Comida de «Ahora» con anillo, panel por persona con los gramos como protagonistas, aviso flotante de pendientes y barra inferior. |
+| **Patrones aprobados** | [patrones-claro](docs/design/referencia/patrones-claro.png) | [patrones-oscuro](docs/design/referencia/patrones-oscuro.png) | Boceto aprobado (aún sin implementar) de Confirmar comida, la comida confirmada en «Hoy», el objetivo diario y las medidas del perfil. Ver «Patrones aprobados» en Components. |
+
+Si este documento y una captura discrepan, manda este documento; si una captura y la app discrepan, se corrige la app.
+
+## Colors
+
+Una paleta de huerta: fondos verde-hueso, tinta verde muy oscura, albahaca como voz de la marca y calabaza como señal.
+
+### Primary
+- **Albahaca** (`albahaca` / `albahaca-dark`): botón principal, estado activo, foco, check marcado, borde de la comida que toca ahora y color de marca. En oscuro se aclara para mantener el contraste.
+
+### Secondary
+- **Calabaza** (`calabaza`, `calabaza-soft`, `calabaza-ink` y sus variantes `-dark`): solo avisos. Los fondos de los avisos y de las etiquetas de advertencia usan `calabaza-soft` con texto en `calabaza-ink`.
+
+### Tertiary
+- **Color por persona** (`person-1` para Daniel, `person-2` para su pareja, con sus variantes `-dark`): punto junto al nombre, nombre en el panel de cada persona y leyenda del día. Siempre va acompañado del nombre.
+- **Error** (`destructive` / `destructive-dark`): errores y acciones destructivas. No aparece en el mockup; se añade para cubrir el rol `destructive` de shadcn.
+
+### Neutral
+- **Hueso de huerta** (`background`): fondo de pantalla.
+- **Blanco táper** (`surface`): recipientes como las tarjetas, las filas, la barra de navegación y los botones de icono.
+- **Verde lavado** (`surface-tint`): paneles por persona, segmentado, etiquetas neutras y miniaturas.
+- **Tinta de huerta** (`ink`) y **tinta apagada** (`ink-muted`): texto principal y secundario. `ink-muted` mantiene un contraste ≥ 6,6:1 sobre el fondo y sobre las superficies.
+- **Línea** (`line`): bordes de los campos y separadores. En modo claro las tarjetas no llevan borde, porque las define la sombra.
+
+### Mapeo a shadcn (`src/index.css`)
+| Variable shadcn | Claro | Oscuro |
+|---|---|---|
+| `--background` | `background` | `background-dark` |
+| `--foreground` | `ink` | `ink-dark` |
+| `--card`, `--popover` | `surface` | `surface-dark` |
+| `--card-foreground`, `--popover-foreground` | `ink` | `ink-dark` |
+| `--primary` / `--primary-foreground` | `albahaca` / `on-albahaca` | `albahaca-dark` / `on-albahaca-dark` |
+| `--secondary`, `--muted`, `--accent` | `surface-tint` | `surface-tint-dark` |
+| `--secondary-foreground`, `--accent-foreground` | `ink` | `ink-dark` |
+| `--muted-foreground` | `ink-muted` | `ink-muted-dark` |
+| `--border`, `--input` | `line` | `line-dark` |
+| `--ring` | `albahaca` | `albahaca-dark` |
+| `--destructive` | `destructive` | `destructive-dark` |
+
+Están definidas como variables propias `--warning`, `--warning-soft`, `--warning-foreground`, `--person-1`, `--person-2` y `--scrim` (el velo de las hojas: `rgb(16 24 20 / 0.45)` en claro, `rgb(0 0 0 / 0.62)` en oscuro), y expuestas en `@theme inline`, así que existen como clases de Tailwind (`bg-warning-soft`, `text-person-2`…). El modo oscuro sigue a `prefers-color-scheme`: los valores oscuros van en `@media (prefers-color-scheme: dark)` y la variante `dark:` de Tailwind usa esa misma media query. Los radios (`rounded-card`, `rounded-inner`, `rounded-control`, `rounded-sheet`, `rounded-check`) y las sombras (`shadow-recipiente`, `shadow-ahora`, `shadow-flotante`, `shadow-elegido`) existen como utilidades.
+
+### Named Rules
+**The Calabaza Rule.** La calabaza solo significa «atención». Nunca se usa como decoración, como marca ni para un botón primario.
+
+**The Name-Beside-Color Rule.** El color de una persona siempre va acompañado de su nombre o de su inicial. Ninguna cantidad se atribuye solo por color.
+
+**The Contrast Floor Rule.** Todo texto llega a 4,5:1 en claro y en oscuro. Los pares de este documento ya están medidos (el mínimo es 6,3:1); un color nuevo se mide antes de usarlo.
+
+## Typography
+
+**Display Font:** Figtree (con system-ui, sans-serif)
+**Body Font:** Figtree
+
+**Character:** una geométrica humanista, redonda y legible, que acompaña a los recipientes sin hacerse notar. La personalidad viene del peso (700–750 en títulos y cantidades), no de una segunda familia. Se carga con `@fontsource-variable/figtree` y sustituye a Geist.
+
+### Hierarchy
+- **Display** (750, 26px, 1.1): título de pantalla («Viernes 31», «Stock», «Compra»).
+- **Title** (700, 19px, 1.2): nombre del plato en una comida.
+- **Section** (700, 16px, 1.3): grupos dentro de una pantalla («Envases abiertos», «Frutería»).
+- **Body** (400, 15px, 1.45): texto corriente y nombres de producto (14,5px, 650 en las filas).
+- **Label** (650, 12.5px): nombre de persona, hora de la comida, etiquetas y la leyenda. El texto secundario usa 12–13px en `ink-muted`.
+- **Quantity** (750, 21px, cifras tabulares): gramos y unidades. La unidad va pegada y más pequeña (12px, 600): «165<small>g</small>».
+
+### Named Rules
+**The Tabular Quantity Rule.** Toda cifra que se compara (gramos, kcal, raciones, unidades) usa `font-variant-numeric: tabular-nums`.
+
+**The No-Eyebrow Rule.** No hay etiquetas pequeñas encima de los títulos; el título se sostiene solo y el contexto va debajo, en `ink-muted`.
+
+## Layout
+
+La app está pensada para móvil vertical (360–430 px) en una sola columna, con márgenes laterales de 16px y `min-h-dvh`. El contenido tiene un margen inferior que libera la barra de navegación flotante (≈ 96px) y respeta `env(safe-area-inset-bottom)`.
+
+- Ritmo de espaciado 4/8: 4, 8, 12, 16 y 24px. Dentro de un recipiente se usa 8–12px; entre recipientes, 8–12px; antes de un título de sección, 18px y después 8px (siempre más espacio encima que debajo).
+- Las dos personas siempre van lado a lado, en dos columnas iguales con 8px de separación. Nunca una debajo de la otra en el móvil.
+- Cabecera de pantalla: título y subtítulo a la izquierda, una acción de icono de 44px a la derecha. En la pantalla de una persona (`/mas/perfil/:userId`) el título es su nombre con un punto de su color delante (`PageHeader person`) y sin subtítulo.
+- En tablet o escritorio, el contenido se limita a 560px de ancho y se centra. No hay un diseño específico de escritorio.
+
+## Elevation & Depth
+
+La profundidad es corta y suave: los recipientes flotan apenas sobre el fondo hueso. En modo claro las tarjetas se separan con sombra y sin borde. En oscuro la sombra apenas se ve, así que la separación la hace el salto de tono entre `background-dark` y `surface-dark`.
+
+### Shadow Vocabulary
+- **Recipiente** (`box-shadow: 0 2px 8px -2px rgba(16,24,20,.10), 0 1px 2px rgba(16,24,20,.06)`): tarjetas, filas de stock y filas de la lista.
+- **Ahora** (`box-shadow: 0 0 0 2px var(--primary), 0 6px 16px -6px rgba(16,24,20,.18)`): la comida que toca ahora. Es la única tarjeta con anillo.
+- **Flotante** (`box-shadow: 0 6px 18px -6px rgba(0,0,0,.25)`): barra de navegación inferior.
+- **Elemento elegido** (`box-shadow: 0 1px 3px rgba(0,0,0,.12)`): segmento activo del control segmentado.
+
+### Named Rules
+**The One Ring Rule.** En cada pantalla, como mucho un recipiente lleva el anillo de «Ahora». Si todo destaca, nada destaca.
+
+## Shapes
+
+Las esquinas son generosas y van de fuera hacia dentro: la barra flotante usa 24px, los recipientes 20px, los botones y el segmentado 16px, los paneles internos y las miniaturas 12–14px, y los checks 7px. Las etiquetas y la pestaña activa son píldoras. No hay esquinas rectas ni formas recortadas. Los iconos son de Lucide (el paquete del proyecto), con trazo de 1,9px y 20px; a 13–16px dentro de etiquetas y del segmentado.
+
+## Components
+
+### Buttons
+- **Shape:** esquinas suaves (16px), altura mínima de 44px.
+- **Primary:** fondo albahaca con texto `on-albahaca`, peso 650, a 14px. Puede llevar un icono a la izquierda. Solo hay uno por recipiente («Hemos comido esto»).
+- **Icon button:** 44×44px, fondo `surface`, borde de 1px en `line` y `aria-label` obligatorio.
+- **Hover / Focus / Active:** anillo de foco de 2px en albahaca con 2px de separación. Al pulsar, ligera reducción de escala (0,97–0,98) o de opacidad, sin mover el diseño. Las transiciones duran unos 200ms con `cubic-bezier(.2,.8,.2,1)`.
+
+### Chips
+- **Badge neutro:** píldora `surface-tint` con texto `ink` en 11,5px/650, por ejemplo «Tanda · 3 raciones» o «Abierto ayer».
+- **Badge de aviso:** `calabaza-soft` con texto `calabaza-ink`, por ejemplo «Abierto hace 4 días».
+- Pueden llevar un icono de 13px delante.
+
+### Cards / Containers
+- **Corner Style:** 20px.
+- **Background:** `surface`.
+- **Shadow Strategy:** la del recipiente (ver Elevation & Depth); la comida actual usa «Ahora».
+- **Border:** ninguno en modo claro; de 1px en `line-dark` en modo oscuro si hace falta.
+- **Internal Padding:** 14px en las comidas; 11–12px en las filas.
+
+### Inputs / Fields
+- **Check de la lista:** casilla de 22px con borde de 2px en `ink-muted` y radio de 7px. Marcada, se rellena de albahaca con un tic `on-albahaca`, y el texto de la fila se tacha y pasa a `ink-muted`. La fila entera, de al menos 48px, es la zona táctil.
+- **Campos de texto:** no aparecen en el mockup. Radio de 16px, altura de 44px, borde `field-border` (≥ 3:1 contra la tarjeta, WCAG 1.4.11; `line` se queda para tarjetas y separadores) y fondo `background` (más tintado que la tarjeta `surface` donde viven, para que se lean como hueco) y el foco igual que los botones.
+
+- **Selector con buscador** (`SearchSelect`): el disparador es idéntico a un campo (16 px de radio, 44 px, `field-border`, chevrón), lleva `data-search-select-trigger` (`SEARCH_SELECT_TRIGGER`, para devolverle el foco) y su nombre accesible es etiqueta + valor; tocar la etiqueta lo abre. Abre una hoja inferior `surface` con radio `sheet` arriba, de alto según el contenido hasta el 85 % de la pantalla (máx. 560 px), título Section, botón de cierre de 44 px, buscador de texto enfocado (sin acentos y por palabras; sin la X nativa) y filas de 48 px agrupadas por categoría. Las opciones fijas («Crear alimento nuevo…», «Dejar para luego», «No, crear «X»») van arriba y no se filtran: color `primary`, peso 650, icono `Plus` si crean algo y una línea `border` que las separa del resto. La elegida lleva anillo albahaca y tic (`aria-current`) y al abrir se centra en la lista. Sin opciones sueltas muestra `emptyText` («No hay opciones todavía.»). Velo: token `--scrim` (oscuro en los dos temas: tinta verdosa al 45 % en claro, negro al 62 % en oscuro; `bg-scrim`), sin desenfoque; nunca `foreground/NN`, que en oscuro es un velo gris claro que lava la página. Se usa en las listas largas de alimentos y platos; las listas cortas siguen con el select nativo.
+- **Buscador de alimentos** (`FoodSearchSelect`, sobre el anterior): la hoja mide siempre lo mismo (85 % de la pantalla, máx. 640 px) y con el teclado abierto se apoya encima de él. Sin escribir: «Crear alimento nuevo…» arriba y la lista de siempre, cada fila con la foto del producto o el icono de su tienda (44 px). Desde 2 letras: «Tus alimentos» (3 y «Ver N más», para que Mercadona se vea sin desplazarse), debajo «En Mercadona» (esqueleto de 2 filas mientras busca; nombre, formato debajo y `Plus` a la derecha, también 5 y «Ver N más») y, fijo abajo sobre una línea `border`, «Crear «X» a mano» en `primary`. Lo propio va siempre antes que lo de fuera; un producto ya vinculado no se repite. Tocar un producto abre la ficha rellena: nada se crea sin verla. «Ver N más» (`MoreButton`) mide 44 px, texto `primary`, y lleva el foco a la primera fila nueva. Las pantallas que eligen de una lista cerrada siguen con `SearchSelect`.
+- **Cantidad con unidad** (`AmountWithUnit`): donde se elige una cantidad, campo y, a su derecha, el desplegable nativo «Unidad» (136 px, opciones «Docena (720 g)»). Fuera de gramos, debajo, «= 1.440 g» en Label `ink-muted` tabular. Con una sola unidad no hay desplegable y la unidad va en la etiqueta («Usar (g)»). Los −/+ de 44 px van pegados al campo y la cifra, centrada; con desplegable, el botón de la acción («Usar», «Guardar») baja a su fila, a lo ancho. «A ojo» quita el campo y deja el desplegable a lo ancho. Al cambiar de unidad la cantidad se convierte, salvo al añadir a la compra (se conserva el número) y en «Usar» (vuelve a 1 o a 50 g). Siempre se guardan gramos.
+
+### Confirmar y avisos de «hecho»
+- **Confirmar en el sitio** (`ConfirmFinish`): solo para lo que no se puede deshacer. El botón se cambia por un bloque de radio `inner` (`surface-tint` sobre un recipiente, `surface` dentro de un aviso) con la pregunta en Body, la consecuencia en `ink-muted`, el botón primario que confirma a lo ancho y «Cancelar» al lado. El foco entra en «Cancelar», Escape cierra y el foco vuelve al botón. Sin modal.
+- **Aviso flotante** (`FloatingNotice`): recipiente `surface` con sombra flotante sobre la barra inferior; dice qué ha pasado y se cierra solo a los 6 s. Si se puede deshacer lleva «Deshacer» en albahaca y espera mientras ese botón tiene el foco. Los fallos no se cierran solos.
+- Lo reversible no pregunta: se hace de un toque y ofrece «Deshacer», salvo que volver a tocar lo mismo ya lo deshaga (marcar en Compra).
+- **Apuntar una comida desde «Hoy»:** «He comido esto» (botón principal) y «Me la he saltado» guardan sin cambiar de pantalla y sacan el aviso flotante con «Deshacer»; debajo, como enlaces de 44 px, «Revisar antes» (cantidades y stock), «Comí otra cosa» y «Comí fuera». En «Casa» van en plural.
+
+### Barra de guardar
+En los formularios largos (añadir al stock, revisión de la importación, nueva opción, plato, alimento, perfil, medida y «Repasar el stock»), guardar está siempre a la vista: `StickySaveBar`, un recipiente `surface` de radio 20px con sombra flotante, `sticky` encima de la barra inferior (96px + zona segura). Va al final del formulario, así que al llegar abajo ocupa su sitio y no tapa el último campo. Lleva el botón principal a lo ancho y, pegados a él, el error y «Cancelar» si lo hay; las acciones destructivas quedan fuera, debajo. En pantallas de 500px de alto o menos (teclado abierto) no se fija.
+
+### Barra del día
+En «Hoy», kcal y macros de cada persona son una barra de 10px sobre carril `surface-tint`: lo **comido** es un tramo liso del color de la persona; por delante, el **plan** es un tramo rayado del mismo color (utilidad `bar-plan`, rayas a 135° de 3px). La **escala es fija**: la barra llega siempre al 125 % del objetivo, así que la meta cae en el mismo sitio en todas y se comparan de un vistazo. La **zona** (`ink` al 25 % por encima de los tramos; en oscuro, aclara) es donde se quiere acabar el día: del 95 % al 105 % del objetivo; en la proteína, del 92 % al 105 % (acaba donde las demás), porque llegar importa y pasarse no, y el plan redondeado suele quedarse un poco corto. Sin rayas ni marcas de objetivo, sin leyenda y sin color de aviso: las cifras van escritas al lado y, para lectores de pantalla, el plan y si lo comido y el plan quedan dentro, por debajo o por encima. El rayado es una trama que distingue datos, no un degradado decorativo.
+
+### Navigation
+- **Barra inferior flotante:** 5 destinos (Hoy, Plan, Stock, Compra, Más) con icono y texto de 11px/600. Va separada 10px de los bordes, con radio de 24px y fondo `surface` con sombra flotante.
+- **Activo:** el icono va sobre una píldora `surface-tint` de 52×28px y el texto pasa a `ink`. Los inactivos van en `ink-muted`. Lleva `aria-current="page"`.
+- **Segmentado** (Despensa / Nevera / Congelador): carril `surface-tint` con radio de 16px. El segmento elegido es `surface` con sombra corta y lleva `aria-pressed`. En oscuro el segmento elegido es `surface-tint-dark` y el carril `surface-dark`, para que se distinga del fondo de la página. Dentro de un panel tintado (`inPanel`), el carril pasa a `background` / `background-dark` para no fundirse con el panel. En los formularios lleva etiqueta visible encima (`showLabel`); en un filtro basta el `aria-label`.
+
+### Comida (componente de firma)
+Recipiente con la hora y el tipo de comida en Label, etiquetas a la derecha (tanda o batido), el plato en Title y luego dos **paneles por persona** (`surface-tint`, 14px de radio, 10px de relleno). Cada panel lleva el punto y el nombre en el color de la persona, y las cantidades en Quantity alineadas a la derecha. Debajo van las macros en 12px tabular, la línea de lo fijo («Fijo: zanahoria 1 ud · AOVE 10 ml») y la acción principal a todo el ancho.
+
+**Elegir por persona en «Plan»:** la elección de la tarjeta es de la casa; «Distinta para cada uno» (botón fantasma) la rotula «Para la casa» y abre debajo un panel tintado por persona (punto y nombre en su color, sus radios a lo ancho). Es la excepción a «lado a lado»: los nombres de las opciones no caben en media pantalla. «Igual para los dos» lo cierra. Al abrir, el foco va a la opción de la primera persona; al cerrar, vuelve al botón.
+
+**El batido se ofrece una vez:** si la tarjeta ya lleva el aviso de proteína baja con su botón, el panel de esa persona no repite «Batido». En el panel el botón es texto albahaca con `Plus` («Batido · 25 g»), corto para caber en media pantalla a 360 px. Si la fila de lo añadido no cabe, la cantidad y su «⋯» bajan de línea; «Batido» nunca se parte. En una tarjeta terminada (teñida), los paneles por persona y las etiquetas pasan a `surface` para no fundirse con ella.
+
+### Aviso
+Bloque `calabaza-soft` con radio de 20px y texto `calabaza-ink` de 13,5px, con un icono de 20px a la izquierda. Lo importante va en negrita («**Descongela esta noche** la merluza…»). Lleva `role="status"`.
+
+**Fila de pendientes en «Hoy»:** el aviso hacia «Pendientes» (qué descongelar, los avisos de la dieta de hoy —«falta proteína a Dani y Ana», «batido sin añadir a Dani»— y cuántas comidas faltan por confirmar, unidos con « · » y el de más prioridad en negrita) es una fila flotante, `sticky` arriba (8px + zona segura superior), `z-10`, con sombra flotante y fondo opaco (`calabaza-soft` si hay que descongelar o hay avisos de la dieta, `surface` si solo hay comidas), para que no se pueda pasar por alto al desplazarse. Nombra lo que hay que sacar («Descongela lentejas y 2 más»), usa el icono de copo, de aviso o de lista, por ese orden (nunca el de «hecho») y lleva «Ver pendientes» para lectores de pantalla. `scroll-mt` de la tarjeta de comida deja sitio debajo de ella.
+
+**Avisos de la dieta:** en «Hoy» no son bloques sueltos: van en la fila flotante y, completos, en la sección «Avisos de la dieta» de «Pendientes» (bloques `calabaza-soft` con `TriangleAlert`). En otros días, una línea desplegable dentro de la tarjeta de kcal (botón de 44 px, `TriangleAlert`, resumen, chevron que gira, `aria-expanded`) que empieza contraída.
+
+**Lo que comí de verdad** (estado actual; lo sustituye «Confirmar comida» en «Patrones aprobados»): al confirmar, quien «Comió» tiene dentro de su panel «Lo que comí» (o «comió»): una fila por principal, con el nombre y un campo estrecho a la derecha que baja de línea antes que partir el nombre, su unidad al lado («g» o la unidad de ración, con «= N g» debajo) y el fondo `surface` sobre el panel tintado. Las kcal del panel cambian al escribir. En «Sale del stock» esas líneas son texto, no campos, con una nota que remite arriba. Lo que solo cuenta en kcal (tanda, ración preparada, «a ojo») se dice en Label `ink-muted`, una vez si vale para todas.
+
+**«Mi día · Casa»:** en «Hoy» y «Pendientes», en casas de dos o más, un segmentado (`aria-label` «Ver») bajo la cabecera. Abre en «Mi día» (solo quien mira: su panel, su barra de kcal, su confirmación —«He comido esto»— y sus pendientes); «Casa» (`?vista=casa`) enseña a todos (la última elección se recuerda entre aperturas) y, en «Pendientes», a quién le falta cada comida («Faltan» + punto y nombre). Lo que es de la casa (descongelar, avisos de la dieta, stock) no cambia con la vista; por eso en «Pendientes» «Por confirmar» va antes que «Avisos de la dieta», para que el cambio se vea, y sin nada propio lo dice. Lo resuelto solo (fuera según el plan) nunca ofrece «Deshacer», sino «Cambiar». Con una sola persona no hay selector.
+
+**Comidas plegables en «Hoy»:** toda tarjeta de comida lleva como cabecera un único botón (≥ 44 px, `aria-expanded`/`aria-controls`, el mismo elemento plegada y desplegada para no perder el foco). Plegada muestra hora, «Ahora» si toca, el plato (con platos distintos, una fila por persona con punto, nombre y su plato recortado, nunca los dos juntos) (o «Comida libre», que dice el tamaño, «Comida libre · copiosa», si todos los que se ven la marcaron igual y no normal; sin `CircleCheck` ni sello: no es una comida «hecha»), si está confirmada, las filas por persona (si no la comió nadie, es una «terminada sin comer», abajo), la etiqueta «Faltó…» si faltó algo y el chevron; desplegada es la tarjeta completa. Empieza abierta solo la de «Ahora» o la pedida con `comida=`; lo que la persona toca manda y se recalcula al cambiar de día. La de «Ahora» conserva su anillo (`shadow-ahora`) también plegada. Una libre que nadie comió no cambia de estado: plegada solo añade la etiqueta neutra «Fuera» o «Sin registrar». La comida libre desplegada lleva el panel «¿Cómo fue?» (`rounded-inner bg-secondary p-2.5`, «≈ N kcal» en Label a la derecha) con `Pills` Ligera · Normal · Copiosa por persona, una debajo de otra, y la nota «Sin marcar cuenta como normal.»; sin sello ni tic.
+
+**Comida terminada sin comer** (fase 44 E): si todos los que se ven la hicieron fuera, o todos la dejaron sin registrar, la tarjeta está terminada: fondo `surface-tint` y sin sombra, como una confirmada. A la izquierda, un **sello neutro de 36 px** (círculo `surface` con anillo de 1,5px en `line`, icono en `ink-muted`: `MapPin` fuera, `CircleDashed` sin registrar); a su lado, la hora, el plato **tachado** en `ink-muted` (con platos distintos, cada uno tachado en su fila) y una línea con la etiqueta «Fuera» o «Sin registrar» (sobre `surface`, para que no se funda con la tarjeta) y a quiénes afecta: «Dani y Ana · no sale del stock» / «Dani y Ana · no cuenta en el día». Sin filas por persona. Las acciones, en el «⋯» de la cabecera, como en las confirmadas; plegada con menú no lleva chevron. Mezclar «fuera» y «sin registrar» sigue siendo una confirmada con sus filas.
+
+**Resumen del día en «Hoy»** (fase 44 E): por persona, punto y nombre a la izquierda y las kcal a la derecha con lo comido en Section (16px/700) y el resto en Label `ink-muted` («**1.296** / 2.346 kcal»). En los macros, la letra (**P**, **H**, **G**) va en negrita `ink` y las cifras en Label `ink-muted`, cada macro sin partirse. Entre personas, una línea `line`.
+
+**«Plan», una acción principal por comida** (fase 44 E): «Para toda la semana» es la acción de la tarjeta: botón tintado (`surface-tint`) de 44px a lo ancho con `CalendarCheck`. Debajo, en una sola fila, «Distinta para cada uno» (o «Igual para los dos») y «Añadir opción» como botones de texto albahaca de 44px.
+
+### Fila de la compra
+
+**Una línea por producto, como en cualquier lista de la compra** (fase 44 E, boceto `compra-fila-2.html`, propuesta B, sin su segunda línea). La fila es casilla · foto de 36px (si hay) · nombre · cantidad en Quantity alineada a la derecha. Nada más: ni iconos, ni flecha, ni punto, **ni subtítulo**. El nombre baja a 2 o 3 líneas antes de mover la cantidad, que no se parte (`whitespace-nowrap`; solo las unidades de varias palabras bajan de línea).
+
+- **Detalles**, solo si hay datos: envase, «En casa», «Ya comprado», «Nota» (en «Comprado», envase y «Se compra en»), en un panel `surface-tint` bajo la fila, una línea por dato con la etiqueta en Label `ink-muted` a la izquierda y el valor a la derecha.
+- **Deslizar a la izquierda** descubre las acciones a la derecha, de 76px de ancho y a toda la altura de la fila, icono sobre texto: «Detalles» (`surface-tint`, `Info`), «Comidas» (`surface-tint`, `Utensils`; una raya `surface` separa las dos) y «Ajustar» (`albahaca` con `on-albahaca`, `SlidersHorizontal`); en las «hay / no hay», «Quitar» (`destructive`) en lugar de «Ajustar». Solo una fila abierta; tocar fuera o deslizar a la derecha la cierra. Pulsar una acción cierra la fila y abre debajo lo suyo. «Quitar» un producto de la casa no pregunta: la fila desaparece y sale el aviso flotante «Quitado X de la lista» con «Deshacer».
+- Los botones están siempre en el DOM: al recibir el foco, la fila se abre sola; Escape o llevar el foco fuera la cierra. Quien ve y toca no tiene otra vía que el gesto (excepción asumida a WCAG 2.5.7 al elegir la propuesta B).
+- Mientras nadie haya deslizado nunca, una línea pequeña `ink-muted` centrada arriba de la lista: «Desliza una fila para ver sus acciones».
+
+La fila llega hasta los bordes de la tarjeta (para que las acciones queden a ras) y la línea `line` que separa filas no. Toda la fila marca y desmarca (casilla, foto y nombre son una sola zona táctil); tocar la cantidad abre su editor («Ajustar»). Marcar no saca aviso flotante: tocar de nuevo durante la espera lo deshace.
+
+### Cifra grande
+
+Cuando una pantalla tiene un protagonista numérico, va a 44px/800 tabular con la unidad pequeña en `ink-muted` al lado (fase 44 E):
+
+- **Ficha de un alimento:** el total, siempre en gramos como sus partes («1.420 <small>g</small>»). Si todo está en un sitio, bajo el nombre va el sitio con su icono («En la despensa»; `Package`, `Refrigerator`, `Snowflake`), no hay panel y cada fila de «Envases» dice cómo está («Cerrado» o la etiqueta de abierto), sin repetir el sitio. Con dos o más, bajo el nombre «En casa», un panel `surface-tint` por sitio (nevera, congelador, despensa, en dos columnas) con icono y sitio en Label, su cantidad y una etiqueta «Abierto hoy» (calabaza si ya corre prisa) o «N envases» (las dos cosas si hay un abierto y más envases), y las filas dicen el sitio.
+- **Proteína en «Perfil»:** título Section dentro del recipiente, la media («131 <small>g de media</small>») y a la derecha el estado: «Cumple» (albahaca al 15 % con tic) o «Por debajo del mínimo» (etiqueta de aviso). Debajo, **Objetivo · Mínimo · Batidos** en tres columnas separadas por `line`, y una nota con cuántos días cuentan.
+
+### Patrones aprobados (04-12-2026, implementados)
+
+Elegidos por Daniel sobre tres bocetos (captura: `docs/design/referencia/patrones-*.png`). Sustituyen a lo que hay hoy en esas pantallas; hasta que se implementen, lo descrito arriba sobre esas piezas es el estado actual, no el objetivo.
+
+- **Confirmar comida** (`/comida/:date/:meal`): una tarjeta por persona, **una debajo de otra** (excepción a «lado a lado»: los campos no caben en media pantalla). Cabecera con punto y nombre en su color y «≈ N kcal» a la derecha en Label. El estado («Comió», «Otra cosa», «Fuera», «Se la saltó») son **píldoras de 36 px** de alto con 44 px de zona táctil; la elegida va en albahaca con tic. Cada alimento es una fila de ≥ 52 px: nombre en 14,5px/650 a la izquierda, campo de gramos de 92 px con la unidad dentro y un botón «⋯» de 44 px que agrupa «Cambiar» y «Quitar». «Añadir alimento» es un botón de texto albahaca con `Plus`. «Sale del stock» es una tarjeta aparte que resume («1 ración del congelador · 4 cosas a mano»), lleva la etiqueta de aviso «Faltan N», enseña solo las filas que faltan y pliega el resto en «Ver todo lo que sale (N)». El botón primario nombra a quién confirma («Confirmar a Dani y Ana»). A 360 px nada se sale por la derecha.
+- **Comida confirmada en «Hoy»:** la tarjeta entera cambia de estado: fondo `surface-tint` en vez de `surface` y sin sombra. La cabecera es la hora y el plato a todo el ancho (como mucho 2 líneas plegada; entero al desplegar), sin sello a la izquierda. Debajo, **una fila por persona** con un círculo de 28 px en el fondo suave de su color (`person-1`/`person-2` al 15 %) que lleva el icono de **qué hizo**, el mismo que al confirmar (Comí `Utensils`, Otra cosa `Shuffle`, Fuera `MapPin`, Saltada `Ban`; sin registrar `CircleDashed`), nunca un tic genérico, y «Dani · comió · 540 kcal». Si no comen lo mismo, la cabecera se queda en la hora y cada fila lleva su plato en una línea con «…» (entero al desplegar) y debajo, en `muted`, «Dani · otra cosa · 612 kcal». Las acciones («Cambiar», «Deshacer») van en un único menú «⋯» de 44 px; nada de enlaces sueltos por persona.
+- **Objetivo diario (perfil):** la cifra de kcal es la protagonista (48px/800, tabular, «kcal» en 18px `ink-muted`); debajo, proteína, grasa e hidratos en tres columnas Quantity separadas por una línea `line`. «Cómo sale» es un panel `surface-tint` con la **fórmula en fichas**: «1.781 basal × 1,55 actividad − 15 % objetivo = 2.346 kcal», cada ficha `surface` con radio 12px y el resultado en albahaca; debajo, en Label, de dónde sale la basal («masa magra de 65,3 kg, medida del 2 dic»).
+- **Medidas (perfil):** un recipiente con filas de ≥ 52 px: fecha y aparato en Label a la izquierda con la diferencia frente a la medida anterior como etiqueta debajo («−0,8 kg»; la más reciente en albahaca, las demás neutras), y a la derecha el peso en Quantity y el % de grasa tabular alineados en columna.
+
+## Prohibido
+
+Patrones genéricos o torpes que han salido en la app y no deben volver. Una revisión de diseño (`/impeccable critique`, `audit`, `polish`) los trata como fallos, no como gustos.
+
+- **Desbordar el ancho.** Nada se sale por la derecha a 360 px ni queda cortado («Cam…»). Si dos columnas no caben, se apilan.
+- **Desplegable para pocas opciones.** Un estado de 2 a 5 opciones es un segmentado o píldoras, no un `<select>`.
+- **Enlaces de texto subrayados como acción en una fila** («Cambiar», «Editar»). Las acciones de fila son botones de icono de 44 px o un menú «⋯».
+- **Varias acciones del mismo peso juntas** (Editar + Deshacer en cada fila). Una acción principal visible; las demás, en un menú o en la pantalla siguiente.
+- **Lo terminado igual que lo pendiente.** Una comida confirmada, una compra hecha o un aviso resuelto cambian de aspecto (tinte, sello, tachado), no solo de texto.
+- **Repetir la misma frase por persona** («Dani comió esto», «Ana comió esto»). Si coinciden, una sola línea que nombra a los dos.
+- **Cifras importantes en un párrafo gris.** Cálculos, objetivos y medidas se muestran como cifras tabulares alineadas, fórmulas o filas, nunca como texto corrido «triste».
+- **Campos donde el valor no cabe** (una fecha cortada en un selector, un número que se esconde). Se mide con el valor más largo real.
+- **Todo con el mismo peso visual.** Tarjeta blanca con lista plana y nada que destaque: cada pantalla tiene un protagonista.
+- **Formularios largos en una sola tarjeta sin aire.** Se agrupan por tema, con título de sección y lo opcional plegado.
+- **Listas planas con chevron como única pista** de que algo se abre o se toca.
+- **shadcn sin tunear:** radios, alturas, colores o sombras por defecto en vez de los tokens de este documento.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** muestra las cantidades de las dos personas lado a lado, con el nombre visible.
+- **Do** usa cifras tabulares en todo número que se compare.
+- **Do** reserva la calabaza para lo que pide atención y acompáñala de texto e icono.
+- **Do** diseña y comprueba cada pantalla en claro y en oscuro antes de darla por buena.
+- **Do** mantén las zonas táctiles de al menos 44px (48px en las filas de la lista) y 8px entre ellas.
+- **Do** escribe con tuteo cercano y breve; los botones nombran la acción.
+
+### Don't:
+- **Don't** pongas bordes de color a la izquierda en tarjetas, filas o avisos.
+- **Don't** uses degradados, cristal ni desenfoque decorativo (el rayado del plan en la barra del día es una trama de datos, no cuenta).
+- **Don't** pongas más de un anillo de «Ahora» por pantalla.
+- **Don't** pongas emojis en lugar de iconos ni mezcles familias de iconos.
+- **Don't** añadas una segunda familia tipográfica ni etiquetas pequeñas encima de los títulos.
+- **Don't** uses los colores de Ficha, Báscula, Cítrico o Escarcha: quedaron descartados.

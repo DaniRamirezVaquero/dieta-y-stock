@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "nombre": "Dieta de hoy",
+  "semanas": 1,
+  "comidas": [
+    {
+      "comida": "desayuno",
+      "semana": null,
+      "dia": null,
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Tostada con pavo",
+          "texto": null,
+          "elementos": [
+            { "alimento": "Pan integral", "cantidad": 2, "unidad": "mini bocadillo" },
+            { "alimento": "Fiambre de pavo 98 %", "cantidad": 2, "unidad": "loncha" }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": null,
+      "dia": null,
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Lentejas con verduras y pollo",
+          "texto": null,
+          "elementos": [
+            { "plato": "Lentejas con verduras y pollo" },
+            { "alimento": "Espinacas frescas", "cantidad": 50, "unidad": null }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "merienda",
+      "semana": null,
+      "dia": null,
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Yogur natural",
+          "texto": null,
+          "elementos": [{ "alimento": "Yogur natural", "cantidad": 1, "unidad": "ud" }]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": null,
+      "dia": null,
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Salmón a la plancha con patatas cocidas",
+          "texto": null,
+          "elementos": [{ "plato": "Salmón a la plancha con patatas cocidas" }]
+        }
+      ]
+    }
+  ],
+  "platos_nuevos": [],
+  "alimentos_nuevos": [
+    {
+      "nombre": "Espinacas frescas",
+      "tipo": "otro",
+      "kcal": 23,
+      "proteina": 2.9,
+      "hidratos": 1.4,
+      "grasa": 0.4,
+      "tienda": "fruteria",
+      "ubicacion": "nevera",
+      "basico": false,
+      "unidades": []
+    }
+  ],
+  "unidades_nuevas": []
+}

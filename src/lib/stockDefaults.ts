@@ -1,0 +1,74 @@
+import type { FoodCategory, StoreKind, StorageLocation, FoodStockMode } from '@/lib/catalogLabels'
+import { normalizeSearch } from '@/lib/text'
+
+export type StockDefaultsInput = {
+  name: string
+  category: FoodCategory
+  store: StoreKind
+  location: StorageLocation
+  household?: boolean
+  product?: { approx: boolean } | null
+}
+
+export const FRIDGE_OPEN_DAYS = 4
+export const RAW_MEAT_OPEN_DAYS = 2
+
+const PACK_NAME_TERMS = [
+  'leche',
+  'bebida de',
+  'kefir',
+  'zumo',
+  'salsa',
+  'ketchup',
+  'mayonesa',
+  'mostaza',
+  'alioli',
+  'pesto',
+  'vino',
+  'gazpacho',
+  'salmorejo',
+]
+
+function isPackName(name: string): boolean {
+  const normalizedName = normalizeSearch(name)
+  return normalizedName === 'pan' || normalizedName.startsWith('pan ') || PACK_NAME_TERMS.some((term) => normalizedName.includes(term))
+}
+
+export function proposeStockMode(input: StockDefaultsInput): FoodStockMode {
+  if (input.household) return 'presence'
+  if (input.product?.approx) return 'by_pack'
+  if (input.category === 'protein') return 'weighed'
+  if (isPackName(input.name)) return 'by_pack'
+  if (input.category === 'carb') return 'weighed'
+  if (input.store === 'greengrocer' && input.location !== 'freezer') return 'presence'
+  return 'weighed'
+}
+
+export function proposeOpenDays(input: StockDefaultsInput): number | null {
+  if (input.household || input.location !== 'fridge') return null
+  if (isPackName(input.name)) return null
+  if (input.category === 'protein' && input.store === 'butcher') return RAW_MEAT_OPEN_DAYS
+  return FRIDGE_OPEN_DAYS
+}
+
+const OPENED_IN_FRIDGE_TERMS = [
+  'leche',
+  'bebida',
+  'nata',
+  'tomate frito',
+  'salsa',
+  'mayonesa',
+  'ketchup',
+  'mostaza',
+  'alioli',
+  'pesto',
+  'gazpacho',
+  'salmorejo',
+]
+
+// A dónde va un envase al abrirse, para un alimento nuevo: la nevera si es leche o bebida vegetal, nata, tomate frito o una salsa en brik o bote y no se guarda ya en la nevera; si no, null (se queda donde está).
+export function proposeOpenedLocation(input: StockDefaultsInput): StorageLocation | null {
+  if (input.household || input.location === 'fridge') return null
+  const name = normalizeSearch(input.name)
+  return OPENED_IN_FRIDGE_TERMS.some((term) => name === term || name.startsWith(`${term} `)) ? 'fridge' : null
+}

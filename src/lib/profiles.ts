@@ -1,0 +1,352 @@
+import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
+import { DAY_KINDS, DEFAULT_MEAL_TIMES, type DayKind, type MealTimes } from '@/lib/mealSchedule'
+import { supabase } from '@/lib/supabase'
+import { failure, success, type Result } from '@/lib/result'
+import { markPlanChanged } from '@/lib/scheduleSignal'
+import type { ActivityLevel, BodyGoal, Sex } from '@/lib/targets'
+import type { Database } from '@/types/database'
+
+export type MeasurementSource = Database['public']['Enums']['measurement_source']
+
+export type Profile = {
+  userId: string
+  sex: Sex
+  birthDate: string
+  heightCm: number
+  activityLevel: ActivityLevel
+  // Fase 12a: el gasto usa la media de kcal activas de Health Connect en vez del factor fijo del nivel.
+  useHealthActivity: boolean
+  goal: BodyGoal
+  goalAdjustmentPct: number
+  proteinGPerKg: number
+  // Fase 36 B: por debajo de esto la app propone el batido; nunca por encima del objetivo.
+  proteinMinGPerKg: number
+  fatGPerKg: number
+  // % del reparto diario que se lleva el almuerzo; la cena se lleva el resto.
+  lunchSharePct: number
+  shakeEnabled: boolean
+  shakeMeal: ShakeMeal
+  shakeFoodId: string | null
+  // Fase 36 H: el día que lleva batido, este sustituye a la opción del plan de su comida (en vez de sumarse).
+  shakeReplacesMeal: boolean
+}
+
+export type ShakeMeal = 'mid_morning' | 'snack'
+
+export type Measurement = {
+  id: string
+  userId: string
+  measuredOn: string
+  source: MeasurementSource
+  weightKg: number
+  bodyFatPct: number | null
+  muscleMassKg: number | null
+  boneMassKg: number | null
+  waterPct: number | null
+  visceralFat: number | null
+  deviceBmrKcal: number | null
+  waistCm: number | null
+  hipCm: number | null
+  notes: string | null
+}
+
+export type MeasurementDraft = Omit<Measurement, 'id' | 'userId'>
+
+type Range = { min: number; max: number }
+
+// Mismos rangos que los CHECK de la migración.
+export const HEIGHT_CM: Range = { min: 100, max: 250 }
+export const GOAL_ADJUSTMENT_PCT: Range = { min: -40, max: 40 }
+export const PROTEIN_G_PER_KG: Range = { min: 0.8, max: 3.5 }
+export const PROTEIN_MIN_G_PER_KG: Range = PROTEIN_G_PER_KG
+export const DEFAULT_PROTEIN_MIN_G_PER_KG = 1.6
+export const FAT_G_PER_KG: Range = { min: 0.3, max: 2 }
+export const LUNCH_SHARE_PCT: Range = { min: 20, max: 80 }
+export const DEFAULT_LUNCH_SHARE_PCT = 55
+export const DEFAULT_SHAKE_MEAL: ShakeMeal = 'snack'
+export const WEIGHT_KG: Range = { min: 20, max: 350 }
+export const BODY_FAT_PCT: Range = { min: 2, max: 75 }
+export const NOTES_MAX = 200
+const BIRTH_DATE_MIN = '1900-01-01'
+const OPTIONAL_RANGES = {
+  bodyFatPct: { label: 'El % de grasa', unit: '%', ...BODY_FAT_PCT },
+  muscleMassKg: { label: 'La masa muscular', unit: 'kg', min: 5, max: 200 },
+  boneMassKg: { label: 'La masa ósea', unit: 'kg', min: 0.5, max: 10 },
+  waterPct: { label: 'El % de agua', unit: '%', min: 20, max: 85 },
+  visceralFat: { label: 'La grasa visceral', unit: '', min: 1, max: 59 },
+  deviceBmrKcal: { label: 'Las kcal del aparato', unit: 'kcal', min: 500, max: 6000 },
+  waistCm: { label: 'La cintura', unit: 'cm', min: 30, max: 250 },
+  hipCm: { label: 'La cadera', unit: 'cm', min: 30, max: 250 },
+} as const
+
+const PERMISSION_MESSAGE = 'Solo puedes cambiar tus propios datos.'
+const SAVE_ERROR_MESSAGE = 'No se ha podido guardar. Inténtalo de nuevo.'
+const DUPLICATE_DAY_MESSAGE = 'Ya hay una medida ese día. Edítala en el histórico.'
+const RLS_VIOLATION = '42501'
+const UNIQUE_VIOLATION = '23505'
+
+const PROFILE_COLUMNS =
+  'user_id, sex, birth_date, height_cm, activity_level, use_health_activity, goal, goal_adjustment_pct, protein_g_per_kg, protein_min_g_per_kg, fat_g_per_kg, lunch_share_pct, shake_enabled, shake_meal, shake_food_id, shake_replaces_meal'
+const MEASUREMENT_COLUMNS =
+  'id, user_id, measured_on, source, weight_kg, body_fat_pct, muscle_mass_kg, bone_mass_kg, water_pct, visceral_fat, device_bmr_kcal, waist_cm, hip_cm, notes'
+
+type ProfileRow = Database['public']['Tables']['person_profiles']['Row']
+type MeasurementRow = Database['public']['Tables']['body_measurements']['Row']
+
+const toNumberOrNull = (value: number | string | null): number | null => (value === null ? null : Number(value))
+
+// `shake_dose_g` sigue en la tabla, pero ya no se usa: la dosis del batido se calcula.
+type ProfileColumns = Omit<ProfileRow, 'household_id' | 'updated_at' | 'shake_dose_g'>
+
+function toProfile(row: ProfileColumns): Profile {
+  return {
+    userId: row.user_id,
+    sex: row.sex,
+    birthDate: row.birth_date,
+    heightCm: Number(row.height_cm),
+    activityLevel: row.activity_level,
+    useHealthActivity: row.use_health_activity,
+    goal: row.goal,
+    goalAdjustmentPct: Number(row.goal_adjustment_pct),
+    proteinGPerKg: Number(row.protein_g_per_kg),
+    proteinMinGPerKg: Number(row.protein_min_g_per_kg),
+    fatGPerKg: Number(row.fat_g_per_kg),
+    lunchSharePct: Number(row.lunch_share_pct),
+    shakeEnabled: row.shake_enabled,
+    shakeMeal: row.shake_meal === 'mid_morning' ? 'mid_morning' : DEFAULT_SHAKE_MEAL,
+    shakeFoodId: row.shake_food_id,
+    shakeReplacesMeal: row.shake_replaces_meal,
+  }
+}
+
+function toMeasurement(row: Omit<MeasurementRow, 'household_id' | 'created_at'>): Measurement {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    measuredOn: row.measured_on,
+    source: row.source,
+    weightKg: Number(row.weight_kg),
+    bodyFatPct: toNumberOrNull(row.body_fat_pct),
+    muscleMassKg: toNumberOrNull(row.muscle_mass_kg),
+    boneMassKg: toNumberOrNull(row.bone_mass_kg),
+    waterPct: toNumberOrNull(row.water_pct),
+    visceralFat: toNumberOrNull(row.visceral_fat),
+    deviceBmrKcal: toNumberOrNull(row.device_bmr_kcal),
+    waistCm: toNumberOrNull(row.waist_cm),
+    hipCm: toNumberOrNull(row.hip_cm),
+    notes: row.notes,
+  }
+}
+
+const inRange = (value: number, range: Range): boolean => value >= range.min && value <= range.max
+
+export function validateProfile(profile: Profile, today: string): Result<Profile> {
+  if (!profile.birthDate) return failure('Apunta tu fecha de nacimiento.')
+  if (profile.birthDate < BIRTH_DATE_MIN || profile.birthDate > today) {
+    return failure('La fecha de nacimiento no es válida.')
+  }
+  if (!Number.isFinite(profile.heightCm) || !inRange(profile.heightCm, HEIGHT_CM)) {
+    return failure(`La altura va de ${HEIGHT_CM.min} a ${HEIGHT_CM.max} cm.`)
+  }
+  if (!Number.isFinite(profile.goalAdjustmentPct) || !inRange(profile.goalAdjustmentPct, GOAL_ADJUSTMENT_PCT)) {
+    return failure(`El ajuste va de ${GOAL_ADJUSTMENT_PCT.min} a ${GOAL_ADJUSTMENT_PCT.max} %.`)
+  }
+  if (!Number.isFinite(profile.proteinGPerKg) || !inRange(profile.proteinGPerKg, PROTEIN_G_PER_KG)) {
+    return failure(`La proteína va de ${PROTEIN_G_PER_KG.min} a ${PROTEIN_G_PER_KG.max} g por kg.`)
+  }
+  if (!Number.isFinite(profile.proteinMinGPerKg) || !inRange(profile.proteinMinGPerKg, PROTEIN_MIN_G_PER_KG)) {
+    return failure(`La proteína mínima va de ${PROTEIN_MIN_G_PER_KG.min} a ${PROTEIN_MIN_G_PER_KG.max} g por kg.`)
+  }
+  if (profile.proteinMinGPerKg > profile.proteinGPerKg) {
+    return failure('La proteína mínima no puede pasar de la proteína objetivo.')
+  }
+  if (!Number.isFinite(profile.fatGPerKg) || !inRange(profile.fatGPerKg, FAT_G_PER_KG)) {
+    return failure(`La grasa va de ${FAT_G_PER_KG.min} a ${FAT_G_PER_KG.max} g por kg.`)
+  }
+  if (!Number.isFinite(profile.lunchSharePct) || !inRange(profile.lunchSharePct, LUNCH_SHARE_PCT)) {
+    return failure(`Almuerzo va de ${LUNCH_SHARE_PCT.min} a ${LUNCH_SHARE_PCT.max} %.`)
+  }
+  if (profile.shakeEnabled && profile.shakeFoodId === null) return failure('Elige la proteína del batido.')
+  return success(profile)
+}
+
+export function validateMeasurement(draft: MeasurementDraft, today: string): Result<MeasurementDraft> {
+  if (!draft.measuredOn) return failure('Apunta la fecha de la medida.')
+  if (draft.measuredOn > today) return failure('La fecha no puede ser futura.')
+  if (!Number.isFinite(draft.weightKg)) return failure('Apunta el peso.')
+  if (!inRange(draft.weightKg, WEIGHT_KG)) return failure(`El peso va de ${WEIGHT_KG.min} a ${WEIGHT_KG.max} kg.`)
+
+  for (const [field, rule] of Object.entries(OPTIONAL_RANGES) as [keyof typeof OPTIONAL_RANGES, (typeof OPTIONAL_RANGES)[keyof typeof OPTIONAL_RANGES]][]) {
+    const value = draft[field]
+    if (value !== null && !inRange(value, rule)) {
+      return failure(`${rule.label} va de ${rule.min} a ${rule.max}${rule.unit ? ` ${rule.unit}` : ''}.`)
+    }
+  }
+  if (draft.notes !== null && draft.notes.length > NOTES_MAX) {
+    return failure(`Las notas admiten hasta ${NOTES_MAX} caracteres.`)
+  }
+  return success(draft)
+}
+
+export async function fetchProfiles(householdId: string): Promise<Result<Profile[]>> {
+  const { data, error } = await supabase.from('person_profiles').select(PROFILE_COLUMNS).eq('household_id', householdId)
+  if (error) return failure(error.message)
+  return success(data.map(toProfile))
+}
+
+export async function fetchMeasurements(householdId: string, userId?: string): Promise<Result<Measurement[]>> {
+  let query = supabase.from('body_measurements').select(MEASUREMENT_COLUMNS).eq('household_id', householdId)
+  if (userId) query = query.eq('user_id', userId)
+  const { data, error } = await query.order('measured_on', { ascending: false })
+  if (error) return failure(error.message)
+  return success(data.map(toMeasurement))
+}
+
+export async function saveProfile(householdId: string, profile: Profile, today: string): Promise<Result<Profile>> {
+  const valid = validateProfile(profile, today)
+  if (valid.error) return valid
+
+  const columns = {
+    sex: profile.sex,
+    birth_date: profile.birthDate,
+    height_cm: profile.heightCm,
+    activity_level: profile.activityLevel,
+    use_health_activity: profile.useHealthActivity,
+    goal: profile.goal,
+    goal_adjustment_pct: profile.goalAdjustmentPct,
+    protein_g_per_kg: profile.proteinGPerKg,
+    protein_min_g_per_kg: profile.proteinMinGPerKg,
+    fat_g_per_kg: profile.fatGPerKg,
+    lunch_share_pct: profile.lunchSharePct,
+    shake_enabled: profile.shakeEnabled,
+    shake_meal: profile.shakeMeal,
+    shake_food_id: profile.shakeFoodId,
+    shake_replaces_meal: profile.shakeReplacesMeal,
+  }
+  // No se usa upsert: ON CONFLICT DO UPDATE tocaría household_id y user_id, que no tienen permiso de UPDATE.
+  const updated = await supabase
+    .from('person_profiles')
+    .update(columns)
+    .eq('household_id', householdId)
+    .eq('user_id', profile.userId)
+    .select(PROFILE_COLUMNS)
+  if (updated.error) return failure(SAVE_ERROR_MESSAGE)
+  // La comida del batido (y sus avisos) y las cantidades salen del perfil: se vuelven a subir.
+  if (updated.data.length > 0) {
+    markPlanChanged()
+    return success(toProfile(updated.data[0]))
+  }
+
+  // Sin fila previa (o RLS la oculta): insertar; si no hay permiso, el insert da 42501.
+  const { data, error } = await supabase
+    .from('person_profiles')
+    .insert({ ...columns, household_id: householdId, user_id: profile.userId })
+    .select(PROFILE_COLUMNS)
+  if (error) return failure(error.code === RLS_VIOLATION ? PERMISSION_MESSAGE : SAVE_ERROR_MESSAGE)
+  if (data.length === 0) return failure(PERMISSION_MESSAGE)
+  markPlanChanged()
+  return success(toProfile(data[0]))
+}
+
+export async function saveMeasurement(
+  householdId: string,
+  userId: string,
+  draft: MeasurementDraft,
+  today: string,
+  id?: string,
+): Promise<Result<Measurement>> {
+  const valid = validateMeasurement(draft, today)
+  if (valid.error) return valid
+
+  const columns = {
+    measured_on: draft.measuredOn,
+    source: draft.source,
+    weight_kg: draft.weightKg,
+    body_fat_pct: draft.bodyFatPct,
+    muscle_mass_kg: draft.muscleMassKg,
+    bone_mass_kg: draft.boneMassKg,
+    water_pct: draft.waterPct,
+    visceral_fat: draft.visceralFat,
+    device_bmr_kcal: draft.deviceBmrKcal,
+    waist_cm: draft.waistCm,
+    hip_cm: draft.hipCm,
+    notes: draft.notes,
+  }
+  const table = supabase.from('body_measurements')
+  const { data, error } = id
+    ? await table.update(columns).eq('id', id).select(MEASUREMENT_COLUMNS)
+    : await table.insert({ ...columns, household_id: householdId, user_id: userId }).select(MEASUREMENT_COLUMNS)
+
+  if (error) {
+    if (error.code === UNIQUE_VIOLATION) {
+      // La medida manual o de báscula gana a la de Health Connect del mismo día: se sobrescribe esa fila.
+      const existing = id ? null : await findHealthConnectMeasurement(householdId, userId, draft.measuredOn)
+      if (existing) return saveMeasurement(householdId, userId, draft, today, existing)
+      return failure(DUPLICATE_DAY_MESSAGE)
+    }
+    return failure(error.code === RLS_VIOLATION ? PERMISSION_MESSAGE : SAVE_ERROR_MESSAGE)
+  }
+  if (data.length === 0) return failure(PERMISSION_MESSAGE)
+  return success(toMeasurement(data[0]))
+}
+
+// Id de la medida de ese día si viene de Health Connect (null si no hay o es de otro origen).
+async function findHealthConnectMeasurement(householdId: string, userId: string, day: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('body_measurements')
+    .select('id, source')
+    .eq('household_id', householdId)
+    .eq('user_id', userId)
+    .eq('measured_on', day)
+  if (error || !data) return null
+  return data.find((row) => row.source === 'health_connect')?.id ?? null
+}
+
+export async function deleteMeasurement(id: string): Promise<Result<string>> {
+  const { data, error } = await supabase.from('body_measurements').delete().eq('id', id).select('id')
+  if (error) return failure('No se ha podido borrar. Inténtalo de nuevo.')
+  if (data.length === 0) return failure(PERMISSION_MESSAGE)
+  return success(id)
+}
+
+const MEAL_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+export const MEAL_TIMES_INVALID = 'Escribe cada hora como HH:MM (por ejemplo, 14:30).'
+export const MEAL_TIMES_LOAD_FAILED = 'No se ha podido cargar el horario. Se usan las horas por defecto.'
+export const MEAL_TIMES_SAVE_FAILED = 'No se ha podido guardar el horario. Inténtalo de nuevo.'
+
+// El horario de comidas de una persona sobre las horas por defecto (sin filas, todo por defecto).
+export async function fetchMealTimes(householdId: string, userId: string): Promise<Result<MealTimes>> {
+  const { data, error } = await supabase
+    .from('meal_times')
+    .select('day_kind, meal, at')
+    .eq('household_id', householdId)
+    .eq('user_id', userId)
+  if (error) return failure(MEAL_TIMES_LOAD_FAILED)
+  return success(timesFrom(data))
+}
+
+type MealTimeRow = { day_kind: DayKind; meal: MealType; at: string }
+
+function timesFrom(rows: MealTimeRow[]): MealTimes {
+  const times: MealTimes = { workday: { ...DEFAULT_MEAL_TIMES.workday }, weekend: { ...DEFAULT_MEAL_TIMES.weekend } }
+  for (const row of rows) times[row.day_kind][row.meal] = row.at.slice(0, 5)
+  return times
+}
+
+// El horario de cada persona de la casa que haya guardado alguno (quien no sale, va con las horas por defecto).
+export async function fetchHouseholdMealTimes(householdId: string): Promise<Result<Map<string, MealTimes>>> {
+  const { data, error } = await supabase.from('meal_times').select('user_id, day_kind, meal, at').eq('household_id', householdId)
+  if (error) return failure(MEAL_TIMES_LOAD_FAILED)
+  const userIds = [...new Set(data.map((row) => row.user_id))]
+  return success(new Map(userIds.map((userId) => [userId, timesFrom(data.filter((row) => row.user_id === userId))])))
+}
+
+// Guarda las 10 horas (laborable y fin de semana × 5 comidas) con un upsert.
+export async function saveMealTimes(householdId: string, userId: string, times: MealTimes): Promise<Result<MealTimes>> {
+  const rows = DAY_KINDS.flatMap((dayKind) =>
+    MEAL_ORDER.map((meal) => ({ day_kind: dayKind, meal, at: times[dayKind][meal] })),
+  )
+  if (rows.some((row) => !MEAL_TIME_PATTERN.test(row.at))) return failure(MEAL_TIMES_INVALID)
+  const { error } = await supabase.rpc('save_meal_times', { hid: householdId, uid: userId, times: rows })
+  return error ? failure(MEAL_TIMES_SAVE_FAILED) : success(times)
+}

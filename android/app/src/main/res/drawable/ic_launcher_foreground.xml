@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Táper de public/favicon.svg (viewBox 512) reducido al centro del lienzo de 108 dp del icono adaptativo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.1375"
+        android:scaleY="0.1375"
+        android:translateX="18.8"
+        android:translateY="18.525">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M238,104h36a22,22 0 0 1 22,22v8a22,22 0 0 1 -22,22h-36a22,22 0 0 1 -22,-22v-8a22,22 0 0 1 22,-22z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M126,160h260a30,30 0 0 1 30,30v24a30,30 0 0 1 -30,30h-260a30,30 0 0 1 -30,-30v-24a30,30 0 0 1 30,-30z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M158,264h196a38,38 0 0 1 38,38v72a38,38 0 0 1 -38,38h-196a38,38 0 0 1 -38,-38v-72a38,38 0 0 1 38,-38z" />
+    </group>
+</vector>

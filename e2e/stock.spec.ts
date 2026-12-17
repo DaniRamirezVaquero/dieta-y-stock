@@ -1,0 +1,237 @@
+import { expect, test, type Page } from '@playwright/test'
+import { createHousehold, currentMonday, importDietStartingToday, openManualFood, signUp, pickOption } from './helpers.js'
+
+// Si se define, el test deja capturas de Stock, Envase, Añadir y del aviso en «Hoy» (claro y oscuro).
+const SHOTS_DIR = process.env.SHOTS_DIR
+
+const section = (page: Page, title: string) =>
+  page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+
+// De la lista de Stock a la ficha del envase: la fila del alimento lleva a su ficha y de ahí se elige el envase.
+async function openFirstItem(page: Page, name: RegExp) {
+  await page.getByRole('link', { name }).first().click()
+  await page.getByRole('heading', { name: 'Envases', exact: true }).waitFor()
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Envases', exact: true }) }).getByRole('link').first().click()
+}
+
+async function takeShots(page: Page, name: string, scheme: string) {
+  if (SHOTS_DIR) await page.screenshot({ path: `${SHOTS_DIR}/${name}-${scheme}.png`, fullPage: true })
+}
+
+test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desechar', async ({ page }, testInfo) => {
+  const stamp = `${testInfo.project.name}-${Date.now()}`
+  const scheme = testInfo.project.name.includes('dark') ? 'dark' : 'light'
+  await signUp(page, `stock+${stamp}@test.local`)
+  await createHousehold(page, 'Casa de Daniel', 'Daniel')
+
+  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Alimentos' }).click()
+  await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
+  await expect(page.getByText('Pechuga de pollo')).toBeVisible()
+  await importDietStartingToday(page, currentMonday())
+
+  // 1. Stock vacío
+  await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Stock', level: 1 })).toBeVisible()
+  await expect(page.getByText('No hay nada en la nevera.')).toBeVisible()
+  await takeShots(page, 'stock-vacio', scheme)
+
+  // 2. Añadir pechuga de pollo: aparece en la lista por alimento
+  await page.getByRole('link', { name: 'Añadir al stock' }).click()
+  await pickOption(page, 'Alimento', 'Pechuga de pollo')
+  await page.getByLabel('Cantidad').fill('500')
+  await takeShots(page, 'anadir', scheme)
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click()
+  await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
+  await expect(page.getByRole('link', { name: /Pechuga de pollo/ }).getByText('500 g')).toBeVisible()
+  await takeShots(page, 'stock-nevera', scheme)
+
+  // La ficha del alimento
+  await page.getByRole('link', { name: /Pechuga de pollo/ }).click()
+  await expect(page.getByRole('heading', { name: 'Pechuga de pollo', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Envases', exact: true })).toBeVisible()
+  await takeShots(page, 'ficha-alimento', scheme)
+  await page.goBack()
+
+  // El buscador encuentra en todos los sitios
+  await page.getByRole('searchbox', { name: '¿Tengo…?' }).fill('pollo')
+  await expect(page.getByRole('link', { name: /Pechuga de pollo/ })).toBeVisible()
+  await takeShots(page, 'stock-buscar', scheme)
+  await page.getByRole('searchbox', { name: '¿Tengo…?' }).fill('kiwi')
+  await expect(page.getByText('No tienes «kiwi».')).toBeVisible()
+  await page.getByRole('button', { name: 'Vaciar la búsqueda' }).click()
+
+  // 3. Mover al congelador y volver a la nevera
+  await openFirstItem(page, /Pechuga de pollo/)
+  await expect(page.getByRole('heading', { name: 'Pechuga de pollo', level: 1 })).toBeVisible()
+  await takeShots(page, 'envase', scheme)
+  await page.getByRole('button', { name: 'Congelador' }).click()
+  await expect(page.getByText('500 g · Congelador')).toBeVisible()
+  await page.goto('/stock')
+  await expect(page.getByText('No hay nada en la nevera.')).toBeVisible()
+  await page.getByRole('button', { name: 'Congelador' }).click()
+  await expect(page.getByRole('link', { name: /Pechuga de pollo/ })).toBeVisible()
+  await openFirstItem(page, /Pechuga de pollo/)
+  await page.getByRole('button', { name: 'Nevera' }).click()
+  await expect(page.getByText('500 g · Nevera')).toBeVisible()
+
+  // 4. Marcar abierto
+  await page.getByRole('button', { name: 'Marcar abierto' }).click()
+  await expect(page.getByText('Abierto hoy').first()).toBeVisible()
+
+  // 5. Cantidad que queda
+  await page.getByLabel('Cantidad que queda (g)').fill('200')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page.getByText('200 g · Nevera')).toBeVisible()
+
+  // «Usar» desde la ficha del alimento: gasta primero lo abierto
+  await page.goto('/stock')
+  await page.getByRole('link', { name: /Pechuga de pollo/ }).click()
+  await page.getByLabel('Usar (g)').fill('50')
+  await page.getByRole('button', { name: 'Usar', exact: true }).click()
+  await expect(page.getByText('Usados 50 g de pechuga de pollo.')).toBeVisible()
+  await expect(page.getByText('150 g').first()).toBeVisible()
+  await takeShots(page, 'ficha-usar', scheme)
+
+  // 6. Plato preparado en el congelador
+  await page.goto('/stock/nuevo')
+  await page.getByRole('button', { name: 'Plato preparado' }).click()
+  await pickOption(page, 'Plato', 'Lentejas con verduras y pollo')
+  await page.getByLabel('Raciones').fill('3')
+  await page.getByRole('button', { name: 'Congelador' }).click()
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click()
+  await expect(page).toHaveURL(/\/stock\?sitio=freezer/)
+  await expect(section(page, 'Platos preparados').getByText('3 rac.')).toBeVisible()
+
+  await takeShots(page, 'stock-congelador', scheme)
+  await section(page, 'Platos preparados').getByRole('link', { name: /Lentejas/ }).click()
+  await expect(page.getByRole('heading', { name: /Lentejas/, level: 1 })).toBeVisible()
+  await expect(page.getByText(/^Hecho el /).first()).toBeVisible()
+  await takeShots(page, 'envase-plato', scheme)
+  await page.goto('/stock?sitio=pantry')
+  await expect(page.getByText('No hay nada en la despensa.')).toBeVisible()
+  await takeShots(page, 'stock-vacio-despensa', scheme)
+  await page.goto('/stock/nuevo')
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText('Elige un alimento.')
+  await takeShots(page, 'anadir-error', scheme)
+
+  // 7. El aviso de un envase abierto sale en «Hoy» en la comida que lo lleva (el lunes: salmón); el de la ficha lo cubre su test unitario
+  await page.goto('/stock/nuevo')
+  await pickOption(page, 'Alimento', 'Salmón')
+  await page.getByLabel('Cantidad').fill('300')
+  await page.getByRole('button', { name: 'Nevera' }).click()
+  await page.getByRole('checkbox', { name: 'Ya está abierto' }).check()
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click()
+  await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
+
+  await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
+  // Sin «Abierto dura» no es un aviso: solo una nota discreta
+  const note = page.getByRole('status').filter({ hasText: /Salmón: usa el abierto en la nevera/ }).first()
+  await expect(note).toBeVisible()
+  await takeShots(page, 'hoy-nota-abierto', scheme)
+
+  // Con «Abierto dura» sí avisa, con su fecha límite
+  await page.goto('/mas/alimentos')
+  await page.getByRole('link', { name: /Salmón/ }).first().click()
+  await page.getByRole('button', { name: /Más ajustes/ }).click()
+  await page.getByLabel('Abierto dura (días)').fill('3')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page).toHaveURL(/\/mas\/alimentos$/)
+  await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
+  const notice = page.getByRole('status').filter({ hasText: /Salmón: tienes un envase abierto en la nevera · abierto hoy · gástalo/ }).first()
+  await expect(notice).toBeVisible()
+  await takeShots(page, 'hoy-aviso', scheme)
+
+  // El plato preparado de la comida avisa en «Hoy» (la ficha exige perfil y la cubre su test unitario)
+  await page.goto('/stock/nuevo')
+  await page.getByRole('button', { name: 'Plato preparado' }).click()
+  await pickOption(page, 'Plato', 'Salmón a la plancha con patatas cocidas')
+  await page.getByLabel('Raciones').fill('2')
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click()
+  await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
+
+  await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
+  const prepared = page.getByRole('link', { name: 'Tienes 2 raciones preparadas en la nevera' })
+  await expect(prepared.first()).toBeVisible()
+  await takeShots(page, 'hoy-aviso-plato', scheme)
+
+  // 8. Desechar: desaparece
+  await page.goto('/stock')
+  await openFirstItem(page, /Pechuga de pollo/)
+  await page.getByRole('button', { name: 'Desechar' }).click()
+  await page.getByRole('button', { name: 'Desechar' }).first().click()
+  await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
+  await expect(page.getByText('Pechuga de pollo')).toHaveCount(0)
+
+  // 9. El formato de compra del alimento
+  await page.goto('/mas/alimentos')
+  await page.getByRole('link', { name: /Salmón/ }).first().click()
+  await page.getByRole('button', { name: /Más ajustes/ }).click()
+  await expect(page.getByRole('heading', { name: 'Se compra por' })).toBeVisible()
+  await takeShots(page, 'alimento-compra', scheme)
+})
+
+test('añadir al stock: crear el alimento sin salir conserva lo escrito', async ({ page }, testInfo) => {
+  const stamp = `${testInfo.project.name}-${Date.now()}`
+  await signUp(page, `stock-crear+${stamp}@test.local`)
+  await createHousehold(page, 'Casa de Daniel', 'Daniel')
+
+  await page.goto('/stock/nuevo')
+  await page.getByLabel('Cantidad').fill('250')
+  await pickOption(page, 'Alimento', 'Crear alimento nuevo…')
+  await expect(page.getByRole('heading', { name: 'Nuevo alimento' })).toBeVisible()
+  await openManualFood(page, 'Requesón E2E')
+  await page.getByLabel('Kcal').fill('98')
+  await page.getByLabel('Proteína (g)').fill('11')
+  await page.getByLabel('Hidratos (g)').fill('3,4')
+  await page.getByLabel('Grasa (g)').fill('4,3')
+  await page.getByRole('button', { name: 'Guardar y usar' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Añadir al stock' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Alimento Requesón E2E' })).toHaveCount(1)
+  await expect(page.getByLabel('Cantidad')).toHaveValue('250')
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click()
+  await expect(page).toHaveURL(/\/stock\?sitio=/)
+  await expect(page.getByText('Requesón E2E')).toBeVisible()
+})
+
+test('revisar la despensa: bajar, «Se acabó» y guardar sin entrar en ninguna ficha', async ({ page }, testInfo) => {
+  const stamp = `${testInfo.project.name}-${Date.now()}`
+  await signUp(page, `stock-revisar+${stamp}@test.local`)
+  await createHousehold(page, 'Casa de Daniel', 'Daniel')
+  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Alimentos' }).click()
+  await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
+  await expect(page.getByText('Pechuga de pollo')).toBeVisible()
+
+  for (const [food, grams] of [
+    ['Pechuga de pollo', '500'],
+    ['Salmón', '300'],
+  ]) {
+    await page.goto('/stock/nuevo')
+    await pickOption(page, 'Alimento', food)
+    await page.getByLabel('Cantidad').fill(grams)
+    await page.getByRole('button', { name: 'Añadir', exact: true }).click()
+    await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
+  }
+
+  await page.getByRole('link', { name: 'Repasar el stock' }).click()
+  await expect(page.getByRole('heading', { name: 'Repasar el stock', level: 1 })).toBeVisible()
+  const row = (name: string) => page.locator('li').filter({ hasText: name })
+  await expect(page.getByRole('button', { name: /^Guardar/ })).toHaveCount(0)
+
+  await row('Pechuga de pollo').getByRole('button', { name: /^Quitar 50 g/ }).click()
+  await expect(row('Pechuga de pollo').getByText('antes 500 g', { exact: true })).toBeVisible()
+  await row('Salmón').getByRole('button', { name: 'Se acabó' }).click()
+  await expect(row('Salmón').getByText('Se acabó', { exact: true }).first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Guardar 2 cambios' }).click()
+  await expect(page.getByText('Guardado.')).toBeVisible()
+  await expect(row('Pechuga de pollo').getByText('450 g')).toBeVisible()
+  await expect(page.getByText('Salmón')).toHaveCount(0)
+
+  await page.goto('/stock')
+  await expect(page.getByText('450 g')).toBeVisible()
+  await expect(page.getByText('Salmón')).toHaveCount(0)
+})

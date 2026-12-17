@@ -1,0 +1,176 @@
+import { useId, useState, type FormEvent } from 'react'
+import { Field } from '@/components/Field'
+import { Segmented } from '@/components/Segmented'
+import { StickySaveBar } from '@/components/StickySaveBar'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { formatDecimal, parseDecimal } from '@/lib/decimal'
+import { NOTES_MAX, type Measurement, type MeasurementDraft, type MeasurementSource } from '@/lib/profiles'
+import { SOURCE_LABEL } from '@/pages/profile/sources'
+
+// `health_connect` no se elige a mano: la siguiente sincronización deshace lo que se corrija con ese origen.
+const SOURCE_OPTIONS = (Object.keys(SOURCE_LABEL) as MeasurementSource[])
+  .filter((value) => value !== 'health_connect')
+  .map((value) => ({
+  value,
+    label: SOURCE_LABEL[value],
+  }))
+
+type OptionalKey = 'muscleMassKg' | 'boneMassKg' | 'waterPct' | 'visceralFat' | 'deviceBmrKcal' | 'waistCm' | 'hipCm'
+
+const OPTIONAL_FIELDS: ReadonlyArray<{ key: OptionalKey; label: string }> = [
+  { key: 'muscleMassKg', label: 'Masa muscular (kg)' },
+  { key: 'boneMassKg', label: 'Masa ósea (kg)' },
+  { key: 'waterPct', label: 'Agua (%)' },
+  { key: 'visceralFat', label: 'Grasa visceral' },
+  { key: 'deviceBmrKcal', label: 'Kcal del aparato' },
+  { key: 'waistCm', label: 'Cintura (cm)' },
+  { key: 'hipCm', label: 'Cadera (cm)' },
+]
+
+// Vacío → null; texto no numérico → NaN para que la validación lo rechace.
+const optionalNumber = (text: string): number | null =>
+  text.trim() === '' ? null : (parseDecimal(text) ?? Number.NaN)
+const toText = (value: number | null): string => (value === null ? '' : formatDecimal(value, 2))
+
+type MeasurementFormProps = {
+  initial: Measurement | null
+  defaultSource: MeasurementSource
+  today: string
+  // Devuelven el mensaje de error o null si ha ido bien.
+  onSubmit: (draft: MeasurementDraft) => Promise<string | null>
+  onDelete?: () => Promise<string | null>
+  onCancel: () => void
+}
+
+export function MeasurementForm({ initial, defaultSource, today, onSubmit, onDelete, onCancel }: MeasurementFormProps) {
+  const errorId = useId()
+  const [measuredOn, setMeasuredOn] = useState(initial?.measuredOn ?? today)
+  const [source, setSource] = useState<MeasurementSource>(
+    initial?.source === 'health_connect' || (!initial && defaultSource === 'health_connect')
+      ? 'manual'
+      : (initial?.source ?? defaultSource),
+  )
+  const [weight, setWeight] = useState(initial ? formatDecimal(initial.weightKg, 2) : '')
+  const [bodyFat, setBodyFat] = useState(toText(initial?.bodyFatPct ?? null))
+  const [optional, setOptional] = useState<Record<OptionalKey, string>>({
+    muscleMassKg: toText(initial?.muscleMassKg ?? null),
+    boneMassKg: toText(initial?.boneMassKg ?? null),
+    waterPct: toText(initial?.waterPct ?? null),
+    visceralFat: toText(initial?.visceralFat ?? null),
+    deviceBmrKcal: toText(initial?.deviceBmrKcal ?? null),
+    waistCm: toText(initial?.waistCm ?? null),
+    hipCm: toText(initial?.hipCm ?? null),
+  })
+  const [notes, setNotes] = useState(initial?.notes ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaving(true)
+    const bmr = optionalNumber(optional.deviceBmrKcal)
+    const message = await onSubmit({
+      measuredOn,
+      source,
+      weightKg: parseDecimal(weight) ?? Number.NaN,
+      bodyFatPct: optionalNumber(bodyFat),
+      muscleMassKg: optionalNumber(optional.muscleMassKg),
+      boneMassKg: optionalNumber(optional.boneMassKg),
+      waterPct: optionalNumber(optional.waterPct),
+      visceralFat: optionalNumber(optional.visceralFat),
+      deviceBmrKcal: bmr === null ? null : Math.round(bmr),
+      waistCm: optionalNumber(optional.waistCm),
+      hipCm: optionalNumber(optional.hipCm),
+      notes: notes.trim() === '' ? null : notes.trim(),
+    })
+    setSaving(false)
+    setError(message)
+  }
+
+  async function handleDelete() {
+    if (!onDelete) return
+    if (!confirmDelete) {
+      setConfirmDelete(true)
+      return
+    }
+    setSaving(true)
+    const message = await onDelete()
+    setSaving(false)
+    setError(message)
+    setConfirmDelete(false)
+  }
+
+  return (
+    <Card>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+        <Field
+          label="Fecha"
+          type="date"
+          required
+          max={today}
+          value={measuredOn}
+          onChange={(event) => setMeasuredOn(event.target.value)}
+        />
+        <Segmented label="Origen" options={SOURCE_OPTIONS} value={source} onChange={setSource} />
+        <div className="grid grid-cols-2 gap-2">
+          <Field
+            label="Peso (kg)"
+            type="text"
+            inputMode="decimal"
+            required
+            className="tabular-nums"
+            value={weight}
+            onChange={(event) => setWeight(event.target.value)}
+          />
+          <Field
+            label="Grasa (%)"
+            type="text"
+            inputMode="decimal"
+            className="tabular-nums"
+            value={bodyFat}
+            onChange={(event) => setBodyFat(event.target.value)}
+          />
+        </div>
+        <details className="flex flex-col gap-3">
+          <summary className="flex min-h-11 cursor-pointer items-center text-body font-[650]">Más datos</summary>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            {OPTIONAL_FIELDS.map(({ key, label }) => (
+              <Field
+                key={key}
+                label={label}
+                type="text"
+                inputMode="decimal"
+                className="tabular-nums"
+                value={optional[key]}
+                onChange={(event) => setOptional((current) => ({ ...current, [key]: event.target.value }))}
+              />
+            ))}
+          </div>
+          <Field label="Notas" maxLength={NOTES_MAX} value={notes} onChange={(event) => setNotes(event.target.value)} />
+        </details>
+        <StickySaveBar>
+          {error && (
+            <p id={errorId} role="alert" className="px-1 text-body text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={saving} className="flex-1">
+              {saving ? 'Guardando…' : 'Guardar medida'}
+            </Button>
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Cancelar
+            </Button>
+          </div>
+        </StickySaveBar>
+        {onDelete && (
+          <Button type="button" variant="destructive" disabled={saving} onClick={() => void handleDelete()}>
+            {confirmDelete ? 'Pulsa otra vez para borrar' : 'Borrar'}
+          </Button>
+        )}
+      </form>
+    </Card>
+  )
+}

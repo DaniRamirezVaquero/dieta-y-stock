@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest'
+import { DAY, dayData } from '@/test/dayData'
+import { dishItem, FOODS, foodItem, LENTEJAS_CON_POLLO, makeDiet, option, SALMON_CON_PATATA, slot } from '@/test/dayFixtures'
+import type { StockItem } from '@/lib/stock'
+import { lowText, macrosText, optionInfo, stockText } from './planOptionInfo'
+
+const stockOf = (foodId: string, quantity: number): StockItem => ({
+  id: `s-${foodId}`,
+  foodId,
+  dishId: null,
+  location: 'fridge',
+  openedOn: null,
+  listWeek: null,
+  createdAt: '2026-11-01',
+  quantity,
+})
+
+function twoLunches() {
+  const lentejas = option('Lentejas', [dishItem(LENTEJAS_CON_POLLO)])
+  const salmon = option('Salmón', [dishItem(SALMON_CON_PATATA)])
+  const diet = makeDiet('d1', '2026-10-26', [
+    slot('breakfast', [option('Tostadas', [foodItem(FOODS.pan, 2, { name: 'tostada', grams: 30 }), foodItem(FOODS.pavo, 40)])]),
+    slot('lunch', [lentejas, salmon]),
+    slot('snack', [option('Yogur', [foodItem(FOODS.yogur, 125)]), option('Zanahoria', [foodItem(FOODS.zanahoria, 20)])]),
+    slot('dinner', [option('Salmón con patata', [dishItem(SALMON_CON_PATATA)])]),
+  ])
+  return { lentejas, salmon, diet, snackOptions: diet.slots.find((item) => item.meal === 'snack')!.options }
+}
+
+describe('optionInfo', () => {
+  it('da la proteína y kcal de la ración de cada persona', () => {
+    const { diet, lentejas } = twoLunches()
+    const data = dayData({ diets: [diet], dietsById: new Map([[diet.id, diet]]) })
+    const info = optionInfo(data, DAY, 'lunch', lentejas, DAY)
+    const dani = info.macros.get('u1')
+    const laura = info.macros.get('u2')
+    expect(dani?.protein).toBeGreaterThan(10)
+    expect(dani?.kcal).toBeGreaterThan(200)
+    expect(dani?.lowProtein).toBe(false)
+    expect(laura?.kcal).not.toBe(dani?.kcal)
+    expect(macrosText(dani!)).toMatch(/^\d+ g proteína · \d+ kcal$/)
+  })
+
+  it('dice qué falta si no hay stock y «hay en casa» si lo hay', () => {
+    const { diet, lentejas } = twoLunches()
+    const data = dayData({ diets: [diet], dietsById: new Map([[diet.id, diet]]) })
+    const missing = optionInfo(data, DAY, 'lunch', lentejas, DAY).stock
+    expect(missing).toMatchObject({ state: 'missing', main: true })
+    expect(stockText(missing!)).toMatch(/^falta /)
+
+    const stocked = dayData({
+      diets: [diet],
+      dietsById: new Map([[diet.id, diet]]),
+      stock: [FOODS.pollo, FOODS.lentejas, FOODS.zanahoria].map((food) => stockOf(food.id, 5000)),
+    })
+    const ok = optionInfo(stocked, DAY, 'lunch', lentejas, DAY).stock
+    expect(ok).toEqual({ state: 'ok' })
+    expect(stockText(ok!)).toBe('hay en casa')
+  })
+
+  it('un periférico que falta no cuenta como falta de lo principal', () => {
+    const { diet, lentejas } = twoLunches()
+    const data = dayData({
+      diets: [diet],
+      dietsById: new Map([[diet.id, diet]]),
+      stock: [FOODS.pollo, FOODS.lentejas].map((food) => stockOf(food.id, 5000)),
+    })
+    const stock = optionInfo(data, DAY, 'lunch', lentejas, DAY).stock
+    expect(stock).toEqual({ state: 'missing', names: ['Zanahoria'], main: false })
+  })
+
+  it('marca una opción con muy poca proteína y kcal, y no la bloquea', () => {
+    const { diet, snackOptions } = twoLunches()
+    const data = dayData({ diets: [diet], dietsById: new Map([[diet.id, diet]]) })
+    const low = optionInfo(data, DAY, 'snack', snackOptions[1], DAY).macros.get('u1')
+    expect(low?.lowProtein).toBe(true)
+    expect(lowText(low!)).toContain('muy baja en proteína')
+    const normal = optionInfo(data, DAY, 'snack', snackOptions[0], DAY).macros.get('u1')
+    expect(normal?.lowProtein).toBe(false)
+  })
+
+  it('con alguien fuera esa comida, su ración sale como si comiera en casa', () => {
+    const { diet, lentejas } = twoLunches()
+    const away = { date: DAY, meal: 'lunch' as const, userId: 'u1' }
+    const data = dayData({
+      diets: [diet],
+      dietsById: new Map([[diet.id, diet]]),
+      plan: { choices: [], personChoices: [], away: [away], batches: [] },
+    })
+    expect(optionInfo(data, DAY, 'lunch', lentejas, DAY).macros.get('u1')?.protein).toBeGreaterThan(0)
+  })
+})

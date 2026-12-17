@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- = albahaca-dark de DESIGN.md (variable primary de src/index.css en oscuro): sobre la bandeja oscura el verde claro llega a contraste suficiente -->
+    <color name="aviso_color">#7CC79C</color>
+    <!-- background-dark de DESIGN.md: pantalla de arranque en modo oscuro -->
+    <color name="splash_background">#0F1411</color>
+</resources>

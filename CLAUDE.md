@@ -1,0 +1,72 @@
+# Gestión Dieta y Stock
+
+PWA móvil para gestionar el plan de comidas y la despensa compartida de una casa (varios usuarios por hogar, siempre online).
+
+## Stack
+
+- Vite 8 + React 19 + TypeScript 7 (alias `@/` → `src/`)
+- Tailwind v4 + shadcn/ui (base Radix, preset Nova)
+- Supabase (Postgres, Auth, RLS) vía `src/lib/supabase.ts`
+- PWA con `vite-plugin-pwa` (sin modo offline)
+- Vitest + Testing Library (happy-dom), Playwright para E2E en viewport móvil
+- Despliegue en Vercel: automático en cada fusión a `master` (producción)
+
+## Comandos
+
+```bash
+npm run dev            # servidor de desarrollo
+npm run build          # typecheck (tsc -b) + build de producción
+npm run typecheck
+npm run lint           # oxlint
+npm test               # tests unitarios
+npm run test:coverage  # exige 80% de cobertura
+npm run test:e2e       # Playwright (requiere: npx playwright install chromium)
+npm run generate-pwa-assets  # regenera iconos desde public/favicon.svg
+npm run db:start       # Supabase local (requiere Docker Desktop arrancado)
+npm run db:stop        # para Supabase local
+npm run db:reset       # reaplica migraciones y seed
+npm run db:test        # tests pgTAP de RLS (supabase/tests)
+npm run db:types       # regenera src/types/database.ts (tras cambiar el esquema)
+```
+
+## CI
+
+- `.github/workflows/ci.yml` corre en cada PR y en `master`: typecheck, lint, tests con cobertura, build y MCP (job `checks`); y, con Supabase local en Docker, pgTAP (`supabase test db`) y todo el E2E de Playwright (job `database`). Es la puerta antes de fusionar: no se fusiona con algo en rojo, y los hilos no tienen que ejecutar la suite entera.
+- En local (y en los hilos) solo comprobaciones rápidas de lo tocado: `npm run typecheck`, `npm run lint` y los tests de los ficheros afectados (`npx vitest run <ruta>`). pgTAP y E2E, solo si hay Docker y el cambio los toca; si no, los hace el CI.
+- Si el CI falla, se mira el log de la PR y se arregla solo lo que falló. Un test E2E que falle solo en CI: descargar el artefacto `playwright-report`.
+
+## Notas
+
+- Variables de entorno: copiar `.env.example` a `.env.local`. Nunca commitear `.env*` salvo `.env.example`.
+- Migraciones en producción (proyecto Supabase `uweuyuntaatindibplzs`): están aplicadas con `apply_migration` (MCP de Supabase), que guarda cada una con la fecha en que se aplicó (`20261113081358_households`…) y no con la del repo. Por eso **`npx supabase db push` no sirve**: intentaría reaplicarlas todas. Aplica cada migración nueva con `apply_migration` (mismo nombre que en el repo, sin la fecha) y compruébalo con `list_migrations`. Como Vercel publica el cliente en cuanto se fusiona en `master`, la migración tiene que estar aplicada **antes o justo al fusionar**: si no, el cliente nuevo pide columnas o tablas que no existen y la app se rompe. Orden de una fase: migración (a mano, antes de fusionar) → fusionar. **Las Edge Functions se despliegan solas** al fusionar en `master`, y solo si el CI pasa (`.github/workflows/deploy-functions.yml`, llamado desde `ci.yml`; secreto `SUPABASE_ACCESS_TOKEN`): nadie las despliega a mano. Si una función debe ir *antes* que su migración, aplica la migración después de fusionar y espera a que acabe el flujo (pestaña Actions). Para forzar un despliegue: Actions → «Desplegar Edge Functions» → Run workflow. Los secretos de funciones (`supabase secrets set`) siguen siendo manuales.
+- Seguridad de datos: todo acceso se filtra por hogar con políticas RLS en Supabase; la anon key es pública.
+- Plantilla RLS para toda tabla de dominio nueva (ver `supabase/migrations/*_households.sql`): `household_id uuid not null references households on delete cascade`, índice sobre `household_id`, SELECT con `(select private.is_household_member(household_id))`; INSERT/UPDATE/DELETE según el tipo de dato: compartido de la casa (catálogo, dietas, stock, compra, plan…) → `is_household_member`; personal (perfil, medidas) → `private.can_edit_person(household_id, user_id)` (la propia persona o el admin, fase 2); ajustes globales de la casa → `is_household_admin`. Siempre `to authenticated`, y un test pgTAP en `supabase/tests`. Consultar `households` con columnas explícitas (`invite_code` no es legible).
+- Usuarios demo locales (`supabase/seed.sql`, se cargan con `npm run db:reset`): `dani@demo.test` (admin) y `ana@demo.test`, contraseña `demo-1234`, casa «Casa Demo» con catálogo, medidas y dieta. Al añadir tablas de dominio nuevas, ampliar el seed.
+- Datos de referencia que deben existir en producción (catálogo inicial) van en migraciones con RPC idempotente, no en `seed.sql`, que solo corre en local. Tablas hijas con FK compuesta `(household_id, x_id)` hacia la tabla padre (con `unique (household_id, id)`) para que nada cruce de hogar; acción por defecto NO ACTION, no RESTRICT (RESTRICT rompería el borrado en cascada del hogar).
+- Supabase local usa los puertos 563xx (otros proyectos de esta máquina ocupan 543xx y 553xx); la URL y la anon key salen de `npx supabase status` y van en `.env.local`. El E2E incrusta `.env.local` en el build: si cambia, parar el `vite preview` que quede en el puerto 4173.
+- pdf.js y mammoth se importan dinámicamente y sus chunks no se precachean (`globIgnores` en `vite.config.ts`); si cambian los nombres de chunk, comprobar el tamaño del precache en `npm run build`.
+- shadcn: `npx shadcn` falla por el `allow-scripts` global de npm. Usar `node node_modules/shadcn/dist/index.js add <componente>`.
+- Tras añadir componentes shadcn, comprobar que importan `cn` de `@/lib/utils` y no del paquete npm `cn`.
+- Validación de JSON externo con zod 4 (`src/lib/dietSchema.ts`, mensajes en español con `z.config(z.locales.es())`); la importación de dietas es lógica pura en `src/lib/diet*.ts` y `ImportDietPage` solo orquesta.
+- Tests con `happy-dom`, no `jsdom` (jsdom tarda ~60 s en arrancar en esta máquina y Vitest hace timeout).
+- Textos de la interfaz en español.
+
+## Notas por área
+
+El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus ficheros (`paths`). Al planificar una fase o tocar un área sin haber abierto aún sus ficheros, lee antes su regla. Las notas de una fase nueva van a la regla de su área (o a una nueva con sus `paths`), no a este fichero.
+
+- [`importacion-y-catalogo.md`](.claude/rules/importacion-y-catalogo.md): Importación de dietas, alimentos y platos (fases 14–17, macros por nombre).
+- [`stock-y-compra.md`](.claude/rules/stock-y-compra.md): Stock, lista de la compra y ticket de Mercadona (fases 7, 8 y compra con margen).
+- [`notificaciones.md`](.claude/rules/notificaciones.md): Notificaciones: Web Push y push nativo (fases 10 y 12b).
+- [`android-y-salud.md`](.claude/rules/android-y-salud.md): APK de Android y Health Connect (fase 12a).
+- [`consumo-y-plan.md`](.claude/rules/consumo-y-plan.md): Consumo, plan y salirse del plan (fase 9, retomar la dieta, varios días).
+- [`mercadona.md`](.claude/rules/mercadona.md): Surtido de Mercadona y Open Food Facts (fase 11).
+- [`mcp.md`](.claude/rules/mcp.md): MCP de solo lectura para Claude y Muse (fase 26, ruta B).
+
+## Diseño
+
+- `PRODUCT.md` (producto, voz) y `DESIGN.md` (tokens y reglas visuales, estilo «Táper» + paleta «Huerta») son la fuente de verdad del diseño. `.impeccable/design.json` es su anexo legible por máquina.
+- Todo plan (`/prp-plan`) que toque UI incluye `DESIGN.md` y `PRODUCT.md` como lectura obligatoria P0 y rellena su sección «UX Design» con los componentes y tokens de `DESIGN.md`.
+- Colores solo vía tokens semánticos de `src/index.css` (variables shadcn + `--warning*`, `--person-1/2`), nunca hex sueltos en componentes. Modo oscuro solo por `prefers-color-scheme` (variante `dark:` = media query, sin clase `.dark`). Usar las utilidades `rounded-card/inner/control/sheet/check` y `shadow-recipiente/ahora/flotante/elegido`.
+- Fuente única Figtree; cantidades con `tabular-nums`; zonas táctiles ≥ 44 px; iconos Lucide.
+- Al cerrar una tarea de UI: comprobar la pantalla en móvil (390 px) en claro y oscuro, y pasar `/impeccable critique` o `/impeccable audit` sobre ella. Si cambia el sistema visual, actualizar `DESIGN.md` con `/impeccable document`.

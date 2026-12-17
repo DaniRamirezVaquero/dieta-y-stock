@@ -1,0 +1,82 @@
+import { isoWeekday } from '@/lib/dates'
+import type { MenuEntry } from '@/lib/dayMenu'
+import { fixedLines, targetMacros } from '@/lib/dayPortions'
+import { projectedDay } from '@/lib/dayProjection'
+import { buildDayView, type DayPerson, type DayView } from '@/lib/dayView'
+import { MEAL_LABEL, WEEKDAY_LABEL } from '@/lib/dietLabels'
+import { eatenOn } from '@/lib/freeMealIntake'
+import { additionsOf, shakeGramsIn } from '@/lib/mealAdditionsView'
+import { withAutoAway } from '@/lib/mealAutoAway'
+import { plannedMealMacros } from '@/lib/mealIntake'
+import { mealTimeOf } from '@/lib/mealSchedule'
+import { addMacros, ZERO_MACROS } from '@/lib/nutrition'
+import { fetchDayData, type DayData } from '@/lib/today'
+import { dataOf, macrosOut, ownerIn, round, type Owner } from '../shared'
+import { logOf, logOut } from './log'
+
+const MISSING_TARGET = {
+  missingProfile: 'Sin objetivo: falta completar el perfil',
+  missingMeasurement: 'Sin objetivo: falta una medida de peso',
+} as const
+
+function foodsOf(view: DayView, person: DayPerson, entry: MenuEntry) {
+  const food = (id: string) => view.catalog.foods.get(id)?.name ?? 'alimento borrado'
+  const mains = (person.portions?.meals[entry.meal]?.mains ?? []).map((main) => ({
+    alimento: main.foodName,
+    gramos: round(main.grams),
+    ...(main.units === null ? {} : { unidades: `${round(main.units, 2)} ${main.unitName ?? ''}`.trim() }),
+  }))
+  const fixed = fixedLines(entry, view.catalog).map((line) => ({
+    alimento: line.foodName,
+    ...(line.grams === null ? { cantidad: 'a gusto' } : { gramos: round(line.grams) }),
+    ...(line.basis === 'batch' && line.grams !== null ? { nota: 'cantidad para toda la olla, no por ración' } : {}),
+  }))
+  const shake = shakeGramsIn(person, entry.meal)
+  const added = additionsOf(person, entry.meal).filter((item) => item.kind !== 'shake')
+  return [
+    ...mains,
+    ...fixed,
+    ...(shake ? [{ alimento: food(shake.foodId), gramos: round(shake.grams), nota: 'batido' }] : []),
+    ...added.map((item) => ({ alimento: food(item.foodId), gramos: round(item.grams), nota: 'añadido a mano' })),
+  ]
+}
+
+// Un día del dueño, con las mismas cuentas que «Hoy». De la otra persona de la casa no sale nada: se calcula con sus
+// datos (una olla se reparte entre quienes comen), pero aquí solo se lee `person`.
+export function dayOut(data: DayData, date: string, owner: Owner, now: Date) {
+  const view = buildDayView(data, date)
+  const person = ownerIn(view, owner)
+  const confirmations = withAutoAway(view, date, now)
+  const { status } = person
+  const ready = status.status === 'ready'
+  const planned = person.menu.reduce(
+    (sum, entry) => addMacros(sum, plannedMealMacros(person, entry.meal, person.menu) ?? ZERO_MACROS),
+    ZERO_MACROS,
+  )
+  return {
+    fecha: date,
+    dia: WEEKDAY_LABEL[isoWeekday(date)],
+    dieta: view.dietLabel ?? 'Ninguna dieta cubre este día',
+    objetivo: ready ? macrosOut(targetMacros(status.target)) : MISSING_TARGET[status.status],
+    planificado: ready ? macrosOut(planned) : null,
+    comido_hasta_ahora: macrosOut(eatenOn(view, confirmations, date, now, owner.userId)),
+    prevision_fin_del_dia: ready ? macrosOut(projectedDay(view, person, confirmations, date)) : null,
+    comidas: person.menu.map((entry) => {
+      const away = person.awayMeals.includes(entry.meal)
+      const log = logOf(confirmations, date, entry.meal, owner.userId)
+      return {
+        comida: MEAL_LABEL[entry.meal],
+        hora: mealTimeOf(person.mealTimes, entry.meal, date),
+        ...(entry.isFree ? { libre: true } : { plan: entry.option?.name ?? 'Sin opción' }),
+        ...(away ? { fuera_segun_el_plan: true } : {}),
+        ...(entry.isFree || away ? {} : { alimentos: foodsOf(view, person, entry) }),
+        macros_planificados: macrosOut(plannedMealMacros(person, entry.meal, person.menu)),
+        registro: log ? logOut(log, view.catalog) : 'sin confirmar',
+      }
+    }),
+  }
+}
+
+export async function readDay(owner: Owner, date: string, now: Date) {
+  return dayOut(dataOf(await fetchDayData(owner.householdId, date)), date, owner, now)
+}

@@ -1,0 +1,210 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DAY, dayData, measurement } from '@/test/dayData'
+import { SALMON_CON_PATATA, dishItem, option } from '@/test/dayFixtures'
+import { CookingCardPage } from './CookingCardPage'
+
+const mocks = vi.hoisted(() => ({ useAuth: vi.fn(), fetchDayData: vi.fn() }))
+
+vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/today', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/today')>()),
+  fetchDayData: mocks.fetchDayData,
+}))
+
+function setup(url: string) {
+  const router = createMemoryRouter(
+    [
+      { path: '/', element: <p>Pantalla Hoy</p> },
+      { path: '/ficha/:date/:meal', element: <CookingCardPage /> },
+      { path: '/mas/alimentos/:foodId', element: <p>Ficha del alimento</p> },
+    ],
+    { initialEntries: [url] },
+  )
+  render(<RouterProvider router={router} />)
+  return router
+}
+
+// Almuerzo con dos opciones: la de la casa (lentejas) y un salmón que Laura elige para sí.
+function withOwnLunch() {
+  const base = dayData()
+  const diet = base.dietsById.get('d1')!
+  const lunch = diet.slots.find((item) => item.meal === 'lunch')!
+  const salmon = option('Salmón para una', [dishItem(SALMON_CON_PATATA)])
+  const options = [lunch.options[0], salmon]
+  const withTwo = { ...diet, slots: diet.slots.map((item) => (item === lunch ? { ...lunch, options, allOptions: options } : item)) }
+  return dayData({
+    diets: [withTwo],
+    dietsById: new Map([[withTwo.id, withTwo]]),
+    plan: { choices: [], personChoices: [{ date: DAY, meal: 'lunch', userId: 'u2', optionId: salmon.id }], away: [], batches: [] },
+  })
+}
+
+describe('CookingCardPage', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.useAuth.mockReturnValue({ status: 'signedIn', membership: { householdId: 'h1' } })
+    mocks.fetchDayData.mockResolvedValue({ data: dayData(), error: null })
+  })
+
+  it('muestra el plato, los ingredientes sumados para los dos y los pasos', async () => {
+    setup(`/ficha/${DAY}/lunch`)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lentejas con pollo' })).toBeInTheDocument()
+    expect(screen.getByText('Almuerzo · martes 3 nov · para los 2')).toBeInTheDocument()
+    const ingredients = screen.getByRole('heading', { name: 'Ingredientes' }).closest('div') as HTMLElement
+    expect(within(ingredients).getByText('Pechuga de pollo')).toBeInTheDocument()
+    expect(within(ingredients).getByText('2 ud')).toBeInTheDocument()
+    expect(within(ingredients).getByText('AOVE')).toBeInTheDocument()
+    expect(screen.getByText('Sofríe la cebolla.')).toBeInTheDocument()
+    expect(screen.getByText('Es una orientación: manda la pauta de tu nutricionista.')).toBeInTheDocument()
+  })
+
+  it('cada ingrediente enlaza a la ficha de su alimento y esta vuelve a la ficha del plato', async () => {
+    const router = setup(`/ficha/${DAY}/lunch`)
+    const ingredients = (await screen.findByRole('heading', { name: 'Ingredientes' })).closest('div') as HTMLElement
+
+    await userEvent.click(within(ingredients).getByRole('link', { name: 'Pechuga de pollo' }))
+
+    expect(router.state.location.pathname).toMatch(/^\/mas\/alimentos\/.+/)
+    expect(router.state.location.state).toEqual({ back: { to: `/ficha/${DAY}/lunch`, label: 'Ficha' } })
+  })
+
+  it('la ficha avisa del envase abierto de un ingrediente', async () => {
+    const opened = { id: 's1', foodId: 'f-pollo', dishId: null, location: 'fridge' as const, openedOn: '2026-01-01', listWeek: null, createdAt: '2026-01-01T10:00:00Z', quantity: 200 }
+    const foods = dayData().foods.map((food) => (food.id === 'f-pollo' ? { ...food, openDays: 3 } : food))
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [opened], foods }), error: null })
+    setup(`/ficha/${DAY}/lunch`)
+
+    await screen.findByRole('heading', { level: 1, name: 'Lentejas con pollo' })
+    expect(screen.getByRole('status')).toHaveTextContent(/Pechuga de pollo: tienes un envase abierto en la nevera/)
+  })
+
+  it('sin stock la ficha no lleva avisos', async () => {
+    setup(`/ficha/${DAY}/lunch`)
+    await screen.findByRole('heading', { level: 1, name: 'Lentejas con pollo' })
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('con opciones distintas enseña una ficha por opción, con quien la come', async () => {
+    mocks.fetchDayData.mockResolvedValue({ data: withOwnLunch(), error: null })
+    setup(`/ficha/${DAY}/lunch`)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Almuerzo' })).toBeInTheDocument()
+    expect(screen.getByText('martes 3 nov · para los 2')).toBeInTheDocument()
+    const lentils = screen.getByRole('region', { name: 'Lentejas con pollo' })
+    expect(within(lentils).getByText('Lentejas')).toBeInTheDocument()
+    expect(within(lentils).queryByText('Salmón')).not.toBeInTheDocument()
+    expect(within(lentils).queryByText('Laura')).not.toBeInTheDocument()
+    const salmon = screen.getByRole('region', { name: 'Salmón para una' })
+    expect(within(salmon).getByText('Salmón')).toBeInTheDocument()
+    expect(within(salmon).queryByText('Daniel')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Reparto de la olla' })).not.toBeInTheDocument()
+  })
+
+  it('si quien come en casa eligió algo sin receta, lo dice', async () => {
+    const data = withOwnLunch()
+    const diet = data.dietsById.get('d1')!
+    const slots = diet.slots.map((item) => ({
+      ...item,
+      options: item.options.map((own) => (own.name === 'Salmón para una' ? { ...own, items: [] } : own)),
+    }))
+    const plain = { ...diet, slots }
+    const away = [{ date: DAY, meal: 'lunch' as const, userId: 'u1' }]
+    mocks.fetchDayData.mockResolvedValue({
+      data: { ...data, diets: [plain], dietsById: new Map([[plain.id, plain]]), plan: { ...data.plan, away } },
+      error: null,
+    })
+    setup(`/ficha/${DAY}/lunch`)
+
+    expect(await screen.findByText('Esta comida no tiene receta.')).toBeInTheDocument()
+  })
+
+  it('quien come fuera en esa comida no cuenta para la ficha', async () => {
+    const away = { date: DAY, meal: 'lunch' as const, userId: 'u2' }
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ plan: { personChoices: [], choices: [],away: [away], batches: [] } }), error: null })
+    setup(`/ficha/${DAY}/lunch`)
+
+    expect(await screen.findByText('Almuerzo · martes 3 nov · para 1')).toBeInTheDocument()
+  })
+
+  it('el reparto de la olla suma 100 y calcula los gramos al escribir el peso', async () => {
+    setup(`/ficha/${DAY}/dinner`)
+
+    const pot = (await screen.findByRole('heading', { name: 'Reparto de la olla' })).closest('div') as HTMLElement
+    const pcts = [...pot.querySelectorAll('li .text-quantity')].map((node) => Number.parseInt(node.textContent ?? '', 10))
+    expect(pcts.reduce((sum, value) => sum + value, 0)).toBe(100)
+
+    await userEvent.type(screen.getByLabelText('Peso de la comida cocinada, sin la olla (g)'), '1850')
+
+    const grams = [...pot.querySelectorAll('li .text-quantity span')].map((node) => Number.parseInt((node.textContent ?? '').replace('.', ''), 10))
+    expect(grams.reduce((sum, value) => sum + value, 0)).toBe(1850)
+  })
+
+  it('la ficha ordena ingredientes, pasos y reparto', async () => {
+    setup(`/ficha/${DAY}/dinner`)
+
+    await screen.findByRole('heading', { name: 'Reparto de la olla' })
+    const titles = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(titles).toEqual(['Ingredientes', 'Pasos', 'Reparto de la olla'])
+  })
+
+  it('con un solo comensal no hay reparto de la olla', async () => {
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ measurements: [measurement('u1', 83, 22)] }), error: null })
+    setup(`/ficha/${DAY}/dinner`)
+
+    expect(await screen.findByText('Salmón con patata')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Reparto de la olla' })).not.toBeInTheDocument()
+    expect(screen.getByText(/para 1$/)).toBeInTheDocument()
+  })
+
+  it('un plato sin pasos lo dice', async () => {
+    setup(`/ficha/${DAY}/dinner`)
+
+    expect(await screen.findByText(/Este plato no tiene pasos./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Añadir pasos al plato' })).toHaveAttribute('href', '/mas/platos/d-salmon')
+  })
+
+  it.each([
+    ['/ficha/2026-02-30/lunch'],
+    [`/ficha/${DAY}/brunch`],
+  ])('los parámetros inválidos (%s) llevan a Hoy', async (url) => {
+    setup(url)
+
+    expect(await screen.findByText('Pantalla Hoy')).toBeInTheDocument()
+    expect(mocks.fetchDayData).not.toHaveBeenCalled()
+  })
+
+  it('una comida sin plato no tiene receta', async () => {
+    setup(`/ficha/${DAY}/breakfast`)
+
+    expect(await screen.findByText('Esta comida no tiene receta.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Hoy/ })).toHaveAttribute('href', `/?dia=${DAY}`)
+  })
+
+  it('una comida que no está en el menú tampoco tiene receta', async () => {
+    setup(`/ficha/${DAY}/mid_morning`)
+
+    expect(await screen.findByText('Esta comida no tiene receta.')).toBeInTheDocument()
+  })
+
+  it('si nadie tiene objetivo lo explica', async () => {
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ measurements: [] }), error: null })
+    setup(`/ficha/${DAY}/lunch`)
+
+    expect(await screen.findByText(/Falta el perfil o una medida/)).toBeInTheDocument()
+  })
+
+  it('si falla la carga muestra el error y permite reintentar', async () => {
+    mocks.fetchDayData.mockResolvedValueOnce({ data: null, error: { message: 'x' } })
+    setup(`/ficha/${DAY}/lunch`)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido cargar la ficha.')
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lentejas con pollo' })).toBeInTheDocument()
+  })
+})

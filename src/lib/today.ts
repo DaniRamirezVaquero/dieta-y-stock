@@ -1,0 +1,93 @@
+import { addDays, mondayOf } from '@/lib/dates'
+import { dietIdsForDay } from '@/lib/dayMenu'
+import { fetchDiet, fetchDiets, type Diet, type DietSummary } from '@/lib/diets'
+import { fetchDishes, type Dish } from '@/lib/dishes'
+import { fetchFoods, type Food } from '@/lib/foods'
+import { fetchMembers, type Member } from '@/lib/household'
+import { fetchMealAdditions, type MealAddition } from '@/lib/mealAdditions'
+import { fetchMealConfirmations, type MealConfirmation } from '@/lib/mealLogs'
+import { fetchPlanRecords } from '@/lib/plan'
+import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
+import { fetchStock, type StockItem } from '@/lib/stock'
+import type { PlanRecords } from '@/lib/planResolve'
+import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
+import type { MealTimes } from '@/lib/mealSchedule'
+import { fetchHouseholdMealTimes, fetchMeasurements, fetchProfiles, type Measurement, type Profile } from '@/lib/profiles'
+import { failure, type Result } from '@/lib/result'
+
+export const DAY_LOAD_FAILED = 'No se ha podido cargar el día. Inténtalo de nuevo.'
+
+export type DayData = {
+  members: Member[]
+  profiles: Profile[]
+  measurements: Measurement[]
+  // Actividad de Health Connect de los últimos 30 días (fase 12a); vacía si no carga.
+  // null = la actividad no se pudo cargar.
+  activity: DailyActivity[] | null
+  diets: DietSummary[]
+  dietsById: Map<string, Diet>
+  foods: Food[]
+  dishes: Dish[]
+  // Lo planificado (fase 6): opción elegida y quién come fuera. Viene la semana entera del día.
+  plan: PlanRecords
+  // Envases con cantidad (fase 7): de ahí salen los avisos de abiertos y de platos preparados.
+  stock: StockItem[]
+  // «Hay / no hay» de los alimentos a ojo sin envases (fase 11): de ahí sale «Se acabó» al confirmar.
+  presence: Map<string, FoodPresence>
+  // Comidas del día ya confirmadas (fase 9).
+  confirmations: MealConfirmation[]
+  // Lo añadido a las comidas del día (fase 36 C); opcional para no obligar a quien arma un DayData a mano.
+  additions?: MealAddition[]
+  // El horario de cada persona: de él sale cuándo cuenta lo suyo. Sin él (o sin su fila), las horas por defecto.
+  mealTimes?: ReadonlyMap<string, MealTimes>
+}
+
+// Todo lo que hace falta para calcular un día: la casa, sus catálogos y el detalle de las dietas vigentes.
+export async function fetchDayData(householdId: string, date: string): Promise<Result<DayData>> {
+  const [members, profiles, measurements, activity, diets, foods, dishes, plan, stock, presence, confirmations, additions, mealTimes] = await Promise.all([
+    fetchMembers(householdId),
+    fetchProfiles(householdId),
+    fetchMeasurements(householdId),
+    fetchDailyActivity(householdId, addDays(date, -ACTIVITY_LOAD_DAYS)),
+    fetchDiets(householdId),
+    fetchFoods(householdId),
+    fetchDishes(householdId),
+    fetchPlanRecords(householdId, mondayOf(date)),
+    fetchStock(householdId),
+    fetchFoodPresence(householdId),
+    fetchMealConfirmations(householdId, date, date),
+    fetchMealAdditions(householdId, date, date),
+    // Si falla, valen las horas por defecto.
+    fetchHouseholdMealTimes(householdId),
+  ])
+  // El stock solo alimenta los avisos, lo añadido solo suma encima del plan y la actividad solo afina el objetivo: si fallan, «Hoy» sigue sin ellos (el objetivo
+  // cae al nivel de actividad del perfil).
+  if (!members.data || !profiles.data || !measurements.data || !diets.data || !foods.data || !dishes.data || !plan.data || !confirmations.data) {
+    return failure(DAY_LOAD_FAILED)
+  }
+
+  const details = await Promise.all(dietIdsForDay(diets.data, date).map((id) => fetchDiet(id)))
+  if (details.some((detail) => detail.error)) return failure(DAY_LOAD_FAILED)
+  // Una dieta borrada entre las dos cargas (data null) simplemente no aparece.
+  const loaded = details.flatMap((detail) => detail.data ?? [])
+
+  return {
+    data: {
+      members: members.data,
+      profiles: profiles.data,
+      measurements: measurements.data,
+      activity: activity.data,
+      diets: diets.data,
+      dietsById: new Map(loaded.map((diet) => [diet.id, diet])),
+      foods: foods.data,
+      dishes: dishes.data,
+      plan: plan.data,
+      stock: stock.data ?? [],
+      presence: presence.data ?? new Map(),
+      confirmations: confirmations.data,
+      additions: additions.data ?? [],
+      mealTimes: mealTimes.data ?? new Map(),
+    },
+    error: null,
+  }
+}

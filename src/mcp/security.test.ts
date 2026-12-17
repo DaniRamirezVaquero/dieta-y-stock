@@ -1,0 +1,82 @@
+import { createClient } from '@supabase/supabase-js'
+import { describe, expect, it, vi } from 'vitest'
+import { isValidToken, tokenFrom } from './auth'
+import { madridNow } from './clock'
+import { readOnlyFetch } from './readOnlyFetch'
+
+const TOKEN = 'a'.repeat(43)
+
+describe('token', () => {
+  it('lo lee de Authorization: Bearer y de x-api-key', () => {
+    expect(tokenFrom(new Headers({ authorization: `Bearer ${TOKEN}` }))).toBe(TOKEN)
+    expect(tokenFrom(new Headers({ authorization: `bearer ${TOKEN}` }))).toBe(TOKEN)
+    expect(tokenFrom(new Headers({ 'x-api-key': TOKEN }))).toBe(TOKEN)
+  })
+
+  it('no acepta otros esquemas ni la falta de cabecera', () => {
+    expect(tokenFrom(new Headers({ authorization: `Basic ${TOKEN}` }))).toBeNull()
+    expect(tokenFrom(new Headers())).toBeNull()
+  })
+
+  it('solo vale el token exacto', async () => {
+    expect(await isValidToken(TOKEN, TOKEN)).toBe(true)
+    expect(await isValidToken(`${TOKEN}a`, TOKEN)).toBe(false)
+    expect(await isValidToken(TOKEN.slice(1), TOKEN)).toBe(false)
+    expect(await isValidToken(null, TOKEN)).toBe(false)
+  })
+
+  it('un secreto vacío o corto no deja pasar a nadie', async () => {
+    expect(await isValidToken('', '')).toBe(false)
+    expect(await isValidToken('corto', 'corto')).toBe(false)
+  })
+})
+
+describe('readOnlyFetch', () => {
+  const setup = () => {
+    const base = vi.fn(async () => new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    const client = createClient('https://x.supabase.co', 'clave', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      db: { retry: false },
+      global: { fetch: readOnlyFetch(base as unknown as typeof fetch) },
+    })
+    return { base, client }
+  }
+
+  it('deja leer las tablas de la lista', async () => {
+    const { base, client } = setup()
+    expect((await client.from('foods').select('id').eq('household_id', 'h')).error).toBeNull()
+    expect(base).toHaveBeenCalledOnce()
+  })
+
+  it('no deja pasar ninguna escritura, RPC ni tabla ajena a la lista', async () => {
+    const { base, client } = setup()
+    const attempts = [
+      () => client.from('foods').insert({ id: '1' }),
+      () => client.from('foods').update({ id: '1' }).eq('id', '1'),
+      () => client.from('foods').upsert({ id: '1' }),
+      () => client.from('foods').delete().eq('id', '1'),
+      () => client.rpc('confirm_meal', {}),
+      () => client.rpc('confirm_meal', {}, { get: true }),
+      () => client.from('push_subscriptions').select('*'),
+      () => client.from('households').select('invite_code'),
+      () => client.storage.from('x').list(),
+      () => client.auth.admin.listUsers(),
+    ]
+    for (const attempt of attempts) {
+      const failed = await Promise.resolve(attempt()).then(
+        (result) => (result as { error: unknown }).error !== null,
+        () => true,
+      )
+      expect(failed).toBe(true)
+    }
+    expect(base).not.toHaveBeenCalled()
+  })
+})
+
+describe('madridNow', () => {
+  it('da la hora de Madrid como hora local, en invierno y en verano', () => {
+    const winter = madridNow(new Date('2026-12-12T23:30:00Z'))
+    expect([winter.getFullYear(), winter.getMonth(), winter.getDate(), winter.getHours(), winter.getMinutes()]).toEqual([2026, 11, 13, 0, 30])
+    expect(madridNow(new Date('2026-07-01T10:00:00Z')).getHours()).toBe(12)
+  })
+})

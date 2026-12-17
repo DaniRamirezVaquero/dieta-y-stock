@@ -1,0 +1,92 @@
+# MCP de solo lectura
+
+Servidor MCP propio (fase 26, ruta B) para que Claude y Muse respondan con los datos reales de la app. Es la Edge Function `mcp`; el código está en `src/mcp`.
+
+- **Dirección**: `https://uweuyuntaatindibplzs.supabase.co/functions/v1/mcp`
+- **Transporte**: Streamable HTTP sin sesión (solo `POST`; `GET` devuelve 405).
+- **Acceso**: el token, en `Authorization: Bearer <token>` o en `x-api-key: <token>`. Nunca en la dirección.
+
+## Qué se puede consultar
+
+| Herramienta | Da | Opciones |
+|---|---|---|
+| `mi_perfil` | Perfil, objetivo de kcal y macros y última medida | — |
+| `mis_medidas` | Histórico de medidas | `desde`, `limite` |
+| `mis_confirmaciones` | Lo registrado en cada comida y sus macros | `hasta`, `dias` (máx. 14) |
+| `plan_del_dia` | Comidas, gramos, macros, lo comido y la previsión de un día | `fecha` (por defecto, hoy) |
+| `plan_de_varios_dias` | Menú de la casa y mis macros por comida | `desde`, `dias` (máx. 14) |
+| `dieta_vigente` | La dieta en vigor, por semana de la rotación | `semana` |
+| `stock_de_casa` | Alimentos, platos preparados y lo que va a ojo | `buscar`, `sitio` |
+
+Las cifras salen del mismo código que la pantalla «Hoy» (`src/lib`), no de consultas aparte.
+
+## Qué no se puede
+
+- **Escribir**: no hay herramientas de escritura y `src/mcp/readOnlyFetch.ts` solo deja pasar `GET` a una lista cerrada de tablas. No hay SQL libre ni RPC.
+- **Ver datos personales de la otra persona de la casa**: ni medidas, ni macros, ni lo que ha registrado. La función sí los lee por dentro, porque una olla o una tanda se reparte entre quienes comen, pero no salen en ninguna respuesta (`src/mcp/tools.test.ts` lo comprueba).
+- **Ver la clave `service_role`**: la pone Supabase dentro de la función y no sale de ahí. Como esa clave se salta la RLS, los filtros por casa y por persona del código son la única barrera: toda herramienta nueva necesita su test de fuga.
+
+## Conectar Claude (Pro)
+
+1. En claude.ai: **Customize > Connectors > + Add > Add custom connector**.
+2. Pegar la dirección y pulsar **Continue**.
+3. En el método de acceso elegir **API key**, pegar el token y, en **Send as**, dejar **Authorization: Bearer**. La clave va sola, sin escribir «Bearer».
+4. **Add**. En una conversación, activar el conector y preguntar, por ejemplo, «¿qué me toca comer hoy?».
+
+Si no aparece «API key»: elegir **No sign-in** y, en **Request headers**, añadir `authorization` con el valor `Bearer <token>`. Los nombres de los botones pueden variar según la versión. Ayuda oficial: [conectores personalizados](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
+## Conectar Muse
+
+No hemos encontrado documentación oficial de Meta; estos pasos salen de [guías de terceros](https://parallel.ai/articles/meta-muse-custom-integrations.md) y **están sin comprobar con Muse**.
+
+1. Pedirle en el chat que cree un **Custom Connector** con un servidor MCP, dándole la dirección y diciendo que usa Streamable HTTP y una API key como `Authorization: Bearer`.
+2. Escribir el token **solo en el aviso seguro de credenciales** que abre Muse, nunca en el chat.
+3. Probar con «¿qué hay en la nevera?».
+
+Si solo ofrece una cabecera de clave, sirve `x-api-key`.
+
+## Secretos de la función
+
+| Secreto | Qué es |
+|---|---|
+| `MCP_ACCESS_TOKEN` | El token de la primera persona. Mínimo 32 caracteres |
+| `MCP_USER_ID` | `user_id` de quien es ese token: decide de quién son los datos personales y de qué casa, el stock |
+| `MCP_ACCESS_TOKEN_2` | El token de la segunda persona de la casa, con su propio conector |
+| `MCP_USER_ID_2` | `user_id` de la segunda persona |
+
+Cada token ve solo los datos personales de su dueño; el menú y el stock de la casa son comunes. La segunda pareja es opcional: sin ella, esa persona no puede entrar y la primera sigue igual. Si falta o es corta la primera pareja y tampoco hay segunda, la función responde 503 a todo.
+
+Viven solo en Supabase (Edge Functions > Secrets). No van en el repo, ni en la PRD, ni en una PR.
+
+## Cambiar el token (rotar o revocar)
+
+1. Generar uno nuevo. Se ve en la terminal una sola vez:
+
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+   ```
+
+2. En el panel de Supabase, **Edge Functions > Secrets**, cambiar el valor de `MCP_ACCESS_TOKEN` (o `MCP_ACCESS_TOKEN_2` si es el de la segunda persona) por el nuevo. No hace falta volver a desplegar; el token anterior deja de valer.
+3. Ponerlo en cada cliente. En Claude no se puede editar el acceso de un conector: hay que quitarlo y añadirlo otra vez.
+
+Para **cortar el acceso** de una persona sin dar otro token, borrar su `MCP_ACCESS_TOKEN` (o el `_2`): su conector deja de entrar y el de la otra persona sigue igual. Cada persona tiene su token, así que rotar uno solo desconecta a su dueño.
+
+Supabase guarda en los registros de la función los 10 primeros caracteres del token. Con un token aleatorio de 43 no basta para usarlo, pero no conviene compartir esos registros.
+
+## Desplegar
+
+Se despliega solo al fusionar en `master` (`.github/workflows/deploy-functions.yml`, con el secreto `SUPABASE_ACCESS_TOKEN` del repo). A mano, o si falla el flujo:
+
+```powershell
+npm run mcp:deploy
+```
+
+Empaqueta `src/mcp` con lo que usa de `src/lib` en `supabase/functions/mcp/server.bundle.js` (ignorado por git) y lo sube. **Vercel no lo hace** (lo hace el flujo de GitHub): si cambian los cálculos de `src/lib` (objetivo, raciones, plan, stock) o las tablas que leen, hay que repetirlo o el MCP dará cifras distintas a las de la app. Si una consulta usa una tabla nueva, hay que añadirla a `READABLE_TABLES`.
+
+## Si falla
+
+| Respuesta | Causa |
+|---|---|
+| 401 `invalid_token` | Token equivocado, rotado o enviado sin `Bearer` |
+| 503 `not_configured` | Falta un secreto o el token es corto |
+| «No se han podido leer los datos.» | Fallo al leer: el motivo está en los registros de la función `mcp` |

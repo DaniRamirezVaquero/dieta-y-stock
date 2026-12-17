@@ -1,0 +1,302 @@
+import { Package, PackageOpen, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
+import { BackLink } from '@/components/BackLink'
+import { AmountWithUnit } from '@/components/AmountWithUnit'
+import { Loading } from '@/components/Loading'
+import { PageHeader } from '@/components/PageHeader'
+import { Segmented } from '@/components/Segmented'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { LOCATION_LABEL, options, type StorageLocation } from '@/lib/catalogLabels'
+import { formatDayRecent, todayISO } from '@/lib/dates'
+import { parseAmount } from '@/lib/fractions'
+import { amountFieldText, convertText, foodAmountUnits, GRAMS_UNIT, unitNamed, type AmountUnit } from '@/lib/amountUnits'
+import type { Result } from '@/lib/result'
+import { closeStock, moveStock, moveStockPart, openStock, setStockQuantity, type StockItem } from '@/lib/stock'
+import { partSetup } from '@/lib/stockPart'
+import { exactUnit, stockQuantityText } from '@/lib/stockView'
+import { stockItemPath, stockLocationPath, ROUTES } from '@/routes/paths'
+import { PlanLoadError } from '../plan/PlanLoadError'
+import { MovePart } from './MovePart'
+import { OpenedBadge } from './OpenedBadge'
+import { stockItemName, useStockData, type StockData } from './useStockData'
+
+const LOCATION_OPTIONS = options(LOCATION_LABEL)
+const MAX_GRAMS = 100000
+const MAX_SERVINGS = 100
+const GRAM_DECIMALS = 100
+
+type Action = 'move' | 'part' | 'open' | 'close' | 'quantity' | 'discard'
+type Failed = { action: Action; message: string }
+
+type PanelProps = {
+  item: StockItem
+  data: StockData
+  householdId: string
+  reload: () => Promise<boolean>
+}
+
+// Las raciones de un plato no tienen otras unidades.
+const SERVINGS_UNIT: AmountUnit = { key: 'servings', label: 'raciones', grams: 1 }
+
+// Las unidades del campo y con cuál se abre: la de la lista (ración de huevo, lata…) si son unidades exactas; si no, gramos.
+function quantityUnits(item: StockItem, data: StockData): { units: AmountUnit[]; initial: AmountUnit } {
+  if (item.dishId !== null) return { units: [SERVINGS_UNIT], initial: SERVINGS_UNIT }
+  const food = item.foodId === null ? undefined : data.foods.get(item.foodId)
+  const units = foodAmountUnits(food)
+  return { units, initial: unitNamed(units, exactUnit(item, food)?.name) }
+}
+
+// null = no vale; si no, la cantidad en gramos (o raciones) lista para guardar.
+function parseQuantity(text: string, item: StockItem, gramsPerUnit: number): number | null {
+  // En unidades se admiten fracciones («½», «1 1/2»); en gramos, decimales.
+  const typed = parseAmount(text)
+  if (typed === null) return null
+  if (item.dishId !== null) return Number.isInteger(typed) && typed <= MAX_SERVINGS ? typed : null
+  const grams = Math.round(typed * gramsPerUnit * GRAM_DECIMALS) / GRAM_DECIMALS
+  return grams <= MAX_GRAMS ? grams : null
+}
+
+function StockActions({ item, data, householdId, reload }: PanelProps) {
+  const navigate = useNavigate()
+  const name = stockItemName(item, data)
+  const { units, initial } = quantityUnits(item, data)
+  const [unitKey, setUnitKey] = useState(initial.key)
+  const unit = units.find((candidate) => candidate.key === unitKey) ?? GRAMS_UNIT
+  const setup = partSetup(item, item.foodId === null ? undefined : data.foods.get(item.foodId))
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<Failed | null>(null)
+  const [initialAmount] = useState(() => amountFieldText(item.quantity / initial.grams, initial))
+  const [amount, setAmount] = useState(initialAmount)
+  // Sin escribir nada no se guarda: cambiar de unidad no puede mover los gramos por redondeo.
+  const [typed, setTyped] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const errorOf = (action: Action) =>
+    failed?.action === action ? (
+      <p role="alert" className="text-body text-destructive">
+        {failed.message}
+      </p>
+    ) : null
+
+  // Una acción a la vez: guarda y, si sale bien, sigue con `then`. Si `then` navega (devuelve true) no se
+  // recarga: la pantalla de destino carga lo suyo y esta no llega a enseñar «Ya no está en el stock».
+  async function run<T>(action: Action, request: () => Promise<Result<T>>, then?: (value: T) => boolean) {
+    setBusy(true)
+    setFailed(null)
+    const { data: value, error } = await request()
+    if (error) {
+      setFailed({ action, message: error.message })
+      setBusy(false)
+      return
+    }
+    if (then?.(value as T)) return
+    await reload()
+    setBusy(false)
+  }
+
+  const move = (to: StorageLocation) => {
+    if (busy || to === item.location) return
+    void run('move', () => moveStock(householdId, item.id, to))
+  }
+  const movePart = (grams: number, to: StorageLocation) =>
+    void run('part', () => moveStockPart(householdId, item.id, grams, to))
+  const open = () =>
+    void run(
+      'open',
+      () => openStock(householdId, item.id),
+      (openedId) => {
+        // Se ha separado un envase del lote: lo abierto es otro envase.
+        if (openedId === item.id) return false
+        // Esta pantalla sigue montada en la ruta nueva: hay que traer el envase nuevo antes de ir a él.
+        void reload().then(() => navigate(stockItemPath(openedId), { replace: true }))
+        return true
+      },
+    )
+  const close = () => void run('close', () => closeStock(householdId, item.id))
+  const changeUnit = (key: string) => {
+    const next = units.find((candidate) => candidate.key === key)
+    if (!next) return
+    setUnitKey(key)
+    setAmount(typed ? convertText(amount, unit, next) : amountFieldText(item.quantity / next.grams, next))
+    setFailed(null)
+  }
+  const saveQuantity = (event: React.FormEvent) => {
+    event.preventDefault()
+    const quantity = parseQuantity(amount, item, unit.grams)
+    if (!typed || (unit.key === initial.key && amount.trim() === initialAmount) || quantity === item.quantity) {
+      setFailed(null)
+      return
+    }
+    if (quantity === null) {
+      setFailed({
+        action: 'quantity',
+        message:
+          item.dishId !== null ? `Las raciones van de 0 a ${MAX_SERVINGS}, enteras.` : 'Pon una cantidad válida.',
+      })
+      return
+    }
+    void run(
+      'quantity',
+      () => setStockQuantity(householdId, item.id, quantity, 'adjust'),
+      () => {
+        if (quantity > 0) return false
+        navigate(stockLocationPath(item.location))
+        return true
+      },
+    )
+  }
+  const discard = () =>
+    void run(
+      'discard',
+      () => setStockQuantity(householdId, item.id, 0, 'discard'),
+      () => {
+        navigate(stockLocationPath(item.location))
+        return true
+      },
+    )
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1.5">
+        <Segmented label="Mover a" showLabel options={LOCATION_OPTIONS} value={item.location} onChange={move} />
+        {errorOf('move')}
+        {setup && <MovePart item={item} setup={setup} busy={busy} onMove={movePart} />}
+        {errorOf('part')}
+      </div>
+
+      {item.foodId !== null && item.openedOn === null && (
+        <div className="flex flex-col gap-1.5">
+          <Button type="button" variant="outline" disabled={busy} onClick={open}>
+            <PackageOpen strokeWidth={1.9} aria-hidden />
+            Marcar abierto
+          </Button>
+          {errorOf('open')}
+        </div>
+      )}
+
+      {item.foodId !== null && item.openedOn !== null && (
+        <div className="flex flex-col gap-1.5">
+          <Button type="button" variant="outline" disabled={busy} onClick={close}>
+            <Package strokeWidth={1.9} aria-hidden />
+            Está cerrado
+          </Button>
+          <p className="text-label font-normal text-muted-foreground">Por si se marcó abierto por error.</p>
+          {errorOf('close')}
+        </div>
+      )}
+
+      <form onSubmit={saveQuantity} className="flex flex-col gap-1.5" noValidate>
+        <div className={units.length > 1 ? 'flex flex-col gap-2' : 'flex items-end gap-2'}>
+          <AmountWithUnit
+            label="Cantidad que queda"
+            value={amount}
+            unit={unit}
+            units={units}
+            errorId={failed?.action === 'quantity' ? 'stock-quantity-error' : undefined}
+            disabled={busy}
+            onUnitChange={changeUnit}
+            onChange={(value) => {
+              setAmount(value)
+              setTyped(true)
+            }}
+          />
+          <Button type="submit" disabled={busy}>
+            Guardar
+          </Button>
+        </div>
+        {failed?.action === 'quantity' && (
+          <p id="stock-quantity-error" role="alert" className="text-body text-destructive">
+            {failed.message}
+          </p>
+        )}
+      </form>
+
+      {asking ? (
+        <div className="mt-3 flex flex-col gap-2 rounded-inner bg-secondary p-2.5">
+          <p className="text-body">¿Desechar todo el {name}? Contará como comida tirada.</p>
+          <div className="flex gap-2">
+            <Button type="button" variant="destructive" disabled={busy} onClick={discard} className="flex-1">
+              {busy ? 'Desechando…' : 'Desechar'}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setAsking(false)}>
+              Cancelar
+            </Button>
+          </div>
+          {errorOf('discard')}
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          className="mt-3 text-destructive hover:text-destructive"
+          onClick={() => setAsking(true)}
+        >
+          <Trash2 strokeWidth={1.9} aria-hidden />
+          Desechar
+        </Button>
+      )}
+    </div>
+  )
+}
+
+export function StockItemPage() {
+  const auth = useAuth()
+  const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
+  const { itemId = '' } = useParams()
+  const { data, loadError, reload } = useStockData(householdId)
+  const retry = () => void reload()
+
+  if (!data) {
+    return (
+      <>
+        <BackLink to={ROUTES.stock} label="Stock" />
+        {loadError ? <PlanLoadError message={loadError} onRetry={retry} /> : <Loading />}
+      </>
+    )
+  }
+
+  const item = data.items.find((candidate) => candidate.id === itemId)
+  if (!item || !householdId) {
+    return (
+      <>
+        <BackLink to={ROUTES.stock} label="Stock" />
+        <p className="text-body text-muted-foreground">Ya no está en el stock.</p>
+      </>
+    )
+  }
+
+  const today = todayISO()
+  const food = item.foodId === null ? undefined : data.foods.get(item.foodId)
+  return (
+    <>
+      <BackLink to={stockLocationPath(item.location)} label="Stock" />
+      <PageHeader
+        title={stockItemName(item, data)}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="tabular-nums">
+              {stockQuantityText(item, food, true)} · {LOCATION_LABEL[item.location]}
+            </span>
+            {item.dishId !== null && <Badge>Hecho el {formatDayRecent(item.createdAt.slice(0, 10), today)}</Badge>}
+            {item.openedOn !== null && (
+              <OpenedBadge openedOn={item.openedOn} openDays={food?.openDays ?? null} today={today} />
+            )}
+          </span>
+        }
+      />
+      {loadError && <PlanLoadError message={loadError} onRetry={retry} />}
+      <Card>
+        <StockActions
+          key={`${item.id}-${item.quantity}-${item.location}`}
+          item={item}
+          data={data}
+          householdId={householdId}
+          reload={reload}
+        />
+      </Card>
+    </>
+  )
+}

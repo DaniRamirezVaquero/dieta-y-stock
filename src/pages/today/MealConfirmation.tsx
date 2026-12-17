@@ -1,0 +1,79 @@
+import { TriangleAlert } from 'lucide-react'
+import { Link } from 'react-router'
+import { Button } from '@/components/ui/button'
+import type { MenuEntry } from '@/lib/dayMenu'
+import type { Catalog } from '@/lib/dayPortions'
+import { formatDecimal } from '@/lib/decimal'
+import type { MealConfirmation as Confirmation, MissingLine } from '@/lib/mealLogs'
+import type { MealTimes } from '@/lib/mealSchedule'
+import { isConfirmable, needsConfirmation } from '@/lib/pendingMeals'
+import { pluralizeUnit } from '@/lib/text'
+import { confirmMealPath } from '@/routes/paths'
+import { ConfirmedLines, ConfirmedMenu, type ConfirmedActions } from './ConfirmedMeal'
+import { QuickConfirm, type QuickConfirmContext } from './QuickConfirm'
+import type { DayPerson } from './useDayPortions'
+
+function missingText(line: MissingLine, catalog: Catalog): string {
+  if (line.dishId !== null) return `${pluralizeUnit(line.quantity, 'ración')} de ${catalog.dishes.get(line.dishId)?.name ?? 'un plato'}`
+  const name = (line.foodId ? catalog.foods.get(line.foodId)?.name : undefined) ?? 'un alimento'
+  return `${formatDecimal(line.quantity, 0)} g de ${name.toLowerCase()}`
+}
+
+type Props = {
+  entry: MenuEntry
+  // Quienes se ven: en «Mi día», solo quien mira.
+  people: DayPerson[]
+  mine: boolean
+  catalog: Catalog
+  date: string
+  now: Date
+  // Horario de quien mira (pendingMeals.ts).
+  times: MealTimes
+  confirmation: Confirmation | undefined
+  // Lo ya confirmado (líneas y «⋯»), si la tarjeta no lo enseña ya en su cabecera.
+  actions: ConfirmedActions
+  showSummary: boolean
+  quick: QuickConfirmContext
+}
+
+// Pie de la tarjeta de comida: enseñar cómo quedó cada persona (y permitir deshacerlo) y pedir lo que falte.
+export function MealConfirmation(props: Props) {
+  const { entry, people, mine, catalog, date, now, times, confirmation, actions, showSummary, quick } = props
+  const confirmable = needsConfirmation(entry) && isConfirmable(date, entry.meal, now, times)
+  const logs = confirmation?.logs.filter((log) => people.some((item) => item.member.userId === log.userId)) ?? []
+  const pending = people.filter((item) => !logs.some((log) => log.userId === item.member.userId))
+  return (
+    <>
+      {showSummary && confirmation && logs.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-inner bg-secondary p-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <ConfirmedLines people={people} logs={logs} />
+            <ConfirmedMenu actions={actions} />
+          </div>
+          {actions.undo}
+        </div>
+      )}
+      {confirmation && confirmation.missing.length > 0 && (
+        <p role="status" className="flex items-start gap-2 rounded-card bg-warning-soft p-3 text-body text-warning-foreground">
+          <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
+          <span>Faltaban {confirmation.missing.map((line) => missingText(line, catalog)).join(', ')} al confirmar.</span>
+        </p>
+      )}
+      {pending.length > 0 &&
+        confirmable &&
+        // En «Mi día», que otra persona haya confirmado no cambia lo que se me pide.
+        (!confirmation || (mine && logs.length === 0) ? (
+          <QuickConfirm {...quick} entry={entry} date={date} only={mine ? people[0].member.userId : null} />
+        ) : (
+          <Button asChild className="w-full">
+            {/* Con una sola persona se pregunta solo por ella: quien se resolvió solo no se guarda de paso. */}
+            <Link
+              to={confirmMealPath(date, entry.meal, { person: pending.length === 1 ? pending[0].member.userId : undefined })}
+            >
+              Confirmar {pending.length === 1 ? `lo de ${pending[0].member.displayName}` : 'lo que falta'}
+            </Link>
+          </Button>
+        ))}
+    </>
+  )
+}

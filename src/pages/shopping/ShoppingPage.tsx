@@ -1,0 +1,997 @@
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  House,
+  Plus,
+  Ban,
+  ShoppingBasket,
+  TriangleAlert,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
+import { FloatingNotice } from '@/components/FloatingNotice'
+import { FoldSection } from '@/components/FoldSection'
+import { Loading } from '@/components/Loading'
+import { PageHeader } from '@/components/PageHeader'
+import { StickySaveBar } from '@/components/StickySaveBar'
+import { Segmented } from '@/components/Segmented'
+import { Button } from '@/components/ui/button'
+import { Card, CardDescription, CardTitle } from '@/components/ui/card'
+import { STORE_LABEL, type StorageLocation, type StoreKind } from '@/lib/catalogLabels'
+import { addDays, formatDateRange, formatWeekRange, isValidISODate, isoWeekday, mondayOf, todayISO } from '@/lib/dates'
+import { setFoodPresence } from '@/lib/foodPresence'
+import { STORE_ICON } from '@/lib/storeIcons'
+import { deleteFood, fetchFoods, quickFoodDraft, setFoodStore, type Food } from '@/lib/foods'
+import { fetchShoppingMargin } from '@/lib/household'
+import { fetchMercadonaAisles, type MercadonaAisle } from '@/lib/mercadona'
+import { formatNumber } from '@/lib/nutrition'
+import { purchaseAmountText, roundPurchase } from '@/lib/purchaseRounding'
+import { buildShoppingList, rowKey, SHOPPING_MARGIN_DEFAULT, splitBought, splitFreshWeeks, STORE_ORDER, type ShoppingRow as Row } from '@/lib/shoppingList'
+import { computeNeeds } from '@/lib/shoppingNeeds'
+import { withExtras } from '@/lib/shoppingExtras'
+import { removeShoppingExtras } from '@/lib/shoppingExtrasData'
+import { addShoppingSkip, removeShoppingSkip } from '@/lib/shoppingSkips'
+import { rotationWeekAt, type ListScope } from '@/lib/shoppingRange'
+import { pendingStoreLines, storeLines } from '@/lib/shoppingStore'
+import { loadShoppingStatic, loadShoppingStock, type ShoppingStatic, type ShoppingStock } from '@/lib/shoppingWeek'
+import { replaceDietFood } from '@/lib/replaceFood'
+import { addStock, undoPurchase } from '@/lib/stock'
+import { preparedByDish } from '@/lib/stockView'
+import { ROUTES, profilePath, storeShoppingPath } from '@/routes/paths'
+import { ENTER_MS, LEAVE_MS, SETTLE_MS } from '@/lib/shoppingSettle'
+import { asBoolean, isString, listOf, oneOf, usePersistedState } from '@/lib/usePersistedState'
+import { cn } from '@/lib/utils'
+import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
+import { PlanLoadError } from '../plan/PlanLoadError'
+import { AddToList } from './AddToList'
+import { ShoppingRow, type RowError, type RowPanel } from './ShoppingRow'
+import { useDeferredRemoval } from './useDeferredRemoval'
+import { useShoppingNewFood } from './useShoppingNewFood'
+import { useSwipeHint } from './useSwipeHint'
+
+// «Otra» en el catálogo es «Otra / online» en la lista de la compra.
+const STORE_HEADING = { ...STORE_LABEL, other: 'Otra / online' }
+
+function StoreIcon({ store }: { store: StoreKind }) {
+  const Icon = STORE_ICON[store]
+  return <Icon className="size-5 shrink-0 text-primary" strokeWidth={1.9} aria-hidden />
+}
+
+// Aviso con el que el servidor rechaza una compra tocada: en la fila va como enlace a Stock.
+const STOCK_HINT = ' ajústala desde Stock.'
+const TOUCHED_MESSAGE = `Esa compra ya se ha tocado en el stock:${STOCK_HINT}`
+
+function toRowError(message: string): RowError {
+  return message.endsWith(STOCK_HINT)
+    ? { message: message.slice(0, -STOCK_HINT.length), stockLink: true }
+    : { message, stockLink: false }
+}
+
+
+// El stock va con la semana y el alcance que se pidieron: una respuesta de otra lista no se aplica.
+type WeekStock = ShoppingStock & { monday: string; scope: ListScope }
+type RowOutcome = { error: string | null; refreshed: boolean }
+
+// ?semana=YYYY-MM-DD solo vale si es un lunes; si no, la semana de hoy.
+function mondayFromParam(param: string | null): string {
+  return param && isValidISODate(param) && isoWeekday(param) === 1 ? param : mondayOf(todayISO())
+}
+
+// ?alcance=semana limita la lista a esta semana; =dieta, hasta el final de la dieta; sin él (o con otro valor), el
+// último alcance elegido aquí.
+const scopeFromParam = (param: string | null, remembered: ListScope): ListScope =>
+  param === 'semana' ? 'week' : param === 'dieta' ? 'diet' : remembered
+const parseScope = oneOf<ListScope>(['week', 'diet'])
+const isStore = (raw: unknown): raw is StoreKind => STORE_ORDER.includes(raw as StoreKind)
+// De entrada, Mercadona abierta y las demás tiendas plegadas; luego manda lo que haga la persona.
+const FOLDED_STORES_AT_FIRST = STORE_ORDER.filter((store) => store !== 'mercadona')
+const SCOPE_OPTIONS = [
+  { value: 'week', label: 'Esta semana' },
+  { value: 'diet', label: 'Toda la dieta' },
+] as const
+
+// Un producto de la casa quitado que aún se puede recuperar.
+type Removal = { foodId: string; key: string; name: string }
+
+// Las filas se separan con una línea que cada una lleva dentro, para que no llegue a los bordes de la tarjeta.
+const ROW_LIST = 'flex flex-col [&>li+li_[data-row-line]]:border-t'
+
+export function ShoppingPage() {
+  const auth = useAuth()
+  const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
+  const [params, setParams] = useSearchParams()
+  const monday = mondayFromParam(params.get('semana'))
+  const [rememberedScope, setRememberedScope] = usePersistedState<ListScope>('shopping:scope', 'diet', { parse: parseScope })
+  const scope = scopeFromParam(params.get('alcance'), rememberedScope)
+  const thisMonday = mondayOf(todayISO())
+
+  const [statics, setStatics] = useState<ShoppingStatic | null>(null)
+  const [stockState, setStockState] = useState<WeekStock | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [busyRows, setBusyRows] = useState<string[]>([])
+  const [rowErrors, setRowErrors] = useState<Record<string, RowError>>({})
+  // Lo que se ve al instante al marcar o desmarcar, hasta que llega el stock real.
+  const [optimistic, setOptimistic] = useState<Record<string, boolean>>({})
+  const [reloads, setReloads] = useState(0)
+  // Margen de compra de la casa: null hasta leerlo (la lista no se pinta antes para que no cambie al llegar).
+  const [marginPct, setMarginPct] = useState<number | null>(null)
+  // Aviso flotante de lo que no se ve en la propia lista (marcar y desmarcar sí se ve: no avisa); «Dónde guardar»
+  // vuelve aquí con el aviso de que la compra ya está guardada.
+  const arrivedStored = (useLocation().state as { stored?: boolean } | null)?.stored === true
+  const [notice, setNotice] = useState<string | null>(arrivedStored ? 'Compra guardada.' : null)
+  // Lo último que se ha saltado con «Esta vez no», que aún se puede deshacer desde el aviso.
+  const [justSkipped, setJustSkipped] = useState<{ foodId: string; listWeek: string; name: string } | null>(null)
+  // Marcar y desmarcar mueve la fila de grupo: se dice solo a quien usa lector de pantalla.
+  const [announcement, setAnnouncement] = useState('')
+  // Filas que se quedan en su sitio hasta que acaba de guardarse (las que se compran desde el editor).
+  const [heldRows, setHeldRows] = useState<string[]>([])
+  // Filas recién marcadas que aún no bajan a «Comprado»: se ven marcadas en su sitio hasta que pasa `SETTLE_MS`.
+  const [settling, setSettling] = useState<string[]>([])
+  const settleTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  // Filas que se pliegan al irse de su tienda y filas que acaban de llegar a su nuevo grupo (solo para animarlas).
+  const [leaving, setLeaving] = useState<string[]>([])
+  const [entering, setEntering] = useState<string[]>([])
+  // Lo plegado y desplegado se conserva al salir de la pantalla y volver.
+  const [boughtOpen, setBoughtOpen] = usePersistedState('shopping:boughtOpen', false, { parse: asBoolean })
+  // Tiendas plegadas (se recuerda aunque la tienda desaparezca y vuelva).
+  const [foldedStores, setFoldedStores] = usePersistedState('shopping:foldedStores', FOLDED_STORES_AT_FIRST, {
+    parse: listOf(isStore),
+  })
+  // Semanas de compra plegadas (lunes).
+  const [foldedWeeks, setFoldedWeeks] = usePersistedState<string[]>('shopping:foldedWeeks', [], { parse: listOf(isString) })
+  const [skippedOpen, setSkippedOpen] = usePersistedState('shopping:skippedOpen', false, { parse: asBoolean })
+  const [coveredOpen, setCoveredOpen] = usePersistedState('shopping:coveredOpen', false, { parse: asBoolean })
+  const { showHint, dismissHint } = useSwipeHint()
+  // Panel para apuntar cosas de la casa que no vienen de la dieta.
+  const [addOpen, setAddOpen] = useState(false)
+  // El panel abierto debajo de una fila: uno solo en toda la lista; abrir otro reemplaza al anterior.
+  const [openPanel, setOpenPanel] = useState<{ key: string; panel: RowPanel } | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  // Casilla a la que llevar el foco cuando la fila enfocada se mueva de grupo y lo pierda.
+  const focusAfterMove = useRef<string | null>(null)
+  // Con una fila que baja tras la espera: el foco no se mueve hasta que esa fila ya no está entre las pendientes.
+  const focusFromRow = useRef<string | null>(null)
+  // Cada carga del stock lleva un número: solo vale la última.
+  const stockLoadRef = useRef(0)
+  const busyRef = useRef(new Set<string>())
+  // Pasillos de Mercadona: si fallan, Mercadona va en una sola sección (no es motivo para no enseñar la lista).
+  const [aisles, setAisles] = useState<ReadonlyMap<number, MercadonaAisle> | null>(null)
+
+  useEffect(() => {
+    if (!householdId) return
+    let ignore = false
+    void fetchMercadonaAisles().then(({ data }) => {
+      if (!ignore && data) setAisles(data)
+    })
+    return () => {
+      ignore = true
+    }
+  }, [householdId])
+
+  useEffect(() => {
+    if (!householdId) return
+    let ignore = false
+    const load = ++stockLoadRef.current
+    // Las semanas de compra salen del alcance, así que el stock se pide cuando ya se conocen.
+    void (async () => {
+      const loadedStatic = await loadShoppingStatic(householdId, monday, todayISO(), scope)
+      if (ignore) return
+      if (!loadedStatic.data) {
+        setLoadError(loadedStatic.error?.message ?? null)
+        return
+      }
+      const loadedStock = await loadShoppingStock(householdId, loadedStatic.data.range.mondays)
+      if (ignore) return
+      setStatics(loadedStatic.data)
+      setLoadError(loadedStock.error?.message ?? null)
+      if (loadedStock.data && load === stockLoadRef.current) {
+        setStockState({ ...loadedStock.data, monday, scope })
+        setOptimistic({})
+      }
+    })()
+    return () => {
+      ignore = true
+    }
+  }, [householdId, monday, scope, reloads])
+
+  useEffect(() => {
+    if (!householdId) return
+    let ignore = false
+    void fetchShoppingMargin(householdId).then((result) => {
+      if (!ignore) setMarginPct((current) => result.data ?? current ?? SHOPPING_MARGIN_DEFAULT)
+    })
+    return () => {
+      ignore = true
+    }
+  }, [householdId, reloads])
+
+  useEffect(() => {
+    const timers = settleTimers.current
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer)
+      timers.clear()
+    }
+  }, [])
+
+  // Sin dependencias a propósito: corre tras cada render, cuando la fila ya está en su nuevo grupo. Solo
+  // mueve el foco si se ha perdido (cae en <body>): si la persona ya está en otra fila, no se le quita.
+  useEffect(() => {
+    const key = focusAfterMove.current
+    if (!key) return
+    const from = focusFromRow.current
+    if (from && listRef.current?.querySelector(`[data-pending-food="${CSS.escape(from)}"]`)) return
+    focusAfterMove.current = null
+    focusFromRow.current = null
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    listRef.current?.querySelector<HTMLElement>(`[data-pending-food="${CSS.escape(key)}"] input`)?.focus({ preventScroll: true })
+  })
+
+  const ready =
+    statics?.monday === monday && statics.scope === scope && stockState?.monday === monday && stockState.scope === scope
+  async function deleteRemoved({ foodId, key }: Removal) {
+    const { error } = await deleteFood(foodId)
+    if (error) return setRowErrors((now) => ({ ...now, [key]: { message: error.message, stockLink: false } }))
+    setStatics((now) => now && { ...now, data: { ...now.data, foods: now.data.foods.filter((food) => food.id !== foodId) } })
+  }
+  const removal = useDeferredRemoval(deleteRemoved)
+  // Alimento creado desde «Añadir a la lista» o «Cambiar por»: entra en los de la lista sin recargarla.
+  const newFood = useShoppingNewFood(householdId ?? '', (food) =>
+    setStatics((now) => {
+      if (!now || now.data.foods.some((candidate) => candidate.id === food.id)) return now
+      const foods = [...now.data.foods, food].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+      return { ...now, data: { ...now.data, foods } }
+    }),
+  )
+  // Cada recarga de los productos de casa lleva un número: con dos toques seguidos solo vale la última.
+  const householdLoadRef = useRef(0)
+  const removalNoticeRef = useRef<HTMLDivElement>(null)
+  const { commit: commitRemoval, hidden: removedFoods } = removal
+  // Otro aviso ocupa el sitio del de quitar: lo quitado queda quitado.
+  useEffect(() => {
+    if (notice) void commitRemoval()
+  }, [notice, commitRemoval])
+
+  const foods = useMemo(
+    () => new Map((statics?.data.foods ?? []).filter((food) => !removedFoods.includes(food.id)).map((food) => [food.id, food])),
+    [statics, removedFoods],
+  )
+  // Los alimentos entre los que elegir al cambiar uno en la dieta (los productos de la casa no son de la dieta).
+  const swapChoices = useMemo(() => [...foods.values()].filter((food) => !food.household), [foods])
+  const needs = useMemo(() => {
+    if (!ready || !statics || !stockState) return null
+    const planned = computeNeeds({
+      days: statics.views,
+      batches: statics.data.plan.batches,
+      prepared: preparedByDish(stockState.stock),
+      today: todayISO(),
+    })
+    return withExtras(planned, stockState.extras, statics.range.mondays)
+  }, [ready, statics, stockState])
+  const list = useMemo(() => {
+    if (!needs || !statics || !stockState || marginPct === null) return null
+    return buildShoppingList({
+      needs,
+      foods,
+      stock: stockState.stock,
+      purchases: stockState.purchases,
+      mondays: statics.range.mondays,
+      weekOf: (weekMonday) => rotationWeekAt(statics.data.diets, weekMonday),
+      presence: stockState.presence,
+      skips: new Set(stockState.skips.map((skip) => rowKey(skip))),
+      aisles: aisles ?? undefined,
+      today: todayISO(),
+      marginPct,
+    })
+  }, [needs, statics, stockState, foods, aisles, marginPct])
+  const shownMargin = marginPct ?? SHOPPING_MARGIN_DEFAULT
+  // Lo comprado hoy que aún se puede colocar en su sitio.
+  const storeAll = useMemo(
+    () => (needs && stockState ? storeLines({ purchases: stockState.purchases, foods, needs, today: todayISO() }) : []),
+    [needs, stockState, foods],
+  )
+  // Lo que queda por recolocar (el contador del botón).
+  const toStore = useMemo(() => pendingStoreLines(storeAll), [storeAll])
+
+  const reload = useCallback(() => {
+    setLoadError(null)
+    setReloads((count) => count + 1)
+  }, [])
+  const goToWeek = (target: string) => {
+    setParams((now) => {
+      const next = new URLSearchParams(now)
+      next.set('semana', target)
+      return next
+    })
+    setLoadError(null)
+    setRowErrors({})
+    setOptimistic({})
+    setNotice(null)
+    setJustSkipped(null)
+  }
+
+  if (!householdId) return null
+
+  const pastWeek = ready && statics?.range.dates.length === 0
+  const canSpan = statics?.monday === monday && statics.range.canSpan && !pastWeek
+  const header = (
+    <>
+      <PageHeader
+        title="Compra"
+        subtitle={
+          <span className="block tabular-nums">
+            {ready && statics ? formatDateRange(monday, statics.range.end) : formatWeekRange(monday)} · ya descontado el stock
+          </span>
+        }
+        action={
+          <div className="flex gap-2">
+            {ready && !pastWeek && (
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                aria-label="Añadir a la lista"
+                aria-expanded={addOpen}
+                onClick={() => setAddOpen((now) => !now)}
+              >
+                <Plus strokeWidth={1.9} aria-hidden />
+              </Button>
+            )}
+            <Button type="button" size="icon" variant="outline" aria-label="Semana anterior" onClick={() => goToWeek(addDays(monday, -7))}>
+              <ChevronLeft strokeWidth={1.9} aria-hidden />
+            </Button>
+            <Button type="button" size="icon" variant="outline" aria-label="Semana siguiente" onClick={() => goToWeek(addDays(monday, 7))}>
+              <ChevronRight strokeWidth={1.9} aria-hidden />
+            </Button>
+          </div>
+        }
+      />
+      {canSpan && (
+        <div className="mb-4">
+          <Segmented
+            label="Alcance de la lista"
+            options={SCOPE_OPTIONS}
+            value={scope}
+            onChange={(value) => {
+              setRememberedScope(value)
+              setParams((now) => {
+                const next = new URLSearchParams(now)
+                next.set('alcance', value === 'week' ? 'semana' : 'dieta')
+                return next
+              }, { preventScrollReset: true })
+            }}
+          />
+        </div>
+      )}
+      {monday !== thisMonday && !pastWeek && (
+        <Button type="button" variant="ghost" className="-ml-3 -mt-2 mb-2 self-start" onClick={() => goToWeek(thisMonday)}>
+          Esta semana
+        </Button>
+      )}
+    </>
+  )
+
+  if (!ready || !statics || !stockState || !list) {
+    return (
+      <>
+        {header}
+        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <Loading />}
+      </>
+    )
+  }
+
+  const setBusy = (key: string, busy: boolean) =>
+    setBusyRows((now) => (busy ? [...now, key] : now.filter((id) => id !== key)))
+  const setRowError = (key: string, error: RowError | null) =>
+    setRowErrors((now) => {
+      const { [key]: _gone, ...rest } = now
+      return error === null ? rest : { ...rest, [key]: error }
+    })
+  const setOptimisticFor = (key: string, checked: boolean | null) =>
+    setOptimistic((now) => {
+      const { [key]: _gone, ...rest } = now
+      return checked === null ? rest : { ...rest, [key]: checked }
+    })
+
+  // Solo recarga el stock y las compras: las dietas no cambian al marcar. Una respuesta que ya no es la
+  // última se descarta; un fallo sale como aviso general. Devuelve false si falló.
+  async function refreshStock(): Promise<boolean> {
+    if (!householdId || !statics) return true
+    const load = ++stockLoadRef.current
+    const { data, error } = await loadShoppingStock(householdId, statics.range.mondays)
+    if (load !== stockLoadRef.current) return true
+    if (data) {
+      setStockState({ ...data, monday, scope })
+      return true
+    }
+    setLoadError(error?.message ?? null)
+    return false
+  }
+
+  // Tras apuntar o quitar un producto de la casa: sus alimentos y su «hay / no hay» (el resto de la lista no cambia).
+  async function refreshHousehold(): Promise<void> {
+    if (!householdId || !statics) return
+    const load = ++householdLoadRef.current
+    const [loadedFoods] = await Promise.all([fetchFoods(householdId, { withHousehold: true }), refreshStock()])
+    if (load !== householdLoadRef.current) return
+    if (!loadedFoods.data) {
+      setLoadError(loadedFoods.error?.message ?? null)
+      return
+    }
+    const foodsNow = loadedFoods.data
+    setStatics((now) =>
+      now && now.monday === statics.monday && now.scope === statics.scope ? { ...now, data: { ...now.data, foods: foodsNow } } : now,
+    )
+  }
+
+  // Una acción por fila a la vez (la comprobación va antes de cualquier await). La casilla cambia al
+  // instante y vuelve atrás si falla; si la acción se hizo pero la recarga falló, se queda como está.
+  async function withRow(key: string, target: boolean, action: () => Promise<RowOutcome>): Promise<boolean> {
+    if (busyRef.current.has(key)) return false
+    busyRef.current.add(key)
+    setRowError(key, null)
+    setBusy(key, true)
+    setOptimisticFor(key, target)
+    let outcome: RowOutcome = { error: null, refreshed: true }
+    try {
+      outcome = await action()
+      if (outcome.error) setRowError(key, toRowError(outcome.error))
+      return outcome.error === null
+    } finally {
+      busyRef.current.delete(key)
+      setBusy(key, false)
+      if (outcome.error !== null || outcome.refreshed) setOptimisticFor(key, null)
+    }
+  }
+
+  // Una fila «hay / no hay» no mete envases: marcarla apunta que hay (de esta lista) y desmarcarla, que no.
+  async function markPresence(row: Row, present: boolean): Promise<boolean> {
+    return withRow(rowKey(row), present, async () => {
+      if (!householdId) return { error: null, refreshed: true }
+      const { error } = await setFoodPresence(householdId, row.foodId, present, present ? row.listWeek : null)
+      if (error) return { error: error.message, refreshed: true }
+      return { error: null, refreshed: await refreshStock() }
+    })
+  }
+
+  async function buy(row: Row, grams: number, location: StorageLocation): Promise<boolean> {
+    if (row.presence) return markPresence(row, true)
+    return withRow(rowKey(row), true, async () => {
+      if (!householdId) return { error: null, refreshed: true }
+      const { error } = await addStock(householdId, {
+        kind: 'purchase',
+        foodId: row.foodId,
+        quantity: grams,
+        location,
+        listWeek: row.listWeek,
+      })
+      if (error) return { error: error.message, refreshed: true }
+      return { error: null, refreshed: await refreshStock() }
+    })
+  }
+
+  // Desmarcar deshace cada compra de esta fila (mismo alimento y sus semanas de compra). Si alguna ya no está
+  // intacta no se deshace ninguna; si no, se intentan todas y se cuenta cuántas se han deshecho.
+  async function unbuy(row: Row): Promise<boolean> {
+    if (row.presence) return markPresence(row, false)
+    return withRow(rowKey(row), false, async () => {
+      if (!householdId) return { error: null, refreshed: true }
+      const mine =
+        stockState?.purchases.filter((item) => item.foodId === row.foodId && row.purchaseWeeks.includes(item.listWeek)) ?? []
+      if (mine.some((purchase) => purchase.touched)) return { error: TOUCHED_MESSAGE, refreshed: true }
+      const failures: string[] = []
+      for (const purchase of mine) {
+        const { error } = await undoPurchase(householdId, purchase.itemId)
+        if (error) failures.push(error.message)
+      }
+      const refreshed = await refreshStock()
+      if (failures.length === 0) return { error: null, refreshed }
+      const undone = mine.length - failures.length
+      const prefix = undone > 0 ? `Se han deshecho ${undone} de ${mine.length} compras. ` : ''
+      return { error: `${prefix}${failures[0]}`, refreshed }
+    })
+  }
+
+  // Marcar o desmarcar mueve la fila de grupo al instante, así que el foco que tenía se pierde: pasa a la
+  // casilla pendiente vecina (o a la propia fila si vuelve a su tienda) y se avisa del cambio.
+  function neighbourCheckbox(key: string): string | null {
+    const boxes = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-pending-food]') ?? []).filter(
+      (box) => box.closest('[inert]') === null,
+    )
+    const index = boxes.findIndex((box) => box.dataset.pendingFood === key)
+    return (boxes[index + 1] ?? boxes[index - 1])?.dataset.pendingFood ?? null
+  }
+
+  const without = (key: string) => (now: string[]) => now.filter((id) => id !== key)
+
+  // La fila que llega a su grupo entra con una animación corta, y se deja de marcar al acabar.
+  function markEntering(key: string) {
+    setEntering((now) => [...now, key])
+    setTimeout(() => setEntering(without(key)), ENTER_MS)
+  }
+
+  function cancelSettling(key: string) {
+    const timer = settleTimers.current.get(key)
+    if (timer !== undefined) clearTimeout(timer)
+    settleTimers.current.delete(key)
+    setSettling(without(key))
+    setLeaving(without(key))
+    if (focusFromRow.current === key) {
+      focusFromRow.current = null
+      focusAfterMove.current = null
+    }
+  }
+
+  // Pasada la espera, la fila se pliega, baja a «Comprado» y se avisa (con «Deshacer»). Cada paso sustituye al
+  // temporizador anterior, así que cancelar en cualquier punto corta la cadena.
+  function startSettleTimer(row: Row) {
+    const key = rowKey(row)
+    settleTimers.current.set(
+      key,
+      setTimeout(() => {
+        setLeaving((now) => [...now, key])
+        settleTimers.current.set(
+          key,
+          setTimeout(() => {
+            settleTimers.current.delete(key)
+            focusAfterMove.current = neighbourCheckbox(key)
+            focusFromRow.current = key
+            setSettling(without(key))
+            setLeaving(without(key))
+            markEntering(key)
+            setAnnouncement(`${row.name}, comprado.`)
+          }, LEAVE_MS),
+        )
+      }, SETTLE_MS),
+    )
+  }
+
+  async function toggle(row: Row, checked: boolean) {
+    const food = foods.get(row.foodId)
+    const key = rowKey(row)
+    if (!food || busyRef.current.has(key)) return
+    if (checked) {
+      cancelSettling(key)
+      // Si aún no había bajado, el foco no se ha movido y no hay nada que avisar.
+      const wasSettling = settling.includes(key)
+      focusAfterMove.current = key
+      setNotice(null)
+      setAnnouncement(wasSettling ? '' : `${row.name} vuelve a la lista.`)
+      if (await unbuy(row)) {
+        if (!wasSettling) markEntering(key)
+      } else {
+        // El error de la fila está en «Comprado»: se abre para que se vea.
+        setAnnouncement('')
+        setBoughtOpen(true)
+      }
+      return
+    }
+    // La fila se queda en su sitio, marcada, hasta que pasa la espera.
+    setSettling((now) => [...now, key])
+    const proposal = row.toBuy ?? roundPurchase(1, food)
+    if (await buy(row, proposal.grams, food.location)) startSettleTimer(row)
+    else cancelSettling(key)
+  }
+
+  // Compra desde el editor de la fila: no se mueve hasta que guarda, para no perder lo escrito si falla.
+  async function buyFromEditor(row: Row, grams: number, location: StorageLocation): Promise<boolean> {
+    const key = rowKey(row)
+    const next = neighbourCheckbox(key)
+    setHeldRows((now) => [...now, key])
+    let done = false
+    try {
+      done = await buy(row, grams, location)
+    } finally {
+      setHeldRows((now) => now.filter((id) => id !== key))
+    }
+    if (done) {
+      focusAfterMove.current = next
+      setAnnouncement(`${row.name}, comprado.`)
+    }
+    return done
+  }
+
+  // Quitar un producto de la casa de la lista es dejar de llevar su «hay / no hay»: se borra del catálogo de la casa.
+  // Un producto de la casa se quita con «Deshacer»: desaparece ya y se borra cuando se va el aviso.
+  function removeHousehold(row: Row) {
+    const key = rowKey(row)
+    if (busyRef.current.has(key)) return
+    setRowError(key, null)
+    setNotice(null)
+    removal.request({ foodId: row.foodId, key, name: row.name })
+    // El botón desaparece con la fila: el foco va al aviso, a un tabulador de «Deshacer».
+    removalNoticeRef.current?.focus({ preventScroll: true })
+  }
+
+  function undoRemoval() {
+    const item = removal.undo()
+    if (item) focusAfterMove.current = item.key
+  }
+
+  // Quitar lo añadido a mano de un alimento: se borran sus extras hasta esta lista; lo que pida el plan sigue.
+  async function removeExtras(row: Row) {
+    if (!householdId || !statics) return
+    const key = rowKey(row)
+    if (busyRef.current.has(key)) return
+    busyRef.current.add(key)
+    setRowError(key, null)
+    setBusy(key, true)
+    focusAfterMove.current = neighbourCheckbox(key)
+    try {
+      const { error } = await removeShoppingExtras(householdId, row.foodId, statics.range.mondays[statics.range.mondays.length - 1])
+      if (error) return setRowError(key, { message: error.message, stockLink: false })
+      setNotice(`${row.name}, quitado de la lista.`)
+      await refreshStock()
+    } finally {
+      busyRef.current.delete(key)
+      setBusy(key, false)
+    }
+  }
+
+  // «Esta vez no»: la fila sale de la lista de esa semana de compra sin tocar stock ni dieta; el aviso lo deshace.
+  async function skipRow(row: Row) {
+    if (!householdId) return
+    const key = rowKey(row)
+    if (busyRef.current.has(key)) return
+    busyRef.current.add(key)
+    setRowError(key, null)
+    setBusy(key, true)
+    const next = neighbourCheckbox(key)
+    try {
+      const { error } = await addShoppingSkip(householdId, row.foodId, row.listWeek)
+      if (error) return setRowError(key, { message: error.message, stockLink: false })
+      focusAfterMove.current = next
+      setNotice(null)
+      setJustSkipped({ foodId: row.foodId, listWeek: row.listWeek, name: row.name })
+      await refreshStock()
+    } finally {
+      busyRef.current.delete(key)
+      setBusy(key, false)
+    }
+  }
+
+  async function unskipRow(row: Pick<Row, 'foodId' | 'listWeek' | 'name'>) {
+    if (!householdId) return
+    const key = rowKey(row)
+    if (busyRef.current.has(key)) return
+    busyRef.current.add(key)
+    setBusy(key, true)
+    try {
+      const { error } = await removeShoppingSkip(householdId, row.foodId, row.listWeek)
+      setJustSkipped((now) => (now && rowKey(now) === key ? null : now))
+      if (error) return setNotice(error.message)
+      focusAfterMove.current = key
+      await refreshStock()
+    } finally {
+      busyRef.current.delete(key)
+      setBusy(key, false)
+    }
+  }
+
+  // La importación se equivocó de alimento: se cambia en toda la dieta y la lista se recalcula entera.
+  async function swapFood(row: Row, to: Food): Promise<string | null> {
+    if (!householdId) return null
+    const { error } = await replaceDietFood(householdId, row.foodId, to.id)
+    if (error) return error.message
+    setNotice(`${row.name} cambiado por ${to.name} en la dieta.`)
+    reload()
+    return null
+  }
+
+  // Cambiar el comercio de un alimento: se guarda y la lista se recalcula con el alimento cambiado (la fila pasa de
+  // grupo sin recargar). Devuelve el error, que la fila enseña.
+  async function changeStore(row: Row, store: StoreKind): Promise<string | null> {
+    if (!householdId) return null
+    const key = rowKey(row)
+    const next = neighbourCheckbox(key)
+    const { error } = await setFoodStore(householdId, row.foodId, store)
+    if (error) return error.message
+    focusAfterMove.current = next
+    setStatics((now) =>
+      now
+        ? { ...now, data: { ...now.data, foods: now.data.foods.map((food) => (food.id === row.foodId ? { ...food, store } : food)) } }
+        : now,
+    )
+    setNotice(`${row.name} pasa a ${STORE_HEADING[store]}.`)
+    return null
+  }
+
+  const isChecked = (row: Row) => optimistic[rowKey(row)] ?? row.checked
+  const isBought = (row: Row) => (settling.includes(rowKey(row)) ? false : heldRows.includes(rowKey(row)) ? row.checked : isChecked(row))
+  const { pending, done: doneStores } = splitBought(list.stores, isBought)
+  const { pending: pendingWeeks, done: doneWeeks } = splitFreshWeeks(list.freshWeeks, isBought)
+  const done = [...doneStores, ...doneWeeks].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  const total =
+    list.stores.reduce((sum, group) => sum + group.rows.length, 0) +
+    list.freshWeeks.reduce((sum, week) => sum + week.rows.length, 0)
+  const nothingPending = pending.length === 0 && pendingWeeks.length === 0
+  const renderRow = (row: Row, pendingGroup = true, withStore = !pendingGroup) => {
+    const food = foods.get(row.foodId)
+    const key = rowKey(row)
+    return food ? (
+      <ShoppingRow
+        key={key}
+        row={row}
+        food={food}
+        checked={isChecked(row)}
+        busy={busyRows.includes(key)}
+        marginPct={shownMargin}
+        error={rowErrors[key] ?? null}
+        pendingId={pendingGroup ? key : undefined}
+        leaving={leaving.includes(key)}
+        entering={entering.includes(key)}
+        storeLabel={withStore ? STORE_HEADING[row.store] : undefined}
+        scope={scope}
+        panel={openPanel?.key === key ? openPanel.panel : null}
+        onPanel={(panel) => setOpenPanel((now) => (panel === null ? (now?.key === key ? null : now) : { key, panel }))}
+        onSwiped={dismissHint}
+        onDismissError={() => setRowError(key, null)}
+        onToggle={() => void toggle(row, isChecked(row))}
+        onRemove={row.household ? () => removeHousehold(row) : row.notes.includes('extra') ? () => void removeExtras(row) : undefined}
+        onSkip={row.household ? undefined : () => void skipRow(row)}
+        swapChoices={row.household ? undefined : swapChoices}
+        onSwap={row.household ? undefined : (to) => swapFood(row, to)}
+        onChangeStore={(store) => changeStore(row, store)}
+        onCreateFood={newFood.create}
+        onBuy={(grams, location) => buyFromEditor(row, grams, location)}
+      />
+    ) : null
+  }
+  const hasMeals = statics.views.some(({ view }) => view.menu.length > 0)
+  const withoutTarget = list.peopleWithoutTarget
+  // Botón fijo de guardar la compra (mejora 68): en cuanto hay algo comprado hoy desde la lista.
+  const storeBar =
+    storeAll.length > 0 ? (
+      <StickySaveBar>
+        <Button
+          asChild
+          className="w-full"
+          aria-label={toStore.length > 0 ? `Guardar la compra, quedan ${toStore.length} por colocar` : 'Guardar la compra, todo en su sitio'}
+        >
+          <Link to={storeShoppingPath(monday, scope)}>{toStore.length > 0 ? `Guardar la compra (${toStore.length})` : 'Guardar la compra'}</Link>
+        </Button>
+      </StickySaveBar>
+    ) : null
+
+  return (
+    <>
+      {/* Siempre montada y en el mismo sitio: así se anuncia al volver del alimento nuevo. */}
+      <p role="status" aria-live="polite" className="sr-only">
+        {newFood.announcement}
+      </p>
+      {newFood.creating && (
+        <QuickFoodForm
+          initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null })}
+          backLabel="Volver a la compra"
+          context="Para la lista de la compra"
+          busy={newFood.busy}
+          error={newFood.error}
+          onSubmit={(_, input) => void newFood.save(input)}
+          onCancel={newFood.cancel}
+        />
+      )}
+      <div hidden={newFood.creating}>
+      {header}
+      {loadError && <PlanLoadError message={loadError} onRetry={reload} />}
+      {addOpen && !pastWeek && (
+        <div className="mb-3">
+          <AddToList
+            householdId={householdId}
+            foods={swapChoices}
+            listWeek={statics.range.mondays[0]}
+            onFoodAdded={async () => void (await refreshStock())}
+            onHouseholdAdded={async (foodId) => {
+              // Volver a apuntar lo que se acaba de quitar es deshacerlo.
+              if (removal.pending?.foodId === foodId) removal.undo()
+              await refreshHousehold()
+            }}
+            onClose={() => setAddOpen(false)}
+            onCreateFood={newFood.create}
+          />
+        </div>
+      )}
+      {pastWeek ? (
+        <Card>
+          <CardTitle>La semana del {formatWeekRange(monday)} ya pasó</CardTitle>
+          <CardDescription>La lista solo cubre los días que quedan. Mira la semana en curso.</CardDescription>
+          <Button type="button" variant="outline" onClick={() => goToWeek(thisMonday)}>
+            Ir a esta semana
+          </Button>
+        </Card>
+      ) : !hasMeals && total === 0 ? (
+        <Card>
+          <CardTitle>No hay dieta para esta semana</CardTitle>
+          <CardDescription>Importa la dieta para saber qué comprar.</CardDescription>
+          <Button asChild>
+            <Link to={ROUTES.importDiet}>Importar dieta</Link>
+          </Button>
+        </Card>
+      ) : (
+        <div ref={listRef} className="flex flex-col gap-3">
+          {total > 0 && (
+            <p className="px-1 text-label tabular-nums text-muted-foreground">
+              Llevas {done.length} de {total}
+            </p>
+          )}
+          {list.hasMargin && (
+            <p className="px-1 text-label font-normal text-muted-foreground">
+              Pide un {formatNumber(shownMargin, 0)} % de más en lo que depende de vuestro objetivo, por si sube.
+            </p>
+          )}
+          {total > 0 && !nothingPending && showHint && (
+            <p className="px-1 text-center text-xs text-muted-foreground">Desliza una fila para ver sus acciones</p>
+          )}
+          {withoutTarget.length > 0 && (
+            <div role="status" className="flex gap-2 rounded-card bg-warning-soft p-3 text-[13.5px] text-warning-foreground">
+              <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
+              <p>
+                {withoutTarget.map(({ name, userId }, index) => (
+                  <span key={userId}>
+                    {index > 0 && ', '}
+                    <strong>
+                      <Link to={profilePath(userId)} className="underline">
+                        {name}
+                      </Link>
+                    </strong>
+                  </span>
+                ))}{' '}
+                {withoutTarget.length === 1 ? 'no tiene medidas' : 'no tienen medidas'}: sus raciones principales no
+                están en la lista.
+              </p>
+            </div>
+          )}
+          {total === 0 && (
+            <Card>
+              <CardTitle>No falta nada</CardTitle>
+              <CardDescription>Lo tienes todo en casa.</CardDescription>
+            </Card>
+          )}
+          {total > 0 && nothingPending && (
+            <Card>
+              <CardTitle>Ya está todo comprado</CardTitle>
+              <CardDescription>No te falta nada de esta lista.</CardDescription>
+            </Card>
+          )}
+          {pending.map((group) => {
+            const folded = foldedStores.includes(group.store)
+            return (
+              <FoldSection
+                key={group.store}
+                id={`store-${group.store}`}
+                icon={<StoreIcon store={group.store} />}
+                title={STORE_HEADING[group.store]}
+                summary={`faltan ${group.rows.length}`}
+                bleed
+                open={!folded}
+                onToggle={() =>
+                  setFoldedStores((now) => (folded ? now.filter((store) => store !== group.store) : [...now, group.store]))
+                }
+              >
+                {group.aisles ? (
+                  group.aisles.map((aisle) => (
+                    <section key={aisle.id ?? 'other'} aria-label={aisle.name} className="pt-2 first:pt-1">
+                      <h3 className="px-3.5 text-label text-muted-foreground">{aisle.name}</h3>
+                      <ul className={ROW_LIST}>{aisle.rows.map((row) => renderRow(row))}</ul>
+                    </section>
+                  ))
+                ) : (
+                  <ul className={cn(ROW_LIST, 'pt-1')}>{group.rows.map((row) => renderRow(row))}</ul>
+                )}
+              </FoldSection>
+            )
+          })}
+          {pendingWeeks.map((week) => {
+            const folded = foldedWeeks.includes(week.monday)
+            const range = formatDateRange(week.monday, addDays(week.monday, 6))
+            return (
+              <FoldSection
+                key={week.monday}
+                id={`week-${week.monday}`}
+                icon={<CalendarDays className="size-5 shrink-0 text-primary" strokeWidth={1.9} aria-hidden />}
+                title={week.week ? `Compra de la semana ${week.week}` : `Compra del ${range}`}
+                summary={`faltan ${week.rows.length}`}
+                bleed
+                open={!folded}
+                onToggle={() =>
+                  setFoldedWeeks((now) => (folded ? now.filter((monday) => monday !== week.monday) : [...now, week.monday]))
+                }
+              >
+                <p className="px-3.5 pb-1 text-label font-normal text-muted-foreground">
+                  <span className="tabular-nums">{range}</span> · se compra esa semana para que llegue fresco
+                </p>
+                <ul className={cn(ROW_LIST, 'pt-1')}>{week.rows.map((row) => renderRow(row, true, true))}</ul>
+              </FoldSection>
+            )
+          })}
+          {done.length > 0 && (
+            <FoldSection
+              id="bought"
+              icon={<ShoppingBasket className="size-5 shrink-0 text-primary" strokeWidth={1.9} aria-hidden />}
+              title={`Comprado (${done.length})`}
+              bleed
+              open={boughtOpen}
+              onToggle={() => setBoughtOpen((now) => !now)}
+            >
+              <ul className={cn(ROW_LIST, 'pt-1')}>{done.map((row) => renderRow(row, false))}</ul>
+            </FoldSection>
+          )}
+          {list.skipped.length > 0 && (
+            <FoldSection
+              id="skipped"
+              icon={<Ban className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />}
+              title={`No lo compras (${list.skipped.length})`}
+              open={skippedOpen}
+              onToggle={() => setSkippedOpen((now) => !now)}
+            >
+              <ul className="flex flex-col pt-1">
+                {list.skipped.map((row) => {
+                  const key = rowKey(row)
+                  return (
+                    <li key={key} className="flex min-h-11 items-center justify-between gap-2 text-body">
+                      <span className="min-w-0 break-words">
+                        {row.name}
+                        {row.listWeek !== statics.range.mondays[0] && (
+                          <span className="tabular-nums text-muted-foreground"> · semana del {formatDateRange(row.listWeek, addDays(row.listWeek, 6))}</span>
+                        )}
+                      </span>                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="shrink-0 text-primary"
+                        disabled={busyRows.includes(key)}
+                        aria-label={`Deshacer: comprar ${row.name}${row.listWeek !== statics.range.mondays[0] ? ` (semana del ${formatDateRange(row.listWeek, addDays(row.listWeek, 6))})` : ''}`}
+                        onClick={() => void unskipRow(row)}
+                      >
+                        Deshacer
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </FoldSection>
+          )}
+          {list.covered.length > 0 && (
+            <FoldSection
+              id="covered"
+              icon={<House className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />}
+              title={`Ya lo tienes en casa (${list.covered.length})`}
+              open={coveredOpen}
+              onToggle={() => setCoveredOpen((now) => !now)}
+            >
+              <ul className="flex flex-col pt-1">
+                {list.covered.map((item) => (
+                  <li key={item.foodId} className="flex min-h-11 items-center justify-between gap-2 text-body">
+                    <span>{item.name}</span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {item.present ? 'Hay' : purchaseAmountText({ grams: item.inStock, units: null, unitName: null })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </FoldSection>
+          )}
+          {storeBar}
+        </div>
+      )}
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+      <FloatingNotice message={notice} onDismiss={() => setNotice(null)} className="mt-3" />
+      <FloatingNotice
+        message={justSkipped ? `${justSkipped.name}, esta vez no.` : null}
+        onUndo={justSkipped ? () => void unskipRow(justSkipped) : undefined}
+        onDismiss={() => setJustSkipped(null)}
+        className="mt-3"
+      />
+      <FloatingNotice
+        ref={removalNoticeRef}
+        message={removal.pending ? `Quitado ${removal.pending.name} de la lista` : null}
+        onUndo={removal.pending ? undoRemoval : undefined}
+        onDismiss={() => void removal.commit()}
+        className="mt-3"
+      />
+      </div>
+    </>
+  )
+}

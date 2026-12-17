@@ -1,0 +1,828 @@
+{
+  "version": 1,
+  "nombre": "Dieta de ejemplo",
+  "semanas": 2,
+  "comidas": [
+    {
+      "comida": "desayuno",
+      "semana": null,
+      "dia": null,
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Tostada integral con tomate y pavo",
+          "texto": "2 tostadas de pan integral con tomate y 2 lonchas de pavo",
+          "elementos": [
+            {
+              "alimento": "Pan integral",
+              "cantidad": 2,
+              "unidad": "tostada"
+            },
+            {
+              "alimento": "Tomate",
+              "cantidad": null,
+              "unidad": null
+            },
+            {
+              "alimento": "Fiambre de pavo 98 %",
+              "cantidad": 2,
+              "unidad": "loncha"
+            }
+          ]
+        },
+        {
+          "nombre": "Yogur con avena",
+          "texto": "1 yogur alto en proteínas con 30 g de copos de avena",
+          "elementos": [
+            {
+              "alimento": "Yogur alto en proteínas",
+              "cantidad": 1,
+              "unidad": "ud"
+            },
+            {
+              "alimento": "Copos de avena",
+              "cantidad": 30,
+              "unidad": null
+            }
+          ]
+        },
+        {
+          "nombre": "Yogur con plátano",
+          "texto": null,
+          "elementos": [
+            {
+              "alimento": "Yogur alto en proteínas",
+              "cantidad": 1,
+              "unidad": "ud"
+            },
+            {
+              "alimento": "Plátano",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "media_manana",
+      "semana": null,
+      "dia": null,
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Fruta",
+          "texto": null,
+          "elementos": [
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        },
+        {
+          "nombre": "Yogur",
+          "texto": null,
+          "elementos": [
+            {
+              "alimento": "Yogur alto en proteínas",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "merienda",
+      "semana": null,
+      "dia": null,
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Queso fresco con nueces",
+          "texto": null,
+          "elementos": [
+            {
+              "alimento": "Queso fresco desnatado",
+              "cantidad": 1,
+              "unidad": "porción"
+            },
+            {
+              "alimento": "Nueces",
+              "cantidad": 20,
+              "unidad": null
+            }
+          ]
+        },
+        {
+          "nombre": "Fruta",
+          "texto": null,
+          "elementos": [
+            {
+              "alimento": "Plátano",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 1,
+      "dia": "lunes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Salmón a la plancha con patatas cocidas",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Salmón a la plancha con patatas cocidas"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        },
+        {
+          "nombre": "Pollo al curry con arroz",
+          "texto": "o pollo al curry con arroz",
+          "elementos": [
+            {
+              "plato": "Pollo al curry con arroz"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 1,
+      "dia": "lunes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Salmón a la plancha con patatas cocidas",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Salmón a la plancha con patatas cocidas"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 1,
+      "dia": "martes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Pollo al curry con arroz",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Pollo al curry con arroz"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 1,
+      "dia": "martes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Pollo con pan",
+          "texto": "150 g de pechuga de pollo con una tostada",
+          "elementos": [
+            {
+              "alimento": "Pollo troceado",
+              "cantidad": 150,
+              "unidad": null
+            },
+            {
+              "alimento": "Pan integral",
+              "cantidad": 1,
+              "unidad": "tostada"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 1,
+      "dia": "miercoles",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Faji-pizza integral",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Faji-pizza integral"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 1,
+      "dia": "miercoles",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Pollo al curry con arroz",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Pollo al curry con arroz"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 1,
+      "dia": "jueves",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Lentejas con verduras y pollo",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Lentejas con verduras y pollo"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        },
+        {
+          "nombre": "Faji-pizza integral",
+          "texto": "o faji-pizza integral",
+          "elementos": [
+            {
+              "plato": "Faji-pizza integral"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 1,
+      "dia": "jueves",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Faji-pizza integral",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Faji-pizza integral"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 1,
+      "dia": "viernes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Salmón a la plancha con patatas cocidas",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Salmón a la plancha con patatas cocidas"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 1,
+      "dia": "viernes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Salmón a la plancha con patatas cocidas",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Salmón a la plancha con patatas cocidas"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 1,
+      "dia": "sabado",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Pollo al curry con arroz",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Pollo al curry con arroz"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 1,
+      "dia": "sabado",
+      "libre": true,
+      "opciones": []
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 1,
+      "dia": "domingo",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Faji-pizza integral",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Faji-pizza integral"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        },
+        {
+          "nombre": "Salmón a la plancha con patatas cocidas",
+          "texto": "o salmón a la plancha con patatas cocidas",
+          "elementos": [
+            {
+              "plato": "Salmón a la plancha con patatas cocidas"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 1,
+      "dia": "domingo",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Pollo al curry con arroz",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Pollo al curry con arroz"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 2,
+      "dia": "lunes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Pollo al curry con arroz",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Pollo al curry con arroz"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        },
+        {
+          "nombre": "Lentejas con verduras y pollo",
+          "texto": "o lentejas con verduras y pollo",
+          "elementos": [
+            {
+              "plato": "Lentejas con verduras y pollo"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 2,
+      "dia": "lunes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Lentejas con verduras y pollo",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Lentejas con verduras y pollo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 2,
+      "dia": "martes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Faji-pizza integral",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Faji-pizza integral"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 2,
+      "dia": "martes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Pollo al curry con arroz",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Pollo al curry con arroz"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 2,
+      "dia": "miercoles",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Lentejas con verduras y pollo",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Lentejas con verduras y pollo"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 2,
+      "dia": "miercoles",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Faji-pizza integral",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Faji-pizza integral"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 2,
+      "dia": "jueves",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Salmón a la plancha con patatas cocidas",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Salmón a la plancha con patatas cocidas"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        },
+        {
+          "nombre": "Pollo al curry con arroz",
+          "texto": "o pollo al curry con arroz",
+          "elementos": [
+            {
+              "plato": "Pollo al curry con arroz"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 2,
+      "dia": "jueves",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Salmón a la plancha con patatas cocidas",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Salmón a la plancha con patatas cocidas"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 2,
+      "dia": "viernes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Pollo al curry con arroz",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Arroz con pollo y queso fresco"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 2,
+      "dia": "viernes",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Lentejas con verduras y pollo",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Lentejas con verduras y pollo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 2,
+      "dia": "sabado",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Faji-pizza integral",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Faji-pizza integral"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 2,
+      "dia": "sabado",
+      "libre": true,
+      "opciones": []
+    },
+    {
+      "comida": "almuerzo",
+      "semana": 2,
+      "dia": "domingo",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Lentejas con verduras y pollo",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Lentejas con verduras y pollo"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        },
+        {
+          "nombre": "Faji-pizza integral",
+          "texto": "o faji-pizza integral",
+          "elementos": [
+            {
+              "plato": "Faji-pizza integral"
+            },
+            {
+              "alimento": "Manzana",
+              "cantidad": 1,
+              "unidad": "ud"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comida": "cena",
+      "semana": 2,
+      "dia": "domingo",
+      "libre": false,
+      "opciones": [
+        {
+          "nombre": "Faji-pizza integral",
+          "texto": null,
+          "elementos": [
+            {
+              "plato": "Faji-pizza integral"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "platos_nuevos": [
+    {
+      "nombre": "Pollo al curry con arroz",
+      "apto_tanda": true,
+      "dias_nevera": 3,
+      "pasos": [
+        "Dora el pollo troceado en una sartén con un poco de aceite.",
+        "Añade la cebolla picada y el curry y sofríe un par de minutos.",
+        "Echa la leche de coco y cuece a fuego suave hasta que espese.",
+        "Sirve sobre el arroz basmati cocido."
+      ],
+      "ingredientes": [
+        {
+          "alimento": "Pechuga de pollo",
+          "papel": "proteina_principal",
+          "racion_min_g": 120,
+          "racion_max_g": 200
+        },
+        {
+          "alimento": "Arroz basmati",
+          "papel": "hidrato_principal",
+          "racion_min_g": 60,
+          "racion_max_g": 90
+        },
+        {
+          "alimento": "Cebolla",
+          "papel": "periferico",
+          "cantidad": 1,
+          "unidad": "ud",
+          "base": "tanda"
+        },
+        {
+          "alimento": "Leche de coco",
+          "papel": "periferico",
+          "cantidad": 50,
+          "unidad": null,
+          "base": "racion",
+          "cuenta_kcal": true
+        },
+        {
+          "alimento": "Curry en polvo",
+          "papel": "basico"
+        }
+      ]
+    },
+    {
+      "nombre": "Arroz con pollo y queso fresco",
+      "apto_tanda": false,
+      "dias_nevera": 2,
+      "ingredientes": [
+        { "alimento": "Pechuga de pollo", "papel": "proteina_principal", "porcentaje": 60 },
+        { "alimento": "Queso fresco desnatado", "papel": "proteina_principal", "porcentaje": 40 },
+        { "alimento": "Arroz basmati", "papel": "hidrato_principal" },
+        { "alimento": "Cebolla", "papel": "periferico", "cantidad": 1, "unidad": "ud", "base": "tanda" }
+      ]
+    }
+  ],
+  "alimentos_nuevos": [
+    {
+      "nombre": "Curry en polvo",
+      "tipo": "otro",
+      "kcal": 325,
+      "proteina": 14,
+      "hidratos": 40,
+      "grasa": 14,
+      "tienda": "mercadona",
+      "ubicacion": "despensa",
+      "basico": true,
+      "unidades": []
+    }
+  ],
+  "unidades_nuevas": [
+    {
+      "alimento": "Pan integral",
+      "nombre": "tostada",
+      "gramos": 30
+    }
+  ]
+}

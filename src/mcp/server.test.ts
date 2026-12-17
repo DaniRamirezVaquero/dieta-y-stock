@@ -1,0 +1,140 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { failure, success } from '@/lib/result'
+import { fetchMyMembership } from '@/lib/household'
+import { DAY, DANIEL_PROFILE, dayData, LAURA_PROFILE, measurement } from '@/test/dayData'
+import { standardDiet } from '@/test/dayFixtures'
+import { createHandler } from './server'
+
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/household', () => ({ fetchMyMembership: vi.fn() }))
+vi.mock('@/lib/today', () => ({ fetchDayData: async () => success(dayData()) }))
+vi.mock('@/lib/mealRangeLoad', () => ({ loadRange: async () => success({ views: [], confirmations: [] }) }))
+vi.mock('@/lib/stock', () => ({ fetchStock: async () => success([]) }))
+vi.mock('@/lib/foodPresence', async (original) => ({ ...(await original<object>()), fetchFoodPresence: async () => success(new Map()) }))
+vi.mock('@/lib/foods', async (original) => ({ ...(await original<object>()), fetchFoods: async () => success([]) }))
+vi.mock('@/lib/dishes', async (original) => ({ ...(await original<object>()), fetchDishes: async () => success([]) }))
+vi.mock('@/lib/activity', async (original) => ({ ...(await original<object>()), fetchDailyActivity: async () => success([]) }))
+vi.mock('@/lib/diets', async (original) => ({
+  ...(await original<object>()),
+  fetchDiets: async () => success([standardDiet()]),
+  fetchDiet: async () => success(standardDiet()),
+}))
+vi.mock('@/lib/profiles', async (original) => {
+  const real = await original<typeof import('@/lib/profiles')>()
+  const { DEFAULT_MEAL_TIMES } = await import('@/lib/mealSchedule')
+  return {
+    ...real,
+    fetchMealTimes: async () => success(DEFAULT_MEAL_TIMES),
+    fetchProfiles: async () => success([LAURA_PROFILE, DANIEL_PROFILE]),
+    fetchMeasurements: async () => success([measurement('u1', 83, 22)]),
+  }
+})
+
+const TOKEN = 't'.repeat(43)
+const TOKEN_2 = 'n'.repeat(43)
+const TOOLS = [
+  'dieta_vigente',
+  'mi_perfil',
+  'mis_confirmaciones',
+  'mis_medidas',
+  'plan_de_varios_dias',
+  'plan_del_dia',
+  'stock_de_casa',
+]
+const handler = createHandler({ users: [{ token: TOKEN, userId: 'u1' }, { token: TOKEN_2, userId: 'u2' }] })
+
+const request = (body: object, headers: Record<string, string> = { Authorization: `Bearer ${TOKEN}` }) =>
+  new Request('https://x.supabase.co/functions/v1/mcp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers },
+    body: JSON.stringify(body),
+  })
+
+type Reply = { result?: Record<string, unknown>; error?: { message: string } }
+
+// La respuesta puede venir como JSON o como un evento SSE: los clientes admiten las dos.
+async function rpc(method: string, params: object = {}, token: string = TOKEN): Promise<Reply> {
+  const response = await handler(request({ jsonrpc: '2.0', id: 1, method, params }, { Authorization: `Bearer ${token}` }))
+  const text = await response.text()
+  return JSON.parse(/^data: (.+)$/m.exec(text)?.[1] ?? text) as Reply
+}
+
+const callTool = async (name: string, args: object = {}, token: string = TOKEN) => {
+  const { result } = await rpc('tools/call', { name, arguments: args }, token)
+  return result as { content: [{ text: string }]; isError?: boolean }
+}
+
+describe('servidor MCP', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(fetchMyMembership).mockImplementation(async (userId: string) =>
+      success({ householdId: 'h1', householdName: 'Casa', role: 'admin', displayName: userId === 'u2' ? 'Laura' : 'Daniel' }),
+    )
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('sin token o con otro responde 401 y no lee nada', async () => {
+    const wrong: Array<Record<string, string>> = [{}, { Authorization: 'Bearer otro' }]
+    for (const headers of wrong) {
+      const response = await handler(request({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, headers))
+      expect(response.status).toBe(401)
+      expect(response.headers.get('WWW-Authenticate')).toBe('Bearer')
+    }
+    expect(fetchMyMembership).not.toHaveBeenCalled()
+  })
+
+  it('el token en la dirección no vale', async () => {
+    const response = await handler(new Request(`https://x.supabase.co/functions/v1/mcp?token=${TOKEN}`, { method: 'POST' }))
+    expect(response.status).toBe(401)
+  })
+
+  it('sin configurar no atiende a nadie', async () => {
+    const response = await createHandler({ users: [{ token: '', userId: 'u1' }] })(request({}, { Authorization: 'Bearer ' }))
+    expect(response.status).toBe(503)
+  })
+
+  it('negocia la conexión y acepta también x-api-key', async () => {
+    const init = { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } }
+    const response = await handler(request({ jsonrpc: '2.0', id: 1, method: 'initialize', params: init }, { 'x-api-key': TOKEN }))
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain('"protocolVersion":"2025-06-18"')
+  })
+
+  it('ofrece solo herramientas de lectura', async () => {
+    const { result } = await rpc('tools/list')
+    const tools = result?.tools as Array<{ name: string; annotations: { readOnlyHint: boolean } }>
+    expect(tools.map((tool) => tool.name).sort()).toEqual(TOOLS)
+    expect(tools.every((tool) => tool.annotations.readOnlyHint)).toBe(true)
+  })
+
+  it.each(TOOLS)('%s responde con datos', async (name) => {
+    const result = await callTool(name)
+    expect(result.isError).toBeFalsy()
+    expect(JSON.parse(result.content[0].text)).toBeTypeOf('object')
+  })
+
+  it('pide el día indicado y rechaza una fecha imposible', async () => {
+    expect(JSON.parse((await callTool('plan_del_dia', { fecha: DAY })).content[0].text).fecha).toBe(DAY)
+    const bad = await rpc('tools/call', { name: 'plan_del_dia', arguments: { fecha: '2026-02-30' } })
+    expect(JSON.stringify(bad)).toContain('Fecha no válida')
+  })
+
+  it('el token de la segunda persona ve sus datos y no los de la primera', async () => {
+    const profile = JSON.parse((await callTool('mi_perfil', {}, TOKEN_2)).content[0].text)
+    expect(profile.perfil.sexo).toBe('Mujer')
+    expect(profile.ultima_medida).toBeNull()
+    const mine = JSON.parse((await callTool('mi_perfil')).content[0].text)
+    expect(mine.perfil.sexo).toBe('Hombre')
+    expect(mine.ultima_medida.peso_kg).toBe(83)
+    // Las medidas del fixture son de u1: con el token de u2 no sale ninguna.
+    const measures = JSON.parse((await callTool('mis_medidas', {}, TOKEN_2)).content[0].text)
+    expect(JSON.stringify(measures)).not.toContain('83')
+  })
+
+  it('un fallo de la base no enseña el motivo', async () => {
+    vi.mocked(fetchMyMembership).mockResolvedValue(failure('relation secreta'))
+    const result = await callTool('mi_perfil')
+    expect(result.isError).toBe(true)
+    expect(result.content[0].text).not.toContain('secreta')
+  })
+})

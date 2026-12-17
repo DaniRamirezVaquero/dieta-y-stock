@@ -1,0 +1,47 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Tests
+coverage
+test-results
+playwright-report
+
+# Android (fase 12a): clave de firma y sus contraseñas, nunca al repo
+android/keystore.properties
+*.jks
+*.keystore
+# Android (fase 12b): config de Firebase, fuera del repo (ver CLAUDE.md)
+android/app/google-services.json
+
+# Capturas de revisión visual
+.ui-review/
+
+# Paquete de la Edge Function del MCP (npm run mcp:build)
+supabase/functions/mcp/server.bundle.js

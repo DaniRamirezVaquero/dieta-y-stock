@@ -1,0 +1,368 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T00:00:00.000Z",
+  "title": "Design System: Gestión Dieta y Stock",
+  "extensions": {
+    "colorMeta": {
+      "albahaca": {
+        "role": "primary",
+        "displayName": "Albahaca",
+        "canonical": "#2F6B4F",
+        "tonalRamp": [
+          "#1d3027",
+          "#2d5241",
+          "#3c775b",
+          "#489d76",
+          "#62b78f",
+          "#9bcab4",
+          "#cfe2d9",
+          "#f0f5f2"
+        ]
+      },
+      "calabaza": {
+        "role": "secondary",
+        "displayName": "Calabaza",
+        "canonical": "#A9560F",
+        "tonalRamp": [
+          "#3b2511",
+          "#683d18",
+          "#99541a",
+          "#ce6c18",
+          "#e78531",
+          "#e6af7f",
+          "#eed7c4",
+          "#f8f2ec"
+        ]
+      },
+      "person-2": {
+        "role": "tertiary",
+        "displayName": "Ciruela (pareja)",
+        "canonical": "#8A3F6B",
+        "tonalRamp": [
+          "#301d28",
+          "#522e43",
+          "#763d5e",
+          "#9b4a7a",
+          "#b56493",
+          "#c99cb6",
+          "#e2cfda",
+          "#f5f0f3"
+        ]
+      },
+      "destructive": {
+        "role": "tertiary",
+        "displayName": "Error",
+        "canonical": "#B42318",
+        "tonalRamp": [
+          "#391613",
+          "#64201b",
+          "#93271f",
+          "#c62b1f",
+          "#e04539",
+          "#e18a84",
+          "#ecc8c6",
+          "#f8eeed"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Hueso de huerta",
+        "canonical": "#F3F5EF",
+        "tonalRamp": [
+          "#282c21",
+          "#434b35",
+          "#5f6b48",
+          "#7b8c5a",
+          "#95a573",
+          "#b7c1a4",
+          "#dbded3",
+          "#f3f4f1"
+        ]
+      },
+      "surface-tint": {
+        "role": "neutral",
+        "displayName": "Verde lavado",
+        "canonical": "#E6ECE2",
+        "tonalRamp": [
+          "#252b21",
+          "#3e4a36",
+          "#566949",
+          "#6e895c",
+          "#88a376",
+          "#b0bfa6",
+          "#d8ded4",
+          "#f2f4f1"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta de huerta",
+        "canonical": "#17211B",
+        "tonalRamp": [
+          "#222b25",
+          "#37483e",
+          "#4c6757",
+          "#5f866f",
+          "#79a088",
+          "#a8bdb0",
+          "#d4ddd8",
+          "#f1f4f2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Título de pantalla."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Nombre del plato."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Grupos dentro de una pantalla."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto corriente."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Persona, hora, chips."
+      },
+      "quantity": {
+        "displayName": "Quantity",
+        "purpose": "Gramos y unidades, cifras tabulares."
+      }
+    },
+    "shadows": [
+      {
+        "name": "recipiente",
+        "value": "0 2px 8px -2px rgba(16,24,20,.10), 0 1px 2px rgba(16,24,20,.06)",
+        "purpose": "Tarjetas y filas."
+      },
+      {
+        "name": "ahora",
+        "value": "0 0 0 2px var(--primary), 0 6px 16px -6px rgba(16,24,20,.18)",
+        "purpose": "La comida que toca ahora; una por pantalla."
+      },
+      {
+        "name": "flotante",
+        "value": "0 6px 18px -6px rgba(0,0,0,.25)",
+        "purpose": "Barra de navegación inferior."
+      },
+      {
+        "name": "elegido",
+        "value": "0 1px 3px rgba(0,0,0,.12)",
+        "purpose": "Segmento activo."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(.2,.8,.2,1)",
+        "purpose": "Transiciones de estado (~200 ms)."
+      },
+      {
+        "name": "press",
+        "value": "scale(.97)",
+        "purpose": "Respuesta al toque sin mover el layout."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "360px"
+      },
+      {
+        "name": "content-max",
+        "value": "560px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Una acción principal por recipiente.",
+      "html": "<button class=\"ds-btn-primary\">Hemos comido esto</button>",
+      "css": ".ds-btn-primary{min-height:44px;padding:0 16px;border:0;border-radius:16px;background:#2F6B4F;color:#fff;font:650 14px/1 Figtree,system-ui,sans-serif;cursor:pointer;transition:transform .2s cubic-bezier(.2,.8,.2,1)}.ds-btn-primary:hover{filter:brightness(1.06)}.ds-btn-primary:active{transform:scale(.97)}.ds-btn-primary:focus-visible{outline:2px solid #2F6B4F;outline-offset:2px}"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Etiqueta neutra o de aviso.",
+      "html": "<span class=\"ds-badge\">Tanda · 3 raciones</span> <span class=\"ds-badge ds-badge-warn\">Abierto hace 4 días</span>",
+      "css": ".ds-badge{display:inline-flex;padding:2px 8px;border-radius:999px;background:#E6ECE2;color:#17211B;font:650 11.5px/1.4 Figtree,system-ui,sans-serif}.ds-badge-warn{background:#FBEBD9;color:#7A3D08}"
+    },
+    {
+      "name": "Aviso",
+      "kind": "custom",
+      "refersTo": "alert-warning",
+      "description": "Algo pide atención.",
+      "html": "<div class=\"ds-alert\" role=\"status\"><b>Descongela esta noche</b> la merluza para la cena de mañana.</div>",
+      "css": ".ds-alert{padding:11px 12px;border-radius:20px;background:#FBEBD9;color:#7A3D08;font:400 13.5px/1.4 Figtree,system-ui,sans-serif}"
+    },
+    {
+      "name": "Confirmar en el sitio",
+      "kind": "custom",
+      "refersTo": "button-primary",
+      "description": "Solo para lo que no se puede deshacer: el botón se cambia por la pregunta.",
+      "html": "<div class=\"ds-confirm\" role=\"group\"><p>¿Seguro que se acabó? <span>No se puede deshacer.</span></p><div><button class=\"ds-confirm-yes\">Sí, se acabó</button><button class=\"ds-confirm-no\">Cancelar</button></div></div>",
+      "css": ".ds-confirm{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:#E6ECE2;color:#17211B;font:400 15px/1.45 Figtree,system-ui,sans-serif}.ds-confirm p{margin:0}.ds-confirm span{color:#4C5A50}.ds-confirm div{display:flex;gap:8px}.ds-confirm button{height:44px;padding:0 16px;border-radius:16px;font:650 14px Figtree,system-ui,sans-serif}.ds-confirm-yes{flex:1;border:0;background:#2F6B4F;color:#FFFFFF}.ds-confirm-no{border:1px solid #D3DBCF;background:#FFFFFF;color:#17211B}"
+    },
+    {
+      "name": "Aviso flotante",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Dice qué ha pasado, se cierra solo y ofrece «Deshacer» si se puede.",
+      "html": "<div class=\"ds-toast\"><p role=\"status\">Fruta: apuntado que no queda.</p><button>Deshacer</button></div>",
+      "css": ".ds-toast{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0 6px 0 12px;border-radius:20px;background:#FFFFFF;color:#17211B;box-shadow:0 6px 18px -6px rgba(0,0,0,.25);font:400 15px/1.45 Figtree,system-ui,sans-serif}.ds-toast button{height:44px;padding:0 12px;border:0;background:transparent;color:#2F6B4F;font:650 14px Figtree,system-ui,sans-serif}"
+    },
+    {
+      "name": "Comida",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Recipiente de firma con dos personas lado a lado.",
+      "html": "<article class=\"ds-meal\"><div class=\"ds-meal-time\">Almuerzo · 14:30</div><h3>Lentejas con verduras y pollo</h3><div class=\"ds-who\"><div class=\"ds-person\"><span class=\"ds-name ds-p1\"><i></i>Daniel</span><div class=\"ds-g\"><span>Pollo</span><strong>165<small>g</small></strong></div></div><div class=\"ds-person\"><span class=\"ds-name ds-p2\"><i></i>Pareja</span><div class=\"ds-g\"><span>Pollo</span><strong>110<small>g</small></strong></div></div></div></article>",
+      "css": ".ds-meal{background:#fff;border-radius:20px;padding:14px;color:#17211B;font:400 15px/1.45 Figtree,system-ui,sans-serif;box-shadow:0 0 0 2px #2F6B4F,0 6px 16px -6px rgba(16,24,20,.18)}.ds-meal h3{margin:2px 0 10px;font-size:19px;font-weight:700}.ds-meal-time{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}.ds-who{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ds-person{background:#E6ECE2;border-radius:14px;padding:10px}.ds-name{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650}.ds-name i{width:9px;height:9px;border-radius:50%;background:currentColor}.ds-p1{color:#2F6B4F}.ds-p2{color:#8A3F6B}.ds-g{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}.ds-g strong{font-size:21px;font-weight:750;font-variant-numeric:tabular-nums}.ds-g small{font-size:12px;font-weight:600}"
+    },
+    {
+      "name": "Segmentado",
+      "kind": "custom",
+      "refersTo": "segmented",
+      "description": "Despensa / Nevera / Congelador.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"false\">Despensa</button><button aria-pressed=\"true\">Nevera</button><button aria-pressed=\"false\">Congelador</button></div>",
+      "css": ".ds-seg{display:flex;gap:4px;padding:4px;border-radius:16px;background:#E6ECE2}.ds-seg button{flex:1;min-height:40px;border:0;border-radius:13px;background:transparent;color:#4C5A50;font:650 13.5px/1 Figtree,system-ui,sans-serif;cursor:pointer}.ds-seg button[aria-pressed=true]{background:#fff;color:#17211B;box-shadow:0 1px 3px rgba(0,0,0,.12)}.ds-seg button:focus-visible{outline:2px solid #2F6B4F;outline-offset:2px}"
+    },
+    {
+      "name": "Barra inferior",
+      "kind": "nav",
+      "refersTo": "nav-bar",
+      "description": "Navegación flotante con 5 destinos.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Principal\"><a href=\"#\" aria-current=\"page\"><span><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"4\"/></svg></span>Hoy</a><a href=\"#\"><span><svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"4.5\" width=\"18\" height=\"16\" rx=\"2\"/></svg></span>Plan</a><a href=\"#\"><span><svg viewBox=\"0 0 24 24\"><path d=\"M21 8 12 3 3 8v8l9 5 9-5z\"/></svg></span>Stock</a><a href=\"#\"><span><svg viewBox=\"0 0 24 24\"><path d=\"M2.5 3.5h3l2.6 12h11l2-8.5H6.4\"/></svg></span>Compra</a><a href=\"#\"><span><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"1.3\"/></svg></span>Más</a></nav>",
+      "css": ".ds-nav{display:flex;padding:6px;border-radius:24px;background:#fff;box-shadow:0 6px 18px -6px rgba(0,0,0,.25)}.ds-nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;justify-content:center;color:#4C5A50;text-decoration:none;font:600 11px/1.2 Figtree,system-ui,sans-serif}.ds-nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9}.ds-nav a span{width:52px;height:28px;border-radius:999px;display:grid;place-items:center}.ds-nav a[aria-current=page]{color:#17211B}.ds-nav a[aria-current=page] span{background:#E6ECE2}.ds-nav a:focus-visible{outline:2px solid #2F6B4F;outline-offset:2px;border-radius:12px}"
+    },
+    {
+      "name": "Comida confirmada",
+      "kind": "card",
+      "description": "Estado terminado de una comida en «Hoy»: tinte, sin sombra, sello albahaca de 44 px, una línea con quién y qué; acciones en un menú «⋯». Aprobado el 04-12-2026, pendiente de implementar.",
+      "html": "<article class=\"ds-done\"><span class=\"ds-done-stamp\">✓</span><div><p class=\"ds-done-meta\">Desayuno · 8:00</p><p class=\"ds-done-title\">Avena con plátano</p></div></article>",
+      "css": ".ds-done{display:flex;gap:12px;align-items:center;padding:14px;border-radius:20px;background:#E6ECE2;font-family:Figtree,system-ui,sans-serif;color:#17211B}.ds-done-stamp{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#2F6B4F;color:#fff;font-weight:700}.ds-done-meta{font:650 12.5px/1.3 Figtree;color:#4C5A50;margin:0}.ds-done-title{font:700 19px/1.2 Figtree;margin:0}"
+    },
+    {
+      "name": "Fórmula del objetivo",
+      "kind": "panel",
+      "description": "«Cómo sale» del objetivo diario: fichas surface con cifra tabular y etiqueta, operadores en ink-muted y el resultado en albahaca. Aprobado el 04-12-2026, pendiente de implementar.",
+      "html": "<div class=\"ds-formula\"><span class=\"ds-tok\"><b>1.781</b>basal</span>×<span class=\"ds-tok\"><b>1,55</b>actividad</span>−<span class=\"ds-tok\"><b>15 %</b>objetivo</span>=<span class=\"ds-tok ds-tok-res\"><b>2.346</b>kcal</span></div>",
+      "css": ".ds-formula{display:flex;align-items:center;gap:4px;padding:12px;border-radius:14px;background:#E6ECE2;color:#4C5A50;font:700 13px Figtree,system-ui,sans-serif}.ds-tok{flex:1;display:flex;flex-direction:column;align-items:center;padding:6px 7px;border-radius:12px;background:#fff;font-size:11.5px;font-weight:600}.ds-tok b{font-size:15.5px;color:#17211B;font-variant-numeric:tabular-nums}.ds-tok-res{background:#2F6B4F;color:#fff}.ds-tok-res b{color:#fff}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La nevera ordenada",
+    "overview": "Cada cosa está en su táper, etiquetada y a mano. La interfaz agrupa la información en superficies suaves y redondeadas, como recipientes. Cada recipiente contiene una sola cosa: una comida, un envase o un producto de la lista. Fuera de ellos no queda nada suelto. El verde albahaca hace de marca y de acción, y la calabaza solo aparece cuando algo pide atención: descongelar, un envase abierto o un aviso. Es una herramienta de uso diario, con las manos ocupadas en la cocina o en el súper. La amabilidad viene de las formas y de la voz, no de la decoración.\n\nLa densidad es media. Caben dos personas lado a lado en cada comida, pero los controles nunca se aprietan. La jerarquía sale del tamaño, del peso y del recipiente; nunca de líneas de colores ni de degradados. El modo oscuro se diseña a la vez que el claro y la app sigue el ajuste del sistema.",
+    "keyCharacteristics": [
+      "Recipientes redondeados (20 px) con sombra corta y suave; los paneles internos son tintados (14 px).",
+      "Una sola familia tipográfica (Figtree) y cantidades en cifras tabulares grandes.",
+      "Verde para la marca y la acción, calabaza solo para los avisos y un color propio por persona.",
+      "Barra de navegación inferior flotante, con píldora en la pestaña activa.",
+      "Texto, siempre: el color nunca es la única señal."
+    ],
+    "rules": [
+      {
+        "name": "The Calabaza Rule",
+        "body": "La calabaza solo significa «atención». Nunca se usa como decoración, como marca ni para un botón primario.",
+        "section": "colors"
+      },
+      {
+        "name": "The Name-Beside-Color Rule",
+        "body": "El color de una persona siempre va acompañado de su nombre o de su inicial. Ninguna cantidad se atribuye solo por color.",
+        "section": "colors"
+      },
+      {
+        "name": "The Contrast Floor Rule",
+        "body": "Todo texto llega a 4,5:1 en claro y en oscuro. Los pares de este documento ya están medidos (el mínimo es 6,3:1); un color nuevo se mide antes de usarlo.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Quantity Rule",
+        "body": "Toda cifra que se compara (gramos, kcal, raciones, unidades) usa `font-variant-numeric: tabular-nums`.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Eyebrow Rule",
+        "body": "No hay etiquetas pequeñas encima de los títulos; el título se sostiene solo y el contexto va debajo, en `ink-muted`.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Ring Rule",
+        "body": "En cada pantalla, como mucho un recipiente lleva el anillo de «Ahora». Si todo destaca, nada destaca.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** muestra las cantidades de las dos personas lado a lado, con el nombre visible.",
+      "**Do** usa cifras tabulares en todo número que se compare.",
+      "**Do** reserva la calabaza para lo que pide atención y acompáñala de texto e icono.",
+      "**Do** diseña y comprueba cada pantalla en claro y en oscuro antes de darla por buena.",
+      "**Do** mantén las zonas táctiles de al menos 44px (48px en las filas de la lista) y 8px entre ellas.",
+      "**Do** escribe con tuteo cercano y breve; los botones nombran la acción."
+    ],
+    "donts": [
+      "**Don't** pongas bordes de color a la izquierda en tarjetas, filas o avisos.",
+      "**Don't** uses degradados, cristal ni desenfoque decorativo.",
+      "**Don't** pongas más de un anillo de «Ahora» por pantalla.",
+      "**Don't** pongas emojis en lugar de iconos ni mezcles familias de iconos.",
+      "**Don't** añadas una segunda familia tipográfica ni etiquetas pequeñas encima de los títulos.",
+      "**Don't** uses los colores de Ficha, Báscula, Cítrico o Escarcha: quedaron descartados."
+    ],
+    "personality": {
+      "adjectives": [
+        "Ordenada",
+        "Cercana",
+        "Rotunda"
+      ],
+      "sentence": "Una nevera bien ordenada con notas a mano: cada cosa en su táper, las cifras que importan bien grandes y nada que haya que descifrar."
+    },
+    "references": [
+      {
+        "name": "Compra",
+        "approved": "2026-12-04",
+        "light": "docs/design/referencia/compra-claro.png",
+        "dark": "docs/design/referencia/compra-oscuro.png",
+        "fixes": "Filas de lista, cantidad tabular grande, acciones de icono de 44 px, grupos plegables por tienda."
+      },
+      {
+        "name": "Hoy",
+        "approved": "2026-12-04",
+        "light": "docs/design/referencia/hoy-claro.png",
+        "dark": "docs/design/referencia/hoy-oscuro.png",
+        "fixes": "Comida de «Ahora» con anillo, panel por persona con los gramos, aviso flotante y barra inferior."
+      },
+      {
+        "name": "Patrones aprobados (sin implementar)",
+        "approved": "2026-12-04",
+        "light": "docs/design/referencia/patrones-claro.png",
+        "dark": "docs/design/referencia/patrones-oscuro.png",
+        "fixes": "Confirmar comida, comida confirmada en «Hoy», objetivo diario y medidas del perfil."
+      }
+    ],
+    "forbidden": [
+      "Desbordar el ancho: nada se sale ni se corta a 360 px.",
+      "Desplegable para un estado de 2 a 5 opciones: usar segmentado o píldoras.",
+      "Enlaces de texto subrayados como acción en una fila: botón de icono de 44 px o menú «⋯».",
+      "Varias acciones del mismo peso juntas en cada fila.",
+      "Lo terminado con el mismo aspecto que lo pendiente.",
+      "Repetir la misma frase por persona cuando coincide.",
+      "Cifras importantes contadas en un párrafo gris.",
+      "Campos donde el valor más largo real no cabe.",
+      "Todo con el mismo peso visual: cada pantalla tiene un protagonista.",
+      "Formularios largos en una sola tarjeta sin agrupar.",
+      "Listas planas con chevron como única pista.",
+      "shadcn sin tunear: radios, alturas, colores o sombras por defecto."
+    ]
+  }
+}

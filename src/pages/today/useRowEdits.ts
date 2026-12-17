@@ -1,0 +1,50 @@
+import { useRef, useState } from 'react'
+import { parseDecimal } from '@/lib/decimal'
+import type { AddedItem } from '@/lib/mealDetail'
+import { MAX_GRAMS } from '@/lib/mealConsumption'
+import { formatNumber } from '@/lib/nutrition'
+
+const isLineKey = (key: string) => key.startsWith('line:')
+
+type Input = { removed?: string[]; added?: AddedItem[] }
+
+// Lo que cada persona quita (✕), cambia por otra cosa o añade al confirmar. Lo quitado es solo presentación: el valor
+// real sigue siendo el texto «0» de su campo; los añadidos viven aquí con su cantidad.
+export function useRowEdits({ removed: initialRemoved = [], added: initialAdded = [] }: Input = {}) {
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set(initialRemoved))
+  const [added, setAdded] = useState<AddedItem[]>(initialAdded)
+  const [texts, setTexts] = useState<Record<string, string>>({})
+  // Las claves nuevas empiezan por encima de las guardadas (`a1`…).
+  const seq = useRef(initialAdded.length)
+
+  const mark = (keys: string[]) => setRemoved((current) => new Set([...current, ...keys]))
+  const unmark = (keys: string[]) => setRemoved((current) => new Set([...current].filter((key) => !keys.includes(key))))
+
+  const textOf = (item: AddedItem) => texts[item.key] ?? formatNumber(item.grams, 2)
+  // Los gramos escritos; null si no valen.
+  const gramsOf = (item: AddedItem): number | null => {
+    const value = parseDecimal(textOf(item))
+    return value === null || value < 0 || value > MAX_GRAMS ? null : value
+  }
+
+  return {
+    added,
+    isRemoved: (key: string) => removed.has(key),
+    removedKeys: () => [...removed],
+    mark,
+    unmark,
+    // Al cambiar quién come, lo quitado de «Sale del stock» deja de valer (las principales conservan lo suyo).
+    clearLines: () => setRemoved((current) => new Set([...current].filter((key) => !isLineKey(key)))),
+    textOf,
+    gramsOf,
+    setText: (key: string, text: string) => setTexts((current) => ({ ...current, [key]: text })),
+    // Un alimento nuevo: `replaces` es la clave de lo que sustituye, si sustituye algo.
+    add: (userId: string, foodId: string, grams: number, replaces?: string) => {
+      seq.current += 1
+      setAdded((current) => [...current, { key: `a${seq.current}`, userId, foodId, grams, ...(replaces ? { replaces } : {}) }])
+    },
+    removeAdded: (key: string) => setAdded((current) => current.filter((item) => item.key !== key)),
+    removeReplacing: (key: string) => setAdded((current) => current.filter((item) => item.replaces !== key)),
+    replacementOf: (key: string) => added.find((item) => item.replaces === key),
+  }
+}

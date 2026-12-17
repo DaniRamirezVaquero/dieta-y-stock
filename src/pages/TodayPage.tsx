@@ -1,0 +1,303 @@
+import { CalendarCheck, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
+import { InviteCode } from '@/components/InviteCode'
+import { FloatingNotice } from '@/components/FloatingNotice'
+import { Loading } from '@/components/Loading'
+import { PageHeader } from '@/components/PageHeader'
+import { Button } from '@/components/ui/button'
+import { Card, CardDescription, CardTitle } from '@/components/ui/card'
+import { addDays, isValidISODate, todayISO } from '@/lib/dates'
+import { fetchInviteCode, fetchMembers } from '@/lib/household'
+import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
+import { withAutoAway } from '@/lib/mealAutoAway'
+import { mealUsage } from '@/lib/mealConsumption'
+import { hasResolvableMeal } from '@/lib/mealRange'
+import { currentMeal } from '@/lib/mealSchedule'
+import { hasLog } from '@/lib/pendingMeals'
+import { stockNotices } from '@/lib/stockView'
+import { DAY_LOAD_FAILED } from '@/lib/today'
+import { DAY_PARAM, MEAL_PARAM, ROUTES, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
+import { todayWarnings } from '@/lib/dayWarnings'
+import { DaySummary } from './today/DaySummary'
+import { PendingSummary } from './today/PendingSummary'
+import { MealCard } from './today/MealCard'
+import type { AdditionNotice } from './today/useAdditions'
+import { ScopeSwitch } from './today/ScopeSwitch'
+import { useDayPortions } from './today/useDayPortions'
+import { scopedPeople, useDayScope } from './today/useDayScope'
+import { useFinishPack } from './today/useFinishPack'
+import { useMealTimes } from './today/useMealTimes'
+import { useNow } from './today/useNow'
+import { useOpenMeals } from './today/useOpenMeals'
+import { useScrollToMeal } from './today/useScrollToMeal'
+import { useThawReminders } from './today/useThawReminders'
+
+const DAY_FORMAT = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+const HOUSEHOLD_SIZE = 2
+
+export function formatToday(date: Date): string {
+  const text = DAY_FORMAT.format(date).replace(',', '')
+  return `${text[0].toUpperCase()}${text.slice(1)}`
+}
+
+// Código de invitación mientras el hogar no esté completo; null en cuanto se une la pareja.
+function usePendingInviteCode(householdId: string | null, isAdmin: boolean): string | null {
+  const [code, setCode] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!householdId || !isAdmin) return
+    let ignore = false
+    Promise.all([fetchMembers(householdId), fetchInviteCode(householdId)]).then(([members, invite]) => {
+      if (ignore) return
+      const isFull = (members.data?.length ?? 0) >= HOUSEHOLD_SIZE
+      setCode(isFull ? null : invite.data)
+    })
+    return () => {
+      ignore = true
+    }
+  }, [householdId, isAdmin])
+
+  return code
+}
+
+// Hoy no lleva parámetro: la dirección «/» sigue siendo la de Hoy.
+
+function DayNav({ date, today, scope }: { date: string; today: string; scope: DayScope }) {
+  return (
+    <div className="flex gap-2">
+      <Button asChild variant="outline" size="icon">
+        <Link to={todayPath(addDays(date, -1), today, undefined, scope)} aria-label="Día anterior">
+          <ChevronLeft strokeWidth={1.9} aria-hidden />
+        </Link>
+      </Button>
+      <Button asChild variant="outline" size="icon">
+        <Link to={todayPath(addDays(date, 1), today, undefined, scope)} aria-label="Día siguiente">
+          <ChevronRight strokeWidth={1.9} aria-hidden />
+        </Link>
+      </Button>
+    </div>
+  )
+}
+
+// Sin menú para el día: si la casa ya tiene dietas, ninguna cubre este día; si no, hay que importar la primera.
+function NoDietCard({ hasDiets, isToday, back }: { hasDiets: boolean; isToday: boolean; back: string }) {
+  if (hasDiets && !isToday) {
+    return (
+      <Card>
+        <CardTitle>Ninguna dieta cubre este día</CardTitle>
+        <CardDescription>Este día queda fuera de la vigencia de tus dietas.</CardDescription>
+        <Button asChild variant="outline">
+          <Link to={back}>Volver a hoy</Link>
+        </Button>
+      </Card>
+    )
+  }
+  return (
+    <Card>
+      <CardTitle>{hasDiets ? 'Ninguna dieta cubre este día' : 'Aún no hay dieta para este día'}</CardTitle>
+      <CardDescription>
+        {hasDiets ? 'Importa la dieta nueva para ver qué toca en cada comida.' : 'Importa tu dieta para ver qué toca en cada comida.'}
+      </CardDescription>
+      <Button asChild variant="outline">
+        <Link to={ROUTES.importDiet}>Importar dieta</Link>
+      </Button>
+    </Card>
+  )
+}
+
+export function TodayPage() {
+  const auth = useAuth()
+  const membership = auth.status === 'signedIn' ? auth.membership : null
+  const householdId = membership?.householdId ?? null
+  const inviteCode = usePendingInviteCode(householdId, membership?.role === 'admin')
+  const [params] = useSearchParams()
+  const now = useNow()
+  const today = todayISO(now)
+  const requested = params.get(DAY_PARAM) ?? ''
+  const date = isValidISODate(requested) ? requested : today
+  const day = useDayPortions(householdId, date)
+  const userId = auth.status === 'signedIn' ? auth.session.user.id : null
+  const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
+  const requestedMeal = MEAL_ORDER.find((meal) => meal === params.get(MEAL_PARAM)) ?? null
+  const nowCard = useRef<HTMLElement>(null)
+
+  const { pack: finishPack, done: packDone, dismiss: dismissPack } = useFinishPack(householdId, date, () => {
+    if (day.status !== 'loading') day.reload()
+  })
+  const packNotice = useRef<HTMLDivElement>(null)
+  // Lo que se acaba de añadir a una comida o quitar de ella, con su «Deshacer» (fase 36 C).
+  const [added, setAdded] = useState<AdditionNotice | null>(null)
+  const addedNotice = useRef<HTMLDivElement>(null)
+  const stock = day.status === 'ready' ? day.stock : null
+  // El aviso del envase desaparece con su botón enfocado: el foco pasa al mensaje en lugar de perderse.
+  useEffect(() => {
+    if (packDone && document.activeElement === document.body) packNotice.current?.focus({ preventScroll: true })
+  }, [packDone, stock])
+  // Lo mismo al mover el batido: su botón se va con él a la otra comida.
+  useEffect(() => {
+    if (added && document.activeElement === document.body) addedNotice.current?.focus({ preventScroll: true })
+  }, [added, stock])
+  const dietLabel = day.status === 'ready' ? day.dietLabel : null
+  const [scope, setScope] = useDayScope()
+  const { choosable, mine, shown } = scopedPeople(day.status === 'ready' ? day.people : [], scope, userId)
+  const shownIds = shown.map((person) => person.member.userId)
+  const todayLink = todayPath(today, today, undefined, scope)
+  // Las reales más lo que se resuelve solo: lo de quien lo tenía «fuera» en el plan.
+  const confirmations = day.status === 'ready' ? withAutoAway(day, date, now) : []
+  const nowMeal =
+    day.status === 'ready' && date === today
+      ? currentMeal(
+          // «Ahora» salta a la primera comida que a alguien de la vista le falta por confirmar.
+          day.menu
+            .filter((entry) => !entry.isFree && shownIds.some((id) => !hasLog(confirmations, date, entry.meal, id)))
+            .map((entry) => entry.meal),
+          now,
+          mealTimes,
+        )
+      : null
+  const isToday = date === today
+  const { isOpen: isMealOpen, toggle: toggleMeal } = useOpenMeals(
+    `${date}|${requestedMeal ?? ''}`,
+    day.status === 'ready',
+    requestedMeal ?? nowMeal,
+  )
+  // Con una comida pedida en la dirección (desde «Pendientes») se va a ella, también en días pasados; si no, a «Ahora».
+  const scrollMeal: MealType | null = requestedMeal ?? nowMeal
+  const canScroll = day.status === 'ready' && (requestedMeal !== null || (mealTimesLoaded && isToday))
+  useScrollToMeal(nowCard, canScroll, `${date}|${requestedMeal ?? ''}`)
+  const thaw = useThawReminders({
+    householdId,
+    userId,
+    today,
+    now,
+    view: day.status === 'ready' && isToday ? day : null,
+    mealTimes: mealTimesLoaded ? mealTimes : null,
+  })
+
+  return (
+    <>
+      <PageHeader
+        title={formatToday(new Date(`${date}T12:00:00`))}
+        subtitle={dietLabel ?? undefined}
+        action={<DayNav date={date} today={today} scope={scope} />}
+      />
+      {inviteCode && (
+        <Card className="mb-2">
+          <CardTitle>Invita a tu pareja</CardTitle>
+          <CardDescription>Pásale este código para que se una a tu casa.</CardDescription>
+          <InviteCode code={inviteCode} />
+        </Card>
+      )}
+      {day.status === 'loading' && <Loading />}
+      {day.status === 'failed' && (
+        <Card>
+          <p role="alert" className="text-body text-destructive">
+            {DAY_LOAD_FAILED}
+          </p>
+          <Button type="button" variant="outline" onClick={day.reload}>
+            Reintentar
+          </Button>
+        </Card>
+      )}
+      {date !== today && !(day.status === 'ready' && day.menu.length === 0) && (
+        <Button asChild variant="outline" className="mb-2 min-h-11 self-start">
+          <Link to={todayLink}>Volver a hoy</Link>
+        </Button>
+      )}
+      {day.status === 'ready' && day.menu.length === 0 && (
+        <NoDietCard hasDiets={day.hasDiets} isToday={date === today} back={todayLink} />
+      )}
+      {day.status === 'ready' && day.menu.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
+          {householdId && isToday && (
+            <PendingSummary
+              householdId={householdId}
+              today={today}
+              thaw={thaw}
+              warnings={todayWarnings(day, confirmations, date, now)}
+              // Cambia con cada registro: también cuando confirma la segunda persona de una comida.
+              reloadKey={day.confirmations.reduce((count, item) => count + item.logs.length, 0)}
+              scope={scope}
+              userId={mine ? userId : null}
+            />
+          )}
+          <DaySummary
+            view={day}
+            people={shown}
+            warningPeople={day.people}
+            menu={day.menu}
+            confirmations={confirmations}
+            date={date}
+            now={now}
+            isToday={isToday}
+          />
+          {hasResolvableMeal({ menu: day.menu, confirmations }, date, now, shownIds, mealTimes) && (
+            <Button asChild variant="outline" className="min-h-11 w-full">
+              <Link to={resolveRangePath(scope, { from: date, to: date })}>
+                <CalendarCheck aria-hidden />
+                Resolver las comidas pendientes del día
+              </Link>
+            </Button>
+          )}
+          {day.menu.map((entry) => (
+            <MealCard
+              key={entry.meal}
+              entry={entry}
+              menu={day.menu}
+              people={shown}
+              mine={mine}
+              scope={scope}
+              catalog={day.catalog}
+              ref={entry.meal === scrollMeal ? nowCard : undefined}
+              isNow={entry.meal === nowMeal}
+              date={date}
+              notices={stockNotices(
+                entry,
+                day,
+                day.stock,
+                today,
+                mealUsage(entry, day, date),
+                mealUsage(entry, day, date, { onlyPending: true }),
+              )}
+              finishPack={finishPack}
+              times={mealTimes}
+              householdId={householdId ?? ''}
+              now={now}
+              confirmation={confirmations.find((item) => item.meal === entry.meal)}
+              view={day}
+              dayConfirmations={confirmations}
+              onNotice={setAdded}
+              onChanged={day.reload}
+              rotation={userId ? { batches: day.batches, perPerson: mine && day.people.length > 1, userId } : undefined}
+              open={isMealOpen(entry.meal)}
+              onToggle={() => toggleMeal(entry.meal)}
+            />
+          ))}
+        </div>
+      )}
+      <FloatingNotice ref={packNotice} message={packDone} onDismiss={dismissPack} className="mt-2" />
+      <FloatingNotice
+        ref={addedNotice}
+        message={added?.message ?? null}
+        onDismiss={() => setAdded(null)}
+        onUndo={
+          added
+            ? () => {
+                setAdded(null)
+                const { undo } = added
+                undo().then((result) => {
+                  // Si deshacer falla se dice y se puede reintentar, en vez de dejar la comida como no estaba.
+                  if (result.error) setAdded({ message: result.error.message, undo })
+                  else if (day.status !== 'loading') day.reload()
+                })
+              }
+            : undefined
+        }
+        className="mt-2"
+      />
+    </>
+  )
+}

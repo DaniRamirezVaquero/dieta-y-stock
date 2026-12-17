@@ -1,0 +1,229 @@
+import { ChevronDown, TriangleAlert } from 'lucide-react'
+import { Fragment, useId, useState } from 'react'
+import { Link } from 'react-router'
+import { PersonDot } from '@/components/PersonDot'
+import { MISSING_TEXT } from '@/components/TargetSummary'
+import { Card } from '@/components/ui/card'
+import { dayWarnings, warningsFragment, type DayWarning } from '@/lib/dayWarnings'
+import type { DayView } from '@/lib/dayView'
+import { eatenOn } from '@/lib/freeMealIntake'
+import { projectedDay } from '@/lib/dayProjection'
+import { dayIntake } from '@/lib/mealIntake'
+import { planKcalGap } from '@/lib/planCoverage'
+import type { MealConfirmation } from '@/lib/mealLogs'
+import { formatDecimal } from '@/lib/decimal'
+import { ZERO_MACROS, type Macros } from '@/lib/nutrition'
+import { usePersistedState, asBoolean } from '@/lib/usePersistedState'
+import { cn } from '@/lib/utils'
+import { profilePath } from '@/routes/paths'
+import { DayWarnings } from './DayWarnings'
+import { EatenBar } from './EatenBar'
+import { MacroBars } from './MacroBars'
+import type { DayPerson } from './useDayPortions'
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+const MACRO_LETTERS = [
+  ['P', 'proteína', 'protein'],
+  ['H', 'hidratos', 'carbs'],
+  ['G', 'grasa', 'fat'],
+] as const
+
+// «P 67/166 g»: la letra en negrita para encontrarla de un vistazo; con `target`, cada macro frente a su objetivo.
+function MacroParts({ intake, target }: { intake: Macros; target?: Macros }) {
+  return MACRO_LETTERS.map(([letter, title, macro]) => (
+    <Fragment key={letter}>
+      {' '}
+      <span className="whitespace-nowrap">
+        <abbr title={title} className="font-bold text-foreground no-underline">{letter}</abbr> {formatDecimal(intake[macro], 0)}
+        {target && `/${formatDecimal(target[macro], 0)} g`}
+      </span>
+    </Fragment>
+  ))
+}
+
+const MACRO_LINE = 'flex flex-wrap gap-x-3 text-label font-normal tabular-nums text-muted-foreground'
+
+// Quien no tiene objetivo no tiene barra: solo lo que haya apuntado.
+function IntakeLine({ confirmations, userId }: { confirmations: MealConfirmation[]; userId: string }) {
+  const intake = dayIntake(confirmations, userId)
+  if (!intake) return null
+  return (
+    <p className={MACRO_LINE}>
+      Comido {formatDecimal(intake.kcal, 0)} kcal
+      <MacroParts intake={intake} />
+    </p>
+  )
+}
+
+// Las comidas del día que esta persona cerró sin registrar: no suman en «Comido».
+function UnrecordedNote({ confirmations, userId }: { confirmations: MealConfirmation[]; userId: string }) {
+  const count = confirmations.filter((item) => item.logs.some((log) => log.userId === userId && log.status === 'unrecorded')).length
+  if (count === 0) return null
+  return (
+    <p className="text-label font-normal text-muted-foreground">
+      {count === 1 ? '1 comida sin registrar no cuenta' : `${count} comidas sin registrar no cuentan`}
+    </p>
+  )
+}
+
+// Avisos de la dieta de otro día: una línea compacta dentro de la tarjeta que se despliega.
+function WarningsToggle({ warnings }: { warnings: DayWarning[] }) {
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+  const fragment = warningsFragment(warnings)
+  if (!fragment) return null
+  return (
+    <div className="flex flex-col gap-2 border-t border-border pt-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-11 w-full items-center gap-2 rounded-inner text-left text-body text-warning-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+      >
+        <TriangleAlert className="size-5 shrink-0" strokeWidth={1.9} aria-hidden />
+        <span className="min-w-0 flex-1">{capitalize(fragment)}</span>
+        <ChevronDown className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')} strokeWidth={1.9} aria-hidden />
+      </button>
+      <div id={panelId} hidden={!open} className="flex flex-col gap-2 pb-1">
+        {open && <DayWarnings warnings={warnings} />}
+      </div>
+    </div>
+  )
+}
+
+type RowProps = {
+  view: DayView
+  entry: DayPerson
+  portions: NonNullable<DayPerson['portions']>
+  menu: DayView['menu']
+  people: DayPerson[]
+  confirmations: MealConfirmation[]
+  date: string
+  now: Date
+  isToday: boolean
+}
+
+// Plegada: kcal y la proteína frente a su objetivo. Un toque abre las tres barras de macros (el estado se recuerda).
+function TargetRow({ view, entry, portions, menu, people, confirmations, date, now, isToday }: RowProps) {
+  const { member, person } = entry
+  const [open, setOpen] = usePersistedState(`today:macros-open:${member.userId}`, false, { parse: asBoolean })
+  const panelId = useId()
+  const eaten = eatenOn({ menu, people }, confirmations, date, now, member.userId)
+  const eatenKcal = eaten?.kcal ?? 0
+  const { target } = portions
+  // Hasta dónde llegará el día si se come lo que queda del plan (lo añadido a mano cuenta como plan, fase 36 C).
+  const planned = projectedDay(view, entry, confirmations, date)
+  const kcalGap = planKcalGap(planned, target)
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-11 w-full flex-col justify-center gap-1.5 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+      >
+        <span className="flex items-center justify-between gap-2">
+          <PersonDot name={member.displayName} person={person} />
+          <span className="flex items-center gap-1 tabular-nums">
+            {/* A la vista, solo las cifras (lo comido manda); el lector de pantalla oye la frase entera. */}
+            <span className="sr-only">
+              comido {formatDecimal(eatenKcal, 0)} / {formatDecimal(target.kcal, 0)} kcal
+            </span>
+            <span aria-hidden data-kcal className="text-section whitespace-nowrap">
+              {formatDecimal(eatenKcal, 0)}{' '}
+              <span className="text-label text-muted-foreground">/ {formatDecimal(target.kcal, 0)} kcal</span>
+            </span>
+            <ChevronDown
+              className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
+              strokeWidth={1.9}
+              aria-hidden
+            />
+          </span>
+        </span>
+        <EatenBar person={person} eaten={eatenKcal} planned={planned.kcal} target={target.kcal} />
+        <span className={MACRO_LINE}>
+          <MacroParts intake={eaten ?? ZERO_MACROS} target={target} />{' '}
+          <span className="whitespace-nowrap">plan {formatDecimal(planned.kcal, 0)} kcal</span>
+        </span>
+      </button>
+      <div id={panelId} hidden={!open} className={cn(open && 'flex flex-col gap-3')}>
+        {open && (
+          <MacroBars
+            person={person}
+            eaten={eaten}
+            planned={planned}
+            target={target}
+          />
+        )}
+        {open && kcalGap !== null && (
+          <p className="text-label font-normal tabular-nums text-muted-foreground">
+            El plan de {isToday ? 'hoy' : 'este día'} queda {formatDecimal(kcalGap, 0)} kcal por debajo
+          </p>
+        )}
+      </div>
+    </>
+  )
+}
+
+type Props = {
+  // El día, para sugerir qué añadir con lo que hay en casa (fase 36 C).
+  view: DayView
+  // Quienes tienen barra: en «Mi día», solo quien mira.
+  people: DayPerson[]
+  // De quiénes salen los avisos de la dieta (son de la casa); sin él, los de `people`.
+  warningPeople?: DayPerson[]
+  menu: DayView['menu']
+  confirmations: MealConfirmation[]
+  date: string
+  now: Date
+  isToday: boolean
+}
+
+export function DaySummary({ view, people, warningPeople = people, menu, confirmations, date, now, isToday }: Props) {
+  // Hoy los avisos van a la fila flotante y a «Pendientes»; en otros días, dentro de la tarjeta.
+  const warnings = isToday ? [] : dayWarnings(warningPeople)
+
+  return (
+    <Card>
+      <ul className="flex flex-col divide-y divide-border">
+        {people.map((entry) => {
+          const { member, person, status, portions } = entry
+          return (
+            <li key={member.userId} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+              {portions ? (
+                <TargetRow
+                  view={view}
+                  entry={entry}
+                  portions={portions}
+                  menu={menu}
+                  people={people}
+                  confirmations={confirmations}
+                  date={date}
+                  now={now}
+                  isToday={isToday}
+                />
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <PersonDot name={member.displayName} person={person} />
+                    {status.status !== 'ready' && (
+                      <Link to={profilePath(member.userId)} className="inline-flex min-h-11 items-center text-body underline">
+                        {MISSING_TEXT[status.status]}
+                      </Link>
+                    )}
+                  </div>
+                  <IntakeLine confirmations={confirmations} userId={member.userId} />
+                </>
+              )}
+              <UnrecordedNote confirmations={confirmations} userId={member.userId} />
+            </li>
+          )
+        })}
+      </ul>
+      <WarningsToggle warnings={warnings} />
+    </Card>
+  )
+}

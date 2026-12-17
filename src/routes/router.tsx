@@ -1,0 +1,92 @@
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { RequireAuth, RequireHousehold } from '@/auth/guards'
+import { AppLayout } from '@/layouts/AppLayout'
+import { ConfirmMealPage } from '@/pages/today/ConfirmMealPage'
+import { CookingCardPage } from '@/pages/today/CookingCardPage'
+import { DietChoicesPage } from '@/pages/diets/DietChoicesPage'
+import { DietDetailPage } from '@/pages/diets/DietDetailPage'
+import { DietsPage } from '@/pages/diets/DietsPage'
+import { ImportDietPage } from '@/pages/diets/ImportDietPage'
+import { DishesPage } from '@/pages/catalog/DishesPage'
+import { DishFormPage } from '@/pages/catalog/DishFormPage'
+import { FoodFormPage } from '@/pages/catalog/FoodFormPage'
+import { FoodsPage } from '@/pages/catalog/FoodsPage'
+import { MorePage } from '@/pages/MorePage'
+import { HealthPage } from '@/pages/HealthPage'
+import { NotificationsPage } from '@/pages/NotificationsPage'
+import { PendingPage } from '@/pages/PendingPage'
+import { ResolveRangePage } from '@/pages/ResolveRangePage'
+import { ShoppingPage } from '@/pages/shopping/ShoppingPage'
+import { StoreShoppingPage } from '@/pages/shopping/StoreShoppingPage'
+import { PlanPage } from '@/pages/plan/PlanPage'
+import { PrintPlanPage } from '@/pages/plan/PrintPlanPage'
+import { ProfilePage } from '@/pages/ProfilePage'
+import { AddStockPage } from '@/pages/stock/AddStockPage'
+import { ReceiptPage } from '@/pages/stock/ReceiptPage'
+import { ReviewStockPage } from '@/pages/stock/ReviewStockPage'
+import { StockFoodPage } from '@/pages/stock/StockFoodPage'
+import { StockItemPage } from '@/pages/stock/StockItemPage'
+import { StockPage } from '@/pages/stock/StockPage'
+import { SignInPage } from '@/pages/SignInPage'
+import { SignUpPage } from '@/pages/SignUpPage'
+import { TodayPage } from '@/pages/TodayPage'
+import { WelcomePage } from '@/pages/WelcomePage'
+import { ROUTES } from './paths'
+
+export const routes: RouteObject[] = [
+  { path: ROUTES.signIn, element: <SignInPage /> },
+  { path: ROUTES.signUp, element: <SignUpPage /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      { path: ROUTES.welcome, element: <WelcomePage /> },
+      {
+        element: <RequireHousehold />,
+        children: [
+          {
+            element: <AppLayout />,
+            children: [
+              { index: true, element: <TodayPage /> },
+              {
+                path: 'plan',
+                element: <PlanPage />,
+              },
+              { path: 'plan/imprimir', element: <PrintPlanPage /> },
+              { path: 'stock', element: <StockPage /> },
+              { path: 'stock/nuevo', element: <AddStockPage /> },
+              // Antes de stock/:itemId: si no, «ticket» se tomaría por un id.
+              { path: 'stock/ticket', element: <ReceiptPage /> },
+              { path: 'stock/revisar', element: <ReviewStockPage /> },
+              { path: 'stock/alimento/:foodId', element: <StockFoodPage /> },
+              { path: 'stock/:itemId', element: <StockItemPage /> },
+              { path: 'pendientes', element: <PendingPage /> },
+              { path: 'pendientes/varios-dias', element: <ResolveRangePage /> },
+              { path: 'compra', element: <ShoppingPage /> },
+              { path: 'compra/guardar', element: <StoreShoppingPage /> },
+              { path: 'ficha/:date/:meal', element: <CookingCardPage /> },
+              { path: 'comida/:date/:meal', element: <ConfirmMealPage /> },
+              { path: 'mas', element: <MorePage /> },
+              { path: 'mas/avisos', element: <NotificationsPage /> },
+              { path: 'mas/salud', element: <HealthPage /> },
+              { path: 'mas/perfil/:userId', element: <ProfilePage /> },
+              // Sin RequireAdmin: el catálogo es compartido y lo edita cualquier miembro.
+              { path: 'mas/alimentos', element: <FoodsPage /> },
+              { path: 'mas/alimentos/nuevo', element: <FoodFormPage /> },
+              { path: 'mas/alimentos/:foodId', element: <FoodFormPage /> },
+              { path: 'mas/dietas', element: <DietsPage /> },
+              { path: 'mas/dietas/importar', element: <ImportDietPage /> },
+              { path: 'mas/dietas/:dietId', element: <DietDetailPage /> },
+              { path: 'mas/dietas/:dietId/opciones', element: <DietChoicesPage /> },
+              { path: 'mas/platos', element: <DishesPage /> },
+              { path: 'mas/platos/nuevo', element: <DishFormPage /> },
+              { path: 'mas/platos/:dishId', element: <DishFormPage /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  { path: '*', element: <Navigate to={ROUTES.today} replace /> },
+]
+
+export const router = createBrowserRouter(routes)

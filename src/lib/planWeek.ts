@@ -1,0 +1,138 @@
+import { LOAD_FAILED } from '@/lib/catalogErrors'
+import { addDays } from '@/lib/dates'
+import { fetchDiet, fetchDiets, type Diet } from '@/lib/diets'
+import { fetchDishes } from '@/lib/dishes'
+import { fetchMembers } from '@/lib/household'
+import { fetchPlanRecords, type PersonChoiceChange } from '@/lib/plan'
+import { MIN_BATCH_MEALS, type BatchDish, type ChoiceChange } from '@/lib/planBatches'
+import {
+  relevantDietIds,
+  resolveWeek,
+  type BatchMeal,
+  type PlanAway,
+  type PlanDay,
+  type PlanRecords,
+} from '@/lib/planResolve'
+import { failure, type Result } from '@/lib/result'
+
+export type PlanPerson = { userId: string; name: string; person: 1 | 2 }
+export type PlanWeek = {
+  monday: string
+  days: PlanDay[]
+  diets: Diet[] // las relevantes, para el subtítulo
+  records: PlanRecords
+  people: PlanPerson[]
+  dishes: Map<string, BatchDish>
+  // Cuándo empieza la primera dieta posterior a esta semana (null = no hay ninguna). Ausente = no se sabe.
+  nextDietStart?: string | null
+}
+
+// Recalcula la semana con otros registros sin volver a la red (guardado optimista).
+export const withRecords = (week: PlanWeek, records: PlanRecords): PlanWeek => ({
+  ...week,
+  records,
+  days: resolveWeek(week.monday, week.diets, records),
+})
+
+const sameMeal = (a: BatchMeal, b: BatchMeal) => a.date === b.date && a.meal === b.meal
+
+// Lo que hará save_plan en la base de datos, aplicado en local: las elecciones, las comidas que salen de su
+// tanda y las tandas que se quedan con menos de dos comidas.
+export function applyChoiceChanges(records: PlanRecords, changes: ChoiceChange[], dropped: BatchMeal[]): PlanRecords {
+  const kept = records.choices.filter((choice) => !changes.some((change) => sameMeal(change, choice)))
+  const added = changes.flatMap((change) =>
+    change.optionId === null ? [] : [{ date: change.date, meal: change.meal, optionId: change.optionId }],
+  )
+  const batches = records.batches
+    .map((batch) => ({ ...batch, meals: batch.meals.filter((meal) => !dropped.some((gone) => sameMeal(gone, meal))) }))
+    .filter((batch) => batch.meals.length >= MIN_BATCH_MEALS)
+  return { ...records, choices: [...kept, ...added], batches }
+}
+
+// Lo que hará set_person_choices, aplicado en local.
+export function applyPersonChoices(records: PlanRecords, changes: PersonChoiceChange[]): PlanRecords {
+  const kept = records.personChoices.filter(
+    (choice) => !changes.some((change) => sameMeal(change, choice) && change.userId === choice.userId),
+  )
+  const added = changes.flatMap(({ date, meal, userId, optionId }) =>
+    optionId === null ? [] : [{ date, meal, userId, optionId }],
+  )
+  return { ...records, personChoices: [...kept, ...added] }
+}
+
+export function applyAway(records: PlanRecords, entry: PlanAway, away: boolean): PlanRecords {
+  const others = records.away.filter(
+    (current) => !(sameMeal(current, entry) && current.userId === entry.userId),
+  )
+  return { ...records, away: away ? [...others, entry] : others }
+}
+
+// Deshace un guardado fallido solo en esa comida: sus elecciones, sus ausencias y su tanda vuelven a como estaban en
+// `previous`; el resto de `current` (cambios hechos mientras tanto) no se toca.
+export function restoreMeal(current: PlanRecords, previous: PlanRecords, target: BatchMeal): PlanRecords {
+  const without = <T extends BatchMeal>(entries: T[]) => entries.filter((entry) => !sameMeal(entry, target))
+  const only = <T extends BatchMeal>(entries: T[]) => entries.filter((entry) => sameMeal(entry, target))
+
+  const wasIn = previous.batches.find((batch) => batch.meals.some((meal) => sameMeal(meal, target)))
+  let batches = current.batches
+  if (wasIn) {
+    const stillThere = batches.find((batch) => batch.id === wasIn.id)
+    if (stillThere) {
+      const hasIt = stillThere.meals.some((meal) => sameMeal(meal, target))
+      batches = hasIt
+        ? batches
+        : batches.map((batch) => (batch === stillThere ? { ...batch, meals: [...batch.meals, target] } : batch))
+    } else {
+      // El guardado deshizo la tanda: vuelve con las comidas que no ha tomado otra tanda mientras tanto.
+      const inAnother = (meal: BatchMeal) => batches.some((batch) => batch.meals.some((taken) => sameMeal(taken, meal)))
+      batches = [...batches, { ...wasIn, meals: wasIn.meals.filter((meal) => !inAnother(meal)) }]
+    }
+  }
+  return {
+    ...current,
+    choices: [...without(current.choices), ...only(previous.choices)],
+    personChoices: [...without(current.personChoices), ...only(previous.personChoices)],
+    away: [...without(current.away), ...only(previous.away)],
+    batches,
+  }
+}
+
+export async function loadPlanWeek(householdId: string, monday: string): Promise<Result<PlanWeek>> {
+  const [summaries, records, members, dishes] = await Promise.all([
+    fetchDiets(householdId),
+    fetchPlanRecords(householdId, monday),
+    fetchMembers(householdId),
+    fetchDishes(householdId),
+  ])
+  if (summaries.error || records.error || members.error || dishes.error) return failure(LOAD_FAILED)
+
+  const loaded = await Promise.all(relevantDietIds(summaries.data, monday).map((id) => fetchDiet(id)))
+  if (loaded.some((result) => result.error)) return failure(LOAD_FAILED)
+  const diets = loaded.flatMap((result) => (result.data ? [result.data] : []))
+
+  const sunday = addDays(monday, 6)
+  const nextDietStart =
+    summaries.data.map((summary) => summary.startsOn).filter((startsOn) => startsOn > sunday).sort()[0] ?? null
+
+  return {
+    data: {
+      monday,
+      nextDietStart,
+      diets,
+      records: records.data,
+      days: resolveWeek(monday, diets, records.data),
+      people: members.data.map((member) => ({
+        userId: member.userId,
+        name: member.displayName,
+        person: member.color === 'p2' ? 2 : 1,
+      })),
+      dishes: new Map(
+        dishes.data.map((dish) => [
+          dish.id,
+          { id: dish.id, name: dish.name, batchFriendly: dish.batchFriendly, fridgeDays: dish.fridgeDays },
+        ]),
+      ),
+    },
+    error: null,
+  }
+}

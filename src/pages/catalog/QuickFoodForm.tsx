@@ -1,0 +1,86 @@
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { BackButton } from '@/components/BackLink'
+import { PageHeader } from '@/components/PageHeader'
+import { Button } from '@/components/ui/button'
+import { validateFoodDraft, withStockProposal, type FoodDraft, type FoodField, type SaveFoodInput } from '@/lib/foods'
+import { focusInvalid } from '@/lib/forms'
+import type { FailureDetail } from '@/lib/result'
+import { FoodFields } from './FoodFields'
+import { SimilarFoodsNotice } from './SimilarFoodsNotice'
+import { useHouseholdFoods } from './useHouseholdFoods'
+
+type QuickFoodFormProps = {
+  initial: FoodDraft
+  backLabel: string
+  submitLabel?: string
+  // Para qué se crea el alimento («Para «Pollo al horno»»): el formulario no es una pantalla con nombre propio.
+  context?: string
+  busy?: boolean
+  // Error del guardado, que pone quien lo hace (nombre repetido, red…).
+  error?: FailureDetail | null
+  onSubmit: (draft: FoodDraft, input: SaveFoodInput) => void
+  onCancel: () => void
+}
+
+// Sub-vista de alimento nuevo para crearlo sin salir de lo que se está haciendo: estado, no ruta.
+// Quien la pinta conserva su borrador y recibe el alimento por `onSubmit`.
+export function QuickFoodForm({
+  initial,
+  backLabel,
+  submitLabel = 'Guardar y usar',
+  context,
+  busy = false,
+  error = null,
+  onSubmit,
+  onCancel,
+}: QuickFoodFormProps) {
+  const errorId = useId()
+  // Lo que ya se sabe del alimento (nombre, tienda…) también propone «Cómo se gasta» y «Abierto dura».
+  const [draft, setDraft] = useState(() => ({ ...initial, ...withStockProposal(initial, {}) }))
+  const [validation, setValidation] = useState<FailureDetail | null>(null)
+  const householdFoods = useHouseholdFoods()
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
+
+  const shown = validation ?? error
+  const invalid = (field: FoodField) => (shown?.field === field ? errorId : undefined)
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const input = validateFoodDraft(draft)
+    if (input.error) {
+      setValidation(input.error)
+      focusInvalid(event.currentTarget)
+      return
+    }
+    setValidation(null)
+    onSubmit(draft, input.data)
+  }
+
+  return (
+    <>
+      <BackButton onClick={onCancel} label={backLabel} />
+      <PageHeader title="Nuevo alimento" subtitle={context} focusOnMount />
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <FoodFields
+          draft={draft}
+          onChange={(change) => setDraft((current) => ({ ...current, ...change }))}
+          invalid={invalid}
+          nameNotice={<SimilarFoodsNotice name={draft.name} foods={householdFoods} />}
+          nameSearch={{ foods: householdFoods }}
+          macrosFromProduct
+        />
+        {shown && (
+          <p id={errorId} role="alert" className="text-body text-destructive">
+            {shown.message}
+          </p>
+        )}
+        <Button type="submit" disabled={busy}>
+          {busy ? 'Guardando…' : submitLabel}
+        </Button>
+      </form>
+    </>
+  )
+}

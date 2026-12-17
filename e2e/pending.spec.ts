@@ -1,0 +1,162 @@
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+import { createHousehold, signUp } from './helpers.js'
+
+const DIET_JSON = readFileSync('src/test/fixtures/dieta-hoy.json', 'utf-8')
+// Si se define, el test deja capturas a 390 px en claro y en oscuro de las pantallas de «Resolver varios días».
+const SHOTS_DIR = process.env.SHOTS_DIR
+const SHOT_SIZE = { width: 390, height: 844 }
+const MEALS_PER_DAY = 4 // la dieta de hoy: desayuno, almuerzo, merienda y cena
+const DIET_STARTED_DAYS_AGO = 20
+
+function isoDaysAgo(days: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+async function fillProfile(page: Page) {
+  await page.getByRole('button', { name: 'Hombre' }).click()
+  await page.getByRole('button', { name: 'Perder grasa' }).click()
+  await page.getByLabel('Nacimiento').fill('1990-05-10')
+  await page.getByLabel('Altura (cm)').fill('178')
+  await page.getByRole('button', { name: 'Guardar perfil' }).click()
+  await expect(page.getByText('Perfil guardado.')).toBeVisible()
+  await page.getByRole('button', { name: '+ Nueva medida' }).click()
+  await page.getByLabel('Peso (kg)').fill('83')
+  await page.getByLabel('Grasa (%)').fill('22')
+  await page.getByRole('button', { name: 'Guardar medida' }).click()
+  await expect(page.getByRole('button', { name: '+ Nueva medida' })).toBeVisible()
+}
+
+async function shoot(page: Page, name: string, url: string, ready: () => Promise<void>, before?: () => Promise<void>) {
+  await page.setViewportSize(SHOT_SIZE)
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.goto(url)
+    await ready()
+    if (before) await before()
+    await page.screenshot({ path: `${SHOTS_DIR}/${name}-${scheme}.png`, fullPage: true })
+  }
+}
+
+// Las comidas de un día que no es hoy vienen plegadas: se despliegan para leer cómo quedó cada una.
+async function expandMeals(page: Page) {
+  const toggles = page.locator('article button[aria-expanded="false"]:not([aria-haspopup])')
+  await expect(toggles.first()).toBeVisible()
+  for (let index = 0; index < MEALS_PER_DAY; index += 1) await toggles.first().click()
+}
+
+// Captura la pantalla tal como está, en claro y en oscuro (solo con SHOTS_DIR).
+async function snap(page: Page, testInfo: { project: { name: string } }, name: string) {
+  if (!SHOTS_DIR || testInfo.project.name !== 'mobile-chrome') return
+  await page.setViewportSize(SHOT_SIZE)
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.screenshot({ path: `${SHOTS_DIR}/${name}-${scheme}.png`, fullPage: true })
+  }
+}
+
+const rangeUrl = (from: string, to: string) => `/pendientes/varios-dias?desde=${from}&hasta=${to}`
+
+test('resolver varios días: un rango atrás cierra las comidas sin stock, se salta lo confirmado y hacia delante se marca fuera', async ({ page }, testInfo) => {
+  const stamp = `${testInfo.project.name}-${Date.now()}`
+  await signUp(page, `rango+${stamp}@test.local`)
+  await createHousehold(page, 'Casa de Daniel', 'Daniel')
+
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('link', { name: 'Alimentos' }).click()
+  await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
+  await expect(page.getByText('Pechuga de pollo')).toBeVisible()
+
+  await page.goto('/mas')
+  await page.getByRole('link', { name: /Daniel/ }).click()
+  await fillProfile(page)
+
+  await page.goto('/mas/dietas/importar')
+  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByLabel('JSON de la dieta').fill(DIET_JSON)
+  await page.getByRole('button', { name: 'Revisar dieta' }).click()
+  await expect(page.getByRole('heading', { name: 'Revisa la dieta' })).toBeVisible()
+  await page.getByLabel('Empieza el').fill(isoDaysAgo(DIET_STARTED_DAYS_AGO))
+  await page.getByRole('button', { name: 'Guardar dieta' }).click()
+  await expect(page.getByRole('heading', { name: 'Elige tus opciones' })).toBeVisible()
+
+  const from = isoDaysAgo(10)
+  const middle = isoDaysAgo(9)
+  const to = isoDaysAgo(8)
+
+  // Capturas antes de resolver: la tarjeta de Pendientes, el botón de día completo y el formulario.
+  if (SHOTS_DIR && testInfo.project.name === 'mobile-chrome') {
+    await shoot(page, 'pendientes-tarjeta', '/pendientes', async () => {
+      await expect(page.getByText('¿Varios días sin apuntar?')).toBeVisible()
+    })
+    await shoot(page, 'hoy-dia-entero', `/?dia=${isoDaysAgo(2)}`, async () => {
+      await expect(page.getByRole('link', { name: 'Resolver las comidas pendientes del día' })).toBeVisible()
+    })
+    await shoot(page, 'resolver-varios-dias', rangeUrl(from, to), async () => {
+      await expect(page.getByText(new RegExp(`^${3 * MEALS_PER_DAY} comidas del .* [(]3 días[)]$`))).toBeVisible()
+    })
+    await shoot(
+      page,
+      'plan-fuera-varios-dias',
+      '/plan',
+      async () => {
+        await expect(page.getByRole('button', { name: 'Fuera varios días' })).toBeVisible()
+      },
+      async () => {
+        await page.getByRole('button', { name: 'Fuera varios días' }).click()
+        await expect(page.getByLabel('Hasta')).toBeVisible()
+      },
+    )
+  }
+
+  // Del botón de día completo de «Hoy» al formulario con ese día
+  await page.goto(`/?dia=${isoDaysAgo(2)}`)
+  await page.getByRole('link', { name: 'Resolver las comidas pendientes del día' }).click()
+  await expect(page.getByRole('heading', { name: /^Resolver el / })).toBeVisible()
+  await expect(page.getByLabel('Desde')).toHaveValue(isoDaysAgo(2))
+  await expect(page.getByLabel('Hasta')).toHaveValue(isoDaysAgo(2))
+  await expect(page.getByText(new RegExp(`^${MEALS_PER_DAY} comidas del `))).toBeVisible()
+
+  // Rango de hace 10 a hace 8 días (pasado el plazo de 7 de confirmar una a una)
+  await page.goto(rangeUrl(from, to))
+  await expect(page.getByText(new RegExp(`^${3 * MEALS_PER_DAY} comidas del .* [(]3 días[)]$`))).toBeVisible()
+  await page.getByRole('button', { name: `Marcar ${3 * MEALS_PER_DAY} comidas como fuera` }).click()
+  await expect(page).toHaveURL(/\/pendientes$/)
+  await expect(page.getByRole('status').filter({ hasText: `${3 * MEALS_PER_DAY} comidas marcadas como fuera.` })).toBeVisible()
+  await snap(page, testInfo, 'pendientes-aviso')
+
+  // Cada comida de esos días queda como «Fuera de casa»
+  await page.goto(`/?dia=${middle}`)
+  await expandMeals(page)
+  await expect(page.getByText(/^fuera de casa/i)).toHaveCount(MEALS_PER_DAY)
+
+  // Repetir el rango: no queda nada por marcar y todas estaban confirmadas
+  await page.goto(rangeUrl(from, to))
+  await expect(page.getByText(`0 comidas · ${3 * MEALS_PER_DAY} ya estaban confirmadas`)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Marcar comidas' })).toBeDisabled()
+
+  // «Sin registrar» en otro día: cierra las comidas sin contar sus kcal
+  const other = isoDaysAgo(15)
+  await page.goto(rangeUrl(other, other))
+  await page.getByRole('button', { name: 'Sin registrar', exact: true }).click()
+  await page.getByRole('button', { name: `Marcar ${MEALS_PER_DAY} comidas como sin registrar` }).click()
+  await expect(page.getByRole('status').filter({ hasText: `${MEALS_PER_DAY} comidas marcadas como sin registrar.` })).toBeVisible()
+  await page.goto(`/?dia=${other}`)
+  await expect(page.getByText(`${MEALS_PER_DAY} comidas sin registrar no cuentan`)).toBeVisible()
+  await snap(page, testInfo, 'hoy-sin-registrar')
+  await expandMeals(page)
+  await expect(page.getByText(/^sin registrar$/i)).toHaveCount(MEALS_PER_DAY)
+
+  // Hacia delante: «Fuera varios días» en Plan
+  await page.goto('/plan')
+  await page.getByRole('button', { name: 'Fuera varios días' }).click()
+  const forward = new Date()
+  forward.setDate(forward.getDate() + 2)
+  const forwardIso = `${forward.getFullYear()}-${String(forward.getMonth() + 1).padStart(2, '0')}-${String(forward.getDate()).padStart(2, '0')}`
+  await page.getByLabel('Hasta').fill(forwardIso)
+  await page.getByRole('button', { name: 'Marcar fuera' }).click()
+  await expect(page.getByRole('status').filter({ hasText: /^Del .* al .*, Daniel come fuera\.$/ })).toBeVisible()
+})

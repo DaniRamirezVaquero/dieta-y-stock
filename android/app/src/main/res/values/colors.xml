@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- = variable primary de src/index.css (en recursos de Android el hex es obligado) -->
+    <color name="aviso_color">#2F6B4F</color>
+</resources>

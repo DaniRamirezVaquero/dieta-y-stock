@@ -437,6 +437,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"food_products": {
+                  Row: {
+                    "created_at": string,"food_id": string,"household_id": string,"product_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"food_id": string,"household_id": string,"product_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"food_id"?: string,"household_id"?: string,"product_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "food_products_food_fkey"
+      columns: ["household_id","food_id"]
+isOneToOne: false
+      referencedRelation: "foods"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "food_products_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "mercadona_products"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"foods": {
                   Row: {
                     "carbs_100g": number,"category": Database["public"]['Enums']["food_category"],"created_at": string,"default_location": Database["public"]['Enums']["storage_location"],"default_store": Database["public"]['Enums']["store_kind"],"fat_100g": number,"household_id": string,"id": string,"is_household": boolean,"is_pantry_staple": boolean,"kcal_100g": number,"keeping": Database["public"]['Enums']["food_keeping"],"main_kind": Database["public"]['Enums']["main_kind"] | null,"max_serving_g": number | null,"mercadona_product_id": string | null,"name": string,"open_days": number | null,"opened_location": Database["public"]['Enums']["storage_location"] | null,"portion_step_g": number | null,"portion_unit_id": string | null,"protein_100g": number,"purchase_step_g": number | null,"purchase_unit_id": string | null,"stock_mode": Database["public"]['Enums']["food_stock_mode"],"thaw_needed": boolean

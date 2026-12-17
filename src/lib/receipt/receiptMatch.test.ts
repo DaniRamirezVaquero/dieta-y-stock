@@ -192,6 +192,13 @@ describe('matchReceipt con productos de Mercadona', () => {
     })
   })
 
+  it('también reconoce un producto que solo «también sirve» a un alimento (fase 34 C)', () => {
+    const other = { ...PRODUCT, id: '3724', name: 'Pechugas enteras' }
+    const foods = [food('pechu', 'Zzz Alimento', { mercadonaProduct: PRODUCT, extraProducts: [other] }), food('otro', 'Otro')]
+    const [entry] = matchReceipt([line], [], foods, new Map([['filete raro 2 und', [other]]]))
+    expect(entry).toMatchObject({ status: 'new', suggestedFoodId: 'pechu', decision: { action: 'stock', foodId: 'pechu', productId: '3724' } })
+  })
+
   it('en una línea a peso no propone gramos por unidad', () => {
     const weighed: ReceiptLine = { description: 'FILETE RARO', count: 1, weightKg: 0.5, amountCents: 100 }
     const [entry] = matchReceipt([weighed], [], linkedFoods, new Map([['filete raro', [PRODUCT]]]))

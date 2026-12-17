@@ -46,6 +46,8 @@ type FoodFieldsProps = {
   nameSearch?: NameSearchConfig
   // La ficha llega con un producto elegido (desde un desplegable): sus macros se piden al abrirla.
   macrosFromProduct?: boolean
+  // Casa del alimento: con ella, la ficha de un alimento guardado deja añadir más productos que sirvan (fase 34 C).
+  householdId?: string
 }
 
 // Zona de aviso siempre montada que no ocupa hueco vacía. Las de junto a cada control no se anuncian: ya lo hace el
@@ -73,6 +75,7 @@ export function FoodFields({
   nameNotice,
   nameSearch,
   macrosFromProduct = false,
+  householdId,
 }: FoodFieldsProps) {
   // Un alimento nuevo propone «Cómo se gasta» y «Abierto dura» mientras la persona no los toque.
   const defaults = useFoodDefaults(draft, (patch) => onChange(withStockProposal(draft, patch)))
@@ -113,7 +116,7 @@ export function FoodFields({
         <>
           {nameNotice}
           <div ref={setRest} className="contents">
-            <MercadonaSection draft={draft} mercadona={mercadona} />
+            <MercadonaSection draft={draft} mercadona={mercadona} householdId={householdId} />
             <div className="flex flex-col gap-1.5">
               <Segmented
                 label="Tipo"

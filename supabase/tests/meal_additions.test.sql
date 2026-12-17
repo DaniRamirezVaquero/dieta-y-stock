@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -85,6 +85,12 @@ select throws_ok(format($$ update public.meal_additions set food_id = %L where k
 reset role;
 delete from public.foods where id = pg_temp.t('pavo');
 select is((select count(*)::int from public.meal_additions where kind = 'protein'), 0, 'borrar el alimento quita lo añadido');
+
+-- Mejora 80: la marca de origen
+select is((select column_default from information_schema.columns where table_schema = 'public' and table_name = 'meal_additions' and column_name = 'proposed'),
+  'false', 'lo añadido no es propuesto por defecto');
+select is((select is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'meal_additions' and column_name = 'proposed'),
+  'NO', 'proposed no admite nulos');
 
 select * from finish();
 rollback;

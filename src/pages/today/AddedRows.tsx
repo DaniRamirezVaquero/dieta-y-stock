@@ -36,10 +36,12 @@ type RowsProps = {
   additions: AdditionApi
   shakeAction?: ReactNode
   missingWithout?: (addition: MealAddition) => number | null
+  // Mejora 80: la dosis que la propuesta daría ahora para un batido propuesto.
+  recalculate?: (addition: MealAddition) => { grams: number | null } | null
 }
 
 // Lo que se ha añadido a esta comida, fila a fila, con «⋯ › Quitar» (solo mientras la persona no la haya confirmado).
-export function AddedRows({ person, meal, catalog, additions, shakeAction, missingWithout }: RowsProps) {
+export function AddedRows({ person, meal, catalog, additions, shakeAction, missingWithout, recalculate }: RowsProps) {
   const { displayName } = person.member
   return additionsOf(person, meal).map((addition) => {
     const food = catalog.foods.get(addition.foodId)
@@ -51,6 +53,7 @@ export function AddedRows({ person, meal, catalog, additions, shakeAction, missi
     const left = isShake ? (without !== undefined ? without : (person.portions?.shake ?? null)) : null
     const replaces = left !== null
     const missing = isShake && !replaces ? (missingWithout?.(addition) ?? 0) : 0
+    const recalc = isShake && addition.proposed ? (recalculate?.(addition) ?? null) : null
     const removeLabel = !isShake
       ? 'Quitar'
       : replaces
@@ -77,6 +80,15 @@ export function AddedRows({ person, meal, catalog, additions, shakeAction, missi
               name={name}
               label={`Opciones de ${name}`}
               items={[
+                ...(isShake && addition.proposed && recalc && recalc.grams !== null
+                  ? [
+                      {
+                        label: `Recalcular a ${formatDecimal(recalc.grams, 0)} g`,
+                        srName: '',
+                        onSelect: () => additions.resize({ name: displayName, meal }, addition, recalc.grams as number),
+                      },
+                    ]
+                  : []),
                 {
                   label: removeLabel,
                   onSelect: () => additions.remove({ name: displayName, meal }, addition, name),
@@ -168,7 +180,7 @@ export function AddShakeButton({ view, person, meal, confirmations, date, now, a
       aria-label={`Añadir batido · ${amount}`}
       className="min-h-11 gap-1 self-start px-0 text-[13px] tabular-nums text-primary hover:text-primary"
       onClick={() =>
-        additions.add({ name: displayName, meal }, { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' }, 'Batido')
+        additions.add({ name: displayName, meal }, { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake', proposed: true }, 'Batido')
       }
     >
       <Plus className="size-4" strokeWidth={2.2} aria-hidden />

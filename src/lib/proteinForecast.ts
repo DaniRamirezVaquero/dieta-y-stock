@@ -161,3 +161,23 @@ export function missingWithoutAddedShake(
   const after = expected - macrosOfGrams(food, addition.grams).protein + leftProtein
   return Math.max(0, person.status.target.proteinG - after)
 }
+
+// Mejora 80: la dosis que la propuesta daría ahora para un batido añadido desde ella (total, no lo que falta por encima).
+// null si la dosis ya es la que toca (o no hay objetivo, comida ni alimento); `grams: null` si ya no hace falta batido.
+export function recalculatedDose(
+  view: DayView,
+  person: DayPerson,
+  confirmations: MealConfirmation[],
+  date: string,
+  addition: Pick<MealAddition, 'foodId' | 'grams'>,
+): { grams: number | null } | null {
+  const { profile } = person
+  if (!profile || person.status.status !== 'ready') return null
+  const expected = expectedProtein(view, confirmations, date, person.member.userId)
+  const food = view.catalog.foods.get(addition.foodId)
+  if (expected === null || !food) return null
+  const needed = person.status.target.proteinG - (expected - macrosOfGrams(food, addition.grams).protein)
+  if (Math.round(needed) < SHAKE_NEEDED_G) return { grams: null }
+  const dose = shakeDoseFor(profile, food, needed)
+  return dose && dose.grams !== addition.grams ? { grams: dose.grams } : null
+}

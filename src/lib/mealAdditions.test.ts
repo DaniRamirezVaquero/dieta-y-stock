@@ -19,9 +19,9 @@ const queue = (...results: unknown[]) => {
   return chains
 }
 
-const row = { id: 'a1', plan_date: '2026-12-05', meal: 'snack', user_id: 'u1', food_id: 'f-whey', grams: '30', kind: 'shake' }
+const row = { id: 'a1', plan_date: '2026-12-05', meal: 'snack', user_id: 'u1', food_id: 'f-whey', grams: '30', kind: 'shake', proposed: false }
 const input = { date: '2026-12-05', meal: 'snack', userId: 'u1', foodId: 'f-whey', grams: 30, kind: 'shake' } as const
-const addition = { id: 'a1', ...input }
+const addition = { id: 'a1', ...input, proposed: false }
 
 beforeEach(() => {
   from.mockReset()
@@ -53,6 +53,7 @@ describe('addMealAddition', () => {
       food_id: 'f-whey',
       grams: 30,
       kind: 'shake',
+      proposed: false,
     })
     expect(markPlanChanged).toHaveBeenCalledTimes(1)
   })
@@ -93,7 +94,7 @@ describe('addMealAddition', () => {
 })
 
 it('withoutId deja lo que se vuelve a escribir al deshacer', () => {
-  expect(withoutId(addition)).toEqual(input)
+  expect(withoutId(addition)).toEqual({ ...input, proposed: false })
 })
 
 describe('setAdditionGrams y removeMealAddition', () => {

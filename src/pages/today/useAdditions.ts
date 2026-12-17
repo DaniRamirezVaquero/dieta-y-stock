@@ -58,6 +58,17 @@ export function useAdditions({ householdId, onChanged, onNotice }: Options) {
       return success({ message, undo: () => removeMealAddition(householdId, id) })
     })
 
+  // Mejora 80: cambia la dosis de un batido propuesto a la que la propuesta daría ahora; «Deshacer» la devuelve.
+  const resize = (who: Who, addition: MealAddition, grams: number) =>
+    perform(async () => {
+      const result = await setAdditionGrams(householdId, addition.id, grams)
+      if (result.error) return result
+      return success({
+        message: `Batido recalculado a ${doseText(grams)} ${inMeal(who)}.`,
+        undo: () => setAdditionGrams(householdId, addition.id, addition.grams),
+      })
+    })
+
   const remove = (who: Who, addition: MealAddition, item: string) =>
     perform(async () => {
       const result = await removeMealAddition(householdId, addition.id)
@@ -92,7 +103,7 @@ export function useAdditions({ householdId, onChanged, onNotice }: Options) {
       return success({ message, undo: () => removeMealAddition(householdId, id) })
     })
 
-  return { busy, error, add, raiseShake, remove, move }
+  return { busy, error, add, raiseShake, resize, remove, move }
 }
 
 export type AdditionApi = ReturnType<typeof useAdditions>

@@ -22,7 +22,7 @@ const person = {
   portions: { meals: { snack: {} }, shake: null },
 } as unknown as DayPerson
 
-const api = (): AdditionApi => ({ busy: false, error: null, add: vi.fn(), raiseShake: vi.fn(), remove: vi.fn(), move: vi.fn() })
+const api = (): AdditionApi => ({ busy: false, error: null, add: vi.fn(), raiseShake: vi.fn(), resize: vi.fn(), remove: vi.fn(), move: vi.fn() })
 const setup = (additions = api()) =>
   render(
     <AddShakeButton view={view} person={person} meal="snack" confirmations={[]} date={TODAY} now={new Date(`${TODAY}T18:00:00`)} additions={additions} />,

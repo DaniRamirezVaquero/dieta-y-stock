@@ -15,25 +15,28 @@ export type MealAddition = {
   foodId: string
   grams: number
   kind: MealAdditionKind
+  // Mejora 80: nació de la propuesta automática (se puede ofrecer recalcular su dosis), no de un añadido manual.
+  proposed?: boolean
 }
 export type NewMealAddition = Omit<MealAddition, 'id'>
 
 // Para volver a escribir lo que se quitó (deshacer).
-export const withoutId = ({ date, meal, userId, foodId, grams, kind }: MealAddition): NewMealAddition => ({
+export const withoutId = ({ date, meal, userId, foodId, grams, kind, proposed }: MealAddition): NewMealAddition => ({
   date,
   meal,
   userId,
   foodId,
   grams,
   kind,
+  proposed,
 })
 
-const COLUMNS = 'id, plan_date, meal, user_id, food_id, grams, kind'
+const COLUMNS = 'id, plan_date, meal, user_id, food_id, grams, kind, proposed'
 const ONE_SHAKE = 'meal_additions_one_shake'
 const ONE_FOOD = 'meal_additions_one_food'
 export const SHAKE_TAKEN = 'Ya hay un batido ese día.'
 
-type Row = Pick<Database['public']['Tables']['meal_additions']['Row'], 'id' | 'plan_date' | 'meal' | 'user_id' | 'food_id' | 'grams' | 'kind'>
+type Row = Pick<Database['public']['Tables']['meal_additions']['Row'], 'id' | 'plan_date' | 'meal' | 'user_id' | 'food_id' | 'grams' | 'kind' | 'proposed'>
 
 const toAddition = (row: Row): MealAddition => ({
   id: row.id,
@@ -43,6 +46,7 @@ const toAddition = (row: Row): MealAddition => ({
   foodId: row.food_id,
   grams: Number(row.grams),
   kind: row.kind,
+  proposed: row.proposed,
 })
 
 export async function fetchMealAdditions(householdId: string, from: string, to: string): Promise<Result<MealAddition[]>> {
@@ -71,6 +75,7 @@ export async function addMealAddition(householdId: string, input: NewMealAdditio
       food_id: input.foodId,
       grams: input.grams,
       kind: input.kind,
+      proposed: input.proposed ?? false,
     })
     .select(COLUMNS)
     .single()

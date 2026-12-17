@@ -50,7 +50,7 @@ export function actualMealMacros(
   const corrected = portion.mains.reduce((sum, main) => {
     const eaten = grams.get(main.ingredientId)
     const food = catalog.foods.get(main.foodId)
-    return eaten === undefined || !food ? sum : addMacros(sum, macrosOfGrams(food, eaten - main.grams))
+    return eaten === undefined || !food || main.countsKcal === false ? sum : addMacros(sum, macrosOfGrams(food, eaten - main.grams))
   }, portion.macros)
   const total = extras.reduce((sum, extra) => {
     const food = catalog.foods.get(extra.foodId)

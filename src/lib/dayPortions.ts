@@ -2,6 +2,7 @@ import type { MealType } from '@/lib/dietLabels'
 import type { MenuEntry } from '@/lib/dayMenu'
 import type { DietItem } from '@/lib/diets'
 import { isMainRole, type Dish } from '@/lib/dishes'
+import { proportionPlan, type Follower } from '@/lib/dishProportion'
 import { portionRange, solveMains, type MainInput, type SolveResult } from '@/lib/dishSolver'
 import type { Food } from '@/lib/foods'
 import {
@@ -33,6 +34,8 @@ export type MainPortion = {
   grams: number
   units: number | null
   unitName: string | null
+  // Solo en los periféricos que escalan con su principal (fase 53 C): si sus macros cuentan en los de la principal.
+  countsKcal?: boolean
 }
 export type FixedLine = {
   foodId: string
@@ -84,7 +87,9 @@ const PERCENT_TOTAL = 100
 const MACROS_SOLVED = ['protein', 'carbs'] as const
 
 type Pair = { protein: number; carbs: number }
-type MainSpec = Omit<MainInput, 'food'> & { food: Food; ingredientId: string }
+// `followers`: en un plato de proporción fija, los periféricos que se escalan con esta principal; su `food` ya trae
+// los macros de la ración entera (fase 53 C).
+type MainSpec = Omit<MainInput, 'food'> & { food: Food; ingredientId: string; followers?: Follower[]; referenceG?: number }
 type Composed = { meal: MealType; mains: MainSpec[]; fixed: Macros; free: boolean; replaced?: boolean }
 type ShakePlan = ShakePortion & { macros: Macros }
 type Capped = { protein: boolean; carbs: boolean }
@@ -146,8 +151,10 @@ function entryLines(entry: MenuEntry, catalog: Catalog, includeLoose: boolean): 
 }
 
 function dishLines(dish: Dish, catalog: Catalog): FixedLine[] {
+  // Los seguidores de un plato de proporción fija salen como principales (con su líder), no como líneas fijas.
+  const followerIds = new Set(proportionPlan(dish, catalog.foods)?.followers.map((follower) => follower.ingredient.id))
   return dish.ingredients
-    .filter((ingredient) => !isMainRole(ingredient.role))
+    .filter((ingredient) => !isMainRole(ingredient.role) && !followerIds.has(ingredient.id))
     .flatMap((ingredient): FixedLine[] => {
       const food = catalog.foods.get(ingredient.foodId)
       if (!food) return []
@@ -177,8 +184,25 @@ function mainsOf(items: DietItem[], catalog: Catalog): MainSpec[] {
   const dishesWith = (role: MainSpec['role']) =>
     dishes.filter((dish) => dish.ingredients.some((ingredient) => ingredient.role === role)).length
 
-  return dishes.flatMap((dish) =>
-    dish.ingredients.flatMap((ingredient): MainSpec[] => {
+  return dishes.flatMap((dish) => {
+    const proportion = proportionPlan(dish, catalog.foods)
+    return dish.ingredients.flatMap((ingredient): MainSpec[] => {
+      if (proportion && isMainRole(ingredient.role) && proportion.leader.id === ingredient.id) {
+        const role = ingredient.role === 'main_carb' ? 'main_carb' : 'main_protein'
+        return [
+          {
+            key: ingredient.id,
+            ingredientId: ingredient.id,
+            role,
+            food: proportion.food,
+            share: ingredient.share / dishesWith(role),
+            min: proportion.min,
+            max: proportion.max,
+            followers: proportion.followers,
+            referenceG: proportion.referenceG,
+          },
+        ]
+      }
       const food = catalog.foods.get(ingredient.foodId)
       if (!food || !isMainRole(ingredient.role)) return []
       const role = ingredient.role === 'main_carb' ? 'main_carb' : 'main_protein'
@@ -192,8 +216,8 @@ function mainsOf(items: DietItem[], catalog: Catalog): MainSpec[] {
           ...portionRange(ingredient, food),
         },
       ]
-    }),
-  )
+    })
+  })
 }
 
 // Raciones habituales (g) de lo que la dieta deja «a gusto», por palabra del nombre del alimento. Son estimaciones, nunca
@@ -430,6 +454,9 @@ function reasonFor(plan: Plan, macro: (typeof MACROS_SOLVED)[number], shortfall:
   return withRole.every((result) => result.saturated[macro]) ? 'at_max' : 'rounds'
 }
 
+// Gramos del líder en la receta: el peso del líder con el que cuadran las cantidades de sus seguidores.
+const referenceOf = (main: MainSpec): number => main.referenceG ?? 1
+
 function roundMeal(meal: Composed, plan: Plan, shake: ShakePlan | null): MealPortion {
   const rawGrams = (key: string) => (plan.solved.get(meal.meal) as SolveResult).grams[key]
   const mains = meal.mains.map((main): MainPortion => {
@@ -450,12 +477,27 @@ function roundMeal(meal: Composed, plan: Plan, shake: ShakePlan | null): MealPor
       unitName: unit?.name ?? null,
     }
   })
+  // Los periféricos de un plato de proporción fija salen detrás de las principales, a la escala de la ración redondeada
+  // de su líder (sus macros ya cuentan en los de la principal).
+  const followers = meal.mains.flatMap((main, index): MainPortion[] =>
+    (main.followers ?? []).map((follower) => ({
+      ingredientId: follower.ingredient.id,
+      foodId: follower.food.id,
+      foodName: follower.food.name,
+      role: main.role,
+      grams: Math.round((follower.referenceG * mains[index].grams) / referenceOf(main)),
+      units: null,
+      unitName: null,
+      countsKcal: follower.ingredient.countsKcal,
+    })),
+  )
   const fromMains = meal.mains.reduce(
     (sum, main, index) => addMacros(sum, macrosOfGrams(main.food, mains[index].grams)),
     meal.fixed,
   )
   const macros = shake?.meal === meal.meal ? addMacros(fromMains, shake.macros) : fromMains
-  return meal.replaced ? { meal: meal.meal, mains, macros, replacedByShake: true } : { meal: meal.meal, mains, macros }
+  const all = [...mains, ...followers]
+  return meal.replaced ? { meal: meal.meal, mains: all, macros, replacedByShake: true } : { meal: meal.meal, mains: all, macros }
 }
 
 // Lo que falta tras redondear: el hueco del solver más lo que se pierde al redondear las raciones.

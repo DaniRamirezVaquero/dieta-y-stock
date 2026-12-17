@@ -30,10 +30,16 @@ export type DishIngredient = {
   prep: string | null
 }
 
+// Plato de proporción fija (fase 53 C): la receta es una unidad. `referenceG` = gramos de su única principal tal como
+// está escrita la receta (los periféricos por ración son para esos gramos); `minTotalG`/`maxTotalG` = ración total
+// por persona (principal + periféricos que escalan), null = sin límite por ese lado.
+export type DishProportion = { referenceG: number; minTotalG: number | null; maxTotalG: number | null }
+
 export type Dish = {
   id: string
   name: string
   batchFriendly: boolean
+  proportion?: DishProportion | null
   fridgeDays: number
   steps: string[]
   ingredients: DishIngredient[]
@@ -66,6 +72,11 @@ export type DishDraft = {
   id?: string
   name: string
   batchFriendly: boolean
+  // Proporción fija (fase 53 C); los números van como texto del formulario. Con `fixedProportion` en false se ignoran.
+  fixedProportion?: boolean
+  referenceG?: string
+  totalMinG?: string
+  totalMaxG?: string
   fridgeDays: string
   steps: string[]
   ingredients: IngredientDraft[]
@@ -74,7 +85,7 @@ export type DishDraft = {
 export type SaveDishInput = { dish: Json; ingredients: Json }
 
 // Campos del formulario a los que puede apuntar un error de validación.
-export type DishField = 'name' | 'fridgeDays' | 'ingredients' | 'steps'
+export type DishField = 'name' | 'fridgeDays' | 'ingredients' | 'steps' | 'proportion'
 
 const DISH_NAME_MAX = 80
 const FRIDGE_DAYS_MIN = 1
@@ -84,18 +95,23 @@ const SUMMARY_MAIN_COUNT = 2
 const SHARE_TOTAL = 100
 const SHARE_TOLERANCE = 0.5
 const SHARE_MIN = 1
+const PORTION_RANGE_TOTAL_MAX_G = 2000
 const MAIN_ROLES = ['main_protein', 'main_carb'] as const satisfies readonly IngredientRole[]
 // «Los porcentajes de la proteína principal suman…»
 const SHARE_OF: Record<(typeof MAIN_ROLES)[number], string> = { main_protein: 'de la proteína', main_carb: 'del hidrato' }
 const GONE_MESSAGE = 'Ya no existe. Vuelve a la lista y recarga.'
 
 const DISH_COLUMNS =
-  'id, name, batch_friendly, fridge_days, steps, dish_ingredients(id, food_id, role, amount, unit_id, basis, counts_kcal, share_pct, min_amount, max_amount, prep, position, foods(name), food_units(name, grams))'
+  'id, name, batch_friendly, fixed_proportion, reference_g, total_min_g, total_max_g, fridge_days, steps, dish_ingredients(id, food_id, role, amount, unit_id, basis, counts_kcal, share_pct, min_amount, max_amount, prep, position, foods(name), food_units(name, grams))'
 
 type DishRow = {
   id: string
   name: string
   batch_friendly: boolean
+  fixed_proportion: boolean
+  reference_g: number | null
+  total_min_g: number | null
+  total_max_g: number | null
   fridge_days: number
   steps: string[]
   dish_ingredients: Array<{
@@ -121,6 +137,10 @@ function toDish(row: DishRow): Dish {
     id: row.id,
     name: row.name,
     batchFriendly: row.batch_friendly,
+    proportion:
+      row.fixed_proportion && row.reference_g !== null
+        ? { referenceG: row.reference_g, minTotalG: row.total_min_g, maxTotalG: row.total_max_g }
+        : null,
     fridgeDays: row.fridge_days,
     steps: row.steps,
     ingredients: [...row.dish_ingredients]
@@ -290,6 +310,10 @@ export function dishToDraft(dish: Dish, foods: readonly Food[] = []): DishDraft 
     id: dish.id,
     name: dish.name,
     batchFriendly: dish.batchFriendly,
+    fixedProportion: dish.proportion != null,
+    referenceG: dish.proportion ? shareText(dish.proportion.referenceG) : '',
+    totalMinG: dish.proportion?.minTotalG != null ? shareText(dish.proportion.minTotalG) : '',
+    totalMaxG: dish.proportion?.maxTotalG != null ? shareText(dish.proportion.maxTotalG) : '',
     fridgeDays: String(dish.fridgeDays),
     steps: dish.steps,
     ingredients: dish.ingredients.map((item) => withFoodRangeUnit({
@@ -364,6 +388,36 @@ function parsePortionRange(item: IngredientDraft): Result<PortionRange> {
   return { data: { min, max }, error: null }
 }
 
+const PROPORTION_NOT_FIXED = { fixed_proportion: false } as const
+
+// Un plato de proporción fija lleva una sola principal, los gramos de esa principal en la receta y, si se ponen,
+// una ración total con el máximo por encima del mínimo. Sin la marca se guarda fixed_proportion: false (borra lo anterior).
+function validateProportion(draft: DishDraft): Result<Record<string, Json>> {
+  if (!draft.fixedProportion) return { data: PROPORTION_NOT_FIXED, error: null }
+  if (draft.ingredients.filter((item) => isMainRole(item.role)).length !== 1) {
+    return failure('Un plato de proporción fija lleva una sola principal.', 'proportion')
+  }
+  const reference = parseDecimal(draft.referenceG ?? '')
+  if (reference === null || reference <= 0 || reference > PORTION_RANGE_MAX_G) {
+    return failure('Pon los gramos de la principal en la receta.', 'proportion')
+  }
+  const total = (text: string | undefined): number | null | 'bad' => {
+    if (!text || text.trim() === '') return null
+    const value = parseDecimal(text)
+    return value === null || value <= 0 || value > PORTION_RANGE_TOTAL_MAX_G ? 'bad' : roundTo(value, RANGE_GRAMS_DECIMALS)
+  }
+  const min = total(draft.totalMinG)
+  const max = total(draft.totalMaxG)
+  if (min === 'bad' || max === 'bad') return failure('La ración total va de más de 0 a 2000 g.', 'proportion')
+  if (min !== null && max !== null && max < min) {
+    return failure('El máximo de la ración total no puede ser menor que el mínimo.', 'proportion')
+  }
+  return {
+    data: { fixed_proportion: true, reference_g: reference, total_min_g: min, total_max_g: max },
+    error: null,
+  }
+}
+
 export function validateDishDraft(draft: DishDraft): Result<SaveDishInput> {
   const name = draft.name.trim()
   if (name.length === 0) return failure('Escribe el nombre del plato.', 'name')
@@ -406,6 +460,9 @@ export function validateDishDraft(draft: DishDraft): Result<SaveDishInput> {
     group.forEach((item, index) => shares.set(item.key, values[index] ?? SHARE_TOTAL))
   }
 
+  const proportion = validateProportion(draft)
+  if (proportion.error) return proportion
+
   const ingredients: Json[] = []
   for (const item of draft.ingredients) {
     const range = isMainRole(item.role) ? parsePortionRange(item) : { data: { min: null, max: null }, error: null }
@@ -421,6 +478,7 @@ export function validateDishDraft(draft: DishDraft): Result<SaveDishInput> {
         ...(draft.id ? { id: draft.id } : {}),
         name,
         batch_friendly: draft.batchFriendly,
+        ...proportion.data,
         fridge_days: days,
         steps,
       },

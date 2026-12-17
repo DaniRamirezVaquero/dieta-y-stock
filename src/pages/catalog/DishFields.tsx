@@ -55,6 +55,48 @@ export function DishFields({ draft, foods, onChange, invalid, onCreateFood }: Di
         checked={draft.batchFriendly}
         onChange={(batchFriendly) => onChange({ batchFriendly })}
       />
+      <CheckboxRow
+        label="Proporción fija"
+        checked={draft.fixedProportion ?? false}
+        onChange={(fixedProportion) => onChange({ fixedProportion })}
+      />
+      {draft.fixedProportion && (
+        <div className="flex flex-col gap-2 rounded-inner bg-secondary p-2.5">
+          <p className="text-label">
+            La receta es una unidad: se come entera o más pequeña, nunca un ingrediente suelto. Lleva una sola principal;
+            los periféricos por ración son para los gramos de la receta.
+          </p>
+          <Field
+            label="Gramos de la principal en la receta"
+            inputMode="decimal"
+            autoComplete="off"
+            className="tabular-nums"
+            errorId={invalid('proportion')}
+            value={draft.referenceG ?? ''}
+            onChange={(event) => onChange({ referenceG: event.target.value })}
+          />
+          <Field
+            label="Ración total mínima (g)"
+            hint="Principal y periféricos juntos. Vacío = sin mínimo."
+            errorId={invalid('proportion')}
+            inputMode="decimal"
+            autoComplete="off"
+            className="tabular-nums"
+            value={draft.totalMinG ?? ''}
+            onChange={(event) => onChange({ totalMinG: event.target.value })}
+          />
+          <Field
+            label="Ración total máxima (g)"
+            hint="Vacío = sin máximo."
+            errorId={invalid('proportion')}
+            inputMode="decimal"
+            autoComplete="off"
+            className="tabular-nums"
+            value={draft.totalMaxG ?? ''}
+            onChange={(event) => onChange({ totalMaxG: event.target.value })}
+          />
+        </div>
+      )}
       <Field
         label="Días en nevera"
         hint="Lo que aguanta cocinado."

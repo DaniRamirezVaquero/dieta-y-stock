@@ -345,6 +345,29 @@ describe('dishes', () => {
       )
     })
 
+    it('valida la proporción fija: una sola principal, gramos de la receta y ración total coherente', () => {
+      const principal = ing({ role: 'main_carb' })
+      const fixed = (over: Partial<DishDraft>) => draft({ fixedProportion: true, referenceG: '200', ingredients: [principal], ...over })
+      expect(messageOf(fixed({ ingredients: [ing()] }))).toBe('Un plato de proporción fija lleva una sola principal.')
+      expect(messageOf(fixed({ referenceG: '' }))).toBe('Pon los gramos de la principal en la receta.')
+      expect(messageOf(fixed({ totalMinG: '400', totalMaxG: '300' }))).toBe(
+        'El máximo de la ración total no puede ser menor que el mínimo.',
+      )
+      expect(messageOf(fixed({ totalMaxG: 'x' }))).toBe('La ración total va de más de 0 a 2000 g.')
+      expect(validateDishDraft(fixed({ totalMinG: '250', totalMaxG: '450' })).data?.dish).toMatchObject({
+        fixed_proportion: true,
+        reference_g: 200,
+        total_min_g: 250,
+        total_max_g: 450,
+      })
+    })
+
+    it('sin la marca manda fixed_proportion: false para borrar una proporción anterior', () => {
+      expect(validateDishDraft(draft({ fixedProportion: false, referenceG: '200' })).data?.dish).toMatchObject({
+        fixed_proportion: false,
+      })
+    })
+
     it('envía los principales sin cantidad, unidad ni base', () => {
       const { data } = validateDishDraft(
         draft({ ingredients: [ing({ role: 'main_protein', amount: '200', unitId: 'u', countsKcal: true })] }),
@@ -366,7 +389,7 @@ describe('dishes', () => {
           ],
         }),
       )
-      expect(data?.dish).toEqual({ id: 'd1', name: 'Plato', batch_friendly: true, fridge_days: 3, steps: [] })
+      expect(data?.dish).toEqual({ id: 'd1', name: 'Plato', batch_friendly: true, fixed_proportion: false, fridge_days: 3, steps: [] })
       expect(data?.ingredients).toEqual([
         { food_id: 'f1', role: 'peripheral', counts_kcal: false, share_pct: 100, min_amount: null, max_amount: null, prep: null, amount: 1.5, unit_id: 'u1', basis: 'batch' },
         { food_id: 'f2', role: 'staple', counts_kcal: true, share_pct: 100, min_amount: null, max_amount: null, prep: null, amount: 10, unit_id: 'u2', basis: null },

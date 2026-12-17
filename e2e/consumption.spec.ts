@@ -226,7 +226,7 @@ test('consumo: confirmar una comida baja el stock, se deshace y una comida fuera
   await page.getByRole('navigation').getByRole('link', { name: 'Hoy', exact: true }).click()
   const breakfast = mealCard(page, 'Tostada con pavo')
   await expand(page, 'Tostada con pavo')
-  await breakfast.getByRole('link', { name: /^Com(í|imos) fuera$/ }).click()
+  await breakfast.getByRole('link', { name: 'Fuera', exact: true }).click()
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expand(page, 'Tostada con pavo')
   await expect(breakfast.getByText(/fuera de casa/i)).toBeVisible()

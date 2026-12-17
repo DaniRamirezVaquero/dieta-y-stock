@@ -286,6 +286,8 @@ test('Si la previsión de proteína no llega al mínimo, «Hoy» propone el bati
   const breakfast = mealCard(page, 'Tostada con pavo')
   // Por el formulario: así no queda otro «Deshacer» a la vista además del del batido.
   await breakfast.getByRole('link', { name: /^H(e|emos) comido esto$/ }).click()
+  // Las fichas de «Hoy» también se llaman «Saltada»: se espera a estar ya en el formulario.
+  await expect(page).toHaveURL(/\/comida\//)
   await page.getByRole('button', { name: 'Saltada', exact: true }).click()
   // Sin nada que gastar del stock, el botón se llama «Guardar».
   await page.getByRole('button', { name: /^(Confirmar|Guardar)$/ }).click()

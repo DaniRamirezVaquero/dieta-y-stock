@@ -152,7 +152,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 78. Si la comida del batido del perfil no existe ese día, el comodín cae a la otra comida de batido
 
-- **Estado**: pending · **Depende de**: 77 · **Descripción**: El comodín automático del batido se descarta si la comida del perfil (media mañana) no está en el menú del día, en vez de caer a la merienda; Dani depende entonces del botón manual, que además dispara el bug 77 (15-12-2026)
+- **Estado**: done (17-12-2026; `fallbackShakeMeal` y `shakeFallback` en `src/lib/dayPortions.ts`, nota en `MealCard`; solo cae si no hay batido añadido a mano) · **Depende de**: 77 · **Descripción**: El comodín automático del batido se descarta si la comida del perfil (media mañana) no está en el menú del día, en vez de caer a la merienda; Dani depende entonces del botón manual, que además dispara el bug 77 (15-12-2026)
 
 **Mejora 78: el comodín del batido no se pierde por no haber media mañana** (15-12-2026)
 - **Origen**: caso real del 16-12-2026 (bug 77): el perfil de Dani tiene el batido en media mañana, ese día el menú no tiene media mañana y `shakeFor()` descarta el comodín (`shakeSkipped` por comida inexistente), dejando el día corto de proteína hasta que Dani añade el batido a mano en la merienda.

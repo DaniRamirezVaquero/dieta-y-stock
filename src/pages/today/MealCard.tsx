@@ -11,7 +11,7 @@ import { freeMarkOf, freeMealTitle } from '@/lib/freeMeal'
 import { missingBadgeText, uneatenMark } from '@/lib/mealConfirmationText'
 import type { MealConfirmation as Confirmation } from '@/lib/mealLogs'
 import type { MenuEntry } from '@/lib/dayMenu'
-import { fixedLines, type Catalog, type FixedLine, type MainPortion, type ShakePortion } from '@/lib/dayPortions'
+import { fixedLines, shakeFallbackText, type Catalog, type FixedLine, type MainPortion, type ShakePortion } from '@/lib/dayPortions'
 import { optionGroups, shownEntry, type MealGroup } from '@/lib/dayView'
 import { afterMealNotices, type StockNotice } from '@/lib/stockView'
 import { isByEye } from '@/lib/foods'
@@ -115,14 +115,17 @@ function ownLog(dayPerson: DayPerson, meal: MenuEntry['meal'], { confirmations, 
 }
 
 // `alone`: el batido sustituye a la comida, así que no se pinta como algo que se suma («+»).
-function ShakeRow({ shake, alone }: { shake: Pick<ShakePortion, 'grams'>; alone?: boolean }) {
+function ShakeRow({ shake, alone, note }: { shake: Pick<ShakePortion, 'grams'>; alone?: boolean; note?: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-1">
-      <span className="flex min-w-0 items-center gap-1 text-body">
-        <GlassWater className="size-4 shrink-0 self-center" strokeWidth={1.9} aria-hidden />
-        {alone ? 'Batido' : '+ Batido'}
-      </span>
-      <Quantity grams={shake.grams} units={null} unitName={null} />
+    <div>
+      <div className="flex items-baseline justify-between gap-1">
+        <span className="flex min-w-0 items-center gap-1 text-body">
+          <GlassWater className="size-4 shrink-0 self-center" strokeWidth={1.9} aria-hidden />
+          {alone ? 'Batido' : '+ Batido'}
+        </span>
+        <Quantity grams={shake.grams} units={null} unitName={null} />
+      </div>
+      {note && <p className="text-label font-normal text-muted-foreground">{note}</p>}
     </div>
   )
 }
@@ -219,9 +222,11 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: Extras) {
     />
   )
   const taken = open ? 0 : takenAddedShake(dayPerson, entry.meal, extras)
+  const fallback = dayPerson.portions?.shakeFallback
+  const fallbackNote = fallback ? shakeFallbackText(fallback, entry.meal) : undefined
   const shakeRow = comodin ? (
     <>
-      <ShakeRow shake={comodin} alone={meal?.replacedByShake} />
+      <ShakeRow shake={comodin} alone={meal?.replacedByShake} note={fallbackNote} />
       {move}
     </>
   ) : taken > 0 ? (

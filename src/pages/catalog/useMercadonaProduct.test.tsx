@@ -75,6 +75,27 @@ describe('useMercadonaProduct', () => {
     expect(result.current.mercadona.formatNotice).toBe('Se compra por: Bandeja (520 g)')
   })
 
+  it('«Al peso» pide en gramos con el paso de la tienda, deja el producto como referencia y «Usar como formato» vuelve al envase (34 B)', () => {
+    const { result } = setup({ kcal: '1' })
+    act(() => result.current.mercadona.choose(BANDEJA))
+    expect(result.current.mercadona.byWeight).toBe(false)
+    act(() => result.current.mercadona.setByWeight(true))
+    expect(result.current.mercadona.byWeight).toBe(true)
+    expect(result.current.draft).toMatchObject({ purchaseUnit: '', purchaseStepG: '10' })
+    expect(result.current.draft.mercadonaProduct?.id).toBe(BANDEJA.id)
+    act(() => result.current.mercadona.setByWeight(false))
+    expect(result.current.mercadona.byWeight).toBe(false)
+    expect(result.current.draft).toMatchObject({ purchaseUnit: 'Bandeja', purchaseStepG: '' })
+  })
+
+  it('elegir otro producto no pisa un alimento «al peso» (34 B)', () => {
+    const { result } = setup({ kcal: '1', purchaseStepG: '100' })
+    act(() => result.current.mercadona.choose(BANDEJA))
+    expect(result.current.draft).toMatchObject({ purchaseUnit: '', purchaseStepG: '100' })
+    expect(result.current.mercadona.formatNotice).toBeNull()
+    expect(result.current.mercadona.byWeight).toBe(true)
+  })
+
   it('no trae macros solos si ya hay alguno escrito: pide confirmar y «Mantener» lo descarta', async () => {
     const { result } = setup({ kcal: '50' })
     act(() => result.current.mercadona.choose(BANDEJA))

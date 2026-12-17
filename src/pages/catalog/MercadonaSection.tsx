@@ -64,6 +64,13 @@ export function MercadonaSection({ draft, mercadona }: MercadonaSectionProps) {
           >
             Usar como formato de compra
           </Button>
+          {mercadona.byWeight ? (
+            <p className="text-body text-muted-foreground">Se pide al peso: el producto es solo una referencia.</p>
+          ) : (
+            <Button type="button" variant="outline" className="self-start" onClick={() => mercadona.setByWeight(true)}>
+              Pedir al peso
+            </Button>
+          )}
           {blocker && <p className="text-label font-normal text-muted-foreground">{blocker}</p>}
           <div role="status" className="empty:hidden">
             {formatNotice && <p className="text-body text-muted-foreground">{formatNotice}</p>}

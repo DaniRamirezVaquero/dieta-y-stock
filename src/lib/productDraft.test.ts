@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyFoodDraft, quickFoodDraft } from '@/lib/foods'
 import { makeProduct } from '@/test/productFixtures'
-import { productChange } from './productDraft'
+import { byWeightChange, isByWeight, productChange } from './productDraft'
 
 const HUMMUS = makeProduct('p1', 'Hummus de garbanzos')
 
@@ -34,5 +34,19 @@ describe('productChange', () => {
     const draft = quickFoodDraft({ name: 'humm', mercadonaProduct: HUMMUS })
 
     expect(draft).toMatchObject({ name: 'Hummus de garbanzos', store: 'mercadona', purchaseUnit: 'Tarrina' })
+  })
+})
+
+describe('al peso (fase 34 B)', () => {
+  it('isByWeight: con múltiplo de compra y sin unidad', () => {
+    expect(isByWeight({ purchaseUnit: '', purchaseStepG: '100' })).toBe(true)
+    expect(isByWeight({ purchaseUnit: '', purchaseStepG: ' ' })).toBe(false)
+    expect(isByWeight({ purchaseUnit: 'Bandeja', purchaseStepG: '' })).toBe(false)
+  })
+
+  it('byWeightChange: el paso de la tienda, o el que ya tenía', () => {
+    expect(byWeightChange({ store: 'butcher', purchaseStepG: '' })).toEqual({ purchaseUnit: '', purchaseStepG: '100' })
+    expect(byWeightChange({ store: 'mercadona', purchaseStepG: '' })).toEqual({ purchaseUnit: '', purchaseStepG: '10' })
+    expect(byWeightChange({ store: 'butcher', purchaseStepG: '250' })).toEqual({ purchaseUnit: '', purchaseStepG: '250' })
   })
 })

@@ -6,7 +6,7 @@ import { fetchProductEan } from '@/lib/mercadona'
 import { productGrams, type MercadonaProduct } from '@/lib/mercadonaFormat'
 import { formatNumber, parseDecimal } from '@/lib/nutrition'
 import { fetchOffMacros, OFF_NO_MACROS_MESSAGES } from '@/lib/openFoodFacts'
-import { formatBlocker, formatNoticeText, productChange, purchaseFormatChange, type ProductChangeOptions } from '@/lib/productDraft'
+import { byWeightChange, formatBlocker, formatNoticeText, isByWeight, productChange, purchaseFormatChange, type ProductChangeOptions } from '@/lib/productDraft'
 import type { Result } from '@/lib/result'
 
 const MACRO_FIELDS = ['kcal', 'protein', 'carbs', 'fat'] as const
@@ -99,6 +99,14 @@ export function useMercadonaProduct(draft: FoodDraft, onChange: (change: Partial
     setFormatNotice(formatNoticeText(product, grams))
   }
 
+  // Fase 34 B: «Al peso» pide en gramos y deja el producto como referencia; «Por envase» vuelve al envase del producto.
+  function setByWeight(on: boolean) {
+    if (on) {
+      onChange(byWeightChange(latest.current))
+      setFormatNotice('Se compra al peso: el producto queda como referencia.')
+    } else applyPurchaseFormat()
+  }
+
   function unlink() {
     onChange({ mercadonaProduct: null, mercadonaTouched: true })
     setMacros(null)
@@ -116,6 +124,8 @@ export function useMercadonaProduct(draft: FoodDraft, onChange: (change: Partial
     applyMacros,
     dismissMacros,
     applyPurchaseFormat,
+    byWeight: isByWeight(draft),
+    setByWeight,
     unlink,
   }
 }

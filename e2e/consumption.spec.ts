@@ -293,6 +293,9 @@ test('consumo: «Se acabó» de lo «a ojo» al confirmar lo quita de Stock y de
   await expect(inStock).toBeVisible()
 
   await page.goto(`/comida/${today}/lunch`)
+  // «Revisar stock» llega plegado si nada necesita atención.
+  const reviewStock = page.getByRole('button', { name: /^Revisar stock/ })
+  if ((await reviewStock.getAttribute('aria-expanded')) === 'false') await reviewStock.click()
   const byEye = page.getByRole('group', { name: 'A ojo' })
   await byEye.getByRole('button', { name: 'Se acabó Espinacas frescas' }).click()
   await expect(byEye.getByRole('button', { name: 'Deshacer Espinacas frescas' })).toBeVisible()

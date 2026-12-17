@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Pills } from '@/components/Pills'
 import { PersonDot } from '@/components/PersonDot'
 import { Card } from '@/components/ui/card'
@@ -34,15 +34,24 @@ type Props = {
   // Con una sola persona la elección va en botones grandes con icono; con varias, en pastillas (arriba está la de todos).
   alone?: boolean
   onChange: (state: PersonState) => void
+  // Con varias personas y la elección común arriba: la de cada una se resume y solo se despliega para cambiarla, o si
+  // difiere de la de las demás (mejora 45 (3): un solo «¿Cómo fue?»).
+  compact?: boolean
+  differs?: boolean
   // Con «Fuera»: qué comió y cuánto (texto, cifras o tamaños).
   away?: ReactNode
+  // Con «Otra cosa»: lo que comió en su lugar, dentro de su tarjeta (mejora 45 (4)).
+  other?: ReactNode
   // Con «Comió», lo que se puede corregir de sus principales.
   children?: ReactNode
 }
 
 // Cómo comió una persona: una tarjeta por persona, una debajo de otra (los campos no caben en media pantalla).
-export function PersonPanel({ item, option, state, kcal, first, alone = false, onChange, away, children }: Props) {
+export function PersonPanel({ item, option, state, kcal, first, alone = false, compact = false, differs = false, onChange, away, other, children }: Props) {
   const name = item.member.displayName
+  const [changing, setChanging] = useState(false)
+  const options = choiceOptions(first, alone)
+  const folded = compact && !differs && !changing
   return (
     <Card role="group" aria-label={name} className="min-w-0">
       <div className="flex items-baseline justify-between gap-3">
@@ -63,14 +72,29 @@ export function PersonPanel({ item, option, state, kcal, first, alone = false, o
         )}
       </div>
       {option && <p className="-mt-2 text-label font-normal break-words text-muted-foreground">{option}</p>}
-      <Pills
-        label={`Cómo comió ${name}`}
-        value={state.choice}
-        options={choiceOptions(first, alone)}
-        variant={alone ? 'bar' : 'pills'}
-        onChange={(choice) => onChange({ ...state, choice })}
-      />
+      {folded ? (
+        <div className="-mt-1 flex items-center justify-between gap-2">
+          <span className="text-body text-muted-foreground">{options.find((entry) => entry.value === state.choice)?.label}</span>
+          <button
+            type="button"
+            aria-label={`Cambiar cómo comió ${name}`}
+            className="inline-flex min-h-11 items-center px-1 text-body font-[650] text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+            onClick={() => setChanging(true)}
+          >
+            Cambiar
+          </button>
+        </div>
+      ) : (
+        <Pills
+          label={`Cómo comió ${name}`}
+          value={state.choice}
+          options={options}
+          variant={alone ? 'bar' : 'pills'}
+          onChange={(choice) => onChange({ ...state, choice })}
+        />
+      )}
       {state.choice === 'away' && away}
+      {state.choice === 'other' && other}
       {state.choice === 'eaten' && children}
     </Card>
   )

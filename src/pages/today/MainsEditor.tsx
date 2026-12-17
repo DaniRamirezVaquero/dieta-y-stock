@@ -1,13 +1,14 @@
 import { Plus } from 'lucide-react'
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Food } from '@/lib/foods'
 import { formatDecimal } from '@/lib/decimal'
-import { gramsFromText, unitLabel, type FieldUnit } from '@/lib/mealUnits'
+import { fieldUnit, gramsFromText, unitLabel, type FieldUnit } from '@/lib/mealUnits'
 import { MAX_GRAMS } from '@/lib/mealConsumption'
 import { fieldMaximum, proposedText, unitWord, writtenGrams, type MainField } from '@/lib/mealMains'
 import { cn } from '@/lib/utils'
 import { AmountField } from './AmountField'
+import { FruitChips, type FruitChoices } from './FruitChips'
 import { RemovedNote, RowButtons, useRestoreFocus, type RowEdit } from './RowActions'
 import { UnitPicker } from './UnitPicker'
 import type { MainError } from './useMains'
@@ -34,6 +35,8 @@ type Props = {
   warned?: boolean
   // Quitar, cambiar o deshacer cada principal; sin él, los campos van como antes.
   editOf?: (field: MainField) => RowEdit
+  // Qué fruta fue, si el principal es el genérico «Fruta» (mejora 45 (6)).
+  fruitOf?: (field: MainField) => FruitChoices | undefined
   // Lo que esta persona añadió (o cambió por otra cosa) y «+ Añadir».
   added?: AddedRow[]
   // Lo «a ojo» de esta persona (hay / no hay o por envase): cuenta en sus kcal, no resta del stock.
@@ -51,6 +54,8 @@ export type EyeRow = {
   onText: (text: string) => void
   // Quitarla o cambiarla por otro alimento.
   edit?: RowEdit
+  // Qué fruta fue, si es el genérico «Fruta».
+  fruit?: FruitChoices
 }
 
 // Un alimento añadido o puesto en lugar de otro, con su cantidad en gramos.
@@ -73,6 +78,7 @@ const noteText = (reason: NonNullable<MainField['kcalOnly']>, own: boolean) =>
 
 type RowProps = Pick<Props, 'name' | 'onText' | 'warned'> & {
   edit: RowEdit | undefined
+  fruit: FruitChoices | undefined
   field: MainField
   food: Food | undefined
   text: string | undefined
@@ -82,7 +88,7 @@ type RowProps = Pick<Props, 'name' | 'onText' | 'warned'> & {
 }
 
 // Como en «Sale del stock», la cantidad baja de línea antes que partir las palabras del nombre.
-function MainRow({ name, field, food, text, onText, warned, note, sharedNoteId, edit }: RowProps) {
+function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedNoteId, edit }: RowProps) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   useRestoreFocus(edit?.removed ?? false, inputRef)
@@ -151,6 +157,7 @@ function MainRow({ name, field, food, text, onText, warned, note, sharedNoteId, 
           )}
         </div>
       </div>
+      {fruit && !edit?.removed && <FruitChips choices={fruit} label={`${field.name} · ${name}`} />}
       {edited && (
         <Button
           type="button"
@@ -183,7 +190,7 @@ function MainRow({ name, field, food, text, onText, warned, note, sharedNoteId, 
 }
 
 // Lo que de verdad comió una persona de sus principales, cada una con la cantidad propuesta.
-export function MainsEditor({ name, own, fields, foods, textOf, error, onText, editOf, added = [], eye = [], onAdd }: Props) {
+export function MainsEditor({ name, own, fields, foods, textOf, error, onText, editOf, fruitOf, added = [], eye = [], onAdd }: Props) {
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
 
@@ -221,6 +228,7 @@ export function MainsEditor({ name, own, fields, foods, textOf, error, onText, e
               text={textOf(field)}
               onText={onText}
               edit={editOf?.(field)}
+              fruit={fruitOf?.(field)}
               warned={field.ingredientId === firstBad}
               note={shared || !field.kcalOnly ? null : noteText(field.kcalOnly, own)}
               sharedNoteId={shared ? sharedId : undefined}
@@ -271,7 +279,9 @@ function AddedRowView({ item, name }: { item: AddedRow; name: string }) {
   const noteId = `${id}-note`
   const gramsId = `${id}-grams`
   const label = `${item.name} · ${name}`
-  const shown = useShownUnit({ food: item.food, base: null, text: item.text, onText: item.onText })
+  // Añadido en piezas enteras o en ¼ de la unidad de ración, empieza en ellas (una fruta cambiada, 1 pieza).
+  const [prefer] = useState(() => (item.food ? fieldUnit(item.food, gramsFromText(item.text, null) ?? 0) : null))
+  const shown = useShownUnit({ food: item.food, base: null, text: item.text, onText: item.onText, prefer })
   return (
     <li className="flex min-h-[52px] flex-col justify-center gap-1 py-1.5">
       <div className="flex items-center gap-2">
@@ -345,6 +355,7 @@ function EyeRowView({ item, name }: { item: EyeRow; name: string }) {
           )}
         </div>
       </div>
+      {item.fruit && <FruitChips choices={item.fruit} label={`${item.name} · ${name}`} />}
       {item.invalid && <span className="text-label font-normal text-destructive">De 0 a {formatDecimal(MAX_GRAMS, 0)} g.</span>}
     </li>
   )

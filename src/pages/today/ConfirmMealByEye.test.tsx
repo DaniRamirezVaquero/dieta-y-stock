@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { rowAction } from '@/test/confirmChoice'
+import { openStock, rowAction } from '@/test/confirmChoice'
 import { buildMealDetail } from '@/lib/mealDetail'
 import type { MealLog } from '@/lib/mealLogs'
 import { DAY, dayData } from '@/test/dayData'
@@ -90,7 +90,10 @@ function withByEye(milk = false) {
 
 const sentInput = () => mocks.confirmMeal.mock.calls[0][1]
 const kcalOf = (index: number) => Number(screen.getAllByText(/≈ [\d.]+ kcal/)[index].textContent!.replace(/\D/g, ''))
-const card = async () => within(await screen.findByRole('group', { name: 'A ojo' }))
+const card = async () => {
+  await openStock(userEvent.setup())
+  return within(await screen.findByRole('group', { name: 'A ojo' }))
+}
 
 describe('ConfirmMealPage · todo lo «a ojo»', () => {
   afterEach(() => {
@@ -217,7 +220,7 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
   it('un básico con calorías (el aceite) se añade con una cucharada, suma kcal y no sale del stock', async () => {
     const user = userEvent.setup()
     setup(`/comida/${DAY}/breakfast`)
-    await screen.findByRole('group', { name: 'A ojo' })
+    await card()
     const before = kcalOf(1)
     await user.click(screen.getByRole('button', { name: /^Añadir alimento a lo de Laura/ }))
     await user.click(await screen.findByRole('button', { name: ACEITE.name }))

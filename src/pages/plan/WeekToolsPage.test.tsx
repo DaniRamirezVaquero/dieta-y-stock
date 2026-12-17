@@ -171,7 +171,10 @@ describe('WeekToolsPage copiar', () => {
     const { user } = await setupCopy()
     mocks.loadPlanWeek.mockClear()
     await user.click(screen.getByRole('button', { name: 'Copiar elecciones' }))
-    expect(await screen.findByText('Copiada 1 elección.')).toBeInTheDocument()
+    const done = await screen.findByText('Copiada 1 elección.')
+    // El «hecho» sale en el aviso flotante, no dentro de la herramienta.
+    expect(done).toHaveAttribute('role', 'status')
+    expect(done.closest('#week-copiar, [id^="week-"]')).toBeNull()
     expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: TARGET, meal: 'breakfast', optionId: 'o-tostada' }], [])
     // La de origen y, tras guardar, la de esta semana.
     await waitFor(() => expect(mocks.loadPlanWeek).toHaveBeenCalledWith('h1', TARGET))

@@ -34,7 +34,7 @@ function Harness(props: PickerProps) {
 
 function setup(diets: DietSummary[], props: Partial<PickerProps> = {}) {
   const onChange = vi.fn()
-  render(<Harness monday={MONDAY} diets={diets} busy={false} message={null} error={null} onChange={onChange} {...props} />)
+  render(<Harness monday={MONDAY} diets={diets} busy={false} error={null} onChange={onChange} {...props} />)
   return { user: userEvent.setup(), onChange }
 }
 const toggle = () => screen.getByRole('button', { name: 'Cambiar semana de la dieta' })
@@ -57,7 +57,7 @@ describe('DietWeekPicker', () => {
         monday={MONDAY}
         diets={[summary('b', '2026-11-02'), two({ id: 'c', startsOn: '2026-11-16' })]}
         busy={false}
-        message={null}
+       
         error={null}
         onChange={vi.fn()}
       />,
@@ -67,7 +67,7 @@ describe('DietWeekPicker', () => {
 
   it('no se pinta en una semana pasada, pero sí en la que está en curso', () => {
     const past = render(
-      <DietWeekPicker open={false} monday="2026-11-02" diets={[two()]} busy={false} message={null} error={null} onChange={vi.fn()} />,
+      <DietWeekPicker open={false} monday="2026-11-02" diets={[two()]} busy={false} error={null} onChange={vi.fn()} />,
     )
     expect(past.container).toBeEmptyDOMElement()
     past.unmount()
@@ -172,19 +172,15 @@ describe('DietWeekPicker', () => {
     expect(screen.queryByText(/dejarán de verse/)).not.toBeInTheDocument()
   })
 
-  it('el estado y el error están siempre montados, ocultos si están vacíos', async () => {
+  it('el error está siempre montado, oculto si está vacío', async () => {
     const { user } = setup([two()])
     await open(user)
-    const status = screen.getByRole('status')
-    const alert = screen.getByRole('alert')
-    expect(status).toBeEmptyDOMElement()
-    expect(alert).toBeEmptyDOMElement()
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
   })
 
-  it('pinta el mensaje en status y el error en alert', async () => {
-    const { user } = setup([two()], { message: 'Hecho.', error: 'Falló.' })
+  it('pinta el error en alert', async () => {
+    const { user } = setup([two()], { error: 'Falló.' })
     await open(user)
-    expect(screen.getByRole('status')).toHaveTextContent('Hecho.')
     expect(screen.getByRole('alert')).toHaveTextContent('Falló.')
   })
 

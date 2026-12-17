@@ -16,7 +16,6 @@ type DietWeekPickerProps = {
   // Ids de las dietas con elecciones o tandas guardadas esta semana (se avisa antes de cambiarla).
   dietsWithRecords?: string[]
   busy: boolean
-  message: string | null
   error: string | null
   // week null = volver al orden normal (quitar el cambio de este lunes).
   onChange: (diet: DietSummary, week: RotationWeek | null) => void
@@ -28,7 +27,6 @@ export function DietWeekPicker({
   diets,
   dietsWithRecords = [],
   busy,
-  message,
   error,
   onChange,
 }: DietWeekPickerProps) {
@@ -96,9 +94,6 @@ export function DietWeekPicker({
       })}
       <p role="alert" className="text-body text-destructive empty:hidden">
         {error}
-      </p>
-      <p role="status" className="text-body text-muted-foreground tabular-nums empty:hidden">
-        {message}
       </p>
     </div>
   )

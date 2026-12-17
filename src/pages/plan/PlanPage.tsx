@@ -2,6 +2,7 @@ import { Printer } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { FloatingNotice } from '@/components/FloatingNotice'
 import { Loading } from '@/components/Loading'
 import { PageHeader } from '@/components/PageHeader'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
@@ -45,6 +46,7 @@ export function PlanPage() {
   const [reloads, setReloads] = useState(0)
 
   const dayHeading = useRef<HTMLHeadingElement>(null)
+  const noticeRegion = useRef<HTMLDivElement>(null)
   const reviewOrigin = useRef<string | null>(null)
   const wasReviewing = useRef(false)
   const reloadWaiters = useRef<(() => void)[]>([])
@@ -87,7 +89,7 @@ export function PlanPage() {
 
   const current = week?.monday === monday ? week : null
   const actions = usePlanActions({ householdId, current, setWeek, reload })
-  const own = useOwnOption({ householdId, monday, announce: actions.setCardMessage, messageKey: mealKey, reload: reloadAndWait })
+  const own = useOwnOption({ householdId, monday, announce: (message) => actions.setNotice({ text: message.text }), messageKey: mealKey, reload: reloadAndWait })
   // El día que se ve: el elegido, hoy si cae en la semana o, si no, el lunes.
   const dates = weekDates(monday)
   const activeDate = dates.includes(selectedDate) ? selectedDate : dates.includes(todayISO()) ? todayISO() : monday
@@ -223,20 +225,12 @@ export function PlanPage() {
       ) : (
         <div className="flex flex-col gap-3">
           <DayStrip days={current.days} selected={activeDate} onSelect={setSelectedDate} people={current.people} />
-          <div role="status" className="text-body text-muted-foreground empty:hidden">
-            {actions.notice}
+          <div className="flex items-baseline gap-2 pt-2">
+            <h2 ref={dayHeading} data-day-heading tabIndex={-1} className="text-section outline-none">
+              {formatDayLong(activeDate)}
+            </h2>
+            {activeDate === todayISO() && <span className="text-label text-muted-foreground">hoy</span>}
           </div>
-          <BatchSection
-            proposals={proposals}
-            saved={saved}
-            busy={actions.working}
-            error={actions.batchError}
-            onReview={(proposal) => openBatch(proposal.dish.id)}
-            onUndo={actions.undoBatch}
-          />
-          <h2 ref={dayHeading} tabIndex={-1} className="pt-2 text-section outline-none">
-            {formatDayLong(activeDate)}
-          </h2>
           {day && day.meals.length > 0 ? (
             day.meals.map((meal) => (
               <PlanMealCard
@@ -262,13 +256,33 @@ export function PlanPage() {
                 ruleUserIds={current.records.ruleAway
                   ?.filter((entry) => entry.date === meal.date && entry.meal === meal.meal)
                   .map((entry) => entry.userId)}
-                message={actions.cardMessage?.key === mealKey(meal) ? actions.cardMessage.text : null}
               />
             ))
           ) : null}
           <MissingDietMeals date={activeDate} diets={current.diets} emptyDay={!day?.meals.length} />
+          <BatchSection
+            proposals={proposals}
+            saved={saved}
+            busy={actions.working}
+            error={actions.batchError}
+            onReview={(proposal) => openBatch(proposal.dish.id)}
+            onUndo={actions.undoBatch}
+          />
         </div>
       )}
+      <FloatingNotice
+        ref={noticeRegion}
+        message={actions.notice?.text ?? null}
+        onDismiss={() => actions.setNotice(null)}
+        onUndo={
+          actions.notice?.undo
+            ? () => {
+                actions.notice?.undo?.()
+                noticeRegion.current?.focus({ preventScroll: true })
+              }
+            : undefined
+        }
+      />
     </>
   )
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
+import { FloatingNotice } from '@/components/FloatingNotice'
 import { FoldSection } from '@/components/FoldSection'
 import { Loading } from '@/components/Loading'
 import { PageHeader } from '@/components/PageHeader'
@@ -43,9 +44,9 @@ export function WeekToolsPage() {
     return first ? [first] : []
   })
   const [working, setWorking] = useState(false)
-  const [copyMessage, setCopyMessage] = useState<string | null>(null)
   const [copyError, setCopyError] = useState<string | null>(null)
-  const [weekMessage, setWeekMessage] = useState<string | null>(null)
+  // El «hecho» de copiar y de la rotación: un solo aviso flotante; los errores se quedan en su herramienta.
+  const [notice, setNotice] = useState<string | null>(null)
   const [weekError, setWeekError] = useState<string | null>(null)
   const reloadWaiters = useRef<(() => void)[]>([])
 
@@ -100,7 +101,7 @@ export function WeekToolsPage() {
   const handleCopy = async (sourceMonday: string) => {
     if (working) return
     setWorking(true)
-    setCopyMessage(null)
+    setNotice(null)
     setCopyError(null)
     const source = await loadPlanWeek(householdId, sourceMonday)
     if (!source.data) {
@@ -110,7 +111,7 @@ export function WeekToolsPage() {
     }
     const changes = copyWeekChoices(source.data.days, current.days)
     if (changes.length === 0) {
-      setCopyMessage(NOTHING_TO_COPY)
+      setNotice(NOTHING_TO_COPY)
       setWorking(false)
       return
     }
@@ -119,7 +120,7 @@ export function WeekToolsPage() {
     if (saved.error) setCopyError(saved.error.message)
     else {
       const copied = changes.length === 1 ? 'Copiada 1 elección.' : `Copiadas ${changes.length} elecciones.`
-      setCopyMessage(copied + leftBatchesText(dropped.length))
+      setNotice(copied + leftBatchesText(dropped.length))
       reload()
     }
     setWorking(false)
@@ -128,7 +129,7 @@ export function WeekToolsPage() {
   const handleDietWeek = async (diet: DietSummary, rotation: RotationWeek | null) => {
     if (working) return
     setWorking(true)
-    setWeekMessage(null)
+    setNotice(null)
     setWeekError(null)
     const { error } = await setDietWeek(householdId, diet.id, monday, rotation)
     if (error) {
@@ -136,7 +137,7 @@ export function WeekToolsPage() {
       setWorking(false)
       return
     }
-    setWeekMessage(
+    setNotice(
       rotation === null
         ? `«${diet.name}» vuelve a su orden normal.`
         : `A partir de la semana del ${formatWeekRange(monday)}, «${diet.name}» va por la semana ${rotation}.`,
@@ -179,16 +180,16 @@ export function WeekToolsPage() {
               diets={current.diets}
               dietsWithRecords={dietsWithPlanRecords(current.days)}
               busy={working}
-              message={weekMessage}
               error={weekError}
               onChange={handleDietWeek}
             />
           </FoldSection>
         )}
         <FoldSection {...fold('copiar')} icon={icon(Copy)} title="Copiar de otra semana">
-          <CopyWeek monday={monday} busy={working} message={copyMessage} error={copyError} onCopy={handleCopy} />
+          <CopyWeek monday={monday} busy={working} error={copyError} onCopy={handleCopy} />
         </FoldSection>
       </div>
+      <FloatingNotice message={notice} onDismiss={() => setNotice(null)} />
     </>
   )
 }

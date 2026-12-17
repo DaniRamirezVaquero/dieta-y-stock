@@ -21,11 +21,8 @@ export type PersonalChoicesProps = {
   onRestore: (meal: PlannedMeal, byUser: Array<{ userId: string; optionId: string }>) => Promise<boolean | undefined> | undefined
   // Cantidades y stock por opción: en cada lista, los de su persona.
   optionInfo?: Map<string, OptionInfo>
-  // La elección de la casa y lo que va justo debajo de ella (la acción principal).
+  // La elección de la casa.
   house: ReactNode
-  children?: ReactNode
-  // Comparte la fila de acciones secundarias con «Distinta para cada uno».
-  addOption: ReactNode
 }
 
 type PersonChoiceProps = Pick<PersonalChoicesProps, 'meal' | 'busy' | 'onChoosePerson' | 'optionInfo'> & {
@@ -71,7 +68,7 @@ function PersonChoice({ meal, person, busy, onChoosePerson, optionInfo, ref }: P
 // «Distinta para cada uno»: bajo la elección de la casa, una por persona. Solo si hay algo que elegir y más de una
 // persona; queda abierto mientras alguien coma otra cosa.
 export function PersonalChoices(props: PersonalChoicesProps) {
-  const { meal, people, busy, house, children, addOption } = props
+  const { meal, people, busy, house } = props
   const [asked, setAsked] = useState(false)
   // Lo que comía cada uno antes de «Igual para todos», para deshacerlo.
   const [undo, setUndo] = useState<{ houseId: string | undefined; byUser: Array<{ userId: string; optionId: string }> } | null>(null)
@@ -97,7 +94,6 @@ export function PersonalChoices(props: PersonalChoicesProps) {
     <>
       {open && <p className="text-label text-muted-foreground">Para la casa</p>}
       {house}
-      {children}
       {undo && undo.houseId === meal.option?.id && !open && (
         <p role="status" className="flex flex-wrap items-center gap-x-2 text-body">
           {sameText}.
@@ -135,8 +131,9 @@ export function PersonalChoices(props: PersonalChoicesProps) {
             }}
           />
         ))}
+      {canSplit && (
       <div className="-mt-2 flex flex-wrap gap-x-1">
-        {canSplit && !open && (
+        {!open && (
           <Button
             key="split"
             ref={openButton}
@@ -171,8 +168,8 @@ export function PersonalChoices(props: PersonalChoicesProps) {
             {sameText}
           </Button>
         )}
-        {addOption}
       </div>
+      )}
     </>
   )
 }

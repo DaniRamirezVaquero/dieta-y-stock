@@ -68,4 +68,27 @@ describe('DayStrip', () => {
     render(<DayStrip days={resolveWeek('2026-10-26', [weekDiet()], EMPTY)} selected="2026-10-26" onSelect={() => {}} people={PEOPLE} />)
     expect(screen.getByRole('button', { name: 'Lunes 26 oct, sin dieta' })).toBeInTheDocument()
   })
+
+  const icons = (name: string | RegExp) => screen.getByRole('button', { name }).querySelectorAll('svg')
+
+  it('lleva como mucho un icono por día: fuera gana a libre', () => {
+    // El sábado es libre y además Ana está fuera: solo el avión.
+    const both: PlanRecords = { ...EMPTY, away: [{ date: '2026-11-07', meal: 'dinner', userId: 'u2' }] }
+    render(<DayStrip days={days(both)} selected={MONDAY} onSelect={() => {}} people={PEOPLE} />)
+    expect(icons(/^Sábado 7 nov/)).toHaveLength(1)
+    expect(icons(/^Lunes 2 nov/)).toHaveLength(0)
+    // Sigue diciéndolo todo para el lector de pantalla.
+    expect(screen.getByRole('button', { name: /^Sábado 7 nov.*Ana fuera.*comida libre/ })).toBeInTheDocument()
+  })
+
+  it('un día cambiado respecto al turno no lleva icono', () => {
+    const changed: PlanRecords = { ...EMPTY, choices: [{ date: MONDAY, meal: 'breakfast', optionId: 'o-yogur' }] }
+    render(<DayStrip days={days(changed)} selected={MONDAY} onSelect={() => {}} people={PEOPLE} />)
+    expect(icons(/^Lunes 2 nov/)).toHaveLength(0)
+  })
+
+  it('sin dieta gana a todo lo demás', () => {
+    render(<DayStrip days={resolveWeek('2026-10-26', [weekDiet()], EMPTY)} selected="2026-10-26" onSelect={() => {}} people={PEOPLE} />)
+    expect(icons(/^Lunes 26 oct/)).toHaveLength(1)
+  })
 })

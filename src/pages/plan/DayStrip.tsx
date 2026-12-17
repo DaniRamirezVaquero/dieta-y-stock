@@ -1,4 +1,4 @@
-import { CalendarOff, Plane, Shuffle, Utensils, type LucideIcon } from 'lucide-react'
+import { CalendarOff, Plane, Utensils, type LucideIcon } from 'lucide-react'
 import { WEEKDAY_SHORT } from '@/lib/dietLabels'
 import { todayISO } from '@/lib/dates'
 import { dayLabel, dayMarks, marksText } from '@/lib/planWeekStatus'
@@ -13,7 +13,7 @@ type DayStripProps = {
 }
 
 // Siete botones de al menos 44 px (también a 360 px); el elegido usa el mismo estilo que el control segmentado
-// y va en negrita. Hoy lleva un punto bajo el número y aria-current.
+// y va en negrita. Un solo icono por día (sin dieta › fuera › libre). Hoy lleva un punto bajo el número y aria-current.
 export function DayStrip({ days, selected, onSelect, people = [] }: DayStripProps) {
   const today = todayISO()
   return (
@@ -21,12 +21,8 @@ export function DayStrip({ days, selected, onSelect, people = [] }: DayStripProp
       {days.map((day) => {
         const isSelected = day.date === selected
         const marks = dayMarks(day, people)
-        const icons: LucideIcon[] = [
-          ...(marks.away.length > 0 ? [Plane] : []),
-          ...(marks.free ? [Utensils] : []),
-          ...(marks.noDiet ? [CalendarOff] : []),
-          ...(marks.changed ? [Shuffle] : []),
-        ]
+        // Como mucho un icono por día: sin dieta, si no fuera, si no libre. El texto oculto lo dice todo.
+        const Icon: LucideIcon | null = marks.noDiet ? CalendarOff : marks.away.length > 0 ? Plane : marks.free ? Utensils : null
         return (
           <button
             key={day.date}
@@ -47,11 +43,9 @@ export function DayStrip({ days, selected, onSelect, people = [] }: DayStripProp
               {Number(day.date.slice(8))}
             </span>
             {day.date === today && <span aria-hidden className="absolute bottom-0.5 size-1 rounded-full bg-primary" />}
-            {icons.length > 0 && (
-              <span aria-hidden className="absolute top-0.5 right-0.5 flex gap-px text-muted-foreground">
-                {icons.map((Icon, index) => (
-                  <Icon key={index} className="size-2.5" strokeWidth={2.2} />
-                ))}
+            {Icon && (
+              <span aria-hidden className="absolute top-0.5 right-0.5 text-muted-foreground">
+                <Icon className="size-2.5" strokeWidth={2.2} />
               </span>
             )}
             <span className="sr-only">{dayLabel(day, people)}</span>

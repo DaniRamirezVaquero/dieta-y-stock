@@ -26,7 +26,7 @@ export function BatchSection({ proposals, saved, busy, error, onReview, onUndo }
   return (
     <Card aria-labelledby="batches-title" role="region">
       <h2 id="batches-title" className="text-section">
-        Tandas
+        Tandas de la semana
       </h2>
       <ul className="flex flex-col gap-3">
         {proposals.map((proposal) => (

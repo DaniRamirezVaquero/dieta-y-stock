@@ -11,6 +11,9 @@ const openWeekTool = async (page: Page, tool: string) => {
 const mealCard = (page: Page, meal: string) =>
   page.locator('[data-slot=card]').filter({ has: page.getByRole('heading', { name: meal, exact: true }) })
 
+// El chip de «fuera» de una comida se llama como su resumen («En casa», «Daniel fuera»…) y despliega los interruptores.
+const awayChip = (page: Page, meal: string) => mealCard(page, meal).getByRole('button', { name: /(en casa|fuera)$/ })
+
 test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({ page }, testInfo) => {
   const stamp = `${testInfo.project.name}-${Date.now()}`
   await signUp(page, `plan+${stamp}@test.local`)
@@ -37,7 +40,9 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
 
   // 4. El miércoles Daniel cena fuera: esa comida deja de tener raciones
   await dayButton(page, 'Miércoles').click()
+  await awayChip(page, 'Cena').click()
   await mealCard(page, 'Cena').getByRole('checkbox', { name: 'Daniel fuera' }).check()
+  await expect(awayChip(page, 'Cena')).toHaveText('Daniel fuera')
   await expect(page.getByText(/Sale 4 veces/)).toBeVisible()
 
   // 5. Preparar y guardar la tanda
@@ -46,7 +51,7 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
   await expect(page.getByRole('heading', { name: 'Tanda de Pollo al curry con arroz' })).toBeVisible()
   await expect(page.getByText('4 raciones', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Guardar tanda' }).click()
-  await expect(page.getByRole('heading', { name: 'Tandas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tandas de la semana' })).toBeVisible()
   await expect(page.getByText(/Se cocina el lunes/)).toBeVisible()
   await dayButton(page, 'Lunes').click()
   await expect(mealCard(page, 'Almuerzo').getByText('Tanda', { exact: true })).toBeVisible()
@@ -57,6 +62,8 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
   await dayButton(page, 'Lunes').click()
   await expect(page.getByRole('radio', { name: /^Yogur con plátano/ })).toBeChecked()
   await dayButton(page, 'Miércoles').click()
+  await expect(awayChip(page, 'Cena')).toHaveText('Daniel fuera')
+  await awayChip(page, 'Cena').click()
   await expect(mealCard(page, 'Cena').getByRole('checkbox', { name: 'Daniel fuera' })).toBeChecked()
 
   // 6b. «Hoy» de ese lunes enseña lo elegido en el plan, no la primera opción
@@ -77,7 +84,7 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
   await page.goBack()
   await dayButton(page, 'Lunes').click()
   await expect(page.getByRole('radio', { name: /^Yogur con plátano/ })).toBeChecked()
-  await expect(page.getByRole('checkbox', { name: 'Daniel fuera' }).first()).not.toBeChecked()
+  await expect(awayChip(page, 'Desayuno')).toHaveText('En casa')
 
   // 8. Deshacer la tanda vuelve a proponerla
   await page.getByRole('button', { name: 'Semana anterior' }).click()
@@ -142,7 +149,8 @@ test('añade una opción propia, queda elegida y se puede elegir otro día', asy
 
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
   await dayButton(page, 'Lunes').click()
-  await page.getByRole('button', { name: /^Añadir opción: desayuno del lunes/ }).click()
+  await page.getByRole('button', { name: /^Más acciones: desayuno del lunes/ }).click()
+  await page.getByRole('menuitem', { name: 'Añadir opción' }).click()
   await expect(page.getByRole('heading', { name: 'Nueva opción' })).toBeVisible()
   await page.getByLabel('Nombre', { exact: true }).fill('Pollo de desayuno')
   await pickOption(page, 'Plato o alimento 1', 'Pechuga de pollo')
@@ -150,7 +158,7 @@ test('añade una opción propia, queda elegida y se puede elegir otro día', asy
   await page.getByRole('button', { name: 'Añadir opción', exact: true }).click()
 
   const breakfast = mealCard(page, 'Desayuno')
-  await expect(breakfast.getByText(/añadida y elegida/)).toBeVisible()
+  await expect(page.getByText(/añadida y elegida/)).toBeVisible()
   await expect(breakfast.getByRole('radio', { name: /^Pollo de desayuno/ })).toBeChecked()
   await expect(breakfast.getByText('Propia', { exact: true })).toBeVisible()
 

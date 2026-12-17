@@ -7,12 +7,11 @@ import { copySourceWeeks } from '@/lib/planCopy'
 type CopyWeekProps = {
   monday: string
   busy: boolean
-  message: string | null
   error: string | null
   onCopy: (sourceMonday: string) => void
 }
 
-export function CopyWeek({ monday, busy, message, error, onCopy }: CopyWeekProps) {
+export function CopyWeek({ monday, busy, error, onCopy }: CopyWeekProps) {
   const sources = copySourceWeeks(monday)
   const [source, setSource] = useState(sources[0])
   // Al cambiar de semana el origen elegido deja de ser válido: se vuelve a la anterior.
@@ -33,11 +32,6 @@ export function CopyWeek({ monday, busy, message, error, onCopy }: CopyWeekProps
       {error && (
         <p role="alert" className="text-body text-destructive">
           {error}
-        </p>
-      )}
-      {message && (
-        <p role="status" className="text-body text-muted-foreground tabular-nums">
-          {message}
         </p>
       )}
     </div>

@@ -10,6 +10,8 @@ import { batchExitNotice, leftBatchesText, wholeWeekAlreadyNotice, wholeWeekNoti
 
 export const mealKey = (meal: { date: string; meal: string }) => `${meal.date}|${meal.meal}`
 
+export type PlanNotice = { text: string; undo?: () => void }
+
 type Saved = { error: { message: string } | null }
 
 type Options = {
@@ -25,14 +27,13 @@ type Options = {
 export function usePlanActions({ householdId, current, setWeek, reload }: Options) {
   const [mealErrors, setMealErrors] = useState<Record<string, string>>({})
   const [batchError, setBatchError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [cardMessage, setCardMessage] = useState<{ key: string; text: string } | null>(null)
+  // El aviso flotante de la pantalla; con `undo`, lleva «Deshacer».
+  const [notice, setNotice] = useState<PlanNotice | null>(null)
   const [busyKeys, setBusyKeys] = useState<string[]>([])
   const [working, setWorking] = useState(false)
 
   const clearMessages = () => {
     setNotice(null)
-    setCardMessage(null)
   }
   // Al cambiar de semana no queda nada de la anterior.
   const resetMessages = () => {
@@ -92,7 +93,7 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
     )
     const dish = leftBatch && current.dishes.get(leftBatch.dishId)
     if (saved && leftBatch && dish) {
-      setNotice(batchExitNotice(meal, dish.name, !next.batches.some((batch) => batch.id === leftBatch.id)))
+      setNotice({ text: batchExitNotice(meal, dish.name, !next.batches.some((batch) => batch.id === leftBatch.id)) })
     }
   }
 
@@ -139,14 +140,36 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
     if (keys.some((key) => busyKeys.includes(key))) return
     clearMessages()
     setMealErrors((now) => Object.fromEntries(Object.entries(now).filter(([key]) => key !== mealKey(meal))))
-    // El aviso sale en la tarjeta pulsada: ni salta la pantalla ni se pierde el foco.
-    const announce = (text: string) => setCardMessage({ key: mealKey(meal), text })
+    const announce = (text: string, undo?: () => void) => setNotice({ text, undo })
     const reach = wholeWeekReach(current.days, meal.meal, option, today)
     if (changes.length === 0) {
       announce(wholeWeekAlreadyNotice(meal.meal, option.name, reach, started))
       return
     }
     const dropped = batchMealsBrokenBy(current.days, current.records.batches, changes)
+    // Lo que había elegido la casa en cada día reescrito (null = ninguna elección guardada), para «Deshacer».
+    const previous: ChoiceChange[] = changes.map((change) => ({
+      date: change.date,
+      meal: change.meal,
+      optionId: current.records.choices.find((choice) => choice.date === change.date && choice.meal === change.meal)?.optionId ?? null,
+    }))
+    const undo = async () => {
+      setNotice(null)
+      await withBusy(keys, async () => {
+        const { error } = await savePlan(householdId, previous, [])
+        if (error) {
+          setMealErrors((now) => ({ ...now, [mealKey(meal)]: error.message }))
+          return
+        }
+        setWeek((now) =>
+          now && now.monday === current.monday ? withRecords(now, applyChoiceChanges(now.records, previous, [])) : now,
+        )
+        setNotice({
+          text: 'Vuelve a como estaba.' + (dropped.length > 0 ? ' Las comidas que salieron de su tanda no vuelven a ella.' : ''),
+        })
+        reload()
+      })
+    }
     setWorking(true)
     await withBusy(keys, async () => {
       const { error } = await savePlan(householdId, changes, dropped)
@@ -158,7 +181,7 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
       setWeek((now) =>
         now && now.monday === current.monday ? withRecords(now, applyChoiceChanges(now.records, changes, dropped)) : now,
       )
-      announce(wholeWeekNotice(meal.meal, option.name, reach, started) + leftBatchesText(dropped.length))
+      announce(wholeWeekNotice(meal.meal, option.name, reach, started) + leftBatchesText(dropped.length), undo)
       reload()
     })
     setWorking(false)
@@ -193,8 +216,7 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
     batchError,
     setBatchError,
     notice,
-    cardMessage,
-    setCardMessage,
+    setNotice,
     busyKeys,
     working,
     clearMessages,

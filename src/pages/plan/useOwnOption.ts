@@ -36,9 +36,10 @@ export function useOwnOption({ householdId, monday, announce, messageKey, reload
 
   useEffect(() => {
     openParam.current = param
-    // Al volver, el foco regresa al botón de la comida que abrió la pantalla.
+    // Al volver, el foco regresa al «⋯» de la comida que abrió la pantalla, o al título del día si ya no está.
     if (previous.current && !param) {
-      document.querySelector<HTMLElement>(`[data-add-option="${previous.current}"]`)?.focus()
+      const origin = document.querySelector<HTMLElement>(`[data-add-option="${previous.current}"]`)
+      ;(origin ?? document.querySelector<HTMLElement>('[data-day-heading]'))?.focus()
       if (pending.current) announce(pending.current)
       pending.current = null
     }

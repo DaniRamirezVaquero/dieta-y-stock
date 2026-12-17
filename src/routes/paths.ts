@@ -7,6 +7,7 @@ export const ROUTES = {
   pending: '/pendientes',
   resolveRange: '/pendientes/varios-dias',
   plan: '/plan',
+  planWeek: '/plan/semana',
   printPlan: '/plan/imprimir',
   stock: '/stock',
   newStock: '/stock/nuevo',
@@ -50,6 +51,11 @@ export const dietChoicesPath = (id: string) => `${dietPath(id)}/opciones`
 // «Plan» en una semana y, con `dishId`, la revisión de la tanda de ese plato.
 export const planPath = (monday: string, dishId?: string) =>
   `${ROUTES.plan}?semana=${monday}${dishId ? `&tanda=${dishId}` : ''}`
+// Herramientas de la semana (ausencias, reglas, rotación de la dieta, copiar), con una abierta si se indica.
+export type WeekTool = 'fuera' | 'reglas' | 'rotacion' | 'copiar'
+export const OPEN_PARAM = 'abrir'
+export const planWeekPath = (monday: string, open?: WeekTool) =>
+  `${ROUTES.planWeek}?semana=${monday}${open ? `&${OPEN_PARAM}=${open}` : ''}`
 // «Para la nevera»: la hoja imprimible de una semana.
 export const printPlanPath = (monday: string) => `${ROUTES.printPlan}?semana=${monday}`
 // «Hoy» y «Pendientes» enseñan lo de quien mira («Mi día», sin parámetro) o lo de la casa (?vista=casa).

@@ -20,6 +20,7 @@ import { ShoppingPage } from '@/pages/shopping/ShoppingPage'
 import { StoreShoppingPage } from '@/pages/shopping/StoreShoppingPage'
 import { PlanPage } from '@/pages/plan/PlanPage'
 import { PrintPlanPage } from '@/pages/plan/PrintPlanPage'
+import { WeekToolsPage } from '@/pages/plan/WeekToolsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { AddStockPage } from '@/pages/stock/AddStockPage'
 import { ReceiptPage } from '@/pages/stock/ReceiptPage'
@@ -52,6 +53,7 @@ export const routes: RouteObject[] = [
                 element: <PlanPage />,
               },
               { path: 'plan/imprimir', element: <PrintPlanPage /> },
+              { path: 'plan/semana', element: <WeekToolsPage /> },
               { path: 'stock', element: <StockPage /> },
               { path: 'stock/nuevo', element: <AddStockPage /> },
               // Antes de stock/:itemId: si no, «ticket» se tomaría por un id.

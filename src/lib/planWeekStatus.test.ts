@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { diet, option, slot, weekDiet } from '@/lib/planTestKit'
 import { resolveWeek, type PlanRecords } from '@/lib/planResolve'
-import { dayLabel, dayMarks, dietEndsOn, dietVigencia, marksText, weekChecks } from './planWeekStatus'
+import { dayLabel, dayMarks, dietEndsOn, dietVigencia, marksText } from './planWeekStatus'
 
 const MONDAY = '2026-11-02'
 const EMPTY: PlanRecords = { choices: [], personChoices: [], away: [], batches: [] }
@@ -10,7 +10,6 @@ const PEOPLE = [
   { userId: 'u2', name: 'Ana' },
 ]
 const week = (records: PlanRecords = EMPTY, diets = [weekDiet()]) => resolveWeek(MONDAY, diets, records)
-const shortDay = (iso: string) => iso
 
 describe('dayMarks', () => {
   it('un día normal no marca nada', () => {
@@ -52,9 +51,9 @@ describe('dayMarks', () => {
 describe('vigencia de la dieta', () => {
   const two = { ...weekDiet(), rotationWeeks: 2 as const, startsOn: '2026-10-26' }
 
-  it('dice semana de rotación y desde cuándo', () => {
-    expect(dietVigencia(weekDiet(), MONDAY, undefined, shortDay)).toBe('Dieta dA · semana 1 de 1 · desde el 2026-11-02')
-    expect(dietVigencia(two, MONDAY, undefined, shortDay)).toBe('Dieta dA · semana 2 de 2 · desde el 2026-10-26')
+  it('dice la semana de rotación', () => {
+    expect(dietVigencia(weekDiet(), MONDAY, undefined)).toBe('Dieta dA · semana 1 de 1')
+    expect(dietVigencia(two, MONDAY, undefined)).toBe('Dieta dA · semana 2 de 2')
   })
 
   it('dice cuándo acaba solo en la última semana de su rotación y sin dieta detrás', () => {
@@ -63,39 +62,6 @@ describe('vigencia de la dieta', () => {
     expect(dietEndsOn(two, MONDAY, undefined)).toBeNull()
     expect(dietEndsOn(weekDiet(), MONDAY, null)).toBeNull()
     expect(dietEndsOn(two, '2026-10-26', null)).toBeNull()
-    expect(dietVigencia(two, MONDAY, null, shortDay)).toContain('acaba el domingo 8 nov')
-  })
-})
-
-describe('weekChecks', () => {
-  const base = { days: week(), diets: [weekDiet()], monday: MONDAY, nextDietStart: undefined, today: MONDAY, anomalies: [] }
-
-  it('sin nada pendiente no devuelve nada («Semana lista»)', () => {
-    expect(weekChecks(base)).toEqual([])
-  })
-
-  it('lista las comidas muy bajas, los días sin dieta y la dieta que acaba, cada una con su destino', () => {
-    const two = { ...weekDiet(), rotationWeeks: 2 as const, startsOn: '2026-10-26' }
-    const items = weekChecks({
-      ...base,
-      days: resolveWeek('2026-10-26', [{ ...weekDiet('2026-10-28') }], EMPTY),
-      diets: [two],
-      monday: MONDAY,
-      nextDietStart: null,
-      today: '2026-10-26',
-      anomalies: [{ date: '2026-11-03', meal: 'snack', text: 'muy baja en proteína' }],
-    })
-    expect(items.map((item) => item.text)).toEqual([
-      'merienda del martes 3 nov muy baja en proteína',
-      '2 días sin dieta',
-      'la dieta acaba el domingo 8 nov y no hay otra después',
-    ])
-    expect(items[0].to).toEqual({ kind: 'meal', date: '2026-11-03', meal: 'snack' })
-    expect(items[1].to).toEqual({ kind: 'import' })
-  })
-
-  it('no cuenta los días pasados sin dieta', () => {
-    const days = resolveWeek('2026-10-26', [weekDiet('2026-10-28')], EMPTY)
-    expect(weekChecks({ ...base, days, monday: '2026-10-26', today: '2026-10-28' })).toEqual([])
+    expect(dietVigencia(two, MONDAY, null)).toContain('acaba el domingo 8 nov')
   })
 })

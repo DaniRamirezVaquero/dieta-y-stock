@@ -1,0 +1,169 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plan · refactor de la vista</title><style>
+:root{--bg:#F3F5EF;--card:#fff;--tint:#E6ECE2;--fg:#17211B;--mfg:#4C5A50;--line:#D3DBCF;--field:#7E8A80;--pri:#2F6B4F;--onpri:#fff;--warn:#FBEBD9;--warnfg:#7A3D08;--p2:#8A3F6B;--sh:0 2px 8px -2px rgba(16,24,20,.10),0 1px 2px rgba(16,24,20,.06);--shf:0 6px 18px -6px rgba(0,0,0,.25);--she:0 1px 3px rgba(0,0,0,.12)}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1411;--card:#18201B;--tint:#222C26;--fg:#E8EEE9;--mfg:#A3B2A8;--line:#2E3A33;--field:#6A7B70;--pri:#7CC79C;--onpri:#0B1A12;--warn:#3A2A18;--warnfg:#F7C189;--p2:#E39BC6;--sh:none;--shf:0 6px 18px -6px rgba(0,0,0,.6);--she:none}.card,.ring{box-shadow:0 0 0 1px var(--line)!important}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 Figtree,system-ui,sans-serif}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s{width:14px;height:14px}
+h1{font-size:22px;padding:20px 16px 4px}p.intro{padding:0 16px 12px;color:var(--mfg);font-size:14px;max-width:820px}
+.cols{display:flex;flex-wrap:wrap;gap:24px;padding:0 16px 24px}
+.col{width:390px}.cap{font-size:12.5px;color:var(--mfg);margin:0 0 8px}.cap b{display:block;font-size:16px;color:var(--fg)}
+.phone{width:390px;height:844px;background:var(--bg);border:1px solid var(--line);border-radius:24px;position:relative;overflow:hidden;padding:12px 16px 0;display:flex;flex-direction:column;gap:10px}
+.hdr{display:flex;align-items:flex-start;gap:8px}.hdr .tt{flex:1}.disp{font-size:26px;font-weight:750;letter-spacing:-.02em;line-height:1.1}.sub{font-size:13px;color:var(--mfg)}
+.ib{width:44px;height:44px;border-radius:16px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center}
+.ob{height:44px;border-radius:16px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;gap:6px;padding:0 12px;font-weight:650;font-size:14px}
+.wk{display:flex;align-items:center;gap:8px}.wk .lbl{flex:1;text-align:center;font-weight:650;font-variant-numeric:tabular-nums}
+.wk .ghost{width:44px;height:44px;display:grid;place-items:center;border-radius:16px}
+.back2{font-size:13px;color:var(--pri);font-weight:650;text-align:center;margin-top:-6px}
+.strip{display:flex;gap:2px;background:var(--tint);border-radius:16px;padding:2px}.strip span{flex:1;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:14px;color:var(--mfg);font-size:12.5px;font-weight:650;position:relative}
+.strip span b{font-size:15px;color:inherit;font-variant-numeric:tabular-nums}.strip .on{background:var(--card);color:var(--fg);box-shadow:var(--she)}.strip .on b{font-weight:800}
+.strip i{position:absolute;bottom:3px;width:4px;height:4px;border-radius:50%;background:var(--pri)}.strip em{position:absolute;top:3px;right:4px;color:var(--mfg)}
+.dayh{display:flex;align-items:baseline;gap:8px;padding-top:4px}.dayh h2{font-size:16px;font-weight:700}.dayh small{color:var(--mfg);font-size:12.5px}
+.card{background:var(--card);border-radius:20px;padding:14px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:6px}
+.ch{display:flex;align-items:center;gap:6px}.ch h3{font-size:16px;font-weight:700;flex:1}
+.chip{min-height:32px;padding:0 10px;border-radius:999px;background:var(--tint);font-size:12.5px;font-weight:650;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.chip.p{box-shadow:inset 0 0 0 1px var(--line);background:transparent}
+.badge{padding:2px 8px;border-radius:999px;background:var(--tint);font-size:11.5px;font-weight:650;display:inline-flex;gap:4px;align-items:center}
+.opt{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:6px 0}.rd{width:22px;height:22px;border-radius:50%;border:2px solid var(--mfg);flex:none;margin-top:1px}.rd.on{border-color:var(--pri);box-shadow:inset 0 0 0 4px var(--card),inset 0 0 0 11px var(--pri)}
+.opt .n{font-weight:650;font-size:14.5px;line-height:1.3}.opt .i{font-size:12.5px;color:var(--mfg);font-variant-numeric:tabular-nums;display:block}.opt .w{color:var(--warnfg);font-weight:650}
+.acts{display:flex;gap:4px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:4px}.ta{min-height:44px;display:flex;align-items:center;gap:6px;color:var(--pri);font-weight:650;font-size:13.5px;padding:0 4px}
+.dots{width:44px;height:44px;display:grid;place-items:center;border-radius:16px;margin:-8px -8px -8px 0}
+.free{color:var(--mfg)}
+.rowl{display:flex;align-items:center;gap:10px;min-height:52px;border-top:1px solid var(--line)}.rowl:first-of-type{border-top:0}.rowl .t{flex:1}.rowl .t small{display:block;color:var(--mfg);font-size:12.5px;font-variant-numeric:tabular-nums}
+.btnp{height:44px;border-radius:16px;background:var(--pri);color:var(--onpri);display:grid;place-items:center;font-weight:650;font-size:14px}
+.btno{height:40px;border-radius:16px;border:1px solid var(--line);padding:0 12px;display:grid;place-items:center;font-weight:650;font-size:13.5px}
+.menu{position:absolute;right:16px;top:62px;background:var(--card);border-radius:14px;box-shadow:var(--shf);padding:4px;z-index:2;min-width:230px}.menu div{min-height:44px;display:flex;align-items:center;gap:10px;padding:0 12px;font-weight:650;font-size:14.5px;border-radius:12px}
+.notice{position:absolute;left:12px;right:12px;bottom:84px;background:var(--card);border-radius:20px;box-shadow:var(--shf);padding:10px 14px;display:flex;align-items:center;gap:8px;font-size:14px}.notice b{color:var(--pri);margin-left:auto}
+.nav{position:absolute;left:10px;right:10px;bottom:10px;height:62px;background:var(--card);border-radius:24px;box-shadow:var(--shf)}
+.panel{background:var(--tint);border-radius:14px;padding:4px 12px}.who{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding-top:6px}.dot{width:10px;height:10px;border-radius:50%;background:var(--pri)}.dot.b{background:var(--p2)}
+.x{position:absolute;inset:0;pointer-events:none}.strike{opacity:.45;position:relative}.strike::after{content:"QUITAR";position:absolute;right:8px;top:8px;font-size:11px;font-weight:800;color:#B42318;background:#fff;border-radius:6px;padding:1px 6px;opacity:1}
+.fold{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:0 14px;min-height:56px;display:flex;align-items:center;gap:10px;font-weight:700}.fold small{margin-left:auto;color:var(--mfg);font-weight:400;font-size:12.5px;text-align:right}
+.back{color:var(--pri);font-weight:650;font-size:14px;display:flex;align-items:center;gap:2px;min-height:44px}
+.note{font-size:12.5px;color:var(--mfg);margin-top:8px;line-height:1.45}
+.plan{max-width:860px;padding:8px 16px 48px}.plan h2{font-size:19px;margin:22px 0 8px}.plan h3{font-size:16px;margin:16px 0 6px}.plan p,.plan li{font-size:14.5px;line-height:1.5}.plan ul,.plan ol{padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.plan table{border-collapse:collapse;width:100%;font-size:13.5px}.plan td,.plan th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.q{background:var(--warn);color:var(--warnfg);border-radius:20px;padding:12px 14px;margin-top:8px}
+code{font-size:12.5px;background:var(--tint);border-radius:6px;padding:0 4px}
+</style><body>
+<h1>Plan · refactor completo de la vista</h1>
+<p class="intro">Boceto para aprobar antes de tocar código. Móvil a 390 px; el modo oscuro sale con el del sistema. Idea central: <b>Plan sirve para decidir qué se come cada día</b>. Arriba, la semana y el día; en medio, las comidas de ese día; y todo lo que es «de la semana» (ausencias, reglas, rotación, copiar) se va a su propia pantalla. Para ver la semana entera ya está «Nevera».</p>
+
+<div class="cols">
+
+<!-- ANTES -->
+<section class="col"><p class="cap"><b>Ahora</b>Cuatro capas antes de llegar a la primera comida.</p>
+<div class="phone">
+<div class="hdr"><div class="tt"><div class="disp">Plan</div><div class="sub">15 – 21 dic<br>Dieta 12-12-26 · semana 1 de 2 · desde el 15 dic</div></div><span class="ob"><svg class="s" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/></svg>Nevera</span><span class="ib">‹</span><span class="ib">›</span></div>
+<div class="strip"><span>L<b>15</b></span><span>M<b>16</b></span><span class="on">X<b>17</b><i></i></span><span>J<b>18</b><em>✈</em></span><span>V<b>19</b></span><span>S<b>20</b><em>🍴</em></span><span>D<b>21</b></span></div>
+<div class="card strike" style="gap:2px;padding:6px"><div class="rowl" style="min-height:40px;font-size:12px">L 15 · Lentejas · Merluza</div><div class="rowl" style="min-height:40px;font-size:12px">M 16 · Pollo · Tortilla</div><div class="rowl" style="min-height:40px;font-size:12px">X 17 · Garbanzos · Salmón</div><div class="rowl" style="min-height:40px;font-size:12px">… 4 filas más</div></div>
+<div class="strike" style="display:flex;flex-direction:column;gap:6px"><b>Semana</b><span class="ob">Fuera varios días</span><span class="ob">Fuera cada semana</span><span class="ob">Semana de la dieta</span><span class="ob">Copiar de otra semana</span></div>
+<div class="strike sub">⚠ Quedan 2 cosas: merienda del jueves muy baja · …</div>
+<div class="card"><b>Tandas</b><span class="sub">Lentejas · sale 3 veces</span></div>
+<div class="sub" style="text-align:center">↓ y aquí empiezan las comidas del día</div>
+<div class="nav"></div></div>
+<p class="note">Se quitan el resumen de la semana (mejora 72) y lo que se añadió debajo: el bloque «Semana» arriba y la línea «Semana lista» (mejora 74).</p></section>
+
+<!-- DESPUÉS: DÍA -->
+<section class="col"><p class="cap"><b>Después · el día</b>Cabecera, semana, día y sus comidas. Nada más.</p>
+<div class="phone">
+<div class="hdr"><div class="tt"><div class="disp">Plan</div><div class="sub">Dieta 12-12-26 · semana 1 de 2</div></div><span class="ob"><svg class="s" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/></svg>Nevera</span><span class="ib"><svg viewBox="0 0 24 24"><path d="M3 4h18M3 12h18M3 20h18" style="display:none"/><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+<div class="wk"><span class="wk ghost">‹</span><span class="lbl">15 – 21 dic</span><span class="wk ghost">›</span></div>
+<div class="strip"><span>L<b>15</b></span><span>M<b>16</b></span><span class="on">X<b>17</b><i></i></span><span>J<b>18</b><em><svg class="s" style="width:10px;height:10px" viewBox="0 0 24 24"><path d="M2 12h20M13 5l7 7-7 7"/></svg></em></span><span>V<b>19</b></span><span>S<b>20</b><em><svg class="s" style="width:10px;height:10px" viewBox="0 0 24 24"><path d="M3 2v7a3 3 0 0 0 6 0V2M6 2v20M18 2v20c-3 0-4-3-4-7V9c0-4 2-7 4-7z"/></svg></em></span><span>D<b>21</b></span></div>
+<div class="dayh"><h2>Miércoles 17</h2><small>hoy</small></div>
+<div class="card">
+ <div class="ch"><h3>Almuerzo</h3><span class="chip p">Los dos en casa</span><span class="dots"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+ <div class="opt"><span class="rd on"></span><span><span class="n">Garbanzos con espinacas</span><span class="i">38 g proteína · 560 kcal · hay en casa</span></span></div>
+ <div class="opt"><span class="rd"></span><span><span class="n">Lentejas con pollo</span><span class="i">41 g proteína · 590 kcal · falta pollo</span></span></div>
+ <div class="acts"><span class="ta"><svg class="s" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M21 21v-2a4 4 0 0 0-3-3.9"/></svg>Distinta para cada uno</span></div>
+</div>
+<div class="card">
+ <div class="ch"><h3>Merienda</h3><span class="chip">✈ Ana fuera</span><span class="dots"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+ <div class="opt" style="padding-left:0"><span><span class="n">Yogur con nueces</span><span class="i">12 g proteína · 240 kcal · hay en casa</span></span></div>
+</div>
+<div class="card">
+ <div class="ch"><h3>Cena</h3><span class="chip p">Los dos en casa</span><span class="dots"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+ <div class="opt"><span class="rd on"></span><span><span class="n">Salmón con patata</span><span class="i">35 g proteína · 520 kcal · hay en casa</span></span></div>
+ <div class="opt"><span class="rd"></span><span><span class="n">Tortilla francesa</span><span class="i"><span class="w">muy baja en proteína</span> · 14 g · 310 kcal</span></span></div>
+</div>
+<div class="nav"></div></div>
+<p class="note"><b>Cabecera:</b> «Plan», la dieta en una línea, «Nevera» y un «⋯» con las herramientas de la semana. <b>Semana:</b> su propia fila con ‹ › (y «Volver a esta semana» cuando no es la actual). <b>Tira:</b> como hoy, con como mucho un icono por día (fuera, libre o sin dieta). <b>Tarjeta:</b> mejora 71: «fuera» pasa a un chip que se despliega, y «Para toda la semana» y «Añadir opción» van al «⋯» de la tarjeta. Se queda proteína · kcal · hay/falta por opción (mejora 70).</p></section>
+
+<!-- DESPUÉS: MENÚS Y AVISO -->
+<section class="col"><p class="cap"><b>Después · menús y avisos</b>Lo de la semana, a un toque, pero fuera del día.</p>
+<div class="phone">
+<div class="hdr"><div class="tt"><div class="disp">Plan</div><div class="sub">Dieta 12-12-26 · semana 1 de 2</div></div><span class="ob">Nevera</span><span class="ib ring" style="box-shadow:0 0 0 2px var(--pri)"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+<div class="menu"><div>Fuera varios días</div><div>Fuera cada semana</div><div>Semana de la dieta</div><div>Copiar de otra semana</div></div>
+<div class="wk"><span class="wk ghost">‹</span><span class="lbl">22 – 28 dic</span><span class="wk ghost">›</span></div>
+<div class="back2">Volver a esta semana</div>
+<div class="strip"><span>L<b>22</b></span><span class="on">M<b>23</b></span><span>X<b>24</b></span><span>J<b>25</b></span><span>V<b>26</b></span><span>S<b>27</b></span><span>D<b>28</b></span></div>
+<div class="dayh"><h2>Martes 23</h2></div>
+<div class="card">
+ <div class="ch"><h3>Almuerzo</h3><span class="chip">Los dos en casa ⌃</span><span class="dots" style="box-shadow:0 0 0 2px var(--pri)"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+ <div class="menu" style="top:auto;right:8px;margin-top:40px;position:absolute"><div>Para toda la semana</div><div>Añadir opción</div></div>
+ <div class="panel"><div class="rowl" style="min-height:44px;border:0">☐ Dani fuera</div><div class="rowl" style="min-height:44px">☐ Ana fuera</div></div>
+ <div class="opt"><span class="rd on"></span><span><span class="n">Lentejas con pollo</span><span class="i">41 g proteína · 590 kcal · hay en casa</span></span></div>
+ <div class="opt"><span class="rd"></span><span><span class="n">Garbanzos con espinacas</span><span class="i">38 g proteína · 560 kcal</span></span></div>
+</div>
+<div class="card"><div class="ch"><h3>Tandas de la semana</h3></div>
+ <div class="rowl"><span class="t">Lentejas con pollo<small>Sale 3 veces · lun, mar, jue</small></span><span class="btno">Preparar</span></div></div>
+<div class="notice">«Lentejas con pollo» en 5 almuerzos.<b>Deshacer</b></div>
+<div class="nav"></div></div>
+<p class="note">El «⋯» de la cabecera lleva a la pantalla <b>Semana</b> con esa sección abierta. Tocar el chip abre los dos interruptores de «fuera» como hoy. «Para toda la semana» saca el aviso flotante con <b>Deshacer</b> (como Hoy y Stock), igual que salir de una tanda. <b>Tandas</b> pasa al final del día: es una sugerencia, no tapa las comidas.</p></section>
+
+<!-- DESPUÉS: PANTALLA SEMANA -->
+<section class="col"><p class="cap"><b>Después · pantalla «Semana»</b><code>/plan/semana?semana=…</code>, con atrás a Plan.</p>
+<div class="phone">
+<span class="back">‹ Plan</span>
+<div class="hdr"><div class="tt"><div class="disp">Semana</div><div class="sub">15 – 21 dic · Dieta 12-12-26, semana 1 de 2</div></div></div>
+<div class="fold"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Fuera varios días<small>Nadie fuera</small></div>
+<div class="card" style="gap:8px"><div class="ch"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg><h3>Fuera cada semana</h3><svg viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg></div>
+ <div class="rowl"><span class="t"><span style="display:flex;gap:6px;align-items:center;font-weight:700;font-size:13px"><i class="dot b"></i>Ana</span><small>Almuerzo · lun a vie</small></span><span class="btno">Quitar</span></div>
+ <span class="ta">+ Nueva regla</span></div>
+<div class="fold"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16M16 16h5v5"/></svg>Semana de la dieta<small>Va por la 1 de 2</small></div>
+<div class="fold"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copiar de otra semana</div>
+<div class="nav"></div></div>
+<p class="note">Los cuatro formularios no cambian por dentro: solo se mudan y se pliegan con <code>FoldSection</code> (con un resumen a la derecha). Ninguno se recuerda abierto entre visitas; desde el «⋯» llegas con el tuyo ya abierto.</p></section>
+</div>
+
+<div class="plan">
+<h2>Plan de implementación</h2>
+
+<h3>Qué se quita</h3>
+<ul>
+<li><b>Resumen de la semana</b> (<code>WeekGlance</code>, mejora 72): fuera, con sus tests. Para la semana entera, «Nevera».</li>
+<li><b>Bloque «Semana» en la vista</b> (mejora 72) y la línea <b>«Semana lista / Quedan N cosas»</b> (<code>WeekCheck</code> y <code>weekChecks</code>, mejora 74): fuera. Lo que avisaba («muy baja en proteína») ya se ve en la propia opción.</li>
+<li>El aviso suelto <code>role="status"</code> encima de las tandas: pasa al aviso flotante.</li>
+</ul>
+
+<h3>Qué se queda (y no se toca por dentro)</h3>
+<ul>
+<li>Proteína · kcal · hay/falta por opción (mejora 70), la tira con marcas (mejora 73, simplificada), la vigencia de la dieta en la cabecera (más corta), tandas, opciones propias, «Distinta para cada uno», reglas de «fuera», rotación y copiar semana.</li>
+<li>Toda la lógica de datos (<code>loadPlanWeek</code>, guardado optimista, RPC). <b>Sin migraciones ni Edge Functions.</b></li>
+</ul>
+
+<h3>Nueva estructura</h3>
+<table>
+<tr><th>Pieza</th><th>Qué cambia</th></tr>
+<tr><td>Cabecera</td><td>«Plan» + una línea de dieta («Dieta X · semana 1 de 2», y «acaba el…» solo si acaba esa semana). A la derecha «Nevera» y un «⋯» (<code>RowMenu</code>) con las cuatro herramientas de semana.</td></tr>
+<tr><td>Fila de semana</td><td>Nueva <code>WeekNav</code>: ‹ rango › centrado; debajo «Volver a esta semana» solo fuera de la actual.</td></tr>
+<tr><td>Tira de días</td><td><code>DayStrip</code> con un solo icono por día (prioridad: sin dieta › fuera › libre); se quita el icono de «cambiado respecto al turno» (ya lo explica la tarjeta). <code>aria-label</code> sigue diciendo todo.</td></tr>
+<tr><td>Día</td><td>Título del día («Miércoles 17», «hoy» al lado) y sus comidas; después lo que falta de la dieta (<code>MissingDietMeals</code>) y al final «Tandas de la semana».</td></tr>
+<tr><td>Tarjeta de comida</td><td>Mejora 71: chip de «fuera» en la cabecera que despliega los interruptores (también en comida libre); «⋯» de la tarjeta con «Para toda la semana» y «Añadir opción»; fila inferior solo con «Distinta para cada uno / Igual para los dos». «Para toda la semana» saca <code>FloatingNotice</code> con Deshacer que restaura lo que había.</td></tr>
+<tr><td>Pantalla «Semana»</td><td>Nueva ruta <code>/plan/semana?semana=&amp;abrir=fuera|reglas|rotacion|copiar</code> con <code>AwayRange</code>, <code>AwayRules</code>, <code>DietWeekPicker</code> y <code>CopyWeek</code> en <code>FoldSection</code>. Si la semana no tiene rotación, «Semana de la dieta» no sale (como hoy).</td></tr>
+<tr><td>Avisos</td><td>«Hecho» de copiar, rotación, tanda y «toda la semana» → <code>FloatingNotice</code>; los errores siguen en su sitio.</td></tr>
+</table>
+
+<h3>Orden de trabajo (subagentes con Sonnet)</h3>
+<ol>
+<li><b>Quitar</b> <code>WeekGlance</code>, <code>WeekCheck</code>, <code>weekChecks</code> y sus tests; partir <code>PlanPage.tsx</code> (566 líneas) sacando los manejadores a un hook <code>usePlanActions</code>.</li>
+<li><b>Pantalla «Semana»</b>: ruta, página y paso de los cuatro formularios; «⋯» de cabecera y <code>WeekNav</code>.</li>
+<li><b>Tarjeta</b> (mejora 71): chip de «fuera», «⋯» de tarjeta, Deshacer de «Para toda la semana».</li>
+<li><b>Tira, tandas al final y avisos flotantes.</b></li>
+<li>Tests de los ficheros tocados, <code>e2e/plan.spec.ts</code> al día, typecheck y lint; mejoras 71 y este refactor marcados en <code>docs/Mejoras.md</code>; nota en <code>.claude/rules/consumo-y-plan.md</code> y <code>DESIGN.md</code>.</li>
+<li>Revisión a 390 px en claro y oscuro, PR, CI en verde y fusión.</li>
+</ol>
+
+<div class="q"><b>Lo que he interpretado, por si no es así:</b><br>
+«La parte de abajo que acabamos de añadir» = el bloque «Semana» de cuatro botones y la línea «Semana lista». Las herramientas en sí (ausencias, reglas, rotación, copiar) no se pierden: se mudan a la pantalla «Semana». Y mantengo proteína · kcal · hay/falta en cada opción, porque está en la tarjeta y no en esa parte.</div>
+</div>
+</body></html>

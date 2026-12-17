@@ -120,7 +120,7 @@ afterEach(() => {
 describe('PlanPage carga', () => {
   it('muestra la semana, la dieta y las comidas del día', async () => {
     setup()
-    expect(await screen.findByText('Dieta dA · semana 1 de 1 · desde el 2 nov')).toBeInTheDocument()
+    expect(await screen.findByText('Dieta dA · semana 1 de 1')).toBeInTheDocument()
     expect(screen.getByText('2–8 nov')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Lunes 2 nov' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Tostada' })).toBeChecked()
@@ -130,7 +130,7 @@ describe('PlanPage carga', () => {
   })
   it('«Para la nevera» lleva a la hoja de la semana que se está viendo', async () => {
     const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 1 · desde el 2 nov')
+    await screen.findByText('Dieta dA · semana 1 de 1')
     expect(screen.getByRole('link', { name: 'Para la nevera' })).toHaveAttribute('href', `/plan/imprimir?semana=${MONDAY}`)
     await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
     expect(screen.getByRole('link', { name: 'Para la nevera' })).toHaveAttribute('href', '/plan/imprimir?semana=2026-11-09')
@@ -171,6 +171,49 @@ describe('PlanPage carga', () => {
   })
 })
 
+describe('PlanPage cabecera', () => {
+  const tools = () => screen.getByRole('button', { name: 'Herramientas de la semana' })
+
+  it('lleva la dieta en una sola línea, sin «desde» y sin el bloque «Semana» ni el resumen de la semana', async () => {
+    setup()
+    expect(await screen.findByText('Dieta dA · semana 1 de 1')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Semana' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Ver lunes/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Semana lista')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fuera varios días' })).not.toBeInTheDocument()
+  })
+
+  it('dice cuándo acaba la dieta solo si acaba esa semana', async () => {
+    diets = [{ ...weekDiet(), rotationWeeks: 2, startsOn: '2026-10-26' }]
+    mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) =>
+      ok({ ...planWeek(monday, diets, records), nextDietStart: null }),
+    )
+    setup()
+    expect(await screen.findByText('Dieta dA · semana 2 de 2 · acaba el domingo 8 nov')).toBeInTheDocument()
+  })
+
+  it('el menú «Herramientas de la semana» enlaza a cada herramienta de esa semana', async () => {
+    const { user } = setup()
+    await screen.findByRole('radio', { name: 'Tostada' })
+    await user.click(tools())
+    const items = screen.getAllByRole('menuitem')
+    expect(items.map((item) => item.textContent)).toEqual(['Fuera varios días', 'Fuera cada semana', 'Copiar de otra semana'])
+    expect(items.map((item) => item.getAttribute('href'))).toEqual([
+      `/plan/semana?semana=${MONDAY}&abrir=fuera`,
+      `/plan/semana?semana=${MONDAY}&abrir=reglas`,
+      `/plan/semana?semana=${MONDAY}&abrir=copiar`,
+    ])
+  })
+
+  it('«Semana de la dieta» solo sale con una dieta de rotación elegible', async () => {
+    diets = [{ ...weekDiet(), rotationWeeks: 2 }]
+    const { user } = setup()
+    await screen.findByRole('radio', { name: 'Tostada' })
+    await user.click(tools())
+    expect(screen.getByRole('menuitem', { name: 'Semana de la dieta' })).toHaveAttribute('href', `/plan/semana?semana=${MONDAY}&abrir=rotacion`)
+  })
+})
+
 describe('PlanPage navegación', () => {
   it('una semana inválida en la URL cae en la semana de hoy', async () => {
     setup('/plan?semana=nada')
@@ -184,6 +227,12 @@ describe('PlanPage navegación', () => {
     setup('/plan?semana=2026-11-03')
     await waitFor(() => expect(mocks.loadPlanWeek).toHaveBeenCalled())
     expect(mocks.loadPlanWeek.mock.calls[0][1]).not.toBe('2026-11-03')
+  })
+  it('la fila de semana enseña el rango entre las dos flechas', async () => {
+    setup()
+    await screen.findByRole('radio', { name: 'Tostada' })
+    expect(screen.getByText('2–8 nov')).toHaveClass('tabular-nums')
+    expect(screen.queryByRole('button', { name: 'Volver a esta semana' })).not.toBeInTheDocument()
   })
   it('las flechas cambian de semana', async () => {
     const { user, router } = setup()
@@ -238,12 +287,6 @@ describe('PlanPage elegir opción y fuera', () => {
     await user.click((await screen.findAllByRole('checkbox', { name: 'Ana fuera' }))[0])
     expect(await screen.findByRole('alert')).toHaveTextContent('ya no está')
     expect(screen.getAllByRole('checkbox', { name: 'Ana fuera' })[0]).not.toBeChecked()
-  })
-  it('ofrece las reglas semanales debajo de «Fuera varios días»', async () => {
-    setup()
-    const range = await screen.findByRole('button', { name: 'Fuera varios días' })
-    const weekly = screen.getByRole('button', { name: 'Fuera cada semana' })
-    expect(range.compareDocumentPosition(weekly)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
   it('cambiar una comida de una tanda la saca de ella', async () => {
     records = {
@@ -503,92 +546,6 @@ describe('PlanPage tandas', () => {
   })
 })
 
-describe('PlanPage copiar', () => {
-  const SOURCE = '2026-11-02'
-  const TARGET = '2026-11-09'
-
-  const setupCopy = async () => {
-    const started = setup(`/plan?semana=${TARGET}`)
-    await screen.findByRole('radio', { name: 'Tostada' })
-    await started.user.click(screen.getByRole('button', { name: 'Copiar de otra semana' }))
-    return started
-  }
-
-  it('copia las elecciones de la semana elegida', async () => {
-    mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) =>
-      ok(
-        planWeek(
-          monday,
-          diets,
-          monday === SOURCE ? { ...EMPTY, choices: [{ date: SOURCE, meal: 'breakfast', optionId: 'o-tostada' }] } : EMPTY,
-        ),
-      ),
-    )
-    const { user } = await setupCopy()
-    await user.click(screen.getByRole('button', { name: 'Copiar elecciones' }))
-    expect(await screen.findByText('Copiada 1 elección.')).toBeInTheDocument()
-    expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: TARGET, meal: 'breakfast', optionId: 'o-tostada' }], [])
-  })
-  it('cuenta varias elecciones', async () => {
-    mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) =>
-      ok(
-        planWeek(
-          monday,
-          diets,
-          monday === SOURCE
-            ? {
-                ...EMPTY,
-                choices: [
-                  { date: SOURCE, meal: 'breakfast', optionId: 'o-tostada' },
-                  { date: SOURCE, meal: 'lunch', optionId: 'o-ensalada' },
-                ],
-              }
-            : EMPTY,
-        ),
-      ),
-    )
-    const { user } = await setupCopy()
-    await user.click(screen.getByRole('button', { name: 'Copiar elecciones' }))
-    expect(await screen.findByText('Copiadas 2 elecciones.')).toBeInTheDocument()
-  })
-  it('avisa si no había nada que copiar', async () => {
-    const { user } = await setupCopy()
-    await user.click(screen.getByRole('button', { name: 'Copiar elecciones' }))
-    expect(await screen.findByText('No había nada que copiar.')).toBeInTheDocument()
-    expect(mocks.savePlan).not.toHaveBeenCalled()
-  })
-  it('avisa si no se puede cargar la semana de origen', async () => {
-    const { user } = await setupCopy()
-    mocks.loadPlanWeek.mockResolvedValueOnce(failed('No se han podido cargar. Inténtalo de nuevo.'))
-    await user.click(screen.getByRole('button', { name: 'Copiar elecciones' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar')
-  })
-  it('avisa si no se puede guardar la copia', async () => {
-    mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) =>
-      ok(
-        planWeek(
-          monday,
-          diets,
-          monday === SOURCE ? { ...EMPTY, choices: [{ date: SOURCE, meal: 'breakfast', optionId: 'o-tostada' }] } : EMPTY,
-        ),
-      ),
-    )
-    mocks.savePlan.mockResolvedValue(failed('No se ha podido guardar. Inténtalo de nuevo.'))
-    const { user } = await setupCopy()
-    await user.click(screen.getByRole('button', { name: 'Copiar elecciones' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar')
-  })
-  it('permite elegir otra semana de origen', async () => {
-    const { user } = await setupCopy()
-    const select = screen.getByRole('combobox', { name: 'Semana' })
-    expect(within(select).getAllByRole('option')).toHaveLength(4)
-    await user.selectOptions(select, '2026-10-26')
-    expect(select).toHaveValue('2026-10-26')
-    await user.click(screen.getByRole('button', { name: 'Copiar elecciones' }))
-    await waitFor(() => expect(mocks.loadPlanWeek).toHaveBeenCalledWith('h1', '2026-10-26'))
-  })
-})
-
 const lunchOn = (date: string) => ({ date, meal: 'lunch' as const })
 const curryBatch = (...dates: string[]) => ({
   id: 'b1',
@@ -797,12 +754,12 @@ describe('PlanPage «Revisar tanda» como ruta (A4, A12, A22)', () => {
 })
 
 describe('PlanPage cabecera, tira de días y tandas (A14, A18, A19, A24)', () => {
-  it('«Esta semana» solo aparece en otra semana y vuelve a ella', async () => {
+  it('«Volver a esta semana» solo aparece en otra semana y vuelve a ella', async () => {
     const { user, router } = setup('/plan?semana=2026-11-09')
-    await user.click(await screen.findByRole('button', { name: 'Esta semana' }))
+    await user.click(await screen.findByRole('button', { name: 'Volver a esta semana' }))
     await waitFor(() => expect(router.state.location.search).toBe(`?semana=${MONDAY}`))
     await screen.findByText('2–8 nov')
-    expect(screen.queryByRole('button', { name: 'Esta semana' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Volver a esta semana' })).not.toBeInTheDocument()
   })
   it('marca el día de hoy con aria-current', async () => {
     setup()
@@ -816,11 +773,6 @@ describe('PlanPage cabecera, tira de días y tandas (A14, A18, A19, A24)', () =>
     expect(within(tandas).getByText(/Sale 13 veces · lun, mar, mié, jue, vie, sáb, dom/)).toBeInTheDocument()
     expect(within(tandas).getByRole('button', { name: 'Preparar tanda de Pollo al curry' })).toHaveTextContent('Preparar')
   })
-  it('explica qué hace «Copiar elecciones»', async () => {
-    const { user } = setup()
-    await user.click(await screen.findByRole('button', { name: 'Copiar de otra semana' }))
-    expect(screen.getByText('Cambia las opciones elegidas de esta semana; lo marcado fuera no se toca.')).toBeInTheDocument()
-  })
   it('el error de deshacer sale en la tarjeta de tandas', async () => {
     records = { ...EMPTY, batches: [curryBatch(MONDAY, '2026-11-03')] }
     mocks.deleteBatch.mockResolvedValue(failed('Ya no existe. Vuelve al plan y recarga.'))
@@ -828,155 +780,6 @@ describe('PlanPage cabecera, tira de días y tandas (A14, A18, A19, A24)', () =>
     await user.click(await screen.findByRole('button', { name: /^Deshacer tanda de/ }))
     const tandas = screen.getByRole('region', { name: 'Tandas' })
     expect(await within(tandas).findByRole('alert')).toHaveTextContent('Ya no existe')
-  })
-})
-
-describe('PlanPage semana de la dieta', () => {
-  const twoWeeks = (weekShifts: Diet['weekShifts'] = []): Diet => ({ ...weekDiet(), rotationWeeks: 2, weekShifts })
-
-  it('con una dieta de una semana no ofrece cambiarla', async () => {
-    setup()
-    await screen.findByText('Dieta dA · semana 1 de 1 · desde el 2 nov')
-    expect(screen.queryByRole('button', { name: 'Cambiar semana de la dieta' })).not.toBeInTheDocument()
-  })
-
-  it('al elegir semana guarda para ese lunes, anuncia el resultado y recarga la semana', async () => {
-    diets = [twoWeeks()]
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    mocks.loadPlanWeek.mockClear()
-    await user.selectOptions(screen.getByLabelText('Semana de la dieta'), '2')
-    expect(mocks.setDietWeek).toHaveBeenCalledWith('h1', 'dA', MONDAY, 2)
-    expect(await screen.findByText('A partir de la semana del 2–8 nov, «Dieta dA» va por la semana 2.')).toBeInTheDocument()
-    await waitFor(() => expect(mocks.loadPlanWeek).toHaveBeenCalledTimes(1))
-  })
-
-  it('«Volver al orden normal» quita el cambio de este lunes', async () => {
-    diets = [twoWeeks([{ fromMonday: MONDAY, week: 2 }])]
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 2 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    await user.click(screen.getByRole('button', { name: 'Volver al orden normal' }))
-    expect(mocks.setDietWeek).toHaveBeenCalledWith('h1', 'dA', MONDAY, null)
-    expect(await screen.findByText('«Dieta dA» vuelve a su orden normal.')).toBeInTheDocument()
-  })
-
-  it('si no se guarda, el error sale en una alerta y no se anuncia nada', async () => {
-    diets = [twoWeeks()]
-    mocks.setDietWeek.mockResolvedValue(failed('Esa semana no vale para esta dieta. Recarga el plan e inténtalo de nuevo.'))
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    await user.selectOptions(screen.getByLabelText('Semana de la dieta'), '2')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Esa semana no vale')
-    expect(screen.queryByText(/A partir de la semana del/)).not.toBeInTheDocument()
-  })
-
-  it('mientras recarga la semana nueva sigue ocupado: no se puede enviar dos veces y luego muestra la nueva', async () => {
-    diets = [twoWeeks()]
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    let finish: (value: ReturnType<typeof ok<PlanWeek>>) => void = () => {}
-    mocks.loadPlanWeek.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
-    const select = screen.getByLabelText('Semana de la dieta')
-    await user.selectOptions(select, '2')
-    await waitFor(() => expect(select).toHaveAttribute('aria-disabled', 'true'))
-    await user.selectOptions(select, '1')
-    expect(mocks.setDietWeek).toHaveBeenCalledTimes(1)
-    diets = [twoWeeks([{ fromMonday: MONDAY, week: 2 }])]
-    await act(async () => finish(ok(planWeek(MONDAY, diets, records))))
-    await waitFor(() => expect(screen.getByLabelText('Semana de la dieta')).not.toHaveAttribute('aria-disabled'))
-    expect(screen.getByLabelText('Semana de la dieta')).toHaveValue('2')
-  })
-
-  it('si se pasa de semana mientras se guarda, la semana visible se recarga con la rotación nueva', async () => {
-    diets = [twoWeeks()]
-    let finish: (value: ReturnType<typeof ok<null>>) => void = () => {}
-    mocks.setDietWeek.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    await user.selectOptions(screen.getByLabelText('Semana de la dieta'), '2')
-    await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
-    await screen.findByText('Dieta dA · semana 2 de 2 · desde el 2 nov') // leída antes de guardar
-    diets = [twoWeeks([{ fromMonday: MONDAY, week: 2 }])]
-    await act(async () => finish(ok(null)))
-    expect(await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')).toBeInTheDocument()
-  })
-
-  it('si falla la recarga de una semana que ya no se ve, no sale el error sobre la visible', async () => {
-    diets = [twoWeeks()]
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    let finish: (value: ReturnType<typeof failed>) => void = () => {}
-    mocks.loadPlanWeek.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
-    await user.selectOptions(screen.getByLabelText('Semana de la dieta'), '2')
-    await screen.findByText(/A partir de la semana del/)
-    await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
-    await screen.findByText('Dieta dA · semana 2 de 2 · desde el 2 nov')
-    await act(async () => finish(failed('No se han podido cargar. Inténtalo de nuevo.')))
-    expect(screen.queryByText(/No se han podido cargar/)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    expect(screen.getByLabelText('Semana de la dieta')).not.toHaveAttribute('aria-disabled')
-  })
-
-  it('al cambiar de semana se borran el error del cambio anterior', async () => {
-    diets = [twoWeeks()]
-    mocks.setDietWeek.mockResolvedValue(failed('Esa semana no vale para esta dieta. Recarga el plan e inténtalo de nuevo.'))
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    await user.selectOptions(screen.getByLabelText('Semana de la dieta'), '2')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Esa semana no vale')
-    await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
-    await screen.findByText('Dieta dA · semana 2 de 2 · desde el 2 nov')
-    // El selector vuelve cerrado (los pliegues no se recuerdan) y, al abrirlo, sin el error de la semana anterior.
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
-  })
-
-  it('al cambiar de semana se borra el mensaje del cambio anterior', async () => {
-    diets = [twoWeeks()]
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    await user.selectOptions(screen.getByLabelText('Semana de la dieta'), '2')
-    expect(await screen.findByText(/A partir de la semana del 2–8 nov/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
-    await screen.findByText('Dieta dA · semana 2 de 2 · desde el 2 nov')
-    const toggle = screen.getByRole('button', { name: 'Cambiar semana de la dieta' })
-    await user.click(toggle)
-    expect(within(toggle.closest('section')!).getByRole('status')).toBeEmptyDOMElement()
-  })
-
-  it('en una semana pasada no se ofrece cambiar la semana de la dieta', async () => {
-    diets = [twoWeeks()]
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Semana anterior' }))
-    await waitFor(() => expect(mocks.loadPlanWeek).toHaveBeenLastCalledWith('h1', '2026-10-26'))
-    await screen.findByText('26 oct – 1 nov')
-    expect(screen.queryByRole('button', { name: 'Cambiar semana de la dieta' })).not.toBeInTheDocument()
-  })
-
-  it('avisa antes de guardar si la semana tiene elecciones guardadas', async () => {
-    diets = [twoWeeks()]
-    records = { ...EMPTY, choices: [{ date: '2026-11-03', meal: 'lunch', optionId: 'o-ensalada' }] }
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    expect(screen.getByText(/Las elecciones y tandas de esta semana son de la semana 1/)).toHaveTextContent('dejarán de verse')
-  })
-
-  it('sin elecciones ni tandas no avisa', async () => {
-    diets = [twoWeeks()]
-    const { user } = setup()
-    await screen.findByText('Dieta dA · semana 1 de 2 · desde el 2 nov')
-    await user.click(screen.getByRole('button', { name: 'Cambiar semana de la dieta' }))
-    expect(screen.queryByText(/dejarán de verse/)).not.toBeInTheDocument()
   })
 })
 
@@ -1002,7 +805,7 @@ describe('PlanPage «fuera» por regla', () => {
   it('sin regla no dice nada', async () => {
     records = { ...EMPTY, away: [entry] }
     setup()
-    await screen.findByText('Dieta dA · semana 1 de 1 · desde el 2 nov')
+    await screen.findByText('Dieta dA · semana 1 de 1')
 
     expect(screen.queryByText(/regla semanal/)).not.toBeInTheDocument()
   })
@@ -1333,57 +1136,20 @@ describe('PlanPage turno de desayunos (fase 33)', () => {
 })
 
 describe('PlanPage semana de un vistazo', () => {
-  it('pone el resumen y el bloque «Semana» arriba, antes de las comidas del día', async () => {
-    setup()
-    const summary = await screen.findByRole('button', { name: /^Ver lunes 2 nov/ })
-    const block = screen.getByRole('heading', { name: 'Semana' })
-    const day = screen.getByRole('heading', { name: 'Lunes 2 nov' })
-    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(follows(summary, block)).toBe(true)
-    expect(follows(block, day)).toBe(true)
-    for (const name of ['Fuera varios días', 'Copiar de otra semana']) {
-      expect(follows(block, screen.getByRole('button', { name }))).toBe(true)
-      expect(follows(screen.getByRole('button', { name }), day)).toBe(true)
-    }
-  })
-
-  it('tocar un día del resumen lo abre en el editor y lleva el foco a su título', async () => {
-    const { user } = setup()
-    await user.click(await screen.findByRole('button', { name: /^Ver miércoles 4 nov/ }))
-    const heading = screen.getByRole('heading', { name: 'Miércoles 4 nov' })
-    expect(heading).toHaveFocus()
-    expect(screen.getByRole('button', { name: /^Miércoles 4 nov/ })).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('«Esta semana» vuelve a hoy', async () => {
+  it('«Volver a esta semana» vuelve a hoy', async () => {
     const { user } = setup(`/plan?semana=2026-11-09`)
-    await user.click(await screen.findByRole('button', { name: 'Esta semana' }))
+    await user.click(await screen.findByRole('button', { name: 'Volver a esta semana' }))
     expect(await screen.findByRole('heading', { name: 'Lunes 2 nov' })).toBeInTheDocument()
   })
 })
 
-describe('PlanPage «Semana lista»', () => {
-  it('sin pendientes lo dice', async () => {
-    setup()
-    expect(await screen.findByText('Semana lista')).toBeInTheDocument()
-  })
-
+describe('PlanPage cantidades por opción', () => {
   // Dieta con datos de verdad (alimentos y platos del catálogo de los tests del motor).
   const realDiet = () =>
     makeDiet('dR', '2026-10-26', [
       realSlot('lunch', [realOption('Lentejas', [dishItem(LENTEJAS_CON_POLLO)])]),
       realSlot('snack', [realOption('Yogur', [foodItem(FOODS.yogur, 250)]), realOption('Zanahoria', [foodItem(FOODS.zanahoria, 20)])]),
     ])
-
-  it('con una comida muy baja la lista y lleva al día', async () => {
-    diets = [realDiet()]
-    records = { ...EMPTY, choices: [{ date: MONDAY, meal: 'snack', optionId: 'o-Zanahoria' }] }
-    mocks.fetchDayData.mockResolvedValue(ok(dayData()))
-    const { user } = setup()
-    const item = await screen.findByRole('button', { name: /^merienda del lunes 2 nov muy baja en proteína/ })
-    await user.click(item)
-    expect(screen.getByRole('heading', { name: 'Lunes 2 nov' })).toHaveFocus()
-  })
 
   it('cada opción enseña la proteína y kcal de quien mira, el stock y avisa de la muy baja sin bloquearla', async () => {
     diets = [realDiet()]

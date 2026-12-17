@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { PORTION_RANGE_MAX_G } from '@/lib/dishRange'
+import { PREP_MAX_LENGTH } from '@/lib/dishes'
 import { DISH_STEPS_MAX, DISH_STEP_MAX_LENGTH } from '@/lib/dishSteps'
 import { MAX_ROTATION_WEEKS, isRotationWeek, type RotationWeek } from '@/lib/dietLabels'
 import { normalizeSearch } from '@/lib/text'
@@ -176,6 +177,8 @@ const ingredient = z.object({
   porcentaje: percentNumber,
   racion_min_g: portionNumber,
   racion_max_g: portionNumber,
+  // Fase 34 A: corte o preparación del alimento en este plato («en filetes»); solo si la dieta lo dice.
+  corte: optionalText(PREP_MAX_LENGTH),
 })
 
 const newDish = z.object({

@@ -50,6 +50,7 @@ const ingredient = {
     porcentaje: nnum,
     racion_min_g: nnum,
     racion_max_g: nnum,
+    corte: nstr,
   },
   required: ['alimento', 'papel'],
 }

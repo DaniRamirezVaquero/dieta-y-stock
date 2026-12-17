@@ -53,6 +53,19 @@ describe('buildImportDraft', () => {
     expect(ingredients.map((item) => [item.minG, item.maxG])).toEqual([['100', '180,5'], ['', ''], ['', '']])
   })
 
+  it('el corte que dice la dieta llega al borrador, en minúsculas, y sin él queda vacío', () => {
+    const recipe = {
+      nombre: 'Lentejas con pollo',
+      ingredientes: [
+        { alimento: 'Pechuga de pollo', papel: 'proteina_principal', corte: ' En Dados ' },
+        { alimento: 'Arroz basmati', papel: 'hidrato_principal', corte: null },
+        { alimento: 'Tomate', papel: 'basico' },
+      ],
+    }
+    const ingredients = build(file({ platos_nuevos: [recipe] })).newDishes[0].draft.ingredients
+    expect(ingredients.map((item) => item.prep)).toEqual(['en dados', '', ''])
+  })
+
   it('tres principales sin % suman exactamente 100', () => {
     const recipe = {
       nombre: 'Triple',

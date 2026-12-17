@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { todayISO } from '@/lib/dates'
 import type { DietOption } from '@/lib/diets'
-import { dayOptionInfo, weekAnomalies, type MealAnomaly, type OptionInfo } from '@/lib/planOptionInfo'
+import { dayOptionInfo, type OptionInfo } from '@/lib/planOptionInfo'
 import type { PlanWeek } from '@/lib/planWeek'
 import { fetchDayData, type DayData } from '@/lib/today'
 
@@ -26,8 +26,8 @@ export function usePlanOptionInfo(householdId: string | undefined, week: PlanWee
     }
   }, [householdId, monday, reloads])
 
-  return useMemo((): { info: Map<string, OptionInfo>; anomalies: MealAnomaly[] } => {
-    const none = { info: new Map<string, OptionInfo>(), anomalies: [] }
+  return useMemo((): Map<string, OptionInfo> => {
+    const none = new Map<string, OptionInfo>()
     if (!week || !base || base.monday !== week.monday) return none
     const data: DayData = {
       ...base.data,
@@ -39,7 +39,7 @@ export function usePlanOptionInfo(householdId: string | undefined, week: PlanWee
     const meals = (day?.meals ?? []).filter((meal) => !meal.slot.isFree).map((meal) => ({ meal: meal.meal, options: meal.slot.options as DietOption[] }))
     try {
       const today = todayISO()
-      return { info: dayOptionInfo(data, date, meals, today), anomalies: weekAnomalies(data, week.days, today) }
+      return dayOptionInfo(data, date, meals, today)
     } catch {
       return none
     }

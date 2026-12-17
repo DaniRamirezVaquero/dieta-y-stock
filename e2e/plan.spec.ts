@@ -2,8 +2,17 @@ import { expect, test, type Page } from '@playwright/test'
 import { createHousehold, currentMonday, importDietStartingToday, pickOption, signUp } from './helpers.js'
 
 const dayButton = (page: Page, weekday: string) => page.getByRole('button', { name: new RegExp(`^${weekday}`) })
+// «Herramientas de la semana» (⋯ de la cabecera) lleva a la pantalla «Semana» con esa herramienta abierta.
+const openWeekTool = async (page: Page, tool: string) => {
+  await page.getByRole('button', { name: 'Herramientas de la semana' }).click()
+  await page.getByRole('menuitem', { name: tool }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Semana' })).toBeVisible()
+}
 const mealCard = (page: Page, meal: string) =>
   page.locator('[data-slot=card]').filter({ has: page.getByRole('heading', { name: meal, exact: true }) })
+
+// El chip de «fuera» de una comida se llama como su resumen («En casa», «Daniel fuera»…) y despliega los interruptores.
+const awayChip = (page: Page, meal: string) => mealCard(page, meal).getByRole('button', { name: /(en casa|fuera)$/i })
 
 test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({ page }, testInfo) => {
   const stamp = `${testInfo.project.name}-${Date.now()}`
@@ -31,7 +40,9 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
 
   // 4. El miércoles Daniel cena fuera: esa comida deja de tener raciones
   await dayButton(page, 'Miércoles').click()
+  await awayChip(page, 'Cena').click()
   await mealCard(page, 'Cena').getByRole('checkbox', { name: 'Daniel fuera' }).check()
+  await expect(awayChip(page, 'Cena')).toHaveText('Daniel fuera')
   await expect(page.getByText(/Sale 4 veces/)).toBeVisible()
 
   // 5. Preparar y guardar la tanda
@@ -40,7 +51,7 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
   await expect(page.getByRole('heading', { name: 'Tanda de Pollo al curry con arroz' })).toBeVisible()
   await expect(page.getByText('4 raciones', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Guardar tanda' }).click()
-  await expect(page.getByRole('heading', { name: 'Tandas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tandas de la semana' })).toBeVisible()
   await expect(page.getByText(/Se cocina el lunes/)).toBeVisible()
   await dayButton(page, 'Lunes').click()
   await expect(mealCard(page, 'Almuerzo').getByText('Tanda', { exact: true })).toBeVisible()
@@ -51,6 +62,8 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
   await dayButton(page, 'Lunes').click()
   await expect(page.getByRole('radio', { name: /^Yogur con plátano/ })).toBeChecked()
   await dayButton(page, 'Miércoles').click()
+  await expect(awayChip(page, 'Cena')).toHaveText('Daniel fuera')
+  await awayChip(page, 'Cena').click()
   await expect(mealCard(page, 'Cena').getByRole('checkbox', { name: 'Daniel fuera' })).toBeChecked()
 
   // 6b. «Hoy» de ese lunes enseña lo elegido en el plan, no la primera opción
@@ -65,12 +78,13 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
 
   // 7. Copiar a la semana siguiente (solo los bloques que coinciden: el desayuno de todos los días)
   await page.getByRole('button', { name: 'Semana siguiente' }).click()
-  await page.getByRole('button', { name: 'Copiar de otra semana' }).click()
+  await openWeekTool(page, 'Copiar de otra semana')
   await page.getByRole('button', { name: 'Copiar elecciones' }).click()
   await expect(page.getByText(/Copiada/)).toBeVisible()
+  await page.goBack()
   await dayButton(page, 'Lunes').click()
   await expect(page.getByRole('radio', { name: /^Yogur con plátano/ })).toBeChecked()
-  await expect(page.getByRole('checkbox', { name: 'Daniel fuera' }).first()).not.toBeChecked()
+  await expect(awayChip(page, 'Desayuno')).toHaveText('En casa')
 
   // 8. Deshacer la tanda vuelve a proponerla
   await page.getByRole('button', { name: 'Semana anterior' }).click()
@@ -95,12 +109,15 @@ test('elige la semana de la dieta para retomarla y las siguientes siguen el orde
   await expect(page.getByText(/Dieta de ejemplo · semana 2 de/)).toBeVisible()
 
   // Se retoma en la semana 1: lo que viene a partir de aquí sigue el orden desde ahí
-  await page.getByRole('button', { name: 'Cambiar semana de la dieta' }).click()
+  await openWeekTool(page, 'Semana de la dieta')
   await expect(page.getByRole('button', { name: 'Volver al orden normal' })).toHaveCount(0)
-  await page.getByLabel('Semana de la dieta').selectOption('1')
+  await page.getByRole('combobox', { name: 'Semana de la dieta' }).selectOption('1')
   await expect(page.getByRole('status').filter({ hasText: 'va por la semana 1' })).toHaveText(
     /^A partir de la semana del .+, «Dieta de ejemplo» va por la semana 1\.$/,
   )
+  // La pantalla «Semana» ya enseña la dieta nueva; al volver, Plan también.
+  await expect(page.getByText(/Dieta de ejemplo · semana 1 de/)).toBeVisible()
+  await page.goBack()
   await expect(page.getByText(/Dieta de ejemplo · semana 1 de/)).toBeVisible()
   await page.getByRole('button', { name: 'Semana siguiente' }).click()
   await expect(page.getByText(/Dieta de ejemplo · semana 2 de/)).toBeVisible()
@@ -108,11 +125,13 @@ test('elige la semana de la dieta para retomarla y las siguientes siguen el orde
   // Volver al orden normal quita el cambio: la semana retomada recupera la 2 y la siguiente vuelve a ser la 1
   await page.getByRole('button', { name: 'Semana anterior' }).click()
   await expect(page.getByText(/Dieta de ejemplo · semana 1 de/)).toBeVisible()
-  // El panel no recuerda que estaba abierto (mejora 72): se abre otra vez.
-  await page.getByRole('button', { name: 'Cambiar semana de la dieta' }).click()
+  // La herramienta no recuerda que estaba abierta: se llega a ella otra vez desde el menú.
+  await openWeekTool(page, 'Semana de la dieta')
   await page.getByRole('button', { name: 'Volver al orden normal' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'vuelve a su orden normal' })).toBeVisible()
-  // El aviso sale antes de recargar: se espera a la cabecera nueva antes de cambiar de semana.
+  // El aviso sale antes de recargar: se espera a la cabecera nueva antes de volver a Plan.
+  await expect(page.getByText(/Dieta de ejemplo · semana 2 de/)).toBeVisible()
+  await page.goBack()
   await expect(page.getByText(/Dieta de ejemplo · semana 2 de/)).toBeVisible()
   await page.getByRole('button', { name: 'Semana siguiente' }).click()
   await expect(page.getByText(/Dieta de ejemplo · semana 1 de/)).toBeVisible()
@@ -130,7 +149,8 @@ test('añade una opción propia, queda elegida y se puede elegir otro día', asy
 
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
   await dayButton(page, 'Lunes').click()
-  await page.getByRole('button', { name: /^Añadir opción: desayuno del lunes/ }).click()
+  await page.getByRole('button', { name: /^Más acciones: desayuno del lunes/ }).click()
+  await page.getByRole('menuitem', { name: 'Añadir opción' }).click()
   await expect(page.getByRole('heading', { name: 'Nueva opción' })).toBeVisible()
   await page.getByLabel('Nombre', { exact: true }).fill('Pollo de desayuno')
   await pickOption(page, 'Plato o alimento 1', 'Pechuga de pollo')
@@ -138,7 +158,7 @@ test('añade una opción propia, queda elegida y se puede elegir otro día', asy
   await page.getByRole('button', { name: 'Añadir opción', exact: true }).click()
 
   const breakfast = mealCard(page, 'Desayuno')
-  await expect(breakfast.getByText(/añadida y elegida/)).toBeVisible()
+  await expect(page.getByText(/añadida y elegida/)).toBeVisible()
   await expect(breakfast.getByRole('radio', { name: /^Pollo de desayuno/ })).toBeChecked()
   await expect(breakfast.getByText('Propia', { exact: true })).toBeVisible()
 

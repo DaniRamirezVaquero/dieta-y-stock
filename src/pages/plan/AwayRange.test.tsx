@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FoldSection } from '@/components/FoldSection'
 import { AwayRange } from './AwayRange'
 
 const mocks = vi.hoisted(() => ({ setAwayRange: vi.fn() }))
@@ -12,9 +14,19 @@ const PEOPLE = [
   { userId: 'u2', name: 'Ana', person: 2 as const },
 ]
 
+// Dentro de su plegable, como en «Semana»: él pone el título y el botón de abrir.
+function Harness({ people, onChanged }: { people: typeof PEOPLE; onChanged: () => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <FoldSection id="away" title="Fuera varios días" open={open} onToggle={() => setOpen((now) => !now)}>
+      <AwayRange open={open} householdId="h1" people={people} onChanged={onChanged} />
+    </FoldSection>
+  )
+}
+
 function setup(people = PEOPLE) {
   const onChanged = vi.fn()
-  render(<AwayRange householdId="h1" people={people} onChanged={onChanged} />)
+  render(<Harness people={people} onChanged={onChanged} />)
   return { user: userEvent.setup({ advanceTimers: () => undefined }), onChanged }
 }
 const open = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Fuera varios días' }))

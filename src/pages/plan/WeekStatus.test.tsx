@@ -1,14 +1,10 @@
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { weekDiet } from '@/lib/planTestKit'
 import type { OptionInfo } from '@/lib/planOptionInfo'
 import { resolveWeek, type PlanRecords } from '@/lib/planResolve'
 import { DayStrip } from './DayStrip'
 import { OptionInfoLine } from './OptionInfoLine'
-import { WeekCheck } from './WeekCheck'
-import { WeekGlance } from './WeekGlance'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
@@ -72,51 +68,27 @@ describe('DayStrip', () => {
     render(<DayStrip days={resolveWeek('2026-10-26', [weekDiet()], EMPTY)} selected="2026-10-26" onSelect={() => {}} people={PEOPLE} />)
     expect(screen.getByRole('button', { name: 'Lunes 26 oct, sin dieta' })).toBeInTheDocument()
   })
-})
 
-describe('WeekGlance', () => {
-  it('resume almuerzo y cena de cada día, con ausencias y comida libre, y lleva al día tocado', async () => {
-    const onSelect = vi.fn()
-    render(<WeekGlance days={days(away())} selected={MONDAY} people={PEOPLE} onSelect={onSelect} />)
-    expect(screen.getByRole('button', { name: 'Ver lunes 2 nov: almuerzo Curry; cena Curry' })).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByRole('button', { name: 'Ver viernes 6 nov: almuerzo Curry, Ana fuera; cena Curry' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ver sábado 7 nov: almuerzo Curry; cena Comida libre' })).toBeInTheDocument()
-    await userEvent.setup().click(screen.getByRole('button', { name: /^Ver miércoles 4 nov/ }))
-    expect(onSelect).toHaveBeenCalledWith('2026-11-04')
+  const icons = (name: string | RegExp) => screen.getByRole('button', { name }).querySelectorAll('svg')
+
+  it('lleva como mucho un icono por día: fuera gana a libre', () => {
+    // El sábado es libre y además Ana está fuera: solo el avión.
+    const both: PlanRecords = { ...EMPTY, away: [{ date: '2026-11-07', meal: 'dinner', userId: 'u2' }] }
+    render(<DayStrip days={days(both)} selected={MONDAY} onSelect={() => {}} people={PEOPLE} />)
+    expect(icons(/^Sábado 7 nov/)).toHaveLength(1)
+    expect(icons(/^Lunes 2 nov/)).toHaveLength(0)
+    // Sigue diciéndolo todo para el lector de pantalla.
+    expect(screen.getByRole('button', { name: /^Sábado 7 nov.*Ana fuera.*comida libre/ })).toBeInTheDocument()
   })
 
-  it('un día sin dieta lo dice', () => {
-    render(<WeekGlance days={resolveWeek('2026-10-26', [weekDiet()], EMPTY)} selected="2026-10-26" people={PEOPLE} onSelect={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Ver lunes 26 oct: almuerzo —; cena —' })).toBeInTheDocument()
+  it('un día cambiado respecto al turno no lleva icono', () => {
+    const changed: PlanRecords = { ...EMPTY, choices: [{ date: MONDAY, meal: 'breakfast', optionId: 'o-yogur' }] }
+    render(<DayStrip days={days(changed)} selected={MONDAY} onSelect={() => {}} people={PEOPLE} />)
+    expect(icons(/^Lunes 2 nov/)).toHaveLength(0)
   })
 
-  function away(): PlanRecords {
-    return { ...EMPTY, away: [{ date: '2026-11-06', meal: 'lunch', userId: 'u2' }] }
-  }
-})
-
-describe('WeekCheck', () => {
-  it('sin pendientes dice «Semana lista»', () => {
-    render(<WeekCheck items={[]} onGoToMeal={() => {}} />)
-    expect(screen.getByRole('status')).toHaveTextContent('Semana lista')
-  })
-
-  it('lista lo pendiente y cada cosa lleva a su sitio', async () => {
-    const onGoToMeal = vi.fn()
-    render(
-      <MemoryRouter>
-        <WeekCheck
-          onGoToMeal={onGoToMeal}
-          items={[
-            { id: 'a', text: 'merienda del martes 3 nov muy baja en proteína', to: { kind: 'meal', date: '2026-11-03', meal: 'snack' } },
-            { id: 'b', text: '2 días sin dieta', to: { kind: 'import' } },
-          ]}
-        />
-      </MemoryRouter>,
-    )
-    expect(screen.getByRole('status')).toHaveTextContent('Quedan 2 cosas:')
-    expect(screen.getByRole('link', { name: '2 días sin dieta' })).toHaveAttribute('href', '/mas/dietas/importar')
-    await userEvent.setup().click(screen.getByRole('button', { name: /merienda del martes/ }))
-    expect(onGoToMeal).toHaveBeenCalledWith('2026-11-03', 'snack')
+  it('sin dieta gana a todo lo demás', () => {
+    render(<DayStrip days={resolveWeek('2026-10-26', [weekDiet()], EMPTY)} selected="2026-10-26" onSelect={() => {}} people={PEOPLE} />)
+    expect(icons(/^Lunes 26 oct/)).toHaveLength(1)
   })
 })

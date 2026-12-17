@@ -1,8 +1,6 @@
-import { Repeat } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { todayInMadrid } from '@/lib/dates'
 import { fetchAwayRules, removeAwayRule } from '@/lib/plan'
 import { ruleSummary, type AwayRule } from '@/lib/planAwayRules'
@@ -11,6 +9,8 @@ import { AwayRuleForm } from './AwayRuleForm'
 import { useOnOpenedByPerson } from '@/lib/useOnOpenedByPerson'
 
 type AwayRulesProps = {
+  // Si el plegable que lo contiene está abierto: las reglas se piden al abrirlo y el foco entra al abrirlo la persona.
+  open: boolean
   householdId: string
   people: PlanPerson[]
   userId: string // quien usa la app
@@ -77,11 +77,10 @@ function RemoveRule({ name, summary, busy, onConfirm }: RemoveRuleProps) {
 }
 
 // Reglas semanales de «fuera»: esas comidas salen fuera cada semana sin marcarlas una a una.
-export function AwayRules({ householdId, people, userId, isAdmin, onChanged }: AwayRulesProps) {
+export function AwayRules({ open, householdId, people, userId, isAdmin, onChanged }: AwayRulesProps) {
   const today = todayInMadrid()
-  const [open, setOpen] = useState(false)
-  // El contenido se pinta al abrirla por primera vez (sus fechas ocultas chocaban con las de «Fuera varios días»)
-  // y desde entonces se queda, para no perder lo elegido al plegarla.
+  // El contenido se pinta al abrirlo por primera vez (sus fechas ocultas chocaban con las de «Fuera varios días»)
+  // y desde entonces se queda, para no perder lo elegido al plegarlo.
   const [opened, setOpened] = useState(open)
   const [list, setList] = useState<ListState>({ status: 'loading' })
   const [version, setVersion] = useState(0)
@@ -91,7 +90,8 @@ export function AwayRules({ householdId, people, userId, isAdmin, onChanged }: A
   const panel = useRef<HTMLDivElement>(null)
   const status = useRef<HTMLParagraphElement>(null)
   const busyRef = useRef(false)
-  const panelId = useId()
+
+  if (open && !opened) setOpened(true)
 
   useOnOpenedByPerson(open, () => {
     // La tarjeta entera: enfocar el formulario se saltaba las reglas que ya hay.
@@ -149,94 +149,77 @@ export function AwayRules({ householdId, people, userId, isAdmin, onChanged }: A
       : []
 
   return (
-    <section className="flex flex-col gap-3">
-      <Button
-        type="button"
-        variant="outline"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => {
-          setOpen((now) => !now)
-          setOpened(true)
-        }}
-      >
-        <Repeat aria-hidden />
-        Fuera cada semana
-      </Button>
-      <Card
-        id={panelId}
-        ref={panel}
-        hidden={!open}
-        tabIndex={-1}
-        role="region"
-        aria-label="Reglas de fuera cada semana"
-        className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-      >
-        {opened && (
-          <>
-            {list.status === 'loading' && <p className="text-body text-muted-foreground">Cargando las reglas…</p>}
-            {list.status === 'failed' && (
-              <div className="flex flex-col gap-2">
-                <p role="alert" className="text-body text-destructive">
-                  {list.message}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setList({ status: 'loading' })
-                    refresh()
-                  }}
-                >
-                  Reintentar
-                </Button>
-              </div>
-            )}
-            {list.status === 'ready' && rows.length === 0 && (
-              <p className="text-body text-muted-foreground">Aún no hay reglas.</p>
-            )}
-            {rows.length > 0 && (
-              <ul className="flex flex-col divide-y divide-border">
-                {rows.map(({ rule, person }) => (
-                  <li key={rule.id} className="flex flex-wrap items-center gap-3 py-2 first:pt-0">
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <PersonDot name={person.name} person={person.person} />
-                      <span className="text-body text-muted-foreground tabular-nums">{ruleSummary(rule)}</span>
-                    </div>
-                    {(isAdmin || rule.userId === userId) && (
-                      <RemoveRule
-                        name={person.name}
-                        summary={ruleSummary(rule)}
-                        busy={busy}
-                        onConfirm={() => void remove(rule, person.name)}
-                      />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p role="alert" className="text-body text-destructive empty:hidden">
-              {error}
-            </p>
-            <p ref={status} tabIndex={-1} role="status" className="text-body text-muted-foreground outline-none empty:hidden">
-              {message}
-            </p>
-            {editable.length > 0 && (
-              <div className="border-t border-border pt-3">
-                <AwayRuleForm
-                  householdId={householdId}
-                  people={editable}
-                  userId={userId}
-                  onCreated={() => {
-                    refresh()
-                    onChanged()
-                  }}
-                />
-              </div>
-            )}
-          </>
-        )}
-      </Card>
-    </section>
+    <div
+      ref={panel}
+      tabIndex={-1}
+      role="region"
+      aria-label="Reglas de fuera cada semana"
+      className="flex flex-col gap-3 pt-1 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+    >
+      {opened && (
+        <>
+          {list.status === 'loading' && <p className="text-body text-muted-foreground">Cargando las reglas…</p>}
+          {list.status === 'failed' && (
+            <div className="flex flex-col gap-2">
+              <p role="alert" className="text-body text-destructive">
+                {list.message}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setList({ status: 'loading' })
+                  refresh()
+                }}
+              >
+                Reintentar
+              </Button>
+            </div>
+          )}
+          {list.status === 'ready' && rows.length === 0 && (
+            <p className="text-body text-muted-foreground">Aún no hay reglas.</p>
+          )}
+          {rows.length > 0 && (
+            <ul className="flex flex-col divide-y divide-border">
+              {rows.map(({ rule, person }) => (
+                <li key={rule.id} className="flex flex-wrap items-center gap-3 py-2 first:pt-0">
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <PersonDot name={person.name} person={person.person} />
+                    <span className="text-body text-muted-foreground tabular-nums">{ruleSummary(rule)}</span>
+                  </div>
+                  {(isAdmin || rule.userId === userId) && (
+                    <RemoveRule
+                      name={person.name}
+                      summary={ruleSummary(rule)}
+                      busy={busy}
+                      onConfirm={() => void remove(rule, person.name)}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p role="alert" className="text-body text-destructive empty:hidden">
+            {error}
+          </p>
+          <p ref={status} tabIndex={-1} role="status" className="text-body text-muted-foreground outline-none empty:hidden">
+            {message}
+          </p>
+          {editable.length > 0 && (
+            <div className="border-t border-border pt-3">
+              <AwayRuleForm
+                householdId={householdId}
+                people={editable}
+                userId={userId}
+                onCreated={() => {
+                  refresh()
+                  onChanged()
+                }}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </div>
   )
 }

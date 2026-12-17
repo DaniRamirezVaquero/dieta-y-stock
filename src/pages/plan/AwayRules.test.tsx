@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AwayRule } from '@/lib/planAwayRules'
+import { FoldSection } from '@/components/FoldSection'
 import { AwayRules } from './AwayRules'
 
 const mocks = vi.hoisted(() => ({ fetchAwayRules: vi.fn(), createAwayRule: vi.fn(), removeAwayRule: vi.fn() }))
@@ -24,9 +26,20 @@ const rule = (extra: Partial<AwayRule> = {}): AwayRule => ({
 const ok = (data: unknown) => ({ data, error: null })
 const failed = (message: string) => ({ data: null, error: { message } })
 
+type HarnessProps = { people: typeof PEOPLE; userId: string; isAdmin: boolean; onChanged: () => void }
+// Dentro de su plegable, como en «Semana»: él pone el título y el botón de abrir.
+function Harness({ people, userId, isAdmin, onChanged }: HarnessProps) {
+  const [open, setOpen] = useState(false)
+  return (
+    <FoldSection id="rules" title="Fuera cada semana" open={open} onToggle={() => setOpen((now) => !now)}>
+      <AwayRules open={open} householdId="h1" people={people} userId={userId} isAdmin={isAdmin} onChanged={onChanged} />
+    </FoldSection>
+  )
+}
+
 function setup({ people = PEOPLE, userId = 'u1', isAdmin = true } = {}) {
   const onChanged = vi.fn()
-  render(<AwayRules householdId="h1" people={people} userId={userId} isAdmin={isAdmin} onChanged={onChanged} />)
+  render(<Harness people={people} userId={userId} isAdmin={isAdmin} onChanged={onChanged} />)
   return { user: userEvent.setup({ advanceTimers: () => undefined }), onChanged }
 }
 type User = ReturnType<typeof userEvent.setup>

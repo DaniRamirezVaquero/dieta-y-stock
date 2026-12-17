@@ -100,7 +100,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 71. Tarjeta de Plan más ligera: «fuera» en chip y «Para toda la semana» secundaria con Deshacer
 
-- **Estado**: pending · **Depende de**: - · **Descripción**: Los interruptores «Dani fuera / Ana fuera» se colapsan a un chip resumen desplegable y «Para toda la semana» baja a acción secundaria con Deshacer, para que la tarjeta deje de llevar ruido permanente y una acción que reescribe 7 días no pese como principal (15-12-2026)
+- **Estado**: hecho 17-12-2026 (refactor de Plan, boceto `.claude/PRPs/bocetos/plan-refactor/boceto.html`: chip de «fuera» plegado por defecto en todas las comidas, también la libre; «Para toda la semana» y «Añadir opción» en el «⋯» de la tarjeta; «Para toda la semana» saca un aviso flotante con Deshacer que restaura las elecciones de la casa de los días reescritos, sin recrear las tandas rotas) · **Depende de**: - · **Descripción**: Los interruptores «Dani fuera / Ana fuera» se colapsan a un chip resumen desplegable y «Para toda la semana» baja a acción secundaria con Deshacer, para que la tarjeta deje de llevar ruido permanente y una acción que reescribe 7 días no pese como principal (15-12-2026)
 
 **Mejora 71: Tarjeta de Plan más ligera** (15-12-2026)
 - **Origen**: análisis UI/UX de Plan del 15-12-2026. «Para toda la semana» con peso de principal y sin deshacer ya estaba en la auditoría del 12-12-2026 (sección Plan y dieta, hallazgos medios); colapsar «fuera» es nuevo. Esta entrada los convierte en tarea, sin duplicar el texto de la auditoría.
@@ -112,7 +112,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 72. Plan: semana de un vistazo y bloque «Semana» arriba
 
-- **Estado**: hecho 17-12-2026 (rama `claude/project-thread-qbglpz`; incluye la etiqueta «Nevera»; los cuatro pliegues del bloque «Semana» ya no se recuerdan entre sesiones) · **Depende de**: - · **Descripción**: Resumen compacto de la semana (día → almuerzo/cena) tocable para saltar al día, acciones de semana en un bloque arriba bajo la tira de días y etiqueta «Nevera» junto al icono de impresora (15-12-2026)
+- **Estado**: hecho 17-12-2026 (rama `claude/project-thread-qbglpz`; incluye la etiqueta «Nevera»; los cuatro pliegues del bloque «Semana» ya no se recuerdan entre sesiones; el 17-12-2026 se retiró el resumen de la semana y el bloque «Semana» de la vista Plan (las cuatro herramientas pasan a la pantalla `/plan/semana`; queda la etiqueta «Nevera») por decisión de Dani (refactor de Plan; boceto `.claude/PRPs/bocetos/plan-refactor/boceto.html`)) · **Depende de**: - · **Descripción**: Resumen compacto de la semana (día → almuerzo/cena) tocable para saltar al día, acciones de semana en un bloque arriba bajo la tira de días y etiqueta «Nevera» junto al icono de impresora (15-12-2026)
 
 **Mejora 72: Plan, semana de un vistazo** (15-12-2026)
 - **Origen**: auditoría UI/UX del 12-12-2026, hallazgos 5 («No hay forma de ver la semana de un vistazo») y 4 en su parte de Plan (acciones de semana enterradas tras las 5 comidas, con pliegues recordados entre sesiones), confirmados en el análisis de Plan del 15-12-2026. La auditoría es documento de hallazgos; esta entrada es la tarea accionable, sin copiarla entera.
@@ -125,7 +125,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 73. Plan: tira de días que dice algo y cabecera con vigencia
 
-- **Estado**: hecho 17-12-2026 (rama `claude/project-thread-qbglpz`; conservar el día al cambiar de semana ya estaba hecho; «Esta semana» ahora vuelve a hoy; «acaba el…» solo sale en la última semana de una rotación de 2 o más semanas sin dieta posterior) · **Depende de**: - · **Descripción**: La tira de días marca ausencia, comida libre, sin dieta y cambio respecto al turno; cambiar de semana conserva el día mirado; la cabecera dice la vigencia y semana de rotación de la dieta en lenguaje claro (15-12-2026)
+- **Estado**: hecho 17-12-2026 (rama `claude/project-thread-qbglpz`; conservar el día al cambiar de semana ya estaba hecho; «Esta semana» ahora vuelve a hoy; «acaba el…» solo sale en la última semana de una rotación de 2 o más semanas sin dieta posterior; el 17-12-2026 se retiró el icono de «cambiado respecto al turno» de la tira (queda como mucho un icono por día) y se mantiene el resto; el bloque «Semana» ya no existe en Plan por decisión de Dani (refactor de Plan; boceto `.claude/PRPs/bocetos/plan-refactor/boceto.html`)) · **Depende de**: - · **Descripción**: La tira de días marca ausencia, comida libre, sin dieta y cambio respecto al turno; cambiar de semana conserva el día mirado; la cabecera dice la vigencia y semana de rotación de la dieta en lenguaje claro (15-12-2026)
 
 **Mejora 73: Plan, tira de días y cabecera** (15-12-2026)
 - **Origen**: auditoría del 12-12-2026 (tira de días muda, antigua mejora 26 para días sin dieta, cambios y ausencias «no están en ninguna parte», y conservar el día al cambiar de semana) más el análisis de Plan del 15-12-2026 (cabecera críptica: subtítulo de dieta sin vigencia legible). Convertido aquí en tarea; el botón «Importar dieta» de cabecera ya va en la mejora 63.
@@ -138,7 +138,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 74. Plan: chequeo de semana («Semana lista» o qué queda)
 
-- **Estado**: hecho 17-12-2026 (rama `claude/project-thread-qbglpz`; sin regla de «ausencia sin marcar» porque la app no tiene de dónde saber una ausencia futura; si Dani quiere esa parte hace falta decidir de dónde sale esa ausencia) · **Depende de**: 70, 72, 73 · **Descripción**: Una línea de chequeo en Plan que dice «Semana lista» o lista las cosas pendientes de decidir (ausencia sin marcar, comida sin proteína, dieta que se acaba), cada una tocable hasta su sitio (15-12-2026)
+- **Estado**: hecho 17-12-2026 (rama `claude/project-thread-qbglpz`; sin regla de «ausencia sin marcar» porque la app no tiene de dónde saber una ausencia futura; si Dani quiere esa parte hace falta decidir de dónde sale esa ausencia; el 17-12-2026 se retiró la línea «Semana lista / Quedan N cosas» (`WeekCheck` y `weekChecks`) por decisión de Dani (refactor de Plan; boceto `.claude/PRPs/bocetos/plan-refactor/boceto.html`)) · **Depende de**: 70, 72, 73 · **Descripción**: Una línea de chequeo en Plan que dice «Semana lista» o lista las cosas pendientes de decidir (ausencia sin marcar, comida sin proteína, dieta que se acaba), cada una tocable hasta su sitio (15-12-2026)
 
 **Mejora 74: Plan, chequeo de semana** (15-12-2026)
 - **Origen**: análisis UI/UX de Plan del 15-12-2026, punto nuevo no cubierto por la auditoría del 12-12-2026: Plan no avisa de su propio estado. Ejemplo real: la semana de Navidad seguía enseñando comidas normales con la ausencia aún sin marcar y nada lo sugería.

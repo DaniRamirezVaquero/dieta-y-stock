@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { batchExitNotice, locationLabel, servingsLabel, timesLabel, weekdaysLabel } from './planText'
+import { awaySummary, batchExitNotice, locationLabel, servingsLabel, timesLabel, weekdaysLabel } from './planText'
 
 describe('planText', () => {
   it('concuerda singular y plural', () => {
@@ -23,5 +23,14 @@ describe('planText', () => {
   })
   it('lista los días distintos en orden', () => {
     expect(weekdaysLabel(['2026-11-07', '2026-11-02', '2026-11-02', '2026-11-04'])).toBe('lun, mié, sáb')
+  })
+  it('resume quién está fuera en el chip de una comida', () => {
+    expect(awaySummary(['Dani'], [])).toBe('En casa')
+    expect(awaySummary(['Dani', 'Ana'], [])).toBe('Los dos en casa')
+    expect(awaySummary(['Dani', 'Ana', 'Leo'], [])).toBe('Todos en casa')
+    expect(awaySummary(['Dani', 'Ana'], ['Ana'])).toBe('Ana fuera')
+    expect(awaySummary(['Dani', 'Ana', 'Leo'], ['Dani', 'Ana'])).toBe('Dani y Ana fuera')
+    expect(awaySummary(['Dani', 'Ana'], ['Dani', 'Ana'])).toBe('Los dos fuera')
+    expect(awaySummary(['Dani', 'Ana', 'Leo'], ['Dani', 'Ana', 'Leo'])).toBe('Todos fuera')
   })
 })

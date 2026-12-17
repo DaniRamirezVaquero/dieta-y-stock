@@ -96,3 +96,12 @@ export function weekdaysLabel(dates: string[]): string {
   const days = [...new Set(dates)].sort().map((date) => WEEKDAY_SHORT[isoWeekday(date)].toLowerCase())
   return days.join(', ')
 }
+
+// El resumen del chip de «fuera» de una comida: «Los dos en casa», «Ana fuera», «Dani y Ana fuera», «Los dos fuera».
+export function awaySummary(names: string[], awayNames: string[]): string {
+  const count = names.length
+  if (awayNames.length === 0) return count === 1 ? 'En casa' : count === 2 ? 'Los dos en casa' : 'Todos en casa'
+  if (awayNames.length === count && count > 1) return count === 2 ? 'Los dos fuera' : 'Todos fuera'
+  const list = awayNames.length === 1 ? awayNames[0] : `${awayNames.slice(0, -1).join(', ')} y ${awayNames.at(-1)}`
+  return `${list} fuera`
+}

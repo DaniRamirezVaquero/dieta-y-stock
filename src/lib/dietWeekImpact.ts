@@ -1,3 +1,5 @@
+import { mondayOf, todayISO } from '@/lib/dates'
+import type { DietSummary } from '@/lib/diets'
 import type { PlanDay } from '@/lib/planResolve'
 
 // Ids de las dietas que sirven alguna comida de la semana con una elección guardada o dentro de una tanda.
@@ -11,4 +13,12 @@ export function dietsWithPlanRecords(days: PlanDay[]): string[] {
     }
   }
   return [...ids]
+}
+
+// Solo dietas con rotación que ya existen esa semana (la RPC rechaza lunes anteriores a la semana de inicio),
+// y nunca en semanas pasadas: no se reescriben. Sin ninguna, no hay nada que enseñar.
+export function eligibleDiets(diets: DietSummary[], monday: string): DietSummary[] {
+  return monday < mondayOf(todayISO())
+    ? []
+    : diets.filter((diet) => diet.rotationWeeks > 1 && mondayOf(diet.startsOn) <= monday)
 }

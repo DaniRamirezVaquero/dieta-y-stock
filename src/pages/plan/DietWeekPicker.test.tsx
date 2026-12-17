@@ -1,8 +1,11 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { summary } from '@/test/dayFixtures'
 import type { DietSummary } from '@/lib/diets'
+import { FoldSection } from '@/components/FoldSection'
+import { eligibleDiets } from '@/lib/dietWeekImpact'
 import { DietWeekPicker } from './DietWeekPicker'
 
 const MONDAY = '2026-11-09'
@@ -17,22 +20,44 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function setup(diets: DietSummary[], props: Partial<Parameters<typeof DietWeekPicker>[0]> = {}) {
+type PickerProps = Omit<Parameters<typeof DietWeekPicker>[0], 'open'>
+
+// Dentro de su plegable, como en «Semana»: él pone el título y el botón de abrir.
+function Harness(props: PickerProps) {
+  const [open, setOpen] = useState(false)
+  return (
+    <FoldSection id="rotation" title="Cambiar semana de la dieta" open={open} onToggle={() => setOpen((now) => !now)}>
+      <DietWeekPicker open={open} {...props} />
+    </FoldSection>
+  )
+}
+
+function setup(diets: DietSummary[], props: Partial<PickerProps> = {}) {
   const onChange = vi.fn()
-  render(<DietWeekPicker monday={MONDAY} diets={diets} busy={false} message={null} error={null} onChange={onChange} {...props} />)
+  render(<Harness monday={MONDAY} diets={diets} busy={false} error={null} onChange={onChange} {...props} />)
   return { user: userEvent.setup(), onChange }
 }
 const toggle = () => screen.getByRole('button', { name: 'Cambiar semana de la dieta' })
 const open = (user: ReturnType<typeof userEvent.setup>) => user.click(toggle())
 
+describe('eligibleDiets', () => {
+  it('deja solo dietas con rotación que ya han empezado, y nada en semanas pasadas', () => {
+    const single = summary('b', '2026-11-02')
+    const later = two({ id: 'c', startsOn: '2026-11-16' })
+    expect(eligibleDiets([single, later, two()], MONDAY).map((diet) => diet.id)).toEqual(['a'])
+    expect(eligibleDiets([two()], '2026-11-02')).toEqual([])
+  })
+})
+
 describe('DietWeekPicker', () => {
   it('no se pinta con una dieta de una semana ni antes de que empiece', () => {
     const { container } = render(
       <DietWeekPicker
+        open={false}
         monday={MONDAY}
         diets={[summary('b', '2026-11-02'), two({ id: 'c', startsOn: '2026-11-16' })]}
         busy={false}
-        message={null}
+       
         error={null}
         onChange={vi.fn()}
       />,
@@ -42,7 +67,7 @@ describe('DietWeekPicker', () => {
 
   it('no se pinta en una semana pasada, pero sí en la que está en curso', () => {
     const past = render(
-      <DietWeekPicker monday="2026-11-02" diets={[two()]} busy={false} message={null} error={null} onChange={vi.fn()} />,
+      <DietWeekPicker open={false} monday="2026-11-02" diets={[two()]} busy={false} error={null} onChange={vi.fn()} />,
     )
     expect(past.container).toBeEmptyDOMElement()
     past.unmount()
@@ -62,16 +87,15 @@ describe('DietWeekPicker', () => {
   it('el botón es un interruptor: abre, lleva el foco al selector y cierra', async () => {
     const { user } = setup([two()])
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
-    const card = () => screen.getByLabelText('Semana de la dieta').closest('[data-slot="card"]')
-    expect(card()).toHaveAttribute('hidden')
-    expect(toggle()).toHaveAttribute('aria-controls', card()!.id)
+    const fold = () => screen.getByLabelText('Semana de la dieta').closest('[aria-hidden]')
+    expect(fold()).toHaveAttribute('aria-hidden', 'true')
     await open(user)
     expect(toggle()).toHaveAttribute('aria-expanded', 'true')
-    expect(card()).not.toHaveAttribute('hidden')
+    expect(fold()).toHaveAttribute('aria-hidden', 'false')
     expect(screen.getByLabelText('Semana de la dieta')).toHaveFocus()
     await user.click(toggle())
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
-    expect(card()).toHaveAttribute('hidden')
+    expect(fold()).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('sin cambio en este lunes no ofrece volver al orden normal', async () => {
@@ -89,13 +113,11 @@ describe('DietWeekPicker', () => {
     expect(screen.getByLabelText('Semana de la dieta')).toHaveFocus()
   })
 
-  it('con un cambio activo, la pista dice desde cuándo y el estado se ve con la tarjeta cerrada', async () => {
+  it('con un cambio activo, la pista dice desde cuándo', async () => {
     const { user } = setup([two({ weekShifts: [{ fromMonday: MONDAY, week: 1 }] })])
-    expect(screen.getByText('«Dieta A» va por la semana 1 (cambiada).')).toBeInTheDocument()
     await open(user)
     expect(screen.getByText('Cambiada desde el lunes 9 nov.')).toBeInTheDocument()
     expect(screen.queryByText('Las semanas siguientes siguen el orden desde aquí.')).not.toBeInTheDocument()
-    expect(screen.queryByText('«Dieta A» va por la semana 1 (cambiada).')).not.toBeInTheDocument()
   })
 
   it('elegir otra semana avisa; elegir la que ya sale, no', async () => {
@@ -150,21 +172,15 @@ describe('DietWeekPicker', () => {
     expect(screen.queryByText(/dejarán de verse/)).not.toBeInTheDocument()
   })
 
-  it('el estado y el error están siempre montados dentro de la tarjeta, ocultos si están vacíos', async () => {
+  it('el error está siempre montado, oculto si está vacío', async () => {
     const { user } = setup([two()])
     await open(user)
-    const status = screen.getByRole('status')
-    const alert = screen.getByRole('alert')
-    expect(status).toBeEmptyDOMElement()
-    expect(alert).toBeEmptyDOMElement()
-    expect(status.closest('[data-slot="card"]')).not.toBeNull()
-    expect(alert.closest('[data-slot="card"]')).not.toBeNull()
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
   })
 
-  it('pinta el mensaje en status y el error en alert', async () => {
-    const { user } = setup([two()], { message: 'Hecho.', error: 'Falló.' })
+  it('pinta el error en alert', async () => {
+    const { user } = setup([two()], { error: 'Falló.' })
     await open(user)
-    expect(screen.getByRole('status')).toHaveTextContent('Hecho.')
     expect(screen.getByRole('alert')).toHaveTextContent('Falló.')
   })
 

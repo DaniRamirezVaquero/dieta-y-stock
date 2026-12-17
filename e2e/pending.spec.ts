@@ -101,12 +101,9 @@ test('resolver varios días: un rango atrás cierra las comidas sin stock, se sa
     await shoot(
       page,
       'plan-fuera-varios-dias',
-      '/plan',
+      '/plan/semana?abrir=fuera',
       async () => {
         await expect(page.getByRole('button', { name: 'Fuera varios días' })).toBeVisible()
-      },
-      async () => {
-        await page.getByRole('button', { name: 'Fuera varios días' }).click()
         await expect(page.getByLabel('Hasta')).toBeVisible()
       },
     )
@@ -151,8 +148,8 @@ test('resolver varios días: un rango atrás cierra las comidas sin stock, se sa
   await expect(page.getByText(/^sin registrar$/i)).toHaveCount(MEALS_PER_DAY)
 
   // Hacia delante: «Fuera varios días» en Plan
-  await page.goto('/plan')
-  await page.getByRole('button', { name: 'Fuera varios días' }).click()
+  await page.goto('/plan/semana?abrir=fuera')
+  await expect(page.getByLabel('Hasta')).toBeVisible()
   const forward = new Date()
   forward.setDate(forward.getDate() + 2)
   const forwardIso = `${forward.getFullYear()}-${String(forward.getMonth() + 1).padStart(2, '0')}-${String(forward.getDate()).padStart(2, '0')}`

@@ -20,10 +20,12 @@ type Props = {
   items: RowMenuItem[]
   // Para quien abre el menú desde un sitio con otro nombre: «Más acciones de…».
   label?: string
+  // Atributos extra del botón «⋯» (p. ej. un `data-` para devolverle el foco desde otra pantalla).
+  triggerProps?: Record<`data-${string}`, string>
 }
 
 // El menú «⋯» de una fila o tarjeta: una sola puerta de 44 px para las acciones que no son la principal.
-export function RowMenu({ name, items, label = `Más acciones de ${name}` }: Props) {
+export function RowMenu({ name, items, label = `Más acciones de ${name}`, triggerProps }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -65,6 +67,7 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}` }: Pro
         type="button"
         variant="ghost"
         size="icon"
+        {...triggerProps}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}

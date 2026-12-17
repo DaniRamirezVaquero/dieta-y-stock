@@ -6,7 +6,7 @@ argument-hint: "[fase N | ruta del PRD + fase]"
 
 # Flujo PRP para hilos
 
-Un hilo implementa **una fase** y se para en la PR. Producción, fusión y bocetos los gestiona quien coordina o Dani.
+Un hilo implementa **una fase** y se para en la PR. Producción, fusión y bocetos los gestiona quien coordina o Dani; la revisión visual la hace Dani en la preview de Vercel.
 
 ## 1. Arranque
 
@@ -41,7 +41,15 @@ Push y PR en borrador. El mensaje final lleva: qué se hizo, enlace de la PR, re
 
 - migraciones nuevas por aplicar con `apply_migration` (nombre del fichero, sin fecha) **antes** de fusionar;
 - secretos o pasos manuales;
-- revisión visual en móvil (390 px, claro y oscuro) si hay UI, porque este entorno no la hace.
+- si hay UI: **«Ya puedes revisar la preview»** con el enlace de Vercel de la PR y los pasos de la sección siguiente.
+
+## Revisión visual de la PR (si cambia la UI)
+
+No abras la app ni hagas capturas. Cuando la PR exista:
+
+1. Saca la URL de preview: espera a que `vercel[bot]` comente la PR y lee el enlace `[Preview](…)` con `gh api repos/daniramirezvaquero/dieta-y-stock/issues/<n>/comments`. Si tarda, el MCP de Vercel (`list_deployments` / `get_deployment`) la da igual.
+2. Dile a Dani «Ya puedes revisar la preview» con ese enlace y pasos concretos: a qué pantalla entrar y con qué usuario o datos, qué mirar (a 390 px, en claro y oscuro, textos largos o plurales que no desborden ni se monten) y qué ha cambiado respecto a antes.
+3. No dejes el hilo parado esperando: sigue con el CI y el resto del flujo. Si Dani ve algo, se corrige en otra PR.
 
 ## Límites
 

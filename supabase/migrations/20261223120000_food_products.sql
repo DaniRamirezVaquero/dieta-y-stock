@@ -4,12 +4,13 @@
 --
 -- Empieza vacía: no reescribe ni borra nada. Hija de foods con FK compuesta (household_id, food_id) para que nada cruce
 -- de hogar, sin FK directa a households (como shopping_skips). Dato compartido de la casa → lo escribe cualquier
--- miembro. Sin update: se quita y se vuelve a poner. NO ACTION en el producto: el surtido de Mercadona no se borra.
+-- miembro. Sin update: se quita y se vuelve a poner. Si un producto sale del surtido de Mercadona se pierde su vínculo (cascada), como
+-- `foods.mercadona_product_id` lo deja a null.
 
 create table public.food_products (
   household_id uuid not null,
   food_id uuid not null,
-  product_id text not null references public.mercadona_products (id),
+  product_id text not null references public.mercadona_products (id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (household_id, food_id, product_id),
   constraint food_products_food_fkey foreign key (household_id, food_id)

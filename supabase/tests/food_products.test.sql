@@ -28,7 +28,7 @@ select pg_temp.login('11111111-1111-1111-1111-111111111111');
 select set_config('test.hid', public.create_household('Casa A', 'Daniel')::text, true);
 select set_config('test.code', public.get_invite_code(pg_temp.t('hid')), true);
 select pg_temp.login('22222222-2222-2222-2222-222222222222');
-select public.join_household(current_setting('test.code'));
+select public.join_household(current_setting('test.code'), 'Pareja');
 select set_config('test.pimiento', public.save_food(pg_temp.t('hid'), pg_temp.food('Pimiento asado'), '[]')::text, true);
 
 select lives_ok(

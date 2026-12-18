@@ -207,7 +207,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 84. En «otra cosa», el alimento suelto entra con la cantidad recomendada para cubrir su macro principal
 
-- **Estado**: pending · **Depende de**: — · **Descripción**: Al confirmar una comida como «otra cosa» y añadir un alimento suelto, la cantidad entra prerrellenada con la recomendación para cubrir el macro principal de ese alimento en esa comida, editable y marcada como recomendada (16-12-2026)
+- **Estado**: done (17-12-2026; `recommendedGrams` en `src/lib/mealOther.ts`: el alimento se pasa por el motor como principal de la comida, con tope de ración y descontando lo ya apuntado; marca «recomendado: X g» en `OtherMealCard`) · **Depende de**: — · **Descripción**: Al confirmar una comida como «otra cosa» y añadir un alimento suelto, la cantidad entra prerrellenada con la recomendación para cubrir el macro principal de ese alimento en esa comida, editable y marcada como recomendada (16-12-2026)
 
 **Mejora 84: cantidad recomendada al añadir un alimento en «otra cosa»** (16-12-2026)
 - **Origen**: idea de Dani (16-12-2026): si está cambiando la comida antes de comérsela, quiere que la app le recomiende cuántos gramos poner del alimento que añade, en función del resto de comidas del día. Hoy un plato de la biblioteca elegido en «otra cosa» ya entra escalado por el motor (`dishServing`/`scaledMains` en `src/lib/mealOther.ts`), pero un alimento suelto entra con su unidad habitual o 100 g (`newOtherItem`: `defaultAddedGrams ?? displayUnit ?? DEFAULT_GRAMS`), sin recomendación ninguna.

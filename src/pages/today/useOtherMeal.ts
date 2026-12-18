@@ -33,7 +33,7 @@ export function useOtherMeal(day: DayView, entry: MenuEntry, initial: Record<str
     const choice = parseOtherChoice(value)
     if (!choice) return
     nextKey.current += 1
-    const added = newOtherItem(choice, `o${nextKey.current}`, day, person, entry)
+    const added = newOtherItem(choice, `o${nextKey.current}`, day, person, entry, appliedOf(person))
     if (!added) return
     const userId = person.member.userId
     touch(userId)

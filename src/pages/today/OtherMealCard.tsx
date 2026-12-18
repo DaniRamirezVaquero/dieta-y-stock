@@ -155,7 +155,12 @@ export function OtherMealCard(props: Props) {
             if (item.kind !== 'dish') {
               return (
                 <li key={item.key} className="flex items-start gap-1">
-                  <ul className="min-w-0 flex-1">{linesOf(item, catalog, person.member.userId).map(row)}</ul>
+                  <div className="min-w-0 flex-1">
+                    <ul>{linesOf(item, catalog, person.member.userId).map(row)}</ul>
+                    {item.kind === 'food' && item.recommendedG !== undefined && (
+                      <p className="text-label font-normal text-muted-foreground">{`recomendado: ${formatNumber(item.recommendedG)} g`}</p>
+                    )}
+                  </div>
                   {remove}
                 </li>
               )

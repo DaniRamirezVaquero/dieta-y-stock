@@ -231,10 +231,13 @@ test('consumo: confirmar una comida baja el stock, se deshace y una comida fuera
   await expand(page, 'Tostada con pavo')
   await expect(breakfast.getByText(/fuera de casa/i)).toBeVisible()
 
-  // «Otra cosa»: la merienda se cambia por 100 g de pechuga del stock; bajan 100 g y cuentan sus kcal reales
+  // «Otra cosa»: la merienda se cambia por pechuga del stock; entra con la cantidad recomendada (mejora 84), se corrige
+  // a 100 g y bajan 100 g del stock con sus kcal reales
   await page.goto(`/comida/${today}/snack`)
   await page.getByRole('button', { name: 'Otra cosa' }).click()
   await pickOption(page, 'Añadir plato, sobras o alimento', 'Pechuga de pollo')
+  await expect(page.getByText(/^recomendado: \d+ g$/)).toBeVisible()
+  await page.getByRole('textbox', { name: 'Pechuga de pollo' }).fill('100')
   await expect(page.getByText('≈ 110 kcal')).toBeVisible()
   await page.getByRole('button', { name: 'Confirmar' }).click()
   const snack = mealCard(page, 'Yogur natural')

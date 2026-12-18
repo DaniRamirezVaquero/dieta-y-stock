@@ -447,12 +447,12 @@ describe('ConfirmMealPage', () => {
         ['other', null],
         ['other', null],
       ])
-      // 100 g de pechuga (110 kcal/100 g) para Daniel; una ración de salmón con patata para Laura.
-      expect(input.logs[0].macros.kcal).toBeCloseTo(110, 0)
+      // 250 g de pechuga recomendados (110 kcal/100 g) para Daniel; una ración de salmón con patata para Laura.
+      expect(input.logs[0].macros.kcal).toBeCloseTo(275, 0)
       expect(input.logs[1].macros.kcal).toBeGreaterThan(0)
       expect(input.lines).toEqual(
         expect.arrayContaining([
-          { foodId: FOODS.pollo.id, quantity: 100, userId: 'u1' },
+          { foodId: FOODS.pollo.id, quantity: 250, userId: 'u1' },
           { dishId: SALMON_CON_PATATA.id, quantity: 1, userId: 'u2' },
         ]),
       )
@@ -539,7 +539,9 @@ describe('ConfirmMealPage', () => {
       expect(screen.getByRole('button', { name: /Añadir plato, sobras o alimento de Laura/ })).toBeInTheDocument()
       expect(screen.queryByText(/^≈ \d+ kcal$/)).not.toBeInTheDocument()
       await addOther(user, 'Pechuga de pollo', 0)
-      expect(screen.getAllByText('≈ 110 kcal')).toHaveLength(1)
+      expect(screen.getAllByText('≈ 275 kcal')).toHaveLength(1)
+      // Mejora 84: entra con la cantidad recomendada, editable, y la marca lo dice.
+      expect(screen.getByText('recomendado: 250 g')).toBeInTheDocument()
     })
 
     it('el aviso de «falta apuntar» sale en la tarjeta de esa persona, lleva el foco a su selector y se va al añadir', async () => {

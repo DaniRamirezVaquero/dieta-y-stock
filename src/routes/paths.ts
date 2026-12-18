@@ -23,6 +23,8 @@ export const ROUTES = {
   newFood: '/mas/alimentos/nuevo',
   dishes: '/mas/platos',
   newDish: '/mas/platos/nuevo',
+  ownOptions: '/mas/opciones-propias',
+  newOwnOption: '/mas/opciones-propias/nueva',
   diets: '/mas/dietas',
   importDiet: '/mas/dietas/importar',
   cookingCard: '/ficha/:date/:meal',
@@ -45,6 +47,7 @@ export const newStockPath = (foodId?: string) => `${ROUTES.newStock}${foodId ? `
 export const stockLocationPath = (location: StorageLocation) => `${ROUTES.stock}?sitio=${location}`
 export const profilePath = (userId: string) => `/mas/perfil/${userId}`
 export const foodPath = (id: string) => `${ROUTES.foods}/${id}`
+export const ownOptionPath = (id: string) => `${ROUTES.ownOptions}/${id}`
 export const dishPath = (id: string) => `${ROUTES.dishes}/${id}`
 export const dietPath = (id: string) => `${ROUTES.diets}/${id}`
 export const dietChoicesPath = (id: string) => `${dietPath(id)}/opciones`

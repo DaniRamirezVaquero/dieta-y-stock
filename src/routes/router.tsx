@@ -11,6 +11,8 @@ import { DishesPage } from '@/pages/catalog/DishesPage'
 import { DishFormPage } from '@/pages/catalog/DishFormPage'
 import { FoodFormPage } from '@/pages/catalog/FoodFormPage'
 import { FoodsPage } from '@/pages/catalog/FoodsPage'
+import { OwnOptionEditPage } from '@/pages/ownOptions/OwnOptionEditPage'
+import { OwnOptionsPage } from '@/pages/ownOptions/OwnOptionsPage'
 import { MorePage } from '@/pages/MorePage'
 import { HealthPage } from '@/pages/HealthPage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
@@ -79,6 +81,9 @@ export const routes: RouteObject[] = [
               { path: 'mas/dietas/importar', element: <ImportDietPage /> },
               { path: 'mas/dietas/:dietId', element: <DietDetailPage /> },
               { path: 'mas/dietas/:dietId/opciones', element: <DietChoicesPage /> },
+              { path: 'mas/opciones-propias', element: <OwnOptionsPage /> },
+              { path: 'mas/opciones-propias/nueva', element: <OwnOptionEditPage /> },
+              { path: 'mas/opciones-propias/:ownId', element: <OwnOptionEditPage /> },
               { path: 'mas/platos', element: <DishesPage /> },
               { path: 'mas/platos/nuevo', element: <DishFormPage /> },
               { path: 'mas/platos/:dishId', element: <DishFormPage /> },

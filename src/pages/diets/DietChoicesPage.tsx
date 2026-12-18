@@ -1,3 +1,4 @@
+import { Fragment, useEffect } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
@@ -14,6 +15,9 @@ import {
   pickMainOption,
   toggleOption,
 } from '@/lib/dietChoices'
+import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
+import { LIGHT_MEALS } from '@/lib/dietOptions'
+import { usePersistedState } from '@/lib/usePersistedState'
 import { dietPath, planPath, ROUTES } from '@/routes/paths'
 import { BatchHints } from './choices/BatchHints'
 import { ChoicesFooter } from './choices/ChoicesFooter'
@@ -21,6 +25,7 @@ import { DrinkChoice } from './choices/DrinkChoice'
 import { ItemGroupChoices } from './choices/ItemGroupChoices'
 import { LightMealChoices } from './choices/LightMealChoices'
 import { MainMealChoices } from './choices/MainMealChoices'
+import { OwnArrivedNote, OwnWaitingNote } from './choices/OwnNotes'
 import { useChoicesData, useDietChoices, type ChoicesData } from './choices/useDietChoices'
 
 type ChoicesFormProps = { householdId: string; data: ChoicesData }
@@ -31,20 +36,47 @@ function ChoicesForm({ householdId, data }: ChoicesFormProps) {
   const thisMonday = mondayOf(todayISO())
   const startMonday = mondayOf(diet.startsOn)
   const monday = startMonday > thisMonday ? startMonday : thisMonday
+  // Las propias de la casa que lleva esta dieta (una vez por dieta se dice que han venido) y las de comidas que no tiene.
+  const arrived = new Set(
+    diet.slots.flatMap((slot) => slot.allOptions.flatMap((option) => (option.ownOptionId && !option.archived ? [option.ownOptionId] : []))),
+  ).size
+  const [arrivedSeen, setArrivedSeen] = usePersistedState(`diets:choices:${diet.id}:own-arrived`, false, {
+    storage: 'local',
+    parse: (raw) => (typeof raw === 'boolean' ? raw : undefined),
+  })
+  // Al guardar, ya las han visto: no se vuelve a decir.
+  useEffect(() => {
+    if (saved) setArrivedSeen(true)
+  }, [saved, setArrivedSeen])
+  const waiting = (meal: MealType) => {
+    const count = data.own.filter((option) => option.meal === meal).length
+    const has = diet.slots.some((slot) => slot.meal === meal && !slot.isFree)
+    return count > 0 && !has ? count : 0
+  }
+  const lights = lightSlots(diet)
 
   // El margen de desplazamiento evita que el pie fijo tape lo que recibe el foco.
   return (
     <div ref={rootRef} className="flex flex-col gap-2 [&_:is(input,button,a)]:scroll-mb-24">
-      {lightSlots(diet).map((section) => (
-        <LightMealChoices
-          key={section.meal}
-          meal={section.meal}
-          slots={section.slots}
-          draft={draft}
-          error={error}
-          onToggle={(optionId, selected) => edit(toggleOption(draft, optionId, selected))}
-        />
-      ))}
+      {arrived > 0 && !arrivedSeen && <OwnArrivedNote count={arrived} />}
+      {MEAL_ORDER.filter((meal) => LIGHT_MEALS.includes(meal)).map((meal) => {
+        const section = lights.find((candidate) => candidate.meal === meal)
+        const pending = waiting(meal)
+        return (
+          <Fragment key={meal}>
+            {section && (
+              <LightMealChoices
+                meal={section.meal}
+                slots={section.slots}
+                draft={draft}
+                error={error}
+                onToggle={(optionId, selected) => edit(toggleOption(draft, optionId, selected))}
+              />
+            )}
+            {pending > 0 && <OwnWaitingNote meal={meal} count={pending} />}
+          </Fragment>
+        )
+      })}
       <MainMealChoices
         dietId={diet.id}
         slots={mainSlots(diet)}
@@ -52,7 +84,11 @@ function ChoicesForm({ householdId, data }: ChoicesFormProps) {
         draft={draft}
         error={error}
         onPick={(slot, optionId) => edit(pickMainOption(draft, slot, optionId))}
+        onToggle={(optionId, selected) => edit(toggleOption(draft, optionId, selected))}
       />
+      {MEAL_ORDER.filter((meal) => !LIGHT_MEALS.includes(meal) && waiting(meal) > 0).map((meal) => (
+        <OwnWaitingNote key={meal} meal={meal} count={waiting(meal)} />
+      ))}
       <ItemGroupChoices
         groups={groupChoices(diet, draft)}
         draft={draft}

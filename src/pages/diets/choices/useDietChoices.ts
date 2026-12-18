@@ -13,11 +13,13 @@ import {
 } from '@/lib/dietChoices'
 import { fetchDiet, fetchLatestDrink, setDietChoices, type Diet } from '@/lib/diets'
 import { fetchFoods, type Food } from '@/lib/foods'
+import { fetchOwnOptions, type OwnOption } from '@/lib/ownOption'
 
 const LOAD_ERROR = 'No hemos podido cargar la dieta. Vuelve a intentarlo en un momento.'
 const GONE = 'Esta dieta ya no existe.'
 
-export type ChoicesData = { diet: Diet; foods: Food[]; proposal: DrinkDraft | undefined }
+// own: las opciones propias de la casa (si no cargan, no se dice nada de las que esperan).
+export type ChoicesData = { diet: Diet; foods: Food[]; proposal: DrinkDraft | undefined; own: OwnOption[] }
 
 export function useChoicesData(householdId: string | undefined, dietId: string | undefined) {
   const [data, setData] = useState<ChoicesData | null>(null)
@@ -27,14 +29,14 @@ export function useChoicesData(householdId: string | undefined, dietId: string |
     if (!householdId || !dietId) return
     let ignore = false
     async function load(household: string, id: string) {
-      const [diet, foods] = await Promise.all([fetchDiet(id), fetchFoods(household)])
+      const [diet, foods, own] = await Promise.all([fetchDiet(id), fetchFoods(household), fetchOwnOptions(household)])
       if (ignore) return
       if (diet.error || foods.error) return setLoadError(LOAD_ERROR)
       if (!diet.data) return setLoadError(GONE)
       // Si no se puede mirar la última dieta, la propuesta sale por el nombre de los alimentos.
       const latest = needsDrinkProposal(diet.data) ? (await fetchLatestDrink(household)).data : null
       if (ignore) return
-      setData({ diet: diet.data, foods: foods.data, proposal: drinkProposal(diet.data, foods.data, latest) })
+      setData({ diet: diet.data, foods: foods.data, proposal: drinkProposal(diet.data, foods.data, latest), own: own.data ?? [] })
     }
     void load(householdId, dietId)
     return () => {

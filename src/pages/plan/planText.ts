@@ -33,6 +33,9 @@ const MEALS_PLURAL: Record<MealType, [article: string, noun: string]> = {
   dinner: ['las', 'cenas'],
 }
 
+// «los desayunos», «las cenas».
+export const mealsPlural = (meal: MealType): string => MEALS_PLURAL[meal].join(' ')
+
 // «los 14 almuerzos».
 export const allMealsText = (meal: MealType, count: number): string => {
   const [article, noun] = MEALS_PLURAL[meal]
@@ -47,6 +50,9 @@ export function onlyThisDayText(date: string, week: number | null, rotationWeeks
   const inWeek = rotationWeeks > 1 && week !== null ? ` de la semana ${week} de la dieta` : ''
   return `Solo se podrá elegir los ${plural}${inWeek}.`
 }
+
+// Aviso de «guardado también en tus platos» al crear un plato desde una opción.
+export const dishSavedNotice = (dishName: string): string => `«${dishName}»: guardado también en tus platos.`
 
 export const ownOptionFailedNotice = (optionName: string, reason: string): string =>
   `No se ha añadido «${optionName}». ${reason}`

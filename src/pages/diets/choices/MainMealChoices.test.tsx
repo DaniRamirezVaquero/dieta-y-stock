@@ -19,6 +19,7 @@ const view = (error: DraftError | null) => (
     draft={draftFromDiet(DIET)}
     error={error}
     onPick={() => {}}
+    onToggle={() => {}}
   />
 )
 const second = () => screen.getByRole('button', { name: 'Semana 2' })

@@ -308,3 +308,47 @@ describe('proposeImportDrink', () => {
     expect(proposeImportDrink(foods, { coffeeFoodId: null, milkFoodId: 'f-leche', milkGrams: 0 }).milkGrams).toBe(150)
   })
 })
+
+describe('opciones propias de la casa', () => {
+  const own = (id: string, selected = true, extra: Partial<DietOption> = {}): DietOption => ({
+    ...option(id, id),
+    own: true,
+    selected,
+    ownOptionId: `ow-${id}`,
+    ...extra,
+  })
+  const dinner = (options: DietOption[]) =>
+    diet('d', '2026-11-02', [slot('s-d', 'dinner', null, null, options), slot('s-b', 'breakfast', null, null, [option('b1', 'B1'), option('b2', 'B2')])])
+
+  it('en la cena las propias marcadas se conservan y la elegida es solo una de la dieta', () => {
+    const d = dinner([option('a', 'A'), option('b', 'B'), own('p1'), own('p2', false)])
+    const draft = draftFromDiet(d)
+
+    expect(draft.options).toMatchObject({ a: true, b: false, p1: true, p2: false })
+    const picked = pickMainOption(draft, d.slots[0], 'b')
+    expect(picked.options).toMatchObject({ a: false, b: true, p1: true, p2: false })
+  })
+
+  it('las archivadas no se ofrecen, no cuentan para elegir y no se mandan', () => {
+    const archived = own('old', false, { ownOptionId: undefined, archived: true })
+    const d = dinner([option('a', 'A'), archived])
+
+    expect(mainSlots(d)).toHaveLength(0)
+    expect(draftFromDiet(d).options).not.toHaveProperty('old')
+    expect(choicesInput(d, draftFromDiet(d)).options.map((o) => o.id)).not.toContain('old')
+  })
+
+  it('con propias, una cena con una sola de la dieta ya se puede elegir', () => {
+    const d = dinner([option('a', 'A'), own('p1')])
+
+    expect(mainSlots(d)).toHaveLength(1)
+    expect(mainSlotsByWeek(mainSlots(d))[0].pending).toBe(0)
+  })
+
+  it('exige marcar al menos una en una comida ligera aunque haya propias', () => {
+    const d = diet('d', '2026-11-02', [slot('s-b', 'breakfast', null, null, [option('b1', 'B1'), own('p1')])])
+    const empty = toggleOption(toggleOption(draftFromDiet(d), 'b1', false), 'p1', false)
+
+    expect(validateDraft(d, empty)?.key).toBe('s-b')
+  })
+})

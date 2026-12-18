@@ -1,16 +1,22 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { openManualFood } from '@/test/openManualFood'
-import { createFromSearch } from '@/test/pickOption'
+import { createFromSearch, pickOption } from '@/test/pickOption'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dish, food } from '@/lib/dietTestKit'
+import { MEAL_LABEL } from '@/lib/dietLabels'
+import type { OwnOption } from '@/lib/ownOption'
 import { resolveWeek, type PlanRecords } from '@/lib/planResolve'
 import { diet, option, slot } from '@/lib/planTestKit'
+import { formatDayLong } from '@/lib/dates'
 import { OwnOptionForm } from './OwnOptionForm'
 
 const mocks = vi.hoisted(() => ({
   fetchFoods: vi.fn(),
   fetchDishes: vi.fn(),
+  fetchDish: vi.fn(),
+  saveDish: vi.fn(),
+  fetchOwnOptions: vi.fn(),
   createFood: vi.fn(),
   recoverPendingFood: vi.fn(),
 }))
@@ -25,7 +31,16 @@ vi.mock('@/lib/foods', async (importOriginal) => ({
 }))
 // La ficha rápida busca macros por nombre: sin esto saldría a la red.
 vi.mock('@/lib/foodSearch', () => ({ lookupFoodMacros: vi.fn().mockResolvedValue({ kind: 'none' }) }))
-vi.mock('@/lib/dishes', () => ({ fetchDishes: mocks.fetchDishes }))
+vi.mock('@/lib/dishes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/dishes')>()),
+  fetchDishes: mocks.fetchDishes,
+  fetchDish: mocks.fetchDish,
+  saveDish: mocks.saveDish,
+}))
+vi.mock('@/lib/ownOption', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ownOption')>()),
+  fetchOwnOptions: mocks.fetchOwnOptions,
+}))
 
 const MONDAY = '2026-11-02'
 const EMPTY: PlanRecords = { choices: [], personChoices: [], away: [], batches: [] }
@@ -39,22 +54,35 @@ const [monday] = resolveWeek(MONDAY, [DIET], EMPTY)
 
 const onSave = vi.fn()
 const onCancel = vi.fn()
+const onUseExisting = vi.fn()
+const onEditExisting = vi.fn()
 
-function setup(meal: 'breakfast' | 'lunch' = 'breakfast', extra: { saving?: boolean; error?: string; weeks?: 1 | 2; drink?: boolean } = {}) {
+function setup(meal: 'breakfast' | 'lunch' = 'breakfast', extra: { saving?: boolean; error?: string; weeks?: 1 | 2; drink?: boolean; duplicateId?: string } = {}) {
   const planned = monday.meals.find((candidate) => candidate.meal === meal)!
   render(
     <OwnOptionForm
       householdId="h1"
-      meal={planned}
-      diet={{
-        ...DIET,
-        rotationWeeks: extra.weeks ?? 1,
-        breakfastDrink: extra.drink ? { ...DIET.breakfastDrink, coffeeName: 'Café', milkName: 'Leche entera' } : DIET.breakfastDrink,
+      meal={meal}
+      title="Nueva opción"
+      subtitle={`${MEAL_LABEL[meal]} · ${formatDayLong(planned.date)}`}
+      backLabel="Volver al plan"
+      submitLabel="Añadir opción"
+      savingLabel="Añadiendo…"
+      plan={{
+        planned,
+        diet: {
+          ...DIET,
+          rotationWeeks: extra.weeks ?? 1,
+          breakfastDrink: extra.drink ? { ...DIET.breakfastDrink, coffeeName: 'Café', milkName: 'Leche entera' } : DIET.breakfastDrink,
+        },
       }}
       saving={extra.saving ?? false}
       error={extra.error ?? null}
+      duplicateId={extra.duplicateId}
       onCancel={onCancel}
       onSave={onSave}
+      onUseExisting={onUseExisting}
+      onEditExisting={onEditExisting}
     />,
   )
   return userEvent.setup()
@@ -63,8 +91,17 @@ function setup(meal: 'breakfast' | 'lunch' = 'breakfast', extra: { saving?: bool
 const nameField = () => screen.findByRole('textbox', { name: 'Nombre' })
 const submit = () => screen.getByRole('button', { name: /Añadir opción|Añadiendo/ })
 
-async function choose(user: ReturnType<typeof userEvent.setup>, number: number, label: string) {
-  await user.click(screen.getByRole('button', { name: new RegExp(`^Plato o alimento ${number} `) }))
+type User = ReturnType<typeof userEvent.setup>
+
+// Añade una fila de alimento suelto o de plato de la biblioteca y elige en ella.
+async function addFood(user: User, number: number, label: string) {
+  await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
+  await user.click(screen.getByRole('button', { name: new RegExp(`^Alimento ${number} `) }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }))
+}
+async function addDish(user: User, number: number, label: string) {
+  await user.click(screen.getByRole('button', { name: 'Elegir plato de la biblioteca' }))
+  await user.click(screen.getByRole('button', { name: new RegExp(`^Plato ${number} `) }))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }))
 }
 
@@ -77,10 +114,12 @@ beforeEach(() => {
   })
   mocks.fetchDishes.mockResolvedValue({ data: [dish('d-lentejas', 'Lentejas')], error: null })
   mocks.recoverPendingFood.mockResolvedValue(null)
+  mocks.fetchOwnOptions.mockResolvedValue({ data: [], error: null })
 })
 
 async function openNewFood(user: ReturnType<typeof userEvent.setup>) {
-  await choose(user, 1, 'Crear alimento nuevo…')
+  await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
+  await pickOption(screen.getByRole('button', { name: /^Alimento 1 / }), 'Crear alimento nuevo…')
   await screen.findByRole('button', { name: 'Guardar y usar' })
 }
 
@@ -97,7 +136,8 @@ describe('OwnOptionForm: alimento que no está', () => {
   it('«Crear alimento nuevo…» parte de lo buscado, con la primera en mayúscula', async () => {
     setup()
     await nameField()
-    await createFromSearch(screen.getByRole('button', { name: /^Plato o alimento 1 / }), 'tortitas')
+    await userEvent.click(screen.getByRole('button', { name: 'Alimento suelto' }))
+    await createFromSearch(screen.getByRole('button', { name: /^Alimento 1 / }), 'tortitas')
 
     expect(await nameField()).toHaveValue('Tortitas')
   })
@@ -111,8 +151,8 @@ describe('OwnOptionForm: alimento que no está', () => {
 
     await user.click(screen.getByRole('button', { name: 'Guardar y usar' }))
 
-    const trigger = await screen.findByRole('button', { name: 'Plato o alimento 1 Tortitas' })
-    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(await screen.findByRole('button', { name: 'Quitar Tortitas (fila 1)' })).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-own-item="i1"]')).toHaveFocus())
     expect(await nameField()).toHaveValue('Merienda nueva')
     await user.click(submit())
     expect(onSave).toHaveBeenCalledWith(
@@ -131,7 +171,7 @@ describe('OwnOptionForm: alimento que no está', () => {
 
     await user.click(screen.getByRole('button', { name: 'Volver a la opción nueva' }))
 
-    const trigger = await screen.findByRole('button', { name: /^Plato o alimento 1 / })
+    const trigger = await screen.findByRole('button', { name: /^Alimento 1 / })
     await waitFor(() => expect(trigger).toHaveFocus())
   })
 
@@ -147,8 +187,8 @@ describe('OwnOptionForm: alimento que no está', () => {
 
     await user.click(screen.getByRole('button', { name: 'Volver a la opción nueva' }))
 
-    await choose(user, 1, 'Tortitas')
-    expect(screen.getByRole('button', { name: 'Plato o alimento 1 Tortitas' })).toBeInTheDocument()
+    await pickOption(screen.getByRole('button', { name: /^Alimento 1 / }), 'Tortitas')
+    expect(screen.getByRole('button', { name: 'Quitar Tortitas (fila 1)' })).toBeInTheDocument()
   })
 })
 
@@ -172,8 +212,8 @@ describe('OwnOptionForm: salir mientras se guarda el alimento', () => {
     expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Otro')
     expect(screen.getByRole('button', { name: 'Guardar y usar' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Volver a la opción nueva' }))
-    expect(screen.getByRole('button', { name: 'Plato o alimento 1 Elige qué lleva' })).toBeInTheDocument()
-    await choose(user, 1, 'Tortitas')
+    expect(screen.getByRole('button', { name: 'Alimento 1 Elige un alimento' })).toBeInTheDocument()
+    await pickOption(screen.getByRole('button', { name: /^Alimento 1 / }), 'Tortitas')
   })
 })
 
@@ -181,22 +221,23 @@ describe('OwnOptionForm: quitar filas', () => {
   it('el botón nombra lo que quita y el foco pasa a la fila vecina', async () => {
     const user = setup()
     await nameField()
-    await choose(user, 1, 'Pan')
-    await user.click(screen.getByRole('button', { name: 'Añadir plato o alimento' }))
+    await addFood(user, 1, 'Pan')
+    await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
     expect(screen.getByRole('button', { name: 'Quitar plato o alimento 2' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Quitar Pan (fila 1)' }))
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Plato o alimento 1 / })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Alimento 1 / })).toHaveFocus())
   })
 
-  it('sin filas, el foco pasa a «Añadir plato o alimento»', async () => {
+  it('sin filas, el foco pasa al primer botón de añadir', async () => {
     const user = setup()
     await nameField()
+    await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
 
     await user.click(screen.getByRole('button', { name: 'Quitar plato o alimento 1' }))
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Añadir plato o alimento' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Elegir plato de la biblioteca' })).toHaveFocus())
   })
 })
 
@@ -212,11 +253,10 @@ describe('OwnOptionForm', () => {
   it('guarda un alimento con cantidad y unidad y un plato sin ellas', async () => {
     const user = setup()
     await user.type(await nameField(), 'Mi tostada')
-    await choose(user, 1, 'Pan')
+    await addFood(user, 1, 'Pan')
     await user.type(screen.getByRole('textbox', { name: 'Cantidad' }), '1,5')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Unidad' }), 'rebanada')
-    await user.click(screen.getByRole('button', { name: 'Añadir plato o alimento' }))
-    await choose(user, 2, 'Lentejas')
+    await addDish(user, 2, 'Lentejas')
     expect(screen.getAllByRole('textbox', { name: 'Cantidad' })).toHaveLength(1)
 
     await user.click(submit())
@@ -242,17 +282,18 @@ describe('OwnOptionForm', () => {
   it('marca la fila sin elegir y enfoca su selector', async () => {
     const user = setup()
     await user.type(await nameField(), 'Algo')
+    await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
 
     await user.click(submit())
 
     expect(screen.getByRole('alert')).toHaveTextContent('Elige un plato o un alimento')
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Plato o alimento 1 / })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Alimento 1 / })).toHaveFocus())
   })
 
   it('enfoca la cantidad que no vale', async () => {
     const user = setup()
     await user.type(await nameField(), 'Algo')
-    await choose(user, 1, 'Jamón')
+    await addFood(user, 1, 'Jamón')
     await user.type(screen.getByRole('textbox', { name: 'Cantidad' }), '0')
 
     await user.click(submit())
@@ -264,7 +305,6 @@ describe('OwnOptionForm', () => {
   it('pide al menos un elemento al quitarlos todos', async () => {
     const user = setup()
     await user.type(await nameField(), 'Algo')
-    await user.click(screen.getByRole('button', { name: 'Quitar plato o alimento 1' }))
 
     await user.click(submit())
 
@@ -274,7 +314,7 @@ describe('OwnOptionForm', () => {
   it('en una comida con varios días propone solo ese día en el almuerzo y deja pedir todos', async () => {
     const user = setup('lunch')
     await user.type(await nameField(), 'Algo')
-    await choose(user, 1, 'Jamón')
+    await addFood(user, 1, 'Jamón')
     expect(screen.getByRole('button', { name: 'Solo este día' })).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(screen.getByRole('button', { name: 'Todos los días' }))
@@ -287,7 +327,7 @@ describe('OwnOptionForm', () => {
   it('no pregunta los días si esa comida es la misma toda la dieta, y va a todos', async () => {
     const user = setup('breakfast')
     await user.type(await nameField(), 'Algo')
-    await choose(user, 1, 'Jamón')
+    await addFood(user, 1, 'Jamón')
     expect(screen.queryByRole('group', { name: '¿Qué días?' })).not.toBeInTheDocument()
 
     await user.click(submit())
@@ -299,20 +339,20 @@ describe('OwnOptionForm', () => {
     setup('lunch')
     await nameField()
 
-    expect(screen.getByText('Solo se podrá elegir los lunes.')).toBeInTheDocument()
+    expect(screen.getByText(/^Solo se podrá elegir los lunes\. En las dietas que vengan/)).toBeInTheDocument()
   })
 
   it('en una dieta de varias semanas dice en cuál', async () => {
     setup('lunch', { weeks: 2 })
     await nameField()
 
-    expect(screen.getByText('Solo se podrá elegir los lunes de la semana 1 de la dieta.')).toBeInTheDocument()
+    expect(screen.getByText(/^Solo se podrá elegir los lunes de la semana 1 de la dieta\./)).toBeInTheDocument()
   })
 
   it('mientras guarda no envía otra vez y enseña el error', async () => {
     const user = setup('breakfast', { saving: true, error: 'No se ha podido guardar.' })
     await user.type(await nameField(), 'Algo')
-    await choose(user, 1, 'Jamón')
+    await addFood(user, 1, 'Jamón')
 
     await user.click(submit())
 
@@ -353,5 +393,197 @@ describe('OwnOptionForm', () => {
     await user.click(screen.getByRole('button', { name: 'Volver al plan' }))
 
     expect(onCancel).toHaveBeenCalled()
+  })
+
+  it('con los tres botones: plato de la biblioteca, plato nuevo y alimento suelto', async () => {
+    setup()
+    await nameField()
+
+    expect(screen.getByRole('button', { name: 'Elegir plato de la biblioteca' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Crear plato nuevo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Alimento suelto' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Crear de todos modos/ })).not.toBeInTheDocument()
+  })
+
+  it('cada fila dice si es un plato o un alimento suelto', async () => {
+    const user = setup()
+    await nameField()
+    await addDish(user, 1, 'Lentejas')
+    await addFood(user, 2, 'Jamón')
+
+    expect(screen.getByText('Plato · se ajusta a cada persona')).toBeInTheDocument()
+    expect(screen.getByText('Alimento suelto · sin cantidad, no cuenta en las kcal')).toBeInTheDocument()
+  })
+
+  it('avisa de que seguirá en las dietas que vengan', async () => {
+    setup('breakfast')
+    await nameField()
+
+    expect(screen.getByText(/También saldrá en las dietas que vengan/)).toBeInTheDocument()
+  })
+})
+
+const existing = (extra: Partial<OwnOption> = {}): OwnOption => ({
+  id: 'ow1',
+  meal: 'breakfast',
+  name: 'Tortilla francesa con pan',
+  description: null,
+  createdAt: '',
+  updatedAt: '',
+  items: [
+    { id: 'x1', dishId: 'd1', foodId: null, name: 'Tortilla francesa', amount: null, unitId: null, unitName: null, unitGrams: null },
+  ],
+  ...extra,
+})
+
+describe('OwnOptionForm: nombre repetido', () => {
+  beforeEach(() => mocks.fetchOwnOptions.mockResolvedValue({ data: [existing()], error: null }))
+
+  it('avisa al salir del campo, sin mayúsculas ni tildes, y ofrece solo usar, editar o cambiar el nombre', async () => {
+    const user = setup()
+    await user.type(await nameField(), '  TORTILLA  francesa con PAN ')
+    await user.tab()
+
+    const warning = await screen.findByRole('status', { name: 'Nombre repetido' })
+    expect(warning).toHaveTextContent('Ya tenéis «Tortilla francesa con pan» en los desayunos.')
+    expect(warning).toHaveTextContent('Lleva Tortilla francesa.')
+    expect(within(warning).getByRole('button', { name: 'Usar la existente' })).toBeInTheDocument()
+    expect(within(warning).getByRole('button', { name: 'Editar la existente' })).toBeInTheDocument()
+    expect(within(warning).getByRole('button', { name: 'Cambiar el nombre' })).toHaveClass('whitespace-nowrap')
+    expect(screen.queryByText(/de todos modos/i)).not.toBeInTheDocument()
+  })
+
+  it('no deja guardar mientras se llame igual', async () => {
+    const user = setup()
+    await user.type(await nameField(), 'Tortilla francesa con pan')
+    await addDish(user, 1, 'Lentejas')
+
+    await user.click(submit())
+
+    expect(onSave).not.toHaveBeenCalled()
+    expect(await screen.findByRole('status', { name: 'Nombre repetido' })).toHaveTextContent('Ya tenéis')
+  })
+
+  it('«Usar la existente» y «Editar la existente» avisan con la que ya hay; «Cambiar el nombre» lleva al campo', async () => {
+    const user = setup()
+    const name = await nameField()
+    await user.type(name, 'Tortilla francesa con pan')
+    await user.tab()
+    await user.click(await screen.findByRole('button', { name: 'Usar la existente' }))
+    await user.click(screen.getByRole('button', { name: 'Editar la existente' }))
+    expect(onUseExisting).toHaveBeenCalledWith(expect.objectContaining({ id: 'ow1' }))
+    expect(onEditExisting).toHaveBeenCalledWith(expect.objectContaining({ id: 'ow1' }))
+
+    await user.click(screen.getByRole('button', { name: 'Cambiar el nombre' }))
+
+    expect(name).toHaveFocus()
+  })
+
+  it('el aviso desaparece al cambiar el nombre', async () => {
+    const user = setup()
+    const name = await nameField()
+    await user.type(name, 'Tortilla francesa con pan')
+    await user.tab()
+    await screen.findByRole('status', { name: 'Nombre repetido' })
+
+    await user.type(name, ' 2')
+
+    expect(screen.queryByRole('status', { name: 'Nombre repetido' })).not.toBeInTheDocument()
+  })
+
+  it('si la base dice cuál es el duplicado, lo ofrece aunque no estuviera en la lista', async () => {
+    mocks.fetchOwnOptions.mockResolvedValue({ data: [existing()], error: null })
+    const user = setup('breakfast', { duplicateId: 'ow1', error: 'Ya tienes una opción propia con ese nombre' })
+    await user.type(await nameField(), 'Tortilla francesa con pan')
+
+    expect(await screen.findByRole('status', { name: 'Nombre repetido' })).toHaveTextContent('Ya tenéis «Tortilla francesa con pan»')
+    expect(screen.queryByText(/Ya tienes una opción propia/)).not.toBeInTheDocument()
+  })
+
+  it('una propia con el nombre de la dieta convive: solo se avisa', async () => {
+    mocks.fetchOwnOptions.mockResolvedValue({ data: [], error: null })
+    const user = setup()
+    await user.type(await nameField(), 'tostada')
+    await user.tab()
+
+    expect(await screen.findByText(/La dieta ya trae una «tostada»\. Puedes crear la tuya/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Usar la existente' })).not.toBeInTheDocument()
+  })
+})
+
+describe('OwnOptionForm: crear plato nuevo', () => {
+  const NEW = dish('d-merluza', 'Merluza en salsa verde')
+  async function fillDish(user: User, name = 'Merluza en salsa verde') {
+    await user.click(screen.getByRole('button', { name: 'Crear plato nuevo' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Nombre' }), name)
+    await user.click(screen.getByRole('button', { name: 'Añadir ingrediente' }))
+    await pickOption(screen.getByLabelText('Alimento'), 'Jamón')
+    await user.selectOptions(screen.getByLabelText('Papel'), 'Hidrato principal')
+  }
+
+  it('abre el formulario de platos y «Cancelar» devuelve la opción como estaba', async () => {
+    const user = setup()
+    await user.type(await nameField(), 'Mi cena')
+    await addFood(user, 1, 'Pan')
+    await user.click(screen.getByRole('button', { name: 'Crear plato nuevo' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nuevo plato' })).toBeInTheDocument()
+    expect(screen.getByText('Para la opción «Mi cena»')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Apto para tanda' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(await nameField()).toHaveValue('Mi cena')
+    expect(screen.getByRole('button', { name: 'Quitar Pan (fila 1)' })).toBeInTheDocument()
+    expect(mocks.saveDish).not.toHaveBeenCalled()
+  })
+
+  it('con algo escrito pregunta antes de descartar el plato', async () => {
+    const user = setup()
+    await nameField()
+    await user.click(screen.getByRole('button', { name: 'Crear plato nuevo' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Nombre' }), 'Algo')
+
+    await user.click(screen.getByRole('button', { name: 'Volver a la opción' }))
+
+    const ask = await screen.findByRole('group', { name: 'Descartar plato' })
+    await user.click(within(ask).getByRole('button', { name: 'Seguir editando' }))
+    expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Algo')
+
+    await user.click(screen.getByRole('button', { name: 'Volver a la opción' }))
+    await user.click(within(await screen.findByRole('group', { name: 'Descartar plato' })).getByRole('button', { name: 'Descartar plato' }))
+    expect(await nameField()).toBeInTheDocument()
+  })
+
+  it('guarda el plato en el catálogo y vuelve con él elegido, «Nuevo» y el aviso', async () => {
+    mocks.saveDish.mockResolvedValue({ data: NEW.id, error: null })
+    mocks.fetchDish.mockResolvedValue({ data: NEW, error: null })
+    const user = setup()
+    await user.type(await nameField(), 'Cena')
+    await fillDish(user)
+
+    await user.click(screen.getByRole('button', { name: 'Guardar plato y volver' }))
+
+    expect(await screen.findByRole('button', { name: 'Quitar Merluza en salsa verde (fila 1)' })).toBeInTheDocument()
+    expect(mocks.saveDish).toHaveBeenCalledWith('h1', expect.objectContaining({ dish: expect.objectContaining({ name: 'Merluza en salsa verde' }) }))
+    const row = document.querySelector('[data-own-item]') as HTMLElement
+    expect(within(row).getByText('Nuevo')).toBeInTheDocument()
+    await waitFor(() => expect(row).toHaveFocus())
+    expect(screen.getByText('«Merluza en salsa verde»: guardado también en tus platos.')).toBeInTheDocument()
+    expect(await nameField()).toHaveValue('Cena')
+
+    await user.click(submit())
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ items: [{ dishId: 'd-merluza' }] }))
+  })
+
+  it('si no se puede guardar el plato, lo dice y no vuelve', async () => {
+    mocks.saveDish.mockResolvedValue({ data: null, error: { message: 'Ya hay un plato con ese nombre.' } })
+    const user = setup()
+    await nameField()
+    await fillDish(user)
+
+    await user.click(screen.getByRole('button', { name: 'Guardar plato y volver' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ya hay un plato con ese nombre.')
+    expect(screen.getByRole('heading', { level: 1, name: 'Nuevo plato' })).toBeInTheDocument()
   })
 })

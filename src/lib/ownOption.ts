@@ -18,7 +18,8 @@ const AMOUNT_MAX = 9999.99
 
 // Un plato o un alimento elegido en el formulario ('' = sin elegir todavía).
 export type OwnTarget = '' | `dish:${string}` | `food:${string}`
-export type OwnItemDraft = { key: string; target: OwnTarget; amount: string; unitId: string }
+// `kind`: qué se está eligiendo mientras la fila está vacía (el botón con el que se añadió).
+export type OwnItemDraft = { key: string; target: OwnTarget; amount: string; unitId: string; kind?: 'dish' | 'food' }
 export type OwnOptionDraft = { name: string; allDays: boolean; items: OwnItemDraft[] }
 export type OwnItemInput = { dishId: string } | { foodId: string; amount: number | null; unitId: string | null }
 export type OwnOptionInput = { name: string; description?: string; allDays: boolean; items: OwnItemInput[] }

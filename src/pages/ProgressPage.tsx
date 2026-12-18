@@ -10,7 +10,8 @@ import { Card } from '@/components/ui/card'
 import { todayISO } from '@/lib/dates'
 import { measureGroups, type ChartPeriod } from '@/lib/measureStats'
 import { buildProgressView } from '@/lib/progressView'
-import { PERSON_PARAM, ROUTES } from '@/routes/paths'
+import { PERSON_PARAM, ROUTES, TAB_PARAM, type ProgressView } from '@/routes/paths'
+import { FoodTab } from '@/pages/progress/FoodTab'
 import { MeasureCards } from '@/pages/progress/MeasureCards'
 import { MeasurementsHistory } from '@/pages/progress/MeasurementsHistory'
 import { QuickWeight } from '@/pages/progress/QuickWeight'
@@ -24,20 +25,22 @@ type ScreenProps = {
   meId: string
   isAdmin: boolean
   onPerson: (userId: string) => void
+  view: ProgressView
+  onView: (view: ProgressView) => void
 }
 
 // Qué plegable está abierto: son exclusivos (hoy solo el historial; las fotos llegan con la revisión).
 type Panel = 'history' | null
 
 function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData; changeMeasurements: (update: (current: ProgressData['measurements']) => ProgressData['measurements']) => void }) {
-  const { householdId, userId, meId, isAdmin, onPerson, changeMeasurements } = props
+  const { householdId, userId, meId, isAdmin, onPerson, changeMeasurements, view: tab, onView } = props
   const { members, profile, measurements, activity, periods } = data
   const [period, setPeriod] = useState<ChartPeriod>('4w')
   const [panel, setPanel] = useState<Panel>(null)
   const [quick, setQuick] = useState(false)
   const today = todayISO()
   const member = members.find((item) => item.userId === userId)
-  const view = useMemo(() => buildProgressView(profile, measurements, activity, periods, today, new Date(`${today}T12:00:00`)), [profile, measurements, activity, periods, today])
+  const progress = useMemo(() => buildProgressView(profile, measurements, activity, periods, today, new Date(`${today}T12:00:00`)), [profile, measurements, activity, periods, today])
   const groups = useMemo(() => measureGroups(measurements, profile?.goal ?? null), [measurements, profile])
   if (!member) return <Navigate to={ROUTES.more} replace />
   // La misma regla que private.can_edit_person en la base de datos.
@@ -67,67 +70,86 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
             onChange={onPerson}
           />
         )}
-        <VerdictCard verdict={view.verdict} rate={view.rate} />
-        <Card>
-          <WeightChart
-            series={view.series}
-            today={today}
-            person={person}
-            name={member.displayName}
-            period={period}
-            onPeriodChange={setPeriod}
-            showTrend={view.rate.status === 'ok'}
-            female={profile?.sex === 'female'}
-          />
-        </Card>
-        {canEdit &&
-          (quick ? (
-            <QuickWeight
-              key={todayEntry?.id ?? 'new'}
-              householdId={householdId}
-              userId={userId}
-              today={today}
-              existing={todayEntry}
-              onSaved={(saved) => {
-                changeMeasurements((current) => [...current.filter((item) => item.id !== saved.id), saved])
-                setQuick(false)
-              }}
-              onCancel={() => setQuick(false)}
-            />
-          ) : (
-            <Button type="button" className="min-h-11" onClick={() => setQuick(true)}>
-              <Plus aria-hidden />
-              Apuntar peso de hoy
-            </Button>
-          ))}
-        <h2 className="pt-[18px] text-section">Medidas</h2>
-        {groups.length === 0 ? (
-          <Card>
-            <p className="text-body text-muted-foreground">Aún no hay medidas. Apunta tu peso de hoy o añade la de tu última sesión.</p>
-          </Card>
-        ) : (
-          <MeasureCards
-            groups={groups}
-            today={today}
-            userId={userId}
-            emptyGirth={<p className="text-body text-muted-foreground">Aún no hay perímetros. Se apuntan al añadir una medida en el historial.</p>}
-          />
-        )}
-        <MeasurementsHistory
-          householdId={householdId}
-          userId={userId}
-          displayName={member.displayName}
-          today={today}
-          canEdit={canEdit}
-          measurements={measurements}
-          open={panel === 'history'}
-          onToggle={() => setPanel((current) => (current === 'history' ? null : 'history'))}
-          onChange={changeMeasurements}
+        <Segmented
+          label="Ver"
+          options={[
+            { value: 'peso', label: 'Peso' },
+            { value: 'comida', label: 'Comida' },
+          ]}
+          value={tab}
+          onChange={onView}
         />
+        {tab === 'comida' ? (
+          <FoodTab householdId={householdId} userId={userId} name={member.displayName} person={person} today={today} activity={activity} />
+        ) : (
+          <>
+          <VerdictCard verdict={progress.verdict} rate={progress.rate} />
+          <Card>
+            <WeightChart
+              series={progress.series}
+              today={today}
+              person={person}
+              name={member.displayName}
+              period={period}
+              onPeriodChange={setPeriod}
+              showTrend={progress.rate.status === 'ok'}
+              female={profile?.sex === 'female'}
+            />
+          </Card>
+          {canEdit &&
+            (quick ? (
+              <QuickWeight
+                key={todayEntry?.id ?? 'new'}
+                householdId={householdId}
+                userId={userId}
+                today={today}
+                existing={todayEntry}
+                onSaved={(saved) => {
+                  changeMeasurements((current) => [...current.filter((item) => item.id !== saved.id), saved])
+                  setQuick(false)
+                }}
+                onCancel={() => setQuick(false)}
+              />
+            ) : (
+              <Button type="button" className="min-h-11" onClick={() => setQuick(true)}>
+                <Plus aria-hidden />
+                Apuntar peso de hoy
+              </Button>
+            ))}
+          <h2 className="pt-[18px] text-section">Medidas</h2>
+          {groups.length === 0 ? (
+            <Card>
+              <p className="text-body text-muted-foreground">Aún no hay medidas. Apunta tu peso de hoy o añade la de tu última sesión.</p>
+            </Card>
+          ) : (
+            <MeasureCards
+              groups={groups}
+              today={today}
+              userId={userId}
+              emptyGirth={<p className="text-body text-muted-foreground">Aún no hay perímetros. Se apuntan al añadir una medida en el historial.</p>}
+            />
+          )}
+          <MeasurementsHistory
+            householdId={householdId}
+            userId={userId}
+            displayName={member.displayName}
+            today={today}
+            canEdit={canEdit}
+            measurements={measurements}
+            open={panel === 'history'}
+            onToggle={() => setPanel((current) => (current === 'history' ? null : 'history'))}
+            onChange={changeMeasurements}
+          />
+          </>
+        )}
       </div>
     </>
   )
 }
+
+// «Peso» es la vista por defecto y no se escribe en la dirección.
+const withView = (params: Record<string, string>, view: ProgressView): Record<string, string> =>
+  view === 'comida' ? { ...params, [TAB_PARAM]: view } : params
 
 export function ProgressPage() {
   const auth = useAuth()
@@ -135,6 +157,7 @@ export function ProgressPage() {
   if (auth.status !== 'signedIn' || !auth.membership) return null
   const meId = auth.session.user.id
   const userId = params.get(PERSON_PARAM) ?? meId
+  const view: ProgressView = params.get(TAB_PARAM) === 'comida' ? 'comida' : 'peso'
   return (
     <ProgressScreen
       key={userId}
@@ -142,7 +165,9 @@ export function ProgressPage() {
       userId={userId}
       meId={meId}
       isAdmin={auth.membership.role === 'admin'}
-      onPerson={(next) => setParams({ [PERSON_PARAM]: next }, { replace: true })}
+      onPerson={(next) => setParams(withView({ [PERSON_PARAM]: next }, view), { replace: true })}
+      view={view}
+      onView={(next) => setParams(withView({ [PERSON_PARAM]: userId }, next), { replace: true })}
     />
   )
 }

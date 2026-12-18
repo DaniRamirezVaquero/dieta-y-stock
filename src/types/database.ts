@@ -391,6 +391,84 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"extra_meal_items": {
+                  Row: {
+                    "extra_meal_id": string,"food_id": string,"grams": number,"household_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "extra_meal_id": string,"food_id": string,"grams": number,"household_id": string,"user_id": string
+                  }
+                  Update: {
+                    "extra_meal_id"?: string,"food_id"?: string,"grams"?: number,"household_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "extra_meal_items_food_fkey"
+      columns: ["household_id","food_id"]
+isOneToOne: false
+      referencedRelation: "foods"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "extra_meal_items_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "extra_meal_items_person_fkey"
+      columns: ["household_id","extra_meal_id","user_id"]
+isOneToOne: false
+      referencedRelation: "extra_meal_people"
+      referencedColumns: ["household_id","extra_meal_id","user_id"]
+    }
+                  ]
+                },"extra_meal_people": {
+                  Row: {
+                    "carbs_g": number | null,"confirmed_at": string | null,"estimate_source": string | null,"estimate_text": string | null,"extra_meal_id": string,"fat_g": number | null,"household_id": string,"kcal": number | null,"missing": NonNullable<Json>,"protein_g": number | null,"source": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "carbs_g"?: number | null,"confirmed_at"?: string | null,"estimate_source"?: string | null,"estimate_text"?: string | null,"extra_meal_id": string,"fat_g"?: number | null,"household_id": string,"kcal"?: number | null,"missing"?: NonNullable<Json>,"protein_g"?: number | null,"source": string,"user_id": string
+                  }
+                  Update: {
+                    "carbs_g"?: number | null,"confirmed_at"?: string | null,"estimate_source"?: string | null,"estimate_text"?: string | null,"extra_meal_id"?: string,"fat_g"?: number | null,"household_id"?: string,"kcal"?: number | null,"missing"?: NonNullable<Json>,"protein_g"?: number | null,"source"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "extra_meal_people_extra_fkey"
+      columns: ["household_id","extra_meal_id"]
+isOneToOne: false
+      referencedRelation: "extra_meals"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "extra_meal_people_member_fkey"
+      columns: ["household_id","user_id"]
+isOneToOne: false
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
+    }
+                  ]
+                },"extra_meals": {
+                  Row: {
+                    "away": boolean,"created_at": string,"created_by": string | null,"household_id": string,"id": string,"meal_time": string,"name": string | null,"plan_date": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "away"?: boolean,"created_at"?: string,"created_by"?: string | null,"household_id": string,"id"?: string,"meal_time": string,"name"?: string | null,"plan_date": string
+                  }
+                  Update: {
+                    "away"?: boolean,"created_at"?: string,"created_by"?: string | null,"household_id"?: string,"id"?: string,"meal_time"?: string,"name"?: string | null,"plan_date"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "extra_meals_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"food_presence": {
                   Row: {
                     "changed_at": string,"changed_by": string | null,"food_id": string,"household_id": string,"in_stock": boolean,"list_week": string | null
@@ -1179,14 +1257,14 @@ isOneToOne: false
                   ]
                 },"stock_movements": {
                   Row: {
-                    "created_at": string,"delta": number,"for_user": string | null,"from_location": Database["public"]['Enums']["storage_location"] | null,"household_id": string,"id": string,"item_id": string,"kind": Database["public"]['Enums']["stock_movement_kind"],"meal": Database["public"]['Enums']["meal_type"] | null,"plan_date": string | null,"to_location": Database["public"]['Enums']["storage_location"] | null,"user_id": string | null
+                    "created_at": string,"delta": number,"extra_meal_id": string | null,"for_user": string | null,"from_location": Database["public"]['Enums']["storage_location"] | null,"household_id": string,"id": string,"item_id": string,"kind": Database["public"]['Enums']["stock_movement_kind"],"meal": Database["public"]['Enums']["meal_type"] | null,"plan_date": string | null,"to_location": Database["public"]['Enums']["storage_location"] | null,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"delta": number,"for_user"?: string | null,"from_location"?: Database["public"]['Enums']["storage_location"] | null,"household_id": string,"id"?: string,"item_id": string,"kind": Database["public"]['Enums']["stock_movement_kind"],"meal"?: Database["public"]['Enums']["meal_type"] | null,"plan_date"?: string | null,"to_location"?: Database["public"]['Enums']["storage_location"] | null,"user_id"?: string | null
+                    "created_at"?: string,"delta": number,"extra_meal_id"?: string | null,"for_user"?: string | null,"from_location"?: Database["public"]['Enums']["storage_location"] | null,"household_id": string,"id"?: string,"item_id": string,"kind": Database["public"]['Enums']["stock_movement_kind"],"meal"?: Database["public"]['Enums']["meal_type"] | null,"plan_date"?: string | null,"to_location"?: Database["public"]['Enums']["storage_location"] | null,"user_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"delta"?: number,"for_user"?: string | null,"from_location"?: Database["public"]['Enums']["storage_location"] | null,"household_id"?: string,"id"?: string,"item_id"?: string,"kind"?: Database["public"]['Enums']["stock_movement_kind"],"meal"?: Database["public"]['Enums']["meal_type"] | null,"plan_date"?: string | null,"to_location"?: Database["public"]['Enums']["storage_location"] | null,"user_id"?: string | null
+                    "created_at"?: string,"delta"?: number,"extra_meal_id"?: string | null,"for_user"?: string | null,"from_location"?: Database["public"]['Enums']["storage_location"] | null,"household_id"?: string,"id"?: string,"item_id"?: string,"kind"?: Database["public"]['Enums']["stock_movement_kind"],"meal"?: Database["public"]['Enums']["meal_type"] | null,"plan_date"?: string | null,"to_location"?: Database["public"]['Enums']["storage_location"] | null,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1195,6 +1273,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "meal_confirmations"
       referencedColumns: ["household_id","plan_date","meal"]
+    },{
+      foreignKeyName: "stock_movements_extra_fkey"
+      columns: ["household_id","extra_meal_id"]
+isOneToOne: false
+      referencedRelation: "extra_meals"
+      referencedColumns: ["household_id","id"]
     },{
       foreignKeyName: "stock_movements_household_id_fkey"
       columns: ["household_id"]
@@ -1294,6 +1378,9 @@ isOneToOne: false
 "close_stock":
 { Args: { "hid": string,"item": string }; Returns: undefined
                            },
+"confirm_extra_meal":
+{ Args: { "extra_id": string,"hid": string,"person"?: string }; Returns: Json
+                           },
 "confirm_meal":
 { Args: { "cooked"?: Json,"finished"?: Json,"hid": string,"lines"?: Json,"on_date": string,"people": Json,"which_meal": Database["public"]['Enums']["meal_type"] }; Returns: Json
                            },
@@ -1308,6 +1395,9 @@ isOneToOne: false
                            },
 "create_own_option":
 { Args: { "all_days"?: boolean,"description": string,"for_meal": Database["public"]['Enums']["meal_type"],"hid": string,"items": Json,"name": string,"slot"?: string }; Returns: Json
+                           },
+"delete_extra_meal":
+{ Args: { "extra_id": string,"hid": string }; Returns: undefined
                            },
 "delete_own_option":
 { Args: { "hid": string,"own_id": string }; Returns: undefined
@@ -1362,6 +1452,9 @@ isOneToOne: false
                            },
 "save_dish":
 { Args: { "dish": Json,"hid": string,"ingredients": Json }; Returns: string
+                           },
+"save_extra_meal":
+{ Args: { "at_time": string,"extra_id": string,"extra_name": string,"hid": string,"is_away": boolean,"on_date": string,"people": Json }; Returns: string
                            },
 "save_food":
 { Args: { "food": Json,"hid": string,"units": Json }; Returns: string
@@ -1441,6 +1534,9 @@ isOneToOne: false
                            },
 "sync_meal_needs":
 { Args: { "from_date": string,"hid": string,"needs": Json,"to_date": string }; Returns: undefined
+                           },
+"undo_extra_meal":
+{ Args: { "extra_id": string,"hid": string,"person": string }; Returns: undefined
                            },
 "undo_meal_confirmation":
 { Args: { "hid": string,"on_date": string,"person": string,"which_meal": Database["public"]['Enums']["meal_type"] }; Returns: undefined

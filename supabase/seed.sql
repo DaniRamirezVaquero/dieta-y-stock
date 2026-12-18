@@ -242,6 +242,17 @@ begin
       'quantity', 120
     ))
   );
+  -- Comida puntual (fase 48): una merienda extra de Dani hoy a las 17:30, pendiente, con alimentos de casa (datos demo).
+  perform public.save_extra_meal(
+    hid, null, current_date, time '17:30', 'Fruta y yogur', false,
+    jsonb_build_array(jsonb_build_object(
+      'user_id', dani_id, 'source', 'foods',
+      'items', jsonb_build_array(
+        jsonb_build_object('food_id', (select f.id from public.foods f where f.household_id = hid and f.name = 'Naranja'), 'grams', 200),
+        jsonb_build_object('food_id', (select f.id from public.foods f where f.household_id = hid and lower(f.name) = 'yogur natural'), 'grams', 125)),
+      'kcal', 160, 'protein_g', 7, 'carbs_g', 26, 'fat_g', 3
+    ))
+  );
   -- Ticket de Mercadona (fase 8): equivalencias ya aprendidas. Las claves van normalizadas (sin tildes, minúsculas).
   insert into public.receipt_aliases (household_id, alias, food_id, unit_grams, ignored)
   select hid, v.alias, f.id, v.unit_grams, false

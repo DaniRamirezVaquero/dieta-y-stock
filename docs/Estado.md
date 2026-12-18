@@ -6,7 +6,7 @@ Foto corta para coordinar sin releer la PRD entera. La fuente de verdad sigue si
 
 ## En curso
 
-- Nada en curso.
+- Carril motor y datos: bug 84 (test pgTAP `meal_auto_confirm` con la fecha de Madrid), hilo en PR; las PR 44 y 45 esperan a este test.
 
 ## Hecho recientemente
 

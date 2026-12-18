@@ -37,6 +37,7 @@ test('admin crea la casa y la pareja se une como consulta', async ({ page }, tes
   await expect(page.getByRole('link', { name: 'Hoy' })).toHaveAttribute('aria-current', 'page')
 
   await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByText('Ajustes').click()
   await expect(page.getByText('Miembro', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Código para invitar')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Cambiar nombre' })).toHaveCount(0)

@@ -30,11 +30,15 @@ async function addMeasurement(page: Page, weight: string, bodyFat: string) {
   await addMeasurementFromProfile(page, weight, bodyFat)
 }
 
+// El resumen de «Más» es de quien mira; para abrir el perfil de la otra persona se cambia antes el selector.
 async function openProfileFromMore(page: Page, name: string) {
-  const href = await page.getByRole('link', { name: `Progreso de ${name}` }).getAttribute('href')
-  const userId = new URL(href ?? '', 'http://localhost').searchParams.get('persona')
-  if (!userId) throw new Error(`No se encontró la persona de ${name} en el resumen de Más`)
-  await page.goto(`/mas/perfil/${userId}`)
+  await selectPerson(page, name)
+  await page.getByRole('link', { name: `Perfil de ${name}` }).click()
+}
+
+async function selectPerson(page: Page, name: string) {
+  const summary = page.getByRole('link', { name: `Progreso de ${name}` })
+  if (!(await summary.isVisible())) await page.getByRole('group', { name: 'Ver resumen de' }).getByText(name, { exact: true }).click()
 }
 
 test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, testInfo) => {
@@ -82,6 +86,7 @@ test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, tes
   // La pareja: lee el perfil de Daniel y edita el suyo
   await signIn(page, viewerEmail)
   await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await selectPerson(page, 'Daniel')
   await expect(page.getByRole('link', { name: 'Progreso de Daniel' })).toContainText('1.928')
   await openProfileFromMore(page, 'Daniel')
   await expect(page.getByText('Solo Daniel puede cambiar sus datos.')).toBeVisible()

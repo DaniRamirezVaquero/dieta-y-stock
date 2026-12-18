@@ -78,7 +78,7 @@ async function takeShots(page: Page, date: string) {
     await expect(page.getByRole('heading', { name: 'Reparto de la olla' })).toBeVisible()
     await page.screenshot({ path: `${SHOTS_DIR}/ficha-${scheme}.png`, fullPage: true })
     await page.goto('/mas')
-    await page.getByRole('link', { name: /Laura/ }).click()
+    await page.getByRole('link', { name: 'Perfil de Laura' }).click()
     await expect(page.getByRole('heading', { name: 'Comidas y batido' })).toBeVisible()
     await page.screenshot({ path: `${SHOTS_DIR}/perfil-comidas-${scheme}.png`, fullPage: true })
     await page.goto('/mas/alimentos')
@@ -142,7 +142,7 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   // Laura: perfil y medida, sin batido
   await signIn(page, partnerEmail)
   await page.getByRole('link', { name: 'Más', exact: true }).click()
-  await page.getByRole('link', { name: /Laura/ }).click()
+  await page.getByRole('link', { name: 'Perfil de Laura' }).click()
   await page.getByRole('button', { name: 'Mujer' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await fillProfile(page, '1992-03-01', '165')

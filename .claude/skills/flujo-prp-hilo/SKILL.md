@@ -57,6 +57,6 @@ No abras la app ni hagas capturas. Cuando la PR exista:
 - Una fase por hilo; no encadena la siguiente.
 - Pantalla nueva o rediseñada (o tarjeta que cambia, o controles que cambian de patrón): no la inventa. Si no hay boceto aprobado por Dani, lo prepara así y para:
   1. Un subagente con `model: opus` diseña el boceto (lee antes `DESIGN.md` y `PRODUCT.md`).
-  2. Lo guarda como HTML autocontenido en `/mnt/project-files/bocetos/<tema>/` y lo **adjunta al mensaje** (`attached_outputs`) para que Dani lo vea renderizado. Nunca un enlace a GitHub, donde solo se ve el código.
+  2. Lo construye como **artefacto de Claude** (desde el 18-12-2026; no HTML adjunto) y enlaza el artefacto en el mensaje, para que Dani pueda señalar elementos y mencionarlos en el chat. Los HTML antiguos se quedan. Nunca un enlace a GitHub, donde solo se ve el código.
   3. Una vez aprobado, la implementación la hacen subagentes con `model: sonnet`.
 - Habla en español.

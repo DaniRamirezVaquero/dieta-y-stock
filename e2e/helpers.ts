@@ -81,3 +81,16 @@ export async function importDietStartingToday(page: Page, startsOn: string) {
   await page.getByRole('link', { name: 'Dieta de ejemplo' }).click()
   await expect(page.getByRole('heading', { name: 'Dieta de ejemplo' })).toBeVisible()
 }
+
+// Añade una medida desde «Progreso» (la lista de medidas ya no está en el perfil) y vuelve al perfil.
+export async function addMeasurementFromProfile(page: Page, weight: string, bodyFat: string) {
+  await page.getByRole('link', { name: /Progreso: peso, medidas/ }).click()
+  await page.getByRole('button', { name: 'Historial de medidas' }).click()
+  await page.getByRole('button', { name: '+ Nueva medida' }).click()
+  await page.getByLabel('Peso (kg)').fill(weight)
+  await page.getByLabel('Grasa (%)').fill(bodyFat)
+  await page.getByRole('button', { name: 'Guardar medida' }).click()
+  await expect(page.getByRole('button', { name: '+ Nueva medida' })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('button', { name: 'Guardar perfil' })).toBeVisible()
+}

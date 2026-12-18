@@ -14,6 +14,7 @@ import type { DayData } from '@/lib/today'
 import type { CookingBatch } from '@/lib/planResolve'
 import type { Profile } from '@/lib/profiles'
 import { targetFor, type TargetStatus } from '@/lib/targets'
+import { trendLine, type TrendLine } from '@/lib/weightTrend'
 
 export type DayPerson = {
   member: Member
@@ -34,6 +35,8 @@ export type DayPerson = {
   addedMacros: AddedMacros
   // Su horario de comidas: a qué hora cuenta lo que se deriva solo para esta persona (pendingMeals.ts).
   mealTimes: MealTimes
+  // Fase 43: la tendencia del peso («77,8 kg · −0,3 kg/sem»); null sin ritmo fiable. Opcional para quien arma una persona a mano.
+  trend?: TrendLine | null
 }
 export type DayView = {
   menu: MenuEntry[]
@@ -228,6 +231,10 @@ export function buildDayView(data: DayData, date: string): DayView {
       additions,
       addedMacros: addedMacrosByMeal(additions, portions?.shake ?? null, catalog),
       mealTimes: data.mealTimes?.get(member.userId) ?? DEFAULT_MEAL_TIMES,
+      trend: trendLine(
+        data.measurements.filter((item) => item.userId === member.userId),
+        date,
+      ),
     }
   })
   return { menu, hasDiets: data.diets.length > 0, people, catalog, dietLabel: dietLabelOf(menu, date), stock: data.stock, presence: data.presence, confirmations: data.confirmations, batches: data.plan.batches }

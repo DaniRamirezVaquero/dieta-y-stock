@@ -18,8 +18,6 @@ const mocks = vi.hoisted(() => ({
   saveMealTimes: vi.fn(),
   fetchFoods: vi.fn(),
   saveProfile: vi.fn(),
-  saveMeasurement: vi.fn(),
-  deleteMeasurement: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -47,8 +45,6 @@ vi.mock('@/lib/profiles', async (importOriginal) => ({
   fetchMealTimes: mocks.fetchMealTimes,
   saveMealTimes: mocks.saveMealTimes,
   saveProfile: mocks.saveProfile,
-  saveMeasurement: mocks.saveMeasurement,
-  deleteMeasurement: mocks.deleteMeasurement,
 }))
 
 const MEMBERS = [
@@ -208,7 +204,7 @@ describe('ProfilePage', () => {
     setup('u2', 'u2')
 
     expect(await screen.findByRole('button', { name: 'Guardar perfil' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '+ Nueva medida' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Progreso/ })).toHaveAttribute('href', '/mas/progreso?persona=u2')
   })
 
   it('la pareja ve el perfil de Daniel en solo lectura', async () => {
@@ -216,7 +212,6 @@ describe('ProfilePage', () => {
 
     expect(await screen.findByText('Solo Daniel puede cambiar sus datos.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Guardar perfil' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '+ Nueva medida' })).not.toBeInTheDocument()
     expect(screen.getByText(/Cómo sale/)).toBeInTheDocument()
   })
 
@@ -437,56 +432,6 @@ describe('ProfilePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Solo puedes cambiar tus propios datos.')
   })
 
-  it('da de alta una medida con coma decimal', async () => {
-    mocks.saveMeasurement.mockResolvedValue({
-      data: { ...MEASUREMENT, id: 'm2', measuredOn: '2026-10-25', weightKg: 82.4 },
-      error: null,
-    })
-    setup('u1', 'u1')
-
-    await userEvent.click(await screen.findByRole('button', { name: '+ Nueva medida' }))
-    await userEvent.type(screen.getByLabelText('Peso (kg)'), '82,4')
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar medida' }))
-
-    expect(mocks.saveMeasurement).toHaveBeenCalledWith(
-      'h1',
-      'u1',
-      expect.objectContaining({ weightKg: 82.4, bodyFatPct: null, source: 'tanita' }),
-      expect.any(String),
-      undefined,
-    )
-    expect(await screen.findByText(/^82,4/)).toBeInTheDocument()
-  })
-
-  it('muestra el error de medida duplicada', async () => {
-    mocks.saveMeasurement.mockResolvedValue({
-      data: null,
-      error: { message: 'Ya hay una medida ese día. Edítala en el histórico.' },
-    })
-    setup('u1', 'u1')
-
-    await userEvent.click(await screen.findByRole('button', { name: '+ Nueva medida' }))
-    await userEvent.type(screen.getByLabelText('Peso (kg)'), '80')
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar medida' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ya hay una medida ese día')
-  })
-
-  it('borrar exige dos toques y recalcula el objetivo', async () => {
-    mocks.deleteMeasurement.mockResolvedValue({ data: 'm1', error: null })
-    setup('u1', 'u1')
-
-    await userEvent.click(await screen.findByRole('button', { name: /Editar la medida del 24 oct 2026/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Borrar' }))
-    expect(mocks.deleteMeasurement).not.toHaveBeenCalled()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Pulsa otra vez para borrar' }))
-
-    expect(mocks.deleteMeasurement).toHaveBeenCalledWith('m1')
-    expect(await screen.findByText('Aún no hay medidas. Apunta la de tu última sesión.')).toBeInTheDocument()
-    expect(screen.getByText('Añade una medida para calcular el objetivo.')).toBeInTheDocument()
-  })
-
   it('redirige a Más si la persona no es del hogar', async () => {
     mocks.fetchMembers.mockResolvedValue({ data: [MEMBERS[1]], error: null })
     setup('u1', 'u1')
@@ -501,3 +446,4 @@ describe('ProfilePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No hemos podido cargar el perfil.')
   })
 })
+

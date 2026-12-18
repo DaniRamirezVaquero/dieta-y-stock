@@ -19,6 +19,8 @@ export const ROUTES = {
   notifications: '/mas/avisos',
   health: '/mas/salud',
   profile: '/mas/perfil/:userId',
+  progress: '/mas/progreso',
+  progressMeasure: '/mas/progreso/:metric',
   foods: '/mas/alimentos',
   newFood: '/mas/alimentos/nuevo',
   dishes: '/mas/platos',
@@ -44,6 +46,10 @@ export const stockFoodPath = (foodId: string, location?: StorageLocation) =>
 export const newStockPath = (foodId?: string) => `${ROUTES.newStock}${foodId ? `?alimento=${foodId}` : ''}`
 export const stockLocationPath = (location: StorageLocation) => `${ROUTES.stock}?sitio=${location}`
 export const profilePath = (userId: string) => `/mas/perfil/${userId}`
+// «Progreso» de una persona (sin ella, la de quien mira) y el detalle de una de sus medidas.
+export const PERSON_PARAM = 'persona'
+export const progressPath = (userId?: string) => `${ROUTES.progress}${userId ? `?${PERSON_PARAM}=${userId}` : ''}`
+export const measurePath = (metricId: string, userId: string) => `${ROUTES.progress}/${metricId}?${PERSON_PARAM}=${userId}`
 export const foodPath = (id: string) => `${ROUTES.foods}/${id}`
 export const dishPath = (id: string) => `${ROUTES.dishes}/${id}`
 export const dietPath = (id: string) => `${ROUTES.diets}/${id}`

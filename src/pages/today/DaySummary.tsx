@@ -1,4 +1,4 @@
-import { ChevronDown, TriangleAlert } from 'lucide-react'
+import { ChevronDown, ChevronRight, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react'
 import { Fragment, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { PersonDot } from '@/components/PersonDot'
@@ -11,11 +11,11 @@ import { projectedDay } from '@/lib/dayProjection'
 import { dayIntake } from '@/lib/mealIntake'
 import { planKcalGap } from '@/lib/planCoverage'
 import type { MealConfirmation } from '@/lib/mealLogs'
-import { formatDecimal } from '@/lib/decimal'
+import { formatDecimal, formatSigned } from '@/lib/decimal'
 import { ZERO_MACROS, type Macros } from '@/lib/nutrition'
 import { usePersistedState, asBoolean } from '@/lib/usePersistedState'
 import { cn } from '@/lib/utils'
-import { profilePath } from '@/routes/paths'
+import { profilePath, progressPath } from '@/routes/paths'
 import { DayWarnings } from './DayWarnings'
 import { EatenBar } from './EatenBar'
 import { MacroBars } from './MacroBars'
@@ -90,6 +90,26 @@ function WarningsToggle({ warnings }: { warnings: DayWarning[] }) {
         {open && <DayWarnings warnings={warnings} />}
       </div>
     </div>
+  )
+}
+
+// Fase 43: una línea discreta con la tendencia del peso que lleva a «Progreso». Solo con un ritmo fiable.
+function TrendLink({ trend, userId }: { trend: NonNullable<DayPerson['trend']>; userId: string }) {
+  const Icon = trend.kgPerWeek > 0 ? TrendingUp : TrendingDown
+  return (
+    <Link
+      to={progressPath(userId)}
+      className="flex min-h-11 items-center gap-2 rounded-inner text-label font-normal text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+    >
+      <Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />
+      <span className="min-w-0 flex-1 tabular-nums">
+        <b className="text-foreground">{formatDecimal(trend.trendKg, 1)} kg</b> · {formatSigned(trend.kgPerWeek, 1)} kg/sem
+      </span>
+      <span className="inline-flex items-center gap-0.5">
+        Ver progreso
+        <ChevronRight className="size-4" strokeWidth={1.9} aria-hidden />
+      </span>
+    </Link>
   )
 }
 
@@ -222,6 +242,7 @@ export function DaySummary({ view, people, warningPeople = people, menu, confirm
                 </>
               )}
               <UnrecordedNote confirmations={confirmations} userId={member.userId} />
+              {isToday && entry.trend && <TrendLink trend={entry.trend} userId={member.userId} />}
             </li>
           )
         })}

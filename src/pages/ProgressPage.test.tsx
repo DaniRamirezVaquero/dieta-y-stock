@@ -1,0 +1,289 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { addDays, todayISO } from '@/lib/dates'
+import type { Measurement } from '@/lib/profiles'
+import { ProgressPage } from './ProgressPage'
+import { MeasureDetailPage } from './progress/MeasureDetailPage'
+
+const mocks = vi.hoisted(() => ({
+  useAuth: vi.fn(),
+  fetchMembers: vi.fn(),
+  fetchProfiles: vi.fn(),
+  fetchMeasurements: vi.fn(),
+  fetchDailyActivity: vi.fn(),
+  saveMeasurement: vi.fn(),
+  deleteMeasurement: vi.fn(),
+}))
+
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/targetPeriods', async (original) => ({
+  ...(await original<object>()),
+  fetchTargetPeriods: async () => ({ data: [], error: null }),
+}))
+vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
+vi.mock('@/lib/activity', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/activity')>()),
+  fetchDailyActivity: mocks.fetchDailyActivity,
+}))
+vi.mock('@/lib/household', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/household')>()),
+  fetchMembers: mocks.fetchMembers,
+}))
+vi.mock('@/lib/profiles', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/profiles')>()),
+  fetchProfiles: mocks.fetchProfiles,
+  fetchMeasurements: mocks.fetchMeasurements,
+  saveMeasurement: mocks.saveMeasurement,
+  deleteMeasurement: mocks.deleteMeasurement,
+}))
+
+const MEMBERS = [
+  { userId: 'u1', role: 'admin', displayName: 'Daniel', color: 'p1' },
+  { userId: 'u2', role: 'viewer', displayName: 'Ana', color: 'p2' },
+]
+
+const PROFILE = {
+  userId: 'u1',
+  sex: 'male',
+  birthDate: '1990-05-10',
+  heightCm: 178,
+  activityLevel: 'light',
+  useHealthActivity: false,
+  goal: 'lose_fat',
+  goalAdjustmentPct: -20,
+  proteinGPerKg: 2,
+  proteinMinGPerKg: 1.6,
+  fatGPerKg: 0.8,
+  lunchSharePct: 55,
+  shakeEnabled: false,
+  shakeMeal: 'snack',
+  shakeFoodId: null,
+  shakeReplacesMeal: false,
+}
+
+const TODAY = todayISO()
+const measure = (daysAgo: number, over: Partial<Measurement> = {}): Measurement => ({
+  id: `m${daysAgo}-${over.source ?? 'renpho'}`,
+  userId: 'u1',
+  measuredOn: addDays(TODAY, -daysAgo),
+  source: 'renpho',
+  weightKg: 80,
+  bodyFatPct: null,
+  muscleMassKg: null,
+  boneMassKg: null,
+  waterPct: null,
+  visceralFat: null,
+  deviceBmrKcal: null,
+  waistCm: null,
+  hipCm: null,
+  notes: null,
+  ...over,
+})
+// Pesajes diarios de hace 40 días a hoy, bajando 0,07 kg al día (unos 0,5 kg a la semana).
+const DAILY = Array.from({ length: 41 }, (_, daysAgo) => measure(daysAgo, { weightKg: 80 - 0.07 * (40 - daysAgo) }))
+const TANITA = [
+  measure(14, { id: 't1', source: 'tanita', bodyFatPct: 17.6, muscleMassKg: 61, waistCm: 85 }),
+  measure(0, { id: 't2', source: 'tanita', bodyFatPct: 17.2, muscleMassKg: 61.2, waistCm: 84.1, weightKg: 77.4 }),
+]
+
+function setup(viewer: 'u1' | 'u2', route = '/mas/progreso') {
+  mocks.useAuth.mockReturnValue({
+    status: 'signedIn',
+    session: { user: { id: viewer } },
+    membership: { householdId: 'h1', householdName: 'Casa', role: viewer === 'u1' ? 'admin' : 'viewer', displayName: 'x' },
+  })
+  const router = createMemoryRouter(
+    [
+      { path: '/mas', element: <p>Pantalla Más</p> },
+      { path: '/mas/progreso', element: <ProgressPage /> },
+      { path: '/mas/progreso/:metric', element: <MeasureDetailPage /> },
+    ],
+    { initialEntries: [route] },
+  )
+  render(<RouterProvider router={router} />)
+}
+
+const sorted = (list: Measurement[]) => [...list].sort((a, b) => b.measuredOn.localeCompare(a.measuredOn))
+
+describe('ProgressPage', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchMembers.mockResolvedValue({ data: MEMBERS, error: null })
+    mocks.fetchProfiles.mockResolvedValue({ data: [PROFILE], error: null })
+    mocks.fetchMeasurements.mockResolvedValue({ data: sorted(DAILY), error: null })
+    mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
+  })
+
+  it('con ritmo fiable enseña el veredicto, el peso de tendencia y su ritmo', async () => {
+    setup('u1')
+
+    expect(await screen.findByRole('heading', { name: 'Vas al ritmo de tu objetivo' })).toBeInTheDocument()
+    expect(screen.getByText(/Peso de tendencia/)).toBeInTheDocument()
+    expect(screen.getByText(/^−0,4\d kg\/sem$/)).toBeInTheDocument()
+    expect(screen.getByText(/El peso de un día varía hasta 1–1,5 kg/)).toBeInTheDocument()
+    expect(screen.queryByText(/antes de la regla/)).not.toBeInTheDocument()
+  })
+
+  it('sin 6 pesajes cuenta cuántos hay y no pinta la línea de tendencia', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: sorted([measure(0), measure(2), measure(5), measure(9)]), error: null })
+    setup('u1')
+
+    expect(await screen.findByRole('heading', { name: 'Aún faltan datos para ver el ritmo' })).toBeInTheDocument()
+    expect(screen.getByText(/4 de 6 pesajes/)).toBeInTheDocument()
+    expect(screen.getByText('La línea sale con más datos')).toBeInTheDocument()
+  })
+
+  it('en una mujer añade la nota de la regla', async () => {
+    mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, userId: 'u2', sex: 'female' }], error: null })
+    mocks.fetchMeasurements.mockResolvedValue({ data: [measure(0, { userId: 'u2' })], error: null })
+    setup('u1', '/mas/progreso?persona=u2')
+
+    expect(await screen.findByText('Puede subir ~0,5 kg antes de la regla.')).toBeInTheDocument()
+    expect(mocks.fetchMeasurements).toHaveBeenCalledWith('h1', 'u2')
+  })
+
+  it('cambia de persona con el selector', async () => {
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ana' }))
+
+    expect(mocks.fetchMeasurements).toHaveBeenLastCalledWith('h1', 'u2')
+  })
+
+  it('agrupa las medidas por fuente y cada tarjeta lleva a su detalle', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: sorted([...DAILY, ...TANITA.map((item) => ({ ...item, measuredOn: item.measuredOn }))]), error: null })
+    setup('u1')
+
+    const tanita = await screen.findByRole('region', { name: /Tanita/ })
+    expect(within(tanita).getByText('2 revisiones')).toBeInTheDocument()
+    const fat = within(tanita).getByRole('link', { name: /% graso/ })
+    expect(fat).toHaveAttribute('href', '/mas/progreso/grasa?persona=u1')
+    expect(within(fat).getByText('≈ −0,4 pt')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Casa/ })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Perímetros/ })).toBeInTheDocument()
+  })
+
+  it('sin perímetros lo dice', async () => {
+    setup('u1')
+
+    expect(await screen.findByText(/Aún no hay perímetros/)).toBeInTheDocument()
+  })
+
+  it('«Apuntar peso de hoy» guarda un pesaje a mano con coma decimal', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: sorted(DAILY.slice(1)), error: null })
+    mocks.saveMeasurement.mockResolvedValue({ data: measure(0, { id: 'new', source: 'manual', weightKg: 77.2 }), error: null })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Apuntar peso de hoy' }))
+    await userEvent.type(screen.getByLabelText('Peso de hoy (kg)'), '77,2')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(mocks.saveMeasurement).toHaveBeenCalledWith(
+      'h1',
+      'u1',
+      expect.objectContaining({ weightKg: 77.2, source: 'manual', measuredOn: TODAY }),
+      TODAY,
+      undefined,
+    )
+    expect(screen.queryByLabelText('Peso de hoy (kg)')).not.toBeInTheDocument()
+  })
+
+  it('si hoy ya hay un pesaje propio, lo cambia en vez de duplicarlo', async () => {
+    mocks.saveMeasurement.mockResolvedValue({ data: measure(0, { weightKg: 76.9 }), error: null })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Apuntar peso de hoy' }))
+    const field = screen.getByLabelText('Peso de hoy (kg)')
+    await userEvent.clear(field)
+    await userEvent.type(field, '76,9')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(mocks.saveMeasurement).toHaveBeenCalledWith('h1', 'u1', expect.objectContaining({ weightKg: 76.9, source: 'renpho' }), TODAY, `m0-renpho`)
+  })
+
+  it('quien mira a otra persona (sin ser admin) no puede apuntar ni editar', async () => {
+    setup('u2', '/mas/progreso?persona=u1')
+
+    await screen.findByRole('heading', { name: 'Progreso' })
+    expect(await screen.findByText('Solo Daniel puede cambiar sus datos.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Apuntar peso de hoy' })).not.toBeInTheDocument()
+  })
+
+  it('el historial de medidas se despliega, da de alta una medida y borra con dos toques', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [TANITA[1]], error: null })
+    mocks.saveMeasurement.mockResolvedValue({ data: { ...TANITA[1], id: 'n1', measuredOn: addDays(TODAY, -1), weightKg: 82.4 }, error: null })
+    mocks.deleteMeasurement.mockResolvedValue({ data: 't2', error: null })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Historial de medidas' }))
+    await userEvent.click(screen.getByRole('button', { name: '+ Nueva medida' }))
+    await userEvent.type(screen.getByLabelText('Peso (kg)'), '82,4')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar medida' }))
+    expect(mocks.saveMeasurement).toHaveBeenCalledWith('h1', 'u1', expect.objectContaining({ weightKg: 82.4 }), TODAY, undefined)
+
+    await userEvent.click((await screen.findAllByRole('button', { name: /Editar la medida del/ }))[0])
+    await userEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+    expect(mocks.deleteMeasurement).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Pulsa otra vez para borrar' }))
+    expect(mocks.deleteMeasurement).toHaveBeenCalled()
+  })
+
+  it('redirige a Más si la persona no es del hogar', async () => {
+    setup('u1', '/mas/progreso?persona=desconocido')
+
+    expect(await screen.findByText('Pantalla Más')).toBeInTheDocument()
+  })
+
+  it('avisa si no se puede cargar', async () => {
+    mocks.fetchProfiles.mockResolvedValue({ data: null, error: { message: 'red' } })
+    setup('u1')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No hemos podido cargar el progreso.')
+  })
+})
+
+describe('MeasureDetailPage', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchMembers.mockResolvedValue({ data: MEMBERS, error: null })
+    mocks.fetchProfiles.mockResolvedValue({ data: [PROFILE], error: null })
+    mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
+    mocks.fetchMeasurements.mockResolvedValue({
+      data: sorted([
+        measure(60, { id: 't0', source: 'tanita', waistCm: 87 }),
+        measure(30, { id: 't1', source: 'tanita', waistCm: 85 }),
+        measure(0, { id: 't2', source: 'tanita', waistCm: 84.1 }),
+      ]),
+      error: null,
+    })
+  })
+
+  it('enseña la gráfica, compara con la anterior y la primera, y lista el historial', async () => {
+    setup('u1', '/mas/progreso/cintura?persona=u1')
+
+    expect(await screen.findByRole('heading', { name: 'Cintura' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Cintura de Daniel/ })).toBeInTheDocument()
+    // Anterior: 85 → 84,1 queda dentro del ruido (< 2 cm).
+    expect(screen.getAllByText('≈ −0,9 cm').length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Primera' }))
+    expect(screen.getAllByText('−2,9 cm').length).toBeGreaterThan(0)
+    const history = screen.getByRole('heading', { name: 'Historial' }).nextElementSibling as HTMLElement
+    expect(within(history).getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('«Otra fecha» elige entre las fechas medidas', async () => {
+    setup('u1', '/mas/progreso/cintura?persona=u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Otra fecha' }))
+
+    expect(screen.getByLabelText('Fecha')).toBeInTheDocument()
+  })
+
+  it('una medida desconocida vuelve a Progreso', async () => {
+    setup('u1', '/mas/progreso/loquesea?persona=u1')
+
+    expect(await screen.findByRole('heading', { name: /Aún faltan datos/ })).toBeInTheDocument()
+  })
+})

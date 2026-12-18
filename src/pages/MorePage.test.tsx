@@ -257,6 +257,12 @@ describe('MorePage', () => {
     expect(mocks.signOut).toHaveBeenCalled()
   })
 
+  it.each(['admin', 'viewer'] as const)('%s ve el enlace a su Progreso', async (role) => {
+    setup(role)
+
+    expect(await screen.findByRole('link', { name: 'Progreso' })).toHaveAttribute('href', expect.stringMatching(/^\/mas\/progreso\?persona=/))
+  })
+
   it.each(['admin', 'viewer'] as const)('%s ve los enlaces de Cocina', async (role) => {
     setup(role)
 

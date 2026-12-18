@@ -1,7 +1,8 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, TrendingDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { LinkRow } from '@/components/LinkRow'
 import { PageHeader } from '@/components/PageHeader'
 import { TargetBreakdown } from '@/components/TargetSummary'
 import { Button } from '@/components/ui/button'
@@ -10,29 +11,24 @@ import { addDays, todayISO } from '@/lib/dates'
 import { fetchFoods } from '@/lib/foods'
 import { fetchMembers, type Member, type Membership } from '@/lib/household'
 import {
-  deleteMeasurement,
   fetchMealTimes,
   fetchMeasurements,
   fetchProfiles,
   saveMealTimes,
-  saveMeasurement,
   saveProfile,
   type Measurement,
-  type MeasurementDraft,
   type Profile,
 } from '@/lib/profiles'
 import { DEFAULT_MEAL_TIMES, type MealTimes } from '@/lib/mealSchedule'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import { targetFor } from '@/lib/targets'
 import { MealTimesForm } from '@/pages/profile/MealTimesForm'
-import { MeasurementForm } from '@/pages/profile/MeasurementForm'
-import { MeasurementList } from '@/pages/profile/MeasurementList'
 import { proteinFoodsOf, type ProteinFood } from '@/pages/profile/mealSettings'
 import { ProfileForm, ProfileReadOnly } from '@/pages/profile/ProfileForm'
 import { PeriodsSection } from '@/pages/profile/PeriodsSection'
 import { ProteinWeekCard } from '@/pages/profile/ProteinWeekCard'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
-import { ROUTES } from '@/routes/paths'
+import { progressPath, ROUTES } from '@/routes/paths'
 
 type LoadState =
   | { status: 'loading' }
@@ -49,14 +45,6 @@ type LoadState =
       mealTimes: MealTimes
       mealTimesError: string | null
     }
-
-const byDateDesc = (a: Measurement, b: Measurement): number => b.measuredOn.localeCompare(a.measuredOn)
-
-// Sustituye o añade una medida sin mutar la lista.
-const upsertMeasurement = (list: Measurement[], saved: Measurement): Measurement[] =>
-  [...list.filter((item) => item.id !== saved.id), saved].sort(byDateDesc)
-
-type EditorState = { mode: 'closed' } | { mode: 'new' } | { mode: 'edit'; measurement: Measurement }
 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -84,8 +72,6 @@ type ProfileContentProps = {
   mealTimesError: string | null
   onProfileSaved: (profile: Profile) => void
   onPeriodsChange: (update: (current: TargetPeriod[]) => TargetPeriod[]) => void
-  // Recibe una función para no depender de la lista capturada al render (guardados casi simultáneos).
-  onMeasurementsChange: (update: (current: Measurement[]) => Measurement[]) => void
 }
 
 function ProfileContent({
@@ -102,9 +88,7 @@ function ProfileContent({
   mealTimesError,
   onProfileSaved,
   onPeriodsChange,
-  onMeasurementsChange,
 }: ProfileContentProps) {
-  const [editor, setEditor] = useState<EditorState>({ mode: 'closed' })
   const today = todayISO()
   const status = targetFor(profile, measurements, new Date(), activity, periods)
 
@@ -118,22 +102,6 @@ function ProfileContent({
   async function handleMealTimesSubmit(next: MealTimes): Promise<string | null> {
     const { error } = await saveMealTimes(membership.householdId, member.userId, next)
     return error ? error.message : null
-  }
-
-  async function handleMeasurementSubmit(draft: MeasurementDraft, id?: string): Promise<string | null> {
-    const { data, error } = await saveMeasurement(membership.householdId, member.userId, draft, today, id)
-    if (error) return error.message
-    onMeasurementsChange((current) => upsertMeasurement(current, data))
-    setEditor({ mode: 'closed' })
-    return null
-  }
-
-  async function handleMeasurementDelete(id: string): Promise<string | null> {
-    const { error } = await deleteMeasurement(id)
-    if (error) return error.message
-    onMeasurementsChange((current) => current.filter((item) => item.id !== id))
-    setEditor({ mode: 'closed' })
-    return null
   }
 
   return (
@@ -196,34 +164,10 @@ function ProfileContent({
         </Section>
       )}
 
-      <Section
-        title="Medidas"
-        action={
-          canEdit && editor.mode === 'closed' ? (
-            <Button type="button" variant="outline" onClick={() => setEditor({ mode: 'new' })}>
-              + Nueva medida
-            </Button>
-          ) : undefined
-        }
-      >
-        {canEdit && editor.mode !== 'closed' && (
-          <MeasurementForm
-            key={editor.mode === 'edit' ? editor.measurement.id : 'new'}
-            initial={editor.mode === 'edit' ? editor.measurement : null}
-            defaultSource={measurements[0]?.source ?? 'manual'}
-            today={today}
-            onSubmit={(draft) => handleMeasurementSubmit(draft, editor.mode === 'edit' ? editor.measurement.id : undefined)}
-            onDelete={editor.mode === 'edit' ? () => handleMeasurementDelete(editor.measurement.id) : undefined}
-            onCancel={() => setEditor({ mode: 'closed' })}
-          />
-        )}
-        <div className="pt-3">
-          <MeasurementList
-            measurements={measurements}
-            canEdit={canEdit}
-            onEdit={(measurement) => setEditor({ mode: 'edit', measurement })}
-          />
-        </div>
+      <Section title="Peso y medidas">
+        <Card className="gap-0 py-1">
+          <LinkRow icon={TrendingDown} label="Progreso: peso, medidas e historial" to={progressPath(member.userId)} />
+        </Card>
         {!canEdit && (
           <p className="pt-3 text-body text-muted-foreground">Solo {member.displayName} puede cambiar sus datos.</p>
         )}
@@ -324,9 +268,6 @@ export function ProfilePage() {
           onProfileSaved={(profile) => setState((current) => (current.status === 'ready' ? { ...current, profile } : current))}
           onPeriodsChange={(update) =>
             setState((current) => (current.status === 'ready' ? { ...current, periods: update(current.periods) } : current))
-          }
-          onMeasurementsChange={(update) =>
-            setState((current) => (current.status === 'ready' ? { ...current, measurements: update(current.measurements) } : current))
           }
         />
       )}

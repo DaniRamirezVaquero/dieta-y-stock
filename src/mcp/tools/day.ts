@@ -12,6 +12,7 @@ import { mealTimeOf } from '@/lib/mealSchedule'
 import { addMacros, ZERO_MACROS } from '@/lib/nutrition'
 import { fetchDayData, type DayData } from '@/lib/today'
 import { dataOf, macrosOut, ownerIn, round, type Owner } from '../shared'
+import { kitchenOut } from './kitchen'
 import { logOf, logOut } from './log'
 
 const MISSING_TARGET = {
@@ -41,8 +42,8 @@ function foodsOf(view: DayView, person: DayPerson, entry: MenuEntry) {
   ]
 }
 
-// Un día del dueño, con las mismas cuentas que «Hoy». De la otra persona de la casa no sale nada: se calcula con sus
-// datos (una olla se reparte entre quienes comen), pero aquí solo se lee `person`.
+// Un día del dueño, con las mismas cuentas que «Hoy». De la otra persona de la casa salen solo los gramos de
+// ingredientes de cocina (`cocina_de_la_casa`); macros, objetivo y medidas no.
 export function dayOut(data: DayData, date: string, owner: Owner, now: Date) {
   const view = buildDayView(data, date)
   const person = ownerIn(view, owner)
@@ -70,6 +71,7 @@ export function dayOut(data: DayData, date: string, owner: Owner, now: Date) {
         ...(entry.isFree ? { libre: true } : { plan: entry.option?.name ?? 'Sin opción' }),
         ...(away ? { fuera_segun_el_plan: true } : {}),
         ...(entry.isFree || away ? {} : { alimentos: foodsOf(view, person, entry) }),
+        ...(entry.isFree ? {} : { cocina_de_la_casa: kitchenOut(view, owner, entry.meal) ?? undefined }),
         macros_planificados: macrosOut(plannedMealMacros(person, entry.meal, person.menu)),
         registro: log ? logOut(log, view.catalog) : 'sin confirmar',
       }

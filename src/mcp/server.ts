@@ -28,7 +28,8 @@ const PLACES: Record<'despensa' | 'nevera' | 'congelador', StorageLocation> = {
 const INSTRUCTIONS =
   'Datos reales de la app «Gestión Dieta y Stock» del dueño de este conector: su perfil, objetivo, medidas y comidas, ' +
   'y el menú y la despensa de su casa. Solo lectura: desde aquí no se puede cambiar nada. Las cantidades del plan son ' +
-  'por ración del dueño, en gramos y en crudo salvo que se diga otra cosa. No hay medidas ni macros de otras personas ' +
+  'por ración del dueño, en gramos y en crudo salvo que se diga otra cosa; para cocinar para toda la casa, cada comida de ' +
+  'plan_del_dia trae «cocina_de_la_casa» con los gramos totales y por persona. No hay medidas ni macros de otras personas ' +
   'de la casa.'
 
 const date = (what: string) =>
@@ -103,7 +104,7 @@ function registerPlanTools(server: McpServer, answer: ReturnType<typeof reader>)
     {
       title: 'Plan y macros de un día',
       description:
-        'Lo que me toca comer un día, con gramos y macros por comida, lo registrado, lo comido y la previsión frente al objetivo. Sin fecha, hoy.',
+        'Lo que me toca comer un día, con gramos y macros por comida, lo registrado, lo comido y la previsión frente al objetivo; y, por comida, los gramos de cocina de toda la casa (cocina_de_la_casa). Sin fecha, hoy.',
       inputSchema: z.object({ fecha: date('Día; por defecto, hoy') }),
       annotations: READ_ONLY,
     },

@@ -152,6 +152,13 @@ describe('PlanPage carga', () => {
     diets = []
     setup()
     expect(await screen.findByText('No hay dieta para esta semana')).toBeInTheDocument()
+    const links = screen.getAllByRole('link', { name: 'Importar dieta' })
+    expect(links).toHaveLength(2)
+    links.forEach((link) => expect(link).toHaveAttribute('href', '/mas/dietas/importar'))
+  })
+  it('la cabecera del plan lleva el botón «Importar dieta» aunque haya comidas', async () => {
+    setup()
+    await screen.findByRole('radio', { name: 'Tostada' })
     expect(screen.getByRole('link', { name: 'Importar dieta' })).toHaveAttribute('href', '/mas/dietas/importar')
   })
   it('avisa si no se puede cargar y deja reintentar', async () => {

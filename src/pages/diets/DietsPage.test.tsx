@@ -53,6 +53,13 @@ describe('DietsPage', () => {
     links.forEach((link) => expect(link).toHaveAttribute('href', '/mas/dietas/importar'))
   })
 
+  it('la cabecera tiene el botón con texto', async () => {
+    mocks.fetchDiets.mockResolvedValue({ data: [], error: null })
+    setup()
+    await screen.findByText('Aún no tienes dietas')
+    expect(screen.getAllByRole('link', { name: 'Importar dieta' })[0]).toHaveTextContent('Importar dieta')
+  })
+
   it('avisa si no se pueden cargar', async () => {
     mocks.fetchDiets.mockResolvedValue({ data: null, error: { message: 'boom' } })
     setup()

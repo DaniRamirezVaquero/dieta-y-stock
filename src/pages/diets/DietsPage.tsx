@@ -78,9 +78,10 @@ export function DietsPage() {
         title="Dietas"
         subtitle={diets && diets.length > 0 ? (diets.length === 1 ? '1 dieta' : `${diets.length} dietas`) : undefined}
         action={
-          <Button asChild size="icon" variant="outline">
-            <Link to={ROUTES.importDiet} aria-label="Importar dieta">
+          <Button asChild variant="outline">
+            <Link to={ROUTES.importDiet}>
               <Plus strokeWidth={1.9} aria-hidden />
+              Importar dieta
             </Link>
           </Button>
         }

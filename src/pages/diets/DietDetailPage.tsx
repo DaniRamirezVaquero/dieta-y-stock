@@ -8,10 +8,11 @@ import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { formatDay, todayISO } from '@/lib/dates'
 import { MEAL_LABEL, type RotationWeek } from '@/lib/dietLabels'
-import { deleteDiet, dietTimeline, fetchDiet, fetchDiets, rotationWeekOn, type Diet } from '@/lib/diets'
+import { deleteDiet, dietTimeline, fetchDiet, fetchDiets, rotationWeekOn, type Diet, type DietSummary } from '@/lib/diets'
 import { dietChoicesPath, ROUTES } from '@/routes/paths'
 import { ConfirmDelete } from '../catalog/ConfirmDelete'
 import { DietSchedule } from './DietSchedule'
+import { DietValidityForm } from './DietValidityForm'
 import { FoodSearch } from './FoodSearch'
 import { useCopyDay } from './useCopyDay'
 
@@ -28,6 +29,9 @@ export function DietDetailPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [currentWeek, setCurrentWeek] = useState<RotationWeek | null>(null)
+  const [allDiets, setAllDiets] = useState<DietSummary[]>([])
+  const [editing, setEditing] = useState(false)
+  const [reloads, setReloads] = useState(0)
   const copyNotice = useRef<HTMLDivElement>(null)
   const copy = useCopyDay({ householdId, diet, onReload: setDiet, notice: copyNotice })
 
@@ -43,6 +47,7 @@ export function DietDetailPage() {
         // «Esta semana» solo en la dieta vigente; si la lista no carga, simplemente no se marca.
         fetchDiets(householdId).then(({ data: diets }) => {
           if (ignore || !diets) return
+          setAllDiets(diets)
           const today = todayISO()
           const entry = dietTimeline(diets, today).find((candidate) => candidate.diet.id === data.id)
           setCurrentWeek(entry?.status === 'current' ? rotationWeekOn(data, today) : null)
@@ -52,7 +57,7 @@ export function DietDetailPage() {
     return () => {
       ignore = true
     }
-  }, [householdId, dietId])
+  }, [householdId, dietId, reloads])
 
   if (!householdId) return null
 
@@ -88,9 +93,29 @@ export function DietDetailPage() {
         title={diet.name}
         subtitle={`Desde ${formatDay(diet.startsOn)} (${MEAL_LABEL[diet.firstMeal].toLowerCase()}) · ${weeks}`}
       />
-      <Button asChild variant="outline" className="mb-4 w-full">
-        <Link to={dietChoicesPath(diet.id)}>Elegir opciones</Link>
-      </Button>
+      {editing ? (
+        <div className="pb-4">
+          <DietValidityForm
+            diet={diet}
+            householdId={householdId}
+            diets={allDiets}
+            onCancel={() => setEditing(false)}
+            onSaved={() => {
+              setEditing(false)
+              setReloads((count) => count + 1)
+            }}
+          />
+        </div>
+      ) : (
+        <div className="mb-4 flex gap-2">
+          <Button asChild variant="outline" className="flex-1">
+            <Link to={dietChoicesPath(diet.id)}>Elegir opciones</Link>
+          </Button>
+          <Button type="button" variant="outline" className="flex-1" onClick={() => setEditing(true)}>
+            Editar vigencia
+          </Button>
+        </div>
+      )}
       <FoodSearch diet={diet} householdId={householdId} />
       <DietSchedule diet={diet} currentWeek={currentWeek} copy={copy} />
       <div className="flex flex-col gap-2 pt-4">

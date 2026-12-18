@@ -1,4 +1,4 @@
-import { Printer } from 'lucide-react'
+import { Plus, Printer } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
@@ -119,6 +119,12 @@ export function PlanPage() {
         title="Plan"
         action={
           <div className="flex items-start gap-1">
+            <Button asChild variant="outline">
+              <Link to={ROUTES.importDiet}>
+                <Plus strokeWidth={1.9} aria-hidden />
+                Importar dieta
+              </Link>
+            </Button>
             <Button asChild variant="outline">
               <Link to={printPlanPath(monday)} aria-label="Para la nevera">
                 <Printer strokeWidth={1.9} aria-hidden />

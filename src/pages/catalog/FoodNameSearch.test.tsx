@@ -30,17 +30,18 @@ describe('FoodNameSearch', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('agrupa tus alimentos (exacto primero) y los productos de Mercadona', () => {
+  it('el duplicado exacto va arriba, Mercadona después y los parecidos tuyos al final', () => {
     setup(
       withSearch({
         own: { exact: { id: 'f1', name: 'Huevos' }, similar: [{ id: 'f2', name: 'Huevos de codorniz' }] },
         products: [HUEVOS],
       }),
     )
-    expect(screen.getByRole('heading', { name: 'Tus alimentos' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'En Mercadona' })).toBeTruthy()
-    const items = screen.getAllByRole('listitem').map((li) => li.textContent)
-    expect(items.slice(0, 2)).toEqual(['Ya tienes «Huevos»', 'Huevos de codorniz'])
+    expect(screen.getByRole('heading', { name: 'Parecidos que ya tienes' })).toBeTruthy()
+    const text = document.body.textContent ?? ''
+    expect(text.indexOf('Ya tienes «Huevos»')).toBeLessThan(text.indexOf('En Mercadona'))
+    expect(text.indexOf('En Mercadona')).toBeLessThan(text.indexOf('Parecidos que ya tienes'))
+    expect(text.indexOf('Parecidos que ya tienes')).toBeLessThan(text.indexOf('Crear «huevos» a mano'))
     expect(screen.getByText('2 alimentos tuyos y 1 producto de Mercadona')).toBeTruthy()
   })
 
@@ -81,5 +82,19 @@ describe('FoodNameSearch', () => {
     expect(screen.getByText('No hemos podido buscar en Mercadona. Puedes crearlo a mano.')).toBeTruthy()
     expect(screen.getByText('Huevos de codorniz')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'En Mercadona' })).toBeNull()
+  })
+
+  it('acota los parecidos propios a 3 y «Ver N más» enseña el resto', () => {
+    const similar = ['a', 'b', 'c', 'd', 'e'].map((x) => ({ id: x, name: `Huevo ${x}` }))
+    setup(withSearch({ own: { exact: null, similar } }))
+    expect(screen.queryByText('Huevo d')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver 2 más' }))
+    expect(screen.getByText('Huevo e')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Ver \d+ más/ })).toBeNull()
+  })
+
+  it('«Crear a mano» va en un pie fijo, no al final de la lista', () => {
+    setup(withSearch({ products: [HUEVOS] }))
+    expect(screen.getByRole('button', { name: 'Crear «huevos» a mano' }).parentElement?.className).toContain('sticky')
   })
 })

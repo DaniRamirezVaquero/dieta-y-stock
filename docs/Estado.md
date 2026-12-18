@@ -23,7 +23,7 @@ Carriles por zona de ficheros: puede ir un hilo por carril a la vez si no compar
 
 ### Carril MCP y servidor (Edge Functions, herramientas)
 
-1. Fase 26 A2/A3: escritura MCP con confirmación (`importar_dieta` a borrador y lista de la compra).
+- Fase 26 A2/A3: escritura MCP con confirmación (`importar_dieta` a borrador y lista de la compra). Bloqueada (18-12-2026): necesita un token de escritura separado y secretos nuevos del MCP, que crea Dani.
 
 ### Carril motor y datos (cálculo, migraciones, stock y compra)
 
@@ -31,6 +31,7 @@ Carriles por zona de ficheros: puede ir un hilo por carril a la vez si no compar
 
 ## Bloqueado o esperando
 
+- Fase 26 A2/A3 (carril MCP): espera a Dani por el token de escritura y los secretos del MCP.
 - Bug 66 D: revisión de actividad medida con datos reales tras una semana limpia de Health Connect; no reactivar el cálculo hasta verificarlo. Falta redesplegar el MCP (`npm run mcp:deploy`) cuando toque.
 - Dieta nueva del nutricionista el 04-01-2027: la importación debe ser sin fricción (mejora 63).
 

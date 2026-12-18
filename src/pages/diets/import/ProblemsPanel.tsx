@@ -5,7 +5,11 @@ import { Card } from '@/components/ui/card'
 import type { SearchOption } from '@/lib/optionSearch'
 import { CATEGORY_LABEL, type FoodCategory } from '@/lib/catalogLabels'
 import { allFoods, type Catalog, type ImportDraft } from '@/lib/dietImport'
-import { resolveDish, resolveFood, type Problem } from '@/lib/dietProblems'
+import { createMissingDishes } from '@/lib/dietMissingDishes'
+import { createMissingFoods, resolveDish, resolveFood, type Problem } from '@/lib/dietProblems'
+import { problemContext } from '@/lib/dietProblemContext'
+import { similarFoods } from '@/lib/foodNames'
+import { Button } from '@/components/ui/button'
 import { UnitProblem } from './UnitProblem'
 
 export const PROBLEMS_PANEL_ID = 'diet-problems'
@@ -14,6 +18,7 @@ const PROBLEMS_TITLE_ID = 'diet-problems-title'
 const CATEGORY_ORDER: FoodCategory[] = ['protein', 'carb', 'other']
 const NO_CHOICE = ''
 const CHOOSE_LABEL = 'Elige…'
+const CREATE = '__create__'
 
 type ProblemsPanelProps = {
   problems: Problem[]
@@ -42,32 +47,63 @@ export function ProblemsPanel({ problems, draft, catalog, onChange, showNotice =
     [draft, catalog],
   )
 
+  // Lo más parecido que ya hay (biblioteca o de esta misma dieta), para resolverlo con un toque.
+  const similarTo = (problem: Extract<Problem, { kind: 'dish' | 'food' }>) =>
+    problem.kind === 'dish'
+      ? similarFoods(problem.name, dishes.map((dish) => ({ id: dish.value, name: dish.label })), 1)[0]
+      : similarFoods(problem.name, allFoods(draft, catalog), 1)[0]
+
+  const createOption = (name: string): SearchOption<string> => ({ value: CREATE, label: `Crear «${name}» nuevo`, pinned: true, icon: 'plus' })
+
+  function renderChoice(problem: Extract<Problem, { kind: 'dish' | 'food' }>) {
+    const isDish = problem.kind === 'dish'
+    const similar = similarTo(problem)
+    const use = (id: string) => onChange(isDish ? resolveDish(draft, problem.name, id) : resolveFood(draft, problem.name, id, catalog))
+    return (
+      <>
+        <div className="flex flex-col gap-2 rounded-inner bg-secondary p-3">
+          <p className="text-body">
+            {similar ? (
+              <>
+                Se parece a <strong>{similar.name}</strong>, de tu {isDish ? 'biblioteca' : 'catálogo'}.
+              </>
+            ) : (
+              `No se parece a nada de tu ${isDish ? 'biblioteca' : 'catálogo'}.`
+            )}
+          </p>
+          {similar && (
+            <Button type="button" className="h-auto min-h-11 w-full whitespace-normal py-2" onClick={() => use(similar.id)}>
+              Usar «{similar.name}»
+            </Button>
+          )}
+        </div>
+        <SearchSelect
+          label={isDish ? `Plato «${problem.name}»` : `Alimento «${problem.name}»`}
+          value={NO_CHOICE}
+          placeholder={CHOOSE_LABEL}
+          options={[createOption(problem.name), ...(isDish ? dishes : foodOptions)]}
+          onChange={(id) => {
+            if (id !== CREATE) return use(id)
+            onChange(isDish ? createMissingDishes(draft, catalog, undefined, problem.name) : createMissingFoods(draft, catalog, undefined, problem.name))
+          }}
+        />
+      </>
+    )
+  }
+
   function renderProblem(problem: Problem) {
-    if (problem.kind === 'dish') {
-      return (
-        <SearchSelect
-          key={problem.key}
-          label={`Plato «${problem.name}»`}
-          value={NO_CHOICE}
-          placeholder={CHOOSE_LABEL}
-          options={dishes}
-          onChange={(id) => onChange(resolveDish(draft, problem.name, id))}
-        />
-      )
-    }
-    if (problem.kind === 'food') {
-      return (
-        <SearchSelect
-          key={problem.key}
-          label={`Alimento «${problem.name}»`}
-          value={NO_CHOICE}
-          placeholder={CHOOSE_LABEL}
-          options={foodOptions}
-          onChange={(id) => onChange(resolveFood(draft, problem.name, id, catalog))}
-        />
-      )
-    }
-    return <UnitProblem key={problem.key} problem={problem} draft={draft} catalog={catalog} onChange={onChange} />
+    const where = problemContext(draft, problem)
+    return (
+      <div key={problem.key} className="flex flex-col gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
+        {problem.kind !== 'unit' && <p className="text-section break-words">«{problem.name}»</p>}
+        {where && <p className="text-label font-normal break-words text-muted-foreground">{where}</p>}
+        {problem.kind === 'unit' ? (
+          <UnitProblem problem={problem} draft={draft} catalog={catalog} onChange={onChange} />
+        ) : (
+          renderChoice(problem)
+        )}
+      </div>
+    )
   }
 
   const noun = problems.length === 1 ? 'nombre que no encontramos' : 'nombres que no encontramos'

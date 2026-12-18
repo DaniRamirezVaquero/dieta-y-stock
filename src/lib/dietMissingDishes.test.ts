@@ -24,6 +24,13 @@ const named = (draft: ImportDraft, name: string) => draft.newDishes.find((dish) 
 const targetIds = (draft: ImportDraft) => items(draft).map((item) => (item.target.kind === 'dish' ? item.target.id : ''))
 
 describe('createMissingDishes', () => {
+  it('con un nombre, crea solo ese plato y deja el resto como problema', () => {
+    const base = build([{ plato: 'Revuelto de setas' }, { plato: 'Misterio' }])
+    const draft = createMissingDishes(base, CATALOG, counter('n'), 'revuelto DE setas')
+    expect(draft.newDishes.map((dish) => dish.draft.name)).toEqual(['Revuelto de setas'])
+    expect(findProblems(draft, CATALOG).map((problem) => problem.key)).toEqual(['dish:misterio'])
+  })
+
   it('crea un plato por nombre aunque salga en dos elementos', () => {
     const draft = created([{ plato: 'Revuelto de setas' }, { plato: 'revuelto de setas' }])
     expect(draft.newDishes).toHaveLength(1)

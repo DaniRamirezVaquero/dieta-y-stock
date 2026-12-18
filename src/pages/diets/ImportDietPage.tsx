@@ -127,6 +127,7 @@ export function ImportDietPage() {
   }, [householdId])
 
   // La importación con Gemini la conduce el proveedor del layout: acabe con esta pantalla abierta o no, aquí se recoge el resultado.
+  const armFoodData = foodData.arm
   useEffect(() => {
     if (!loaded) return
     if (importState.phase === 'ready') {
@@ -136,6 +137,8 @@ export function ImportDietPage() {
       setError(null)
       setDraft(draftFor(importState.file, loaded))
       setView({ kind: 'review' })
+      // Si quedan datos por completar, se piden solos (cuando acaben las búsquedas por nombre).
+      armFoodData()
       consume()
     } else if (importState.phase === 'failed') {
       // Si Gemini falla (cupo agotado, sin respuesta…), el flujo manual se abre solo.
@@ -145,7 +148,7 @@ export function ImportDietPage() {
         storeText(importState.partialJson)
       }
     }
-  }, [importState, loaded, consume])
+  }, [importState, loaded, consume, armFoodData])
 
   const viewKey = view.kind === 'dish' || view.kind === 'food' ? `${view.kind}:${view.id}` : view.kind
   useEffect(() => {

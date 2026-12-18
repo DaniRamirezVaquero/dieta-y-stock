@@ -61,10 +61,15 @@ function installFakeServer() {
 }
 
 function Starter() {
-  const { state, start, cancel, consume } = useAutoImport()
+  const { state, start, cancel, consume, resume, retrySame } = useAutoImport()
   return (
     <div>
       <p data-testid="phase">{state.phase}</p>
+      {state.phase !== 'idle' && <p data-testid="file">{state.fileName}</p>}
+      {state.phase !== 'idle' && <p data-testid="phases">{(state.phases ?? []).map((item) => `${item.label}=${item.status}`).join('|')}</p>}
+      {state.phase === 'failed' && <p data-testid="kind">{`${state.kind}/${String(state.canResume)}/${String(state.canRetrySame)}`}</p>}
+      <button onClick={resume}>Reanudar</button>
+      <button onClick={retrySame}>Mismo archivo</button>
       {state.phase === 'failed' && <p>{state.message}</p>}
       {state.phase === 'failed' && <p data-testid="partial">{String(state.partialJson !== null)}</p>}
       <button onClick={() => start(new File(['x'], 'dieta.pdf'), CATALOG)}>Subir</button>
@@ -364,5 +369,109 @@ describe('AutoImportProvider', () => {
     await screen.findByText(/ni tras corregirla/)
     const dishPrompts = mocks.runChunk.mock.calls.map(([, prompt]) => String(prompt)).filter((prompt) => prompt.includes('PARTE: recetas'))
     expect(dishPrompts.filter((prompt) => prompt.includes('Tu respuesta anterior'))).toHaveLength(1)
+  })
+
+  describe('fallo con salida barata', () => {
+    const FAIL_WEEK = { on: false }
+    beforeEach(() => {
+      FAIL_WEEK.on = false
+      const original = mocks.runChunk.getMockImplementation()!
+      mocks.runChunk.mockImplementation(async (chunkId: string, prompt: string) => {
+        const row = rows.find((item) => item.id === chunkId)
+        if (row && row.kind === 'week' && FAIL_WEEK.on) {
+          row.status = 'failed'
+          row.error = 'rate'
+          return { kind: 'started' }
+        }
+        return original(chunkId, prompt)
+      })
+    })
+
+    it('mientras trabaja informa de archivo y fases de usuario', async () => {
+      const user = userEvent.setup()
+      render(<Screen />)
+      await user.click(screen.getByRole('button', { name: 'Subir' }))
+      expect(screen.getByTestId('file')).toHaveTextContent('dieta.pdf')
+      await waitFor(() => expect(screen.getByTestId('phases').textContent).toContain('Semana 1='))
+      expect(screen.getByTestId('phases').textContent).toMatch(/^Leyendo el documento=done\|/)
+      await waitFor(() => expect(phase()).toBe('ready'))
+    })
+
+    it('un trozo esencial sin cupo por minuto conserva el trabajo; reintentar pide solo lo que falta', async () => {
+      FAIL_WEEK.on = true
+      const user = userEvent.setup()
+      render(<Screen />)
+      await user.click(screen.getByRole('button', { name: 'Subir' }))
+      await waitFor(() => expect(phase()).toBe('failed'))
+      expect(screen.getByTestId('kind')).toHaveTextContent('transient/true/true')
+      expect(screen.getByTestId('phases').textContent).toContain('Semana 1=failed')
+      // El trabajo no se borra: los trozos buenos siguen en el servidor.
+      expect(mocks.deleteJob).not.toHaveBeenCalled()
+      const doneBefore = rows.filter((row) => row.status === 'done').map((row) => row.id)
+      expect(doneBefore.length).toBeGreaterThan(0)
+      const callsBefore = mocks.runChunk.mock.calls.length
+
+      FAIL_WEEK.on = false
+      await user.click(screen.getByRole('button', { name: 'Reanudar' }))
+      await waitFor(() => expect(phase()).toBe('ready'))
+      // Solo se volvió a pedir la semana (fila nueva) y lo que dependía de ella; nada de lo bueno se repitió.
+      const relaunched = mocks.runChunk.mock.calls.slice(callsBefore).map(([id]) => id)
+      for (const id of doneBefore) expect(relaunched).not.toContain(id)
+      expect(mocks.startJob).toHaveBeenCalledTimes(1)
+      expect(rows.filter((row) => row.kind === 'week').length).toBe(2)
+      expect(mocks.deleteJob).toHaveBeenCalledWith('job-1')
+    })
+
+    it('sin cupo diario no hay reintento: se borra el trabajo y no se ofrece reanudar ni repetir', async () => {
+      mocks.runChunk.mockResolvedValue({ kind: 'error', message: 'Hoy ya se ha usado todo el cupo gratuito de Gemini.', reason: 'household_daily' })
+      const user = userEvent.setup()
+      render(<Screen />)
+      await user.click(screen.getByRole('button', { name: 'Subir' }))
+      await waitFor(() => expect(phase()).toBe('failed'))
+      expect(screen.getByTestId('kind')).toHaveTextContent('daily/false/false')
+      expect(mocks.deleteJob).toHaveBeenCalledWith('job-1')
+      await user.click(screen.getByRole('button', { name: 'Mismo archivo' }))
+      expect(phase()).toBe('failed')
+      expect(mocks.startJob).toHaveBeenCalledTimes(1)
+    })
+
+    it('un fallo del archivo no ofrece repetirlo', async () => {
+      mocks.extract.mockResolvedValue({ data: null, error: { message: 'El archivo pasa de 10 MB.' } })
+      const user = userEvent.setup()
+      render(<Screen />)
+      await user.click(screen.getByRole('button', { name: 'Subir' }))
+      await waitFor(() => expect(phase()).toBe('failed'))
+      expect(screen.getByTestId('kind')).toHaveTextContent('file/false/false')
+    })
+
+    it('«Reintentar con el mismo archivo» arranca de nuevo sin volver a elegirlo', async () => {
+      mocks.runChunk.mockResolvedValueOnce({ kind: 'error', message: 'Gemini no responde ahora mismo.', reason: 'busy' })
+      const user = userEvent.setup()
+      render(<Screen />)
+      await user.click(screen.getByRole('button', { name: 'Subir' }))
+      await waitFor(() => expect(phase()).toBe('failed'))
+      expect(screen.getByTestId('kind')).toHaveTextContent('transient/false/true')
+      // Con el índice sin leer no hay nada que conservar: el trabajo se borra.
+      expect(mocks.deleteJob).toHaveBeenCalledWith('job-1')
+      mocks.startJob.mockResolvedValue({ data: 'job-2', error: null })
+      // El servidor de mentira es uno solo: el trabajo borrado se lleva sus trozos.
+      rows = []
+      await user.click(screen.getByRole('button', { name: 'Mismo archivo' }))
+      await waitFor(() => expect(phase()).toBe('ready'))
+      expect(mocks.extract).toHaveBeenCalledTimes(2)
+      expect(mocks.extract.mock.calls[1][0]).toBe(mocks.extract.mock.calls[0][0])
+    })
+
+    it('descartar o cancelar un fallo con trabajo conservado lo borra del servidor', async () => {
+      FAIL_WEEK.on = true
+      const user = userEvent.setup()
+      render(<Screen />)
+      await user.click(screen.getByRole('button', { name: 'Subir' }))
+      await waitFor(() => expect(phase()).toBe('failed'))
+      expect(mocks.deleteJob).not.toHaveBeenCalled()
+      await user.click(screen.getByRole('button', { name: 'Consumir' }))
+      expect(mocks.deleteJob).toHaveBeenCalledWith('job-1')
+      expect(phase()).toBe('idle')
+    })
   })
 })

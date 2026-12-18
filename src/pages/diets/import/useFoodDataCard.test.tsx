@@ -1,11 +1,12 @@
 import { act, renderHook } from '@testing-library/react'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImportDraft, NewFood } from '@/lib/dietImport'
 import { foodKey } from '@/lib/foodNames'
 
-const { searchDraftMacros } = vi.hoisted(() => ({ searchDraftMacros: vi.fn() }))
+const { searchDraftMacros, jobStart } = vi.hoisted(() => ({ searchDraftMacros: vi.fn(), jobStart: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
-vi.mock('@/lib/useFoodDataJob', () => ({ useFoodDataJob: () => ({ start: vi.fn(), cancel: vi.fn(), state: { phase: 'idle' }, blocked: false, available: true }) }))
+vi.mock('@/lib/useFoodDataJob', () => ({ useFoodDataJob: () => ({ start: jobStart, cancel: vi.fn(), state: { phase: 'idle' }, blocked: false, available: true }) }))
 vi.mock('@/lib/dietProblems', () => ({
   usedNewFoods: (draft: { newFoods: NewFood[] }) => draft.newFoods,
   findProblems: () => [],
@@ -21,7 +22,10 @@ const food = (id: string, name: string): NewFood =>
   ({ id, name, kcal: '', protein: '', carbs: '', fat: '', units: [], replacement: null, origin: 'missing' }) as unknown as NewFood
 const draftOf = (...newFoods: NewFood[]) => ({ newFoods }) as unknown as ImportDraft
 
-beforeEach(() => searchDraftMacros.mockReset())
+beforeEach(() => {
+  searchDraftMacros.mockReset()
+  jobStart.mockReset()
+})
 
 describe('useFoodDataCard: búsqueda automática por nombre', () => {
   it('busca los alimentos nuevos sin macros, los vuelca en el borrador y lo cuenta', async () => {
@@ -70,5 +74,50 @@ describe('useFoodDataCard: búsqueda automática por nombre', () => {
     renderHook(() => useFoodDataCard(null, CATALOG, vi.fn()))
     await act(async () => {})
     expect(searchDraftMacros).not.toHaveBeenCalled()
+  })
+})
+
+describe('useFoodDataCard: «Completar los datos» automático', () => {
+  it('armado, pide a Gemini los datos que quedan cuando acaban las búsquedas por nombre', async () => {
+    let resolve: (value: Map<string, unknown>) => void = () => {}
+    searchDraftMacros.mockReturnValue(new Promise((r) => (resolve = r)))
+    const { result } = renderHook(() => useFoodDataCard(draftOf(food('a', 'Manzana')), CATALOG, vi.fn()))
+    act(() => result.current.arm())
+    await act(async () => {})
+    // Mientras USDA y Open Food Facts buscan, no se gasta una petición de Gemini.
+    expect(jobStart).not.toHaveBeenCalled()
+    await act(async () => resolve(new Map()))
+    expect(jobStart).toHaveBeenCalledTimes(1)
+    expect((jobStart.mock.calls[0][0] as { name: string }[]).map((request) => request.name)).toEqual(['Manzana'])
+  })
+
+  it('se lanza una sola vez aunque el borrador cambie', async () => {
+    searchDraftMacros.mockResolvedValue(new Map())
+    const { result, rerender } = renderHook(({ d }) => useFoodDataCard(d, CATALOG, vi.fn()), { initialProps: { d: draftOf(food('a', 'Manzana')) } })
+    act(() => result.current.arm())
+    await act(async () => {})
+    rerender({ d: draftOf(food('a', 'Manzana'), food('b', 'Pera')) })
+    await act(async () => {})
+    expect(jobStart).toHaveBeenCalledTimes(1)
+  })
+
+  it('sin armar (revisión desde copiar y pegar) no pide nada: queda la tarjeta con su botón', async () => {
+    searchDraftMacros.mockResolvedValue(new Map())
+    renderHook(() => useFoodDataCard(draftOf(food('a', 'Manzana')), CATALOG, vi.fn()))
+    await act(async () => {})
+    expect(jobStart).not.toHaveBeenCalled()
+  })
+
+  it('si lo encuentra la búsqueda por nombre, no hay nada que pedir', async () => {
+    searchDraftMacros.mockResolvedValue(new Map([[foodKey('Manzana'), { macros, unitGrams: new Map() }]]))
+    // Como en la página: el borrador vive en un estado que `onChange` actualiza.
+    const { result } = renderHook(() => {
+      const [draft, setDraft] = useState(draftOf(food('a', 'Manzana')))
+      return useFoodDataCard(draft, CATALOG, setDraft)
+    })
+    act(() => result.current.arm())
+    await act(async () => {})
+    await act(async () => {})
+    expect(jobStart).not.toHaveBeenCalled()
   })
 })

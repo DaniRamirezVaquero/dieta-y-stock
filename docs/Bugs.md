@@ -118,3 +118,12 @@ Correcciones de comportamiento incorrecto: algo que hoy funciona mal. Separado d
 - **Tests**: en la confirmación de la merienda del caso, bajar el whey de 30 a 20 g baja la proteína registrada en la de 10 g de whey y la línea de stock guardada es 20 g; editar un fijo cambia sus macros en la misma proporción; quitar el batido sigue restándolo entero (cobertura actual de `ConfirmMealShake.test.tsx`).
 - **Tamaño**: N1 (lógica en `ConfirmMealForm.tsx` y tests; sin migración). Relacionado: bug 75 (el workaround de añadir el pavo a mano destapó este al querer bajar el batido), bug 77 y mejora 80 (dosis del batido).
 - **Success signal**: en la merienda del 16-12-2026, con el pavo añadido a mano y el whey bajado a 20 g en su línea, la proteína registrada refleja pavo real + 20 g de whey, sin tener que quitar y re-añadir el batido.
+
+### 84. El test pgTAP `meal_auto_confirm` falla entre las 23:00 y las 00:00 UTC
+
+- **Estado**: hecho (18-12-2026; arreglado en `meal_auto_confirm.test.sql`; otros ficheros de `supabase/tests` aún usan `current_date`, sin fallo conocido)
+- **Qué pasa**: `supabase/tests/meal_auto_confirm.test.sql` falla en el test 13 (y aborta con «Bad plan: 36 planificados, 22 ejecutados») cuando el CI corre entre las 23:00 y las 00:00 UTC, es decir, tras la medianoche de Madrid. Fuera de esa franja pasa. El CI de master también salió en rojo por ello.
+- **Causa probable**: el fichero mezcla `current_date` (la fecha del servidor, UTC) con una fecha de Madrid (`pg_temp.d0()` usa `now() at time zone 'Europe/Madrid'`). En esa hora una es un día posterior a la otra y el test espera lo mismo en ambas.
+- **Arreglo**: usar la fecha de Madrid (`pg_temp.d0()`) en todo el fichero en lugar de `current_date`, y comprobar el resto de `supabase/tests` con `grep current_date`.
+- **Tests**: el propio fichero pasa a la hora que sea; ejecutarlo con el reloj del servidor forzado a las 23:30 UTC.
+- **Tamaño**: N1 (solo tests pgTAP; sin migración).

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createHousehold, currentMonday, importDietStartingToday, signUp, pickOption } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp, pickOption } from './helpers.js'
 
 // Si se define, el test deja capturas del ticket, de la ficha y de la lista (claro y oscuro, a 390 px).
 const SHOTS_DIR = process.env.SHOTS_DIR
@@ -35,11 +35,7 @@ async function addMeasurementAndProfile(page: Page) {
   await page.getByLabel('Altura (cm)').fill('178')
   await page.getByRole('button', { name: 'Guardar perfil' }).click()
   await expect(page.getByText('Perfil guardado.')).toBeVisible()
-  await page.getByRole('button', { name: '+ Nueva medida' }).click()
-  await page.getByLabel('Peso (kg)').fill('83')
-  await page.getByLabel('Grasa (%)').fill('22')
-  await page.getByRole('button', { name: 'Guardar medida' }).click()
-  await expect(page.getByRole('button', { name: '+ Nueva medida' })).toBeVisible()
+  await addMeasurementFromProfile(page, '83', '22')
 }
 
 test('Mercadona: vincular en la ficha, macros, lista con el producto y ticket con propuestas', async ({ page }, testInfo) => {

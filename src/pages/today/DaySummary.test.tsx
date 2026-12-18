@@ -425,3 +425,26 @@ describe('DaySummary', () => {
     })
   })
 })
+
+describe('DaySummary: línea de tendencia (fase 43)', () => {
+  const trend = { trendKg: 77.8, kgPerWeek: -0.32 }
+
+  it('hoy enseña la tendencia y lleva a «Progreso» de esa persona', () => {
+    const list = people().map((person, index) => (index === 0 ? { ...person, trend } : person))
+    setup(true, list)
+
+    const link = screen.getByRole('link', { name: /77,8 kg.*−0,3 kg\/sem.*Ver progreso/ })
+    expect(link).toHaveAttribute('href', `/mas/progreso?persona=${list[0].member.userId}`)
+    expect(screen.getAllByRole('link', { name: /Ver progreso/ })).toHaveLength(1)
+  })
+
+  it('sin ritmo fiable no sale, y en otro día tampoco', () => {
+    setup(true)
+    expect(screen.queryByRole('link', { name: /Ver progreso/ })).not.toBeInTheDocument()
+  })
+
+  it('en otro día no sale', () => {
+    setup(false, people().map((person) => ({ ...person, trend })))
+    expect(screen.queryByRole('link', { name: /Ver progreso/ })).not.toBeInTheDocument()
+  })
+})

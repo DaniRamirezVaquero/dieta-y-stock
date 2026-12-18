@@ -9,6 +9,8 @@ type MeasurementListProps = {
   measurements: Measurement[]
   canEdit: boolean
   onEdit: (measurement: Measurement) => void
+  // Dentro de otra tarjeta (el plegable de «Progreso»): sin tarjeta propia.
+  plain?: boolean
 }
 
 const MINUS = '−'
@@ -56,16 +58,17 @@ function Row({ measurement, previous, latest }: RowProps) {
 
 const ROW = 'grid min-h-[52px] w-full grid-cols-[1fr_auto_auto] items-center gap-x-2 py-2 text-left'
 
-export function MeasurementList({ measurements, canEdit, onEdit }: MeasurementListProps) {
+export function MeasurementList({ measurements, canEdit, onEdit, plain = false }: MeasurementListProps) {
+  const Wrapper = plain ? 'div' : Card
   if (measurements.length === 0) {
     return (
-      <Card>
+      <Wrapper>
         <p className="text-body text-muted-foreground">Aún no hay medidas. Apunta la de tu última sesión.</p>
-      </Card>
+      </Wrapper>
     )
   }
   return (
-    <Card>
+    <Wrapper>
       <ul className="flex flex-col divide-y divide-border">
         {measurements.map((measurement, index) => (
           <li key={measurement.id}>
@@ -86,6 +89,6 @@ export function MeasurementList({ measurements, canEdit, onEdit }: MeasurementLi
           </li>
         ))}
       </ul>
-    </Card>
+    </Wrapper>
   )
 }

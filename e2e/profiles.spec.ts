@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { addMeasurementFromProfile } from './helpers.js'
 
 const PASSWORD = 'secreto-123'
 
@@ -26,10 +27,7 @@ async function fillProfile(page: Page, birthDate: string, height: string) {
 }
 
 async function addMeasurement(page: Page, weight: string, bodyFat: string) {
-  await page.getByRole('button', { name: '+ Nueva medida' }).click()
-  await page.getByLabel('Peso (kg)').fill(weight)
-  await page.getByLabel('Grasa (%)').fill(bodyFat)
-  await page.getByRole('button', { name: 'Guardar medida' }).click()
+  await addMeasurementFromProfile(page, weight, bodyFat)
 }
 
 test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, testInfo) => {

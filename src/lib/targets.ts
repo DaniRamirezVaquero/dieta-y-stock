@@ -1,6 +1,7 @@
 import { daysBetween, todayISO } from '@/lib/dates'
 import { ACTIVITY_MIN_DAYS, activityWindow, deriveActivity, type DailyActivity } from '@/lib/activity'
 import type { Measurement, Profile } from '@/lib/profiles'
+import { trendWeightOn } from '@/lib/weightTrend'
 import { activePeriodOn, profileWithPeriod, type TargetPeriod } from '@/lib/targetPeriods'
 
 export type Sex = 'female' | 'male'
@@ -62,8 +63,6 @@ export type TargetActivity =
 
 // La grasa de una medida anterior sirve si no pasan más de estos días respecto a la medida del peso.
 export const BODY_FAT_MAX_AGE_DAYS = 30
-// El peso del objetivo es la media de los pesos de los días que terminan en la última medida (el peso diario baila con el agua).
-export const WEIGHT_AVERAGE_DAYS = 7
 
 export type DailyTarget = {
   kcal: number
@@ -154,7 +153,7 @@ export type TargetStatus =
   | { status: 'missingProfile' }
   | { status: 'missingMeasurement' }
 
-// Peso: media de los pesos de los WEIGHT_AVERAGE_DAYS días que terminan en la medida más reciente (de cualquier fuente).
+// Peso: la tendencia (EWMA, fase 43) que llega a la medida más reciente (de cualquier fuente); el peso diario baila con el agua.
 // % de grasa: el de la medida más reciente que lo tenga y no venga de Health Connect (su báscula de casa no es fiable), si no es
 // más vieja que BODY_FAT_MAX_AGE_DAYS respecto a la del peso (sin grasa fiable se calcula con Mifflin).
 // `activity` null = no se pudo cargar. Indica qué falta si no hay objetivo.
@@ -185,7 +184,7 @@ export function targetFor(
       proteinGPerKg: profile.proteinGPerKg,
       proteinMinGPerKg: profile.proteinMinGPerKg,
       fatGPerKg: profile.fatGPerKg,
-      weightKg: averageWeight(measurements, latest.measuredOn),
+      weightKg: trendWeightOn(measurements, latest.measuredOn) ?? latest.weightKg,
       bodyFatPct: fat?.bodyFatPct ?? null,
       activityDays:
         profile.useHealthActivity && activity
@@ -196,11 +195,6 @@ export function targetFor(
     on,
   )
   return { status: 'ready', target, measuredOn: latest.measuredOn, bodyFatOn: fat?.measuredOn ?? null, period }
-}
-
-function averageWeight(measurements: Measurement[], lastDay: string): number {
-  const recent = measurements.filter((m) => daysBetween(m.measuredOn, lastDay) < WEIGHT_AVERAGE_DAYS)
-  return recent.reduce((sum, m) => sum + m.weightKg, 0) / recent.length
 }
 
 const newest = (measurements: Measurement[]): Measurement | null =>

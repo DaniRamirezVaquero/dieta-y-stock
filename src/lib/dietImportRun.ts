@@ -64,7 +64,7 @@ const isStaleRunning = (row: ChunkRow, now: number) =>
 // El trozo de alimentos y el de complemento son extras: si fallan o no validan, lo que pedían se crea vacío en la revisión.
 // `skipped` solo vale para extras: una fila sin memo que el cliente apartó (complemento sin reconocer); un trozo obligatorio
 // con memo que acabe en `skipped` sigue siendo obligatorio.
-const isOptional = (row: ChunkRow, memo: Record<string, ChunkMemo>, skipped?: ReadonlySet<string>) =>
+export const isOptional = (row: ChunkRow, memo: Record<string, ChunkMemo>, skipped?: ReadonlySet<string>) =>
   row.kind === 'foods' || memo[row.id]?.spec.complement === true || (memo[row.id] === undefined && skipped?.has(row.id) === true)
 
 export function nextSteps({ rows, memo, outline, catalog, inFlight, now, skipped, complementRequested }: Input): RunPlan {

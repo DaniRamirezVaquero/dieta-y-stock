@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { createHousehold, signUp, pickOption } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, signUp, pickOption } from './helpers.js'
 
 const DIET_JSON = readFileSync('src/test/fixtures/dieta-hoy.json', 'utf-8')
 // La misma dieta con la cena libre (el fixture lo usan otros specs).
@@ -39,11 +39,7 @@ async function fillProfile(page: Page) {
   await page.getByLabel('Altura (cm)').fill('178')
   await page.getByRole('button', { name: 'Guardar perfil' }).click()
   await expect(page.getByText('Perfil guardado.')).toBeVisible()
-  await page.getByRole('button', { name: '+ Nueva medida' }).click()
-  await page.getByLabel('Peso (kg)').fill('83')
-  await page.getByLabel('Grasa (%)').fill('22')
-  await page.getByRole('button', { name: 'Guardar medida' }).click()
-  await expect(page.getByRole('button', { name: '+ Nueva medida' })).toBeVisible()
+  await addMeasurementFromProfile(page, '83', '22')
 }
 
 async function shoot(page: Page, name: string, url: string, ready: () => Promise<void>) {

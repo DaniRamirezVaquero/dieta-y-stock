@@ -28,6 +28,7 @@ test('sube el PDF, sigue el progreso, llega a la revisión y guarda la dieta', a
   await expect(page.getByText('Faltan los ingredientes')).toHaveCount(0)
   // El desayuno trae «pan integral o de centeno»: se junta en el genérico y no hay nada que elegir entre panes.
   // La revisión lo cuenta: «Pan integral» recoge el de centeno.
+  await page.getByRole('button', { name: /Así queda/ }).click()
   await expect(page.getByRole('heading', { name: 'Juntado en un genérico (1)' })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Pan de centeno' })).toContainText('Pan integral')
   await page.getByRole('button', { name: 'Guardar dieta' }).click()
@@ -47,8 +48,8 @@ test('la importación sigue en segundo plano al ir a otra pantalla y se revisa d
 
   // Navegación de la app, no page.goto: una recarga abandonaría la importación.
   await page.getByRole('link', { name: 'Hoy' }).click()
-  await expect(page.getByText(/Importando la dieta|Dieta lista para revisar/)).toBeVisible()
-  await expect(page.getByText('Dieta lista para revisar')).toBeVisible(SLOW)
+  await expect(page.getByText(/Importando la dieta|Dieta leída/)).toBeVisible()
+  await expect(page.getByText(/Dieta leída/)).toBeVisible(SLOW)
 
   await page.getByRole('link', { name: 'Revisar' }).click()
   await expect(page.getByRole('heading', { name: 'Revisa la dieta' })).toBeVisible()

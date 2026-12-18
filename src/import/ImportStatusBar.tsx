@@ -1,11 +1,13 @@
-import { CircleCheck, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { CircleCheck, LoaderCircle, TriangleAlert, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { ProgressBar } from '@/components/ProgressBar'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { currentPhase } from '@/lib/dietImportProgress'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/paths'
 import { useAutoImport } from './useAutoImport'
+import { useElapsed } from './useElapsed'
 
 // Recipiente de la franja: fila compacta (≈ 56 px) con la barra fina pegada al borde inferior.
 const BAR_CLASS = 'relative overflow-hidden rounded-card p-1.5 pl-3 shadow-recipiente dark:ring-1 dark:ring-border'
@@ -19,8 +21,9 @@ const linkClass = (primary: boolean) => cn(buttonVariants({ variant: primary ? '
 
 // Franja encima del contenido de las demás pantallas mientras hay una importación en marcha o por revisar.
 export function ImportStatusBar() {
-  const { state } = useAutoImport()
+  const { state, consume } = useAutoImport()
   const { pathname } = useLocation()
+  const elapsed = useElapsed(state.phase === 'idle' ? undefined : state.startedAt)
   if (state.phase === 'idle' || pathname === ROUTES.importDiet) return null
 
   if (state.phase === 'failed') {
@@ -32,9 +35,14 @@ export function ImportStatusBar() {
               <TriangleAlert className="size-5 shrink-0" strokeWidth={1.9} aria-hidden />
               <strong>Importación de la dieta</strong>
             </p>
-            <Link to={ROUTES.importDiet} className={linkClass(false)}>
-              Ver el error
-            </Link>
+            <span className="flex shrink-0 items-center gap-1">
+              <Link to={ROUTES.importDiet} className={linkClass(false)}>
+                Ver el error
+              </Link>
+              <Button type="button" variant="ghost" size="icon" className="size-11" aria-label="Descartar el aviso" onClick={consume}>
+                <X strokeWidth={1.9} aria-hidden />
+              </Button>
+            </span>
           </div>
           <p className="line-clamp-2 pr-1.5 pb-1.5 pl-7">{state.message}</p>
         </div>
@@ -48,7 +56,10 @@ export function ImportStatusBar() {
         <div className={cn(BAR_CLASS, 'flex min-h-14 items-center justify-between gap-2 bg-accent text-accent-foreground')}>
           <p role="status" className="flex items-center gap-2 text-body">
             <CircleCheck className="size-5 shrink-0 text-primary" strokeWidth={1.9} aria-hidden />
-            Dieta lista para revisar
+            <span className="min-w-0">
+              Dieta leída. Ya puedes revisarla.
+              {state.fileName && <span className="block truncate text-label text-muted-foreground">{state.fileName}</span>}
+            </span>
           </p>
           <Link to={ROUTES.importDiet} className={linkClass(true)}>
             Revisar
@@ -66,7 +77,9 @@ export function ImportStatusBar() {
           <LoaderCircle className="size-5 shrink-0 motion-safe:animate-spin" strokeWidth={1.9} aria-hidden />
           <span role="status">Importando la dieta</span>
           {working && (
-            <span className="truncate tabular-nums text-muted-foreground">{state.waiting ? 'Esperando respuesta…' : `${state.done} de ${state.total}`}</span>
+            <span className="truncate tabular-nums text-muted-foreground">
+              {[state.waiting ? 'Esperando respuesta…' : currentPhase(state.phases)?.label, elapsed].filter(Boolean).join(' · ')}
+            </span>
           )}
         </p>
         <Link to={ROUTES.importDiet} className={linkClass(false)}>

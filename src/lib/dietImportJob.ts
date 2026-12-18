@@ -24,7 +24,7 @@ export type RunOutcome =
   | { kind: 'started' }
   | { kind: 'wait'; seconds: number }
   | { kind: 'busy' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; reason: string }
 
 const FUNCTION_NAME = 'diet-import-chunk'
 const CHUNK_COLUMNS = 'id, kind, week, position, status, attempts, answer, error, retry_after, updated_at'
@@ -110,12 +110,13 @@ async function errorBody(error: FunctionsHttpError): Promise<{ error?: string; r
 export async function runChunk(chunkId: string, prompt: string): Promise<RunOutcome> {
   const { error } = await supabase.functions.invoke(FUNCTION_NAME, { body: { chunkId, prompt } })
   if (!error) return { kind: 'started' }
-  if (!(error instanceof FunctionsHttpError)) return { kind: 'error', message: GEMINI_DOWN }
+  if (!(error instanceof FunctionsHttpError)) return { kind: 'error', message: GEMINI_DOWN, reason: 'busy' }
 
   const body = await errorBody(error)
   if (body.error === 'rate') return { kind: 'wait', seconds: body.retryAfter ?? 60 }
   if (body.error === 'already_running') return { kind: 'busy' }
-  return { kind: 'error', message: importFailureMessage(body.error ?? '') }
+  const reason = body.error ?? 'busy'
+  return { kind: 'error', message: importFailureMessage(reason), reason }
 }
 
 // Limpieza: sin error visible.

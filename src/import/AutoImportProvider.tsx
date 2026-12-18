@@ -18,11 +18,13 @@ import {
   addChunks,
   deleteImportJob,
   fetchChunks,
+  type ChunkRow,
   importFailureMessage,
   runChunk,
   startImportJob,
 } from '@/lib/dietImportJob'
-import { nextSteps, type ChunkMemo, type Step } from '@/lib/dietImportRun'
+import { failureKind, importPhases, type Phase } from '@/lib/dietImportProgress'
+import { isOptional, nextSteps, type ChunkMemo, type Step } from '@/lib/dietImportRun'
 import { parseDietJson } from '@/lib/dietSchema'
 import { AutoImportContext, type AutoImportState, type AutoImportValue } from './autoImportContext'
 
@@ -50,11 +52,28 @@ type Run = {
   startedAt: number
   stopped: boolean
   timer: ReturnType<typeof setTimeout> | null
+  fileName: string
+  // Arranque para el tiempo transcurrido que ve la persona (`startedAt` es el plazo de la espera y se renueva al reintentar).
+  clockStart: number
+  // Trozos que fallaron y se pidieron de nuevo en otra fila: ya no cuentan.
+  replaced: Set<string>
+  phases: Phase[]
 }
+
+const READING_PHASES: Phase[] = [{ id: 'outline', label: 'Leyendo el documento', status: 'active' }]
+const progressOf = (current: Run) => ({ fileName: current.fileName, startedAt: current.clockStart })
+// Si ninguna fase quedó marcada como fallida (el error vino de la llamada, no de una fila), lo es la que estaba en curso.
+const withFailure = (phases: Phase[]): Phase[] =>
+  phases.some((phase) => phase.status === 'failed') ? phases : phases.map((phase, index, all) => (phase.status === 'active' && all.findIndex((other) => other.status === 'active') === index ? { ...phase, status: 'failed' } : phase))
+// Al reintentar, lo que fallaba vuelve a estar en curso.
+const withoutFailure = (phases: Phase[]): Phase[] => phases.map((phase) => (phase.status === 'failed' ? { ...phase, status: 'active' } : phase))
+const phasesKey = (phases: Phase[] | undefined) => (phases ?? []).map((phase) => `${phase.id}:${phase.status}`).join('|')
 
 const sameState = (a: AutoImportState, b: AutoImportState) =>
   a.phase === b.phase &&
-  (a.phase !== 'working' || (b.phase === 'working' && a.done === b.done && a.total === b.total && a.waiting === b.waiting))
+  (a.phase === 'idle' || (b.phase !== 'idle' && phasesKey(a.phases) === phasesKey(b.phases) && a.fileName === b.fileName)) &&
+  (a.phase !== 'working' || (b.phase === 'working' && a.done === b.done && a.total === b.total && a.waiting === b.waiting)) &&
+  a.phase !== 'failed' && a.phase !== 'ready'
 
 // Conduce la importación con Gemini desde un proveedor montado por encima de las rutas: cambiar de pantalla no la para.
 // Recargar o cerrar la app sí la abandona (el texto del documento no se guarda en ningún sitio).
@@ -63,11 +82,21 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
   const [state, setState] = useState<AutoImportState>({ phase: 'idle' })
   const run = useRef<Run | null>(null)
+  // Importación fallida con los trozos buenos aún en el servidor: «Reintentar solo lo que falta» la retoma.
+  const suspended = useRef<Run | null>(null)
+  // Para «Reintentar con el mismo archivo» sin volver a elegirlo.
+  const lastInput = useRef<{ file: File; catalog: Catalog } | null>(null)
   const signedOut = auth.status === 'signedOut'
   const lastHousehold = useRef(householdId)
 
   const show = useCallback((next: AutoImportState) => {
     setState((current) => (sameState(current, next) ? current : next))
+  }, [])
+
+  const discardSuspended = useCallback(() => {
+    const kept = suspended.current
+    suspended.current = null
+    if (kept?.jobId) void deleteImportJob(kept.jobId)
   }, [])
 
   const stopRun = useCallback(() => {
@@ -91,9 +120,33 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
     [show],
   )
 
+  // `reason` es la clave corta de la función o del conductor: de ella depende qué salida se ofrece. Si lo que falló no es
+  // del archivo y ya hay un índice, el trabajo se conserva (los trozos buenos no se vuelven a pedir).
   const failWith = useCallback(
-    (current: Run, message: string, partialJson: string | null = null) => finish(current, { phase: 'failed', message, partialJson }),
-    [finish],
+    (current: Run, message: string, partialJson: string | null = null, reason = 'busy') => {
+      if (current.stopped) return
+      const kind = failureKind(reason)
+      const canResume = kind === 'transient' && current.jobId !== null && current.outline !== null
+      const next: AutoImportState = {
+        phase: 'failed',
+        message,
+        partialJson,
+        kind,
+        canResume,
+        canRetrySame: kind === 'transient' && lastInput.current !== null,
+        ...progressOf(current),
+        phases: withFailure(current.phases),
+      }
+      // Lo que no es transitorio no mejora repitiéndolo: no se guarda el archivo para repetirlo.
+      if (kind !== 'transient') lastInput.current = null
+      if (!canResume) return finish(current, next)
+      current.stopped = true
+      if (current.timer) clearTimeout(current.timer)
+      run.current = null
+      suspended.current = current
+      show(next)
+    },
+    [finish, show],
   )
 
   const launch = useCallback(
@@ -107,7 +160,7 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
         if (outcome.kind !== 'error') return
         // El trozo de alimentos y el de complemento son extras: si la función da error (cupo, tope, migración sin aplicar) se une sin él.
         if (known.spec.kind === 'foods' || known.spec.complement) current.skipped.add(step.chunkId)
-        else failWith(current, outcome.message)
+        else failWith(current, outcome.message, null, outcome.reason)
       })
     },
     [failWith],
@@ -118,7 +171,7 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
       current.outline = outline
       const specs = planChunks(outline, current.catalog)
       const prompts = specs.map((spec) => chunkPrompt(spec, outline, current.text, current.catalog))
-      if (!prompts.every(promptFits)) return failWith(current, importFailureMessage('document_too_long'))
+      if (!prompts.every(promptFits)) return failWith(current, importFailureMessage('document_too_long'), null, 'document_too_long')
       const added = await addChunks(current.householdId, current.jobId ?? '', specs)
       if (current.stopped) return
       if (added.error) return failWith(current, added.error.message)
@@ -157,8 +210,8 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
       const merged = mergeChunks(current.outline, parts, current.catalog)
       const json = JSON.stringify(merged, null, 2)
       const parsed = parseDietJson(merged)
-      if (parsed.ok) finish(current, { phase: 'ready', file: parsed.file, json })
-      else failWith(current, MERGE_FAILED, json)
+      if (parsed.ok) finish(current, { phase: 'ready', file: parsed.file, json, ...progressOf(current) })
+      else failWith(current, MERGE_FAILED, json, 'invalid')
     },
     [finish, failWith],
   )
@@ -174,12 +227,14 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
           if (current.failures >= MAX_POLL_FAILURES) return failWith(current, fetched.error.message)
         } else {
           current.failures = 0
-          const plan = nextSteps({ rows: fetched.data, memo: current.memo, outline: current.outline, catalog: current.catalog, inFlight: current.inFlight, now: Date.now(), skipped: current.skipped, complementRequested: current.complementRequested })
-          if (current.outline) show({ phase: 'working', done: plan.done, total: plan.total, waiting: plan.waiting })
+          const rows = fetched.data.filter((row) => !current.replaced.has(row.id))
+          current.phases = importPhases(rows, (row) => isOptional(row as ChunkRow, current.memo, current.skipped), current.skipped)
+          const plan = nextSteps({ rows, memo: current.memo, outline: current.outline, catalog: current.catalog, inFlight: current.inFlight, now: Date.now(), skipped: current.skipped, complementRequested: current.complementRequested })
+          if (current.outline) show({ phase: 'working', done: plan.done, total: plan.total, waiting: plan.waiting, ...progressOf(current), phases: current.phases })
           for (const step of plan.steps) {
             if (current.stopped) return
             if (step.kind === 'run') launch(current, step)
-            else if (step.kind === 'fail') return failWith(current, importFailureMessage(step.reason))
+            else if (step.kind === 'fail') return failWith(current, importFailureMessage(step.reason), null, step.reason)
             else if (step.kind === 'outlineReady') await createRest(current, step.outline)
             else if (step.kind === 'complementNeeded') {
               if (current.complementRequested) return mergeAndFinish(current, step.parts)
@@ -202,18 +257,21 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
       if (run.current || !householdId) return
       const current: Run = {
         householdId, jobId: null, text: '', catalog, memo: {}, outline: null, inFlight: new Set(), complementRequested: false, skipped: new Set(), failures: 0, startedAt: Date.now(), stopped: false, timer: null,
+        fileName: file.name, clockStart: Date.now(), replaced: new Set(), phases: READING_PHASES,
       }
+      discardSuspended()
+      lastInput.current = { file, catalog }
       run.current = current
-      show({ phase: 'reading' })
+      show({ phase: 'reading', ...progressOf(current), phases: READING_PHASES })
       void (async () => {
         try {
           const extracted = await extractDocumentText(file)
           if (current.stopped) return
-          if (extracted.error) return failWith(current, extracted.error.message)
+          if (extracted.error) return failWith(current, extracted.error.message, null, 'extraction')
           current.text = extracted.data
           // Se comprueba antes de crear nada: un texto que no cabe en el prompt acabaría en un error engañoso de la función.
           const outline = outlinePrompt(current.text, catalog)
-          if (!promptFits(outline)) return failWith(current, importFailureMessage('document_too_long'))
+          if (!promptFits(outline)) return failWith(current, importFailureMessage('document_too_long'), null, 'document_too_long')
           const job = await startImportJob(householdId)
           if (current.stopped) return
           if (job.error) return failWith(current, job.error.message)
@@ -228,17 +286,67 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
         }
       })()
     },
-    [householdId, show, failWith, tick],
+    [householdId, show, failWith, tick, discardSuspended],
   )
 
   const cancel = useCallback(() => {
     stopRun()
+    discardSuspended()
+    lastInput.current = null
     show({ phase: 'idle' })
-  }, [stopRun, show])
+  }, [stopRun, discardSuspended, show])
 
   const consume = useCallback(() => {
+    discardSuspended()
     setState((current) => (current.phase === 'ready' || current.phase === 'failed' ? { phase: 'idle' } : current))
-  }, [])
+  }, [discardSuspended])
+
+  // «Reintentar solo lo que falta»: lo bueno se queda; cada trozo esencial que falló se pide de nuevo en una fila nueva.
+  const resume = useCallback(() => {
+    const current = suspended.current
+    const jobId = current?.jobId
+    if (!current || !jobId || run.current) return
+    suspended.current = null
+    current.stopped = false
+    current.failures = 0
+    current.startedAt = Date.now()
+    current.phases = withoutFailure(current.phases)
+    run.current = current
+    show({ phase: 'working', done: 0, total: 0, waiting: false, ...progressOf(current), phases: current.phases })
+    void (async () => {
+      try {
+        const fetched = await fetchChunks(jobId)
+        if (current.stopped) return
+        if (fetched.error) return failWith(current, fetched.error.message)
+        const failed = fetched.data.filter(
+          (row) => !current.replaced.has(row.id) && row.status === 'failed' && current.memo[row.id] !== undefined && !isOptional(row, current.memo, current.skipped),
+        )
+        if (failed.length > 0) {
+          const added = await addChunks(current.householdId, jobId, failed.map((row) => current.memo[row.id].spec))
+          if (current.stopped) return
+          if (added.error) return failWith(current, added.error.message)
+          const fresh = [...added.data]
+          for (const row of failed) {
+            const { spec, prompt } = current.memo[row.id]
+            const at = fresh.findIndex((item) => item.kind === spec.kind && item.week === spec.week && item.position === spec.position)
+            if (at < 0) continue
+            current.memo[fresh[at].id] = { spec, prompt, fixSent: false }
+            current.replaced.add(row.id)
+            fresh.splice(at, 1)
+          }
+        }
+        void tick(current)
+      } catch {
+        failWith(current, importFailureMessage('busy'))
+      }
+    })()
+  }, [show, failWith, tick])
+
+  const retrySame = useCallback(() => {
+    const input = lastInput.current
+    if (!input || run.current) return
+    start(input.file, input.catalog)
+  }, [start])
 
   // Cerrar sesión o cambiar a otra casa cancela la importación. Una pérdida pasajera de la casa (la sesión se está
   // recargando o falló la lectura de la pertenencia) no: no es una casa distinta. Se compara con la última casa conocida
@@ -250,8 +358,14 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
     if (signedOut || (householdId !== undefined && previous !== undefined && householdId !== previous)) cancel()
   }, [householdId, signedOut, cancel])
 
-  useEffect(() => stopRun, [stopRun])
+  useEffect(
+    () => () => {
+      stopRun()
+      discardSuspended()
+    },
+    [stopRun, discardSuspended],
+  )
 
-  const value = useMemo<AutoImportValue>(() => ({ state, start, cancel, consume }), [state, start, cancel, consume])
+  const value = useMemo<AutoImportValue>(() => ({ state, start, cancel, consume, resume, retrySame }), [state, start, cancel, consume, resume, retrySame])
   return <AutoImportContext.Provider value={value}>{children}</AutoImportContext.Provider>
 }

@@ -1,4 +1,12 @@
-import { Bell, Carrot, ClipboardList, CookingPot, HeartPulse, ListPlus } from 'lucide-react'
+import {
+  Bell,
+  Carrot,
+  ClipboardList,
+  CookingPot,
+  HeartPulse,
+  ListPlus,
+  TrendingDown,
+} from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useAuth } from '@/auth/useAuth'
 import { Field } from '@/components/Field'
@@ -25,7 +33,7 @@ import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import { addDays, todayISO } from '@/lib/dates'
 import { targetFor } from '@/lib/targets'
-import { profilePath } from '@/routes/paths'
+import { profilePath, progressPath } from '@/routes/paths'
 
 const ROLE_LABEL = { admin: 'Administra', viewer: 'Miembro' } as const
 
@@ -245,6 +253,10 @@ export function MorePage() {
       <PageHeader title="Más" />
       <TargetsSection householdId={auth.membership.householdId} />
       <CasaSection membership={auth.membership} userId={auth.session.user.id} />
+      <h2 className="pt-[18px] pb-2 text-section">Seguimiento</h2>
+      <Card className="gap-0 py-1">
+        <LinkRow icon={TrendingDown} label="Progreso" to={progressPath(auth.session.user.id)} />
+      </Card>
       <h2 className="pt-[18px] pb-2 text-section">Cocina</h2>
       <Card className="gap-0 py-1">
         <LinkRow icon={ClipboardList} label="Dietas" to={ROUTES.diets} />

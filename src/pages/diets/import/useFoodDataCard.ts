@@ -36,6 +36,8 @@ export function useFoodDataCard(draft: ImportDraft | null, catalog: Catalog | un
   const [proposed, setProposed] = useState<ReadonlySet<string>>(new Set())
   // Alimentos que se están buscando por nombre (USDA y Open Food Facts) en este momento.
   const [searching, setSearching] = useState(0)
+  // Búsquedas terminadas: reactiva el lanzamiento automático aunque `searching` acabe igual que empezó.
+  const [searchesDone, setSearchesDone] = useState(0)
   const latest = useRef({ draft, catalog, onChange })
   useEffect(() => {
     latest.current = { draft, catalog, onChange }
@@ -54,12 +56,15 @@ export function useFoodDataCard(draft: ImportDraft | null, catalog: Catalog | un
   // Búsqueda automática por nombre (USDA y Open Food Facts) de los alimentos nuevos sin macros, una vez por alimento.
   // Lo que no encuentra queda para «Completar con Gemini». Se vuelca sobre el borrador de ese momento.
   const searched = useRef(new Set<string>())
+  // Búsquedas en curso, contadas al instante (el estado `searching` se actualiza un instante después).
+  const pendingSearches = useRef(0)
   useEffect(() => {
     if (!draft) return
     const skip = new Set(searched.current)
     const pending = searchTargets(draft, skip)
     if (pending.length === 0) return
     pending.forEach((food) => searched.current.add(food.id))
+    pendingSearches.current += pending.length
     // El contador se sube fuera del cuerpo síncrono del efecto (no hay que re-renderizar en cascada).
     void Promise.resolve().then(() => setSearching((count) => count + pending.length))
     void searchDraftMacros(draft, undefined, skip)
@@ -67,8 +72,18 @@ export function useFoodDataCard(draft: ImportDraft | null, catalog: Catalog | un
         if (found.size > 0) apply(found, 'search')
         else setSummary(summaryOf(0, 0, 'search'))
       })
-      .finally(() => setSearching((count) => Math.max(0, count - pending.length)))
+      .finally(() => {
+        pendingSearches.current = Math.max(0, pendingSearches.current - pending.length)
+        setSearching((count) => Math.max(0, count - pending.length))
+        setSearchesDone((count) => count + 1)
+      })
   }, [draft, apply])
+
+  // «Aceptar los propuestos»: la persona los da por revisados; los datos ya están en el borrador.
+  const accept = useCallback(() => {
+    setProposed(new Set())
+    setSummary((current) => (current?.kind === 'done' ? null : current))
+  }, [])
 
   const { start, cancel, state, blocked, available } = job
   const ask = useCallback(
@@ -79,7 +94,25 @@ export function useFoodDataCard(draft: ImportDraft | null, catalog: Catalog | un
     [start, apply],
   )
 
-  return { state, blocked, available, cancel, summary, proposed, searching, ask, apply }
+  // «Completar los datos» se lanza solo una vez, al llegar a la revisión de una importación con Gemini, cuando ya han
+  // terminado las búsquedas por nombre (lo que ellas rellenen no se pide a Gemini). Si no se puede (importación en marcha,
+  // sin casa) o no hay nada que completar, queda la tarjeta con su botón.
+  const armed = useRef(false)
+  const [armedAt, setArmedAt] = useState(0)
+  const arm = useCallback(() => {
+    armed.current = true
+    setArmedAt((count) => count + 1)
+  }, [])
+  useEffect(() => {
+    const { draft: current, catalog: foods } = latest.current
+    if (!armed.current || !current || !foods) return
+    if (pendingSearches.current > 0 || searching > 0 || state.phase !== 'idle' || !available || blocked) return
+    armed.current = false
+    const requests = dataRequests(current, foods)
+    if (requests.length > 0) ask(requests)
+  }, [draft, catalog, searching, searchesDone, state.phase, available, blocked, ask, armedAt])
+
+  return { state, blocked, available, cancel, summary, proposed, searching, ask, apply, accept, arm }
 }
 
 export type FoodDataCardState = ReturnType<typeof useFoodDataCard>

@@ -37,6 +37,17 @@ const foodItems = (draft: ImportDraft) => draft.slots[0].options[0].items
 const byName = (draft: ImportDraft, name: string) => draft.newFoods.find((food) => food.name === name)!
 
 describe('createMissingFoods', () => {
+  it('con un nombre, crea solo ese alimento (singular o plural) y deja el resto como problema', () => {
+    const draft = createMissingFoods(
+      build([{ alimento: 'Kéfir', cantidad: 100 }, { alimento: 'Quinoa', cantidad: 50 }]),
+      CATALOG,
+      counter('n'),
+      'quinoas',
+    )
+    expect(draft.newFoods.map((food) => food.name)).toEqual(['Quinoa'])
+    expect(findProblems(draft, CATALOG).map((problem) => problem.key)).toEqual(['food:kefir'])
+  })
+
   it('crea un alimento nuevo por cada nombre sin resolver', () => {
     const draft = created([
       { alimento: 'Kéfir', cantidad: 100 },

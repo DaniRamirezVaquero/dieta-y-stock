@@ -93,7 +93,4 @@ export async function addMeasurementFromProfile(page: Page, weight: string, body
   await expect(page.getByRole('button', { name: '+ Nueva medida' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('button', { name: 'Guardar perfil' })).toBeVisible()
-  // Al volver el perfil abre arriba y el pie de guardar, que aún no se ha fijado, tapa la barra de navegación:
-  // se baja al final, como haría quien rellena el formulario.
-  await page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
 }

@@ -15,7 +15,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Principal"
-      className="fixed inset-x-2.5 bottom-[calc(10px+env(safe-area-inset-bottom))] mx-auto flex max-w-[540px] rounded-sheet bg-card p-1.5 shadow-flotante dark:ring-1 dark:ring-border print:hidden"
+      className="fixed z-20 inset-x-2.5 bottom-[calc(10px+env(safe-area-inset-bottom))] mx-auto flex max-w-[540px] rounded-sheet bg-card p-1.5 shadow-flotante dark:ring-1 dark:ring-border print:hidden"
     >
       {ITEMS.map(({ to, label, icon: Icon, end }) => (
         <NavLink

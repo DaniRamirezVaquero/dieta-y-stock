@@ -11,6 +11,7 @@ import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { addDays, isValidISODate, todayISO } from '@/lib/dates'
 import { fetchInviteCode, fetchMembers } from '@/lib/household'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
+import { placeExtraMeals } from '@/lib/extraMeals'
 import { withAutoAway } from '@/lib/mealAutoAway'
 import { mealUsage } from '@/lib/mealConsumption'
 import { hasResolvableMeal } from '@/lib/mealRange'
@@ -21,6 +22,9 @@ import { DAY_LOAD_FAILED } from '@/lib/today'
 import { DAY_PARAM, MEAL_PARAM, ROUTES, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
 import { todayWarnings } from '@/lib/dayWarnings'
 import { DaySummary } from './today/DaySummary'
+import { ExtraMealButton } from './today/ExtraMealButton'
+import { ExtraMealCard } from './today/ExtraMealCard'
+import { extraIsNow } from './today/extraMealView'
 import { PendingSummary } from './today/PendingSummary'
 import { MealCard } from './today/MealCard'
 import type { AdditionNotice } from './today/useAdditions'
@@ -158,6 +162,14 @@ export function TodayPage() {
         )
       : null
   const isToday = date === today
+  // Las puntuales del día de quienes se ven, colocadas por su hora entre las comidas del plan (fase 48).
+  const visibleExtras = (day.status === 'ready' ? (day.extraMeals ?? []) : []).filter((extra) =>
+    extra.people.some((person) => shownIds.includes(person.userId)),
+  )
+  const dayRows = day.status === 'ready' ? placeExtraMeals(day.menu.map((entry) => entry.meal), visibleExtras, date, mealTimes) : []
+  // «Ahora» es la primera puntual pendiente cuya hora ha llegado y va antes de la comida que toca.
+  const nowExtraId =
+    dayRows.flatMap((row) => (row.kind === 'extra' && extraIsNow({ extra: row.extra, today, now, nowMeal, times: mealTimes }) ? [row.extra.id] : []))[0] ?? null
   const { isOpen: isMealOpen, toggle: toggleMeal } = useOpenMeals(
     `${date}|${requestedMeal ?? ''}`,
     day.status === 'ready',
@@ -242,7 +254,25 @@ export function TodayPage() {
               </Link>
             </Button>
           )}
-          {day.menu.map((entry) => (
+          {dayRows.map((row) => {
+            if (row.kind === 'extra') {
+              return (
+                <ExtraMealCard
+                  key={row.extra.id}
+                  extra={row.extra}
+                  people={shown}
+                  catalog={day.catalog}
+                  householdId={householdId ?? ''}
+                  today={today}
+                  isNow={row.extra.id === nowExtraId}
+                  scope={scope}
+                  onChanged={day.reload}
+                />
+              )
+            }
+            const entry = day.menu.find((candidate) => candidate.meal === row.meal)
+            if (!entry) return null
+            return (
             <MealCard
               key={entry.meal}
               entry={entry}
@@ -252,7 +282,7 @@ export function TodayPage() {
               scope={scope}
               catalog={day.catalog}
               ref={entry.meal === scrollMeal ? nowCard : undefined}
-              isNow={entry.meal === nowMeal}
+              isNow={entry.meal === nowMeal && nowExtraId === null}
               date={date}
               notices={stockNotices(
                 entry,
@@ -275,7 +305,9 @@ export function TodayPage() {
               open={isMealOpen(entry.meal)}
               onToggle={() => toggleMeal(entry.meal)}
             />
-          ))}
+            )
+          })}
+          <ExtraMealButton date={date} scope={scope} />
         </div>
       )}
       <FloatingNotice ref={packNotice} message={packDone} onDismiss={dismissPack} className="mt-2" />

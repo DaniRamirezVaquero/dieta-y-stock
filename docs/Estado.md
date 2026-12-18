@@ -2,11 +2,11 @@
 
 Foto corta para coordinar sin releer la PRD entera. La fuente de verdad sigue siendo la PRD (`.claude/PRPs/prds/gestion-dieta-y-stock.prd.md`), `docs/Bugs.md` y `docs/Mejoras.md`; este fichero solo dice qué está en curso, qué sigue y qué está bloqueado. Cada hilo trabajador lo actualiza al terminar, junto con el estado en la PRD/Bugs/Mejoras.
 
-Última actualización: 18-12-2026.
+Última actualización: 19-12-2026.
 
 ## En curso
 
-- Carril motor y datos: bug 84 (test pgTAP `meal_auto_confirm` con la fecha de Madrid), en PR 46; las PR 44 y 45 esperan a este test.
+- Carril motor y datos: fase 54 (peso del congelador), motor y datos en PR; queda el peso real por paquete al guardar (necesita boceto).
 
 ## Hecho recientemente
 

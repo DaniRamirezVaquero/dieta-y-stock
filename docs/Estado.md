@@ -23,8 +23,7 @@ Carriles por zona de ficheros: puede ir un hilo por carril a la vez si no compar
 
 ### Carril MCP y servidor (Edge Functions, herramientas)
 
-1. Fase 26 A4: cantidades de cocina de la casa por el MCP (gramos totales por comida y desglose por persona solo en gramos de ingredientes; macros y medidas de la otra persona siguen fuera).
-2. Fase 26 A2/A3: escritura MCP con confirmación (`importar_dieta` a borrador y lista de la compra).
+1. Fase 26 A2/A3: escritura MCP con confirmación (`importar_dieta` a borrador y lista de la compra).
 
 ### Carril motor y datos (cálculo, migraciones, stock y compra)
 

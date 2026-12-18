@@ -114,6 +114,7 @@ select is(
 
 -- 8-10. Todos los días: cada bloque no libre de esa comida
 delete from public.diet_options where is_own;
+delete from public.own_options;
 select set_config('test.new', public.add_own_option(current_setting('test.hid_a')::uuid, pg_temp.id(1, 11), true,
   'Para todos', null, pg_temp.items())::text, true);
 select is(pg_temp.own_slots(), array[pg_temp.id(1, 10), pg_temp.id(1, 11)],
@@ -129,22 +130,26 @@ select is(
 
 -- 11-13. «Todos los días» incluye el bloque general y los días con bloque propio, se pida desde donde se pida
 delete from public.diet_options where is_own;
+delete from public.own_options;
 select public.add_own_option(current_setting('test.hid_a')::uuid, pg_temp.id(1, 30), true,
   'Merienda', null, pg_temp.items());
 select is(pg_temp.own_slots(), array[pg_temp.id(1, 30), pg_temp.id(1, 31)],
   'desde el bloque general llega también al día con bloque propio');
 delete from public.diet_options where is_own;
+delete from public.own_options;
 select public.add_own_option(current_setting('test.hid_a')::uuid, pg_temp.id(1, 31), true,
   'Merienda', null, pg_temp.items());
 select is(pg_temp.own_slots(), array[pg_temp.id(1, 30), pg_temp.id(1, 31)],
   'desde un día con bloque propio llega también al general');
 delete from public.diet_options where is_own;
+delete from public.own_options;
 select public.add_own_option(current_setting('test.hid_a')::uuid, pg_temp.id(1, 30), false,
   'Merienda', null, pg_temp.items());
 select is(pg_temp.own_slots(), array[pg_temp.id(1, 30)], 'sin all_days, solo el bloque general');
 
 -- 12-21. Entradas que no valen: no se guarda nada
 delete from public.diet_options where is_own;
+delete from public.own_options;
 select throws_ok(pg_temp.add(12), 'P0001', 'invalid_option', 'un bloque libre no admite opciones');
 select throws_ok(pg_temp.add(10, '[]'), 'P0001', 'invalid_option', 'sin elementos');
 select throws_ok(

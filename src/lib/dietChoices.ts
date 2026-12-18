@@ -3,7 +3,7 @@
 import { parseDecimal } from '@/lib/decimal'
 import type { ImportDrink } from '@/lib/dietImport'
 import { MEAL_LABEL, MEAL_ORDER, WEEKDAY_LABEL, type MealType, type RotationWeek } from '@/lib/dietLabels'
-import { DEFAULT_MILK_G, LIGHT_MEALS } from '@/lib/dietOptions'
+import { DEFAULT_MILK_G, isDrinkItem, LIGHT_MEALS } from '@/lib/dietOptions'
 import type { Diet, DietChoicesInput, DietOption, DietSlot, ItemGroup, LatestDrink } from '@/lib/diets'
 import { foodKey } from '@/lib/foodNames'
 import type { Food } from '@/lib/foods'
@@ -46,12 +46,41 @@ export function slotDayLabel(slot: DietSlot): string {
   return day === null ? `Semana ${slot.week}` : `Semana ${slot.week} · ${day}`
 }
 
-// Las marcas guardadas de un bloque. En el almuerzo y la cena queda solo la primera marcada.
+// Las que se ofrecen en un bloque: sin las propias archivadas (su opción de la casa se borró; solo quedan por lo ya comido).
+export const offeredOptions = (slot: DietSlot): DietOption[] => slot.allOptions.filter((option) => !option.archived)
+
+// En el almuerzo y la cena se elige una entre las de la dieta (radio) y las propias van aparte, con casillas: marcadas
+// se pueden elegir cada día en «Plan», pero no desplazan a la elegida. Si no hay de la dieta, todas van juntas.
+export function mainGroups(slot: DietSlot): { radio: DietOption[]; own: DietOption[] } {
+  const offered = offeredOptions(slot)
+  const dietOptions = offered.filter((option) => !option.own)
+  return dietOptions.length === 0 ? { radio: offered, own: [] } : { radio: dietOptions, own: offered.filter((option) => option.own) }
+}
+
+// Lo que lleva una opción, para la línea de debajo: su descripción o, si no la tiene (las propias), sus elementos.
+export function optionDescription(option: DietOption): string | null {
+  if (option.description) return option.description
+  if (!option.own) return null
+  const names = option.items.filter((item) => !isDrinkItem(item)).map((item) => item.name)
+  return names.length > 0 ? names.join(', ') : null
+}
+
+// Las marcas guardadas de un bloque. En el almuerzo y la cena queda solo la primera marcada de la dieta; las propias
+// conservan la suya.
 function slotMarks(slot: DietSlot): Array<[string, boolean]> {
-  const marked = slot.allOptions.filter((option) => option.selected)
-  const effective = marked.length > 0 ? marked : slot.allOptions
-  const kept = new Set((isLight(slot.meal) ? effective : effective.slice(0, 1)).map((option) => option.id))
-  return slot.allOptions.map((option) => [option.id, kept.has(option.id)])
+  const offered = offeredOptions(slot)
+  if (isLight(slot.meal)) {
+    const marked = offered.filter((option) => option.selected)
+    const kept = new Set((marked.length > 0 ? marked : offered).map((option) => option.id))
+    return offered.map((option) => [option.id, kept.has(option.id)])
+  }
+  const { radio, own } = mainGroups(slot)
+  const marked = radio.filter((option) => option.selected)
+  const first = (marked.length > 0 ? marked : radio)[0]
+  return [
+    ...radio.map((option): [string, boolean] => [option.id, option.id === first?.id]),
+    ...own.map((option): [string, boolean] => [option.id, option.selected]),
+  ]
 }
 
 const drinkFromDiet = (diet: Diet): DrinkDraft => ({
@@ -61,7 +90,7 @@ const drinkFromDiet = (diet: Diet): DrinkDraft => ({
 })
 
 export function draftFromDiet(diet: Diet, proposedDrink?: DrinkDraft): ChoiceDraft {
-  const options = diet.slots.flatMap((slot) => slot.allOptions)
+  const options = diet.slots.flatMap(offeredOptions)
   return {
     options: Object.fromEntries(diet.slots.flatMap(slotMarks)),
     items: Object.fromEntries(
@@ -71,7 +100,7 @@ export function draftFromDiet(diet: Diet, proposedDrink?: DrinkDraft): ChoiceDra
   }
 }
 
-const choosable = (slot: DietSlot): boolean => !slot.isFree && slot.allOptions.length >= MIN_CHOOSABLE
+const choosable = (slot: DietSlot): boolean => !slot.isFree && offeredOptions(slot).length >= MIN_CHOOSABLE
 const toChoice = (slot: DietSlot): SlotChoice => ({ slot, label: slotDayLabel(slot) })
 const byDay = (a: DietSlot, b: DietSlot): number =>
   (a.week ?? 0) - (b.week ?? 0) ||
@@ -94,7 +123,7 @@ export function mainSlots(diet: Diet): SlotChoice[] {
     .map(toChoice)
 }
 
-const isUnchosen = (slot: DietSlot): boolean => slot.allOptions.filter((option) => option.selected).length !== 1
+const isUnchosen = (slot: DietSlot): boolean => mainGroups(slot).radio.filter((option) => option.selected).length !== 1
 
 // Los almuerzos y cenas por semana, en el orden en que llegan de mainSlots.
 export function mainSlotsByWeek(slots: SlotChoice[]): WeekChoices[] {
@@ -111,7 +140,7 @@ export function groupChoices(diet: Diet, draft: ChoiceDraft): GroupChoice[] {
     .flatMap((slot) => {
       const slotLabel =
         slot.week === null ? MEAL_LABEL[slot.meal] : `${slotDayLabel(slot)} · ${MEAL_LABEL[slot.meal]}`
-      return slot.allOptions
+      return offeredOptions(slot)
         .filter((option) => draft.options[option.id])
         .flatMap((option) => option.itemGroups.map((group) => ({ option, group, slotLabel })))
     })
@@ -122,7 +151,8 @@ export function toggleOption(draft: ChoiceDraft, optionId: string, selected: boo
 }
 
 export function pickMainOption(draft: ChoiceDraft, slot: DietSlot, optionId: string): ChoiceDraft {
-  const marks = slot.allOptions.map((option) => [option.id, option.id === optionId])
+  // Solo cambia la elegida entre las de la dieta: las propias se quedan como estaban.
+  const marks = mainGroups(slot).radio.map((option) => [option.id, option.id === optionId])
   return { ...draft, options: { ...draft.options, ...Object.fromEntries(marks) } }
 }
 
@@ -156,7 +186,7 @@ export function drinkProposal(diet: Diet, foods: Food[], latest: LatestDrink | n
 export function validateDraft(diet: Diet, draft: ChoiceDraft): DraftError | null {
   const light = lightSlots(diet).flatMap((section) => section.slots)
   const empty = [...light, ...mainSlots(diet)].find(
-    ({ slot }) => !slot.allOptions.some((option) => draft.options[option.id]),
+    ({ slot }) => !offeredOptions(slot).some((option) => draft.options[option.id]),
   )
   if (empty) return { key: empty.slot.id, message: 'Marca al menos una opción.' }
   if (hasBreakfast(diet) && draft.drink.milkFoodId && validMilkGrams(draft.drink.milkGrams) === null) {
@@ -179,7 +209,7 @@ export function hasChanges(base: ChoiceDraft, draft: ChoiceDraft): boolean {
 
 // Todas las opciones y los elementos de cada «o». Sin desayunos, el café con leche no se toca.
 export function choicesInput(diet: Diet, draft: ChoiceDraft): DietChoicesInput {
-  const options = diet.slots.flatMap((slot) => slot.allOptions)
+  const options = diet.slots.flatMap(offeredOptions)
   return {
     options: options.map((option) => ({ id: option.id, selected: draft.options[option.id] === true })),
     items: options.flatMap((option) =>

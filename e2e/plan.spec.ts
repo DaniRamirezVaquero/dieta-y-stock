@@ -155,7 +155,8 @@ test('añade una opción propia, queda elegida y se puede elegir otro día', asy
   await page.getByRole('menuitem', { name: 'Añadir opción' }).click()
   await expect(page.getByRole('heading', { name: 'Nueva opción' })).toBeVisible()
   await page.getByLabel('Nombre', { exact: true }).fill('Pollo de desayuno')
-  await pickOption(page, 'Plato o alimento 1', 'Pechuga de pollo')
+  await page.getByRole('button', { name: 'Alimento suelto' }).click()
+  await pickOption(page, 'Alimento 1', 'Pechuga de pollo')
   await page.getByLabel('Cantidad').fill('40')
   await page.getByRole('button', { name: 'Añadir opción', exact: true }).click()
 

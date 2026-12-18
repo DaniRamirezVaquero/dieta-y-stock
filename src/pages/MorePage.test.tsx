@@ -268,6 +268,7 @@ describe('MorePage', () => {
 
     expect(await screen.findByRole('link', { name: 'Alimentos' })).toHaveAttribute('href', '/mas/alimentos')
     expect(screen.getByRole('link', { name: 'Platos' })).toHaveAttribute('href', '/mas/platos')
+    expect(screen.getByRole('link', { name: 'Opciones propias' })).toHaveAttribute('href', '/mas/opciones-propias')
     expect(screen.getByRole('link', { name: 'Dietas' })).toHaveAttribute('href', '/mas/dietas')
   })
 

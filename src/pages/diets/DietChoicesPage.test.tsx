@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Link, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   setDietChoices: vi.fn(),
   fetchFoods: vi.fn(),
   loadPlanWeek: vi.fn(),
+  fetchOwnOptions: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -29,6 +30,10 @@ vi.mock('@/lib/diets', async (importOriginal) => ({
 vi.mock('@/lib/foods', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/foods')>()),
   fetchFoods: mocks.fetchFoods,
+}))
+vi.mock('@/lib/ownOption', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ownOption')>()),
+  fetchOwnOptions: mocks.fetchOwnOptions,
 }))
 vi.mock('@/lib/planWeek', () => ({ loadPlanWeek: mocks.loadPlanWeek }))
 
@@ -93,6 +98,7 @@ describe('DietChoicesPage', () => {
     mocks.fetchDiet.mockResolvedValue({ data: DIET, error: null })
     mocks.fetchFoods.mockResolvedValue({ data: FOODS, error: null })
     mocks.fetchLatestDrink.mockResolvedValue({ data: null, error: null })
+    mocks.fetchOwnOptions.mockResolvedValue({ data: [], error: null })
     mocks.setDietChoices.mockResolvedValue({ data: null, error: null })
     mocks.loadPlanWeek.mockResolvedValue({ data: { days: [], dishes: new Map(), people: [] }, error: null })
   })
@@ -427,5 +433,119 @@ describe('DietChoicesPage', () => {
     mocks.fetchFoods.mockResolvedValue({ data: null, error: { message: 'boom' } })
     setup()
     expect(await screen.findByRole('alert')).toHaveTextContent('No hemos podido cargar la dieta')
+  })
+
+  describe('opciones propias de la casa', () => {
+    const own = (id: string, name: string, ownOptionId: string | undefined, selected = true): DietOption => ({
+      ...option(id, name),
+      own: true,
+      selected,
+      ...(ownOptionId ? { ownOptionId } : { archived: true as const }),
+      items: [item(`${id}-i`, 'Copos de avena')],
+    })
+    const houseOwn = (id: string, meal: 'mid_morning' | 'breakfast', name: string) => ({
+      id,
+      meal,
+      name,
+      description: null,
+      items: [],
+      createdAt: '',
+      updatedAt: '',
+    })
+    const withOwn = (extra: DietOption[], dinnerOwn: DietOption[] = []) => ({
+      ...DIET,
+      slots: [
+        slot('s-bk', 'breakfast', null, null, [TOAST, option('o-yogur', 'Yogur'), ...extra]),
+        slot('s-dinner', 'dinner', null, null, [option('o-merluza', 'Merluza'), option('o-pollo', 'Pollo'), ...dinnerOwn]),
+      ],
+    })
+
+    beforeEach(() => localStorage.clear())
+
+    it('las propias llevan «Propia», su composición y se desmarcan como las demás', async () => {
+      mocks.fetchDiet.mockResolvedValue({ data: withOwn([own('o-porridge', 'Porridge de avena', 'ow1')]), error: null })
+      setup()
+      await loaded()
+
+      const row = screen.getByRole('checkbox', { name: /Porridge de avena/ })
+      expect(row).toBeChecked()
+      expect(within(row.closest('label')!).getByText('Propia')).toBeInTheDocument()
+      expect(within(row.closest('label')!).getByText('Copos de avena')).toBeInTheDocument()
+      await userEvent.click(row)
+      expect(row).not.toBeChecked()
+    })
+
+    it('dice una vez cuántas han venido y no lo repite tras guardar', async () => {
+      mocks.fetchDiet.mockResolvedValue({
+        data: withOwn([own('o-a', 'Porridge', 'ow1'), own('o-b', 'Tostada con pavo', 'ow2')]),
+        error: null,
+      })
+      setup()
+      await loaded()
+      expect(screen.getByText('Han venido vuestras 2 opciones propias.')).toBeInTheDocument()
+
+      await userEvent.click(saveButton())
+      await screen.findByText('Opciones guardadas.')
+      cleanup()
+      setup()
+      await loaded()
+      expect(screen.queryByText(/Han venido vuestras/)).not.toBeInTheDocument()
+    })
+
+    it('no ofrece las archivadas ni las manda al guardar', async () => {
+      mocks.fetchDiet.mockResolvedValue({
+        data: withOwn([own('o-vieja', 'Vieja', undefined, false), own('o-viva', 'Viva', 'ow1')]),
+        error: null,
+      })
+      setup()
+      await loaded()
+      expect(screen.queryByRole('checkbox', { name: /Vieja/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: /Viva/ })).toBeInTheDocument()
+
+      await userEvent.click(saveButton())
+      await screen.findByText('Opciones guardadas.')
+      const sent = mocks.setDietChoices.mock.calls[0][2].options.map((o: { id: string }) => o.id)
+      expect(sent).not.toContain('o-vieja')
+      expect(sent).toContain('o-viva')
+    })
+
+    it('en la cena van debajo del radio, con casillas, y no desplazan a la elegida', async () => {
+      mocks.fetchDiet.mockResolvedValue({
+        data: withOwn([], [own('o-pizza', 'Pizza casera', 'ow3'), own('o-sopa', 'Sopa', 'ow4', false)]),
+        error: null,
+      })
+      setup()
+      await loaded()
+
+      expect(screen.getByRole('radio', { name: 'Merluza' })).toBeChecked()
+      expect(screen.getByText('Propias para elegir en el plan (1 de 2)')).toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: /Pizza casera/ })).toBeChecked()
+      await userEvent.click(screen.getByRole('radio', { name: 'Pollo' }))
+      expect(screen.getByRole('checkbox', { name: /Pizza casera/ })).toBeChecked()
+      await userEvent.click(screen.getByRole('checkbox', { name: /Sopa/ }))
+      expect(screen.getByText('Propias para elegir en el plan (2 de 2)')).toBeInTheDocument()
+    })
+
+    it('un nombre repetido con el del nutricionista convive', async () => {
+      mocks.fetchDiet.mockResolvedValue({ data: withOwn([own('o-y', 'Yogur', 'ow5')]), error: null })
+      setup()
+      await loaded()
+
+      expect(screen.getAllByRole('checkbox', { name: /^Yogur/ })).toHaveLength(2)
+    })
+
+    it('si la dieta no tiene esa comida, dice que las suyas esperan', async () => {
+      mocks.fetchOwnOptions.mockResolvedValue({
+        data: [houseOwn('w1', 'mid_morning', 'Manzana'), houseOwn('w2', 'mid_morning', 'Café con tostada')],
+        error: null,
+      })
+      setup()
+      await loaded()
+
+      expect(
+        await screen.findByText(/Esta dieta no tiene media mañana: vuestras 2 opciones propias de media mañana esperan/),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/no tiene desayuno/)).not.toBeInTheDocument()
+    })
   })
 })

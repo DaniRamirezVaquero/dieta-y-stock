@@ -1,4 +1,12 @@
-import { Bell, Carrot, ClipboardList, CookingPot, HeartPulse, TrendingDown } from 'lucide-react'
+import {
+  Bell,
+  Carrot,
+  ClipboardList,
+  CookingPot,
+  HeartPulse,
+  ListPlus,
+  TrendingDown,
+} from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useAuth } from '@/auth/useAuth'
 import { Field } from '@/components/Field'
@@ -256,6 +264,8 @@ export function MorePage() {
         <LinkRow icon={Carrot} label="Alimentos" to={ROUTES.foods} />
         <div className="border-t border-border" />
         <LinkRow icon={CookingPot} label="Platos" to={ROUTES.dishes} />
+        <div className="border-t border-border" />
+        <LinkRow icon={ListPlus} label="Opciones propias" to={ROUTES.ownOptions} />
       </Card>
       <h2 className="pt-[18px] pb-2 text-section">Sesión</h2>
       <Card>

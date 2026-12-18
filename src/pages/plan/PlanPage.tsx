@@ -9,12 +9,13 @@ import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { addDays, formatDayLong, mondayOf, todayISO } from '@/lib/dates'
+import { MEAL_LABEL } from '@/lib/dietLabels'
 import { eligibleDiets } from '@/lib/dietWeekImpact'
 import { batchSummary, proposeBatches } from '@/lib/planBatches'
 import { weekDates } from '@/lib/planResolve'
 import { loadPlanWeek, type PlanWeek } from '@/lib/planWeek'
 import { wholeWeekReach } from '@/lib/planWholeWeek'
-import { planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
+import { ownOptionPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
 import { BatchEditor } from './BatchEditor'
 import { BatchSection, type SavedBatch } from './BatchSection'
 import { DayStrip } from './DayStrip'
@@ -178,12 +179,20 @@ export function PlanPage() {
       <OwnOptionForm
         key={own.param}
         householdId={householdId}
-        meal={adding}
-        diet={addingDiet}
+        meal={adding.meal}
+        title="Nueva opción"
+        subtitle={`${MEAL_LABEL[adding.meal]} · ${formatDayLong(adding.date)}`}
+        backLabel="Volver al plan"
+        submitLabel="Añadir opción"
+        savingLabel="Añadiendo…"
+        plan={{ diet: addingDiet, planned: adding }}
         saving={own.saving}
         error={own.error}
+        duplicateId={own.duplicateId}
         onCancel={own.close}
         onSave={(input) => own.save(current, adding, input)}
+        onUseExisting={(existing) => own.useExisting(current, adding, addingDiet, existing)}
+        onEditExisting={(existing) => navigate(ownOptionPath(existing.id))}
       />
     )
   }

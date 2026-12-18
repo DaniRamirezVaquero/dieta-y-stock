@@ -20,7 +20,9 @@ const mocks = vi.hoisted(() => ({
   createBatch: vi.fn(),
   deleteBatch: vi.fn(),
   setDietWeek: vi.fn(),
-  addOwnOption: vi.fn(),
+  createOwnOption: vi.fn(),
+  fetchOwnOptions: vi.fn(),
+  setDietChoices: vi.fn(),
   setPersonChoices: vi.fn(),
   fetchFoods: vi.fn(),
   fetchDishes: vi.fn(),
@@ -40,10 +42,12 @@ vi.mock('@/lib/plan', () => ({
 vi.mock('@/lib/diets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/diets')>()),
   setDietWeek: mocks.setDietWeek,
+  setDietChoices: mocks.setDietChoices,
 }))
 vi.mock('@/lib/ownOption', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/ownOption')>()),
-  addOwnOption: mocks.addOwnOption,
+  createOwnOption: mocks.createOwnOption,
+  fetchOwnOptions: mocks.fetchOwnOptions,
 }))
 vi.mock('@/lib/foods', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/foods')>()),
@@ -80,7 +84,7 @@ let records: PlanRecords
 let diets: Diet[]
 
 function setup(url = `/plan?semana=${MONDAY}`) {
-  const router = createMemoryRouter([{ path: '/plan', element: <PlanPage /> }, { path: '/mas/dietas/importar', element: <p>Importar</p> }], {
+  const router = createMemoryRouter([{ path: '/plan', element: <PlanPage /> }, { path: '/mas/dietas/importar', element: <p>Importar</p> }, { path: '/mas/opciones-propias/:id', element: <p>Editar</p> }], {
     initialEntries: [url],
   })
   render(<RouterProvider router={router} />)
@@ -116,7 +120,9 @@ beforeEach(() => {
   mocks.createBatch.mockResolvedValue(ok('b1'))
   mocks.deleteBatch.mockResolvedValue(ok(null))
   mocks.setDietWeek.mockResolvedValue(ok(null))
-  mocks.addOwnOption.mockResolvedValue(ok('o-propia'))
+  mocks.createOwnOption.mockResolvedValue(ok({ id: 'ow1', optionId: 'o-propia' }))
+  mocks.fetchOwnOptions.mockResolvedValue(ok([]))
+  mocks.setDietChoices.mockResolvedValue(ok(null))
   mocks.setPersonChoices.mockResolvedValue(ok(null))
   mocks.fetchFoods.mockResolvedValue(ok([food('f-jamon', 'Jamón')]))
   mocks.fetchDishes.mockResolvedValue(ok([]))
@@ -1055,27 +1061,29 @@ describe('PlanPage opciones propias', () => {
   async function fill(user: ReturnType<typeof userEvent.setup>) {
     await openAdd(user)
     await user.type(await screen.findByRole('textbox', { name: 'Nombre' }), 'Mi tostada')
-    await user.click(screen.getByRole('button', { name: /^Plato o alimento 1 / }))
+    await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
+    await user.click(screen.getByRole('button', { name: /^Alimento 1 / }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Jamón' }))
   }
   const submit = (user: ReturnType<typeof userEvent.setup>) =>
     user.click(screen.getByRole('button', { name: 'Añadir opción' }))
 
   it('crea la opción, la deja elegida ese día y vuelve a la tarjeta', async () => {
-    mocks.addOwnOption.mockImplementation(async () => {
+    mocks.createOwnOption.mockImplementation(async () => {
       withOwn()
-      return ok('o-propia')
+      return ok({ id: 'ow1', optionId: 'o-propia' })
     })
     const { user, router } = setup()
     await fill(user)
 
     await submit(user)
 
-    expect(mocks.addOwnOption).toHaveBeenCalledWith('h1', 's-bk', {
-      name: 'Mi tostada',
-      allDays: true,
-      items: [{ foodId: 'f-jamon', amount: null, unitId: null }],
-    })
+    expect(mocks.createOwnOption).toHaveBeenCalledWith(
+      'h1',
+      'breakfast',
+      { name: 'Mi tostada', description: undefined, items: [{ foodId: 'f-jamon', amount: null, unitId: null }] },
+      { slotId: 's-bk', allDays: true },
+    )
     expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: MONDAY, meal: 'breakfast', optionId: 'o-propia' }], [])
     expect(await screen.findByText('Opción «Mi tostada» añadida y elegida para el lunes 2 nov.')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Mi tostada/ })).toBeChecked()
@@ -1095,7 +1103,8 @@ describe('PlanPage opciones propias', () => {
     const { user } = setup()
     await openAdd(user, 'almuerzo')
     await user.type(await screen.findByRole('textbox', { name: 'Nombre' }), 'Otra')
-    await user.click(screen.getByRole('button', { name: /^Plato o alimento 1 / }))
+    await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
+    await user.click(screen.getByRole('button', { name: /^Alimento 1 / }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Jamón' }))
 
     await submit(user)
@@ -1119,7 +1128,7 @@ describe('PlanPage opciones propias', () => {
   })
 
   it('si no se puede crear, se queda en el formulario con el error', async () => {
-    mocks.addOwnOption.mockResolvedValue(failed('Esa opción no encaja con la dieta.'))
+    mocks.createOwnOption.mockResolvedValue(failed('Esa opción no encaja con la dieta.'))
     const { user } = setup()
     await fill(user)
 
@@ -1133,7 +1142,7 @@ describe('PlanPage opciones propias', () => {
   // Se vuelve atrás con el guardado en marcha y el fallo llega después.
   async function leaveWhileSaving() {
     let finish: (value: ReturnType<typeof failed>) => void = () => {}
-    mocks.addOwnOption.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+    mocks.createOwnOption.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
     const { user } = setup()
     await fill(user)
     await submit(user)
@@ -1171,6 +1180,87 @@ describe('PlanPage opciones propias', () => {
     expect(
       await screen.findByRole('button', { name: 'Más acciones: almuerzo del miércoles 4 nov' }),
     ).toBeInTheDocument()
+  })
+
+  describe('nombre repetido', () => {
+    const house = (extra = {}) => ({
+      id: 'ow1',
+      meal: 'breakfast',
+      name: 'Mi tostada',
+      description: null,
+      createdAt: '',
+      updatedAt: '',
+      items: [{ id: 'x', dishId: null, foodId: 'f-jamon', name: 'Jamón', amount: null, unitId: null, unitName: null, unitGrams: null }],
+      ...extra,
+    })
+    const duplicate = () => ({ data: null, error: { message: 'Ya tienes una opción propia con ese nombre.', duplicateOf: 'ow1' } })
+
+    it('no crea nada y ofrece usar la existente: la elige para ese día', async () => {
+      mocks.fetchOwnOptions.mockResolvedValue(ok([house()]))
+      const marked = { ...option('o-propia', 'Mi tostada'), own: true, ownOptionId: 'ow1' }
+      const base = weekDiet()
+      const [breakfast, ...rest] = base.slots
+      const options = [...breakfast.options, { ...marked, selected: true }]
+      diets = [{ ...base, slots: [{ ...breakfast, options, allOptions: options }, ...rest] }]
+      const { user } = setup()
+      await fill(user)
+
+      await submit(user)
+      await user.click(await screen.findByRole('button', { name: 'Usar la existente' }))
+
+      expect(mocks.createOwnOption).not.toHaveBeenCalled()
+      expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: MONDAY, meal: 'breakfast', optionId: 'o-propia' }], [])
+      expect(mocks.setDietChoices).not.toHaveBeenCalled()
+      expect(await screen.findByText(/Opción «Mi tostada» añadida y elegida/)).toBeInTheDocument()
+    })
+
+    it('si estaba desmarcada en esta dieta, la marca antes de elegirla', async () => {
+      mocks.fetchOwnOptions.mockResolvedValue(ok([house()]))
+      const base = weekDiet()
+      const [breakfast, ...rest] = base.slots
+      const options = [...breakfast.options, { ...option('o-propia', 'Mi tostada'), own: true, ownOptionId: 'ow1', selected: false }]
+      diets = [{ ...base, slots: [{ ...breakfast, options, allOptions: options }, ...rest] }]
+      const { user } = setup()
+      await fill(user)
+
+      await submit(user)
+      await user.click(await screen.findByRole('button', { name: 'Usar la existente' }))
+
+      expect(mocks.setDietChoices).toHaveBeenCalledWith(
+        'h1',
+        'dA',
+        expect.objectContaining({ options: expect.arrayContaining([{ id: 'o-propia', selected: true }]) }),
+      )
+      expect(mocks.savePlan).toHaveBeenCalled()
+    })
+
+    it('si la base dice que ya existe, ofrece la existente en vez de un error', async () => {
+      mocks.fetchOwnOptions.mockResolvedValue(ok([house()]))
+      mocks.createOwnOption.mockResolvedValue(duplicate())
+      const { user } = setup()
+      await openAdd(user)
+      await user.type(await screen.findByRole('textbox', { name: 'Nombre' }), 'Mi tostada')
+      await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
+      await user.click(screen.getByRole('button', { name: /^Alimento 1 / }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Jamón' }))
+      // Antes de comprobar el nombre en pantalla, la base ya lo rechaza.
+      mocks.fetchOwnOptions.mockResolvedValue(ok([]))
+      await user.click(screen.getByRole('button', { name: 'Añadir opción' }))
+
+      expect(await screen.findByRole('status', { name: 'Nombre repetido' })).toBeInTheDocument()
+      expect(screen.queryByText('Ya tienes una opción propia con ese nombre.')).not.toBeInTheDocument()
+    })
+
+    it('«Editar la existente» lleva a su edición', async () => {
+      mocks.fetchOwnOptions.mockResolvedValue(ok([house()]))
+      const { user, router } = setup()
+      await fill(user)
+
+      await submit(user)
+      await user.click(await screen.findByRole('button', { name: 'Editar la existente' }))
+
+      expect(router.state.location.pathname).toBe('/mas/opciones-propias/ow1')
+    })
   })
 
   it('volver sin guardar regresa al botón de la comida', async () => {

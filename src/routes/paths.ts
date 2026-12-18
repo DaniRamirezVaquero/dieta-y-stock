@@ -25,6 +25,8 @@ export const ROUTES = {
   newFood: '/mas/alimentos/nuevo',
   dishes: '/mas/platos',
   newDish: '/mas/platos/nuevo',
+  ownOptions: '/mas/opciones-propias',
+  newOwnOption: '/mas/opciones-propias/nueva',
   diets: '/mas/dietas',
   importDiet: '/mas/dietas/importar',
   cookingCard: '/ficha/:date/:meal',
@@ -51,6 +53,7 @@ export const PERSON_PARAM = 'persona'
 export const progressPath = (userId?: string) => `${ROUTES.progress}${userId ? `?${PERSON_PARAM}=${userId}` : ''}`
 export const measurePath = (metricId: string, userId: string) => `${ROUTES.progress}/${metricId}?${PERSON_PARAM}=${userId}`
 export const foodPath = (id: string) => `${ROUTES.foods}/${id}`
+export const ownOptionPath = (id: string) => `${ROUTES.ownOptions}/${id}`
 export const dishPath = (id: string) => `${ROUTES.dishes}/${id}`
 export const dietPath = (id: string) => `${ROUTES.diets}/${id}`
 export const dietChoicesPath = (id: string) => `${dietPath(id)}/opciones`

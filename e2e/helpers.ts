@@ -69,13 +69,13 @@ export async function swapNewFood(page: Page, name: string, target: string) {
 export async function importDietStartingToday(page: Page, startsOn: string) {
   await page.goto('/mas/dietas')
   await page.getByRole('link', { name: 'Importar dieta' }).first().click()
-  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' }).click()
   await page.getByLabel('JSON de la dieta').fill(DIET_JSON)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
   await expect(page.getByRole('heading', { name: 'Revisa la dieta' })).toBeVisible()
   await swapNewFood(page, 'Pollo troceado', 'Pechuga de pollo')
   await page.getByLabel('Empieza el').fill(startsOn)
-  await page.getByRole('button', { name: 'Guardar dieta' }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones' }).click()
   // Al guardar se pasa a «Elige tus opciones»; con todo marcado no hay nada que cambiar.
   await expect(page.getByRole('heading', { name: 'Elige tus opciones' })).toBeVisible()
   await page.getByRole('link', { name: 'Dieta de ejemplo' }).click()

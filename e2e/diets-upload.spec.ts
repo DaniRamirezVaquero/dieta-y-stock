@@ -31,7 +31,7 @@ test('sube el PDF, sigue el progreso, llega a la revisión y guarda la dieta', a
   await page.getByRole('button', { name: /Así queda/ }).click()
   await expect(page.getByRole('heading', { name: 'Juntado en un genérico (1)' })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Pan de centeno' })).toContainText('Pan integral')
-  await page.getByRole('button', { name: 'Guardar dieta' }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones' }).click()
   await expect(page.getByRole('heading', { name: 'Elige tus opciones' })).toBeVisible()
   await expect(page.getByRole('radio', { name: /Pan de centeno/ })).toHaveCount(0)
   await page.goto(page.url().replace(/\/opciones$/, ''))

@@ -6,6 +6,7 @@ import { openManualFood } from '@/test/openManualFood'
 import { createFromSearch, pickOption } from '@/test/pickOption'
 import { parseDietText } from '@/lib/dietSchema'
 import { CATALOG, food } from '@/lib/dietTestKit'
+import { diet as testDiet, option, slot } from '@/lib/planTestKit'
 import { ImportDietPage } from './ImportDietPage'
 
 const mocks = vi.hoisted(() => ({
@@ -17,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   fetchDiets: vi.fn(),
   importDiet: vi.fn(),
   fetchLatestDrink: vi.fn(),
+  fetchDiet: vi.fn(),
+  setDietChoices: vi.fn(),
   useAutoImport: vi.fn(),
   consume: vi.fn(),
 }))
@@ -49,6 +52,8 @@ vi.mock('@/lib/diets', async (importOriginal) => ({
   fetchDiets: mocks.fetchDiets,
   importDiet: mocks.importDiet,
   fetchLatestDrink: mocks.fetchLatestDrink,
+  fetchDiet: mocks.fetchDiet,
+  setDietChoices: mocks.setDietChoices,
 }))
 
 const DIET_JSON = JSON.stringify({
@@ -87,6 +92,7 @@ function setup() {
     [
       { path: '/mas/dietas/importar', element: <ImportDietPage /> },
       { path: '/mas/dietas/:dietId/opciones', element: <p>Opciones de la dieta</p> },
+      { path: '/mas/dietas/:dietId', element: <p>Ficha de la dieta</p> },
       { path: '/mas/dietas', element: <p>Lista de dietas</p> },
     ],
     { initialEntries: ['/mas/dietas/importar'] },
@@ -96,9 +102,8 @@ function setup() {
 
 // Copiar y pegar está plegado hasta que Gemini falla o hay algo pegado.
 async function openPaste() {
-  await screen.findByRole('heading', { name: 'Con copiar y pegar' })
-  const toggle = screen.queryByRole('button', { name: 'Usar copiar y pegar' })
-  if (toggle) await userEvent.click(toggle)
+  const toggle = await screen.findByRole('button', { name: '¿Gemini no puede? Hazlo a mano' })
+  if (toggle.getAttribute('aria-expanded') === 'false') await userEvent.click(toggle)
 }
 
 // «Así queda» (lo informativo de la revisión) y los platos listos llegan plegados.
@@ -110,7 +115,8 @@ async function pasteAndReview(text: string) {
   await openPaste()
   await userEvent.click(await screen.findByLabelText('JSON de la dieta'))
   await userEvent.paste(text)
-  await userEvent.click(screen.getByRole('button', { name: 'Revisar dieta' }))
+  const review = screen.getByRole('button', { name: 'Revisar dieta' })
+  if (!(review as HTMLButtonElement).disabled) await userEvent.click(review)
 }
 
 describe('ImportDietPage', () => {
@@ -123,7 +129,7 @@ describe('ImportDietPage', () => {
     mocks.fetchDiets.mockResolvedValue({ data: [], error: null })
     mocks.fetchLatestDrink.mockResolvedValue({ data: null, error: null })
     mocks.ensureGenerics.mockResolvedValue({ data: 0, error: null })
-    sessionStorage.clear()
+    localStorage.clear()
   })
 
   it('avisa si no puede preparar la importación', async () => {
@@ -134,15 +140,17 @@ describe('ImportDietPage', () => {
 
   it('pliega copiar y pegar hasta que se pide y entonces lleva el foco a la sección', async () => {
     setup()
-    const toggle = await screen.findByRole('button', { name: 'Usar copiar y pegar' })
+    const toggle = await screen.findByRole('button', { name: '¿Gemini no puede? Hazlo a mano' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByLabelText('JSON de la dieta')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Copiar prompt' })).not.toBeInTheDocument()
 
     await userEvent.click(toggle)
-    expect(screen.getByRole('heading', { name: 'Con copiar y pegar' })).toHaveFocus()
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByLabelText('JSON de la dieta')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Usar copiar y pegar' })).not.toBeInTheDocument()
+
+    await userEvent.click(toggle)
+    expect(screen.queryByLabelText('JSON de la dieta')).not.toBeInTheDocument()
   })
 
   it('abre copiar y pegar solo si Gemini falla, aunque no deje nada a medias', async () => {
@@ -155,7 +163,7 @@ describe('ImportDietPage', () => {
     setup()
     expect(await screen.findByRole('button', { name: 'Copiar prompt' })).toBeInTheDocument()
     expect(screen.getByLabelText('JSON de la dieta')).toHaveValue('')
-    expect(screen.queryByRole('button', { name: 'Usar copiar y pegar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('muestra el prompt con el catálogo y los mensajes de un JSON roto', async () => {
@@ -167,8 +175,8 @@ describe('ImportDietPage', () => {
     await pasteAndReview('{"version": 2}')
     expect(await screen.findByRole('alert')).toHaveTextContent('La respuesta no encaja con la plantilla')
     expect(screen.getByLabelText('JSON de la dieta')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('JSON de la dieta')).toHaveFocus()
     expect(screen.getByRole('alert')).toHaveTextContent('versión')
+    expect(screen.getByRole('button', { name: 'Revisar dieta' })).toBeDisabled()
   })
 
   it('copia los errores con una petición lista para la IA', async () => {
@@ -195,9 +203,9 @@ describe('ImportDietPage', () => {
     expect(await screen.findByLabelText('JSON de la dieta')).toHaveValue(DIET_JSON)
 
     await userEvent.click(screen.getByRole('button', { name: 'Revisar dieta' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar y elegir las opciones' }))
     expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
-    expect(sessionStorage.getItem('diet-import-text')).toBeNull()
+    expect(localStorage.getItem('diet-import-text')).toBeNull()
   })
 
   it('revisa, cambia el plato que falta por uno que ya tienes, edita el plato nuevo, guarda y va a «Elige tus opciones»', async () => {
@@ -216,8 +224,8 @@ describe('ImportDietPage', () => {
     expect(screen.getByText('De tu biblioteca (1)')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /Para resolver/ })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
-    expect(await screen.findByText(/Misterio: Añade al menos un ingrediente/)).toBeInTheDocument()
+    // Con pendientes no se puede guardar.
+    expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeDisabled()
     expect(mocks.importDiet).not.toHaveBeenCalled()
 
     await userEvent.click(screen.getByRole('button', { name: /Misterio/ }))
@@ -227,7 +235,7 @@ describe('ImportDietPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Usar Lentejas con verduras' }))
     expect(await screen.findByText('Platos nuevos (1)')).toBeInTheDocument()
     expect(screen.getByText('Cambiados por otro (1)')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Guardar dieta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Curry de pollo/ }))
     expect(await screen.findByRole('heading', { name: 'Plato nuevo' })).toBeInTheDocument()
@@ -235,7 +243,7 @@ describe('ImportDietPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
     expect(await screen.findByText('Platos nuevos (1)')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar y elegir las opciones' }))
     expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
     const [householdId, payload] = mocks.importDiet.mock.calls[0]
     expect(householdId).toBe('h1')
@@ -255,7 +263,7 @@ describe('ImportDietPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Deshacer el cambio de Misterio' }))
     expect(await screen.findByText('Platos nuevos (2)')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Guardar dieta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeInTheDocument()
   })
 
   it('volver a «Crear» un plato cambiado por otro con ingredientes sin completar los conserva y lo deja pendiente', async () => {
@@ -394,7 +402,7 @@ describe('ImportDietPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
     expect(await screen.findByText('Pechuga de pollo 50 % · Tomate 50 % · 1 más')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar y elegir las opciones' }))
     expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
     const dish = mocks.importDiet.mock.calls[0][1].dishes[0]
     expect(dish.ingredients.map((item: { share_pct: number }) => item.share_pct)).toEqual([50, 50, 100])
@@ -411,7 +419,7 @@ describe('ImportDietPage', () => {
     await userEvent.type(screen.getByLabelText('Unidad'), 'pizca')
     await userEvent.type(screen.getByLabelText('Gramos'), '1')
     await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Guardar dieta' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
 
     expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
     const payload = mocks.importDiet.mock.calls[0][1] as { units: Array<{ id: string | null; name: string }> }
@@ -441,11 +449,11 @@ describe('ImportDietPage', () => {
       const field = screen.getByLabelText('Puñado de Tomate (g)')
       expect(field).toHaveValue('40')
       await userEvent.clear(field)
-      await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
-      expect(screen.getByRole('alert')).toHaveTextContent('Escribe los gramos de «puñado» de Tomate')
-      expect(field).toHaveAccessibleDescription(/Escribe los gramos de «puñado»/)
+      // Sin gramos es un pendiente: no se puede guardar hasta escribirlos.
+      expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Ir a: 1 unidad sin gramos' })).toBeInTheDocument()
       await userEvent.type(field, '35,5')
-      await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar y elegir las opciones' }))
 
       expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
       const payload = mocks.importDiet.mock.calls[0][1] as { units: unknown[] }
@@ -489,14 +497,14 @@ describe('ImportDietPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
 
     expect(await screen.findByLabelText('Unidad «cucharada» de Curry en polvo')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Guardar dieta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeInTheDocument()
   })
 
   it('vuelve a pegar y muestra el error de la RPC al guardar', async () => {
     mocks.importDiet.mockResolvedValue({ data: null, error: { message: 'Ya tienes una dieta que empieza ese día.' } })
     setup()
     await pasteAndReview(DIET_JSON)
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar y elegir las opciones' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya tienes una dieta que empieza ese día.')
 
     await userEvent.click(screen.getByRole('button', { name: 'Volver a pegar' }))
@@ -520,7 +528,7 @@ describe('ImportDietPage', () => {
     await userEvent.click(within(group).getByRole('button', { name: '4' }))
     expect(screen.getByText('4 semanas')).toBeInTheDocument()
     await userEvent.click(within(group).getByRole('button', { name: '3' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar y elegir las opciones' }))
     expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
     expect(mocks.importDiet.mock.calls[0][1].diet.rotation_weeks).toBe(3)
   })
@@ -532,7 +540,7 @@ describe('ImportDietPage', () => {
     setup()
     await pasteAndReview(JSON.stringify(three))
     await userEvent.click(within(screen.getByRole('group', { name: 'Semanas' })).getByRole('button', { name: '2' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar y elegir las opciones' }))
 
     expect(await screen.findByText('La dieta tiene la semana 3: amplíala a 3 semanas.')).toBeInTheDocument()
     expect(mocks.importDiet).not.toHaveBeenCalled()
@@ -549,9 +557,8 @@ describe('ImportDietPage', () => {
     // La fecha duplicada se ve en línea y en el resumen, sin esperar a guardar.
     expect(screen.getByText('Ya hay otra dieta que empieza ese día. Elige otra fecha.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ir a: Fecha de inicio' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
-
-    expect(await screen.findByText(/Ya tienes una dieta que empieza el 2 nov 2026/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Guardar y dejar las opciones propuestas' })).toBeDisabled()
     expect(mocks.importDiet).not.toHaveBeenCalled()
   })
 
@@ -567,7 +574,7 @@ describe('ImportDietPage', () => {
     setup()
     expect(await screen.findByRole('heading', { name: 'Revisa la dieta' })).toHaveFocus()
     expect(mocks.consume).toHaveBeenCalled()
-    expect(sessionStorage.getItem('diet-import-text')).toBe(DIET_JSON)
+    expect(localStorage.getItem('diet-import-text')).toBe(DIET_JSON)
   })
 
   it('si la importación falla con el JSON unido, lo deja en «Pega la respuesta» y mantiene el flujo manual', async () => {
@@ -619,7 +626,7 @@ describe('ImportDietPage', () => {
       mocks.importDiet.mockResolvedValue({ data: 'new1', error: null })
       setup()
       await pasteAndReview(FRUIT_JSON)
-      await userEvent.click(await screen.findByRole('button', { name: 'Guardar dieta' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
       expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
       const payload = mocks.importDiet.mock.calls[0][1]
       expect(payload.foods).toHaveLength(0)
@@ -712,8 +719,8 @@ describe('ImportDietPage', () => {
       await pasteAndReview(withKefir())
       expect(await screen.findByText('Por revisar (1)')).toBeInTheDocument()
       expect(screen.getAllByText('Sin datos').length).toBeGreaterThan(0)
-      await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
-      expect(await screen.findByText('Completa los datos de «Kéfir».')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeDisabled()
+      await userEvent.click(screen.getByRole('button', { name: 'Ir a: 1 alimento sin datos' }))
       expect(document.getElementById('diet-new-foods')).toHaveFocus()
       expect(mocks.importDiet).not.toHaveBeenCalled()
     })
@@ -729,18 +736,18 @@ describe('ImportDietPage', () => {
 
       expect(await screen.findByText('Usan otro alimento (1)')).toBeInTheDocument()
       expect(screen.getByText('Usa: Tomate')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Guardar dieta' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeInTheDocument()
 
       await userEvent.click(screen.getByRole('button', { name: /Kéfir.*Usa: Tomate/ }))
       await pickOption(screen.getByLabelText('Usar uno que ya tengo'), 'No, crear «Kéfir»')
       await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
       expect(await screen.findByText('Por revisar (1)')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Guardar dieta' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeInTheDocument()
 
       await userEvent.click(screen.getByRole('button', { name: /^Kéfir/ }))
       await pickOption(screen.getByLabelText('Usar uno que ya tengo'), 'Tomate')
       await userEvent.click(screen.getByRole('button', { name: 'Usar Tomate' }))
-      await userEvent.click(await screen.findByRole('button', { name: 'Guardar dieta' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
       expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
       const payload = mocks.importDiet.mock.calls[0][1]
       expect(payload.foods).toHaveLength(1)
@@ -761,7 +768,7 @@ describe('ImportDietPage', () => {
       await userEvent.type(screen.getByLabelText('Hidratos (g)'), '4')
       await userEvent.type(screen.getByLabelText('Grasa (g)'), '3')
       await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
-      await userEvent.click(await screen.findByRole('button', { name: 'Guardar dieta' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
 
       expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
       const names = mocks.importDiet.mock.calls[0][1].foods.map((food: { name: string }) => food.name)
@@ -876,7 +883,7 @@ describe('ImportDietPage: «o» y café con leche', () => {
     mocks.fetchLatestDrink.mockResolvedValue({ data: null, error: null })
     mocks.ensureGenerics.mockResolvedValue({ data: 0, error: null })
     mocks.importDiet.mockResolvedValue({ data: 'new1', error: null })
-    sessionStorage.clear()
+    localStorage.clear()
   })
 
   it('la revisión enseña el «o» en una sola línea', async () => {
@@ -899,7 +906,7 @@ describe('ImportDietPage: «o» y café con leche', () => {
   it('guarda el «o», propone el café con leche de la casa y va a «Elige tus opciones»', async () => {
     setup()
     await pasteAndReview(BREAKFAST_JSON)
-    await userEvent.click(await screen.findByRole('button', { name: 'Guardar dieta' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
     expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
     const { diet } = mocks.importDiet.mock.calls[0][1]
     expect(diet).toMatchObject({
@@ -918,7 +925,7 @@ describe('ImportDietPage: «o» y café con leche', () => {
     mocks.fetchLatestDrink.mockResolvedValue({ data: { coffeeFoodId: null, milkFoodId: 'f-milk', milkGrams: 200 }, error: null })
     setup()
     await pasteAndReview(BREAKFAST_JSON)
-    await userEvent.click(await screen.findByRole('button', { name: 'Guardar dieta' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
     await screen.findByText('Opciones de la dieta')
     expect(mocks.importDiet.mock.calls[0][1].diet).toMatchObject({ breakfast_coffee_food_id: null, breakfast_milk_g: 200 })
   })
@@ -927,5 +934,108 @@ describe('ImportDietPage: «o» y café con leche', () => {
     mocks.fetchLatestDrink.mockResolvedValue({ data: null, error: { message: 'boom' } })
     setup()
     expect(await screen.findByRole('alert')).toHaveTextContent('No hemos podido preparar la importación')
+  })
+})
+
+describe('ImportDietPage: copiar y pegar, archivo .json y un solo guardado', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.useAutoImport.mockReturnValue({ state: { phase: 'idle' }, start: vi.fn(), cancel: vi.fn(), consume: mocks.consume })
+    window.scrollTo = vi.fn()
+    mocks.fetchFoods.mockResolvedValue({ data: CATALOG.foods, error: null })
+    mocks.fetchDishes.mockResolvedValue({ data: CATALOG.dishes, error: null })
+    mocks.fetchDiets.mockResolvedValue({ data: [], error: null })
+    mocks.fetchLatestDrink.mockResolvedValue({ data: null, error: null })
+    mocks.ensureGenerics.mockResolvedValue({ data: 0, error: null })
+    localStorage.clear()
+  })
+
+  it('un JSON cortado se dice en claro, enseña el tamaño y no deja revisar', async () => {
+    setup()
+    await openPaste()
+    await userEvent.click(await screen.findByLabelText('JSON de la dieta'))
+    await userEvent.paste(DIET_JSON.slice(0, 200))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Parece que falta el final del JSON: pégalo entero o sube el archivo.')
+    expect(screen.getByText('Incompleto')).toBeInTheDocument()
+    expect(screen.getByText(/200 caracteres · 1 KB/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Revisar dieta' })).toBeDisabled()
+  })
+
+  it('con un JSON entero dice cuántas semanas y platos lleva y activa «Revisar dieta»', async () => {
+    setup()
+    await openPaste()
+    await userEvent.click(await screen.findByLabelText('JSON de la dieta'))
+    await userEvent.paste(DIET_JSON)
+
+    expect(screen.getByText('JSON válido · 1 semana · 2 platos')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Revisar dieta' })).toBeEnabled()
+  })
+
+  it('un .json subido en el selector del PDF va directo a la revisión', async () => {
+    setup()
+    const file = new File([DIET_JSON], 'dieta.json', { type: 'application/json' })
+    await userEvent.upload(await screen.findByLabelText('Archivo de la dieta'), file)
+
+    expect(await screen.findByRole('heading', { name: 'Revisa la dieta' })).toBeInTheDocument()
+    expect(localStorage.getItem('diet-import-text')).toBe(DIET_JSON)
+  })
+
+  it('un .json cortado se queda en el cuadro con su aviso', async () => {
+    setup()
+    const file = new File([DIET_JSON.slice(0, 150)], 'dieta.json', { type: 'application/json' })
+    await userEvent.upload(await screen.findByLabelText('Archivo de la dieta'), file)
+
+    expect(await screen.findByLabelText('JSON de la dieta')).toHaveValue(DIET_JSON.slice(0, 150))
+    expect(screen.getByText('Incompleto')).toBeInTheDocument()
+  })
+
+  describe('«Guardar y dejar las opciones propuestas»', () => {
+    const SAVED = testDiet('new1', '2026-11-01', [slot('s-lunch', 'lunch', 1, 1, [option('o-curry', 'Curry'), option('o-lentejas', 'Lentejas')])])
+
+    async function reviewReady() {
+      mocks.importDiet.mockResolvedValue({ data: 'new1', error: null })
+      mocks.fetchDiet.mockResolvedValue({ data: SAVED, error: null })
+      mocks.setDietChoices.mockResolvedValue({ data: null, error: null })
+      setup()
+      await pasteAndReview(DIET_JSON)
+      await screen.findByRole('heading', { name: 'Revisa la dieta' })
+    }
+
+    it('encadena dieta y opciones y va a la ficha de la dieta', async () => {
+      await reviewReady()
+      await userEvent.click(await screen.findByRole('button', { name: 'Guardar y dejar las opciones propuestas' }))
+
+      expect(await screen.findByText('Ficha de la dieta')).toBeInTheDocument()
+      expect(mocks.importDiet).toHaveBeenCalledTimes(1)
+      expect(mocks.setDietChoices).toHaveBeenCalledWith(
+        'h1',
+        'new1',
+        expect.objectContaining({
+          options: [
+            { id: 'o-curry', selected: true },
+            { id: 'o-lentejas', selected: false },
+          ],
+        }),
+      )
+      expect(localStorage.getItem('diets:choices:new1:confirmed')).toBe('1')
+    })
+
+    it('si las opciones no se guardan, la dieta ya está y se pasa a «Elige tus opciones»', async () => {
+      await reviewReady()
+      mocks.setDietChoices.mockResolvedValue({ data: null, error: { message: 'boom' } })
+      await userEvent.click(await screen.findByRole('button', { name: 'Guardar y dejar las opciones propuestas' }))
+
+      expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
+      expect(mocks.importDiet).toHaveBeenCalledTimes(1)
+    })
+
+    it('«Guardar y elegir las opciones» no guarda opciones', async () => {
+      await reviewReady()
+      await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
+
+      expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
+      expect(mocks.setDietChoices).not.toHaveBeenCalled()
+    })
   })
 })

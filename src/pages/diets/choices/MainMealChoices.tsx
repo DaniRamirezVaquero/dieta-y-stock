@@ -6,7 +6,9 @@ import { Card } from '@/components/ui/card'
 import { mainGroups, mainSlotsByWeek, optionDescription, type ChoiceDraft, type DraftError, type SlotChoice, type WeekChoices } from '@/lib/dietChoices'
 import { MEAL_LABEL, WEEKDAY_LABEL } from '@/lib/dietLabels'
 import type { DietSlot } from '@/lib/diets'
+import { slotOrigin, type ChoiceMatch } from '@/lib/dietChoicesMatch'
 import { ChoiceRow } from './ChoiceRow'
+import { OriginBadge } from './MatchNotice'
 
 type MainMealChoicesProps = {
   dietId: string
@@ -14,23 +16,25 @@ type MainMealChoicesProps = {
   rotationWeeks: number
   draft: ChoiceDraft
   error: DraftError | null
+  match?: ChoiceMatch | null
   onPick: (slot: DietSlot, optionId: string) => void
   onToggle: (optionId: string, selected: boolean) => void
 }
 
-type SlotFieldsProps = Pick<MainMealChoicesProps, 'draft' | 'error' | 'onPick' | 'onToggle'> & {
+type SlotFieldsProps = Pick<MainMealChoicesProps, 'draft' | 'error' | 'match' | 'onPick' | 'onToggle'> & {
   slot: DietSlot
   // Lo que se lee en la cabecera; el prefijo solo lo oyen los lectores (dentro de una semana ya se ve).
   label: string
   hiddenPrefix?: string
 }
 
-function SlotFields({ slot, label, hiddenPrefix, draft, error, onPick, onToggle }: SlotFieldsProps) {
+function SlotFields({ slot, label, hiddenPrefix, draft, error, match = null, onPick, onToggle }: SlotFieldsProps) {
   const message = error?.key === slot.id ? error.message : null
   const errorId = `choices-error-${slot.id}`
   const { radio, own } = mainGroups(slot)
   return (
     <>
+      <OriginBadge origin={slotOrigin(match, slot, draft)} />
       <fieldset aria-describedby={message ? errorId : undefined}>
         <legend className="pb-1 text-label text-muted-foreground">
           {hiddenPrefix && <span className="sr-only">{hiddenPrefix}</span>}
@@ -123,11 +127,11 @@ function useOpenWeeks(dietId: string, groups: WeekChoices[], error: DraftError |
 }
 
 // Almuerzos y cenas con alternativa: una por comida. En una dieta de varias semanas, cada semana se pliega.
-export function MainMealChoices({ dietId, slots, rotationWeeks, draft, error, onPick, onToggle }: MainMealChoicesProps) {
+export function MainMealChoices({ dietId, slots, rotationWeeks, draft, error, match, onPick, onToggle }: MainMealChoicesProps) {
   const groups = mainSlotsByWeek(slots)
   const { open, toggle } = useOpenWeeks(dietId, groups, error)
   if (slots.length === 0) return null
-  const shared = { draft, error, onPick, onToggle }
+  const shared = { draft, error, match, onPick, onToggle }
   return (
     <section className="flex flex-col gap-2">
       <div className="mt-[18px] flex flex-col gap-1">

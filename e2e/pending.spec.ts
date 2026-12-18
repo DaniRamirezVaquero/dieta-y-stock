@@ -71,12 +71,12 @@ test('resolver varios días: un rango atrás cierra las comidas sin stock, se sa
   await fillProfile(page)
 
   await page.goto('/mas/dietas/importar')
-  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' }).click()
   await page.getByLabel('JSON de la dieta').fill(DIET_JSON)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
   await expect(page.getByRole('heading', { name: 'Revisa la dieta' })).toBeVisible()
   await page.getByLabel('Empieza el').fill(isoDaysAgo(DIET_STARTED_DAYS_AGO))
-  await page.getByRole('button', { name: 'Guardar dieta' }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones' }).click()
   await expect(page.getByRole('heading', { name: 'Elige tus opciones' })).toBeVisible()
 
   const from = isoDaysAgo(10)

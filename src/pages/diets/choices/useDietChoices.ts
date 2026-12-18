@@ -11,7 +11,9 @@ import {
   type DraftError,
   type DrinkDraft,
 } from '@/lib/dietChoices'
-import { fetchDiet, fetchLatestDrink, setDietChoices, type Diet } from '@/lib/diets'
+import { isChoicesConfirmed, markChoicesConfirmed } from '@/lib/dietChoicesConfirmed'
+import { isUntouched, matchPreviousDiet, withDefaults, type ChoiceMatch } from '@/lib/dietChoicesMatch'
+import { fetchDiet, fetchDiets, fetchLatestDrink, setDietChoices, type Diet } from '@/lib/diets'
 import { fetchFoods, type Food } from '@/lib/foods'
 import { fetchOwnOptions, type OwnOption } from '@/lib/ownOption'
 
@@ -19,7 +21,22 @@ const LOAD_ERROR = 'No hemos podido cargar la dieta. Vuelve a intentarlo en un m
 const GONE = 'Esta dieta ya no existe.'
 
 // own: las opciones propias de la casa (si no cargan, no se dice nada de las que esperan).
-export type ChoicesData = { diet: Diet; foods: Food[]; proposal: DrinkDraft | undefined; own: OwnOption[] }
+// match: lo pre-marcado por coincidencia con la dieta anterior (null si no hay o la dieta ya se confirmó).
+export type ChoicesData = { diet: Diet; foods: Food[]; proposal: DrinkDraft | undefined; own: OwnOption[]; match: ChoiceMatch | null }
+
+// La dieta anterior (la que acaba donde empieza esta), solo mientras las opciones sigan como las dejó la importación.
+async function loadMatch(household: string, diet: Diet, base: ChoiceDraft): Promise<ChoiceMatch | null> {
+  if (isChoicesConfirmed(diet.id) || !isUntouched(diet)) return null
+  try {
+    const diets = await fetchDiets(household)
+    const previous = diets.data?.find((candidate) => candidate.startsOn < diet.startsOn)
+    if (!previous) return null
+    const full = await fetchDiet(previous.id)
+    return full.data ? matchPreviousDiet(diet, full.data, base) : null
+  } catch {
+    return null
+  }
+}
 
 export function useChoicesData(householdId: string | undefined, dietId: string | undefined) {
   const [data, setData] = useState<ChoicesData | null>(null)
@@ -36,7 +53,10 @@ export function useChoicesData(householdId: string | undefined, dietId: string |
       // Si no se puede mirar la última dieta, la propuesta sale por el nombre de los alimentos.
       const latest = needsDrinkProposal(diet.data) ? (await fetchLatestDrink(household)).data : null
       if (ignore) return
-      setData({ diet: diet.data, foods: foods.data, proposal: drinkProposal(diet.data, foods.data, latest), own: own.data ?? [] })
+      const proposal = drinkProposal(diet.data, foods.data, latest)
+      const match = await loadMatch(household, diet.data, draftFromDiet(diet.data, proposal))
+      if (ignore) return
+      setData({ diet: diet.data, foods: foods.data, proposal, own: own.data ?? [], match })
     }
     void load(householdId, dietId)
     return () => {
@@ -51,13 +71,14 @@ export function useChoicesData(householdId: string | undefined, dietId: string |
 // El borrador de la pantalla: se edita, se valida y se guarda de una vez.
 export function useDietChoices(householdId: string, data: ChoicesData) {
   const [diet, setDiet] = useState(data.diet)
-  const [base, setBase] = useState<ChoiceDraft>(() => draftFromDiet(data.diet, data.proposal))
+  const [base, setBase] = useState<ChoiceDraft>(() => data.match?.draft ?? draftFromDiet(data.diet, data.proposal))
   const [draft, setDraft] = useState(base)
   const [proposed, setProposed] = useState(data.proposal !== undefined)
   const [error, setError] = useState<DraftError | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [confirmed, setConfirmed] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
   const dirty = hasChanges(base, draft)
@@ -97,12 +118,14 @@ export function useDietChoices(householdId: string, data: ChoicesData) {
 
   async function save() {
     if (saving) return
-    const invalid = validateDraft(diet, draft)
+    // Lo que no se ha elegido se queda con la primera opción.
+    const toSave = withDefaults(diet, draft)
+    const invalid = validateDraft(diet, toSave)
     setError(invalid)
     if (invalid) return
     setSaving(true)
     setSaveError(null)
-    const { error: failed } = await setDietChoices(householdId, diet.id, choicesInput(diet, draft))
+    const { error: failed } = await setDietChoices(householdId, diet.id, choicesInput(diet, toSave))
     if (failed) {
       setSaveError(failed.message)
       setSaving(false)
@@ -110,7 +133,9 @@ export function useDietChoices(householdId: string, data: ChoicesData) {
     }
     // Se vuelve a leer lo guardado; si falla, el borrador ya es lo que hay en la base.
     const { data: fresh } = await fetchDiet(diet.id)
-    const next = fresh ? draftFromDiet(fresh) : draft
+    markChoicesConfirmed(diet.id)
+    setConfirmed(true)
+    const next = fresh ? draftFromDiet(fresh) : toSave
     if (fresh) setDiet(fresh)
     setBase(next)
     setDraft(next)
@@ -119,5 +144,7 @@ export function useDietChoices(householdId: string, data: ChoicesData) {
     setSaved(true)
   }
 
-  return { diet, draft, error, saveError, saving, saved, proposed, blocker, rootRef, statusRef, edit, save }
+  // Una vez guardado, ya no es una propuesta: se quitan las etiquetas y el resumen.
+  const match = confirmed ? null : data.match
+  return { diet, draft, error, saveError, saving, saved, proposed, blocker, rootRef, statusRef, match, edit, save }
 }

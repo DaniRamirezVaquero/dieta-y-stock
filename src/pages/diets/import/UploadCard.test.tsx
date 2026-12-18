@@ -19,7 +19,7 @@ describe('UploadCard', () => {
   it('en reposo ofrece elegir el archivo y avisa de la privacidad', () => {
     renderCard({ phase: 'idle' })
     expect(screen.getByRole('heading', { name: 'Sube la dieta' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Elegir PDF o Word' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Elegir PDF, Word o JSON' })).toBeEnabled()
     expect(screen.getByText(/Sube solo dietas sin datos personales/)).toBeInTheDocument()
   })
 
@@ -199,7 +199,7 @@ describe('UploadCard', () => {
     heading.remove()
   })
 
-  it('al cancelar, el foco vuelve a «Elegir PDF o Word»', () => {
+  it('al cancelar, el foco vuelve a «Elegir PDF, Word o JSON»', () => {
     const value = { state: { phase: 'reading' } as AutoImportState, start: vi.fn(), cancel: vi.fn(), consume: vi.fn(), resume: vi.fn(), retrySame: vi.fn() }
     const view = (state: AutoImportState) => (
       <AutoImportContext.Provider value={{ ...value, state }}>
@@ -208,7 +208,7 @@ describe('UploadCard', () => {
     )
     const { rerender } = render(view({ phase: 'reading' }))
     rerender(view({ phase: 'idle' }))
-    expect(screen.getByRole('button', { name: 'Elegir PDF o Word' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Elegir PDF, Word o JSON' })).toHaveFocus()
   })
 
   it('la nota de privacidad va en texto de cuerpo, no en el pequeño', () => {

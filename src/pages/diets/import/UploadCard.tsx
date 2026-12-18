@@ -10,18 +10,28 @@ import { useElapsed } from '@/import/useElapsed'
 import type { Catalog } from '@/lib/dietImport'
 import { cancelDetail, currentPhase, missingText } from '@/lib/dietImportProgress'
 
-const ACCEPT = '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const ACCEPT = '.pdf,.docx,.json,application/pdf,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 export const PASTE_SECTION_ID = 'con-copiar-y-pegar'
 
 function goToPaste(event: { preventDefault(): void }) {
   event.preventDefault()
   const target = document.getElementById(PASTE_SECTION_ID)
+  // El enlace plegado se abre al llegar.
+  if (target?.getAttribute('aria-expanded') === 'false') target.click()
   target?.focus({ preventScroll: true })
   target?.scrollIntoView?.({ block: 'start' })
 }
 
 // «Sube la dieta»: elegir el archivo, seguir el progreso y ver el motivo si falla. La conduce el proveedor, no esta pantalla.
-export function UploadCard({ catalog }: { catalog: Catalog }) {
+type UploadCardProps = {
+  catalog: Catalog
+  // Un .json no pasa por Gemini: su texto va directo a la revisión (o al cuadro de pegar si no es válido).
+  onJsonFile?: (text: string) => void
+}
+
+const isJsonFile = (file: File): boolean => /\.json$/i.test(file.name) || file.type === 'application/json'
+
+export function UploadCard({ catalog, onJsonFile }: UploadCardProps) {
   const { state, start, cancel, consume, resume, retrySame } = useAutoImport()
   const elapsed = useElapsed(state.phase === 'idle' ? undefined : state.startedAt)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -43,7 +53,8 @@ export function UploadCard({ catalog }: { catalog: Catalog }) {
   }, [state.phase])
 
   function handleFile(file: File | undefined) {
-    if (file) start(file, catalog)
+    if (file && isJsonFile(file) && onJsonFile) void file.text().then(onJsonFile)
+    else if (file) start(file, catalog)
     if (inputRef.current) inputRef.current.value = ''
   }
 
@@ -176,7 +187,7 @@ export function UploadCard({ catalog }: { catalog: Catalog }) {
     <Card>
       {picker}
       <CardTitle>Sube la dieta</CardTitle>
-      <CardDescription>PDF o Word, hasta 10 MB. La app lo lee con Gemini y te deja revisarla.</CardDescription>
+      <CardDescription>PDF o Word, hasta 10 MB: la app lo lee con Gemini y te deja revisarla. Un .json se revisa directamente.</CardDescription>
       <Button
         ref={pickRef}
         type="button"
@@ -184,7 +195,7 @@ export function UploadCard({ catalog }: { catalog: Catalog }) {
         variant={catalog.foods.length === 0 ? 'outline' : 'default'}
         aria-describedby={noteId} disabled={state.phase !== 'idle'} onClick={() => inputRef.current?.click()}>
         <FileUp strokeWidth={1.9} aria-hidden />
-        Elegir PDF o Word
+        Elegir PDF, Word o JSON
       </Button>
       <p id={noteId} className="text-body text-muted-foreground">
         El texto se envía a Gemini (Google). Sube solo dietas sin datos personales.

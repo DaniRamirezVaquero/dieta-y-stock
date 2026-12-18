@@ -12,6 +12,7 @@ import { DietChoicesPage } from './DietChoicesPage'
 const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   fetchDiet: vi.fn(),
+  fetchDiets: vi.fn(),
   fetchLatestDrink: vi.fn(),
   setDietChoices: vi.fn(),
   fetchFoods: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/diets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/diets')>()),
   fetchDiet: mocks.fetchDiet,
+  fetchDiets: mocks.fetchDiets,
   fetchLatestDrink: mocks.fetchLatestDrink,
   setDietChoices: mocks.setDietChoices,
 }))
@@ -97,6 +99,8 @@ describe('DietChoicesPage', () => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
     mocks.fetchDiet.mockResolvedValue({ data: DIET, error: null })
     mocks.fetchFoods.mockResolvedValue({ data: FOODS, error: null })
+    mocks.fetchDiets.mockResolvedValue({ data: [], error: null })
+    localStorage.clear()
     mocks.fetchLatestDrink.mockResolvedValue({ data: null, error: null })
     mocks.fetchOwnOptions.mockResolvedValue({ data: [], error: null })
     mocks.setDietChoices.mockResolvedValue({ data: null, error: null })
@@ -546,6 +550,82 @@ describe('DietChoicesPage', () => {
         await screen.findByText(/Esta dieta no tiene media mañana: vuestras 2 opciones propias de media mañana esperan/),
       ).toBeInTheDocument()
       expect(screen.queryByText(/no tiene desayuno/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('con la dieta anterior de referencia', () => {
+    const slotsOf = (prefix: string, selected: { bk: string; lunch: string }) => [
+      slot(`${prefix}-bk`, 'breakfast', null, null, ['Tostada', 'Yogur'].map((name) => ({ ...option(`${prefix}-${name}`, name), selected: name === selected.bk }))),
+      slot(`${prefix}-lunch`, 'lunch', 1, 1, ['Lentejas', 'Salmón'].map((name) => ({ ...option(`${prefix}-${name}`, name), selected: name === selected.lunch }))),
+    ]
+    const PREVIOUS = diet('p', '2026-10-19', slotsOf('p', { bk: 'Yogur', lunch: 'Salmón' }))
+    const NEXT = {
+      ...diet('d1', '2026-11-02', [
+        ...slotsOf('n', { bk: 'Tostada', lunch: 'Lentejas' }).map((s) => ({ ...s, options: s.options.map((o) => ({ ...o, selected: true })), allOptions: s.options.map((o) => ({ ...o, selected: true })) })),
+        slot('n-dinner', 'dinner', 1, 1, [option('n-merluza', 'Merluza'), option('n-pizza', 'Faji-pizza')]),
+      ]),
+      breakfastDrink: { ...NO_DRINK, milkFoodId: 'f-leche', milkName: 'Leche Puleva Omega 3', chosen: true },
+    }
+
+    function withPrevious() {
+      mocks.fetchDiets.mockResolvedValue({ data: [{ id: 'p', name: 'Anterior', startsOn: '2026-10-19', firstMeal: 'breakfast', rotationWeeks: 1, weekShifts: [] }], error: null })
+      mocks.fetchDiet.mockImplementation(async (id: string) => ({ data: id === 'p' ? PREVIOUS : NEXT, error: null }))
+    }
+
+    it('pre-marca lo que coincide, etiqueta lo nuevo y lo resume arriba', async () => {
+      withPrevious()
+      setup()
+      await loaded()
+
+      expect(screen.getByText(/comidas ya están marcadas como en la dieta anterior/)).toHaveTextContent('2 de 3')
+      expect(screen.getByText(/Lo que no elijas se queda con la primera opción/)).toBeInTheDocument()
+      expect(screen.getAllByText('Como en la dieta anterior')).toHaveLength(2)
+      expect(screen.getAllByText('Nueva · elige')).toHaveLength(1)
+      expect(screen.getByRole('checkbox', { name: 'Yogur' })).toBeChecked()
+      expect(screen.getByRole('checkbox', { name: 'Tostada' })).not.toBeChecked()
+      expect(screen.getByRole('radio', { name: 'Salmón' })).toBeChecked()
+      expect(screen.getByRole('radio', { name: 'Merluza' })).not.toBeChecked()
+      expect(screen.getByRole('radio', { name: 'Faji-pizza' })).not.toBeChecked()
+    })
+
+    it('al elegir una comida nueva baja el aviso y su etiqueta desaparece; lo no elegido se guarda con la primera', async () => {
+      withPrevious()
+      setup()
+      await loaded()
+      await userEvent.click(saveButton())
+      await screen.findByText('Opciones guardadas.')
+      const options = mocks.setDietChoices.mock.calls[0][2].options as Array<{ id: string; selected: boolean }>
+      expect(options.find((o) => o.id === 'n-merluza')?.selected).toBe(true)
+      expect(options.find((o) => o.id === 'n-pizza')?.selected).toBe(false)
+      expect(options.find((o) => o.id === 'n-Salmón')?.selected).toBe(true)
+      expect(screen.queryByText('Nueva · elige')).not.toBeInTheDocument()
+      expect(localStorage.getItem('diets:choices:d1:confirmed')).toBe('1')
+    })
+
+    it('elegir lo nuevo quita su etiqueta', async () => {
+      withPrevious()
+      setup()
+      await loaded()
+      await userEvent.click(screen.getByRole('radio', { name: 'Faji-pizza' }))
+      expect(screen.queryByText('Nueva · elige')).not.toBeInTheDocument()
+      expect(screen.getByText(/Ya has elegido las nuevas/)).toBeInTheDocument()
+    })
+
+    it('si las opciones ya se confirmaron no se vuelve a proponer', async () => {
+      withPrevious()
+      localStorage.setItem('diets:choices:d1:confirmed', '1')
+      setup()
+      await loaded()
+      expect(screen.queryByText(/ya están marcadas como en la dieta anterior/)).not.toBeInTheDocument()
+      expect(screen.queryByText('Como en la dieta anterior')).not.toBeInTheDocument()
+    })
+
+    it('sin dieta anterior todo queda como hasta ahora', async () => {
+      mocks.fetchDiet.mockResolvedValue({ data: NEXT, error: null })
+      setup()
+      await loaded()
+      expect(screen.queryByText('Nueva · elige')).not.toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Merluza' })).toBeChecked()
     })
   })
 })

@@ -22,7 +22,7 @@ async function expectNoDrink(page: Page) {
 
 async function resolveMisspelledFood(page: Page) {
   // «Pollo troceado» no existe: la importación lo crea sin datos y aquí se cambia por uno que ya tienes.
-  await expect(page.getByRole('button', { name: 'Guardar dieta (faltan 1)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar dieta' })).toBeVisible()
   await swapNewFood(page, 'Pollo troceado', 'Pechuga de pollo')
   await expect(page.getByRole('button', { name: 'Guardar dieta', exact: true })).toBeVisible()
 }
@@ -81,6 +81,7 @@ test('importa una dieta, resuelve un nombre, la ve vigente y reimporta reutiliza
   await importFixture(page)
   await expect(page.getByText(/Platos nuevos/)).toHaveCount(0)
   await expect(page.getByText('Alimentos nuevos (1)')).toBeVisible()
+  await page.getByRole('button', { name: /Así queda/ }).click()
   await expect(page.getByText('De tu biblioteca (5)')).toBeVisible()
   await expect(page.getByText(/Pollo al curry con arroz/)).toBeVisible()
   await expect(page.getByText(/Arroz con pollo y queso fresco/)).toBeVisible()
@@ -124,7 +125,7 @@ test('un plato que la dieta nombra y no existe se crea solo y se cambia por uno 
 
   await expect(page.getByText('Platos nuevos (1)')).toBeVisible()
   await expect(page.getByText('Faltan los ingredientes')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Guardar dieta (faltan 1)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar dieta' })).toBeVisible()
 
   await page.getByRole('button', { name: /Revuelto E2E/ }).click()
   await expect(page.getByRole('heading', { name: 'Plato de la dieta' })).toBeVisible()
@@ -159,7 +160,7 @@ test('un alimento sin datos se completa con Gemini desde la tarjeta de la revisi
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
 
   await expect(page.getByRole('heading', { name: 'Completar los datos' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Guardar dieta (faltan 1)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar dieta' })).toBeVisible()
   await page.getByRole('button', { name: /Completar con Gemini/ }).click()
 
   // Respuesta falsa de la función: Kéfir 61 kcal · 3,3 · 4 · 3,5.
@@ -202,6 +203,7 @@ test('un «o» de un elemento se importa como alternativa y se elige al terminar
   await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
   await page.getByLabel('JSON de la dieta').fill(json)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
+  await page.getByRole('button', { name: /Así queda/ }).click()
   await expect(page.getByText('Kéfir 200 g o Yogur griego natural 125 g')).toBeVisible()
   await page.getByRole('button', { name: 'Guardar dieta', exact: true }).click()
 

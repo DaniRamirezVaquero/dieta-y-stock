@@ -306,6 +306,7 @@ export function ImportDietPage() {
       <ReviewStep
         draft={draft}
         catalog={catalog}
+        diets={diets}
         onChange={(next) => {
           setError(null)
           setDraft(next)

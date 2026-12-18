@@ -101,6 +101,11 @@ async function openPaste() {
   if (toggle) await userEvent.click(toggle)
 }
 
+// «Así queda» (lo informativo de la revisión) y los platos listos llegan plegados.
+async function openOverview() {
+  await userEvent.click(await screen.findByRole('button', { name: /Así queda/ }))
+}
+
 async function pasteAndReview(text: string) {
   await openPaste()
   await userEvent.click(await screen.findByLabelText('JSON de la dieta'))
@@ -204,11 +209,14 @@ describe('ImportDietPage', () => {
 
     expect(await screen.findByText('Platos nuevos (2)')).toBeInTheDocument()
     expect(screen.getByText('Alimentos nuevos (1)')).toBeInTheDocument()
-    expect(screen.getByText('De tu biblioteca (1)')).toBeInTheDocument()
     expect(screen.getByText('Faltan los ingredientes')).toBeInTheDocument()
+    // Con un plato por revisar, el listo (Curry) llega plegado.
+    expect(screen.queryByRole('button', { name: /Curry de pollo/ })).not.toBeInTheDocument()
+    await openOverview()
+    expect(screen.getByText('De tu biblioteca (1)')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /Para resolver/ })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta (faltan 1)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
     expect(await screen.findByText(/Misterio: Añade al menos un ingrediente/)).toBeInTheDocument()
     expect(mocks.importDiet).not.toHaveBeenCalled()
 
@@ -247,7 +255,7 @@ describe('ImportDietPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Deshacer el cambio de Misterio' }))
     expect(await screen.findByText('Platos nuevos (2)')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Guardar dieta (faltan 1)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar dieta' })).toBeInTheDocument()
   })
 
   it('volver a «Crear» un plato cambiado por otro con ingredientes sin completar los conserva y lo deja pendiente', async () => {
@@ -281,6 +289,7 @@ describe('ImportDietPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Misterio/ }))
     await pickOption(screen.getByLabelText('Usar uno que ya tengo'), 'Arroz con verduras')
     await userEvent.click(screen.getByRole('button', { name: 'Usar Arroz con verduras' }))
+    await openOverview()
     expect(await screen.findByText('De tu biblioteca (2)')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Deshacer el cambio de Misterio' }))
@@ -295,6 +304,7 @@ describe('ImportDietPage', () => {
     withUnknownDish.comidas[1].opciones[0].elementos.push({ plato: 'Misterio' })
     setup()
     await pasteAndReview(JSON.stringify(withUnknownDish))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver el listo' }))
     await userEvent.click(await screen.findByRole('button', { name: /Curry de pollo/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Volver a la revisión' }))
 
@@ -431,7 +441,7 @@ describe('ImportDietPage', () => {
       const field = screen.getByLabelText('Puñado de Tomate (g)')
       expect(field).toHaveValue('40')
       await userEvent.clear(field)
-      await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta (faltan 1)' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
       expect(screen.getByRole('alert')).toHaveTextContent('Escribe los gramos de «puñado» de Tomate')
       expect(field).toHaveAccessibleDescription(/Escribe los gramos de «puñado»/)
       await userEvent.type(field, '35,5')
@@ -479,7 +489,7 @@ describe('ImportDietPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
 
     expect(await screen.findByLabelText('Unidad «cucharada» de Curry en polvo')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Guardar dieta (faltan 1)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar dieta' })).toBeInTheDocument()
   })
 
   it('vuelve a pegar y muestra el error de la RPC al guardar', async () => {
@@ -536,9 +546,13 @@ describe('ImportDietPage', () => {
     setup()
     await pasteAndReview(DIET_JSON)
     expect(screen.getByLabelText('Primera comida')).toHaveValue('dinner')
+    // La fecha duplicada se ve en línea y en el resumen, sin esperar a guardar.
+    expect(screen.getByText('Ya hay otra dieta que empieza ese día. Elige otra fecha.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ir a: Fecha de inicio' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ya tienes una dieta que empieza el 2 nov 2026')
+    expect(await screen.findByText(/Ya tienes una dieta que empieza el 2 nov 2026/)).toBeInTheDocument()
+    expect(mocks.importDiet).not.toHaveBeenCalled()
   })
 
   it('con la dieta ya importada entra directa en la revisión y recoge el resultado', async () => {
@@ -698,7 +712,7 @@ describe('ImportDietPage', () => {
       await pasteAndReview(withKefir())
       expect(await screen.findByText('Por revisar (1)')).toBeInTheDocument()
       expect(screen.getAllByText('Sin datos').length).toBeGreaterThan(0)
-      await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta (faltan 1)' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar dieta' }))
       expect(await screen.findByText('Completa los datos de «Kéfir».')).toBeInTheDocument()
       expect(document.getElementById('diet-new-foods')).toHaveFocus()
       expect(mocks.importDiet).not.toHaveBeenCalled()
@@ -721,7 +735,7 @@ describe('ImportDietPage', () => {
       await pickOption(screen.getByLabelText('Usar uno que ya tengo'), 'No, crear «Kéfir»')
       await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
       expect(await screen.findByText('Por revisar (1)')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Guardar dieta (faltan 1)' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Guardar dieta' })).toBeInTheDocument()
 
       await userEvent.click(screen.getByRole('button', { name: /^Kéfir/ }))
       await pickOption(screen.getByLabelText('Usar uno que ya tengo'), 'Tomate')
@@ -868,6 +882,7 @@ describe('ImportDietPage: «o» y café con leche', () => {
   it('la revisión enseña el «o» en una sola línea', async () => {
     setup()
     await pasteAndReview(BREAKFAST_JSON)
+    await openOverview()
     expect(await screen.findByRole('heading', { name: 'Lo que lleva «o» (1)' })).toBeInTheDocument()
     expect(screen.getByRole('listitem')).toHaveTextContent('Desayuno · TostadaPechuga de pollo 60 g o Tomate 80 g')
   })
@@ -875,6 +890,7 @@ describe('ImportDietPage: «o» y café con leche', () => {
   it('la revisión enseña el café con leche que se va a guardar', async () => {
     setup()
     await pasteAndReview(BREAKFAST_JSON)
+    await openOverview()
 
     expect(await screen.findByRole('heading', { name: 'Café con leche del desayuno' })).toBeInTheDocument()
     expect(screen.getByText('150 g de Leche Puleva Omega 3 · Café')).toBeInTheDocument()

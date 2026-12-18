@@ -66,6 +66,17 @@ describe('useFoodDataCard: búsqueda automática por nombre', () => {
     expect(result.current.searching).toBe(0)
   })
 
+  it('«aceptar» da por revisados los propuestos y quita el aviso de «revísalos», pero no el de «no hay datos»', async () => {
+    searchDraftMacros.mockResolvedValue(new Map([[foodKey('Manzana'), { macros, unitGrams: new Map() }]]))
+    const { result } = renderHook(() => useFoodDataCard(draftOf(food('a', 'Manzana')), CATALOG, vi.fn()))
+    await act(async () => {})
+    expect(result.current.proposed.has('a')).toBe(true)
+
+    act(() => result.current.accept())
+    expect(result.current.proposed.size).toBe(0)
+    expect(result.current.summary).toBeNull()
+  })
+
   it('sin borrador no hace nada', async () => {
     renderHook(() => useFoodDataCard(null, CATALOG, vi.fn()))
     await act(async () => {})

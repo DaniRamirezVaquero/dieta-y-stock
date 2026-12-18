@@ -79,5 +79,5 @@ El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus 
 ## Coordinación (Claude Projects)
 
 - Para saber qué sigue, lee `docs/Estado.md`, no la PRD entera. La PRD, `docs/Bugs.md` y `docs/Mejoras.md` son la fuente de verdad; `docs/Estado.md` es la foto corta de en curso, siguiente y bloqueado.
-- Coordinador: propone la siguiente tarjeta desde `docs/Estado.md` y abre un hilo trabajador por tarjeta, con su número de fase, bug o mejora. No reanalices todo el backlog en cada «¿cómo seguimos?».
+- Coordinador: propone la siguiente tarjeta desde `docs/Estado.md` y abre un hilo trabajador por tarjeta, con su número de fase, bug o mejora. No reanalices todo el backlog en cada «¿cómo seguimos?». Puede abrir un hilo por carril a la vez (interfaz, MCP y servidor, motor y datos) si no comparten ficheros, ni migración, ni dependen una de otra; dos tarjetas del mismo carril van en serie.
 - Trabajador, al terminar: actualiza el estado en la PRD/Bugs/Mejoras y `docs/Estado.md` (mover a «Hecho recientemente», dejar «En curso» limpio) en el mismo cambio. Si Estado y PRD discrepan, manda la PRD y se corrige Estado.

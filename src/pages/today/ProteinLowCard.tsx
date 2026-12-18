@@ -54,7 +54,7 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
           className="h-auto min-h-11 justify-start py-2 text-left whitespace-normal text-foreground"
           onClick={() => {
             const who = { name: displayName, meal }
-            const input = { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' as const }
+            const input = { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' as const, proposed: true }
             if (low.upgrade) additions.raiseShake(who, input, current, doseText(dose.grams))
             else additions.add(who, input, 'Batido')
           }}

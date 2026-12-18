@@ -13,7 +13,7 @@ const catalog = { foods: new Map([[egg.id, egg], [whey.id, whey]]) } as unknown 
 const base = { date: '2026-12-05', meal: 'breakfast' as const, userId: 'u1' }
 const food: MealAddition = { ...base, id: 'a1', foodId: 'f-egg', grams: 120, kind: 'protein' }
 const shake: MealAddition = { ...base, id: 'a2', foodId: 'f-whey', grams: 45, kind: 'shake' }
-const api = (): AdditionApi => ({ busy: false, error: null, add: vi.fn(), raiseShake: vi.fn(), remove: vi.fn(), move: vi.fn() })
+const api = (): AdditionApi => ({ busy: false, error: null, add: vi.fn(), raiseShake: vi.fn(), resize: vi.fn(), remove: vi.fn(), move: vi.fn() })
 const personWith = (additions: MealAddition[], plannedShake: boolean, replacedByShake = false) =>
   ({
     member: { userId: 'u1', displayName: 'Daniel' },
@@ -87,5 +87,31 @@ describe('AddedRows', () => {
   it('no pinta nada en una comida sin añadidos', () => {
     const { container } = render(<AddedRows person={personWith([food], false)} meal="dinner" catalog={catalog} additions={api()} />)
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('mejora 80: un batido propuesto ofrece «Recalcular a X g» y lo recalcula', async () => {
+    const additions = api()
+    const proposed: MealAddition = { ...shake, grams: 50, proposed: true }
+    render(
+      <AddedRows person={personWith([proposed], false)} meal="breakfast" catalog={catalog} additions={additions} recalculate={() => ({ grams: 30 })} />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Opciones de Batido' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Recalcular a 30 g/ }))
+    expect(additions.resize).toHaveBeenCalledWith({ name: 'Daniel', meal: 'breakfast' }, proposed, 30)
+  })
+
+  it('mejora 80: un batido manual nunca ofrece recalcular', async () => {
+    render(<AddedRows person={personWith([shake], false)} meal="breakfast" catalog={catalog} additions={api()} recalculate={() => ({ grams: 30 })} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Opciones de Batido' }))
+    await screen.findByRole('menuitem', { name: /^Quitar batido añadido/ })
+    expect(screen.queryByRole('menuitem', { name: /Recalcular/ })).not.toBeInTheDocument()
+  })
+
+  it('mejora 80: si ya no hace falta batido, no se ofrece recalcular a nada', async () => {
+    const proposed: MealAddition = { ...shake, proposed: true }
+    render(<AddedRows person={personWith([proposed], false)} meal="breakfast" catalog={catalog} additions={api()} recalculate={() => ({ grams: null })} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Opciones de Batido' }))
+    await screen.findByRole('menuitem', { name: /^Quitar batido añadido/ })
+    expect(screen.queryByRole('menuitem', { name: /Recalcular/ })).not.toBeInTheDocument()
   })
 })

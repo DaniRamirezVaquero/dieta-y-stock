@@ -174,7 +174,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 80. La dosis añadida desde una propuesta se marca como tal y ofrece recalcular
 
-- **Estado**: pending · **Depende de**: 77 · **Descripción**: Un batido añadido desde la propuesta automática queda guardado como fila fija y no se reajusta cuando cambia el día; marcar su origen y ofrecer «recalcular» o avisar de que sobra/falta, sin tocar en silencio un añadido manual de verdad (15-12-2026)
+- **Estado**: done (17-12-2026; migración `meal_additions_proposed`, `recalculatedDose` en `proteinForecast`, «Recalcular a X g» en `AddedRows`) · **Depende de**: 77 · **Descripción**: Un batido añadido desde la propuesta automática queda guardado como fila fija y no se reajusta cuando cambia el día; marcar su origen y ofrecer «recalcular» o avisar de que sobra/falta, sin tocar en silencio un añadido manual de verdad (15-12-2026)
 
 **Mejora 80: dosis propuesta que se puede recalcular** (15-12-2026)
 - **Origen**: caso real del 16-12-2026 (bug 77): Dani añadió el batido propuesto de 50 g cuando el contramuslo estaba limitado a 150 g; al liberar la unidad y subir el contramuslo a 250 g el día ya llegaba, pero el batido seguía en 50 g, la cantidad calculada para el escenario anterior. Lo añadido se guarda como fila fija en `meal_additions` con sus gramos: cambiar el catálogo, la unidad del contramuslo o el objetivo no recalcula esa dosis. Es comportamiento de «añadido manual», pero como nació de una propuesta automática, Dani espera que se reajuste.

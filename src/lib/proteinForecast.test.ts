@@ -5,7 +5,7 @@ import type { MealConfirmation } from '@/lib/mealLogs'
 import { DANIEL_PROFILE, DAY, dayData, LAURA_PROFILE } from '@/test/dayData'
 import { FOODS, foodItem, makeDiet, option, slot } from '@/test/dayFixtures'
 import { shakeLogged } from './mealAdditionsView'
-import { expectedProtein, proteinForecast, proteinLow } from './proteinForecast'
+import { expectedProtein, proteinForecast, proteinLow, recalculatedDose } from './proteinForecast'
 
 const NOW = new Date(`${DAY}T23:00:00`)
 // La whey da 80 g de proteína por 100 g: el batido va de 25 g (20 de proteína) a 50 g (40).
@@ -357,5 +357,22 @@ describe('días futuros (mejora 82)', () => {
     const low = proteinLow(view, [], DAY, BEFORE, 'u1')
     expect(low).not.toBeNull()
     expect(low!.dose).toBeNull()
+  })
+})
+
+describe('recalculatedDose (mejora 80)', () => {
+  const hungry = { ...shaky, proteinGPerKg: 3 }
+  it('ofrece la dosis que toca ahora si la añadida ya no es esa', () => {
+    const view = build({ additions: [addition({ kind: 'shake', foodId: FOODS.whey.id, grams: 30, proposed: true })] }, hungry)
+    const person = view.people[0]
+    expect(recalculatedDose(view, person, [], DAY, { foodId: FOODS.whey.id, grams: 30 })).toEqual({ grams: 50 })
+  })
+
+  it('con la dosis que toca no ofrece nada, y con el día cubierto dice que ya no hace falta', () => {
+    const view = build({}, hungry)
+    const person = view.people[0]
+    expect(recalculatedDose(view, person, [], DAY, { foodId: FOODS.whey.id, grams: 50 })).toBeNull()
+    const easy = build({}, { ...shaky, proteinGPerKg: 0.3 })
+    expect(recalculatedDose(easy, easy.people[0], [], DAY, { foodId: FOODS.whey.id, grams: 50 })).toEqual({ grams: null })
   })
 })

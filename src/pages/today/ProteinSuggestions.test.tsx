@@ -9,7 +9,7 @@ import type { DayPerson } from './useDayPortions'
 const egg: ProteinSuggestion = { meal: 'breakfast', foodId: 'f-egg', foodName: 'Huevo', grams: 60, units: 1, unitName: 'huevo', proteinG: 7 } as ProteinSuggestion
 const ham: ProteinSuggestion = { meal: 'snack', foodId: 'f-ham', foodName: 'Pavo', grams: 40, units: null, unitName: null, proteinG: 8 } as ProteinSuggestion
 const person = { member: { userId: 'u1', displayName: 'Daniel' } } as unknown as DayPerson
-const api = (): AdditionApi => ({ busy: false, error: null, add: vi.fn(), raiseShake: vi.fn(), remove: vi.fn(), move: vi.fn() })
+const api = (): AdditionApi => ({ busy: false, error: null, add: vi.fn(), raiseShake: vi.fn(), resize: vi.fn(), remove: vi.fn(), move: vi.fn() })
 
 describe('suggestionText', () => {
   it('usa la unidad si la hay y los gramos si no', () => {

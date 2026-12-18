@@ -557,14 +557,14 @@ isOneToOne: false
                   ]
                 },"meal_additions": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"food_id": string,"grams": number,"household_id": string,"id": string,"kind": Database["public"]['Enums']["meal_addition_kind"],"meal": Database["public"]['Enums']["meal_type"],"plan_date": string,"user_id": string
+                    "created_at": string,"created_by": string | null,"food_id": string,"grams": number,"household_id": string,"id": string,"kind": Database["public"]['Enums']["meal_addition_kind"],"meal": Database["public"]['Enums']["meal_type"],"plan_date": string,"proposed": boolean,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"food_id": string,"grams": number,"household_id": string,"id"?: string,"kind": Database["public"]['Enums']["meal_addition_kind"],"meal": Database["public"]['Enums']["meal_type"],"plan_date": string,"user_id": string
+                    "created_at"?: string,"created_by"?: string | null,"food_id": string,"grams": number,"household_id": string,"id"?: string,"kind": Database["public"]['Enums']["meal_addition_kind"],"meal": Database["public"]['Enums']["meal_type"],"plan_date": string,"proposed"?: boolean,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"food_id"?: string,"grams"?: number,"household_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["meal_addition_kind"],"meal"?: Database["public"]['Enums']["meal_type"],"plan_date"?: string,"user_id"?: string
+                    "created_at"?: string,"created_by"?: string | null,"food_id"?: string,"grams"?: number,"household_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["meal_addition_kind"],"meal"?: Database["public"]['Enums']["meal_type"],"plan_date"?: string,"proposed"?: boolean,"user_id"?: string
                   }
                   Relationships: [
                     {

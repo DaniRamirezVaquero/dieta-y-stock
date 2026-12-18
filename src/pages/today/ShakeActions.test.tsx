@@ -32,6 +32,7 @@ const api = (extra: Partial<AdditionApi> = {}): AdditionApi => ({
   error: null,
   add: vi.fn(),
   raiseShake: vi.fn(),
+  resize: vi.fn(),
   remove: vi.fn(),
   move: vi.fn(),
   ...extra,

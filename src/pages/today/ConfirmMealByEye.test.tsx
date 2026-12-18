@@ -118,12 +118,11 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
     expect(screen.getByRole('textbox', { name: 'Leche Puleva Omega 3 · Daniel' })).toHaveValue('150')
   })
 
-  it('la unidad de ración dice «rebanadas · 90 g», sin «=»', async () => {
+  it('la unidad de ración dice «rebanadas» en su chip y «= 60 g» debajo', async () => {
     setup(`/comida/${DAY}/breakfast`)
     await screen.findByRole('textbox', { name: 'Pan integral · Daniel' })
     const row = screen.getByRole('textbox', { name: 'Pan integral · Daniel' }).closest('li')!
-    expect(row.textContent).toMatch(/rebanadas\s*·\s*60 g/)
-    expect(row.textContent).not.toContain('=')
+    expect(row.textContent).toMatch(/rebanadas\s*= 60 g/)
   })
 
   it('enseña el pan y el jamón por envase y el aguacate, cada uno una vez', async () => {

@@ -7,6 +7,7 @@ const spend = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/stock', () => ({ spendFoodStock: spend }))
 
 import { UseFoodForm } from './UseFoodForm'
+import { chooseUnit } from '@/test/chooseUnit'
 
 describe('UseFoodForm', () => {
   beforeEach(() => spend.mockReset().mockResolvedValue({ data: 200, error: null }))
@@ -25,7 +26,7 @@ describe('UseFoodForm', () => {
   it('cambia a gramos, reinicia el valor y avanza según el paso en gramos', async () => {
     const food = makeFood('milk', 'Leche', 60, 3, 5, 3, { units: [{ id: 'glass', name: 'Vaso', grams: 200 }], portionUnitId: 'glass' })
     render(<UseFoodForm householdId="h" food={food} onDone={vi.fn()} />)
-    await userEvent.selectOptions(screen.getByLabelText('Unidad'), 'g')
+    await chooseUnit(userEvent.setup(), 'g')
     const field = screen.getByLabelText('Usar')
     expect(field).toHaveValue('50')
     fireEvent.click(screen.getByRole('button', { name: 'Más g' }))

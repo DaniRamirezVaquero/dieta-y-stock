@@ -1,6 +1,8 @@
 import { Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { QuantityField } from '@/components/QuantityField'
 import { Button } from '@/components/ui/button'
+import { GRAMS_UNIT, type UnitChoice } from '@/lib/amountUnits'
 import type { Food } from '@/lib/foods'
 import { formatDecimal } from '@/lib/decimal'
 import { fieldUnit, gramsFromText, unitLabel, type FieldUnit } from '@/lib/mealUnits'
@@ -10,7 +12,6 @@ import { cn } from '@/lib/utils'
 import { AmountField } from './AmountField'
 import { FruitChips, type FruitChoices } from './FruitChips'
 import { RemovedNote, RowButtons, useRestoreFocus, type RowEdit } from './RowActions'
-import { UnitPicker } from './UnitPicker'
 import type { MainError } from './useMains'
 import { useShownUnit } from './useShownUnit'
 
@@ -92,8 +93,6 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   useRestoreFocus(edit?.removed ?? false, inputRef)
-  const unitId = `${id}-unit`
-  const gramsId = `${id}-grams`
   const noteId = `${id}-note`
   const errorId = `${id}-error`
   const grams = writtenGrams(field, text)
@@ -122,40 +121,19 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
           {field.name}
         </label>
         {edit && <RowButtons name={`${field.name} · ${name}`} edit={edit} />}
-        <div className="flex shrink-0 flex-col items-end gap-0.5">
-          <AmountField
-            ref={inputRef}
-            id={id}
-            label={`${field.name} · ${name}`}
-            invalid={invalid}
-            describedBy={cn(unitId, field.unit && !invalid && gramsId, noteIds, invalid && errorId)}
-            unit={shown.hasSelect ? (shown.unit.key === 'g' ? 'g' : undefined) : word === 'g' ? 'g' : undefined}
-            selectOnFocus
-            value={shown.hasSelect ? shown.value : (text ?? proposed)}
-            onChange={shown.hasSelect ? shown.onChange : (next) => onText(field.ingredientId, next)}
-          />
-          {shown.hasSelect ? (
-            <>
-              <UnitPicker shown={shown} label={`${field.name} · ${name}`} gramsId={gramsId} />
-              <span id={unitId} className="sr-only">{shown.unit.label}</span>
-            </>
-          ) : (
-            <>
-              {word !== 'g' && (
-                <span className="flex items-center gap-1 text-label font-normal tabular-nums text-muted-foreground">
-                  <span id={unitId}>{word}</span>
-                  {field.unit && !invalid && (
-                    <>
-                      <span aria-hidden>·</span>
-                      <span id={gramsId}>{formatDecimal(grams)} g</span>
-                    </>
-                  )}
-                </span>
-              )}
-              {word === 'g' && <span id={unitId} className="sr-only">g</span>}
-            </>
-          )}
-        </div>
+        <AmountField
+          ref={inputRef}
+          id={id}
+          shown={shown}
+          fixed={{ label: word, grams: field.unit ? field.unit.grams : word === 'g' ? 1 : null }}
+          text={text ?? proposed}
+          onText={(next) => onText(field.ingredientId, next)}
+          label={`${field.name} · ${name}`}
+          foodName={field.name}
+          invalid={invalid}
+          describedBy={cn(noteIds, invalid && errorId)}
+          selectOnFocus
+        />
       </div>
       {fruit && !edit?.removed && <FruitChips choices={fruit} label={`${field.name} · ${name}`} />}
       {edited && (
@@ -169,11 +147,6 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
         >
           Volver a {proposed} {proposedWord}
         </Button>
-      )}
-      {!shown.hasSelect && field.unit && !invalid && word === 'g' && (
-        <span id={gramsId} className="sr-only">
-          {formatDecimal(grams)} g
-        </span>
       )}
       {note && (
         <span id={noteId} className="text-label font-normal text-muted-foreground">
@@ -277,7 +250,6 @@ export function MainsEditor({ name, own, fields, foods, textOf, error, onText, e
 function AddedRowView({ item, name }: { item: AddedRow; name: string }) {
   const id = useId()
   const noteId = `${id}-note`
-  const gramsId = `${id}-grams`
   const label = `${item.name} · ${name}`
   // Añadido en piezas enteras o en ¼ de la unidad de ración, empieza en ellas (una fruta cambiada, 1 pieza).
   const [prefer] = useState(() => (item.food ? fieldUnit(item.food, gramsFromText(item.text, null) ?? 0) : null))
@@ -292,19 +264,18 @@ function AddedRowView({ item, name }: { item: AddedRow; name: string }) {
           name={label}
           edit={{ removed: false, swappedBy: null, onRemove: item.onRemove, onRestore: item.onRemove, onSwap: item.onSwap }}
         />
-        <div className="flex shrink-0 flex-col items-end gap-0.5">
-          <AmountField
-            id={id}
-            label={label}
-            unit={shown.unit.key === 'g' ? 'g' : undefined}
-            invalid={item.invalid}
-            describedBy={cn(item.note && noteId, shown.hasSelect && shown.unit.key !== 'g' && shown.grams !== null && gramsId)}
-            selectOnFocus
-            value={shown.value}
-            onChange={shown.onChange}
-          />
-          {shown.hasSelect && <UnitPicker shown={shown} label={label} gramsId={gramsId} />}
-        </div>
+        <AmountField
+          id={id}
+          shown={shown}
+          fixed={{ label: 'g', grams: 1 }}
+          text={item.text}
+          onText={item.onText}
+          label={label}
+          foodName={item.name}
+          invalid={item.invalid}
+          describedBy={cn(item.note && noteId)}
+          selectOnFocus
+        />
       </div>
       {item.note && (
         <span id={noteId} className="text-label font-normal text-muted-foreground">
@@ -322,6 +293,7 @@ function EyeRowView({ item, name }: { item: EyeRow; name: string }) {
   const id = useId()
   const grams = gramsFromText(item.text, item.unit)
   const count = item.unit && grams !== null ? grams / item.unit.grams : 0
+  const eyeUnit: UnitChoice = item.unit ? { key: 'eye-unit', label: unitLabel(item.unit, count), grams: item.unit.grams } : GRAMS_UNIT
   if (item.edit?.removed) {
     return (
       <li className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5">
@@ -337,23 +309,19 @@ function EyeRowView({ item, name }: { item: EyeRow; name: string }) {
           {item.name}
         </label>
         {item.edit && <RowButtons name={`${item.name} · ${name}`} edit={item.edit} />}
-        <div className="flex shrink-0 flex-col items-end gap-0.5">
-          <AmountField
-            id={id}
-            label={`${item.name} · ${name}`}
-            invalid={item.invalid}
-            unit={item.unit ? undefined : 'g'}
-            selectOnFocus
-            value={item.text}
-            onChange={item.onText}
-          />
-          {item.unit && (
-            <span className="text-label font-normal tabular-nums text-muted-foreground">
-              {unitLabel(item.unit, count)}
-              {grams !== null && ` · ${formatDecimal(grams)} g`}
-            </span>
-          )}
-        </div>
+        <QuantityField
+          id={id}
+          inputLabel={`${item.name} · ${name}`}
+          foodName={item.name}
+          invalid={item.invalid}
+          selectOnFocus
+          hideAmount={false}
+          unit={eyeUnit}
+          units={[eyeUnit]}
+          grams={item.unit ? grams : null}
+          value={item.text}
+          onChange={item.onText}
+        />
       </div>
       {item.fruit && <FruitChips choices={item.fruit} label={`${item.name} · ${name}`} />}
       {item.invalid && <span className="text-label font-normal text-destructive">De 0 a {formatDecimal(MAX_GRAMS, 0)} g.</span>}

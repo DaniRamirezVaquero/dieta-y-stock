@@ -1,14 +1,21 @@
 import type { Ref } from 'react'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
+import { QuantityField } from '@/components/QuantityField'
+import { GRAMS_UNIT, type UnitChoice } from '@/lib/amountUnits'
+import type { ShownUnit } from './useShownUnit'
 
 type Props = {
-  value: string
-  onChange: (text: string) => void
+  // Con selector (`hasSelect`) la cantidad se escribe en la unidad elegida; sin él, en `fixed`.
+  shown: ShownUnit
+  // La unidad fija sin selector: lo que se ve en el chip («g», «rebanada»…); `grams` null = ni raciones ni unidades pesadas.
+  fixed: { label: string; grams: number | null }
+  // El texto de la fila cuando no hay selector.
+  text: string
+  onText: (text: string) => void
+  // De qué fila es, para el lector de pantalla y la hoja.
   label: string
-  // La unidad corta va dentro del campo («g»); si es larga, la dice quien llama debajo.
-  unit?: string
+  foodName?: string
   invalid?: boolean
+  // Ids de lo que describe el campo (nota, aviso, error), sin la equivalencia, que el campo lleva él.
   describedBy?: string
   id?: string
   ref?: Ref<HTMLInputElement>
@@ -16,28 +23,27 @@ type Props = {
   className?: string
 }
 
-// El campo de cantidad de una fila: 92 px con la unidad dentro, para que a 360 px nada se salga.
-export function AmountField({ value, onChange, label, unit, invalid, describedBy, id, ref, selectOnFocus, className }: Props) {
+// El campo de cantidad de una fila: cifra y unidad en un solo campo de 150 px (`QuantityField`), con la equivalencia en
+// gramos debajo cuando la unidad no es gramos.
+export function AmountField({ shown, fixed, text, onText, label, foodName, invalid, describedBy, id, ref, selectOnFocus, className }: Props) {
+  const only: UnitChoice = fixed.label === 'g' && fixed.grams === 1 ? GRAMS_UNIT : { key: `fixed:${fixed.label}`, label: fixed.label, grams: fixed.grams }
   return (
-    <div className={cn('relative w-[92px] shrink-0', className)}>
-      <Input
-        ref={ref}
-        id={id}
-        aria-label={label}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy || undefined}
-        inputMode="decimal"
-        autoComplete="off"
-        className={cn('bg-background text-right text-base font-[650] tabular-nums', unit ? 'pr-7' : '')}
-        value={value}
-        onFocus={selectOnFocus ? (event) => event.target.select() : undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {unit && (
-        <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-label font-normal text-muted-foreground">
-          {unit}
-        </span>
-      )}
-    </div>
+    <QuantityField
+      ref={ref}
+      id={id}
+      className={className}
+      inputLabel={label}
+      foodName={foodName ?? label}
+      invalid={invalid}
+      describedBy={describedBy}
+      selectOnFocus={selectOnFocus}
+      hideAmount={false}
+      unit={shown.hasSelect ? shown.unit : only}
+      units={shown.hasSelect ? shown.units : [only]}
+      onUnitChange={shown.onUnit}
+      value={shown.hasSelect ? shown.value : text}
+      onChange={shown.hasSelect ? shown.onChange : onText}
+      grams={shown.hasSelect || fixed.grams !== null ? shown.grams : null}
+    />
   )
 }

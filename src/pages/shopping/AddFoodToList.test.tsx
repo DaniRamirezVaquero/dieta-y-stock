@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { chooseUnit } from '@/test/chooseUnit'
 import { makeFood } from '@/test/dayFixtures'
 import { AddFoodToList } from './AddFoodToList'
 
@@ -47,13 +48,15 @@ describe('AddFoodToList', () => {
   it('la unidad va en un desplegable que abre en la de compra y conserva el número al cambiar', async () => {
     const { user } = setup()
     await choose(user, 'Naranja')
-    const unit = screen.getByLabelText('Unidad')
-    expect(within(unit).getAllByRole('option').map((option) => option.textContent)).toEqual(['malla (1000 g)', 'g', 'A ojo'])
+    await user.click(screen.getByRole('button', { name: /^Unidad: malla, 1\.000 g\. Cambiar unidad$/ }))
+    const options = within(screen.getByRole('listbox')).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual(['malla1.000 g', 'Gramos (g)', 'A ojosin pesar'])
+    await user.keyboard('{Escape}')
     await user.clear(screen.getByLabelText('Cantidad'))
     await user.type(screen.getByLabelText('Cantidad'), '3')
     expect(screen.getByText('= 3.000 g')).toBeInTheDocument()
 
-    await user.selectOptions(unit, 'g')
+    await chooseUnit(user, 'g')
 
     expect(screen.getByLabelText('Cantidad')).toHaveValue('3')
     expect(screen.queryByText(/^= /)).not.toBeInTheDocument()
@@ -62,7 +65,7 @@ describe('AddFoodToList', () => {
   it('«A ojo» guarda sin gramos y no pide cantidad', async () => {
     const { user } = setup()
     await choose(user, 'Perejil')
-    await user.selectOptions(screen.getByLabelText('Unidad'), 'eye')
+    await chooseUnit(user, 'A ojo')
     expect(screen.queryByLabelText('Cantidad')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Añadir a la lista' }))
 

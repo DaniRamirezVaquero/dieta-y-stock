@@ -66,18 +66,18 @@ returns text language sql as $$
   select format('select pg_temp.conf(%s, %L, %L::jsonb, %L::jsonb, %L::jsonb)', off, m, ppl::text, ln::text, ck::text);
 $$;
 create function pg_temp.undo(off int, m text, who uuid) returns void language sql as $$
-  select public.undo_meal_confirmation(pg_temp.hid(), current_date + off, m::public.meal_type, who);
+  select public.undo_meal_confirmation(pg_temp.hid(), pg_temp.d0() + off, m::public.meal_type, who);
 $$;
 create function pg_temp.sql_undo(off int, m text, who uuid) returns text language sql as $$
   select format('select pg_temp.undo(%s, %L, %L)', off, m, who);
 $$;
 create function pg_temp.logs(off int, m text) returns int language sql as $$
   select count(*)::int from public.meal_logs
-  where household_id = pg_temp.hid() and plan_date = current_date + off and meal = m::public.meal_type;
+  where household_id = pg_temp.hid() and plan_date = pg_temp.d0() + off and meal = m::public.meal_type;
 $$;
 create function pg_temp.confs(off int, m text) returns int language sql as $$
   select count(*)::int from public.meal_confirmations
-  where household_id = pg_temp.hid() and plan_date = current_date + off and meal = m::public.meal_type;
+  where household_id = pg_temp.hid() and plan_date = pg_temp.d0() + off and meal = m::public.meal_type;
 $$;
 
 select pg_temp.login(pg_temp.a());
@@ -211,21 +211,21 @@ update private.auto_confirm_config set since = pg_temp.d0();
 
 -- 13-16. sync_meal_defaults
 select pg_temp.login('33333333-3333-3333-3333-333333333333');
-select throws_ok(format($f$select public.sync_meal_defaults(%L, current_date, current_date, '[]')$f$, pg_temp.hid()),
+select throws_ok(format($f$select public.sync_meal_defaults(%L, pg_temp.d0(), pg_temp.d0(), '[]')$f$, pg_temp.hid()),
   '42501', 'not_member', '13: un intruso no sube la foto');
 select pg_temp.login(pg_temp.a());
-select throws_ok(format($f$select public.sync_meal_defaults(%L, current_date, current_date + 4, '[]')$f$, pg_temp.hid()),
+select throws_ok(format($f$select public.sync_meal_defaults(%L, pg_temp.d0(), pg_temp.d0() + 4, '[]')$f$, pg_temp.hid()),
   'P0001', 'invalid_defaults', '14: un rango de 5 días no vale');
-select throws_ok(format($f$select public.sync_meal_defaults(%L, current_date + 1, current_date + 1, %L::jsonb)$f$, pg_temp.hid(),
-  jsonb_build_array(jsonb_build_object('date', current_date + 1, 'meal', 'lunch',
+select throws_ok(format($f$select public.sync_meal_defaults(%L, pg_temp.d0() + 1, pg_temp.d0() + 1, %L::jsonb)$f$, pg_temp.hid(),
+  jsonb_build_array(jsonb_build_object('date', pg_temp.d0() + 1, 'meal', 'lunch',
     'people', jsonb_build_array(pg_temp.p('33333333-3333-3333-3333-333333333333')), 'lines', '[]'::jsonb, 'basis', '[]'::jsonb))::text),
   'P0001', 'invalid_defaults', '15: una persona que no es de la casa no vale');
-select lives_ok(format($f$select public.sync_meal_defaults(%L, current_date + 1, current_date + 1, %L::jsonb)$f$, pg_temp.hid(),
-  jsonb_build_array(jsonb_build_object('date', current_date + 1, 'meal', 'lunch',
+select lives_ok(format($f$select public.sync_meal_defaults(%L, pg_temp.d0() + 1, pg_temp.d0() + 1, %L::jsonb)$f$, pg_temp.hid(),
+  jsonb_build_array(jsonb_build_object('date', pg_temp.d0() + 1, 'meal', 'lunch',
     'people', jsonb_build_array(pg_temp.p(pg_temp.a())), 'lines', '[]'::jsonb, 'cooked', null, 'basis', '[]'::jsonb))::text),
   '16: la foto de mañana se sube');
-select is((select count(*)::int from public.meal_defaults where plan_date = current_date + 1), 1, '16: y los miembros la ven');
-select throws_ok($f$insert into public.meal_defaults (household_id, plan_date, meal, people) values (gen_random_uuid(), current_date, 'lunch', '[]')$f$,
+select is((select count(*)::int from public.meal_defaults where plan_date = pg_temp.d0() + 1), 1, '16: y los miembros la ven');
+select throws_ok($f$insert into public.meal_defaults (household_id, plan_date, meal, people) values (gen_random_uuid(), pg_temp.d0(), 'lunch', '[]')$f$,
   '42501', null, '16: authenticated no escribe en la tabla');
 
 -- 17-18. Permisos y cron

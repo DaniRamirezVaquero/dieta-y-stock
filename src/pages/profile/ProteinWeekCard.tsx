@@ -1,5 +1,6 @@
-import { Check, TriangleAlert } from 'lucide-react'
+import { Check, ChevronRight, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -8,6 +9,7 @@ import type { Profile } from '@/lib/profiles'
 import { PROTEIN_WEEK_DAYS, proteinWeek, type ProteinWeek } from '@/lib/proteinWeek'
 import { fetchShakeDays, loadProteinWeekData } from '@/lib/proteinWeekData'
 import type { DailyTarget } from '@/lib/targets'
+import { progressPath } from '@/routes/paths'
 import { cn } from '@/lib/utils'
 
 type State =
@@ -65,6 +67,13 @@ export function ProteinWeekCard({ householdId, profile, target }: Props) {
         </>
       )}
       {state.status === 'ready' && <WeekBody week={state.week} shakesKnown={state.shakesKnown} target={target} />}
+      <Link
+        to={progressPath(userId, 'comida')}
+        className="-mb-1 flex min-h-11 items-center justify-between gap-2 rounded-control text-body font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+      >
+        Ver semana y mes en Progreso
+        <ChevronRight className="size-5 shrink-0" strokeWidth={1.9} aria-hidden />
+      </Link>
     </Card>
   )
 }

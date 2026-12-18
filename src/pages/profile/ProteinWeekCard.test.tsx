@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DANIEL_PROFILE } from '@/test/dayData'
 import { makeTarget } from '@/test/dayFixtures'
@@ -26,7 +27,11 @@ beforeEach(() => {
   mocks.fetchShakeDays.mockResolvedValue(ok([]))
 })
 
-const setup = () => render(<ProteinWeekCard householdId="h1" profile={PROFILE} target={TARGET} />)
+const setup = () => render(
+    <MemoryRouter>
+      <ProteinWeekCard householdId="h1" profile={PROFILE} target={TARGET} />
+    </MemoryRouter>,
+  )
 
 describe('ProteinWeekCard', () => {
   const figure = (label: string) => screen.getByText(label).nextElementSibling
@@ -55,6 +60,13 @@ describe('ProteinWeekCard', () => {
     const badge = await screen.findByText(text)
     expect(badge).toHaveAttribute('data-variant', text === 'Cumple' ? 'default' : 'warning')
     expect(badge.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('enlaza a «Progreso › Comida» de esa persona', async () => {
+    mocks.week.mockReturnValue({ days: 5, averageG: 130, shakes: 0 })
+    setup()
+
+    expect(await screen.findByRole('link', { name: 'Ver semana y mes en Progreso' })).toHaveAttribute('href', `/mas/progreso?persona=${PROFILE.userId}&vista=comida`)
   })
 
   it('sin días completos no hay media', async () => {

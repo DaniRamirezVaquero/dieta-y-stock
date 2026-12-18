@@ -8,6 +8,7 @@ import { ProgressPage } from './ProgressPage'
 import { MeasureDetailPage } from './progress/MeasureDetailPage'
 
 const mocks = vi.hoisted(() => ({
+  loadFoodRange: vi.fn(),
   useAuth: vi.fn(),
   fetchMembers: vi.fn(),
   fetchProfiles: vi.fn(),
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   deleteMeasurement: vi.fn(),
 }))
 
+vi.mock('@/lib/foodProgressData', () => ({ loadFoodRange: mocks.loadFoodRange }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/targetPeriods', async (original) => ({
   ...(await original<object>()),
@@ -142,6 +144,27 @@ describe('ProgressPage', () => {
 
     expect(await screen.findByText('Puede subir ~0,5 kg antes de la regla.')).toBeInTheDocument()
     expect(mocks.fetchMeasurements).toHaveBeenCalledWith('h1', 'u2')
+  })
+
+  it('«Comida» abre la pestaña de lo comido y conserva a la persona; «Peso» vuelve', async () => {
+    mocks.loadFoodRange.mockResolvedValue({ data: { views: [], confirmations: [] }, error: null })
+    setup('u1', '/mas/progreso?persona=u2')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Comida' }))
+
+    expect(await screen.findByText(/Aún no hay días completos/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Medidas' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Peso' }))
+    expect(await screen.findByRole('heading', { name: 'Medidas' })).toBeInTheDocument()
+    expect(mocks.fetchMeasurements).toHaveBeenLastCalledWith('h1', 'u2')
+  })
+
+  it('con ?vista=comida abre directamente la pestaña de comida', async () => {
+    mocks.loadFoodRange.mockResolvedValue({ data: { views: [], confirmations: [] }, error: null })
+    setup('u1', '/mas/progreso?vista=comida')
+
+    expect(await screen.findByText(/Aún no hay días completos/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Comida' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('cambia de persona con el selector', async () => {

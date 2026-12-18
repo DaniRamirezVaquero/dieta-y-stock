@@ -50,7 +50,13 @@ export const stockLocationPath = (location: StorageLocation) => `${ROUTES.stock}
 export const profilePath = (userId: string) => `/mas/perfil/${userId}`
 // «Progreso» de una persona (sin ella, la de quien mira) y el detalle de una de sus medidas.
 export const PERSON_PARAM = 'persona'
-export const progressPath = (userId?: string) => `${ROUTES.progress}${userId ? `?${PERSON_PARAM}=${userId}` : ''}`
+// Pestañas de «Progreso»: «Peso» (por defecto) y «Comida» (`?vista=comida`).
+export const TAB_PARAM = 'vista'
+export type ProgressView = 'peso' | 'comida'
+export const progressPath = (userId?: string, view: ProgressView = 'peso') => {
+  const query = [userId ? `${PERSON_PARAM}=${userId}` : null, view === 'comida' ? `${TAB_PARAM}=comida` : null].filter(Boolean).join('&')
+  return `${ROUTES.progress}${query ? `?${query}` : ''}`
+}
 export const measurePath = (metricId: string, userId: string) => `${ROUTES.progress}/${metricId}?${PERSON_PARAM}=${userId}`
 export const foodPath = (id: string) => `${ROUTES.foods}/${id}`
 export const ownOptionPath = (id: string) => `${ROUTES.ownOptions}/${id}`

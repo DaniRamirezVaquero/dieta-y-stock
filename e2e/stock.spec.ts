@@ -193,7 +193,7 @@ test('añadir al stock: crear el alimento sin salir conserva lo escrito', async 
   await expect(page.getByLabel('Cantidad')).toHaveValue('250')
   await page.getByRole('button', { name: 'Añadir', exact: true }).click()
   await expect(page).toHaveURL(/\/stock\?sitio=/)
-  await expect(page.getByRole('button', { name: 'Alimento Requesón E2E' })).toBeVisible()
+  await expect(page.getByText('Requesón E2E', { exact: true }).last()).toBeVisible()
 })
 
 test('revisar la despensa: bajar, «Se acabó» y guardar sin entrar en ninguna ficha', async ({ page }, testInfo) => {

@@ -4,6 +4,7 @@ import type { MealType } from '@/lib/dietLabels'
 import { DEFAULT_MEAL_TIMES, type MealTimes } from '@/lib/mealSchedule'
 import type { ShakeMeal } from '@/lib/profiles'
 import { rotationWeekOn } from '@/lib/diets'
+import { sortExtraMeals, type ExtraMeal } from '@/lib/extraMeals'
 import type { FoodPresence } from '@/lib/foodPresence'
 import type { MealAddition } from '@/lib/mealAdditions'
 import { addedMacrosByMeal, shakeAdditionOf, type AddedMacros } from '@/lib/mealAdditionsView'
@@ -54,6 +55,8 @@ export type DayView = {
   confirmations: MealConfirmation[]
   // Tandas con comidas en la semana del día (recortadas a la semana).
   batches: CookingBatch[]
+  // Comidas puntuales de ese día (fase 48), por hora. Opcional para quien arma una vista a mano.
+  extraMeals?: ExtraMeal[]
 }
 
 // Mediodía para que el cambio de hora no mueva la fecha al construir la fecha local.
@@ -237,5 +240,5 @@ export function buildDayView(data: DayData, date: string): DayView {
       ),
     }
   })
-  return { menu, hasDiets: data.diets.length > 0, people, catalog, dietLabel: dietLabelOf(menu, date), stock: data.stock, presence: data.presence, confirmations: data.confirmations, batches: data.plan.batches }
+  return { menu, hasDiets: data.diets.length > 0, people, catalog, dietLabel: dietLabelOf(menu, date), stock: data.stock, presence: data.presence, confirmations: data.confirmations, batches: data.plan.batches, extraMeals: sortExtraMeals((data.extraMeals ?? []).filter((extra) => extra.date === date)) }
 }

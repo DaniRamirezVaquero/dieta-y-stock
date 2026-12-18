@@ -3,6 +3,7 @@ import { addDays } from '@/lib/dates'
 import { fetchDiet, fetchDiets } from '@/lib/diets'
 import { fetchDishes } from '@/lib/dishes'
 import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
+import { fetchExtraMeals } from '@/lib/extraMealsApi'
 import { fetchFoods } from '@/lib/foods'
 import { fetchMembers } from '@/lib/household'
 import { fetchMealAdditions } from '@/lib/mealAdditions'
@@ -54,12 +55,14 @@ export async function loadShoppingStatic(
   }
   const range = listRange(diets.data, monday, today, scope)
   const ids = [...new Set(range.mondays.flatMap((m) => relevantDietIds(diets.data, m)))]
-  const [plan, confirmations, additions, ...details] = await Promise.all([
+  const [plan, confirmations, additions, extraMeals, ...details] = await Promise.all([
     fetchPlanRange(householdId, monday, range.end),
     // Solo hoy: la lista no mira días pasados y los futuros aún no se pueden apuntar.
     fetchMealConfirmations(householdId, today, today),
     // Un batido movido cambia a qué comida sustituye (fase 46). Si falla, la lista sale con el plan.
     fetchMealAdditions(householdId, today, range.end),
+    // Las puntuales con alimentos de casa pendientes entran en la lista. Si falla, la lista sale con el plan.
+    fetchExtraMeals(householdId, today, range.end),
     ...ids.map((id) => fetchDiet(id)),
   ])
   if (!plan.data || !confirmations.data || details.some((detail) => detail.error)) return failure(LOAD_FAILED)
@@ -78,6 +81,7 @@ export async function loadShoppingStatic(
     plan: plan.data,
     confirmations: confirmations.data,
     additions: additions.data ?? [],
+    extraMeals: extraMeals.data ?? [],
     // La lista usa el stock aparte (se recarga al marcar sin repetir esto).
     stock: [],
     presence: new Map(),

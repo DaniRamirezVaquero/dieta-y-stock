@@ -159,12 +159,12 @@ describe('targetFor con actividad', () => {
 describe('targetFor: peso y % de grasa de medidas distintas', () => {
   const newWeightNoFat: Measurement = { ...MEASUREMENT, id: 'm2', measuredOn: '2026-11-12', source: 'health_connect', weightKg: 79, bodyFatPct: null }
 
-  it('peso nuevo sin grasa + grasa de hace 2 días → sigue en Katch-McArdle con el peso medio de la semana', () => {
+  it('peso nuevo sin grasa + grasa de hace 2 días → sigue en Katch-McArdle con el peso de tendencia', () => {
     const status = targetFor(PROFILE, [MEASUREMENT, newWeightNoFat], ON)
     expect(status.status).toBe('ready')
     if (status.status !== 'ready') return
     expect(status.target.method).toBe('katch_mcardle')
-    expect(status.target.leanMassKg).toBeCloseTo(79.5 * 0.8) // media de 80 y 79 kg
+    expect(status.target.leanMassKg).toBeCloseTo((80 - 0.19) * 0.8) // tendencia: 80 kg y 79 kg dos días después (α = 1 − 0,9²)
     expect(status.measuredOn).toBe('2026-11-12')
     expect(status.bodyFatOn).toBe('2026-11-10')
   })

@@ -169,7 +169,7 @@ describe('targetFor', () => {
   it('usa la medida de fecha mayor aunque lleguen desordenadas', () => {
     const result = targetFor(
       PROFILE,
-      [measurement('2026-10-10', 90), measurement('2026-10-24', 80), measurement('2026-10-01', 95)],
+      [measurement('2026-10-10', 80), measurement('2026-10-24', 80), measurement('2026-10-01', 80)],
       TODAY,
     )
 
@@ -179,7 +179,7 @@ describe('targetFor', () => {
       expect(result.target.kcal).toBe(1928)
     }
   })
-  describe('peso medio y grasa fiable', () => {
+  describe('peso de tendencia y grasa fiable', () => {
     const at = (
       measuredOn: string,
       weightKg: number,
@@ -211,12 +211,12 @@ describe('targetFor', () => {
       }
     })
 
-    it('usa la media del peso de los 7 días que terminan en la última medida', () => {
+    it('usa el peso de tendencia (EWMA) que llega a la última medida, no la media de 7 días', () => {
       const result = targetFor(
         PROFILE,
         [
-          at('2026-10-17', 100, 'manual', 20), // 7 días antes: fuera
-          at('2026-10-18', 82, 'health_connect', null), // 6 días antes: dentro
+          at('2026-10-17', 100, 'manual', 20),
+          at('2026-10-18', 82, 'health_connect', null),
           at('2026-10-21', 80, 'health_connect', null),
           at('2026-10-24', 78, 'health_connect', null),
         ],
@@ -224,7 +224,8 @@ describe('targetFor', () => {
       )
 
       expect(result.status).toBe('ready')
-      if (result.status === 'ready') expect(result.target.proteinG).toBe(160) // 2 g/kg × media 80 kg
+      // 100 → 98,2 (α 0,1) → 93,27 (hueco de 3 días, α 0,271) → 89,13
+      if (result.status === 'ready') expect(result.target.proteinG).toBe(178) // 2 g/kg × tendencia 89,1 kg
     })
 
     it('con una sola medida da lo mismo que su peso', () => {

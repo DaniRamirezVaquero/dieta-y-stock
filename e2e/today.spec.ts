@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { createHousehold, PASSWORD, pickOption, signUp } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, PASSWORD, pickOption, signUp } from './helpers.js'
 
 const DIET_JSON = readFileSync('src/test/fixtures/dieta-hoy.json', 'utf-8')
 // La dieta de prueba con una media mañana de yogur, para probar el batido que la sustituye.
@@ -45,11 +45,7 @@ async function saveProfile(page: Page) {
 }
 
 async function addMeasurement(page: Page, weight: string, bodyFat: string) {
-  await page.getByRole('button', { name: '+ Nueva medida' }).click()
-  await page.getByLabel('Peso (kg)').fill(weight)
-  await page.getByLabel('Grasa (%)').fill(bodyFat)
-  await page.getByRole('button', { name: 'Guardar medida' }).click()
-  await expect(page.getByRole('button', { name: '+ Nueva medida' })).toBeVisible()
+  await addMeasurementFromProfile(page, weight, bodyFat)
 }
 
 // Solo la comida de «Ahora» viene desplegada y cuál sea depende de la hora: se despliegan todas para no depender de ella.

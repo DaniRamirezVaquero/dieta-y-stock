@@ -63,6 +63,30 @@ describe('plan_del_dia', () => {
     expectNothingOfLaura(dayOut(data, DAY, OWNER, NOW))
   })
 
+  it('da los gramos de cocina de la casa: total y por persona, sin macros ni nombres de la otra', () => {
+    const view = buildDayView(data, DAY)
+    const grams = (id: string) => view.people.find((p) => p.member.userId === id)!.portions!.meals.lunch!.mains
+    const lunch = dayOut(data, DAY, OWNER, NOW).comidas.find((meal) => meal.comida === 'Almuerzo')!
+    const kitchen = lunch.cocina_de_la_casa!
+    expect(kitchen.por_persona.map((person) => person.quien)).toEqual(['yo', 'otra persona'])
+    const main = grams('u1')[0]
+    const theirs = grams('u2').find((item) => item.foodName === main.foodName)
+    expect(kitchen.por_persona[0].alimentos).toContainEqual({ alimento: main.foodName, gramos: Math.round(main.grams) })
+    expect(kitchen.gramos_totales_de_la_casa).toContainEqual({
+      alimento: main.foodName,
+      gramos: Math.round(main.grams + (theirs?.grams ?? 0)),
+    })
+    expect(JSON.stringify(kitchen)).not.toMatch(/kcal|proteina|hidratos|grasa|Laura|u2|777\d/)
+  })
+
+  it('quien está fuera no suma a la cocina de la comida', () => {
+    const away = dayData({
+      plan: { choices: [], personChoices: [], away: [{ date: DAY, meal: 'dinner', userId: 'u2' }], batches: [] },
+    })
+    const dinner = dayOut(away, DAY, OWNER, NOW).comidas.find((meal) => meal.comida === 'Cena')!
+    expect(dinner.cocina_de_la_casa!.por_persona.map((person) => person.quien)).toEqual(['yo'])
+  })
+
   it('una comida marcada como fuera no lleva alimentos', () => {
     const away = dayData({
       plan: { choices: [], personChoices: [], away: [{ date: DAY, meal: 'dinner', userId: 'u1' }], batches: [] },

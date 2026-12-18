@@ -203,6 +203,7 @@ test('un «o» de un elemento se importa como alternativa y se elige al terminar
   await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
   await page.getByLabel('JSON de la dieta').fill(json)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
+  await page.getByRole('button', { name: /Así queda/ }).click()
   await expect(page.getByText('Kéfir 200 g o Yogur griego natural 125 g')).toBeVisible()
   await page.getByRole('button', { name: 'Guardar dieta', exact: true }).click()
 

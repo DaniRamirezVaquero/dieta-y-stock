@@ -90,6 +90,12 @@ const MEASUREMENT = {
   deviceBmrKcal: null,
   waistCm: null,
   hipCm: null,
+  chestCm: null,
+  bicepsRightCm: null,
+  bicepsLeftCm: null,
+  quadRightCm: null,
+  quadLeftCm: null,
+  gluteCm: null,
   notes: null,
 }
 

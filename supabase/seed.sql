@@ -96,6 +96,16 @@ begin
     (hid, ana_id, current_date - 21, 'renpho', 61.80, 27.5, 41.0, 52.3, null),
     (hid, ana_id, current_date - 3, 'renpho', 61.40, 27.1, 41.1, 52.6, null);
 
+  -- Fase 43 C: perímetros de las dos últimas revisiones de Dani y la fecha de su próxima revisión (sin fotos: las suben
+  -- ellos; son privadas y no se siembran). Ana no tiene próxima revisión: es la primera vez.
+  update public.body_measurements set chest_cm = 104.0, glute_cm = 101.5, waist_cm = 88.0, hip_cm = 98.0,
+    biceps_right_cm = 36.8, biceps_left_cm = 36.0, quad_right_cm = 57.6, quad_left_cm = 57.0
+  where household_id = hid and user_id = dani_id and measured_on = current_date - 14;
+  update public.body_measurements set chest_cm = 104.4, glute_cm = 101.0, waist_cm = 86.9, hip_cm = 97.5,
+    biceps_right_cm = 37.1, biceps_left_cm = 36.4, quad_right_cm = 58.0, quad_left_cm = 57.2
+  where household_id = hid and user_id = dani_id and measured_on = current_date - 1;
+  update public.person_profiles set next_review_on = current_date + 13 where household_id = hid and user_id = dani_id;
+
   -- Fase 62: una etapa ya pasada de Dani (no cambia el objetivo de hoy; se ve en su perfil).
   insert into public.target_periods (household_id, user_id, name, starts_on, ends_on, goal_adjustment_pct)
   values (hid, dani_id, 'Navidad conservadora', current_date - 60, current_date - 40, -25);

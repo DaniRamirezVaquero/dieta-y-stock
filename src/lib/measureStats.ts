@@ -1,5 +1,6 @@
 import { addDays, formatDayRecent } from '@/lib/dates'
-import { formatSigned } from '@/lib/decimal'
+import { formatDecimal, formatSigned } from '@/lib/decimal'
+import { hasGirths } from '@/lib/girths'
 import type { Measurement } from '@/lib/profiles'
 import type { Recomposition } from '@/lib/weightTrend'
 import type { BodyGoal } from '@/lib/targets'
@@ -9,11 +10,30 @@ import type { BodyGoal } from '@/lib/targets'
 export type MetricGroup = 'tanita' | 'home' | 'girth'
 export type MetricUnit = 'kg' | '%' | 'nivel' | 'cm'
 
+type MetricField =
+  | 'weightKg'
+  | 'bodyFatPct'
+  | 'fatMassKg'
+  | 'muscleMassKg'
+  | 'visceralFat'
+  | 'waterPct'
+  | 'boneMassKg'
+  | 'waistCm'
+  | 'hipCm'
+  | 'chestCm'
+  | 'gluteCm'
+  | 'bicepsRightCm'
+  | 'bicepsLeftCm'
+  | 'quadRightCm'
+  | 'quadLeftCm'
+
 export type MetricDef = {
   // Es la dirección de la pantalla de detalle.
   id: string
   group: MetricGroup
-  field: 'weightKg' | 'bodyFatPct' | 'fatMassKg' | 'muscleMassKg' | 'visceralFat' | 'waterPct' | 'boneMassKg' | 'waistCm' | 'hipCm'
+  field: MetricField
+  // Bíceps y cuádriceps van en dos series (derecho en `field`, izquierdo aquí) y se comparan con su diferencia.
+  pairField?: MetricField
   label: string
   title: string
   unit: MetricUnit
@@ -41,6 +61,10 @@ export const METRICS: readonly MetricDef[] = [
   { id: 'grasa-casa', group: 'home', field: 'bodyFatPct', label: '% graso', title: '% de grasa (estimado)', unit: '%', digits: 1, changeUnit: 'pt', noise: NOISE_PCT_POINTS, lowerIsBetter: true },
   { id: 'cintura', group: 'girth', field: 'waistCm', label: 'Cintura', title: 'Cintura', unit: 'cm', digits: 1, changeUnit: 'cm', noise: NOISE_CM, lowerIsBetter: true },
   { id: 'cadera', group: 'girth', field: 'hipCm', label: 'Cadera', title: 'Cadera', unit: 'cm', digits: 1, changeUnit: 'cm', noise: NOISE_CM, lowerIsBetter: false },
+  { id: 'pecho', group: 'girth', field: 'chestCm', label: 'Pecho', title: 'Pecho', unit: 'cm', digits: 1, changeUnit: 'cm', noise: NOISE_CM, lowerIsBetter: false },
+  { id: 'gluteo', group: 'girth', field: 'gluteCm', label: 'Glúteo', title: 'Glúteo', unit: 'cm', digits: 1, changeUnit: 'cm', noise: NOISE_CM, lowerIsBetter: false },
+  { id: 'biceps', group: 'girth', field: 'bicepsRightCm', pairField: 'bicepsLeftCm', label: 'Bíceps', title: 'Bíceps', unit: 'cm', digits: 1, changeUnit: 'cm', noise: NOISE_CM, lowerIsBetter: false },
+  { id: 'cuadriceps', group: 'girth', field: 'quadRightCm', pairField: 'quadLeftCm', label: 'Cuádriceps', title: 'Cuádriceps', unit: 'cm', digits: 1, changeUnit: 'cm', noise: NOISE_CM, lowerIsBetter: false },
 ]
 
 export const metricById = (id: string): MetricDef | undefined => METRICS.find((metric) => metric.id === id)
@@ -50,7 +74,7 @@ export const GROUP_TITLE: Record<MetricGroup, string> = { tanita: 'Tanita', home
 const inGroup = (measurement: Measurement, group: MetricGroup): boolean =>
   group === 'tanita' ? measurement.source === 'tanita' : group === 'home' ? measurement.source !== 'tanita' : true
 
-function valueOf(measurement: Measurement, field: MetricDef['field']): number | null {
+function valueOf(measurement: Measurement, field: MetricField): number | null {
   if (field === 'fatMassKg') {
     return measurement.bodyFatPct === null ? null : (measurement.weightKg * measurement.bodyFatPct) / 100
   }
@@ -59,12 +83,17 @@ function valueOf(measurement: Measurement, field: MetricDef['field']): number | 
 
 export type SeriesPoint = { id: string; day: string; value: number }
 
+export type Side = 'main' | 'second'
+
 // Los valores de una medida en su fuente, de más antiguo a más nuevo; un día sin valor no sale (hueco, no cero).
-export function metricSeries(measurements: readonly Measurement[], metric: MetricDef): SeriesPoint[] {
+// `second` es el lado izquierdo de bíceps y cuádriceps.
+export function metricSeries(measurements: readonly Measurement[], metric: MetricDef, side: Side = 'main'): SeriesPoint[] {
+  const field = side === 'second' ? metric.pairField : metric.field
+  if (!field) return []
   return measurements
     .filter((item) => inGroup(item, metric.group))
     .flatMap((item) => {
-      const value = valueOf(item, metric.field)
+      const value = valueOf(item, field)
       return value === null ? [] : [{ id: item.id, day: item.measuredOn, value }]
     })
     .sort((a, b) => a.day.localeCompare(b.day))
@@ -74,7 +103,7 @@ export function metricSeries(measurements: readonly Measurement[], metric: Metri
 export function revisionDays(measurements: readonly Measurement[], metric: MetricDef): string[] {
   const days = measurements
     .filter((item) => inGroup(item, metric.group))
-    .filter((item) => (metric.group === 'girth' ? item.waistCm !== null || item.hipCm !== null : true))
+    .filter((item) => (metric.group === 'girth' ? hasGirths(item) : true))
     .map((item) => item.measuredOn)
   return [...new Set(days)].sort()
 }
@@ -110,7 +139,11 @@ export type MetricCard = {
   metric: MetricDef
   last: SeriesPoint
   count: number
-  // Frente a la medida anterior y a la primera; null si solo hay una.
+  // Bíceps y cuádriceps: el último valor del lado izquierdo (el del mismo día que `last`; null si ese día no se midió).
+  lastSecond: SeriesPoint | null
+  // Derecho − izquierdo del último día que traen los dos.
+  pairDiff: number | null
+  // Frente a la medida anterior y a la primera (en el lado derecho si es un par); null si solo hay una.
   vsPrevious: Change | null
   vsFirst: Change | null
 }
@@ -121,9 +154,13 @@ export function metricCard(measurements: readonly Measurement[], metric: MetricD
   if (!last) return null
   const previous = points.at(-2)
   const first = points[0]
+  const second = metricSeries(measurements, metric, 'second')
+  const lastSecond = second.find((point) => point.day === last.day) ?? null
   return {
     metric,
     last,
+    lastSecond,
+    pairDiff: lastSecond ? Math.round(Math.abs(last.value - lastSecond.value) * 10) / 10 : null,
     count: points.length,
     vsPrevious: previous ? changeBetween(metric, previous.value, last.value, goal) : null,
     vsFirst: previous ? changeBetween(metric, first.value, last.value, goal) : null,
@@ -142,7 +179,7 @@ export function measureGroups(measurements: readonly Measurement[], goal: BodyGo
     if (cards.length === 0) return []
     const days = new Set(measurements.filter((item) => inGroup(item, group)).map((item) => item.measuredOn))
     const girthDays = new Set(
-      measurements.filter((item) => item.waistCm !== null || item.hipCm !== null).map((item) => item.measuredOn),
+      measurements.filter(hasGirths).map((item) => item.measuredOn),
     )
     const summary =
       group === 'home' ? plural(days.size, 'pesaje', 'pesajes') : plural(group === 'girth' ? girthDays.size : days.size, 'revisión', 'revisiones')
@@ -153,6 +190,7 @@ export function measureGroups(measurements: readonly Measurement[], goal: BodyGo
 // «Hoy» o «14 dic»; el último dato de casa es del día.
 export function cardDateLabel(card: MetricCard, today: string): string {
   const day = card.last.day === today ? 'Hoy' : formatDayRecent(card.last.day, today)
+  if (card.pairDiff !== null) return `${day} · dif. ${formatDecimal(card.pairDiff, card.metric.digits)} cm`
   return card.metric.group === 'home' && card.metric.field === 'bodyFatPct' ? `${day} · estimado` : day
 }
 

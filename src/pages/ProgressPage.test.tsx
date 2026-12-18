@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,10 +16,17 @@ const mocks = vi.hoisted(() => ({
   fetchDailyActivity: vi.fn(),
   saveMeasurement: vi.fn(),
   deleteMeasurement: vi.fn(),
+  fetchPhotos: vi.fn(),
+  signedUrls: vi.fn(),
 }))
 
 vi.mock('@/lib/foodProgressData', () => ({ loadFoodRange: mocks.loadFoodRange }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/progressPhotosData', async (original) => ({
+  ...(await original<object>()),
+  fetchPhotos: mocks.fetchPhotos,
+  signedUrls: mocks.signedUrls,
+}))
 vi.mock('@/lib/targetPeriods', async (original) => ({
   ...(await original<object>()),
   fetchTargetPeriods: async () => ({ data: [], error: null }),
@@ -63,6 +70,7 @@ const PROFILE = {
   shakeMeal: 'snack',
   shakeFoodId: null,
   shakeReplacesMeal: false,
+  nextReviewOn: null,
 }
 
 const TODAY = todayISO()
@@ -80,6 +88,12 @@ const measure = (daysAgo: number, over: Partial<Measurement> = {}): Measurement 
   deviceBmrKcal: null,
   waistCm: null,
   hipCm: null,
+  chestCm: null,
+  bicepsRightCm: null,
+  bicepsLeftCm: null,
+  quadRightCm: null,
+  quadLeftCm: null,
+  gluteCm: null,
   notes: null,
   ...over,
 })
@@ -116,6 +130,8 @@ describe('ProgressPage', () => {
     mocks.fetchProfiles.mockResolvedValue({ data: [PROFILE], error: null })
     mocks.fetchMeasurements.mockResolvedValue({ data: sorted(DAILY), error: null })
     mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
+    mocks.fetchPhotos.mockResolvedValue({ data: [], error: null })
+    mocks.signedUrls.mockResolvedValue(new Map())
   })
 
   it('con ritmo fiable enseña el veredicto, el peso de tendencia y su ritmo', async () => {
@@ -270,6 +286,8 @@ describe('ProgressPage', () => {
 describe('MeasureDetailPage', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchPhotos.mockResolvedValue({ data: [], error: null })
+    mocks.signedUrls.mockResolvedValue(new Map())
     mocks.fetchMembers.mockResolvedValue({ data: MEMBERS, error: null })
     mocks.fetchProfiles.mockResolvedValue({ data: [PROFILE], error: null })
     mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
@@ -308,5 +326,68 @@ describe('MeasureDetailPage', () => {
     setup('u1', '/mas/progreso/loquesea?persona=u1')
 
     expect(await screen.findByRole('heading', { name: /Aún faltan datos/ })).toBeInTheDocument()
+  })
+
+  describe('revisión y fotos (fase 43 C)', () => {
+    it('sin fecha invita a programar la primera revisión y abre el asistente', async () => {
+      setup('u1')
+
+      const link = await screen.findByRole('link', { name: /Programa tu primera revisión/ })
+      expect(link).toHaveAttribute('href', '/mas/progreso/revision?persona=u1')
+    })
+
+    it('con fecha enseña cuánto falta', async () => {
+      mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, nextReviewOn: addDays(TODAY, 11) }], error: null })
+      setup('u1')
+
+      expect(await screen.findByText(/En 11 días · Tanita, perímetros y fotos/)).toBeInTheDocument()
+    })
+
+    it('el día de la revisión lo dice', async () => {
+      mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, nextReviewOn: TODAY }], error: null })
+      setup('u1')
+
+      expect(await screen.findByText('Hoy toca revisión')).toBeInTheDocument()
+    })
+
+    it('las fotos son de quien las hizo: ni se piden ni se enseña «Fotos» en el perfil de otra persona', async () => {
+      mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, userId: 'u2' }], error: null })
+      setup('u1', '/mas/progreso?persona=u2')
+
+      await screen.findByRole('heading', { name: 'Medidas' })
+      expect(screen.queryByRole('button', { name: /Fotos/ })).not.toBeInTheDocument()
+      expect(mocks.fetchPhotos).not.toHaveBeenCalled()
+      // El admin puede mover la fecha, pero no empieza la revisión de otra persona.
+      expect(screen.queryByRole('link', { name: /revisión/ })).not.toBeInTheDocument()
+    })
+
+    it('«Fotos» resume las que hay y enlaza a verlas y compararlas', async () => {
+      mocks.fetchPhotos.mockResolvedValue({
+        data: [
+          { id: 'p1', userId: 'u1', takenOn: addDays(TODAY, -3), pose: 'front', storagePath: 'h1/u1/a/front.jpg', measurementId: null },
+          { id: 'p2', userId: 'u1', takenOn: addDays(TODAY, -3), pose: 'side', storagePath: 'h1/u1/a/side.jpg', measurementId: null },
+        ],
+        error: null,
+      })
+      setup('u1')
+
+      const fold = await screen.findByRole('button', { name: /Fotos/ })
+      await waitFor(() => expect(fold).toHaveAccessibleDescription('2 fotos en 1 revisión'))
+      await userEvent.click(fold)
+      expect(await screen.findByRole('link', { name: 'Ver y comparar' })).toHaveAttribute('href', '/mas/progreso/fotos')
+    })
+
+    it('bíceps y cuádriceps enseñan derecho e izquierdo y su diferencia', async () => {
+      mocks.fetchMeasurements.mockResolvedValue({
+        data: sorted([...DAILY, measure(0, { id: 'g1', source: 'tanita', bicepsRightCm: 37.1, bicepsLeftCm: 36.4 })]),
+        error: null,
+      })
+      setup('u1')
+
+      const biceps = await screen.findByRole('link', { name: /Bíceps/ })
+      expect(biceps).toHaveTextContent('D 37,1')
+      expect(biceps).toHaveTextContent('I 36,4')
+      expect(biceps).toHaveTextContent('dif. 0,7 cm')
+    })
   })
 })

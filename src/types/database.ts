@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "body_measurements": {
                   Row: {
-                    "body_fat_pct": number | null,"bone_mass_kg": number | null,"created_at": string,"device_bmr_kcal": number | null,"hip_cm": number | null,"household_id": string,"id": string,"measured_on": string,"muscle_mass_kg": number | null,"notes": string | null,"source": Database["public"]['Enums']["measurement_source"],"user_id": string,"visceral_fat": number | null,"waist_cm": number | null,"water_pct": number | null,"weight_kg": number
+                    "biceps_left_cm": number | null,"biceps_right_cm": number | null,"body_fat_pct": number | null,"bone_mass_kg": number | null,"chest_cm": number | null,"created_at": string,"device_bmr_kcal": number | null,"glute_cm": number | null,"hip_cm": number | null,"household_id": string,"id": string,"measured_on": string,"muscle_mass_kg": number | null,"notes": string | null,"quad_left_cm": number | null,"quad_right_cm": number | null,"source": Database["public"]['Enums']["measurement_source"],"user_id": string,"visceral_fat": number | null,"waist_cm": number | null,"water_pct": number | null,"weight_kg": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "body_fat_pct"?: number | null,"bone_mass_kg"?: number | null,"created_at"?: string,"device_bmr_kcal"?: number | null,"hip_cm"?: number | null,"household_id": string,"id"?: string,"measured_on": string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"source"?: Database["public"]['Enums']["measurement_source"],"user_id": string,"visceral_fat"?: number | null,"waist_cm"?: number | null,"water_pct"?: number | null,"weight_kg": number
+                    "biceps_left_cm"?: number | null,"biceps_right_cm"?: number | null,"body_fat_pct"?: number | null,"bone_mass_kg"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"device_bmr_kcal"?: number | null,"glute_cm"?: number | null,"hip_cm"?: number | null,"household_id": string,"id"?: string,"measured_on": string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"quad_left_cm"?: number | null,"quad_right_cm"?: number | null,"source"?: Database["public"]['Enums']["measurement_source"],"user_id": string,"visceral_fat"?: number | null,"waist_cm"?: number | null,"water_pct"?: number | null,"weight_kg": number
                   }
                   Update: {
-                    "body_fat_pct"?: number | null,"bone_mass_kg"?: number | null,"created_at"?: string,"device_bmr_kcal"?: number | null,"hip_cm"?: number | null,"household_id"?: string,"id"?: string,"measured_on"?: string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"source"?: Database["public"]['Enums']["measurement_source"],"user_id"?: string,"visceral_fat"?: number | null,"waist_cm"?: number | null,"water_pct"?: number | null,"weight_kg"?: number
+                    "biceps_left_cm"?: number | null,"biceps_right_cm"?: number | null,"body_fat_pct"?: number | null,"bone_mass_kg"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"device_bmr_kcal"?: number | null,"glute_cm"?: number | null,"hip_cm"?: number | null,"household_id"?: string,"id"?: string,"measured_on"?: string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"quad_left_cm"?: number | null,"quad_right_cm"?: number | null,"source"?: Database["public"]['Enums']["measurement_source"],"user_id"?: string,"visceral_fat"?: number | null,"waist_cm"?: number | null,"water_pct"?: number | null,"weight_kg"?: number
                   }
                   Relationships: [
                     {
@@ -859,14 +859,14 @@ isOneToOne: false
                   ]
                 },"person_profiles": {
                   Row: {
-                    "activity_level": Database["public"]['Enums']["activity_level"],"birth_date": string,"fat_g_per_kg": number,"goal": Database["public"]['Enums']["body_goal"],"goal_adjustment_pct": number,"height_cm": number,"household_id": string,"lunch_share_pct": number,"protein_g_per_kg": number,"protein_min_g_per_kg": number,"sex": Database["public"]['Enums']["sex"],"shake_dose_g": number,"shake_enabled": boolean,"shake_food_id": string | null,"shake_meal": Database["public"]['Enums']["meal_type"],"shake_replaces_meal": boolean,"updated_at": string,"use_health_activity": boolean,"user_id": string
+                    "activity_level": Database["public"]['Enums']["activity_level"],"birth_date": string,"fat_g_per_kg": number,"goal": Database["public"]['Enums']["body_goal"],"goal_adjustment_pct": number,"height_cm": number,"household_id": string,"lunch_share_pct": number,"next_review_on": string | null,"protein_g_per_kg": number,"protein_min_g_per_kg": number,"sex": Database["public"]['Enums']["sex"],"shake_dose_g": number,"shake_enabled": boolean,"shake_food_id": string | null,"shake_meal": Database["public"]['Enums']["meal_type"],"shake_replaces_meal": boolean,"updated_at": string,"use_health_activity": boolean,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activity_level"?: Database["public"]['Enums']["activity_level"],"birth_date": string,"fat_g_per_kg"?: number,"goal"?: Database["public"]['Enums']["body_goal"],"goal_adjustment_pct"?: number,"height_cm": number,"household_id": string,"lunch_share_pct"?: number,"protein_g_per_kg"?: number,"protein_min_g_per_kg"?: number,"sex": Database["public"]['Enums']["sex"],"shake_dose_g"?: number,"shake_enabled"?: boolean,"shake_food_id"?: string | null,"shake_meal"?: Database["public"]['Enums']["meal_type"],"shake_replaces_meal"?: boolean,"updated_at"?: string,"use_health_activity"?: boolean,"user_id": string
+                    "activity_level"?: Database["public"]['Enums']["activity_level"],"birth_date": string,"fat_g_per_kg"?: number,"goal"?: Database["public"]['Enums']["body_goal"],"goal_adjustment_pct"?: number,"height_cm": number,"household_id": string,"lunch_share_pct"?: number,"next_review_on"?: string | null,"protein_g_per_kg"?: number,"protein_min_g_per_kg"?: number,"sex": Database["public"]['Enums']["sex"],"shake_dose_g"?: number,"shake_enabled"?: boolean,"shake_food_id"?: string | null,"shake_meal"?: Database["public"]['Enums']["meal_type"],"shake_replaces_meal"?: boolean,"updated_at"?: string,"use_health_activity"?: boolean,"user_id": string
                   }
                   Update: {
-                    "activity_level"?: Database["public"]['Enums']["activity_level"],"birth_date"?: string,"fat_g_per_kg"?: number,"goal"?: Database["public"]['Enums']["body_goal"],"goal_adjustment_pct"?: number,"height_cm"?: number,"household_id"?: string,"lunch_share_pct"?: number,"protein_g_per_kg"?: number,"protein_min_g_per_kg"?: number,"sex"?: Database["public"]['Enums']["sex"],"shake_dose_g"?: number,"shake_enabled"?: boolean,"shake_food_id"?: string | null,"shake_meal"?: Database["public"]['Enums']["meal_type"],"shake_replaces_meal"?: boolean,"updated_at"?: string,"use_health_activity"?: boolean,"user_id"?: string
+                    "activity_level"?: Database["public"]['Enums']["activity_level"],"birth_date"?: string,"fat_g_per_kg"?: number,"goal"?: Database["public"]['Enums']["body_goal"],"goal_adjustment_pct"?: number,"height_cm"?: number,"household_id"?: string,"lunch_share_pct"?: number,"next_review_on"?: string | null,"protein_g_per_kg"?: number,"protein_min_g_per_kg"?: number,"sex"?: Database["public"]['Enums']["sex"],"shake_dose_g"?: number,"shake_enabled"?: boolean,"shake_food_id"?: string | null,"shake_meal"?: Database["public"]['Enums']["meal_type"],"shake_replaces_meal"?: boolean,"updated_at"?: string,"use_health_activity"?: boolean,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -999,6 +999,38 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "diet_options"
       referencedColumns: ["household_id","id"]
+    }
+                  ]
+                },"progress_photos": {
+                  Row: {
+                    "created_at": string,"household_id": string,"id": string,"measurement_id": string | null,"pose": string,"storage_path": string,"taken_on": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"household_id": string,"id"?: string,"measurement_id"?: string | null,"pose": string,"storage_path": string,"taken_on": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"household_id"?: string,"id"?: string,"measurement_id"?: string | null,"pose"?: string,"storage_path"?: string,"taken_on"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "progress_photos_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "progress_photos_household_id_measurement_id_fkey"
+      columns: ["household_id","measurement_id"]
+isOneToOne: false
+      referencedRelation: "body_measurements"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "progress_photos_household_id_user_id_fkey"
+      columns: ["household_id","user_id"]
+isOneToOne: false
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
     }
                   ]
                 },"push_subscriptions": {

@@ -109,6 +109,12 @@ const MEASUREMENT: Measurement = {
   deviceBmrKcal: null,
   waistCm: null,
   hipCm: null,
+  chestCm: null,
+  bicepsRightCm: null,
+  bicepsLeftCm: null,
+  quadRightCm: null,
+  quadLeftCm: null,
+  gluteCm: null,
   notes: null,
 }
 const ACTIVITY: DailyActivity[] = Array.from({ length: 7 }, (_, i) => ({

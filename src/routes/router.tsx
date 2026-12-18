@@ -26,6 +26,8 @@ import { WeekToolsPage } from '@/pages/plan/WeekToolsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { ProgressPage } from '@/pages/ProgressPage'
 import { MeasureDetailPage } from '@/pages/progress/MeasureDetailPage'
+import { PhotosPage } from '@/pages/progress/PhotosPage'
+import { ReviewPage } from '@/pages/progress/ReviewPage'
 import { AddStockPage } from '@/pages/stock/AddStockPage'
 import { ReceiptPage } from '@/pages/stock/ReceiptPage'
 import { ReviewStockPage } from '@/pages/stock/ReviewStockPage'
@@ -76,6 +78,9 @@ export const routes: RouteObject[] = [
               { path: 'mas/salud', element: <HealthPage /> },
               { path: 'mas/perfil/:userId', element: <ProfilePage /> },
               { path: 'mas/progreso', element: <ProgressPage /> },
+              // Antes de :metric: «revision» y «fotos» no son medidas.
+              { path: 'mas/progreso/revision', element: <ReviewPage /> },
+              { path: 'mas/progreso/fotos', element: <PhotosPage /> },
               { path: 'mas/progreso/:metric', element: <MeasureDetailPage /> },
               // Sin RequireAdmin: el catálogo es compartido y lo edita cualquier miembro.
               { path: 'mas/alimentos', element: <FoodsPage /> },

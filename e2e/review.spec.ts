@@ -1,0 +1,63 @@
+import { expect, test } from '@playwright/test'
+import { createHousehold, signUp, TEST_PNG } from './helpers.js'
+
+// Fase 43 C: el asistente de revisión (Tanita → perímetros → fotos) y las fotos privadas de «Progreso».
+test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se compara y se borra', async ({ page }, testInfo) => {
+  await signUp(page, `review+${testInfo.project.name}-${Date.now()}@test.local`)
+  await createHousehold(page, 'Casa de revisión', 'Revisora')
+
+  // El perfil hace falta para programar la fecha de la próxima revisión.
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('link', { name: /Revisora/ }).click()
+  await page.getByRole('button', { name: 'Mujer' }).click()
+  await page.getByRole('button', { name: 'Perder grasa' }).click()
+  await page.getByLabel('Nacimiento').fill('1990-05-10')
+  await page.getByLabel('Altura (cm)').fill('165')
+  await page.getByRole('button', { name: 'Guardar perfil' }).click()
+  await expect(page.getByText('Perfil guardado.')).toBeVisible()
+  await page.getByRole('link', { name: /Progreso: peso, medidas/ }).click()
+
+  await page.getByRole('link', { name: /Programa tu primera revisión/ }).click()
+  await expect(page.getByRole('heading', { name: 'Revisión · Tanita' })).toBeVisible()
+  await page.getByLabel('Peso (kg)').fill('62,4')
+  await page.getByLabel('% graso').fill('27,1')
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  await page.getByLabel('Pecho (cm)').fill('90')
+  await page.getByLabel('Bíceps D (cm)').fill('28,2')
+  await page.getByLabel('Bíceps I (cm)').fill('27,6')
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Revisión · Fotos' })).toBeVisible()
+  await page.getByLabel('Foto de frente').setInputFiles({ name: 'frente.png', mimeType: 'image/png', buffer: TEST_PNG })
+  await expect(page.getByRole('button', { name: 'Hacer foto de perfil' })).toBeVisible()
+  await page.getByRole('button', { name: 'Saltar esta foto' }).click()
+  await page.getByRole('button', { name: 'Saltar y terminar' }).click()
+  await expect(page.getByText('1 de 3 fotos, vinculadas a las medidas de hoy.')).toBeVisible()
+  await page.getByRole('button', { name: 'Terminar' }).click()
+
+  // De vuelta en «Progreso»: la próxima revisión a 14 días, los perímetros nuevos y la foto.
+  await expect(page.getByRole('heading', { name: 'Progreso' })).toBeVisible()
+  await expect(page.getByText(/En 14 días · Tanita, perímetros y fotos/)).toBeVisible()
+  const biceps = page.getByRole('link', { name: /Bíceps/ })
+  await expect(biceps).toContainText('D 28,2')
+  await expect(biceps).toContainText('I 27,6')
+  await expect(page.getByRole('link', { name: /Pecho/ })).toContainText('90')
+  const photosFold = page.getByRole('button', { name: /^Fotos/ })
+  await expect(photosFold).toHaveAccessibleDescription('1 foto en 1 revisión')
+  await photosFold.click()
+  await page.getByRole('link', { name: 'Ver y comparar' }).click()
+
+  // La foto vuelve del bucket privado (dirección firmada) y lleva las medidas de ese día.
+  await expect(page.getByRole('heading', { name: 'Fotos' })).toBeVisible()
+  const image = page.getByRole('img', { name: /Frente/ })
+  await expect(image).toBeVisible()
+  await expect.poll(() => image.evaluate((element) => (element as unknown as { naturalWidth: number }).naturalWidth)).toBeGreaterThan(0)
+  await expect(page.getByText('62,4 kg · 27,1 %')).toBeVisible()
+
+  await page.getByRole('button', { name: /Abrir/ }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText(/Medidas del/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Borrar foto' }).click()
+  await dialog.getByRole('button', { name: 'Pulsa otra vez para borrar la foto' }).click()
+  await expect(page.getByText(/Aún no hay fotos de frente/)).toBeVisible()
+})

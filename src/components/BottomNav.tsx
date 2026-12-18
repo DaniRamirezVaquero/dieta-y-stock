@@ -1,5 +1,5 @@
 import { CalendarDays, Ellipsis, Package, ShoppingBasket, Sun, type LucideIcon } from 'lucide-react'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { ROUTES } from '@/routes/paths'
 import { cn } from '@/lib/utils'
 
@@ -11,7 +11,10 @@ const ITEMS: ReadonlyArray<{ to: string; label: string; icon: LucideIcon; end?: 
   { to: ROUTES.more, label: 'Más', icon: Ellipsis },
 ]
 
+// El asistente de revisión es de pantalla completa: sin barra inferior para no tapar sus botones.
 export function BottomNav() {
+  const { pathname } = useLocation()
+  if (pathname === ROUTES.progressReview) return null
   return (
     <nav
       aria-label="Principal"

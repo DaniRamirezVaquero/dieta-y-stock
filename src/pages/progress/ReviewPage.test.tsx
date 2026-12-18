@@ -1,0 +1,139 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { addDays, todayISO } from '@/lib/dates'
+import type { Measurement } from '@/lib/profiles'
+import { ReviewPage } from './ReviewPage'
+
+const mocks = vi.hoisted(() => ({
+  useAuth: vi.fn(),
+  fetchMembers: vi.fn(),
+  fetchProfiles: vi.fn(),
+  fetchMeasurements: vi.fn(),
+  fetchDailyActivity: vi.fn(),
+  saveMeasurement: vi.fn(),
+  saveNextReview: vi.fn(),
+  savePhoto: vi.fn(),
+  compressImage: vi.fn(),
+}))
+
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/targetPeriods', async (original) => ({ ...(await original<object>()), fetchTargetPeriods: async () => ({ data: [], error: null }) }))
+vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
+vi.mock('@/lib/activity', async (original) => ({ ...(await original<object>()), fetchDailyActivity: mocks.fetchDailyActivity }))
+vi.mock('@/lib/household', async (original) => ({ ...(await original<object>()), fetchMembers: mocks.fetchMembers }))
+vi.mock('@/lib/profiles', async (original) => ({
+  ...(await original<object>()),
+  fetchProfiles: mocks.fetchProfiles,
+  fetchMeasurements: mocks.fetchMeasurements,
+  saveMeasurement: mocks.saveMeasurement,
+  saveNextReview: mocks.saveNextReview,
+}))
+vi.mock('@/lib/progressPhotosData', async (original) => ({ ...(await original<object>()), savePhoto: mocks.savePhoto }))
+vi.mock('@/lib/imageCompress', () => ({ compressImage: mocks.compressImage }))
+
+const TODAY = todayISO()
+const SAVED = { id: 'new', userId: 'u1', measuredOn: TODAY, source: 'tanita', weightKg: 77.6 } as Measurement
+
+function setup(route = '/mas/progreso/revision') {
+  mocks.useAuth.mockReturnValue({
+    status: 'signedIn',
+    session: { user: { id: 'u1' } },
+    membership: { householdId: 'h1', householdName: 'Casa', role: 'admin', displayName: 'x' },
+  })
+  const router = createMemoryRouter(
+    [
+      { path: '/mas/progreso', element: <p>Pantalla Progreso</p> },
+      { path: '/mas/progreso/revision', element: <ReviewPage /> },
+    ],
+    { initialEntries: [route] },
+  )
+  render(<RouterProvider router={router} />)
+  return router
+}
+
+describe('ReviewPage', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchMembers.mockResolvedValue({ data: [{ userId: 'u1', role: 'admin', displayName: 'Daniel', color: 'p1' }, { userId: 'u2', role: 'viewer', displayName: 'Ana', color: 'p2' }], error: null })
+    mocks.fetchProfiles.mockResolvedValue({ data: [], error: null })
+    mocks.fetchMeasurements.mockResolvedValue({ data: [], error: null })
+    mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
+    mocks.saveMeasurement.mockResolvedValue({ data: SAVED, error: null })
+    mocks.saveNextReview.mockResolvedValue({ data: null, error: null })
+    mocks.savePhoto.mockResolvedValue({ data: { id: 'p1' }, error: null })
+    mocks.compressImage.mockResolvedValue(new Blob(['x'], { type: 'image/jpeg' }))
+  })
+
+  it('cada paso se puede saltar: sin nada apuntado no guarda medidas y fija la próxima revisión a 14 días', async () => {
+    const router = setup()
+
+    expect(await screen.findByRole('heading', { name: 'Revisión · Tanita' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+    expect(await screen.findByRole('heading', { name: 'Revisión · Perímetros' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+    expect(await screen.findByRole('heading', { name: 'Revisión · Fotos' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar esta foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar esta foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar y terminar' }))
+    expect(screen.getByLabelText('Próxima revisión')).toHaveValue(addDays(TODAY, 14))
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar' }))
+
+    expect(mocks.saveMeasurement).not.toHaveBeenCalled()
+    expect(mocks.savePhoto).not.toHaveBeenCalled()
+    expect(mocks.saveNextReview).toHaveBeenCalledWith('h1', 'u1', addDays(TODAY, 14))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/mas/progreso'))
+  })
+
+  it('Tanita y perímetros se guardan en una sola medida y las fotos se vinculan a ella', async () => {
+    setup()
+
+    await userEvent.type(await screen.findByLabelText('Peso (kg)'), '77,6')
+    await userEvent.type(screen.getByLabelText('% graso'), '17')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.type(screen.getByLabelText('Pecho (cm)'), '104')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(mocks.saveMeasurement).toHaveBeenCalledTimes(1)
+    expect(mocks.saveMeasurement.mock.calls[0][2]).toMatchObject({ measuredOn: TODAY, source: 'tanita', weightKg: 77.6, bodyFatPct: 17, chestCm: 104, waistCm: null })
+    expect(await screen.findByRole('heading', { name: 'Revisión · Fotos' })).toBeInTheDocument()
+
+    await userEvent.upload(screen.getByLabelText('Foto de frente'), new File(['x'], 'frente.png', { type: 'image/png' }))
+    await waitFor(() => expect(mocks.savePhoto).toHaveBeenCalledWith('h1', 'u1', TODAY, 'front', expect.any(Blob), 'new'))
+    expect(mocks.compressImage).toHaveBeenCalled()
+    // Pasa sola a la siguiente postura.
+    expect(await screen.findByRole('button', { name: 'Hacer foto de perfil' })).toBeInTheDocument()
+  })
+
+  it('perímetros sin ningún peso ese día piden el peso y no guardan hasta tenerlo', async () => {
+    setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Saltar' }))
+    await userEvent.type(screen.getByLabelText('Cintura (cm)'), '83,6')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('apunta también tu peso de hoy')
+    expect(mocks.saveMeasurement).not.toHaveBeenCalled()
+    await userEvent.type(screen.getByLabelText('Peso de hoy (kg)'), '77,8')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(mocks.saveMeasurement.mock.calls[0][2]).toMatchObject({ weightKg: 77.8, waistCm: 83.6, source: 'manual' })
+  })
+
+  it('una cifra que no es un número no guarda', async () => {
+    setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Saltar' }))
+    await userEvent.type(screen.getByLabelText('Cintura (cm)'), 'abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('no es un número')
+    expect(mocks.saveMeasurement).not.toHaveBeenCalled()
+  })
+
+  it('la revisión es de la propia persona: la de otra vuelve a Progreso', async () => {
+    const router = setup('/mas/progreso/revision?persona=u2')
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/mas/progreso'))
+  })
+})

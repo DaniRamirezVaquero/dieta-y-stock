@@ -1,0 +1,377 @@
+import { ArrowLeft, Plus, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { Link, Navigate, useSearchParams } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
+import { Field } from '@/components/Field'
+import { Loading } from '@/components/Loading'
+import { NativeSelect } from '@/components/NativeSelect'
+import { PageHeader } from '@/components/PageHeader'
+import { Segmented } from '@/components/Segmented'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { formatDayRecent, todayISO } from '@/lib/dates'
+import { compressImage } from '@/lib/imageCompress'
+import { changeBetween, metricById } from '@/lib/measureStats'
+import type { Measurement } from '@/lib/profiles'
+import {
+  daysWithPose,
+  measurementDetails,
+  measurementSummary,
+  nearestMeasurement,
+  photoOf,
+  POSE_LABEL,
+  POSES,
+  type Pose,
+  type ProgressPhoto,
+} from '@/lib/progressPhotos'
+import { deletePhoto, linkPhoto, savePhoto } from '@/lib/progressPhotosData'
+import { DAY_PHOTO_PARAM, progressPath } from '@/routes/paths'
+import { ChangeChip } from './MeasureCards'
+import { PhotoImage } from './PhotoImage'
+import { usePhotos } from './usePhotos'
+import { useProgressData } from './useProgressData'
+
+type Change = (update: (current: ProgressPhoto[]) => ProgressPhoto[]) => void
+
+type PhotoViewProps = {
+  photo: ProgressPhoto
+  measurement: Measurement | null
+  today: string
+  onClose: () => void
+  onDelete: (photo: ProgressPhoto) => Promise<string | null>
+}
+
+// Una foto a pantalla completa con su fecha y el resumen de las medidas a las que está vinculada. Borrar pide un segundo toque.
+function PhotoView({ photo, measurement, today, onClose, onDelete }: PhotoViewProps) {
+  const [confirm, setConfirm] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const details = measurementDetails(measurement)
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Foto de ${POSE_LABEL[photo.pose].toLowerCase()} del ${formatDayRecent(photo.takenOn, today)}`} className="fixed inset-0 z-30 flex flex-col gap-3 overflow-y-auto bg-background p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col">
+          <h2 className="text-title tabular-nums">
+            {POSE_LABEL[photo.pose]} · {formatDayRecent(photo.takenOn, today)}
+          </h2>
+          <p className="text-label font-normal text-muted-foreground">
+            {measurement ? `Medidas del ${formatDayRecent(measurement.measuredOn, today)}` : 'Sin vincular a unas medidas'}
+          </p>
+        </div>
+        <Button type="button" variant="outline" size="icon" aria-label="Cerrar la foto" autoFocus onClick={onClose}>
+          <X aria-hidden />
+        </Button>
+      </div>
+      <PhotoImage path={photo.storagePath} alt={`${POSE_LABEL[photo.pose]}, ${formatDayRecent(photo.takenOn, today)}`} className="aspect-[3/4] w-full rounded-card" />
+      {details.length > 0 && <p className="text-body tabular-nums">{details.join(' · ')}</p>}
+      {error && (
+        <p role="alert" className="text-body text-destructive">
+          {error}
+        </p>
+      )}
+      <Button
+        type="button"
+        variant="destructive"
+        className="min-h-11"
+        onClick={async () => {
+          if (!confirm) {
+            setConfirm(true)
+            return
+          }
+          const message = await onDelete(photo)
+          if (message) setError(message)
+        }}
+      >
+        {confirm ? 'Pulsa otra vez para borrar la foto' : 'Borrar foto'}
+      </Button>
+    </div>
+  )
+}
+
+type SlotProps = { photo: ProgressPhoto | null; measurement: Measurement | null; today: string; onOpen: (photo: ProgressPhoto) => void }
+
+function ComparisonPhoto({ photo, measurement, today, onOpen }: SlotProps) {
+  if (!photo) return <div className="flex aspect-[3/4] items-center justify-center rounded-card bg-secondary p-2 text-center text-label font-normal text-muted-foreground dark:bg-border">Sin foto</div>
+  const summary = measurementSummary(measurement)
+  return (
+    <figure className="flex min-w-0 flex-col gap-1.5">
+      <button type="button" onClick={() => onOpen(photo)} className="rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring">
+        <PhotoImage path={photo.storagePath} alt={`${POSE_LABEL[photo.pose]}, ${formatDayRecent(photo.takenOn, today)}. Abrir.`} className="aspect-[3/4] w-full rounded-card" />
+      </button>
+      <figcaption className="flex flex-col">
+        <b className="text-body tabular-nums">{formatDayRecent(photo.takenOn, today)}</b>
+        <span className="text-label font-normal tabular-nums text-muted-foreground [overflow-wrap:anywhere]">{summary.length > 0 ? summary.join(' · ') : 'Sin medidas vinculadas'}</span>
+      </figcaption>
+    </figure>
+  )
+}
+
+type LooseProps = {
+  householdId: string
+  userId: string
+  today: string
+  measurements: Measurement[]
+  onSaved: (photo: ProgressPhoto) => void
+  onLinked: (photo: ProgressPhoto) => void
+}
+
+// «Foto suelta»: postura y fecha (hoy por defecto); al guardarla ofrece vincularla a las medidas más cercanas.
+function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinked }: LooseProps) {
+  const [pose, setPose] = useState<Pose>('front')
+  const [day, setDay] = useState(today)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState<ProgressPhoto | null>(null)
+  const [other, setOther] = useState(false)
+  const [chosen, setChosen] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const proposal = saved ? nearestMeasurement(measurements, saved.takenOn) : null
+
+  async function handleFile(file: File) {
+    setBusy(true)
+    setError(null)
+    try {
+      const image = await compressImage(file)
+      const { data, error: failure } = await savePhoto(householdId, userId, day, pose, image, null)
+      if (failure) {
+        setError(failure.message)
+        return
+      }
+      onSaved(data)
+      setSaved(data)
+      setOther(false)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No hemos podido subir la foto.')
+    } finally {
+      setBusy(false)
+      if (input.current) input.current.value = ''
+    }
+  }
+
+  async function link(measurementId: string) {
+    if (!saved) return
+    setBusy(true)
+    const { error: failure } = await linkPhoto(saved.id, measurementId)
+    setBusy(false)
+    if (failure) {
+      setError(failure.message)
+      return
+    }
+    onLinked({ ...saved, measurementId })
+    setSaved(null)
+  }
+
+  const options = measurements.map((item) => ({ value: item.id, label: formatDayRecent(item.measuredOn, today) }))
+  const selected = chosen || proposal?.id || options[0]?.value || ''
+
+  return (
+    <Card>
+      <Segmented label="Postura" showLabel options={POSES.map((item) => ({ value: item, label: POSE_LABEL[item] }))} value={pose} onChange={setPose} />
+      <Field label="Fecha" type="date" max={today} value={day} onChange={(event) => setDay(event.target.value)} hint="Si ya hay una de esa postura ese día, la sustituye." />
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        aria-label="Elegir la foto suelta"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          if (file && day) void handleFile(file)
+        }}
+      />
+      <Button type="button" className="min-h-11" disabled={busy || !day} onClick={() => input.current?.click()}>
+        {busy ? 'Subiendo…' : 'Elegir foto'}
+      </Button>
+      {error && (
+        <p role="alert" className="text-body text-destructive">
+          {error}
+        </p>
+      )}
+      {saved && (
+        <div className="flex flex-col gap-2 border-t border-border pt-3" aria-live="polite">
+          <p className="text-body">
+            <b>
+              {POSE_LABEL[saved.pose]} · {formatDayRecent(saved.takenOn, today)}
+            </b>{' '}
+            guardada.
+          </p>
+          {proposal ? (
+            <p className="text-label font-normal text-muted-foreground">
+              ¿La vinculamos a las medidas del {formatDayRecent(proposal.measuredOn, today)}? Es el conjunto más cercano.
+            </p>
+          ) : (
+            <p className="text-label font-normal text-muted-foreground">No hay unas medidas cerca de esa fecha. Puedes elegir otras o dejarla sin vincular.</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {proposal && (
+              <Button type="button" className="min-h-11 flex-1" disabled={busy} onClick={() => void link(proposal.id)}>
+                Vincular al {formatDayRecent(proposal.measuredOn, today)}
+              </Button>
+            )}
+            {options.length > 0 && (
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => setOther((current) => !current)}>
+                Otra fecha
+              </Button>
+            )}
+          </div>
+          {other && (
+            <>
+              <NativeSelect label="Medidas del" value={selected} onChange={setChosen} options={options} />
+              <Button type="button" className="min-h-11" disabled={busy || !selected} onClick={() => void link(selected)}>
+                Vincular a esa fecha
+              </Button>
+            </>
+          )}
+          <Button type="button" variant="ghost" className="min-h-11" onClick={() => setSaved(null)}>
+            Dejar sin vincular
+          </Button>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+type ContentProps = { householdId: string; userId: string; measurements: Measurement[]; photos: ProgressPhoto[]; changePhotos: Change; initialDay: string | null }
+
+function PhotosContent({ householdId, userId, measurements, photos, changePhotos, initialDay }: ContentProps) {
+  const today = todayISO()
+  const firstPose = useMemo(() => {
+    const withDay = initialDay ? POSES.find((pose) => photoOf(photos, initialDay, pose)) : undefined
+    return withDay ?? POSES.find((pose) => photos.some((photo) => photo.pose === pose)) ?? 'front'
+  }, [photos, initialDay])
+  const [pose, setPose] = useState<Pose>(firstPose)
+  const [beforeDay, setBeforeDay] = useState<string | null>(null)
+  const [afterDay, setAfterDay] = useState<string | null>(initialDay)
+  const [adding, setAdding] = useState(photos.length === 0)
+  const [viewing, setViewing] = useState<ProgressPhoto | null>(null)
+  const measurementById = useMemo(() => new Map(measurements.map((item) => [item.id, item])), [measurements])
+  const days = daysWithPose(photos, pose)
+  // Después = la elegida o la más reciente; antes = la elegida o la anterior a «después».
+  const after = afterDay && days.includes(afterDay) ? afterDay : (days[0] ?? null)
+  const before = beforeDay && days.includes(beforeDay) && beforeDay !== after ? beforeDay : (days.find((day) => day !== after) ?? null)
+  const photoBefore = before ? photoOf(photos, before, pose) : null
+  const photoAfter = after ? photoOf(photos, after, pose) : null
+  const measureOf = (photo: ProgressPhoto | null) => (photo?.measurementId ? (measurementById.get(photo.measurementId) ?? null) : null)
+  const mBefore = measureOf(photoBefore)
+  const mAfter = measureOf(photoAfter)
+  const options = days.map((day) => ({ value: day, label: formatDayRecent(day, today) }))
+  const changes = [
+    { label: 'Peso', id: 'peso', from: mBefore?.weightKg, to: mAfter?.weightKg },
+    { label: '% graso', id: 'grasa', from: mBefore?.bodyFatPct, to: mAfter?.bodyFatPct },
+    { label: 'Cintura', id: 'cintura', from: mBefore?.waistCm, to: mAfter?.waistCm },
+  ].flatMap((item) => {
+    const metric = metricById(item.id)
+    return metric && item.from != null && item.to != null ? [{ label: item.label, change: changeBetween(metric, item.from, item.to, null) }] : []
+  })
+
+  async function handleDelete(photo: ProgressPhoto): Promise<string | null> {
+    const { error } = await deletePhoto(photo)
+    if (error) return error.message
+    changePhotos((current) => current.filter((item) => item.id !== photo.id))
+    setViewing(null)
+    return null
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Fotos"
+        subtitle="Solo las ves tú"
+        action={
+          <Button type="button" variant="outline" size="icon" aria-label={adding ? 'Cerrar «Foto suelta»' : 'Añadir una foto suelta'} aria-expanded={adding} onClick={() => setAdding((current) => !current)}>
+            <Plus aria-hidden />
+          </Button>
+        }
+      />
+      <div className="flex flex-col gap-3">
+        <Link
+          to={progressPath(userId)}
+          className="inline-flex min-h-11 items-center gap-1.5 self-start text-body font-[650] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+        >
+          <ArrowLeft className="size-5" strokeWidth={1.9} aria-hidden />
+          Progreso
+        </Link>
+        <Segmented label="Postura" options={POSES.map((item) => ({ value: item, label: POSE_LABEL[item] }))} value={pose} onChange={setPose} />
+        {days.length === 0 ? (
+          <Card>
+            <p className="text-body text-muted-foreground">Aún no hay fotos de {POSE_LABEL[pose].toLowerCase()}. Se hacen en la revisión o puedes añadir una suelta con el botón +.</p>
+          </Card>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <ComparisonPhoto photo={photoBefore} measurement={mBefore} today={today} onOpen={setViewing} />
+              <ComparisonPhoto photo={photoAfter} measurement={mAfter} today={today} onOpen={setViewing} />
+            </div>
+            {days.length > 1 && (
+              <div className="grid grid-cols-2 gap-3">
+                <NativeSelect label="Antes" value={before ?? ''} onChange={setBeforeDay} options={options.filter((option) => option.value !== after)} />
+                <NativeSelect label="Después" value={after ?? ''} onChange={setAfterDay} options={options.filter((option) => option.value !== before)} />
+              </div>
+            )}
+            {changes.length > 0 && photoBefore && photoAfter && (
+              <Card>
+                <p className="text-section">Cambio entre las dos</p>
+                <ul className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5">
+                  {changes.map((item) => (
+                    <li key={item.label} className="contents">
+                      <span className="text-label font-normal text-muted-foreground">{item.label}</span>
+                      <span>
+                        <ChangeChip change={item.change} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+          </>
+        )}
+        {adding && (
+          <>
+            <h2 className="pt-[18px] text-section">Foto suelta</h2>
+            <LoosePhoto
+              householdId={householdId}
+              userId={userId}
+              today={today}
+              measurements={measurements}
+              onSaved={(photo) => changePhotos((current) => [...current.filter((item) => item.id !== photo.id), photo])}
+              onLinked={(photo) => changePhotos((current) => current.map((item) => (item.id === photo.id ? photo : item)))}
+            />
+          </>
+        )}
+      </div>
+      {viewing && (
+        <PhotoView photo={viewing} measurement={viewing.measurementId ? (measurementById.get(viewing.measurementId) ?? null) : null} today={today} onClose={() => setViewing(null)} onDelete={handleDelete} />
+      )}
+    </>
+  )
+}
+
+// Las fotos de la propia persona: ver, comparar dos revisiones por postura, añadir una suelta y borrar.
+export function PhotosPage() {
+  const auth = useAuth()
+  const [params] = useSearchParams()
+  const meId = auth.status === 'signedIn' ? auth.session.user.id : ''
+  const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
+  const { state } = useProgressData(householdId, meId)
+  const { state: photoState, change } = usePhotos(householdId, meId, true)
+  if (auth.status !== 'signedIn' || !auth.membership) return null
+  if (state.status === 'failed') return <Navigate to={progressPath()} replace />
+  if (photoState.status === 'failed') {
+    return (
+      <p role="alert" className="text-body text-destructive">
+        No hemos podido cargar las fotos. Vuelve a intentarlo en un momento.
+      </p>
+    )
+  }
+  if (state.status !== 'ready' || photoState.status !== 'ready') return <Loading />
+  return (
+    <PhotosContent
+      householdId={auth.membership.householdId}
+      userId={meId}
+      measurements={state.measurements}
+      photos={photoState.photos}
+      changePhotos={change}
+      initialDay={params.get(DAY_PHOTO_PARAM)}
+    />
+  )
+}

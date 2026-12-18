@@ -29,6 +29,8 @@ export type Profile = {
   shakeFoodId: string | null
   // Fase 36 H: el día que lleva batido, este sustituye a la opción del plan de su comida (en vez de sumarse).
   shakeReplacesMeal: boolean
+  // Fase 43 C: el día de la próxima revisión (Tanita, perímetros y fotos); null = sin programar.
+  nextReviewOn?: string | null | undefined
 }
 
 export type ShakeMeal = 'mid_morning' | 'snack'
@@ -47,6 +49,13 @@ export type Measurement = {
   deviceBmrKcal: number | null
   waistCm: number | null
   hipCm: number | null
+  // Fase 43 C: perímetros de la lista cerrada (el resto de la lista son waistCm y hipCm).
+  chestCm: number | null
+  bicepsRightCm: number | null
+  bicepsLeftCm: number | null
+  quadRightCm: number | null
+  quadLeftCm: number | null
+  gluteCm: number | null
   notes: string | null
 }
 
@@ -66,6 +75,11 @@ export const DEFAULT_LUNCH_SHARE_PCT = 55
 export const DEFAULT_SHAKE_MEAL: ShakeMeal = 'snack'
 export const WEIGHT_KG: Range = { min: 20, max: 350 }
 export const BODY_FAT_PCT: Range = { min: 2, max: 75 }
+// Rangos de los perímetros nuevos (los mismos que los CHECK de la migración de la fase 43 C).
+export const CHEST_CM: Range = { min: 40, max: 250 }
+export const BICEPS_CM: Range = { min: 15, max: 100 }
+export const QUAD_CM: Range = { min: 25, max: 150 }
+export const GLUTE_CM: Range = { min: 40, max: 250 }
 export const NOTES_MAX = 200
 const BIRTH_DATE_MIN = '1900-01-01'
 const OPTIONAL_RANGES = {
@@ -77,6 +91,12 @@ const OPTIONAL_RANGES = {
   deviceBmrKcal: { label: 'Las kcal del aparato', unit: 'kcal', min: 500, max: 6000 },
   waistCm: { label: 'La cintura', unit: 'cm', min: 30, max: 250 },
   hipCm: { label: 'La cadera', unit: 'cm', min: 30, max: 250 },
+  chestCm: { label: 'El pecho', unit: 'cm', ...CHEST_CM },
+  bicepsRightCm: { label: 'El bíceps derecho', unit: 'cm', ...BICEPS_CM },
+  bicepsLeftCm: { label: 'El bíceps izquierdo', unit: 'cm', ...BICEPS_CM },
+  quadRightCm: { label: 'El cuádriceps derecho', unit: 'cm', ...QUAD_CM },
+  quadLeftCm: { label: 'El cuádriceps izquierdo', unit: 'cm', ...QUAD_CM },
+  gluteCm: { label: 'El glúteo', unit: 'cm', ...GLUTE_CM },
 } as const
 
 const PERMISSION_MESSAGE = 'Solo puedes cambiar tus propios datos.'
@@ -86,9 +106,9 @@ const RLS_VIOLATION = '42501'
 const UNIQUE_VIOLATION = '23505'
 
 const PROFILE_COLUMNS =
-  'user_id, sex, birth_date, height_cm, activity_level, use_health_activity, goal, goal_adjustment_pct, protein_g_per_kg, protein_min_g_per_kg, fat_g_per_kg, lunch_share_pct, shake_enabled, shake_meal, shake_food_id, shake_replaces_meal'
+  'user_id, sex, birth_date, height_cm, activity_level, use_health_activity, goal, goal_adjustment_pct, protein_g_per_kg, protein_min_g_per_kg, fat_g_per_kg, lunch_share_pct, shake_enabled, shake_meal, shake_food_id, shake_replaces_meal, next_review_on'
 const MEASUREMENT_COLUMNS =
-  'id, user_id, measured_on, source, weight_kg, body_fat_pct, muscle_mass_kg, bone_mass_kg, water_pct, visceral_fat, device_bmr_kcal, waist_cm, hip_cm, notes'
+  'id, user_id, measured_on, source, weight_kg, body_fat_pct, muscle_mass_kg, bone_mass_kg, water_pct, visceral_fat, device_bmr_kcal, waist_cm, hip_cm, chest_cm, biceps_right_cm, biceps_left_cm, quad_right_cm, quad_left_cm, glute_cm, notes'
 
 type ProfileRow = Database['public']['Tables']['person_profiles']['Row']
 type MeasurementRow = Database['public']['Tables']['body_measurements']['Row']
@@ -116,6 +136,7 @@ function toProfile(row: ProfileColumns): Profile {
     shakeMeal: row.shake_meal === 'mid_morning' ? 'mid_morning' : DEFAULT_SHAKE_MEAL,
     shakeFoodId: row.shake_food_id,
     shakeReplacesMeal: row.shake_replaces_meal,
+    nextReviewOn: row.next_review_on,
   }
 }
 
@@ -134,6 +155,12 @@ function toMeasurement(row: Omit<MeasurementRow, 'household_id' | 'created_at'>)
     deviceBmrKcal: toNumberOrNull(row.device_bmr_kcal),
     waistCm: toNumberOrNull(row.waist_cm),
     hipCm: toNumberOrNull(row.hip_cm),
+    chestCm: toNumberOrNull(row.chest_cm),
+    bicepsRightCm: toNumberOrNull(row.biceps_right_cm),
+    bicepsLeftCm: toNumberOrNull(row.biceps_left_cm),
+    quadRightCm: toNumberOrNull(row.quad_right_cm),
+    quadLeftCm: toNumberOrNull(row.quad_left_cm),
+    gluteCm: toNumberOrNull(row.glute_cm),
     notes: row.notes,
   }
 }
@@ -248,6 +275,20 @@ export async function saveProfile(householdId: string, profile: Profile, today: 
   return success(toProfile(data[0]))
 }
 
+// La fecha de la próxima revisión de una persona (null la quita). Edita ella o el admin, como el resto del perfil.
+export async function saveNextReview(householdId: string, userId: string, day: string | null): Promise<Result<string | null>> {
+  if (day !== null && (day < '2000-01-01' || Number.isNaN(Date.parse(day)))) return failure('La fecha no es válida.')
+  const { data, error } = await supabase
+    .from('person_profiles')
+    .update({ next_review_on: day })
+    .eq('household_id', householdId)
+    .eq('user_id', userId)
+    .select('user_id')
+  if (error) return failure(SAVE_ERROR_MESSAGE)
+  if (data.length === 0) return failure('Completa antes tu perfil para programar la revisión.')
+  return success(day)
+}
+
 export async function saveMeasurement(
   householdId: string,
   userId: string,
@@ -270,6 +311,12 @@ export async function saveMeasurement(
     device_bmr_kcal: draft.deviceBmrKcal,
     waist_cm: draft.waistCm,
     hip_cm: draft.hipCm,
+    chest_cm: draft.chestCm,
+    biceps_right_cm: draft.bicepsRightCm,
+    biceps_left_cm: draft.bicepsLeftCm,
+    quad_right_cm: draft.quadRightCm,
+    quad_left_cm: draft.quadLeftCm,
+    glute_cm: draft.gluteCm,
     notes: draft.notes,
   }
   const table = supabase.from('body_measurements')

@@ -36,6 +36,15 @@ function ChangeRow({ label, change }: { label: string; change: Change | null }) 
   )
 }
 
+// Un lado de bíceps o cuádriceps: «D 37,1». La letra va pequeña y la cifra manda.
+function SideValue({ side, value, digits }: { side: 'D' | 'I'; value: number; digits: number }) {
+  return (
+    <span className="whitespace-nowrap">
+      <b className="text-[12px] font-semibold tracking-normal text-muted-foreground">{side}</b> {formatDecimal(value, digits)}
+    </span>
+  )
+}
+
 function MetricTile({ card, today, userId }: { card: MetricCard; today: string; userId: string }) {
   const { metric, last } = card
   return (
@@ -44,10 +53,18 @@ function MetricTile({ card, today, userId }: { card: MetricCard; today: string; 
       className="flex min-h-11 min-w-0 flex-col gap-1 rounded-card bg-card p-3 text-card-foreground shadow-recipiente focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring dark:ring-1 dark:ring-border"
     >
       <span className="text-label [overflow-wrap:anywhere]">{metric.label}</span>
-      <span className="text-quantity whitespace-nowrap">
-        {formatDecimal(last.value, metric.digits)}
-        <small className="text-[12px] font-semibold tracking-normal text-muted-foreground">{UNIT_TEXT[metric.unit]}</small>
-      </span>
+      {metric.pairField ? (
+        <span className="flex flex-wrap items-baseline gap-x-2 text-quantity">
+          <SideValue side="D" value={last.value} digits={metric.digits} />
+          {card.lastSecond && <SideValue side="I" value={card.lastSecond.value} digits={metric.digits} />}
+          <small className="text-[12px] font-semibold tracking-normal text-muted-foreground">{UNIT_TEXT[metric.unit]}</small>
+        </span>
+      ) : (
+        <span className="text-quantity whitespace-nowrap">
+          {formatDecimal(last.value, metric.digits)}
+          <small className="text-[12px] font-semibold tracking-normal text-muted-foreground">{UNIT_TEXT[metric.unit]}</small>
+        </span>
+      )}
       <span className="text-label font-normal text-muted-foreground">{cardDateLabel(card, today)}</span>
       {(card.vsPrevious || card.vsFirst) && (
         <span className="mt-1 flex flex-col gap-1 border-t border-border pt-1.5">

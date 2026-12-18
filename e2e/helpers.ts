@@ -94,3 +94,9 @@ export async function addMeasurementFromProfile(page: Page, weight: string, body
   await page.goBack()
   await expect(page.getByRole('button', { name: 'Guardar perfil' })).toBeVisible()
 }
+
+// Un PNG válido de 1×1 px para subir como «foto» sin ficheros reales (nunca fotos de personas en el repositorio).
+export const TEST_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+)

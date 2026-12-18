@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatDecimal, parseDecimal } from '@/lib/decimal'
 import { NOTES_MAX, type Measurement, type MeasurementDraft, type MeasurementSource } from '@/lib/profiles'
+import { GIRTH_FIELDS, type GirthKey } from '@/lib/girths'
 import { SOURCE_LABEL } from '@/pages/profile/sources'
 
 // `health_connect` no se elige a mano: la siguiente sincronización deshace lo que se corrija con ese origen.
@@ -16,7 +17,7 @@ const SOURCE_OPTIONS = (Object.keys(SOURCE_LABEL) as MeasurementSource[])
     label: SOURCE_LABEL[value],
   }))
 
-type OptionalKey = 'muscleMassKg' | 'boneMassKg' | 'waterPct' | 'visceralFat' | 'deviceBmrKcal' | 'waistCm' | 'hipCm'
+type OptionalKey = 'muscleMassKg' | 'boneMassKg' | 'waterPct' | 'visceralFat' | 'deviceBmrKcal'
 
 const OPTIONAL_FIELDS: ReadonlyArray<{ key: OptionalKey; label: string }> = [
   { key: 'muscleMassKg', label: 'Masa muscular (kg)' },
@@ -24,8 +25,6 @@ const OPTIONAL_FIELDS: ReadonlyArray<{ key: OptionalKey; label: string }> = [
   { key: 'waterPct', label: 'Agua (%)' },
   { key: 'visceralFat', label: 'Grasa visceral' },
   { key: 'deviceBmrKcal', label: 'Kcal del aparato' },
-  { key: 'waistCm', label: 'Cintura (cm)' },
-  { key: 'hipCm', label: 'Cadera (cm)' },
 ]
 
 // Vacío → null; texto no numérico → NaN para que la validación lo rechace.
@@ -59,9 +58,10 @@ export function MeasurementForm({ initial, defaultSource, today, onSubmit, onDel
     waterPct: toText(initial?.waterPct ?? null),
     visceralFat: toText(initial?.visceralFat ?? null),
     deviceBmrKcal: toText(initial?.deviceBmrKcal ?? null),
-    waistCm: toText(initial?.waistCm ?? null),
-    hipCm: toText(initial?.hipCm ?? null),
   })
+  const [girths, setGirths] = useState<Record<GirthKey, string>>(() =>
+    Object.fromEntries(GIRTH_FIELDS.map(({ key }) => [key, toText(initial?.[key] ?? null)])) as Record<GirthKey, string>,
+  )
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -81,8 +81,14 @@ export function MeasurementForm({ initial, defaultSource, today, onSubmit, onDel
       waterPct: optionalNumber(optional.waterPct),
       visceralFat: optionalNumber(optional.visceralFat),
       deviceBmrKcal: bmr === null ? null : Math.round(bmr),
-      waistCm: optionalNumber(optional.waistCm),
-      hipCm: optionalNumber(optional.hipCm),
+      waistCm: optionalNumber(girths.waistCm),
+      hipCm: optionalNumber(girths.hipCm),
+      chestCm: optionalNumber(girths.chestCm),
+      bicepsRightCm: optionalNumber(girths.bicepsRightCm),
+      bicepsLeftCm: optionalNumber(girths.bicepsLeftCm),
+      quadRightCm: optionalNumber(girths.quadRightCm),
+      quadLeftCm: optionalNumber(girths.quadLeftCm),
+      gluteCm: optionalNumber(girths.gluteCm),
       notes: notes.trim() === '' ? null : notes.trim(),
     })
     setSaving(false)
@@ -133,6 +139,23 @@ export function MeasurementForm({ initial, defaultSource, today, onSubmit, onDel
             onChange={(event) => setBodyFat(event.target.value)}
           />
         </div>
+        <details className="flex flex-col gap-3" open={GIRTH_FIELDS.some(({ key }) => girths[key] !== '')}>
+          <summary className="flex min-h-11 cursor-pointer items-center text-body font-[650]">Perímetros</summary>
+          <p className="text-label font-normal text-muted-foreground">Rellena solo lo que midas ese día. Lo vacío no se guarda.</p>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            {GIRTH_FIELDS.map(({ key, label }) => (
+              <Field
+                key={key}
+                label={`${label} (cm)`}
+                type="text"
+                inputMode="decimal"
+                className="tabular-nums"
+                value={girths[key]}
+                onChange={(event) => setGirths((current) => ({ ...current, [key]: event.target.value }))}
+              />
+            ))}
+          </div>
+        </details>
         <details className="flex flex-col gap-3">
           <summary className="flex min-h-11 cursor-pointer items-center text-body font-[650]">Más datos</summary>
           <div className="grid grid-cols-2 gap-2 pt-1">

@@ -41,6 +41,12 @@ export function QuickWeight({ householdId, userId, today, existing, onSaved, onC
           deviceBmrKcal: null,
           waistCm: null,
           hipCm: null,
+          chestCm: null,
+          bicepsRightCm: null,
+          bicepsLeftCm: null,
+          quadRightCm: null,
+          quadLeftCm: null,
+          gluteCm: null,
           notes: null,
         }
     const { data, error: failure } = await saveMeasurement(householdId, userId, draft, today, editable?.id)

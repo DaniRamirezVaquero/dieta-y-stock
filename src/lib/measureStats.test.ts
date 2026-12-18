@@ -26,6 +26,12 @@ const measure = (measuredOn: string, over: Partial<Measurement> = {}): Measureme
   deviceBmrKcal: null,
   waistCm: null,
   hipCm: null,
+  chestCm: null,
+  bicepsRightCm: null,
+  bicepsLeftCm: null,
+  quadRightCm: null,
+  quadLeftCm: null,
+  gluteCm: null,
   notes: null,
   ...over,
 })
@@ -162,5 +168,48 @@ describe('recomposición y periodos', () => {
     expect(periodStart('4w', '2026-12-17')).toBe('2026-11-19')
     expect(periodStart('3m', '2026-12-17')).toBe('2026-09-17')
     expect(periodStart('all', '2026-12-17')).toBeNull()
+  })
+})
+
+describe('perímetros nuevos (fase 43 C)', () => {
+  const data = [
+    measure('2026-11-02', { chestCm: 103.5, bicepsRightCm: 36.6, bicepsLeftCm: 35.9 }),
+    measure('2026-11-16', { waistCm: 85 }),
+    measure('2026-12-14', { chestCm: 104, bicepsRightCm: 37.1, bicepsLeftCm: 36.4, quadRightCm: 58, quadLeftCm: 57.2, gluteCm: 101.5 }),
+  ]
+
+  it('bíceps lleva dos series y su diferencia', () => {
+    const biceps = metric('biceps')
+    expect(metricSeries(data, biceps).map((point) => point.value)).toEqual([36.6, 37.1])
+    expect(metricSeries(data, biceps, 'second').map((point) => point.value)).toEqual([35.9, 36.4])
+    const card = measureGroups(data, null)
+      .find((group) => group.group === 'girth')
+      ?.cards.find((item) => item.metric.id === 'biceps')
+    expect(card?.pairDiff).toBe(0.7)
+    expect(card?.lastSecond?.value).toBe(36.4)
+  })
+
+  it('una medida sin lado izquierdo ese día no inventa la diferencia', () => {
+    const card = measureGroups([measure('2026-12-14', { bicepsRightCm: 37 })], null)
+      .find((group) => group.group === 'girth')
+      ?.cards.find((item) => item.metric.id === 'biceps')
+    expect(card?.pairDiff).toBeNull()
+  })
+
+  it('la revisión sin pecho deja un hueco en su gráfica', () => {
+    const chest = metric('pecho')
+    const points = metricSeries(data, chest)
+    expect(seriesSegments(points, revisionDays(data, chest))).toHaveLength(2)
+  })
+
+  it('las series de un solo lado no existen en una medida sin par', () => {
+    expect(metricSeries(data, metric('pecho'), 'second')).toEqual([])
+  })
+
+  it('el glúteo y el pecho salen en el grupo de perímetros', () => {
+    const ids = measureGroups(data, null)
+      .find((group) => group.group === 'girth')
+      ?.cards.map((card) => card.metric.id)
+    expect(ids).toEqual(expect.arrayContaining(['cintura', 'pecho', 'gluteo', 'biceps', 'cuadriceps']))
   })
 })

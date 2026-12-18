@@ -14,7 +14,10 @@ import { PERSON_PARAM, ROUTES, TAB_PARAM, type ProgressView } from '@/routes/pat
 import { FoodTab } from '@/pages/progress/FoodTab'
 import { MeasureCards } from '@/pages/progress/MeasureCards'
 import { MeasurementsHistory } from '@/pages/progress/MeasurementsHistory'
+import { PhotosFold } from '@/pages/progress/PhotosFold'
 import { QuickWeight } from '@/pages/progress/QuickWeight'
+import { ReviewCard } from '@/pages/progress/ReviewCard'
+import { usePhotos } from '@/pages/progress/usePhotos'
 import { useProgressData, type ProgressData } from '@/pages/progress/useProgressData'
 import { VerdictCard } from '@/pages/progress/VerdictCard'
 import { WeightChart } from '@/pages/progress/WeightChart'
@@ -29,8 +32,8 @@ type ScreenProps = {
   onView: (view: ProgressView) => void
 }
 
-// Qué plegable está abierto: son exclusivos (hoy solo el historial; las fotos llegan con la revisión).
-type Panel = 'history' | null
+// Qué plegable está abierto: son exclusivos («Fotos» e «Historial de medidas»).
+type Panel = 'photos' | 'history' | null
 
 function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData; changeMeasurements: (update: (current: ProgressData['measurements']) => ProgressData['measurements']) => void }) {
   const { householdId, userId, meId, isAdmin, onPerson, changeMeasurements, view: tab, onView } = props
@@ -38,6 +41,10 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
   const [period, setPeriod] = useState<ChartPeriod>('4w')
   const [panel, setPanel] = useState<Panel>(null)
   const [quick, setQuick] = useState(false)
+  const [nextReviewOn, setNextReviewOn] = useState<string | null>(profile?.nextReviewOn ?? null)
+  // Las fotos son privadas: solo las de quien mira (ni el admin ve las de la pareja).
+  const ownPhotos = userId === meId
+  const { state: photoState } = usePhotos(householdId, userId, ownPhotos)
   const today = todayISO()
   const member = members.find((item) => item.userId === userId)
   const progress = useMemo(() => buildProgressView(profile, measurements, activity, periods, today, new Date(`${today}T12:00:00`)), [profile, measurements, activity, periods, today])
@@ -116,6 +123,16 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
                 Apuntar peso de hoy
               </Button>
             ))}
+          {canEdit && profile && (
+            <ReviewCard
+              householdId={householdId}
+              userId={userId}
+              today={today}
+              nextReviewOn={nextReviewOn}
+              canStart={ownPhotos}
+              onChange={setNextReviewOn}
+            />
+          )}
           <h2 className="pt-[18px] text-section">Medidas</h2>
           {groups.length === 0 ? (
             <Card>
@@ -126,8 +143,11 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
               groups={groups}
               today={today}
               userId={userId}
-              emptyGirth={<p className="text-body text-muted-foreground">Aún no hay perímetros. Se apuntan al añadir una medida en el historial.</p>}
+              emptyGirth={<p className="text-body text-muted-foreground">Aún no hay perímetros. Se apuntan en la revisión o al añadir una medida en el historial.</p>}
             />
+          )}
+          {ownPhotos && (
+            <PhotosFold state={photoState} today={today} open={panel === 'photos'} onToggle={() => setPanel((current) => (current === 'photos' ? null : 'photos'))} />
           )}
           <MeasurementsHistory
             householdId={householdId}

@@ -1,0 +1,340 @@
+import { ArrowLeft, Camera, Check } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
+import { Field } from '@/components/Field'
+import { Loading } from '@/components/Loading'
+import { PageHeader } from '@/components/PageHeader'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { formatDayInline, todayISO } from '@/lib/dates'
+import { parseDecimal } from '@/lib/decimal'
+import { GIRTH_FIELDS, type GirthKey } from '@/lib/girths'
+import { compressImage } from '@/lib/imageCompress'
+import { saveMeasurement, saveNextReview, validateMeasurement, type Measurement } from '@/lib/profiles'
+import { POSE_INLINE, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
+import { savePhoto } from '@/lib/progressPhotosData'
+import { buildReviewDraft, defaultNextReview, type GirthsInput, type TanitaInput } from '@/lib/review'
+import { PERSON_PARAM, progressPath } from '@/routes/paths'
+import { cn } from '@/lib/utils'
+import { Silhouette } from './Silhouette'
+import { useProgressData } from './useProgressData'
+
+type Step = 'tanita' | 'girths' | 'photos' | 'done'
+const STEP_INDEX: Record<Step, number> = { tanita: 1, girths: 2, photos: 3, done: 3 }
+const STEP_TITLE: Record<Step, string> = { tanita: 'Tanita', girths: 'Perímetros', photos: 'Fotos', done: 'Listo' }
+
+type TanitaKey = 'weight' | 'bodyFat' | 'muscle' | 'water' | 'visceral' | 'bone'
+const TANITA_FIELDS: ReadonlyArray<{ key: TanitaKey; label: string }> = [
+  { key: 'weight', label: 'Peso (kg)' },
+  { key: 'bodyFat', label: '% graso' },
+  { key: 'muscle', label: 'Músculo (kg)' },
+  { key: 'water', label: 'Agua (%)' },
+  { key: 'visceral', label: 'Visceral' },
+  { key: 'bone', label: 'Masa ósea (kg)' },
+]
+
+// Vacío → null; texto que no es un número → NaN, para que la validación lo rechace.
+const optionalNumber = (text: string): number | null => (text.trim() === '' ? null : (parseDecimal(text) ?? Number.NaN))
+const hasNaN = (values: Array<number | null>) => values.some((value) => value !== null && Number.isNaN(value))
+
+type WizardProps = {
+  householdId: string
+  userId: string
+  today: string
+  name: string
+  measurements: Measurement[]
+  onMeasurement: (saved: Measurement) => void
+}
+
+function Steps({ step }: { step: Step }) {
+  return (
+    <div className="flex gap-1.5" role="img" aria-label={`Paso ${STEP_INDEX[step]} de 3`}>
+      {[1, 2, 3].map((index) => (
+        <i key={index} className={cn('h-1.5 flex-1 rounded-full', index <= STEP_INDEX[step] ? 'bg-primary' : 'bg-secondary dark:bg-border')} />
+      ))}
+    </div>
+  )
+}
+
+function ReviewWizard({ householdId, userId, today, name, measurements, onMeasurement }: WizardProps) {
+  const navigate = useNavigate()
+  const [step, setStep] = useState<Step>('tanita')
+  const [tanita, setTanita] = useState<Record<TanitaKey, string>>({ weight: '', bodyFat: '', muscle: '', water: '', visceral: '', bone: '' })
+  const [girths, setGirths] = useState<Record<GirthKey, string>>(() => Object.fromEntries(GIRTH_FIELDS.map(({ key }) => [key, ''])) as Record<GirthKey, string>)
+  const [extraWeight, setExtraWeight] = useState('')
+  const [needsWeight, setNeedsWeight] = useState(false)
+  const [savedId, setSavedId] = useState<string | null>(null)
+  const [measuresSaved, setMeasuresSaved] = useState(false)
+  const [pose, setPose] = useState<Pose>('front')
+  const [photosDone, setPhotosDone] = useState<Pose[]>([])
+  const [nextOn, setNextOn] = useState(defaultNextReview(today))
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const todayMeasurement = measurements.find((item) => item.measuredOn === today) ?? null
+
+  // Guarda lo apuntado en los pasos 1 y 2 en una sola medida del día; si no se apuntó nada, no hay medida.
+  async function commitMeasurements(withGirths: boolean): Promise<boolean> {
+    const tanitaInput: TanitaInput = {
+      weightKg: optionalNumber(tanita.weight),
+      bodyFatPct: optionalNumber(tanita.bodyFat),
+      muscleMassKg: optionalNumber(tanita.muscle),
+      waterPct: optionalNumber(tanita.water),
+      visceralFat: optionalNumber(tanita.visceral),
+      boneMassKg: optionalNumber(tanita.bone),
+    }
+    const girthInput = Object.fromEntries(GIRTH_FIELDS.map(({ key }) => [key, withGirths ? optionalNumber(girths[key]) : null])) as GirthsInput
+    const fallbackWeight = optionalNumber(extraWeight)
+    if (hasNaN([...Object.values(tanitaInput), ...Object.values(girthInput), fallbackWeight])) {
+      setError('Hay una cifra que no es un número. Usa solo cifras, con coma o punto.')
+      return false
+    }
+    const result = buildReviewDraft(todayMeasurement, tanitaInput, girthInput, today, fallbackWeight)
+    if (result.kind === 'nothing') return true
+    if (result.kind === 'needsWeight') {
+      setNeedsWeight(true)
+      setError('Para guardar estas medidas apunta también tu peso de hoy.')
+      return false
+    }
+    const valid = validateMeasurement(result.draft, today)
+    if (valid.error) {
+      setError(valid.error.message)
+      return false
+    }
+    const { data, error: failure } = await saveMeasurement(householdId, userId, result.draft, today, result.existingId ?? undefined)
+    if (failure) {
+      setError(failure.message)
+      return false
+    }
+    onMeasurement(data)
+    setSavedId(data.id)
+    setMeasuresSaved(true)
+    return true
+  }
+
+  async function leaveGirths(skip: boolean) {
+    setBusy(true)
+    setError(null)
+    const ok = await commitMeasurements(!skip)
+    setBusy(false)
+    if (ok) setStep('photos')
+  }
+
+  function leaveTanita(skip: boolean) {
+    setError(null)
+    if (skip) setTanita({ weight: '', bodyFat: '', muscle: '', water: '', visceral: '', bone: '' })
+    setStep('girths')
+  }
+
+  function nextPose(from: Pose, done: Pose[]) {
+    const next = POSES.find((item) => item !== from && !done.includes(item) && POSES.indexOf(item) > POSES.indexOf(from))
+    if (next) setPose(next)
+    else setStep('done')
+  }
+
+  async function handleFile(file: File) {
+    setBusy(true)
+    setError(null)
+    try {
+      const image = await compressImage(file)
+      const { error: failure } = await savePhoto(householdId, userId, today, pose, image, savedId ?? todayMeasurement?.id ?? null)
+      if (failure) {
+        setError(failure.message)
+        return
+      }
+      const done = photosDone.includes(pose) ? photosDone : [...photosDone, pose]
+      setPhotosDone(done)
+      nextPose(pose, done)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No hemos podido subir la foto.')
+    } finally {
+      setBusy(false)
+      if (fileInput.current) fileInput.current.value = ''
+    }
+  }
+
+  async function finish() {
+    setBusy(true)
+    setError(null)
+    const { error: failure } = await saveNextReview(householdId, userId, nextOn || null)
+    setBusy(false)
+    if (failure) {
+      setError(failure.message)
+      return
+    }
+    void navigate(progressPath(userId))
+  }
+
+  const subtitle = step === 'done' ? `${formatDayInline(today)}` : `Paso ${STEP_INDEX[step]} de 3 · ${step === 'girths' ? 'solo lo que midas' : formatDayInline(today)}`
+
+  return (
+    <>
+      <PageHeader
+        title={`Revisión · ${STEP_TITLE[step]}`}
+        subtitle={subtitle}
+        person={undefined}
+        action={
+          <Link
+            to={progressPath(userId)}
+            aria-label="Salir de la revisión"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+          >
+            <ArrowLeft className="size-5" strokeWidth={1.9} aria-hidden />
+          </Link>
+        }
+      />
+      <div className="flex flex-col gap-3">
+        <Steps step={step} />
+        {step === 'tanita' && (
+          <>
+            <Card>
+              <p className="text-label font-normal text-muted-foreground">Lo que marca la Tanita hoy, {name}. Lo vacío no se guarda.</p>
+              <div className="grid grid-cols-2 gap-2">
+                {TANITA_FIELDS.map(({ key, label }) => (
+                  <Field key={key} label={label} type="text" inputMode="decimal" className="tabular-nums" value={tanita[key]} onChange={(event) => setTanita((current) => ({ ...current, [key]: event.target.value }))} />
+                ))}
+              </div>
+            </Card>
+            <Actions skipLabel="Saltar" nextLabel="Siguiente" busy={busy} onSkip={() => leaveTanita(true)} onNext={() => leaveTanita(false)} />
+          </>
+        )}
+        {step === 'girths' && (
+          <>
+            <Card>
+              <div className="grid grid-cols-2 gap-2">
+                {GIRTH_FIELDS.map(({ key, label }) => (
+                  <Field key={key} label={`${label} (cm)`} type="text" inputMode="decimal" className="tabular-nums" value={girths[key]} onChange={(event) => setGirths((current) => ({ ...current, [key]: event.target.value }))} />
+                ))}
+              </div>
+              {needsWeight && (
+                <Field label="Peso de hoy (kg)" type="text" inputMode="decimal" required className="tabular-nums" value={extraWeight} onChange={(event) => setExtraWeight(event.target.value)} />
+              )}
+              <p className="text-label font-normal text-muted-foreground">Mide a la misma altura que la última vez. Lo vacío no se guarda.</p>
+            </Card>
+            <Alert error={error} />
+            <Actions skipLabel="Saltar" nextLabel="Siguiente" busy={busy} onSkip={() => void leaveGirths(true)} onNext={() => void leaveGirths(false)} />
+          </>
+        )}
+        {step === 'photos' && (
+          <>
+            <div role="group" aria-label="Postura" className="flex gap-2">
+              {POSES.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={item === pose}
+                  onClick={() => setPose(item)}
+                  className={cn(
+                    'flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-control border px-2 text-body font-[650] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring',
+                    item === pose ? 'border-primary bg-primary/10' : 'border-border bg-card',
+                  )}
+                >
+                  {photosDone.includes(item) && <Check className="size-4 text-primary" strokeWidth={2.2} aria-hidden />}
+                  {POSE_LABEL[item]}
+                  {photosDone.includes(item) && <span className="sr-only"> (hecha)</span>}
+                </button>
+              ))}
+            </div>
+            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-card bg-secondary dark:bg-border">
+              <Silhouette pose={pose} />
+              <span className="absolute inset-x-0 bottom-2 text-center text-label font-normal text-muted-foreground">Encaja el cuerpo en la silueta</span>
+            </div>
+            <p className="flex items-start gap-2 text-label font-normal text-muted-foreground">
+              Misma luz, misma ropa y en ayunas, como la última vez.
+            </p>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              aria-label={`Foto de ${POSE_INLINE[pose]}`}
+              className="sr-only"
+              tabIndex={-1}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (file) void handleFile(file)
+              }}
+            />
+            <Alert error={error} />
+            <Button type="button" className="min-h-11" disabled={busy} onClick={() => fileInput.current?.click()}>
+              <Camera aria-hidden />
+              {busy ? 'Subiendo…' : photosDone.includes(pose) ? `Repetir la foto de ${POSE_INLINE[pose]}` : `Hacer foto de ${POSE_INLINE[pose]}`}
+            </Button>
+            <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={() => nextPose(pose, photosDone)}>
+              {POSES.indexOf(pose) === POSES.length - 1 ? 'Saltar y terminar' : 'Saltar esta foto'}
+            </Button>
+            <p className="text-center text-label font-normal text-muted-foreground">Solo tú ves tus fotos. Se vinculan a las medidas de hoy.</p>
+          </>
+        )}
+        {step === 'done' && (
+          <>
+            <Card>
+              <ul className="flex flex-col gap-1 text-body">
+                <li>{measuresSaved ? 'Medidas de hoy guardadas.' : 'No has apuntado medidas.'}</li>
+                <li>{photosDone.length === 0 ? 'Sin fotos.' : `${photosDone.length} de 3 fotos, vinculadas a las medidas de hoy.`}</li>
+              </ul>
+              <Field label="Próxima revisión" type="date" min={today} value={nextOn} onChange={(event) => setNextOn(event.target.value)} hint="Cada 14 días por defecto; la puedes cambiar." />
+            </Card>
+            <Alert error={error} />
+            <Button type="button" className="min-h-11" disabled={busy} onClick={() => void finish()}>
+              {busy ? 'Guardando…' : 'Terminar'}
+            </Button>
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+
+function Alert({ error }: { error: string | null }) {
+  if (!error) return null
+  return (
+    <p role="alert" className="text-body text-destructive">
+      {error}
+    </p>
+  )
+}
+
+function Actions({ skipLabel, nextLabel, busy, onSkip, onNext }: { skipLabel: string; nextLabel: string; busy: boolean; onSkip: () => void; onNext: () => void }) {
+  return (
+    <div className="sticky bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 flex gap-2 rounded-card bg-card p-2 shadow-flotante dark:ring-1 dark:ring-border">
+      <Button type="button" variant="outline" className="min-h-11 flex-1" disabled={busy} onClick={onSkip}>
+        {skipLabel}
+      </Button>
+      <Button type="button" className="min-h-11 flex-1" disabled={busy} onClick={onNext}>
+        {busy ? 'Guardando…' : nextLabel}
+      </Button>
+    </div>
+  )
+}
+
+// El asistente de la revisión de cada 2 semanas: Tanita → perímetros → 3 fotos. Cada paso se puede saltar.
+export function ReviewPage() {
+  const auth = useAuth()
+  const [params] = useSearchParams()
+  const meId = auth.status === 'signedIn' ? auth.session.user.id : ''
+  const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
+  const { state, changeMeasurements } = useProgressData(householdId, meId)
+  if (auth.status !== 'signedIn' || !auth.membership) return null
+  // La revisión (y sus fotos) es de la propia persona.
+  if ((params.get(PERSON_PARAM) ?? meId) !== meId) return <Navigate to={progressPath(params.get(PERSON_PARAM) ?? undefined)} replace />
+  if (state.status === 'loading') return <Loading />
+  if (state.status === 'failed') {
+    return (
+      <p role="alert" className="text-body text-destructive">
+        No hemos podido cargar la revisión. Vuelve a intentarlo en un momento.
+      </p>
+    )
+  }
+  const member = state.members.find((item) => item.userId === meId)
+  return (
+    <ReviewWizard
+      householdId={auth.membership.householdId}
+      userId={meId}
+      today={todayISO()}
+      name={member?.displayName ?? ''}
+      measurements={state.measurements}
+      onMeasurement={(saved) => changeMeasurements((current) => [...current.filter((item) => item.id !== saved.id), saved])}
+    />
+  )
+}

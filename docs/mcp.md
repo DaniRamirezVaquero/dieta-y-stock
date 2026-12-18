@@ -13,7 +13,7 @@ Servidor MCP propio (fase 26, ruta B) para que Claude y Muse respondan con los d
 | `mi_perfil` | Perfil, objetivo de kcal y macros y última medida | — |
 | `mis_medidas` | Histórico de medidas | `desde`, `limite` |
 | `mis_confirmaciones` | Lo registrado en cada comida y sus macros | `hasta`, `dias` (máx. 14) |
-| `plan_del_dia` | Comidas, gramos, macros, lo comido y la previsión de un día | `fecha` (por defecto, hoy) |
+| `plan_del_dia` | Comidas, gramos, macros, lo comido y la previsión de un día; por comida, `cocina_de_la_casa` (gramos totales de ingredientes de toda la casa y desglose por persona, sin macros) | `fecha` (por defecto, hoy) |
 | `plan_de_varios_dias` | Menú de la casa y mis macros por comida | `desde`, `dias` (máx. 14) |
 | `dieta_vigente` | La dieta en vigor, por semana de la rotación | `semana` |
 | `stock_de_casa` | Alimentos, platos preparados y lo que va a ojo | `buscar`, `sitio` |

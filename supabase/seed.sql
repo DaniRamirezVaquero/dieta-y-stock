@@ -138,6 +138,18 @@ begin
     end if;
   end loop;
 
+  -- Fase 67: una opción propia de la casa (cena); la dieta demo la trae premarcada. Nada de desayuno o merienda: en
+  -- las comidas ligeras una propia marcada entra en la rotación y cambiaría la opción de cada día.
+  with picked as (
+    insert into public.own_options (household_id, meal, name, description)
+    values (hid, 'dinner', 'Crema de calabacín (la mía)', null)
+    returning id
+  )
+  insert into public.own_option_items (household_id, option_id, dish_id, position)
+  select hid, p.id, d.id, 0 from picked p
+  join public.dishes d on d.household_id = hid and lower(d.name) = 'crema de calabacín con pollo';
+  perform private.attach_own_options(hid, did);
+
   -- Fase 21: el desayuno de la dieta demo lleva café con leche.
   update public.diets set breakfast_drink_chosen = true, breakfast_milk_food_id = v_milk, breakfast_coffee_food_id = (
     select f.id from public.foods f where f.household_id = hid and f.name = 'Café'

@@ -4,7 +4,17 @@ import type { MealType } from '@/lib/dietLabels'
 import type { BreakfastDrink, DietItem, DietOption, DietSlot, ItemGroup } from '@/lib/diets'
 
 export type RawItem = DietItem & { altGroup: number | null; selected: boolean }
-export type RawOption = { id: string; name: string; description: string | null; selected: boolean; own: boolean; items: RawItem[] }
+export type RawOption = {
+  id: string
+  name: string
+  description: string | null
+  selected: boolean
+  own: boolean
+  // Fase 67: la opción propia de la casa de la que viene esta fila; archived = propia cuya opción de la casa se borró.
+  ownOptionId?: string | null
+  archived?: boolean
+  items: RawItem[]
+}
 export type RawSlot = Omit<DietSlot, 'options' | 'allOptions'> & { options: RawOption[] }
 
 // Comidas en las que se pueden marcar varias opciones; en el almuerzo y la cena se elige una.
@@ -79,6 +89,8 @@ export function resolveOption(raw: RawOption, meal: MealType, drink: BreakfastDr
     description: raw.description,
     selected: raw.selected,
     own: raw.own,
+    ...(raw.ownOptionId ? { ownOptionId: raw.ownOptionId } : {}),
+    ...(raw.archived ? { archived: true } : {}),
     items: [...eatenItems(raw.items), ...drinks],
     itemGroups: itemGroups(raw.items),
   }

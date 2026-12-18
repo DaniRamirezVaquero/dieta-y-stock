@@ -38,6 +38,11 @@ export type DietOption = {
   selected: boolean
   // Creada desde «Plan», no importada.
   own: boolean
+  // Fase 67: id de la opción propia de la casa de la que viene (solo si es propia y sigue en la casa). Editar o
+  // borrar la propia se hace con ese id (`ownOption.ts`), no con el de esta fila.
+  ownOptionId?: string
+  // Fase 67: propia cuya opción de la casa se borró pero se queda porque ya se comió con ella; no se ofrece.
+  archived?: true
   items: DietItem[]
   itemGroups: ItemGroup[]
 }
@@ -79,7 +84,7 @@ const DAYS_PER_WEEK = 7
 const DIET_COLUMNS = 'id, name, starts_on, first_meal, rotation_weeks, diet_week_shifts(from_monday, week)'
 const DRINK_COLUMNS = 'breakfast_coffee_food_id, breakfast_milk_food_id, breakfast_milk_g, breakfast_drink_chosen'
 // diets tiene dos FK a foods: los embeds desde la dieta necesitan la pista de la FK.
-const DIET_DETAIL_COLUMNS = `${DIET_COLUMNS}, ${DRINK_COLUMNS}, coffee:foods!diets_breakfast_coffee_fkey(name), milk:foods!diets_breakfast_milk_fkey(name), diet_slots(id, meal, week, weekday, is_free, diet_options(id, position, name, description, selected, is_own, diet_option_items(id, position, amount, dish_id, food_id, alt_group, selected, dishes(name), foods(name), food_units(name, grams))))`
+const DIET_DETAIL_COLUMNS = `${DIET_COLUMNS}, ${DRINK_COLUMNS}, coffee:foods!diets_breakfast_coffee_fkey(name), milk:foods!diets_breakfast_milk_fkey(name), diet_slots(id, meal, week, weekday, is_free, diet_options(id, position, name, description, selected, is_own, own_option_id, diet_option_items(id, position, amount, dish_id, food_id, alt_group, selected, dishes(name), foods(name), food_units(name, grams))))`
 
 type SummaryRow = {
   id: string
@@ -111,6 +116,7 @@ type DietRow = SummaryRow & DrinkRow & {
       description: string | null
       selected: boolean
       is_own: boolean
+      own_option_id: string | null
       diet_option_items: Array<{
         id: string
         position: number
@@ -166,6 +172,9 @@ const toRawOption = (option: OptionRow): RawOption => ({
   description: option.description,
   selected: option.selected,
   own: option.is_own,
+  // `own_option_id` falta en los datos de antes de la fase 67 (undefined): sin enlace, pero no archivada.
+  ownOptionId: option.own_option_id,
+  archived: option.is_own && option.own_option_id === null,
   items: byPosition(option.diet_option_items).map((item) => ({
     id: item.id,
     dishId: item.dish_id,

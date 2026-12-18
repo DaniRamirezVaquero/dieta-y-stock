@@ -219,14 +219,14 @@ isOneToOne: false
                   ]
                 },"diet_options": {
                   Row: {
-                    "description": string | null,"household_id": string,"id": string,"is_own": boolean,"name": string,"position": number,"selected": boolean,"slot_id": string
+                    "description": string | null,"household_id": string,"id": string,"is_own": boolean,"name": string,"own_option_id": string | null,"position": number,"selected": boolean,"slot_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "description"?: string | null,"household_id": string,"id"?: string,"is_own"?: boolean,"name": string,"position"?: number,"selected"?: boolean,"slot_id": string
+                    "description"?: string | null,"household_id": string,"id"?: string,"is_own"?: boolean,"name": string,"own_option_id"?: string | null,"position"?: number,"selected"?: boolean,"slot_id": string
                   }
                   Update: {
-                    "description"?: string | null,"household_id"?: string,"id"?: string,"is_own"?: boolean,"name"?: string,"position"?: number,"selected"?: boolean,"slot_id"?: string
+                    "description"?: string | null,"household_id"?: string,"id"?: string,"is_own"?: boolean,"name"?: string,"own_option_id"?: string | null,"position"?: number,"selected"?: boolean,"slot_id"?: string
                   }
                   Relationships: [
                     {
@@ -235,6 +235,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "households"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "diet_options_own_option_fkey"
+      columns: ["household_id","own_option_id"]
+isOneToOne: false
+      referencedRelation: "own_options"
+      referencedColumns: ["household_id","id"]
     },{
       foreignKeyName: "diet_options_slot_fkey"
       columns: ["household_id","slot_id"]
@@ -787,6 +793,70 @@ isOneToOne: true
       referencedColumns: ["household_id","user_id"]
     }
                   ]
+                },"own_option_items": {
+                  Row: {
+                    "amount": number | null,"dish_id": string | null,"food_id": string | null,"household_id": string,"id": string,"option_id": string,"position": number,"unit_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount"?: number | null,"dish_id"?: string | null,"food_id"?: string | null,"household_id": string,"id"?: string,"option_id": string,"position"?: number,"unit_id"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number | null,"dish_id"?: string | null,"food_id"?: string | null,"household_id"?: string,"id"?: string,"option_id"?: string,"position"?: number,"unit_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "own_option_items_dish_fkey"
+      columns: ["household_id","dish_id"]
+isOneToOne: false
+      referencedRelation: "dishes"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "own_option_items_food_fkey"
+      columns: ["household_id","food_id"]
+isOneToOne: false
+      referencedRelation: "foods"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "own_option_items_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "own_option_items_option_fkey"
+      columns: ["household_id","option_id"]
+isOneToOne: false
+      referencedRelation: "own_options"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "own_option_items_unit_fkey"
+      columns: ["food_id","unit_id"]
+isOneToOne: false
+      referencedRelation: "food_units"
+      referencedColumns: ["food_id","id"]
+    }
+                  ]
+                },"own_options": {
+                  Row: {
+                    "created_at": string,"description": string | null,"household_id": string,"id": string,"meal": Database["public"]['Enums']["meal_type"],"name": string,"name_key": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description"?: string | null,"household_id": string,"id"?: string,"meal": Database["public"]['Enums']["meal_type"],"name": string,"name_key"?: never,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string | null,"household_id"?: string,"id"?: string,"meal"?: Database["public"]['Enums']["meal_type"],"name"?: string,"name_key"?: never,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "own_options_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"person_profiles": {
                   Row: {
                     "activity_level": Database["public"]['Enums']["activity_level"],"birth_date": string,"fat_g_per_kg": number,"goal": Database["public"]['Enums']["body_goal"],"goal_adjustment_pct": number,"height_cm": number,"household_id": string,"lunch_share_pct": number,"protein_g_per_kg": number,"protein_min_g_per_kg": number,"sex": Database["public"]['Enums']["sex"],"shake_dose_g": number,"shake_enabled": boolean,"shake_food_id": string | null,"shake_meal": Database["public"]['Enums']["meal_type"],"shake_replaces_meal": boolean,"updated_at": string,"use_health_activity": boolean,"user_id": string
@@ -1204,6 +1274,12 @@ isOneToOne: false
 "create_household":
 { Args: { "household_name": string,"member_name": string }; Returns: string
                            },
+"create_own_option":
+{ Args: { "all_days"?: boolean,"description": string,"for_meal": Database["public"]['Enums']["meal_type"],"hid": string,"items": Json,"name": string,"slot"?: string }; Returns: Json
+                           },
+"delete_own_option":
+{ Args: { "hid": string,"own_id": string }; Returns: undefined
+                           },
 "finish_meal_estimate":
 { Args: { "p_call": number,"p_outcome": string }; Returns: undefined
                            },
@@ -1339,6 +1415,9 @@ isOneToOne: false
                            },
 "undo_purchase":
 { Args: { "hid": string,"item": string }; Returns: undefined
+                           },
+"update_own_option":
+{ Args: { "description": string,"hid": string,"items": Json,"name": string,"own_id": string }; Returns: undefined
                            },
 "use_food_stock":
 { Args: { "food": string,"grams": number,"hid": string }; Returns: number

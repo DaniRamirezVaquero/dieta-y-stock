@@ -120,6 +120,36 @@ describe('capa de datos', () => {
     expect(dietRow).toEqual(copy)
   })
 
+  it('fetchDiet distingue la propia de la casa de la archivada y no marca las importadas', async () => {
+    const row = {
+      ...dietRow,
+      diet_slots: [
+        {
+          id: 's1',
+          meal: 'breakfast',
+          week: null,
+          weekday: null,
+          is_free: false,
+          diet_options: [
+            { ...option('nutri', 0, []), is_own: false, own_option_id: null },
+            { ...option('casa', 1, []), is_own: true, own_option_id: 'own-1' },
+            { ...option('archivada', 2, []), is_own: true, own_option_id: null, selected: false },
+          ],
+        },
+      ],
+    }
+    from.mockReturnValue(queryChain({ data: row, error: null }))
+
+    const slot = (await fetchDiet('d1')).data?.slots[0]
+
+    expect(slot?.allOptions.find((o) => o.id === 'nutri')).not.toHaveProperty('ownOptionId')
+    expect(slot?.allOptions.find((o) => o.id === 'nutri')).not.toHaveProperty('archived')
+    expect(slot?.allOptions.find((o) => o.id === 'casa')).toMatchObject({ own: true, ownOptionId: 'own-1' })
+    expect(slot?.allOptions.find((o) => o.id === 'casa')).not.toHaveProperty('archived')
+    expect(slot?.allOptions.find((o) => o.id === 'archivada')).toMatchObject({ own: true, archived: true })
+    expect(slot?.options.map((o) => o.id)).toEqual(['nutri', 'casa'])
+  })
+
   it('fetchDiet devuelve null o el error', async () => {
     from.mockReturnValue(queryChain({ data: null, error: null }))
     expect((await fetchDiet('x')).data).toBeNull()

@@ -310,10 +310,17 @@ function categoryOf(roles: Array<string | null>): FoodDraft['category'] {
 
 // Cada alimento sin resolver pasa a ser un alimento nuevo (sin datos si Gemini no los dio): la revisión no se queda
 // bloqueada en desplegables. Los de nombre vacío siguen como problema.
-export function createMissingFoods(draft: ImportDraft, catalog: Catalog, newId: () => string = () => crypto.randomUUID()): ImportDraft {
+// `only`: crea solo el de ese nombre («Crear nuevo» de «Para resolver»).
+export function createMissingFoods(
+  draft: ImportDraft,
+  catalog: Catalog,
+  newId: () => string = () => crypto.randomUUID(),
+  only?: string,
+): ImportDraft {
   let next = draft
   for (const problem of findProblems(draft, catalog)) {
     if (problem.kind !== 'food' || problem.name.trim() === '') continue
+    if (only !== undefined && !sameFood(problem.name, only)) continue
     // «Fruta de temporada» no es un alimento nuevo: es el genérico de la casa, si lo tiene.
     const group = isGroupWord(problem.name) ? groupOf(problem.name) : null
     const generic = group ? genericFor(group, catalog.foods) : undefined

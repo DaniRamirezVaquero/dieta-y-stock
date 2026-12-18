@@ -1,13 +1,21 @@
 import type { Catalog, DishReplacement, ImportDraft, NewDish, Target } from '@/lib/dietImport'
 import { findProblems, mapItems, resolveDish, usedNewDishes } from '@/lib/dietProblems'
 import { emptyDishDraft } from '@/lib/dishes'
+import { normalizeSearch } from '@/lib/text'
 
 // Platos que la dieta nombra y nadie declaró ni existen: se crean vacíos en la revisión (como los alimentos que
 // faltan) y se completan o se cambian por otro. Los de nombre vacío siguen como problema.
-export function createMissingDishes(draft: ImportDraft, catalog: Catalog, newId: () => string = () => crypto.randomUUID()): ImportDraft {
+// `only`: crea solo el de ese nombre («Crear nuevo» de «Para resolver»).
+export function createMissingDishes(
+  draft: ImportDraft,
+  catalog: Catalog,
+  newId: () => string = () => crypto.randomUUID(),
+  only?: string,
+): ImportDraft {
   let next = draft
   for (const problem of findProblems(draft, catalog)) {
     if (problem.kind !== 'dish' || problem.name.trim() === '') continue
+    if (only !== undefined && normalizeSearch(problem.name) !== normalizeSearch(only)) continue
     const id = newId()
     const dish: NewDish = {
       draft: { ...emptyDishDraft(), id, name: problem.name.trim() },

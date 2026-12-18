@@ -79,6 +79,12 @@ export function useFoodDataCard(draft: ImportDraft | null, catalog: Catalog | un
       })
   }, [draft, apply])
 
+  // «Aceptar los propuestos»: la persona los da por revisados; los datos ya están en el borrador.
+  const accept = useCallback(() => {
+    setProposed(new Set())
+    setSummary((current) => (current?.kind === 'done' ? null : current))
+  }, [])
+
   const { start, cancel, state, blocked, available } = job
   const ask = useCallback(
     (requests: MissingFood[]) => {
@@ -106,7 +112,7 @@ export function useFoodDataCard(draft: ImportDraft | null, catalog: Catalog | un
     if (requests.length > 0) ask(requests)
   }, [draft, catalog, searching, searchesDone, state.phase, available, blocked, ask, armedAt])
 
-  return { state, blocked, available, cancel, summary, proposed, searching, ask, apply, arm }
+  return { state, blocked, available, cancel, summary, proposed, searching, ask, apply, accept, arm }
 }
 
 export type FoodDataCardState = ReturnType<typeof useFoodDataCard>

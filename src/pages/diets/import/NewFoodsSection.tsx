@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,13 +9,11 @@ import { isBlankMacros } from '@/lib/foodData'
 import { macrosLine } from '@/lib/foodMacros'
 import { similarFoods } from '@/lib/foodNames'
 import { FoodDataCard } from './FoodDataCard'
-import { FOOD_ROW_CLASS, ROW_ACTION_CLASS } from './rowStyles'
+import { FOOD_ROW_CLASS, readyToggleLabel, ROW_ACTION_CLASS, SUBTITLE_CLASS } from './rowStyles'
 import { isFoodDataCardVisible, type FoodDataCardState } from './useFoodDataCard'
 
 export const NEW_FOODS_SECTION_ID = 'diet-new-foods'
 const READY_LIST_ID = `${NEW_FOODS_SECTION_ID}-ready`
-// 18 px sobre cada subtítulo (8 del hueco de la sección + 10) y 8 debajo: se agrupa con lo que titula.
-const SUBTITLE_CLASS = 'mt-2.5 text-body font-[650]'
 
 type NewFoodsSectionProps = {
   draft: ImportDraft
@@ -27,9 +25,6 @@ type NewFoodsSectionProps = {
   // «Completar los datos»: su estado vive en la página para sobrevivir a abrir un editor.
   foodData: FoodDataCardState
 }
-
-const readyToggleLabel = (count: number, open: boolean) =>
-  `${open ? 'Ocultar' : 'Ver'} ${count === 1 ? 'el listo' : `los ${count} listos`}`
 
 // La fila abre la ficha; la acción (si la hay) va debajo, dentro de la misma tarjeta pero fuera del botón de la fila.
 function FoodRow({ food, onEdit, children, action }: { food: NewFood; onEdit: () => void; children?: ReactNode; action?: ReactNode }) {
@@ -50,6 +45,7 @@ function FoodRow({ food, onEdit, children, action }: { food: NewFood; onEdit: ()
 // Alimentos nuevos de la revisión: los que piden atención primero, los listos plegados y los cambiados por otro aparte.
 export function NewFoodsSection({ draft, catalog, onEditFood, onChange, onFocusRow, foodData }: NewFoodsSectionProps) {
   const [showReady, setShowReady] = useState(false)
+  const [accepted, setAccepted] = useState('')
   const reviewRequested = useRef(false)
 
   // «Revisar los alimentos»: abre los listos (donde acaban los rellenados) y enfoca el primero propuesto.
@@ -81,6 +77,13 @@ export function NewFoodsSection({ draft, catalog, onEditFood, onChange, onFocusR
   const review = active.filter((food) => pending.has(food.id) || (similar.get(food.id)?.length ?? 0) > 0)
   const ready = active.filter((food) => !review.includes(food))
   const readyOpen = showReady || review.length === 0
+  // Los propuestos que siguen en la lista (un alimento cambiado por otro ya no cuenta).
+  const acceptable = active.filter((food) => foodData.proposed.has(food.id))
+  const handleAccept = () => {
+    setAccepted(`Aceptados ${acceptable.length === 1 ? '1 alimento propuesto' : `${acceptable.length} alimentos propuestos`}.`)
+    foodData.accept()
+    document.getElementById(NEW_FOODS_SECTION_ID)?.focus({ preventScroll: true })
+  }
   const nameOf = (id: string) =>
     catalog.foods.find((food) => food.id === id)?.name ?? draft.newFoods.find((food) => food.id === id)?.name ?? ''
 
@@ -96,6 +99,17 @@ export function NewFoodsSection({ draft, catalog, onEditFood, onChange, onFocusR
           setShowReady(true)
         }}
       />
+      {acceptable.length > 0 && (
+        <Button type="button" onClick={handleAccept}>
+          <Check strokeWidth={1.9} aria-hidden />
+          Aceptar los propuestos ({acceptable.length})
+        </Button>
+      )}
+      {accepted !== '' && (
+        <p role="status" className="sr-only">
+          {accepted}
+        </p>
+      )}
       {pending.size > 0 && !cardVisible && (
         <p role="status" className="flex items-start gap-2 rounded-inner bg-warning-soft p-3 text-body text-warning-foreground">
           <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />

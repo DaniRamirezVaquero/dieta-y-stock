@@ -119,7 +119,7 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()
 
   await page.goto('/mas')
-  await page.getByRole('link', { name: /Daniel/ }).click()
+  await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await fillProfile(page, '1990-05-10', '178')
@@ -240,7 +240,7 @@ async function setupBatidoDay(page: Page, testInfo: { project: { name: string } 
 
   // El batido se activa aquí y no en el seed: con él activado el comodín cambiaría los demás E2E.
   await page.goto('/mas')
-  await page.getByRole('link', { name: /Daniel/ }).click()
+  await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await fillProfile(page, '1990-05-10', '178')

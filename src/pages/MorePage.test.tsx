@@ -38,6 +38,11 @@ describe('MorePage', () => {
     expect(link).toHaveTextContent('Tendencia semanal: aún faltan datos')
   })
 
+  it('enlaza al perfil y objetivo de quien se ve', async () => {
+    setup()
+    expect(await screen.findByRole('link', { name: 'Perfil de Daniel' })).toHaveAttribute('href', '/mas/perfil/u1')
+  })
+
   it('el selector cambia el resumen a la otra persona', async () => {
     setup()
     await userEvent.click(await screen.findByRole('button', { name: 'Pareja' }))

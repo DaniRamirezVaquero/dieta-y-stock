@@ -39,7 +39,7 @@ test('con «Usar mi actividad real» el objetivo usa la media de actividad', asy
   await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
 
   await page.getByRole('link', { name: 'Más', exact: true }).click()
-  await page.getByRole('link', { name: /Daniel|Dani/ }).first().click()
+  await page.getByRole('link', { name: /Perfil de (Daniel|Dani)/ }).click()
 
   const box = page.getByRole('checkbox', { name: 'Usar mi actividad real (Health Connect)' })
   await expect(box).toBeVisible()
@@ -62,7 +62,7 @@ test('con la casilla y sin datos suficientes el objetivo lo explica y enlaza a S
   await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
 
   await page.getByRole('link', { name: 'Más', exact: true }).click()
-  await page.getByRole('link', { name: /Ana/ }).first().click()
+  await page.getByRole('link', { name: /Perfil de Ana/ }).click()
   await page.getByRole('checkbox', { name: 'Usar mi actividad real (Health Connect)' }).setChecked(true)
   await page.getByRole('button', { name: 'Guardar perfil' }).click()
   await expect(page.getByText('Perfil guardado.')).toBeVisible()

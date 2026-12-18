@@ -1,4 +1,4 @@
-import { Minus, TrendingDown, TrendingUp } from 'lucide-react'
+import { ChevronRight, Minus, TrendingDown, TrendingUp } from 'lucide-react'
 import { Link } from 'react-router'
 import { MISSING_TEXT } from '@/components/TargetSummary'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,7 @@ import type { DailyActivity } from '@/lib/activity'
 import type { Member } from '@/lib/household'
 import type { Measurement, Profile } from '@/lib/profiles'
 import type { TargetPeriod } from '@/lib/targetPeriods'
-import { progressPath, weighPath } from '@/routes/paths'
+import { profilePath, progressPath, weighPath } from '@/routes/paths'
 
 export function PersonSummary({ member, profile, measurements, activity, periods, today, canEdit }: {
   member: Member; profile: Profile | null; measurements: Measurement[]; activity: DailyActivity[] | null; periods: TargetPeriod[]; today: string; canEdit: boolean
@@ -44,6 +44,10 @@ export function PersonSummary({ member, profile, measurements, activity, periods
           </div>
         </div>
         {nextReview && <p className="mt-3 flex flex-wrap items-center gap-2 text-label text-muted-foreground">Próxima revisión: {formatDay(nextReview)}{daysToReview !== null && <span className="rounded-full bg-secondary px-2 py-1 tabular-nums">{daysToReview === 0 ? 'hoy' : daysToReview > 0 ? `en ${daysToReview} días` : `hace ${Math.abs(daysToReview)} días`}</span>}</p>}
+      </Link>
+      <Link to={profilePath(member.userId)} aria-label={`Perfil de ${member.displayName}`} className="flex min-h-11 items-center justify-between gap-2 rounded-inner text-body font-[650] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <span className="min-w-0 truncate">Perfil y objetivo</span>
+        <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} />
       </Link>
       {!hasWeighInOn(measurements, today) && canEdit && <Button asChild type="button" variant="outline" className="self-start"><Link to={weighPath(member.userId)}>Apuntar peso de hoy</Link></Button>}
     </Card>

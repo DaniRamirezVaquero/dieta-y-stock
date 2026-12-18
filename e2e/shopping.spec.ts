@@ -322,14 +322,16 @@ test('compra: se añade comida a mano desde el «+», se arrastra y se quita o s
 
   // Una naranja de 500 g y un perejil «a ojo».
   await pickOption(page, 'Alimento', 'Naranja')
-  await page.getByLabel('Unidad', { exact: true }).selectOption('g')
+  await page.getByRole('button', { name: /^Unidad: .*Cambiar unidad$/ }).click()
+  await page.getByRole('option', { name: /^Gramos/ }).click()
   await page.getByLabel('Cantidad', { exact: true }).fill('500')
   await takeShots(page, 'compra-mas-comida', scheme)
   await page.getByRole('button', { name: 'Añadir a la lista', exact: true }).last().click()
   await expect(page.getByText(/«Naranja · 500 g» está en la lista\./)).toBeVisible()
 
   await pickOption(page, 'Alimento', 'Perejil')
-  await page.getByLabel('Unidad', { exact: true }).selectOption('eye')
+  await page.getByRole('button', { name: /^Unidad: .*Cambiar unidad$/ }).click()
+  await page.getByRole('option', { name: /^A ojo/ }).click()
   await page.getByRole('button', { name: 'Añadir a la lista', exact: true }).last().click()
   await expect(page.getByText(/«Perejil · a ojo» está en la lista\./)).toBeVisible()
   await page.getByRole('button', { name: 'Hecho' }).click()

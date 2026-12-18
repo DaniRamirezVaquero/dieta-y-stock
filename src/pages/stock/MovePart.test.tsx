@@ -5,6 +5,7 @@ import { makeFood } from '@/test/dayFixtures'
 import type { StockItem } from '@/lib/stock'
 import { partSetup } from '@/lib/stockPart'
 import { MovePart } from './MovePart'
+import { chooseUnit } from '@/test/chooseUnit'
 
 const item: StockItem = { id: 's', foodId: 'f', dishId: null, location: 'pantry', openedOn: null, listWeek: null, createdAt: '2026-01-01', quantity: 1200 }
 const food = makeFood('f', 'Leche', 60, 3, 5, 3, { units: [{ id: 'brik', name: 'Brik', grams: 400 }], purchaseUnitId: 'brik' })
@@ -25,7 +26,7 @@ describe('MovePart', () => {
     render(<MovePart item={item} setup={partSetup(item, food)!} busy={false} onMove={onMove} />)
     await userEvent.click(screen.getByRole('button', { name: 'Mover una parte' }))
     expect(screen.getByLabelText('Cantidad')).toHaveValue('1')
-    await userEvent.selectOptions(screen.getByLabelText('Unidad'), 'g')
+    await chooseUnit(userEvent.setup(), 'g')
     expect(screen.getByLabelText('Cantidad')).toHaveValue('400')
     await userEvent.clear(screen.getByLabelText('Cantidad'))
     await userEvent.type(screen.getByLabelText('Cantidad'), '2000')
@@ -44,7 +45,7 @@ describe('MovePart', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mover una parte' }))
     await userEvent.click(screen.getByRole('button', { name: 'Más' }))
     await userEvent.click(screen.getByRole('button', { name: 'Más' }))
-    await userEvent.selectOptions(screen.getByLabelText('Unidad'), 'g')
+    await chooseUnit(userEvent.setup(), 'g')
     await userEvent.click(screen.getByRole('button', { name: 'Mover' }))
     expect(onMove).toHaveBeenCalledWith(1199.6, 'fridge')
   })

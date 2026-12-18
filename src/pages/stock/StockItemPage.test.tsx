@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DISHES, FOODS, LENTEJAS_CON_POLLO } from '@/test/dayFixtures'
 import type { StockItem } from '@/lib/stock'
 import { StockItemPage } from './StockItemPage'
+import { chooseUnit } from '@/test/chooseUnit'
 
 const mocks = vi.hoisted(() => ({
   fetchFoodPresence: vi.fn(),
@@ -270,7 +271,7 @@ describe('StockItemPage', () => {
     setup([item({ foodId: leche.id, quantity: 600 })])
     const field = await screen.findByLabelText('Cantidad que queda')
     expect(field).toHaveValue('3')
-    await userEvent.selectOptions(screen.getByLabelText('Unidad'), 'g')
+    await chooseUnit(userEvent.setup(), 'g')
     expect(field).toHaveValue('600')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(mocks.setStockQuantity).not.toHaveBeenCalled()
@@ -283,7 +284,7 @@ describe('StockItemPage', () => {
     await userEvent.clear(field)
     await userEvent.type(field, '2')
 
-    await userEvent.selectOptions(screen.getByLabelText('Unidad'), 'g')
+    await chooseUnit(userEvent.setup(), 'g')
 
     expect(field).toHaveValue('120')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))

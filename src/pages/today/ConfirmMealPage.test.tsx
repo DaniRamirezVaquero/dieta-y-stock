@@ -662,7 +662,7 @@ describe('ConfirmMealPage', () => {
     expect(within(card.getByRole('list', { name: 'Laura' })).getByRole('textbox', { name: 'Zanahoria · Laura' })).toBeInTheDocument()
     expect(within(card.getByRole('list', { name: 'Daniel' })).getByText(/nevera/)).toBeInTheDocument()
     expect(card.queryByText(/para los dos/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Zanahoria · Daniel' })).toHaveAccessibleDescription(/^No hay en casa g$/)
+    expect(screen.getByRole('textbox', { name: 'Zanahoria · Daniel' })).toHaveAccessibleDescription(/^No hay en casa\s*$/)
   })
 
   it('con una persona fuera no dice «para los dos»', async () => {
@@ -679,7 +679,7 @@ describe('ConfirmMealPage', () => {
     setup(`/comida/${DAY}/lunch`)
 
     const field = await findCarrotField()
-    expect(field).toHaveAccessibleDescription(/^No hay en casa g$/)
+    expect(field).toHaveAccessibleDescription(/^No hay en casa\s*$/)
     await user.clear(field)
     await user.type(field, 'abc')
     expect(field).toHaveAccessibleDescription(/De 0 a 100.000 g./)
@@ -1121,7 +1121,7 @@ describe('ConfirmMealPage', () => {
       setup(`/comida/${DAY}/lunch`)
       const field = await findPolloField()
       const count = Number((field as HTMLInputElement).value)
-      expect(field).toHaveAccessibleDescription(`hamburguesa = ${count * 5} g`)
+      expect(field).toHaveAccessibleDescription(`= ${count * 5} g`)
 
       await retype(user, field, String(count + 1))
       await confirm(user)

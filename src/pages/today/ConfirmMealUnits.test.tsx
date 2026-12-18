@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MealLog } from '@/lib/mealLogs'
+import { chooseUnit } from '@/test/chooseUnit'
 import { expandStock } from '@/test/confirmChoice'
 import { DAY, dayData } from '@/test/dayData'
 import { FOODS, LENTEJAS_CON_POLLO, dishItem, foodItem, makeFood, option, slot } from '@/test/dayFixtures'
@@ -128,21 +129,20 @@ describe('ConfirmMealPage · unidades caseras y «Se acabó»', () => {
 
     await expandStock(user)
     const field = await screen.findByRole('textbox', { name: 'Yogur casero · Daniel' })
-    const unit = screen.getByRole('combobox', { name: 'Unidad de Yogur casero · Daniel' })
-    expect(unit).toHaveValue('u-yogur')
+    const unit = within(field.closest('li')!).getByRole('button', { name: /^Unidad: yogur, 125 g\. Cambiar unidad$/ })
 
-    await user.selectOptions(unit, 'g')
+    await chooseUnit(user, 'g', unit)
     expect(field).toHaveValue('125')
-    await user.selectOptions(unit, 'u-yogur')
+    await chooseUnit(user, 'yogur', unit)
     expect(field).toHaveValue('1')
 
-    await user.selectOptions(unit, 'g')
+    await chooseUnit(user, 'g', unit)
     await user.clear(field)
     await user.type(field, '200')
-    await user.selectOptions(unit, 'u-yogur')
+    await chooseUnit(user, 'yogur', unit)
     expect(field).toHaveValue('1,6')
 
-    await user.selectOptions(unit, 'g')
+    await chooseUnit(user, 'g', unit)
     await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
     await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalled())
     const sent = sentInput().lines.find((line: { foodId?: string; userId?: string }) => line.foodId === YOGUR.id && line.userId === 'u1')
@@ -155,7 +155,8 @@ describe('ConfirmMealPage · unidades caseras y «Se acabó»', () => {
 
     await expandStock(user)
     expect((await screen.findAllByRole('textbox', { name: /Pechuga de pollo/ })).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('combobox', { name: /Unidad de Pechuga de pollo/ })).not.toBeInTheDocument()
+    const row = screen.getAllByRole('textbox', { name: /Pechuga de pollo/ })[0].closest('li')!
+    expect(within(row).queryByRole('button', { name: /Cambiar unidad/ })).not.toBeInTheDocument()
   })
 
   it('con el «¼» o «1/2» del campo de lo «a ojo» que cuenta kcal cambian las kcal y se guarda en el detalle', async () => {

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { makeFood } from '@/test/dayFixtures'
 import type { DrinkDraft } from '@/lib/dietChoices'
 import { DrinkChoice } from './DrinkChoice'
+import { chooseUnit } from '@/test/chooseUnit'
 
 describe('DrinkChoice', () => {
   it('permite elegir Vaso y mantiene los gramos en el borrador', async () => {
@@ -15,7 +16,7 @@ describe('DrinkChoice', () => {
       return <DrinkChoice foods={[milk]} drink={drink} proposed={false} error={null} onChange={(next) => { setDrink(next); onChange(next) }} />
     }
     render(<Harness />)
-    await userEvent.selectOptions(screen.getByLabelText('Unidad'), 'glass')
+    await chooseUnit(userEvent.setup(), 'Vaso')
     await userEvent.clear(screen.getByLabelText('Por persona'))
     await userEvent.type(screen.getByLabelText('Por persona'), '1')
     expect(onChange).toHaveBeenLastCalledWith({ milkFoodId: 'milk', coffeeFoodId: null, milkGrams: '200' })
@@ -29,7 +30,7 @@ describe('DrinkChoice', () => {
       return <DrinkChoice foods={[milk]} drink={drink} proposed={false} error={null} onChange={(next) => { setDrink(next); onChange(next) }} />
     }
     render(<Harness />)
-    await userEvent.selectOptions(screen.getByLabelText('Unidad'), 'glass')
+    await chooseUnit(userEvent.setup(), 'Vaso')
     const field = screen.getByLabelText('Por persona')
 
     await userEvent.clear(field)

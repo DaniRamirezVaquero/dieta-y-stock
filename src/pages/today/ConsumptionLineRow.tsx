@@ -9,7 +9,6 @@ import { lineAmount, unitLabel } from '@/lib/mealUnits'
 import { cn } from '@/lib/utils'
 import { AmountField } from './AmountField'
 import { RemovedNote, RowButtons, useRestoreFocus, type RowEdit } from './RowActions'
-import { UnitPicker } from './UnitPicker'
 import type { Culillo } from './useCulillos'
 import type { DayView } from './useDayPortions'
 import { useShownUnit } from './useShownUnit'
@@ -50,7 +49,6 @@ export function LineRow(props: LineRowProps) {
   const infoId = `${id}-info`
   const unitId = `${id}-unit`
   const errorId = `${id}-error`
-  const gramsId = `${id}-grams`
   const quantity = lineAmount(line, text)
   const shownLine = quantity === null ? line : { ...line, quantity }
   const unit = line.fieldUnit ?? null
@@ -103,45 +101,22 @@ export function LineRow(props: LineRowProps) {
       <div className="flex shrink-0 flex-col items-end gap-0.5">
         {readOnly ? (
           // El mismo hueco que el campo, para que las cifras queden alineadas.
-          <span className="flex min-h-11 w-[92px] items-center justify-end gap-1 pr-3 tabular-nums">
+          <span className="flex min-h-11 w-[150px] items-center justify-end gap-1 pr-3 tabular-nums">
             <span className="text-base font-[650]">{text === '' ? '—' : text}</span>
             <span id={unitId} className="text-label font-normal text-muted-foreground">{word}</span>
           </span>
         ) : (
-          <>
-            <AmountField
-              ref={inputRef}
-              label={label}
-              invalid={invalid}
-              describedBy={cn(infoId, unitId, (shown.hasSelect ? shown.grams !== null : unit && quantity !== null) && gramsId, invalid && errorId)}
-              unit={shown.hasSelect ? (shown.unit.key === 'g' ? 'g' : undefined) : word === 'g' ? 'g' : undefined}
-              value={shown.hasSelect ? shown.value : text}
-              onChange={shown.hasSelect ? shown.onChange : onChange}
-            />
-            {shown.hasSelect ? (
-              <>
-                <UnitPicker shown={shown} label={label} gramsId={gramsId} />
-                <span id={unitId} className="sr-only">{shown.unit.label}</span>
-              </>
-            ) : word === 'g' ? (
-              <span id={unitId} className="sr-only">g</span>
-            ) : (
-              <span className="flex items-center gap-1 text-label font-normal tabular-nums text-muted-foreground">
-                <span id={unitId}>{word}</span>
-                {unit && quantity !== null && (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span id={gramsId}>= {formatDecimal(quantity)} g</span>
-                  </>
-                )}
-              </span>
-            )}
-          </>
-        )}
-        {!shown.hasSelect && unit && quantity !== null && word === 'g' && (
-          <span id={gramsId} className="sr-only">
-            = {formatDecimal(quantity)} g
-          </span>
+          <AmountField
+            ref={inputRef}
+            shown={shown}
+            fixed={{ label: word, grams: unit ? unit.grams : word === 'g' ? 1 : null }}
+            text={text}
+            onText={onChange}
+            label={label}
+            foodName={line.name}
+            invalid={invalid}
+            describedBy={cn(infoId, invalid && errorId)}
+          />
         )}
       </div>
     </li>

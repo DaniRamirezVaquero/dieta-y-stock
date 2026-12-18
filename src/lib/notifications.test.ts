@@ -65,7 +65,34 @@ describe('fetchNotificationSettings', () => {
       missingMorningTime: '08:30',
       autoConfirmEnabled: false,
       shakeEnabled: false,
+      // La fila no trae las columnas de pesarse (sin la migración): apagado y con las horas por defecto.
+      weighEnabled: false,
+      weighWeekdayTime: '07:00',
+      weighWeekendTime: '08:30',
     })
+  })
+
+  it('lee el recordatorio de pesarse con sus horas', async () => {
+    from.mockReturnValue(
+      chain({
+        data: {
+          thaw_enabled: true, thaw_time: '21:00:00', cooking_enabled: true, cooking_lead_min: 30, missing_enabled: true,
+          missing_time: '19:00:00', missing_morning_time: '10:00:00', auto_confirm_enabled: true, shake_enabled: true,
+          weigh_enabled: true, weigh_weekday_time: '06:45:00', weigh_weekend_time: '09:15:00',
+        },
+        error: null,
+      }),
+    )
+    expect((await fetchNotificationSettings('h1', 'u1')).data).toMatchObject({ weighEnabled: true, weighWeekdayTime: '06:45', weighWeekendTime: '09:15' })
+  })
+
+  it('si la base aún no tiene las columnas de pesarse, lee las de siempre', async () => {
+    const row = { thaw_enabled: true, thaw_time: '21:00:00', cooking_enabled: true, cooking_lead_min: 30, missing_enabled: true,
+      missing_time: '19:00:00', missing_morning_time: '10:00:00', auto_confirm_enabled: true, shake_enabled: true }
+    from.mockReturnValueOnce(chain(bad)).mockReturnValueOnce(chain({ data: row, error: null }))
+    const { data } = await fetchNotificationSettings('h1', 'u1')
+    expect(from).toHaveBeenCalledTimes(2)
+    expect(data?.weighEnabled).toBe(false)
   })
 
   it('sin fila devuelve los valores por defecto', async () => {
@@ -80,6 +107,15 @@ describe('fetchNotificationSettings', () => {
 })
 
 describe('validateNotificationSettings', () => {
+  it('el recordatorio de pesarse viene DESACTIVADO por defecto, a las 7:00 y las 8:30', () => {
+    expect(DEFAULT_NOTIFICATION_SETTINGS).toMatchObject({ weighEnabled: false, weighWeekdayTime: '07:00', weighWeekendTime: '08:30' })
+  })
+
+  it.each(['weighWeekdayTime', 'weighWeekendTime'] as const)('rechaza una hora de %s mal escrita', (field) => {
+    const result = validateNotificationSettings({ ...DEFAULT_NOTIFICATION_SETTINGS, [field]: '7:00' })
+    expect(result.error).toEqual({ message: INVALID_TIME, field })
+  })
+
   it('acepta los valores por defecto', () => {
     expect(validateNotificationSettings(DEFAULT_NOTIFICATION_SETTINGS).error).toBeNull()
   })
@@ -128,6 +164,9 @@ describe('saveNotificationSettings', () => {
     missingMorningTime: '08:30',
     autoConfirmEnabled: false,
     shakeEnabled: true,
+    weighEnabled: true,
+    weighWeekdayTime: '06:30',
+    weighWeekendTime: '09:00',
   }
 
   it('guarda por RPC en snake_case', async () => {
@@ -146,6 +185,9 @@ describe('saveNotificationSettings', () => {
         missing_morning_time: '08:30',
         auto_confirm_enabled: false,
         shake_enabled: true,
+        weigh_enabled: true,
+        weigh_weekday_time: '06:30',
+        weigh_weekend_time: '09:00',
       },
     })
   })

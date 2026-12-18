@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   buildPayload,
+  CHANNEL_COLOR,
   deliverAll,
   COOKING_TTL_S,
   MISSING_MEAL_TTL_S,
   SHAKE_TTL_S,
+  WEIGH_TTL_S,
   hasAnyChannel,
   isGoneStatus,
   routeSend,
@@ -29,6 +31,23 @@ const due = (overrides: Partial<DueNotification>): DueNotification => ({
   items: [],
   subscriptions: [],
   ...overrides,
+})
+
+describe('buildPayload — pesarse (fase 43 D)', () => {
+  it('abre «Progreso» con ?pesar=1 de quien lo recibe, por el canal de avisos', () => {
+    expect(buildPayload(due({ kind: 'weigh' }))).toEqual({
+      title: '⚖️ Toca pesarte',
+      body: 'Apunta tu peso de hoy: la tendencia sigue al día.',
+      url: '/mas/progreso?persona=u1&pesar=1',
+      tag: 'weigh-2026-11-17',
+      channel: 'avisos',
+      color: CHANNEL_COLOR.avisos,
+    })
+  })
+
+  it('caduca a las 2 h', () => {
+    expect(ttlFor('weigh')).toBe(WEIGH_TTL_S)
+  })
 })
 
 describe('buildPayload — descongelar', () => {

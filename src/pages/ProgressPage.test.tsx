@@ -132,6 +132,7 @@ describe('ProgressPage', () => {
     mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
     mocks.fetchPhotos.mockResolvedValue({ data: [], error: null })
     mocks.signedUrls.mockResolvedValue(new Map())
+    mocks.loadFoodRange.mockResolvedValue({ data: { views: [], confirmations: [] }, error: null })
   })
 
   it('con ritmo fiable enseña el veredicto, el peso de tendencia y su ritmo', async () => {

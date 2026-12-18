@@ -45,7 +45,7 @@ export type PushSubscriptionRow =
 export type DueNotification = {
   log_id: number
   user_id: string
-  kind: 'thaw' | 'cooking' | 'missing' | 'missing_today' | 'missing_meal' | 'auto_confirmed' | 'shake' | 'shake_late'
+  kind: 'thaw' | 'cooking' | 'missing' | 'missing_today' | 'missing_meal' | 'auto_confirmed' | 'shake' | 'shake_late' | 'weigh'
   meal_date: string
   meal: MealKey | null
   // Fecha local de quien recibe el aviso (para «abierto hace N días»).
@@ -88,6 +88,7 @@ export const THAW_TTL_S = 4 * 60 * 60
 export const COOKING_TTL_S = 30 * 60
 export const MISSING_MEAL_TTL_S = 60 * 60
 export const SHAKE_TTL_S = 60 * 60
+export const WEIGH_TTL_S = 2 * 60 * 60
 const MS_PER_DAY = 86_400_000
 
 const MEAL_WITH_ARTICLE: Record<MealKey, string> = {
@@ -117,7 +118,9 @@ export const ttlFor = (kind: DueNotification['kind']): number =>
       ? MISSING_MEAL_TTL_S
       : kind === 'shake' || kind === 'shake_late'
         ? SHAKE_TTL_S
-        : THAW_TTL_S
+        : kind === 'weigh'
+          ? WEIGH_TTL_S
+          : THAW_TTL_S
 
 // 404 y 410: el servicio push dice que la suscripción ya no existe.
 export const isGoneStatus = (status: number): boolean => status === 404 || status === 410
@@ -309,6 +312,16 @@ export function buildPayload(due: DueNotification): PushPayload {
       url: '/compra',
       tag: `missing-meal-${due.meal_date}-${meal}`,
       ...style('compra', BUY_ACTIONS),
+    }
+  }
+  // Fase 43 D: recordatorio de pesarse. La url debe coincidir con `weighPath` (src/routes/paths.ts).
+  if (due.kind === 'weigh') {
+    return {
+      title: '⚖️ Toca pesarte',
+      body: 'Apunta tu peso de hoy: la tendencia sigue al día.',
+      url: `/mas/progreso?persona=${due.user_id}&pesar=1`,
+      tag: `weigh-${due.meal_date}`,
+      ...style('avisos'),
     }
   }
   const meal = due.meal ?? 'lunch'

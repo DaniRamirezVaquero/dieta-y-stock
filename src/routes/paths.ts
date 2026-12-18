@@ -59,6 +59,10 @@ export const progressPath = (userId?: string, view: ProgressView = 'peso') => {
   const query = [userId ? `${PERSON_PARAM}=${userId}` : null, view === 'comida' ? `${TAB_PARAM}=comida` : null].filter(Boolean).join('&')
   return `${ROUTES.progress}${query ? `?${query}` : ''}`
 }
+// Fase 43 D: el aviso de pesarse abre «Progreso» con `?pesar=1` (sincroniza Health Connect y, si no hay peso, abre «Apuntar peso de hoy»).
+// Debe coincidir con la url del aviso `weigh` de `supabase/functions/_shared/notifications.ts`.
+export const WEIGH_PARAM = 'pesar'
+export const weighPath = (userId: string) => `${ROUTES.progress}?${PERSON_PARAM}=${userId}&${WEIGH_PARAM}=1`
 export const measurePath = (metricId: string, userId: string) => `${ROUTES.progress}/${metricId}?${PERSON_PARAM}=${userId}`
 // El asistente de revisión (Tanita → perímetros → fotos) y las fotos de la propia persona (con un día abierto si se da).
 export const reviewPath = (userId?: string) => `${ROUTES.progressReview}${userId ? `?${PERSON_PARAM}=${userId}` : ''}`

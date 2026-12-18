@@ -56,15 +56,21 @@ export type WeeklyRate =
   | { status: 'short'; weighIns: number; trendKg: number | null }
 
 // Pendiente (mínimos cuadrados) de la tendencia de los últimos 14 días que acaban en `asOf`, en kg y % por semana.
-export function weeklyRate(series: readonly TrendPoint[], asOf: string): WeeklyRate {
+// `windowDays` y `minWeighIns` valen 14 y 6; la propuesta de kcal (fase 43 E) mira 21 días con 9 pesajes.
+export function weeklyRate(
+  series: readonly TrendPoint[],
+  asOf: string,
+  windowDays: number = RATE_WINDOW_DAYS,
+  minWeighIns: number = RATE_MIN_WEIGHINS,
+): WeeklyRate {
   const last = series.at(-1)
-  const window = series.filter((point) => daysBetween(point.day, asOf) >= 0 && daysBetween(point.day, asOf) < RATE_WINDOW_DAYS)
+  const window = series.filter((point) => daysBetween(point.day, asOf) >= 0 && daysBetween(point.day, asOf) < windowDays)
   const first = series[0]
   const enough =
     last !== undefined &&
     first !== undefined &&
-    window.length >= RATE_MIN_WEIGHINS &&
-    daysBetween(first.day, asOf) >= RATE_WINDOW_DAYS - 1 &&
+    window.length >= minWeighIns &&
+    daysBetween(first.day, asOf) >= windowDays - 1 &&
     daysBetween(last.day, asOf) <= RATE_MAX_STALE_DAYS
   if (!enough) return { status: 'short', weighIns: window.length, trendKg: last?.trendKg ?? null }
 

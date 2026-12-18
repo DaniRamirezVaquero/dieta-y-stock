@@ -72,6 +72,8 @@ type TargetBreakdownProps = {
   goalAdjustmentPct: number
   // Fase 62: nombre de la etapa activa, si la hay (el ajuste ya es el suyo).
   periodName?: string
+  // Fase 43 E: kcal que suma (o resta) una propuesta de ajuste aceptada; 0 o ausente = sin corrección.
+  kcalCorrection?: number
 }
 
 const NBSP = ' '
@@ -88,7 +90,7 @@ export type FormulaToken = { kind: 'chip'; value: string; label: string; result?
 const chip = (value: string, label: string): Extract<FormulaToken, { kind: 'chip' }> => ({ kind: 'chip', value, label })
 const op = (text: string): FormulaToken => ({ kind: 'op', text })
 
-export function formulaTokens({ target, activityLevel, goalAdjustmentPct }: TargetBreakdownProps): FormulaToken[] {
+export function formulaTokens({ target, activityLevel, goalAdjustmentPct, kcalCorrection = 0 }: TargetBreakdownProps): FormulaToken[] {
   const tokens: FormulaToken[] = [chip(formatDecimal(target.bmrKcal, 0), 'basal')]
   if (target.activity.source === 'measured') {
     tokens.push(
@@ -103,6 +105,7 @@ export function formulaTokens({ target, activityLevel, goalAdjustmentPct }: Targ
   if (goalAdjustmentPct !== 0) {
     tokens.push(op(goalAdjustmentPct < 0 ? '−' : '+'), chip(`${formatDecimal(Math.abs(goalAdjustmentPct))}${NBSP}%`, 'objetivo'))
   }
+  if (kcalCorrection !== 0) tokens.push(op(kcalCorrection < 0 ? '−' : '+'), chip(formatDecimal(Math.abs(kcalCorrection), 0), 'corrección'))
   tokens.push(op('='), { ...chip(formatDecimal(target.kcal, 0), 'kcal'), result: true })
   return tokens
 }

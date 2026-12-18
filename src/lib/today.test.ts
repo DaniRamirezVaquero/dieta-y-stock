@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   fetchFoodPresence: vi.fn(),
   fetchMealConfirmations: vi.fn(),
   fetchMealAdditions: vi.fn(),
+  fetchExtraMeals: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -39,6 +40,7 @@ vi.mock('@/lib/stock', () => ({ fetchStock: mocks.fetchStock }))
 vi.mock('@/lib/foodPresence', () => ({ fetchFoodPresence: mocks.fetchFoodPresence }))
 vi.mock('@/lib/mealLogs', () => ({ fetchMealConfirmations: mocks.fetchMealConfirmations }))
 vi.mock('@/lib/mealAdditions', () => ({ fetchMealAdditions: mocks.fetchMealAdditions }))
+vi.mock('@/lib/extraMealsApi', () => ({ fetchExtraMeals: mocks.fetchExtraMeals }))
 
 import { DAY_LOAD_FAILED, fetchDayData } from './today'
 
@@ -60,6 +62,7 @@ describe('fetchDayData', () => {
     mocks.fetchFoodPresence.mockResolvedValue(ok(new Map()))
     mocks.fetchMealConfirmations.mockResolvedValue(ok([]))
     mocks.fetchMealAdditions.mockResolvedValue(ok([]))
+    mocks.fetchExtraMeals.mockResolvedValue(ok([]))
     mocks.fetchDiet.mockImplementation(async (id: string) => ok({ ...summary(id, '2026-10-26'), slots: [] }))
   })
 
@@ -99,6 +102,19 @@ describe('fetchDayData', () => {
     const { data } = await fetchDayData('h1', '2026-11-03')
     expect(mocks.fetchMealConfirmations).toHaveBeenCalledWith('h1', '2026-11-03', '2026-11-03')
     expect(data?.confirmations).toEqual(confirmations)
+  })
+
+  it('trae las comidas puntuales del día, y si fallan el día carga igual', async () => {
+    const extras = [{ id: 'e1', date: '2026-11-03', time: '17:00', name: null, away: false, createdBy: 'u1', people: [] }]
+    mocks.fetchExtraMeals.mockResolvedValue(ok(extras))
+    const loaded = await fetchDayData('h1', '2026-11-03')
+    expect(mocks.fetchExtraMeals).toHaveBeenCalledWith('h1', '2026-11-03', '2026-11-03')
+    expect(loaded.data?.extraMeals).toEqual(extras)
+
+    mocks.fetchExtraMeals.mockResolvedValue({ data: null, error: { message: 'x' } })
+    const failed = await fetchDayData('h1', '2026-11-03')
+    expect(failed.error).toBeNull()
+    expect(failed.data?.extraMeals).toEqual([])
   })
 
   it('trae lo añadido a las comidas del día, y si falla el día carga igual', async () => {

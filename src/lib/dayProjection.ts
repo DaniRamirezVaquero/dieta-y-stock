@@ -1,4 +1,5 @@
 import type { DayPerson, DayView } from '@/lib/dayView'
+import { extraDayMacros } from '@/lib/extraMeals'
 import { unmarkedShake } from '@/lib/mealAdditionsView'
 import { plannedMealMacros } from '@/lib/mealIntake'
 import type { MealConfirmation } from '@/lib/mealLogs'
@@ -17,10 +18,11 @@ function wholeDayPlan(person: DayPerson, menu: DayView['menu']): Macros {
 
 // Hasta dónde llegará el día si se come lo que queda del plan: el plan entero, cambiando cada comida con registro
 // (real o derivado) por lo que se registró (sin macros, como «sin registrar», no cuenta nada), más el batido apuntado
-// sin marcar. Las libres y las de fuera sin registro cuentan como «normales», hayan llegado o no. No recalcula ninguna
-// comida: lo no comido a mediodía no se traslada a la cena. Es la cifra de la barra y la de la previsión de los avisos.
+// sin marcar, y las comidas puntuales del día (fase 48: confirmadas con lo real, pendientes con su macro guardado).
+// Las libres y las de fuera sin registro cuentan como «normales», hayan llegado o no. No recalcula ninguna comida:
+// lo no comido a mediodía no se traslada a la cena. Es la cifra de la barra y la de la previsión de los avisos.
 export function projectedDay(
-  view: Pick<DayView, 'menu' | 'catalog'>,
+  view: Pick<DayView, 'menu' | 'catalog' | 'extraMeals'>,
   person: DayPerson,
   confirmations: MealConfirmation[],
   date: string,
@@ -36,7 +38,9 @@ export function projectedDay(
     (sum, { meal, eaten }) => addMacros(sum, subtractMacros(eaten, plannedMealMacros(person, meal, view.menu) ?? ZERO_MACROS)),
     wholeDayPlan(person, view.menu),
   )
+  const extras = extraDayMacros(view.extraMeals, date, userId)
+  const withExtras = extras ? addMacros(projected, extras) : projected
   const shake = unmarkedShake(person, confirmations, date)
   const food = shake ? view.catalog.foods.get(shake.foodId) : undefined
-  return shake && food ? addMacros(projected, macrosOfGrams(food, shake.grams)) : projected
+  return shake && food ? addMacros(withExtras, macrosOfGrams(food, shake.grams)) : withExtras
 }

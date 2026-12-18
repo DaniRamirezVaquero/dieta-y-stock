@@ -270,7 +270,7 @@ select throws_ok($$select pg_temp.undo_all(pg_temp.hid_a(), current_date - 5, 'b
   'P0001', 'not_member', 'un intruso no deshace');
 
 -- 40-41. Los auxiliares internos no se llaman desde la API
-select ok(not has_function_privilege('authenticated', 'private.consume_food(uuid, uuid, numeric, date, public.meal_type, uuid, uuid)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'private.consume_food(uuid, uuid, numeric, date, public.meal_type, uuid, uuid, uuid)', 'execute'),
   'consume_food no es ejecutable por authenticated');
 select ok(not has_function_privilege('anon', 'public.confirm_meal(uuid, date, public.meal_type, jsonb, jsonb, jsonb, jsonb)', 'execute'),
   'anon no confirma');

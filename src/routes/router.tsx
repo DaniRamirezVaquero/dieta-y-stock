@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { RequireAuth, RequireHousehold } from '@/auth/guards'
 import { AppLayout } from '@/layouts/AppLayout'
 import { ConfirmMealPage } from '@/pages/today/ConfirmMealPage'
+import { ExtraMealPage } from '@/pages/today/ExtraMealPage'
 import { CookingCardPage } from '@/pages/today/CookingCardPage'
 import { DietChoicesPage } from '@/pages/diets/DietChoicesPage'
 import { DietDetailPage } from '@/pages/diets/DietDetailPage'
@@ -73,6 +74,7 @@ export const routes: RouteObject[] = [
               { path: 'compra/guardar', element: <StoreShoppingPage /> },
               { path: 'ficha/:date/:meal', element: <CookingCardPage /> },
               { path: 'comida/:date/:meal', element: <ConfirmMealPage /> },
+              { path: 'comida-puntual', element: <ExtraMealPage /> },
               { path: 'mas', element: <MorePage /> },
               { path: 'mas/avisos', element: <NotificationsPage /> },
               { path: 'mas/salud', element: <HealthPage /> },

@@ -6,13 +6,14 @@ import { MISSING_TEXT } from '@/components/TargetSummary'
 import { Card } from '@/components/ui/card'
 import { dayWarnings, warningsFragment, type DayWarning } from '@/lib/dayWarnings'
 import type { DayView } from '@/lib/dayView'
+import { extraIntakeOn, type ExtraMeal } from '@/lib/extraMeals'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { projectedDay } from '@/lib/dayProjection'
 import { dayIntake } from '@/lib/mealIntake'
 import { planKcalGap } from '@/lib/planCoverage'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { formatDecimal, formatSigned } from '@/lib/decimal'
-import { ZERO_MACROS, type Macros } from '@/lib/nutrition'
+import { addMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
 import { usePersistedState, asBoolean } from '@/lib/usePersistedState'
 import { cn } from '@/lib/utils'
 import { profilePath, progressPath } from '@/routes/paths'
@@ -45,9 +46,10 @@ function MacroParts({ intake, target }: { intake: Macros; target?: Macros }) {
 const MACRO_LINE = 'flex flex-wrap gap-x-3 text-label font-normal tabular-nums text-muted-foreground'
 
 // Quien no tiene objetivo no tiene barra: solo lo que haya apuntado.
-function IntakeLine({ confirmations, userId }: { confirmations: MealConfirmation[]; userId: string }) {
-  const intake = dayIntake(confirmations, userId)
-  if (!intake) return null
+function IntakeLine({ confirmations, extraMeals, date, userId }: { confirmations: MealConfirmation[]; extraMeals: ExtraMeal[] | undefined; date: string; userId: string }) {
+  const parts = [dayIntake(confirmations, userId), extraIntakeOn(extraMeals, date, userId)].filter((part): part is Macros => part !== null)
+  if (parts.length === 0) return null
+  const intake = parts.reduce(addMacros, ZERO_MACROS)
   return (
     <p className={MACRO_LINE}>
       Comido {formatDecimal(intake.kcal, 0)} kcal
@@ -132,7 +134,7 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
   const period = entry.status.status === 'ready' ? entry.status.period : null
   const [open, setOpen] = usePersistedState(`today:macros-open:${member.userId}`, false, { parse: asBoolean })
   const panelId = useId()
-  const eaten = eatenOn({ menu, people }, confirmations, date, now, member.userId)
+  const eaten = eatenOn({ menu, people, extraMeals: view.extraMeals }, confirmations, date, now, member.userId)
   const eatenKcal = eaten?.kcal ?? 0
   const { target } = portions
   // Hasta dónde llegará el día si se come lo que queda del plan (lo añadido a mano cuenta como plan, fase 36 C).
@@ -238,7 +240,7 @@ export function DaySummary({ view, people, warningPeople = people, menu, confirm
                       </Link>
                     )}
                   </div>
-                  <IntakeLine confirmations={confirmations} userId={member.userId} />
+                  <IntakeLine confirmations={confirmations} extraMeals={view.extraMeals} date={date} userId={member.userId} />
                 </>
               )}
               <UnrecordedNote confirmations={confirmations} userId={member.userId} />

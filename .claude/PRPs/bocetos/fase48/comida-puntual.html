@@ -1,0 +1,468 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comida puntual desde Hoy · boceto fase 48 · v2</title><style>
+.l{--bg:#F3F5EF;--card:#fff;--tint:#E6ECE2;--fg:#17211B;--mfg:#4C5A50;--line:#D3DBCF;--field:#7E8A80;--pri:#2F6B4F;--onpri:#fff;--warn:#FBEFD3;--warnfg:#7A3D08;--p1:#2F6B4F;--p2:#8A3F6B;--p1s:rgba(47,107,79,.15);--p2s:rgba(138,63,107,.15);--des:#B42318;--scrim:rgba(16,24,20,.45);--sh:0 2px 8px -2px rgba(16,24,20,.10),0 1px 2px rgba(16,24,20,.06);--fl:0 6px 18px -6px rgba(0,0,0,.25)}
+.d{--bg:#0F1411;--card:#18201B;--tint:#222C26;--fg:#E8EEE9;--mfg:#A3B2A8;--line:#2E3A33;--field:#6A7B70;--pri:#7CC79C;--onpri:#0B1A12;--warn:#3A2A18;--warnfg:#F7C189;--p1:#7CC79C;--p2:#E39BC6;--p1s:rgba(124,199,156,.15);--p2s:rgba(227,155,198,.15);--des:#FF8A7A;--scrim:rgba(0,0,0,.62);--sh:none;--fl:0 6px 18px -6px rgba(0,0,0,.6)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#ddd;font:15px/1.45 Figtree,system-ui,sans-serif;color:#17211B}
+h1{font-size:19px;padding:20px 16px 4px}p.intro{padding:0 16px 12px;font-size:13px;color:#444;max-width:900px}
+.rows{display:flex;flex-direction:column;gap:28px;padding:0 16px 32px}
+.set{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.cap{width:100%;font-size:13px;color:#333;max-width:900px}.cap b{display:block;font-size:16px}
+.ph{width:390px;background:var(--bg);color:var(--fg);padding:12px 16px;border-radius:20px;border:1px solid var(--line);display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden}
+.card{background:var(--card);border-radius:20px;padding:14px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:10px}
+.d .card{border:1px solid var(--line)}
+.card.now{box-shadow:0 0 0 2px var(--pri),0 6px 16px -6px rgba(16,24,20,.18)}
+.card.done{background:var(--tint);box-shadow:none}
+.d .card.done{border-color:transparent}
+.disp{font-size:26px;font-weight:750;letter-spacing:-.02em;line-height:1.1}
+h2{font-size:16px;font-weight:700;padding:8px 2px 0}h3{font-size:16px;font-weight:700}
+small,.m{color:var(--mfg);font-size:13px}
+.lab{font-size:12.5px;font-weight:650;color:var(--mfg);font-variant-numeric:tabular-nums}
+.lab .now{color:var(--pri)}
+.dish{font-weight:650;font-size:15px}
+.tn{font-variant-numeric:tabular-nums}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s{width:14px;height:14px}
+.b{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:16px;border:1px solid var(--line);font-weight:650;font-size:14px;min-height:44px;padding:8px 14px;background:var(--card);color:var(--fg)}
+.pri{background:var(--pri);color:var(--onpri);border-color:transparent}
+.ghost{border-color:transparent;background:transparent;color:var(--pri)}
+.dis{opacity:.5}
+.ib{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:16px;color:var(--mfg);flex:none}
+.ib.bd{border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.row{display:flex;align-items:center;gap:10px;min-height:44px}.row .g{flex:1;min-width:0}
+.tog{display:flex;align-items:center;gap:12px;min-height:44px}.tog .g{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:650;border-radius:99px;padding:2px 8px;background:var(--tint);color:var(--fg);white-space:nowrap;align-self:flex-start}
+.card.done .tag,.pp .tag{background:var(--card)}
+.tag.w{background:var(--warn);color:var(--warnfg)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.p1{color:var(--p1)}.p2{color:var(--p2)}.dot.p1{background:var(--p1)}.dot.p2{background:var(--p2)}
+.pn{font-size:12.5px;font-weight:650;display:flex;align-items:center;gap:6px}
+.pp{background:var(--tint);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.q{font-size:21px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}.q small{font-size:12px;font-weight:600}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}.f label{font-size:12.5px;font-weight:650}
+.in{min-height:44px;border:1px solid var(--field);border-radius:16px;padding:10px 12px;background:var(--bg);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px;color:var(--fg)}
+.in.ph-t{color:var(--mfg)}
+.in .gr{margin-left:auto;color:var(--mfg)}
+.it{display:flex;align-items:center;gap:8px;min-height:52px}
+.it .g{flex:1;min-width:0;font-weight:650;font-size:14.5px}
+.it .in{width:92px;justify-content:flex-end;padding:8px 10px}
+.prev{background:var(--tint);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.bar{height:10px;border-radius:99px;background:var(--bg);position:relative;overflow:hidden}
+.d .bar{background:var(--card)}
+.bar i{position:absolute;top:0;bottom:0;left:0;border-radius:99px}
+.bar i.e{background:var(--p1)}
+.bar i.n{background:repeating-linear-gradient(135deg,var(--p1) 0 3px,transparent 3px 6px);opacity:.9}
+.bar i.z{left:76%;width:8%;background:var(--fg);opacity:.25;border-radius:0}
+.warnb{background:var(--warn);color:var(--warnfg);border-radius:20px;padding:11px 12px;font-size:13.5px;display:flex;gap:10px;align-items:flex-start}
+.seg{display:flex;background:var(--tint);border-radius:16px;padding:4px;gap:4px}
+.seg span{flex:1;text-align:center;min-height:36px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:14px;font-weight:650;color:var(--mfg)}
+.seg span.on{background:var(--card);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.d .seg{background:var(--card)}.d .seg span.on{background:var(--tint)}
+.pr{display:flex;align-items:center;gap:10px;min-height:40px}
+.pr .ci{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.pr .ci svg{width:16px;height:16px}
+.ci.a{background:var(--p1s);color:var(--p1)}.ci.b{background:var(--p2s);color:var(--p2)}
+.menu{position:absolute;right:28px;background:var(--card);border-radius:16px;box-shadow:var(--fl);border:1px solid var(--line);padding:6px;display:flex;flex-direction:column;min-width:200px;z-index:2}
+.menu span{min-height:44px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:12px;font-size:14.5px}
+.menu .x{color:var(--des)}
+.sticky{background:var(--card);border-radius:20px;box-shadow:var(--fl);padding:10px;display:flex;flex-direction:column;gap:6px}
+.d .sticky{border:1px solid var(--line)}
+.hdr{display:flex;align-items:center;gap:8px}
+.nav{display:flex;justify-content:space-around;background:var(--card);border-radius:24px;box-shadow:var(--fl);padding:6px;margin-top:4px}
+.nav span{display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:600;color:var(--mfg);gap:2px}
+.nav span.on{color:var(--fg)}.nav span.on svg{background:var(--tint);border-radius:99px;width:52px;height:28px;padding:4px 16px}
+.confirm{background:var(--tint);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.add{display:flex;justify-content:center}
+.sheet{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:flex-end}
+.sheet .sh{background:var(--card);width:100%;border-radius:24px 24px 0 0;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.fr{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line)}
+.fr:last-child{border:0}
+.fr .th{width:36px;height:36px;border-radius:12px;background:var(--tint);flex:none}
+.note{font-size:13px;color:#222;max-width:900px;background:#f6f6f2;border-radius:14px;padding:14px 16px}
+.note h3{font-size:16px;margin-bottom:6px}.note li{margin:4px 0 4px 18px}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sum{display:flex;justify-content:space-between;align-items:baseline}
+/* v2 · bloque de estimación (EatOutEstimate, fase 50) */
+.d{--err:#FF8A7A}.l{--err:#B42318}
+.est{display:flex;flex-direction:column;gap:10px}
+.etx{font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid var(--field);border-radius:16px;padding:10px 12px;min-height:68px;width:100%;line-height:1.35}
+.etx.ph-t{color:var(--mfg)}
+.acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.btn{height:44px;border-radius:16px;padding:0 16px;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:650;border:1px solid var(--field);background:var(--tint);color:var(--fg)}
+.btn.off{opacity:.55}
+.gh{height:44px;padding:0 10px;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:650;color:var(--pri)}
+.spin{width:17px;height:17px;border-radius:99px;border:2.2px solid var(--mfg);border-top-color:transparent;flex:none}
+.nums{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr;gap:6px}
+.num{display:flex;flex-direction:column;gap:3px;min-width:0}
+.num .fv{height:48px;border-radius:16px;border:1px solid var(--field);background:var(--bg);display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;font-weight:700;font-size:18px}
+.num.big .fv{font-size:24px;font-weight:750}
+.num small{font-size:12px;text-align:center;font-weight:600}
+.esrc{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--mfg);min-height:44px;margin:-6px 0 -8px}
+.esrc .gh{margin-right:-10px}
+.steps{background:var(--tint);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:14px}
+.step{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.step b{font-size:14.5px;font-weight:650}
+.step p{font-size:13px;color:var(--mfg);margin-top:-5px}
+.steps .btn,.steps .etx{background:var(--card)}
+.err{font-size:14px;color:var(--err)}
+.eye{display:flex;flex-direction:column;gap:8px}
+.eye .t{font-size:13px;color:var(--mfg)}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pills span{height:36px;padding:0 16px;border-radius:99px;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:650;border:1px solid var(--field);background:var(--tint)}
+.pills span.on{background:var(--pri);color:var(--onpri);border-color:transparent}
+.pills.dim{opacity:.5}
+/* Interruptor «Fuera de casa» */
+.sw{width:44px;height:26px;border-radius:99px;background:var(--field);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--card)}
+.sw.on{background:var(--pri)}.sw.on::after{left:21px;background:var(--onpri)}
+.sep{border-top:1px solid var(--line);margin:0 -14px;padding:0}
+/* Segmentado dentro de una tarjeta */
+.card .seg{background:var(--tint)}.d .card .seg{background:var(--bg)}
+.card .seg span.on{background:var(--card)}.d .card .seg span.on{background:var(--tint)}
+.seg svg{width:16px;height:16px;margin-right:6px}
+/* Origen: qué sale del stock */
+.orig{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--mfg)}
+.orig svg{width:16px;height:16px;margin-top:2px}
+.estt{font-size:13px;color:var(--mfg);padding-left:38px;margin-top:-6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.new{display:inline-block;font-size:11px;font-weight:700;background:var(--pri);color:var(--onpri);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+</style>
+<!-- iconos Lucide -->
+<svg width="0" height="0" style="position:absolute">
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+<symbol id="ute" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="cplus" viewBox="0 0 24 24"><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8M3 10h18M16 2v4M8 2v4M16 19h6M19 16v6"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M21.17 6.81a2.83 2.83 0 0 0-4-4L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5zM15 5l4 4"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+<symbol id="tri" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></symbol>
+<symbol id="pkg" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12M3.3 7 12 12l8.7-5"/></symbol>
+<symbol id="cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="cdash" viewBox="0 0 24 24"><path d="M10.1 2.18a9.93 9.93 0 0 1 3.8 0M17.6 3.71a9.95 9.95 0 0 1 2.69 2.7M21.82 10.1a9.93 9.93 0 0 1 0 3.8M20.29 17.6a9.95 9.95 0 0 1-2.7 2.69M13.9 21.82a9.94 9.94 0 0 1-3.8 0M6.4 20.29a9.95 9.95 0 0 1-2.69-2.7M2.18 13.9a9.93 9.93 0 0 1 0-3.8M3.71 6.4a9.95 9.95 0 0 1 2.7-2.69"/></symbol>
+<symbol id="calc" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h4"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="txt" viewBox="0 0 24 24"><path d="M12 20h9M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/></symbol>
+</svg>
+<body>
+<h1>Fase 48 · Comida puntual desde «Hoy» · v2</h1>
+<p class="intro">Versión 2 del boceto aprobado. Cambia una cosa: lo que se come en una comida puntual puede salir de <b>los alimentos de casa</b> (descuenta stock, como en la v1) o <b>escribirse y estimarse con IA</b> (el mismo bloque que «Fuera» y la comida libre de la fase 50: texto, «Calcular», cifras editables, «Tengo foto: usar la app de Gemini» y «o a ojo:» con Ligera / Normal / Copiosa). Sirve igual para lo que se pica en casa sin estar en el stock y para lo que se come fuera. Regla única: <b>con estimación no sale nada del stock; con alimentos, sí</b>. Lo marcado <span class="new">Nuevo</span> es lo que cambia respecto a la v1; el resto se mantiene. Claro a la izquierda, oscuro a la derecha, a 390 px. Datos demo.</p>
+<div class="rows">
+
+<!-- ============ 1 ============ -->
+<div class="set"><p class="cap"><b>1 · «Hoy» con una comida puntual colocada por su hora (Mi día)</b>Sin cambios: la puntual de las 16:30 cae entre la comida (14:00) y la merienda (18:00), con la etiqueta neutra «Puntual» en la línea de la hora. Al final de la lista, el botón de texto «+ Añadir comida» (punto de entrada decidido).</p>
+<div class="ph l" data-dup>
+<div><p class="disp">Jueves 17</p><p class="m">Diciembre · semana 2 de la dieta</p></div>
+<div class="seg"><span class="on">Mi día</span><span>Casa</span></div>
+<div class="card" style="gap:6px"><div class="sum"><span class="pn"><i class="dot p1"></i>Dani</span><span class="tn"><b style="font-size:16px">1.296</b> <span class="lab">/ 2.346 kcal</span></span></div>
+<div class="bar"><i class="n" style="width:79%"></i><i class="e" style="width:44%"></i><i class="z"></i></div>
+<p class="m tn"><b style="color:var(--fg)">P</b> 98/166 · <b style="color:var(--fg)">H</b> 120/250 · <b style="color:var(--fg)">G</b> 41/66</p></div>
+<div class="card done"><div class="tog"><div class="g"><span class="lab">08:00 · Desayuno</span><span class="dish">Tostadas con aguacate y huevo</span><div class="pr" style="min-height:32px"><span class="ci a"><svg><use href="#ute"/></svg></span><small>Dani · comió · 512 kcal</small></div></div><span class="ib"><svg><use href="#more"/></svg></span></div></div>
+<div class="card done"><div class="tog"><div class="g"><span class="lab">11:00 · Media mañana</span><span class="dish">Yogur con nueces</span><div class="pr" style="min-height:32px"><span class="ci a"><svg><use href="#ute"/></svg></span><small>Dani · comió · 284 kcal</small></div></div><span class="ib"><svg><use href="#more"/></svg></span></div></div>
+<div class="card done"><div class="tog"><div class="g"><span class="lab">14:00 · Comida</span><span class="dish">Lentejas estofadas</span><div class="pr" style="min-height:32px"><span class="ci a"><svg><use href="#ute"/></svg></span><small>Dani · comió · 500 kcal</small></div></div><span class="ib"><svg><use href="#more"/></svg></span></div></div>
+<div class="card now"><div class="tog"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">16:30 <span class="now">· Ahora</span> <span class="tag">Puntual</span></span><span class="dish">Merienda de cumpleaños</span></div><svg><use href="#chev"/></svg></div></div>
+<div class="card"><div class="tog"><div class="g"><span class="lab">18:00 · Merienda</span><span class="dish">Tostadas con pavo y manzana</span></div><svg><use href="#chev"/></svg></div></div>
+<div class="card"><div class="tog"><div class="g"><span class="lab">21:00 · Cena</span><span class="dish">Merluza con verduras</span></div><svg><use href="#chev"/></svg></div></div>
+<div class="add"><span class="b ghost"><svg><use href="#plus"/></svg>Añadir comida</span></div>
+<div class="nav"><span class="on"><svg><use href="#sun"/></svg>Hoy</span><span><svg><use href="#cal"/></svg>Plan</span><span><svg><use href="#pkg"/></svg>Stock</span><span><svg><use href="#cart"/></svg>Compra</span><span><svg><use href="#menu"/></svg>Más</span></div>
+</div></div>
+
+<div class="set"><p class="cap"><b>1b · La puntual desplegada, pendiente (con alimentos de casa)</b>Como en la v1: panel por persona con lo que lleva y sus gramos, y «He comido esto». En el «⋯», «Editar comida» y «Borrar comida»; no hay «Comí otra cosa» ni «Comí fuera» (decidido). <span class="new">Nuevo</span> debajo del panel, una línea gris dice el origen: «Sale del stock al confirmar».</p>
+<div class="ph l" data-dup>
+<div class="card now">
+<div class="hdr"><div class="tog" style="flex:1"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">16:30 <span class="now">· Ahora</span> <span class="tag">Puntual</span></span><span style="font-size:19px;font-weight:700;line-height:1.2">Merienda de cumpleaños</span></div><svg style="transform:rotate(180deg)"><use href="#chev"/></svg></div><span class="ib"><svg><use href="#more"/></svg></span></div>
+<div class="pp"><span class="pn"><i class="dot p1"></i><span class="p1">Dani</span></span>
+<div class="row" style="min-height:32px"><span class="g">Bizcocho de yogur</span><span class="q">80<small>g</small></span></div>
+<div class="row" style="min-height:32px"><span class="g">Café con leche</span><span class="q">200<small>ml</small></span></div>
+<small class="tn">412 kcal · P 11 · H 52 · G 17</small></div>
+<p class="orig"><svg><use href="#pkg"/></svg>Sale del stock al confirmar.</p>
+<div class="b pri"><svg><use href="#ute"/></svg>He comido esto</div>
+</div>
+<div class="menu" style="top:64px"><span><svg><use href="#pen"/></svg>Editar comida</span><span class="x"><svg><use href="#trash"/></svg>Borrar comida</span></div>
+</div></div>
+
+<div class="set"><p class="cap"><b>1c · <span class="new">Nuevo</span> La puntual desplegada, pendiente (estimada)</b>Si lo que se comió se escribió, el panel de la persona enseña lo escrito (entero) y las cifras: «≈ 640 kcal estimadas · P · H · G». No hay filas de alimentos ni gramos. La línea de origen dice «Estimado: no sale nada del stock». Con «Fuera de casa», la etiqueta «Fuera» acompaña a «Puntual» en la línea de la hora. El botón y el «⋯» son los mismos.</p>
+<div class="ph l" data-dup>
+<div class="card now">
+<div class="hdr"><div class="tog" style="flex:1"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">16:30 <span class="now">· Ahora</span> <span class="tag">Puntual</span><span class="tag"><svg class="s"><use href="#pin"/></svg>Fuera</span></span><span style="font-size:19px;font-weight:700;line-height:1.2">Merienda en la cafetería</span></div><svg style="transform:rotate(180deg)"><use href="#chev"/></svg></div><span class="ib"><svg><use href="#more"/></svg></span></div>
+<div class="pp"><span class="pn"><i class="dot p1"></i><span class="p1">Dani</span></span>
+<span style="font-size:14.5px">Un cruasán a la plancha con mantequilla y un café con leche grande</span>
+<small class="tn"><b style="color:var(--fg)">≈ 640 kcal estimadas</b> · P 14 · H 62 · G 36</small></div>
+<p class="orig"><svg><use href="#txt"/></svg>Estimado: no sale nada del stock.</p>
+<div class="b pri"><svg><use href="#ute"/></svg>He comido esto</div>
+</div>
+</div></div>
+
+<!-- ============ 2 ============ -->
+<div class="set"><p class="cap"><b>2 · Formulario «Nueva comida», vacío</b>Pantalla propia (<code>/hoy/nueva-comida?fecha=…</code>). «Cuándo» como en la v1 (nombre opcional, fecha, hora y aviso de colocación). <span class="new">Nuevo</span> al final de «Cuándo», el interruptor <b>«Fuera de casa»</b> (apagado por defecto). «Para quién» como en la v1 (decidido). <span class="new">Nuevo</span> cada tarjeta de «Qué se come» empieza con un segmentado <b>«Alimentos de casa / Escribir qué comí»</b>; por defecto, «Alimentos de casa», que es el selector de siempre. Debajo del segmentado, una línea dice qué pasa con el stock según la opción. No se obliga a elegir nada más: estando en casa se puede usar cualquiera de las dos.</p>
+<div class="ph l" data-dup>
+<div class="hdr"><span class="ib bd"><svg><use href="#back"/></svg></span><div><p style="font-size:19px;font-weight:700">Nueva comida</p><p class="m">Jueves 17 de diciembre</p></div></div>
+<h2>Cuándo</h2>
+<div class="card">
+<div class="f"><label>Nombre (opcional)</label><div class="in ph-t">Por ejemplo, «Merienda de cumpleaños»</div></div>
+<div class="two"><div class="f"><label>Fecha</label><div class="in"><svg class="s"><use href="#cal"/></svg>17/12/2026</div></div><div class="f"><label>Hora</label><div class="in"><svg class="s"><use href="#clock"/></svg>17:00</div></div></div>
+<small>Va entre la comida (14:00) y la merienda (18:00).</small>
+<div class="sep"></div>
+<div class="tog"><div class="g"><b style="font-size:14.5px;font-weight:650">Fuera de casa</b><small>Se escribe qué se comió y no sale nada del stock.</small></div><span class="sw"></span></div>
+</div>
+<h2>Para quién</h2>
+<div class="seg"><span class="on">Solo yo</span><span>Dani y Ana</span></div>
+<h2>Qué se come</h2>
+<div class="card"><div class="pn"><i class="dot p1"></i><span class="p1">Dani</span><span style="margin-left:auto" class="lab">≈ 0 kcal</span></div>
+<div class="seg"><span class="on">Alimentos de casa</span><span>Escribir qué comí</span></div>
+<p class="orig"><svg><use href="#pkg"/></svg>Lo que añadas sale del stock.</p>
+<div class="in ph-t"><svg class="s"><use href="#search"/></svg>Añadir plato, sobras o alimento<svg class="gr"><use href="#chev"/></svg></div>
+<small>Aún no hay nada. Añade al menos una cosa, o escribe qué comiste.</small></div>
+<div class="sticky"><div class="b pri dis">Añadir comida</div><div class="b ghost">Cancelar</div></div>
+</div></div>
+
+<div class="set"><p class="cap"><b>2b · El selector abierto</b>Sin cambios: <code>FoodSearchSelect</code> tal cual («Tus alimentos», platos y sobras, «En Mercadona» y «Crear «X» a mano»).</p>
+<div class="ph l" data-dup style="min-height:520px">
+<div class="sheet"><div class="sh">
+<div class="hdr"><h3 style="flex:1">Añadir para Dani</h3><span class="ib bd"><svg><use href="#x"/></svg></span></div>
+<div class="in"><svg class="s"><use href="#search"/></svg>bizco</div>
+<span class="lab" style="padding-top:4px">Tus platos y alimentos</span>
+<div class="fr"><span class="th"></span><span style="flex:1;font-weight:650">Bizcocho de yogur</span><small>Plato · sobras 3 rac.</small></div>
+<div class="fr"><span class="th"></span><span style="flex:1;font-weight:650">Bizcocho de avena</span><small>Plato</small></div>
+<span class="lab" style="padding-top:4px">En Mercadona</span>
+<div class="fr"><span class="th"></span><span style="flex:1"><b style="font-weight:650">Bizcocho marmolado</b><br><small>Paquete 400 g</small></span><svg><use href="#plus"/></svg></div>
+<div class="fr" style="color:var(--pri);font-weight:650;border-top:1px solid var(--line)"><svg><use href="#plus"/></svg>Crear «bizco» a mano</div>
+</div></div></div></div>
+
+<div class="set"><p class="cap"><b>2c · Con alimentos de casa y vista previa del día</b>Como en la v1: filas con gramos y quitar, «+ Añadir otra cosa», «Cómo queda tu día» y «Sale del stock» con lo que falta. <span class="new">Nuevo</span> el segmentado arriba de la tarjeta, en «Alimentos de casa». Si se cambia a «Escribir qué comí» con alimentos puestos, no se pierden: se guardan aparte por si se vuelve, pero solo cuenta la opción visible.</p>
+<div class="ph l" data-dup>
+<div class="hdr"><span class="ib bd"><svg><use href="#back"/></svg></span><div><p style="font-size:19px;font-weight:700">Nueva comida</p><p class="m">Jueves 17 de diciembre</p></div></div>
+<div class="card">
+<div class="f"><label>Nombre (opcional)</label><div class="in">Merienda de cumpleaños</div></div>
+<div class="two"><div class="f"><label>Fecha</label><div class="in"><svg class="s"><use href="#cal"/></svg>17/12/2026</div></div><div class="f"><label>Hora</label><div class="in"><svg class="s"><use href="#clock"/></svg>16:30</div></div></div>
+<div class="sep"></div>
+<div class="tog"><div class="g"><b style="font-size:14.5px;font-weight:650">Fuera de casa</b></div><span class="sw"></span></div>
+</div>
+<div class="card"><div class="pn"><i class="dot p1"></i><span class="p1">Dani</span><span style="margin-left:auto" class="lab">≈ 412 kcal</span></div>
+<div class="seg"><span class="on">Alimentos de casa</span><span>Escribir qué comí</span></div>
+<div class="it"><span class="g">Bizcocho de yogur</span><div class="in">80<span class="gr">g</span></div><span class="ib"><svg><use href="#x"/></svg></span></div>
+<div class="it"><span class="g">Café con leche</span><div class="in">200<span class="gr">ml</span></div><span class="ib"><svg><use href="#x"/></svg></span></div>
+<span class="b ghost" style="justify-content:flex-start;padding-left:0"><svg><use href="#plus"/></svg>Añadir otra cosa</span></div>
+<div class="prev"><span class="sum"><b style="font-size:14px">Cómo queda tu día</b><span class="tn"><b>2.402</b> <span class="lab">/ 2.346 kcal</span></span></span>
+<div class="bar"><i class="n" style="width:82%"></i><i class="e" style="width:44%"></i><i class="z"></i></div>
+<small class="tn"><b style="color:var(--fg)">P</b> 177/166 · <b style="color:var(--fg)">H</b> 262/250 · <b style="color:var(--fg)">G</b> 70/66</small>
+<small>Te pasas 56 kcal del objetivo si comes todo lo del plan.</small></div>
+<div class="card" style="gap:6px"><div class="sum"><h3>Sale del stock</h3><span class="tag w"><svg class="s"><use href="#tri"/></svg>Falta 1</span></div><small>1 ración de bizcocho (sobras) · leche 180 ml de la nevera</small><small>Falta: café molido. Se añade a la compra.</small></div>
+<div class="sticky"><div class="b pri">Añadir comida</div><div class="b ghost">Cancelar</div></div>
+</div></div>
+
+<div class="set"><p class="cap"><b>2d · <span class="new">Nuevo</span> «Escribir qué comí», en casa: lo escrito, antes de calcular</b>Al elegir «Escribir qué comí», la tarjeta muestra el bloque de la fase 50 entero: pregunta («¿Qué comiste?»; para otra persona, «¿Qué comió Ana?»), texto de hasta 500 letras, «Calcular» (se activa al escribir), «Escribir las kcal» y «Tengo foto: usar la app de Gemini»; debajo, «o a ojo:» con los tres tamaños y «Normal» marcado. Así se puede guardar sin IA ni texto. La línea de origen cambia a «No sale nada del stock». No hay tarjeta «Sale del stock». La vista previa del día usa la cifra de la cabecera.</p>
+<div class="ph l" data-dup>
+<div class="hdr"><span class="ib bd"><svg><use href="#back"/></svg></span><div><p style="font-size:19px;font-weight:700">Nueva comida</p><p class="m">Jueves 17 de diciembre</p></div></div>
+<div class="card">
+<div class="f"><label>Nombre (opcional)</label><div class="in ph-t">Por ejemplo, «Merienda de cumpleaños»</div></div>
+<div class="two"><div class="f"><label>Fecha</label><div class="in"><svg class="s"><use href="#cal"/></svg>17/12/2026</div></div><div class="f"><label>Hora</label><div class="in"><svg class="s"><use href="#clock"/></svg>23:00</div></div></div>
+<div class="sep"></div>
+<div class="tog"><div class="g"><b style="font-size:14.5px;font-weight:650">Fuera de casa</b></div><span class="sw"></span></div>
+</div>
+<div class="card"><div class="pn"><i class="dot p1"></i><span class="p1">Dani</span><span style="margin-left:auto" class="lab tn">≈ 350 kcal</span></div>
+<div class="seg"><span>Alimentos de casa</span><span class="on">Escribir qué comí</span></div>
+<p class="orig"><svg><use href="#txt"/></svg>Se estima: no sale nada del stock.</p>
+<div class="est">
+<b style="font-size:14.5px;font-weight:650">¿Qué comiste?</b>
+<div class="etx">Un puñado de patatas fritas de bolsa y dos onzas de chocolate negro que trajo Ana</div>
+<div class="acts"><span class="btn"><svg class="s"><use href="#calc"/></svg>Calcular</span><span class="gh">Escribir las kcal</span></div>
+<span class="gh" style="margin:-4px 0 -6px -10px"><svg class="s"><use href="#cam"/></svg>Tengo foto: usar la app de Gemini</span>
+</div>
+<div class="eye"><span class="t">o a ojo:</span><div class="pills"><span>Ligera</span><span class="on"><svg class="s"><use href="#check"/></svg>Normal</span><span>Copiosa</span></div></div>
+</div>
+<div class="prev"><span class="sum"><b style="font-size:14px">Cómo queda tu día</b><span class="tn"><b>2.340</b> <span class="lab">/ 2.346 kcal</span></span></span>
+<div class="bar"><i class="n" style="width:80%"></i><i class="e" style="width:44%"></i><i class="z"></i></div>
+<small class="tn"><b style="color:var(--fg)">P</b> 172/166 · <b style="color:var(--fg)">H</b> 250/250 · <b style="color:var(--fg)">G</b> 66/66</small></div>
+<div class="sticky"><div class="b pri">Añadir comida</div><div class="b ghost">Cancelar</div></div>
+</div></div>
+
+<div class="set"><p class="cap"><b>2e · <span class="new">Nuevo</span> Resultado de la IA, editable</b>Tras «Calcular», las cuatro cifras (kcal grande, proteína, hidratos y grasa) se pueden corregir; la línea dice «Estimado con Gemini · puedes corregirlo» con «Quitar», y el botón pasa a «Volver a calcular». Los tamaños se apagan y, si se toca uno, vuelven a mandar (quitan la estimación). Si el nombre está vacío, en «Hoy» la tarjeta usa lo escrito como título.</p>
+<div class="ph l" data-dup>
+<div class="hdr"><span class="ib bd"><svg><use href="#back"/></svg></span><div><p style="font-size:19px;font-weight:700">Nueva comida</p><p class="m">Jueves 17 de diciembre</p></div></div>
+<div class="card"><div class="pn"><i class="dot p1"></i><span class="p1">Dani</span><span style="margin-left:auto" class="lab tn"><b style="color:var(--fg);font-size:15px">410</b> kcal</span></div>
+<div class="seg"><span>Alimentos de casa</span><span class="on">Escribir qué comí</span></div>
+<p class="orig"><svg><use href="#txt"/></svg>Se estima: no sale nada del stock.</p>
+<div class="est">
+<b style="font-size:14.5px;font-weight:650">¿Qué comiste?</b>
+<div class="etx">Un puñado de patatas fritas de bolsa y dos onzas de chocolate negro que trajo Ana</div>
+<div class="nums">
+<div class="num big"><span class="fv">410</span><small class="m">kcal</small></div>
+<div class="num"><span class="fv">5</span><small class="m">Prot. g</small></div>
+<div class="num"><span class="fv">34</span><small class="m">Hidr. g</small></div>
+<div class="num"><span class="fv">28</span><small class="m">Grasa g</small></div>
+</div>
+<div class="esrc"><span>Estimado con Gemini · puedes corregirlo</span><span class="gh">Quitar</span></div>
+<div class="acts"><span class="btn"><svg class="s"><use href="#calc"/></svg>Volver a calcular</span></div>
+</div>
+<div class="eye"><span class="t">o a ojo:</span><div class="pills dim"><span>Ligera</span><span>Normal</span><span>Copiosa</span></div></div>
+</div>
+<div class="prev"><span class="sum"><b style="font-size:14px">Cómo queda tu día</b><span class="tn"><b>2.400</b> <span class="lab">/ 2.346 kcal</span></span></span>
+<div class="bar"><i class="n" style="width:82%"></i><i class="e" style="width:44%"></i><i class="z"></i></div>
+<small class="tn"><b style="color:var(--fg)">P</b> 171/166 · <b style="color:var(--fg)">H</b> 254/250 · <b style="color:var(--fg)">G</b> 69/66</small>
+<small>Te pasas 54 kcal del objetivo si comes todo lo del plan.</small></div>
+<div class="sticky"><div class="b pri">Añadir comida</div><div class="b ghost">Cancelar</div></div>
+</div></div>
+
+<div class="set"><p class="cap"><b>2f · <span class="new">Nuevo</span> Para los dos, cada uno a su manera</b>El segmentado es por persona: Dani picó del stock y Ana escribió lo suyo. «Sale del stock» solo resume lo de quien va con alimentos y lo dice («Solo lo de Dani»). La vista previa tiene una fila por persona, como en la v1.</p>
+<div class="ph l" data-dup>
+<div class="hdr"><span class="ib bd"><svg><use href="#back"/></svg></span><div><p style="font-size:19px;font-weight:700">Nueva comida</p><p class="m">Jueves 17 de diciembre</p></div></div>
+<h2>Para quién</h2>
+<div class="seg"><span>Solo yo</span><span class="on">Dani y Ana</span></div>
+<h2>Qué se come</h2>
+<div class="card"><div class="pn"><i class="dot p1"></i><span class="p1">Dani</span><span style="margin-left:auto" class="lab">≈ 236 kcal</span></div>
+<div class="seg"><span class="on">Alimentos de casa</span><span>Escribir qué comí</span></div>
+<div class="it"><span class="g">Jamón serrano</span><div class="in">40<span class="gr">g</span></div><span class="ib"><svg><use href="#x"/></svg></span></div>
+<div class="it"><span class="g">Pan de barra</span><div class="in">50<span class="gr">g</span></div><span class="ib"><svg><use href="#x"/></svg></span></div>
+<span class="b ghost" style="justify-content:flex-start;padding-left:0"><svg><use href="#plus"/></svg>Añadir otra cosa</span></div>
+<div class="card"><div class="pn"><i class="dot p2"></i><span class="p2">Ana</span><span style="margin-left:auto" class="lab tn"><b style="color:var(--fg);font-size:15px">180</b> kcal</span></div>
+<div class="seg"><span>Alimentos de casa</span><span class="on">Escribir qué comió</span></div>
+<div class="est">
+<b style="font-size:14.5px;font-weight:650">¿Qué comió Ana?</b>
+<div class="etx">Dos galletas de mantequilla danesas</div>
+<div class="nums">
+<div class="num big"><span class="fv">180</span><small class="m">kcal</small></div>
+<div class="num"><span class="fv">2</span><small class="m">Prot. g</small></div>
+<div class="num"><span class="fv">22</span><small class="m">Hidr. g</small></div>
+<div class="num"><span class="fv">9</span><small class="m">Grasa g</small></div>
+</div>
+<div class="esrc"><span>Estimado con Gemini · puedes corregirlo</span><span class="gh">Quitar</span></div>
+</div>
+<div class="eye"><span class="t">o a ojo:</span><div class="pills dim"><span>Ligera</span><span>Normal</span><span>Copiosa</span></div></div>
+</div>
+<div class="card" style="gap:6px"><div class="sum"><h3>Sale del stock</h3><span class="m">Solo lo de Dani</span></div><small>40 g de jamón serrano · 50 g de pan de la panera</small></div>
+<div class="sticky"><div class="b pri">Añadir comida</div><div class="b ghost">Cancelar</div></div>
+</div></div>
+
+<div class="set"><p class="cap"><b>2g · <span class="new">Nuevo</span> «Fuera de casa» encendido, con la app de Gemini</b>Con el interruptor, el segmentado desaparece de todas las tarjetas: fuera solo se escribe (no sale nada del stock), y la línea bajo el interruptor lo recuerda. «Tengo foto» abre los tres pasos de siempre (copiar el prompt, pegarlo en Gemini con la foto, pegar la respuesta, que se rellena sola) con «Volver». La foto solo va a Gemini. El borrador se guarda en el móvil, porque ir a la app de Gemini puede cerrar la PWA.</p>
+<div class="ph l" data-dup>
+<div class="hdr"><span class="ib bd"><svg><use href="#back"/></svg></span><div><p style="font-size:19px;font-weight:700">Nueva comida</p><p class="m">Jueves 17 de diciembre</p></div></div>
+<div class="card">
+<div class="f"><label>Nombre (opcional)</label><div class="in">Merienda en la cafetería</div></div>
+<div class="two"><div class="f"><label>Fecha</label><div class="in"><svg class="s"><use href="#cal"/></svg>17/12/2026</div></div><div class="f"><label>Hora</label><div class="in"><svg class="s"><use href="#clock"/></svg>16:30</div></div></div>
+<div class="sep"></div>
+<div class="tog"><div class="g"><b style="font-size:14.5px;font-weight:650">Fuera de casa</b><small>Se escribe qué se comió y no sale nada del stock.</small></div><span class="sw on"></span></div>
+</div>
+<div class="card"><div class="pn"><i class="dot p1"></i><span class="p1">Dani</span><span style="margin-left:auto" class="lab tn">≈ 350 kcal</span></div>
+<div class="est">
+<b style="font-size:14.5px;font-weight:650">¿Qué comiste?</b>
+<div class="etx ph-t">Menú del día: lentejas, filete con patatas y flan</div>
+<div class="steps">
+<div class="step"><b>1. Copia el prompt</b><span class="btn"><svg class="s"><use href="#check"/></svg>Copiado</span></div>
+<div class="step"><b>2. Pégalo en Gemini con la foto del plato</b><p>La foto solo va a Gemini; aquí no se guarda.</p></div>
+<div class="step" style="align-items:stretch"><b>3. Pega aquí su respuesta</b><div class="etx ph-t">Se rellena sola al pegarla</div></div>
+<span class="gh" style="margin-left:-10px">Volver</span>
+</div>
+</div>
+<div class="eye"><span class="t">o a ojo:</span><div class="pills"><span>Ligera</span><span class="on"><svg class="s"><use href="#check"/></svg>Normal</span><span>Copiosa</span></div></div>
+</div>
+<div class="sticky"><div class="b pri">Añadir comida</div><div class="b ghost">Cancelar</div></div>
+</div></div>
+
+<div class="set"><p class="cap"><b>2h · <span class="new">Nuevo</span> Calculando y sin cuota, con los tres tamaños</b>Arriba, Dani mientras calcula: el botón dice «Calculando…» y se puede seguir eligiendo a ojo. Abajo, Ana cuando Gemini no responde (sin cuota o sin respuesta): el aviso en rojo, «Copiar el prompt» (abre los pasos de la app de Gemini) y «Escribir las kcal». Los tamaños siguen activos con «Normal», así que «Añadir comida» nunca depende de la IA.</p>
+<div class="ph l" data-dup>
+<div class="card"><div class="pn"><i class="dot p1"></i><span class="p1">Dani</span><span style="margin-left:auto" class="lab tn">≈ 350 kcal</span></div>
+<div class="seg"><span>Alimentos de casa</span><span class="on">Escribir qué comí</span></div>
+<div class="est">
+<b style="font-size:14.5px;font-weight:650">¿Qué comiste?</b>
+<div class="etx">Una ración de croquetas caseras y una caña</div>
+<div class="acts"><span class="btn off"><span class="spin"></span>Calculando…</span></div>
+</div>
+<div class="eye"><span class="t">o a ojo:</span><div class="pills"><span>Ligera</span><span class="on"><svg class="s"><use href="#check"/></svg>Normal</span><span>Copiosa</span></div></div>
+</div>
+<div class="card"><div class="pn"><i class="dot p2"></i><span class="p2">Ana</span><span style="margin-left:auto" class="lab tn">≈ 290 kcal</span></div>
+<div class="seg"><span>Alimentos de casa</span><span class="on">Escribir qué comió</span></div>
+<div class="est">
+<b style="font-size:14.5px;font-weight:650">¿Qué comió Ana?</b>
+<div class="etx">Ensalada César y una caña</div>
+<p class="err" role="alert">Gemini no responde ahora. Copia el prompt y pégalo en su app, o elige a ojo.</p>
+<div class="acts"><span class="btn"><svg class="s"><use href="#copy"/></svg>Copiar el prompt</span><span class="gh">Escribir las kcal</span></div>
+</div>
+<div class="eye"><span class="t">o a ojo:</span><div class="pills"><span>Ligera</span><span class="on"><svg class="s"><use href="#check"/></svg>Normal</span><span>Copiosa</span></div></div>
+</div>
+<div class="sticky"><div class="b pri">Añadir comida</div><div class="b ghost">Cancelar</div></div>
+</div></div>
+
+<!-- ============ 3 ============ -->
+<div class="set"><p class="cap"><b>3 · Confirmada, y cómo se edita o se borra</b>Como en la v1 (tintada, «Puntual», «⋯» con «Editar comida», «Deshacer» y «Borrar comida»; borrar pregunta en el sitio). <span class="new">Nuevo</span> la fila de cada persona dice el origen: con alimentos, «comió · 412 kcal» (como siempre); estimada, «comió · 410 kcal estimadas» y lo escrito debajo (2 líneas); fuera, el icono de «Fuera» (MapPin) y «fuera · 640 kcal estimadas». El aviso de borrar solo habla de devolver al stock si salió algo; si era estimada, «No salió nada del stock».</p>
+<div class="ph l" data-dup>
+<div class="card done"><div class="tog"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">16:30 <span class="tag">Puntual</span></span><span class="dish">Merienda de cumpleaños</span><div class="pr" style="min-height:32px"><span class="ci a"><svg><use href="#ute"/></svg></span><small>Dani · comió · 412 kcal</small></div></div><span class="ib"><svg><use href="#more"/></svg></span></div></div>
+<div class="menu" style="top:58px"><span><svg><use href="#pen"/></svg>Editar comida</span><span><svg><use href="#undo"/></svg>Deshacer</span><span class="x"><svg><use href="#trash"/></svg>Borrar comida</span></div>
+<div style="height:120px"></div>
+<div class="card done"><div class="tog"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">23:00 <span class="tag">Puntual</span></span><span class="dish clamp">Un puñado de patatas fritas de bolsa y dos onzas de chocolate negro que trajo Ana</span><div class="pr" style="min-height:32px"><span class="ci a"><svg><use href="#ute"/></svg></span><small class="tn">Dani · comió · 410 kcal estimadas</small></div></div><span class="ib"><svg><use href="#more"/></svg></span></div></div>
+<div class="card done"><div class="tog"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">16:30 <span class="tag">Puntual</span><span class="tag"><svg class="s"><use href="#pin"/></svg>Fuera</span></span><span class="dish">Merienda en la cafetería</span><div class="pr" style="min-height:32px"><span class="ci a"><svg><use href="#pin"/></svg></span><small class="tn">Dani · fuera · 640 kcal estimadas</small></div><p class="estt">Un cruasán a la plancha con mantequilla y un café con leche grande</p></div><span class="ib"><svg><use href="#more"/></svg></span></div></div>
+<div class="card done"><div class="tog"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">16:30 <span class="tag">Puntual</span></span><span class="dish">Merienda en la cafetería</span></div></div>
+<div class="confirm" style="background:var(--card)"><b style="font-weight:650">¿Borrar «Merienda en la cafetería»?</b><small>Se quita del día. Era estimada: no salió nada del stock.</small>
+<div class="two"><div class="b pri" style="background:var(--des)">Borrar</div><div class="b">Cancelar</div></div></div></div>
+</div></div>
+
+<div class="set"><p class="cap"><b>3b · Vista «Casa»</b>Como en la v1 (de los dos: paneles lado a lado y «Hemos comido esto»; de una sola persona: «Solo Ana»). <span class="new">Nuevo</span> cada panel enseña su origen: alimentos con sus cantidades, o lo escrito con «≈ N kcal estimadas» y una marca «Estimado». Debajo del panel, la línea de origen resume la comida entera («Sale del stock lo de Dani · lo de Ana es estimado»). En la confirmada mezclada, cada fila con su origen.</p>
+<div class="ph l" data-dup>
+<div class="seg"><span>Mi día</span><span class="on">Casa</span></div>
+<div class="card now">
+<div class="hdr"><div class="tog" style="flex:1"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">16:30 <span class="now">· Ahora</span> <span class="tag">Puntual</span></span><span style="font-size:19px;font-weight:700">Merienda de cumpleaños</span></div></div><span class="ib"><svg><use href="#more"/></svg></span></div>
+<div class="two">
+<div class="pp"><span class="pn"><i class="dot p1"></i><span class="p1">Dani</span></span><span class="m">Bizcocho</span><span class="q">80<small>g</small></span><span class="m">Café con leche</span><span class="q">200<small>ml</small></span><small class="tn">412 kcal</small></div>
+<div class="pp"><span class="pn"><i class="dot p2"></i><span class="p2">Ana</span></span><span class="tag"><svg class="s"><use href="#txt"/></svg>Estimado</span><span style="font-size:14px" class="clamp">Tarta de queso de la pastelería y un té</span><span class="q">≈ 480<small>kcal</small></span></div>
+</div>
+<p class="orig"><svg><use href="#pkg"/></svg>Sale del stock lo de Dani · lo de Ana es estimado.</p>
+<div class="b pri"><svg><use href="#ute"/></svg>Hemos comido esto</div></div>
+<div class="card"><div class="tog"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">19:30 <span class="tag">Puntual</span><span class="pn" style="font-weight:650;color:var(--mfg)">· Solo <i class="dot p2"></i><span class="p2">Ana</span></span></span><span class="dish">Comida puntual</span></div><svg><use href="#chev"/></svg></div></div>
+<div class="card done"><div class="tog"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">12:30 <span class="tag">Puntual</span></span><span class="dish">Aperitivo con los vecinos</span>
+<div class="pr" style="min-height:32px"><span class="ci a"><svg><use href="#ute"/></svg></span><small class="tn">Dani · comió · 330 kcal</small></div>
+<div class="pr" style="min-height:32px"><span class="ci b"><svg><use href="#ute"/></svg></span><small class="tn">Ana · comió · 260 kcal estimadas</small></div>
+<p class="estt">Aceitunas, unas patatas bravas y un vermú</p></div><span class="ib"><svg><use href="#more"/></svg></span></div></div>
+</div></div>
+
+<!-- ============ 4 ============ -->
+<div class="set"><p class="cap"><b>4 · Texto largo</b>Como en la v1: plegada, el título se corta a 2 líneas; desplegada, entero; la etiqueta no se parte. <span class="new">Nuevo</span> con «Puntual» y «Fuera» juntas, la línea de la hora puede pasar a dos líneas (las etiquetas no se cortan). Lo escrito admite 500 letras y en confirmadas se corta a 2 líneas.</p>
+<div class="ph l" data-dup>
+<div class="card"><div class="tog"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">16:30 <span class="tag">Puntual</span><span class="tag"><svg class="s"><use href="#pin"/></svg>Fuera</span></span><span class="dish clamp">Merienda del cumpleaños de la abuela en casa de los tíos con tarta de queso, chocolate y algo salado</span></div><svg><use href="#chev"/></svg></div></div>
+<div class="card done"><div class="tog"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">23:45 <span class="tag">Puntual</span></span><span class="dish clamp">Recena después del concierto: bocadillo de tortilla de patatas con pimientos</span><div class="pr" style="min-height:32px"><span class="ci a"><svg><use href="#ute"/></svg></span><small class="tn">Dani · comió · 1.024 kcal estimadas</small></div><p class="estt">Bocadillo de barra entera de tortilla de patatas con pimientos verdes fritos, una cerveza de medio litro y un puñado de frutos secos al salir del concierto</p></div><span class="ib"><svg><use href="#more"/></svg></span></div></div>
+</div></div>
+
+<div class="set"><p class="cap"><b>4b · Otra fecha: futura y pasada</b>Decidido: <b style="display:inline;font-size:13px">futura</b>, pendiente, sin «Ahora» ni «He comido esto» hasta ese día, y entra en la compra (solo lo que va con alimentos de casa; lo estimado no pide nada). <b style="display:inline;font-size:13px">Pasada</b>: se guarda ya como hecha, con aviso. <span class="new">Nuevo</span> el aviso dice qué pasa con el stock según el origen: con alimentos, «sale del stock ahora»; si todo es estimado, «no sale nada del stock». La confirmación es siempre a mano (no se apunta sola).</p>
+<div class="ph l" data-dup>
+<div><p class="disp">Sábado 19</p><p class="m">Dentro de 2 días</p></div>
+<div class="card"><div class="tog"><div class="g"><span class="lab">14:00 · Comida</span><span class="dish">Pollo al horno con patata</span></div><svg><use href="#chev"/></svg></div></div>
+<div class="card"><div class="hdr"><div class="tog" style="flex:1"><div class="g"><span class="lab" style="display:flex;align-items:center;gap:6px">17:00 <span class="tag">Puntual</span></span><span class="dish">Chocolate con churros</span><small>Dani y Ana · se apunta ese día</small></div></div><span class="ib"><svg><use href="#more"/></svg></span></div></div>
+<div class="card"><div class="tog"><div class="g"><span class="lab">18:00 · Merienda</span><span class="dish">Fruta y yogur</span></div><svg><use href="#chev"/></svg></div></div>
+<div class="add"><span class="b ghost"><svg><use href="#plus"/></svg>Añadir comida</span></div>
+<div class="card">
+<div class="two"><div class="f"><label>Fecha</label><div class="in"><svg class="s"><use href="#cal"/></svg>15/12/2026</div></div><div class="f"><label>Hora</label><div class="in"><svg class="s"><use href="#clock"/></svg>23:00</div></div></div>
+<div class="warnb"><svg><use href="#tri"/></svg><span><b>Es un día pasado.</b> Se apunta como comida hecha y lo que lleva sale del stock ahora.</span></div>
+<div class="warnb"><svg><use href="#tri"/></svg><span><b>Es un día pasado.</b> Se apunta como comida hecha. Es estimada: no sale nada del stock.</span></div></div>
+</div></div>
+
+<div class="note"><h3>Ya decidido (aplicado en este boceto)</h3><ul>
+<li>«Para quién»: segmentado «Solo yo / Dani y Ana», por defecto «Solo yo», cada uno con lo suyo.</li>
+<li>No sustituye a ninguna comida: se suma al día.</li>
+<li>Fecha futura: entra en la lista de la compra (solo lo que va con alimentos de casa).</li>
+<li>Fecha pasada: se guarda ya como hecha, con aviso.</li>
+<li>Confirmación solo a mano (no se apunta sola).</li>
+<li>Punto de entrada: «+ Añadir comida» al final de la lista del día.</li>
+<li>La tarjeta de la puntual no ofrece «Comí otra cosa» ni «Comí fuera»: se edita o se borra.</li>
+</ul></div>
+
+<div class="note"><h3>Decisiones nuevas para Dani</h3><ol>
+<li><b>¿Cuánto es «a ojo» sin plan?</b> En «Fuera» los tamaños escalan lo planificado de esa comida, pero una puntual no tiene plan. Propuesta: sobre el objetivo de kcal del día de cada persona, Ligera 8 %, Normal 15 %, Copiosa 30 % (para Dani, ≈ 190 / 350 / 700 kcal), y los macros con el mismo reparto que su objetivo diario. Ese reparto es también el que completa proteína, hidratos y grasa si solo se escriben las kcal. Sin objetivo, los tamaños no salen y hay que escribir o calcular.</li>
+<li><b>¿Mezclar en una persona alimentos de casa y algo escrito?</b> Propuesta: no; cada persona va con una de las dos. Si se picó algo del stock y algo que no lo está, se elige «Escribir qué comí» para todo (no descuenta) o se hacen dos comidas puntuales. Alternativa: en «Alimentos de casa», un enlace «+ Algo que no está en casa (estimar)» que añade el bloque de la IA debajo de las filas.</li>
+<li><b>¿Hace falta el interruptor «Fuera de casa»?</b> Propuesta: sí, aunque «Escribir qué comí» ya no descuenta: quita el segmentado (menos ruido), marca la tarjeta con «Fuera» y el icono MapPin en «Hoy», y deja el dato para estadísticas futuras. Alternativa más simple: sin interruptor, solo el segmentado; la tarjeta no distingue fuera de casa.</li>
+</ol></div>
+
+</div>
+<script>
+// Duplica cada pantalla clara en oscuro, al lado (solo para el boceto).
+document.querySelectorAll('[data-dup]').forEach(function(el){var d=el.cloneNode(true);d.classList.remove('l');d.classList.add('d');el.after(d)});
+</script>
+</body></html>

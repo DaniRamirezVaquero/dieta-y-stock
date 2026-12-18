@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   fetchShoppingSkips: vi.fn(),
   fetchMealConfirmations: vi.fn(),
   fetchMealAdditions: vi.fn(),
+  fetchExtraMeals: vi.fn(),
 }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/targetPeriods', async (original) => ({
@@ -52,6 +53,7 @@ vi.mock('@/lib/shoppingSkips', () => ({ fetchShoppingSkips: mocks.fetchShoppingS
 vi.mock('@/lib/foodPresence', () => ({ fetchFoodPresence: mocks.fetchFoodPresence }))
 vi.mock('@/lib/mealLogs', () => ({ fetchMealConfirmations: mocks.fetchMealConfirmations }))
 vi.mock('@/lib/mealAdditions', () => ({ fetchMealAdditions: mocks.fetchMealAdditions }))
+vi.mock('@/lib/extraMealsApi', () => ({ fetchExtraMeals: mocks.fetchExtraMeals }))
 
 import { loadShoppingStatic, loadShoppingStock } from './shoppingWeek'
 
@@ -79,6 +81,7 @@ beforeEach(() => {
   mocks.fetchListPurchases.mockResolvedValue(ok([]))
   mocks.fetchMealConfirmations.mockResolvedValue(ok([]))
   mocks.fetchMealAdditions.mockResolvedValue(ok([]))
+  mocks.fetchExtraMeals.mockResolvedValue(ok([]))
 })
 
 describe('loadShoppingStatic', () => {
@@ -105,6 +108,20 @@ describe('loadShoppingStatic', () => {
     const result = await loadShoppingStatic('h1', MONDAY, '2026-11-05', 'week')
     expect(mocks.fetchMealAdditions).toHaveBeenCalledWith('h1', '2026-11-05', '2026-11-08')
     expect(result.data?.views[1].view.people[0].additions).toEqual([moved])
+  })
+
+  it('cada día lleva sus comidas puntuales; si no se leen, la lista sale con el plan', async () => {
+    const extra = { id: 'e1', date: '2026-11-06', time: '17:00', name: null, away: false, createdBy: 'u1', people: [] }
+    mocks.fetchExtraMeals.mockResolvedValue(ok([extra]))
+    const result = await loadShoppingStatic('h1', MONDAY, '2026-11-05', 'week')
+    expect(mocks.fetchExtraMeals).toHaveBeenCalledWith('h1', '2026-11-05', '2026-11-08')
+    expect(result.data?.views[1].view.extraMeals).toEqual([extra])
+    expect(result.data?.views[0].view.extraMeals).toEqual([])
+
+    mocks.fetchExtraMeals.mockResolvedValue(fail)
+    const failed = await loadShoppingStatic('h1', MONDAY, '2026-11-05', 'week')
+    expect(failed.error).toBeNull()
+    expect(failed.data?.views[1].view.extraMeals).toEqual([])
   })
 
   it('si no se puede leer lo añadido, la lista sale sin ello', async () => {

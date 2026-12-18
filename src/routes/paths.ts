@@ -33,6 +33,7 @@ export const ROUTES = {
   importDiet: '/mas/dietas/importar',
   cookingCard: '/ficha/:date/:meal',
   confirmMeal: '/comida/:date/:meal',
+  extraMeal: '/comida-puntual',
   signIn: '/entrar',
   signUp: '/crear-cuenta',
   welcome: '/bienvenida',
@@ -143,4 +144,16 @@ export function todayPath(date: string, today: string, meal?: MealType, scope: D
   if (date !== today) params.set(DAY_PARAM, date)
   if (meal) params.set(MEAL_PARAM, meal)
   return withQuery(ROUTES.today, withScope(params, scope))
+}
+
+// «Añadir comida» (fase 48): el formulario de la comida puntual. `?fecha=` el día (sin él, hoy), `?editar=<id>` la que
+// se edita y `?vista=casa` la vista de «Hoy» a la que se vuelve.
+export const EXTRA_DATE_PARAM = 'fecha'
+export const EXTRA_EDIT_PARAM = 'editar'
+type ExtraOptions = { date?: string; edit?: string; scope?: DayScope }
+export function extraMealPath(options: ExtraOptions = {}): string {
+  const params = new URLSearchParams()
+  if (options.date) params.set(EXTRA_DATE_PARAM, options.date)
+  if (options.edit) params.set(EXTRA_EDIT_PARAM, options.edit)
+  return withQuery(ROUTES.extraMeal, withScope(params, options.scope ?? 'mine'))
 }

@@ -79,6 +79,12 @@ class Accumulator {
     )
   }
 
+  // Una comida puntual no es de ninguna comida del plan: suma gramos (sin margen), sin nota y sin `uses` (sus
+  // consumidores van por fecha y comida, y la puntual no tiene comida).
+  addExtra(foodId: string, grams: number, date: string) {
+    this.update(foodId, date, (current) => ({ ...current, grams: current.grams + grams }))
+  }
+
   markToTaste(foodId: string, date: string) {
     this.update(foodId, date, (current) => ({ ...current, toTaste: true }))
   }
@@ -182,6 +188,18 @@ export function computeNeeds({ days, batches, prepared, today }: NeedsInput): Ne
         if (owner === entry.option.id) acc.add(line.foodId, line.grams, date, use)
       } else {
         acc.add(line.foodId, line.grams * present.length, date, use)
+      }
+    }
+  }
+  // Comidas puntuales (fase 48) de los días de la lista: lo de alimentos de casa que aún no ha salido del stock (nadie
+  // confirmado) y no es de un día pasado, por persona. Lo estimado y lo de fuera de casa no entran.
+  for (const { date, view } of days) {
+    if (date < today) continue
+    for (const extra of view.extraMeals ?? []) {
+      if (extra.date !== date || extra.away) continue
+      for (const person of extra.people) {
+        if (person.source !== 'foods' || person.confirmedAt !== null) continue
+        for (const item of person.items) acc.addExtra(item.foodId, item.grams, date)
       }
     }
   }

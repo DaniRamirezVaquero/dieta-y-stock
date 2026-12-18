@@ -290,7 +290,7 @@ select ok(not has_function_privilege('anon',
 select ok(has_function_privilege('authenticated',
   'public.undo_meal_confirmation(uuid, date, public.meal_type, uuid)', 'execute'), 'authenticated sí');
 select ok(not has_function_privilege('authenticated',
-  'private.consume_food(uuid, uuid, numeric, date, public.meal_type, uuid, uuid)', 'execute'),
+  'private.consume_food(uuid, uuid, numeric, date, public.meal_type, uuid, uuid, uuid)', 'execute'),
   'consume_food sigue sin ejecutarse desde la API');
 select ok(not has_function_privilege('authenticated',
   'private.consume_dish(uuid, uuid, numeric, date, public.meal_type, uuid, uuid)', 'execute'),

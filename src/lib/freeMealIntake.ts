@@ -1,4 +1,5 @@
 import type { DayView } from '@/lib/dayView'
+import { extraIntakeOn } from '@/lib/extraMeals'
 import { dayIntake, plannedMealMacros } from '@/lib/mealIntake'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { addMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
@@ -25,15 +26,16 @@ export function freeMealIntake(
   return parts.length === 0 ? null : parts.reduce(addMacros, ZERO_MACROS)
 }
 
-// Todo lo comido por una persona ese día: sus confirmaciones más sus comidas libres.
+// Todo lo comido por una persona ese día: sus confirmaciones, sus comidas libres y sus puntuales confirmadas (fase 48;
+// solo cuentan si la vista las lleva).
 export function eatenOn(
-  view: Pick<DayView, 'menu' | 'people'>,
+  view: Pick<DayView, 'menu' | 'people' | 'extraMeals'>,
   confirmations: MealConfirmation[],
   date: string,
   now: Date,
   userId: string,
 ): Macros | null {
-  const parts = [dayIntake(confirmations, userId), freeMealIntake(view, confirmations, date, now, userId)].filter(
+  const parts = [dayIntake(confirmations, userId), freeMealIntake(view, confirmations, date, now, userId), extraIntakeOn(view.extraMeals, date, userId)].filter(
     (item): item is Macros => item !== null,
   )
   return parts.length === 0 ? null : parts.reduce(addMacros, ZERO_MACROS)

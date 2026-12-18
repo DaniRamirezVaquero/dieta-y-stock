@@ -15,6 +15,9 @@ import {
   type WeeklyRate,
 } from '@/lib/weightTrend'
 
+// El más reciente de dos días opcionales.
+const latestDay = (a: string | null, b: string | null): string | null => (a === null ? b : b === null ? a : a > b ? a : b)
+
 export type ProgressView = { series: TrendPoint[]; rate: WeeklyRate; verdict: Verdict }
 
 // Todo lo que enseña la pestaña «Peso» arriba: la tendencia, el ritmo y el veredicto frente a lo que espera el objetivo.
@@ -30,14 +33,18 @@ export function buildProgressView(
   const series = trendSeries(dailyWeights(measurements))
   const rate = weeklyRate(series, today)
   const status = targetFor(profile, measurements, now, activity, [...periods])
-  const adjustmentPct = status.status === 'ready' ? (status.period?.goalAdjustmentPct ?? profile?.goalAdjustmentPct ?? 0) : 0
+  const baseAdjustmentPct = status.status === 'ready' ? (status.period?.goalAdjustmentPct ?? profile?.goalAdjustmentPct ?? 0) : 0
+  // Fase 43 E: una corrección de kcal aceptada mueve el déficit real (y lo que espera el objetivo); sin ella, el ajuste del perfil.
+  const correction = profile?.kcalCorrection ?? 0
+  const adjustmentPct =
+    status.status === 'ready' && correction !== 0 ? baseAdjustmentPct + (correction / status.target.tdeeKcal) * 100 : baseAdjustmentPct
   const expected =
     status.status === 'ready' && rate.trendKg !== null ? expectedRate(status.target.tdeeKcal, adjustmentPct, rate.trendKg) : null
   const verdict = progressVerdict({
     rate,
     expected,
     adjustmentPct,
-    changeOn: profile ? lastObjectiveChange(periods, profile.userId, today) : null,
+    changeOn: latestDay(profile ? lastObjectiveChange(periods, profile.userId, today) : null, correction !== 0 ? (profile?.kcalCorrectionOn ?? null) : null),
     today,
     recomposition: recompositionSignal(measurements),
   })

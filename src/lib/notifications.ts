@@ -25,6 +25,10 @@ export type NotificationSettings = {
   autoConfirmEnabled: boolean
   // A la hora de la comida del batido y 1 h después si sigue sin marcar.
   shakeEnabled: boolean
+  // Fase 43 D: recordatorio de pesarse, solo si aún no hay pesaje ese día. DESACTIVADO por defecto (hay que activarlo).
+  weighEnabled: boolean
+  weighWeekdayTime: string
+  weighWeekendTime: string
 }
 
 // Mismos valores que los defectos de la tabla notification_settings: sin fila, todo activo.
@@ -38,6 +42,10 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   missingMorningTime: '10:00',
   autoConfirmEnabled: true,
   shakeEnabled: true,
+  // Mismos valores que weigh_* de la tabla: apagado, 7:00 los laborables y 8:30 los fines de semana.
+  weighEnabled: false,
+  weighWeekdayTime: '07:00',
+  weighWeekendTime: '08:30',
 }
 
 export const COOKING_LEAD_MIN = { min: 0, max: 180 }
@@ -53,6 +61,8 @@ export function validateNotificationSettings(settings: NotificationSettings): Re
   if (!TIME_PATTERN.test(settings.missingTime)) return failure(INVALID_TIME, 'missingTime')
   if (!TIME_PATTERN.test(settings.missingMorningTime)) return failure(INVALID_TIME, 'missingMorningTime')
   if (!TIME_PATTERN.test(settings.thawTime)) return failure(INVALID_TIME, 'thawTime')
+  if (!TIME_PATTERN.test(settings.weighWeekdayTime)) return failure(INVALID_TIME, 'weighWeekdayTime')
+  if (!TIME_PATTERN.test(settings.weighWeekendTime)) return failure(INVALID_TIME, 'weighWeekendTime')
   const lead = settings.cookingLeadMin
   if (!Number.isInteger(lead) || lead < COOKING_LEAD_MIN.min || lead > COOKING_LEAD_MIN.max) {
     return failure(INVALID_LEAD, 'cookingLeadMin')
@@ -60,18 +70,33 @@ export function validateNotificationSettings(settings: NotificationSettings): Re
   return success(settings)
 }
 
+type NotificationSettingsRow = {
+  thaw_enabled: boolean
+  thaw_time: string
+  cooking_enabled: boolean
+  cooking_lead_min: number
+  missing_enabled: boolean
+  missing_time: string
+  missing_morning_time: string
+  auto_confirm_enabled: boolean
+  shake_enabled: boolean
+  weigh_enabled?: boolean
+  weigh_weekday_time?: string
+  weigh_weekend_time?: string
+}
+
 export async function fetchNotificationSettings(
   householdId: string,
   userId: string,
 ): Promise<Result<NotificationSettings>> {
-  const { data, error } = await supabase
-    .from('notification_settings')
-    .select(
-      'thaw_enabled, thaw_time, cooking_enabled, cooking_lead_min, missing_enabled, missing_time, missing_morning_time, auto_confirm_enabled, shake_enabled',
-    )
-    .eq('household_id', householdId)
-    .eq('user_id', userId)
-    .maybeSingle()
+  const base =
+    'thaw_enabled, thaw_time, cooking_enabled, cooking_lead_min, missing_enabled, missing_time, missing_morning_time, auto_confirm_enabled, shake_enabled'
+  const read = (columns: string) =>
+    supabase.from('notification_settings').select(columns).eq('household_id', householdId).eq('user_id', userId).maybeSingle()
+  let result = await read(`${base}, weigh_enabled, weigh_weekday_time, weigh_weekend_time`)
+  // Sin la migración de la fase 43 D (el cliente puede llegar antes): se leen las de siempre y el recordatorio sale apagado.
+  if (result.error) result = await read(base)
+  const { data, error } = result as { data: NotificationSettingsRow | null; error: unknown }
   if (error) return failure(LOAD_FAILED)
   if (!data) return success(DEFAULT_NOTIFICATION_SETTINGS)
   return success({
@@ -84,6 +109,9 @@ export async function fetchNotificationSettings(
     missingMorningTime: shortTime(data.missing_morning_time),
     autoConfirmEnabled: data.auto_confirm_enabled,
     shakeEnabled: data.shake_enabled,
+    weighEnabled: data.weigh_enabled ?? DEFAULT_NOTIFICATION_SETTINGS.weighEnabled,
+    weighWeekdayTime: data.weigh_weekday_time ? shortTime(data.weigh_weekday_time) : DEFAULT_NOTIFICATION_SETTINGS.weighWeekdayTime,
+    weighWeekendTime: data.weigh_weekend_time ? shortTime(data.weigh_weekend_time) : DEFAULT_NOTIFICATION_SETTINGS.weighWeekendTime,
   })
 }
 
@@ -106,6 +134,9 @@ export async function saveNotificationSettings(
       missing_morning_time: settings.missingMorningTime,
       auto_confirm_enabled: settings.autoConfirmEnabled,
       shake_enabled: settings.shakeEnabled,
+      weigh_enabled: settings.weighEnabled,
+      weigh_weekday_time: settings.weighWeekdayTime,
+      weigh_weekend_time: settings.weighWeekendTime,
     },
   })
   return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : success(settings)

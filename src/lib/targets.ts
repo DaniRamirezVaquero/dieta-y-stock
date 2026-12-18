@@ -39,6 +39,8 @@ export type TargetInput = {
   heightCm: number
   activityLevel: ActivityLevel
   goalAdjustmentPct: number
+  // Fase 43 E: kcal que suma (o resta) una propuesta de ajuste aceptada, sobre el gasto con el ajuste; ausente = 0.
+  kcalCorrection?: number
   proteinGPerKg: number
   // Fase 36 B: mínimo de proteína (g/kg); opcional para quien solo quiere el objetivo.
   proteinMinGPerKg?: number
@@ -101,7 +103,7 @@ export function computeDailyTarget(input: TargetInput, on: Date): DailyTarget {
   const days = input.activityDays ?? null
   const measured = measuredActivity(days, bmr)
   const tdee = measured ? bmr * MEASURED_REST_FACTOR + measured.activeKcal : bmr * ACTIVITY_FACTOR[input.activityLevel]
-  const kcal = tdee * (1 + input.goalAdjustmentPct / 100)
+  const kcal = tdee * (1 + input.goalAdjustmentPct / 100) + (input.kcalCorrection ?? 0)
 
   const protein = input.proteinGPerKg * weightKg
   const fat = input.fatGPerKg * weightKg
@@ -181,6 +183,7 @@ export function targetFor(
       heightCm: profile.heightCm,
       activityLevel: profile.activityLevel,
       goalAdjustmentPct: profile.goalAdjustmentPct,
+      kcalCorrection: profile.kcalCorrection ?? 0,
       proteinGPerKg: profile.proteinGPerKg,
       proteinMinGPerKg: profile.proteinMinGPerKg,
       fatGPerKg: profile.fatGPerKg,

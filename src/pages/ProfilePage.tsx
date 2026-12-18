@@ -25,6 +25,7 @@ import { targetFor } from '@/lib/targets'
 import { MealTimesForm } from '@/pages/profile/MealTimesForm'
 import { proteinFoodsOf, type ProteinFood } from '@/pages/profile/mealSettings'
 import { ProfileForm, ProfileReadOnly } from '@/pages/profile/ProfileForm'
+import { KcalCorrectionCard } from '@/pages/profile/KcalCorrectionCard'
 import { PeriodsSection } from '@/pages/profile/PeriodsSection'
 import { ProteinWeekCard } from '@/pages/profile/ProteinWeekCard'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
@@ -95,7 +96,13 @@ function ProfileContent({
   async function handleProfileSubmit(next: Profile): Promise<string | null> {
     const { data, error } = await saveProfile(membership.householdId, next, today)
     if (error) return error.message
-    onProfileSaved(data)
+    // El formulario no toca la corrección de kcal (fase 43 E): se conserva la que ya había.
+    onProfileSaved({
+      ...data,
+      kcalCorrection: profile?.kcalCorrection ?? 0,
+      kcalCorrectionOn: profile?.kcalCorrectionOn ?? null,
+      kcalProposalOn: profile?.kcalProposalOn ?? null,
+    })
     return null
   }
 
@@ -115,6 +122,7 @@ function ProfileContent({
             activityLevel={profile.activityLevel}
             goalAdjustmentPct={status.period?.goalAdjustmentPct ?? profile.goalAdjustmentPct}
             periodName={status.period?.name}
+            kcalCorrection={profile.kcalCorrection ?? 0}
           />
         ) : (
           <Card>
@@ -126,6 +134,18 @@ function ProfileContent({
           </Card>
         )}
       </Section>
+
+      {profile && (profile.kcalCorrection ?? 0) !== 0 && (
+        <div className="pt-[18px]">
+          <KcalCorrectionCard
+            householdId={membership.householdId}
+            profile={profile}
+            today={today}
+            canEdit={canEdit}
+            onChange={(changes) => onProfileSaved({ ...profile, ...changes })}
+          />
+        </div>
+      )}
 
       {status.status === 'ready' && profile && (
         <div className="pt-[18px]">

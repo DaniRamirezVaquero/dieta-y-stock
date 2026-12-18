@@ -18,6 +18,9 @@ const sameSettings = (a: NotificationSettings, b: NotificationSettings): boolean
   a.cookingEnabled === b.cookingEnabled &&
   a.autoConfirmEnabled === b.autoConfirmEnabled &&
   a.shakeEnabled === b.shakeEnabled &&
+  a.weighEnabled === b.weighEnabled &&
+  a.weighWeekdayTime === b.weighWeekdayTime &&
+  a.weighWeekendTime === b.weighWeekendTime &&
   Object.is(a.cookingLeadMin, b.cookingLeadMin)
 
 // Guardado automático: la casilla guarda al cambiar; la hora y los minutos, al salir del campo si son válidos.
@@ -31,6 +34,11 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
   const [lead, setLead] = useState(String(initial.cookingLeadMin))
   const [shakeEnabled, setShakeEnabled] = useState(initial.shakeEnabled)
   const [autoConfirmEnabled, setAutoConfirmEnabled] = useState(initial.autoConfirmEnabled)
+  const [weighEnabled, setWeighEnabled] = useState(initial.weighEnabled)
+  const [weekdayTime, setWeekdayTime] = useState(initial.weighWeekdayTime)
+  const [weekendTime, setWeekendTime] = useState(initial.weighWeekendTime)
+  const [weekdayTouched, setWeekdayTouched] = useState(false)
+  const [weekendTouched, setWeekendTouched] = useState(false)
   // Un campo solo marca su error después de haber salido de él.
   const [missingTouched, setMissingTouched] = useState(false)
   const [morningTouched, setMorningTouched] = useState(false)
@@ -44,6 +52,8 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
   const morningErrorId = useId()
   const timeErrorId = useId()
   const leadErrorId = useId()
+  const weekdayErrorId = useId()
+  const weekendErrorId = useId()
 
   // Vacío no es 0: Number('') daría 0 y guardaría «0 minutos» sin que se haya escrito nada.
   const build = (overrides: Partial<NotificationSettings> = {}): NotificationSettings => ({
@@ -56,6 +66,9 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
     missingMorningTime: morningTime,
     autoConfirmEnabled,
     shakeEnabled,
+    weighEnabled,
+    weighWeekdayTime: weekdayTime,
+    weighWeekendTime: weekendTime,
     ...overrides,
   })
 
@@ -66,6 +79,8 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
   const morningError = fieldError('missingMorningTime', morningTouched)
   const timeError = fieldError('thawTime', timeTouched)
   const leadError = fieldError('cookingLeadMin', leadTouched)
+  const weekdayError = fieldError('weighWeekdayTime', weekdayTouched)
+  const weekendError = fieldError('weighWeekendTime', weekendTouched)
 
   async function commit(next: NotificationSettings) {
     // Con algún campo inválido no se guarda nada: su error ya está bajo el campo.
@@ -241,6 +256,64 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
         <p className="-mt-2 text-label font-normal text-muted-foreground">
           Si una comida tuya se apunta sola, te aviso para que la revises.
         </p>
+      </Card>
+      <Card>
+        <CardTitle>Pesarte</CardTitle>
+        <CheckboxRow
+          label="Recordarme que me pese"
+          checked={weighEnabled}
+          onChange={(value) => {
+            setWeighEnabled(value)
+            setSaved(false)
+            void commit(build({ weighEnabled: value }))
+          }}
+        />
+        <p className="-mt-2 text-label font-normal text-muted-foreground">
+          Solo si aún no hay un pesaje de ese día. Al abrir el aviso sincronizo Health Connect y, si sigue sin haber peso, te
+          dejo apuntarlo.
+        </p>
+        <Field
+          label="Hora entre semana"
+          type="time"
+          className="tabular-nums"
+          disabled={!weighEnabled}
+          errorId={weekdayError ? weekdayErrorId : undefined}
+          value={weekdayTime}
+          onChange={(event) => {
+            setSaved(false)
+            setWeekdayTime(event.target.value)
+          }}
+          onBlur={() => {
+            setWeekdayTouched(true)
+            void commit(build())
+          }}
+        />
+        {weekdayError && (
+          <p id={weekdayErrorId} className="-mt-2 text-label text-destructive">
+            {weekdayError}
+          </p>
+        )}
+        <Field
+          label="Hora en fin de semana"
+          type="time"
+          className="tabular-nums"
+          disabled={!weighEnabled}
+          errorId={weekendError ? weekendErrorId : undefined}
+          value={weekendTime}
+          onChange={(event) => {
+            setSaved(false)
+            setWeekendTime(event.target.value)
+          }}
+          onBlur={() => {
+            setWeekendTouched(true)
+            void commit(build())
+          }}
+        />
+        {weekendError && (
+          <p id={weekendErrorId} className="-mt-2 text-label text-destructive">
+            {weekendError}
+          </p>
+        )}
       </Card>
       {saveError && (
         <p role="alert" className="text-body text-destructive">

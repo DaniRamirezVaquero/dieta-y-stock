@@ -1,5 +1,5 @@
 import { ArrowLeft, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { Loading } from '@/components/Loading'
@@ -10,7 +10,8 @@ import { Card } from '@/components/ui/card'
 import { todayISO } from '@/lib/dates'
 import { measureGroups, type ChartPeriod } from '@/lib/measureStats'
 import { buildProgressView } from '@/lib/progressView'
-import { PERSON_PARAM, ROUTES, TAB_PARAM, type ProgressView } from '@/routes/paths'
+import { hasWeighInOn, syncHealthForWeigh } from '@/lib/weighReminder'
+import { PERSON_PARAM, ROUTES, TAB_PARAM, WEIGH_PARAM, type ProgressView } from '@/routes/paths'
 import { FoodTab } from '@/pages/progress/FoodTab'
 import { MeasureCards } from '@/pages/progress/MeasureCards'
 import { MeasurementsHistory } from '@/pages/progress/MeasurementsHistory'
@@ -19,6 +20,7 @@ import { QuickWeight } from '@/pages/progress/QuickWeight'
 import { ReviewCard } from '@/pages/progress/ReviewCard'
 import { usePhotos } from '@/pages/progress/usePhotos'
 import { useProgressData, type ProgressData } from '@/pages/progress/useProgressData'
+import { KcalProposalCard } from '@/pages/progress/KcalProposalCard'
 import { VerdictCard } from '@/pages/progress/VerdictCard'
 import { WeightChart } from '@/pages/progress/WeightChart'
 
@@ -30,6 +32,8 @@ type ScreenProps = {
   onPerson: (userId: string) => void
   view: ProgressView
   onView: (view: ProgressView) => void
+  // Fase 43 D: se abrió desde el aviso de pesarse: tras sincronizar Health Connect, si no hay peso de hoy se abre «Apuntar peso de hoy».
+  openWeigh?: boolean
 }
 
 // Qué plegable está abierto: son exclusivos («Fotos» e «Historial de medidas»).
@@ -37,10 +41,12 @@ type Panel = 'photos' | 'history' | null
 
 function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData; changeMeasurements: (update: (current: ProgressData['measurements']) => ProgressData['measurements']) => void }) {
   const { householdId, userId, meId, isAdmin, onPerson, changeMeasurements, view: tab, onView } = props
-  const { members, profile, measurements, activity, periods } = data
+  const { members, measurements, activity, periods } = data
+  // El perfil cambia aquí al aceptar o aparcar una propuesta de kcal (fase 43 E).
+  const [profile, setProfile] = useState(data.profile)
   const [period, setPeriod] = useState<ChartPeriod>('4w')
   const [panel, setPanel] = useState<Panel>(null)
-  const [quick, setQuick] = useState(false)
+  const [quick, setQuick] = useState(() => props.openWeigh === true && (isAdmin || userId === meId) && !hasWeighInOn(measurements, todayISO()))
   const [nextReviewOn, setNextReviewOn] = useState<string | null>(profile?.nextReviewOn ?? null)
   // Las fotos son privadas: solo las de quien mira (ni el admin ve las de la pareja).
   const ownPhotos = userId === meId
@@ -91,6 +97,18 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
         ) : (
           <>
           <VerdictCard verdict={progress.verdict} rate={progress.rate} />
+          <KcalProposalCard
+            householdId={householdId}
+            userId={userId}
+            profile={profile}
+            measurements={measurements}
+            periods={periods}
+            activity={activity}
+            today={today}
+            recomposition={progress.verdict.kind === 'recomposition'}
+            canEdit={canEdit}
+            onProfileChange={(changes) => setProfile((current) => (current ? { ...current, ...changes } : current))}
+          />
           <Card>
             <WeightChart
               series={progress.series}
@@ -171,13 +189,42 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
 const withView = (params: Record<string, string>, view: ProgressView): Record<string, string> =>
   view === 'comida' ? { ...params, [TAB_PARAM]: view } : params
 
+// Fase 43 D: al abrir el aviso de pesarse (`?pesar=1`, solo en la propia pantalla) se sincroniza Health Connect antes de cargar
+// «Progreso»; luego, si no hay peso de hoy, se abre «Apuntar peso de hoy». Devuelve si hay que esperar y si hay que abrirlo.
+function useWeighIntent(requested: boolean, householdId: string | undefined, userId: string, today: string) {
+  const [doneFor, setDoneFor] = useState<string | null>(null)
+  const pending = requested && doneFor !== userId
+  useEffect(() => {
+    if (!pending || !householdId) return
+    let active = true
+    void syncHealthForWeigh(householdId, userId, today).finally(() => {
+      if (active) setDoneFor(userId)
+    })
+    return () => {
+      active = false
+    }
+  }, [pending, householdId, userId, today])
+  return { waiting: pending, openWeigh: requested && !pending }
+}
+
 export function ProgressPage() {
   const auth = useAuth()
   const [params, setParams] = useSearchParams()
-  if (auth.status !== 'signedIn' || !auth.membership) return null
-  const meId = auth.session.user.id
+  const meId = auth.status === 'signedIn' ? auth.session.user.id : ''
   const userId = params.get(PERSON_PARAM) ?? meId
   const view: ProgressView = params.get(TAB_PARAM) === 'comida' ? 'comida' : 'peso'
+  const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
+  const requested = params.get(WEIGH_PARAM) === '1' && userId === meId && view === 'peso'
+  const { waiting, openWeigh } = useWeighIntent(requested, householdId, userId, todayISO())
+  if (auth.status !== 'signedIn' || !auth.membership) return null
+  if (waiting) {
+    return (
+      <>
+        <PageHeader title="Progreso" />
+        <Loading />
+      </>
+    )
+  }
   return (
     <ProgressScreen
       key={userId}
@@ -188,6 +235,7 @@ export function ProgressPage() {
       onPerson={(next) => setParams(withView({ [PERSON_PARAM]: next }, view), { replace: true })}
       view={view}
       onView={(next) => setParams(withView({ [PERSON_PARAM]: userId }, next), { replace: true })}
+      openWeigh={openWeigh}
     />
   )
 }

@@ -31,6 +31,11 @@ export type Profile = {
   shakeReplacesMeal: boolean
   // Fase 43 C: el día de la próxima revisión (Tanita, perímetros y fotos); null = sin programar.
   nextReviewOn?: string | null | undefined
+  // Fase 43 E: kcal que una propuesta aceptada suma (o resta) al objetivo; 0 o ausente = sin corrección. `kcalCorrectionOn`:
+  // el día en que se aceptó. `kcalProposalOn`: el día de la última decisión (aceptar o «Ahora no»).
+  kcalCorrection?: number | undefined
+  kcalCorrectionOn?: string | null | undefined
+  kcalProposalOn?: string | null | undefined
 }
 
 export type ShakeMeal = 'mid_morning' | 'snack'
@@ -81,6 +86,8 @@ export const BICEPS_CM: Range = { min: 15, max: 100 }
 export const QUAD_CM: Range = { min: 25, max: 150 }
 export const GLUTE_CM: Range = { min: 40, max: 250 }
 export const NOTES_MAX = 200
+// Mismo tope que el CHECK de `kcal_correction` (fase 43 E).
+export const KCAL_CORRECTION_MAX = 500
 const BIRTH_DATE_MIN = '1900-01-01'
 const OPTIONAL_RANGES = {
   bodyFatPct: { label: 'El % de grasa', unit: '%', ...BODY_FAT_PCT },
@@ -107,6 +114,8 @@ const UNIQUE_VIOLATION = '23505'
 
 const PROFILE_COLUMNS =
   'user_id, sex, birth_date, height_cm, activity_level, use_health_activity, goal, goal_adjustment_pct, protein_g_per_kg, protein_min_g_per_kg, fat_g_per_kg, lunch_share_pct, shake_enabled, shake_meal, shake_food_id, shake_replaces_meal, next_review_on'
+// Con las columnas de la fase 43 E; si la migración aún no está, se lee sin ellas (la corrección vale 0).
+const PROFILE_COLUMNS_E = `${PROFILE_COLUMNS}, kcal_correction, kcal_correction_on, kcal_proposal_on`
 const MEASUREMENT_COLUMNS =
   'id, user_id, measured_on, source, weight_kg, body_fat_pct, muscle_mass_kg, bone_mass_kg, water_pct, visceral_fat, device_bmr_kcal, waist_cm, hip_cm, chest_cm, biceps_right_cm, biceps_left_cm, quad_right_cm, quad_left_cm, glute_cm, notes'
 
@@ -116,7 +125,8 @@ type MeasurementRow = Database['public']['Tables']['body_measurements']['Row']
 const toNumberOrNull = (value: number | string | null): number | null => (value === null ? null : Number(value))
 
 // `shake_dose_g` sigue en la tabla, pero ya no se usa: la dosis del batido se calcula.
-type ProfileColumns = Omit<ProfileRow, 'household_id' | 'updated_at' | 'shake_dose_g'>
+type ProfileColumns = Omit<ProfileRow, 'household_id' | 'updated_at' | 'shake_dose_g' | 'kcal_correction' | 'kcal_correction_on' | 'kcal_proposal_on'> &
+  Partial<Pick<ProfileRow, 'kcal_correction' | 'kcal_correction_on' | 'kcal_proposal_on'>>
 
 function toProfile(row: ProfileColumns): Profile {
   return {
@@ -137,6 +147,9 @@ function toProfile(row: ProfileColumns): Profile {
     shakeFoodId: row.shake_food_id,
     shakeReplacesMeal: row.shake_replaces_meal,
     nextReviewOn: row.next_review_on,
+    kcalCorrection: row.kcal_correction,
+    kcalCorrectionOn: row.kcal_correction_on,
+    kcalProposalOn: row.kcal_proposal_on,
   }
 }
 
@@ -216,6 +229,9 @@ export function validateMeasurement(draft: MeasurementDraft, today: string): Res
 }
 
 export async function fetchProfiles(householdId: string): Promise<Result<Profile[]>> {
+  const full = await supabase.from('person_profiles').select(PROFILE_COLUMNS_E).eq('household_id', householdId)
+  if (!full.error) return success(full.data.map(toProfile))
+  // Sin la migración de la fase 43 E (el cliente puede llegar antes): se leen las columnas de siempre.
   const { data, error } = await supabase.from('person_profiles').select(PROFILE_COLUMNS).eq('household_id', householdId)
   if (error) return failure(error.message)
   return success(data.map(toProfile))
@@ -287,6 +303,37 @@ export async function saveNextReview(householdId: string, userId: string, day: s
   if (error) return failure(SAVE_ERROR_MESSAGE)
   if (data.length === 0) return failure('Completa antes tu perfil para programar la revisión.')
   return success(day)
+}
+
+// Fase 43 E. Aceptar una propuesta de kcal: la corrección (kcal que suma o resta al objetivo) queda en el perfil con su fecha y
+// cuenta como decisión de hoy. `kcal` = 0 la quita (la fecha de la última decisión no cambia).
+export async function saveKcalCorrection(householdId: string, userId: string, kcal: number, today: string): Promise<Result<Pick<Profile, 'kcalCorrection' | 'kcalCorrectionOn' | 'kcalProposalOn'>>> {
+  if (!Number.isInteger(kcal) || Math.abs(kcal) > KCAL_CORRECTION_MAX) return failure(`La corrección va de −${KCAL_CORRECTION_MAX} a ${KCAL_CORRECTION_MAX} kcal.`)
+  const accepted = kcal !== 0
+  const { data, error } = await supabase
+    .from('person_profiles')
+    .update({ kcal_correction: kcal, kcal_correction_on: accepted ? today : null, ...(accepted ? { kcal_proposal_on: today } : {}) })
+    .eq('household_id', householdId)
+    .eq('user_id', userId)
+    .select('kcal_correction, kcal_correction_on, kcal_proposal_on')
+  if (error) return failure(SAVE_ERROR_MESSAGE)
+  if (data.length === 0) return failure(PERMISSION_MESSAGE)
+  markPlanChanged()
+  const row = data[0]
+  return success({ kcalCorrection: row.kcal_correction, kcalCorrectionOn: row.kcal_correction_on, kcalProposalOn: row.kcal_proposal_on })
+}
+
+// «Ahora no»: la propuesta se aparca hasta la siguiente ventana (14 días desde hoy). Nada más cambia.
+export async function saveProposalDeclined(householdId: string, userId: string, today: string): Promise<Result<string>> {
+  const { data, error } = await supabase
+    .from('person_profiles')
+    .update({ kcal_proposal_on: today })
+    .eq('household_id', householdId)
+    .eq('user_id', userId)
+    .select('user_id')
+  if (error) return failure(SAVE_ERROR_MESSAGE)
+  if (data.length === 0) return failure(PERMISSION_MESSAGE)
+  return success(today)
 }
 
 export async function saveMeasurement(

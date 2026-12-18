@@ -15,6 +15,7 @@ import {
   pickMainOption,
   toggleOption,
 } from '@/lib/dietChoices'
+import { matchSummary } from '@/lib/dietChoicesMatch'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { LIGHT_MEALS } from '@/lib/dietOptions'
 import { usePersistedState } from '@/lib/usePersistedState'
@@ -24,6 +25,7 @@ import { ChoicesFooter } from './choices/ChoicesFooter'
 import { DrinkChoice } from './choices/DrinkChoice'
 import { ItemGroupChoices } from './choices/ItemGroupChoices'
 import { LightMealChoices } from './choices/LightMealChoices'
+import { MatchNotice } from './choices/MatchNotice'
 import { MainMealChoices } from './choices/MainMealChoices'
 import { OwnArrivedNote, OwnWaitingNote } from './choices/OwnNotes'
 import { useChoicesData, useDietChoices, type ChoicesData } from './choices/useDietChoices'
@@ -31,7 +33,7 @@ import { useChoicesData, useDietChoices, type ChoicesData } from './choices/useD
 type ChoicesFormProps = { householdId: string; data: ChoicesData }
 
 function ChoicesForm({ householdId, data }: ChoicesFormProps) {
-  const { diet, draft, error, edit, saved, saving, saveError, proposed, blocker, rootRef, statusRef, save } =
+  const { diet, draft, error, edit, saved, saving, saveError, proposed, blocker, rootRef, statusRef, match, save } =
     useDietChoices(householdId, data)
   const thisMonday = mondayOf(todayISO())
   const startMonday = mondayOf(diet.startsOn)
@@ -58,6 +60,7 @@ function ChoicesForm({ householdId, data }: ChoicesFormProps) {
   // El margen de desplazamiento evita que el pie fijo tape lo que recibe el foco.
   return (
     <div ref={rootRef} className="flex flex-col gap-2 [&_:is(input,button,a)]:scroll-mb-24">
+      {match && <MatchNotice summary={matchSummary(match, diet, draft)} />}
       {arrived > 0 && !arrivedSeen && <OwnArrivedNote count={arrived} />}
       {MEAL_ORDER.filter((meal) => LIGHT_MEALS.includes(meal)).map((meal) => {
         const section = lights.find((candidate) => candidate.meal === meal)
@@ -70,6 +73,7 @@ function ChoicesForm({ householdId, data }: ChoicesFormProps) {
                 slots={section.slots}
                 draft={draft}
                 error={error}
+                match={match}
                 onToggle={(optionId, selected) => edit(toggleOption(draft, optionId, selected))}
               />
             )}
@@ -83,6 +87,7 @@ function ChoicesForm({ householdId, data }: ChoicesFormProps) {
         rotationWeeks={diet.rotationWeeks}
         draft={draft}
         error={error}
+        match={match}
         onPick={(slot, optionId) => edit(pickMainOption(draft, slot, optionId))}
         onToggle={(optionId, selected) => edit(toggleOption(draft, optionId, selected))}
       />

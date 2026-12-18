@@ -128,12 +128,12 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await addMeasurement(page, '83', '22')
 
   await page.goto('/mas/dietas/importar')
-  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' }).click()
   await page.getByLabel('JSON de la dieta').fill(DIET_JSON)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
   await expect(page.getByRole('heading', { name: 'Revisa la dieta' })).toBeVisible()
   await page.getByLabel('Empieza el').fill(startsOn)
-  await page.getByRole('button', { name: 'Guardar dieta' }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones' }).click()
   await expect(page.getByRole('heading', { name: 'Elige tus opciones' })).toBeVisible()
   await signOut(page)
 
@@ -255,12 +255,12 @@ async function setupBatidoDay(page: Page, testInfo: { project: { name: string } 
   await addMeasurement(page, '83', '22')
 
   await page.goto('/mas/dietas/importar')
-  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' }).click()
   await page.getByLabel('JSON de la dieta').fill(opts.replacesMidMorning ? dietWithMidMorning() : DIET_JSON)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
   await expect(page.getByRole('heading', { name: 'Revisa la dieta' })).toBeVisible()
   await page.getByLabel('Empieza el').fill(isoDaysAgo(WEEK_DAYS))
-  await page.getByRole('button', { name: 'Guardar dieta' }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones' }).click()
   await expect(page.getByRole('heading', { name: 'Elige tus opciones' })).toBeVisible()
 
   if (opts.pollo) {

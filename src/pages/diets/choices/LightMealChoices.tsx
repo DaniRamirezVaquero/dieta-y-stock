@@ -2,18 +2,21 @@ import { Card } from '@/components/ui/card'
 import type { ChoiceDraft, DraftError, SlotChoice } from '@/lib/dietChoices'
 import { MEAL_LABEL, type MealType } from '@/lib/dietLabels'
 import { offeredOptions, optionDescription } from '@/lib/dietChoices'
+import { slotOrigin, type ChoiceMatch } from '@/lib/dietChoicesMatch'
 import { ChoiceRow } from './ChoiceRow'
+import { OriginBadge } from './MatchNotice'
 
 type LightMealChoicesProps = {
   meal: MealType
   slots: SlotChoice[]
   draft: ChoiceDraft
   error: DraftError | null
+  match?: ChoiceMatch | null
   onToggle: (optionId: string, selected: boolean) => void
 }
 
 // Desayuno, media mañana o merienda: se marca una opción o varias.
-export function LightMealChoices({ meal, slots, draft, error, onToggle }: LightMealChoicesProps) {
+export function LightMealChoices({ meal, slots, draft, error, match = null, onToggle }: LightMealChoicesProps) {
   const onlyDaily = slots.length === 1 && slots[0].slot.week === null
   return (
     <section className="flex flex-col gap-2">
@@ -28,6 +31,7 @@ export function LightMealChoices({ meal, slots, draft, error, onToggle }: LightM
         const errorId = `choices-error-${slot.id}`
         return (
           <Card key={slot.id} data-choice-key={slot.id}>
+            <OriginBadge origin={slotOrigin(match, slot, draft)} />
             <fieldset aria-describedby={message ? errorId : undefined}>
               <legend className={onlyDaily ? 'sr-only' : 'pb-1 text-label text-muted-foreground'}>
                 <span className="sr-only">{`${MEAL_LABEL[meal]}: `}</span>

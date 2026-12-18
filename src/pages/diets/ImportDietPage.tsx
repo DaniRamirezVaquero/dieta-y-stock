@@ -13,12 +13,14 @@ import { createMissingDishes, undoOtherDish, useOtherDish as switchToOtherDish }
 import { createMissingFoods, replaceNewFood, undoOtherFood, useOtherFood as switchToOtherFood } from '@/lib/dietProblems'
 import { toImportPayload } from '@/lib/dietPayload'
 import { buildDietPrompt } from '@/lib/dietPrompt'
+import { inspectDietJson } from '@/lib/dietJsonStatus'
 import { parseDietText, type DietFile } from '@/lib/dietSchema'
 import { fetchDiets, fetchLatestDrink, importDiet, type DietSummary, type LatestDrink } from '@/lib/diets'
 import { fetchDishes, type DishDraft } from '@/lib/dishes'
 import { ensureGenericFoods, fetchFoods, loadStarterCatalog } from '@/lib/foods'
 import type { FailureDetail } from '@/lib/result'
-import { ROUTES, dietChoicesPath } from '@/routes/paths'
+import { saveProposedChoices } from '@/lib/dietProposedChoices'
+import { ROUTES, dietChoicesPath, dietPath } from '@/routes/paths'
 import { NewDishEditor } from './import/NewDishEditor'
 import { NewFoodEditor } from './import/NewFoodEditor'
 import { NEW_FOODS_SECTION_ID } from './import/NewFoodsSection'
@@ -30,20 +32,21 @@ import { PROBLEMS_PANEL_ID } from './import/ProblemsPanel'
 import { ReviewStep } from './import/ReviewStep'
 import { useFoodDataCard } from './import/useFoodDataCard'
 
-// Lo pegado sobrevive a salir de la pantalla (p. ej. al ir a Alimentos); el borrador no se guarda.
+// Lo pegado sobrevive a salir de la pantalla y a cerrar la app (p. ej. al ir a Alimentos) hasta que se guarda la dieta;
+// el borrador de la revisión no se guarda.
 const PASTE_STORAGE_KEY = 'diet-import-text'
 
 function readStoredText(): string {
   try {
-    return sessionStorage.getItem(PASTE_STORAGE_KEY) ?? ''
+    return localStorage.getItem(PASTE_STORAGE_KEY) ?? ''
   } catch {
     return ''
   }
 }
 function storeText(text: string) {
   try {
-    if (text === '') sessionStorage.removeItem(PASTE_STORAGE_KEY)
-    else sessionStorage.setItem(PASTE_STORAGE_KEY, text)
+    if (text === '') localStorage.removeItem(PASTE_STORAGE_KEY)
+    else localStorage.setItem(PASTE_STORAGE_KEY, text)
   } catch {
     // Sin almacenamiento (modo privado): se pierde al salir, nada más.
   }
@@ -89,12 +92,12 @@ export function ImportDietPage() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [text, setText] = useState(readStoredText)
   const [pasteOpen, setPasteOpen] = useState(() => readStoredText() !== '')
-  const [parseErrors, setParseErrors] = useState<string[]>([])
   const [draft, setDraft] = useState<ImportDraft | null>(null)
   const [view, setView] = useState<View>({ kind: 'paste' })
   // Fila de la revisión (plato o alimento) que se abrió para editar: al volver se enfoca.
   const [returnId, setReturnId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [savingMode, setSavingMode] = useState<'propose' | 'choose' | null>(null)
   const [error, setError] = useState<FailureDetail | null>(null)
   const [loadingStarter, setLoadingStarter] = useState(false)
   const [starterError, setStarterError] = useState<string | null>(null)
@@ -133,7 +136,6 @@ export function ImportDietPage() {
     if (importState.phase === 'ready') {
       setText(importState.json)
       storeText(importState.json)
-      setParseErrors([])
       setError(null)
       setDraft(draftFor(importState.file, loaded))
       setView({ kind: 'review' })
@@ -155,6 +157,7 @@ export function ImportDietPage() {
     window.scrollTo(0, 0)
   }, [viewKey])
 
+  const jsonStatus = useMemo(() => inspectDietJson(text), [text])
   const prompt = useMemo(() => (loaded ? buildDietPrompt(loaded.catalog) : ''), [loaded])
 
   if (!householdId) return null
@@ -173,14 +176,20 @@ export function ImportDietPage() {
   const { catalog, diets, latestDrink } = loaded
 
   function handleReview() {
-    const result = parseDietText(text)
-    if (!result.ok) {
-      setParseErrors(result.errors)
-      return
-    }
-    setParseErrors([])
+    if (jsonStatus.kind !== 'valid') return
     setError(null)
-    setDraft(draftFor(result.file, { catalog, diets, latestDrink }))
+    setDraft(draftFor(jsonStatus.file, { catalog, diets, latestDrink }))
+    setView({ kind: 'review' })
+  }
+
+  // Un .json subido en el selector del PDF: si es válido se revisa directamente; si no, queda en el cuadro con su aviso.
+  function handleJsonFile(content: string) {
+    handleTextChange(content)
+    setPasteOpen(true)
+    const status = inspectDietJson(content)
+    if (status.kind !== 'valid') return
+    setError(null)
+    setDraft(draftFor(status.file, { catalog, diets, latestDrink }))
     setView({ kind: 'review' })
   }
 
@@ -213,7 +222,8 @@ export function ImportDietPage() {
     else setStarterError('No hemos podido rehacer la revisión: el texto pegado ya no es válido. Tus cambios siguen aquí.')
   }
 
-  async function handleSave() {
+  // choose: guarda la dieta y abre «Elige tus opciones». propose: guarda también las opciones propuestas, sin pasar por ahí.
+  async function handleSave(mode: 'propose' | 'choose') {
     if (!draft || !householdId) return
     const payload = toImportPayload(draft, catalog, diets.map((diet) => diet.startsOn))
     if (payload.error) {
@@ -224,14 +234,18 @@ export function ImportDietPage() {
       return
     }
     setSaving(true)
+    setSavingMode(mode)
     const saved = await importDiet(householdId, payload.data)
-    setSaving(false)
     if (saved.error) {
+      setSaving(false)
       setError(saved.error)
       return
     }
     storeText('')
-    navigate(dietChoicesPath(saved.data))
+    // Si las opciones propuestas no se pueden guardar, la dieta ya está: se pasa a elegirlas a mano.
+    const stored = mode === 'propose' && (await saveProposedChoices({ householdId, dietId: saved.data, diets, foods: catalog.foods, latestDrink }))
+    setSaving(false)
+    navigate(stored ? dietPath(saved.data) : dietChoicesPath(saved.data))
   }
 
   const replaceDish = (updated: DishDraft & { id: string }) => {
@@ -328,8 +342,10 @@ export function ImportDietPage() {
           setReturnId(null)
           setView({ kind: 'paste' })
         }}
-        onSave={() => void handleSave()}
+        onSave={() => void handleSave('choose')}
+        onSaveProposed={() => void handleSave('propose')}
         saving={saving}
+        savingMode={savingMode}
         error={error}
         errorId={errorId}
         notice={
@@ -359,14 +375,14 @@ export function ImportDietPage() {
           />
         )
       }
-      upload={<UploadCard catalog={catalog} />}
+      upload={<UploadCard catalog={catalog} onJsonFile={handleJsonFile} />}
       text={text}
       onTextChange={handleTextChange}
       prompt={prompt}
-      errors={parseErrors}
+      status={jsonStatus}
       onReview={handleReview}
       open={pasteOpen}
-      onOpen={() => setPasteOpen(true)}
+      onToggle={() => setPasteOpen((current) => !current)}
     />
   )
 }

@@ -47,9 +47,16 @@ const card = (proposed: string[] = [], accept = vi.fn()): FoodDataCardState =>
     accept,
   }) as unknown as FoodDataCardState
 
-type HarnessProps = { initial: ImportDraft; diets?: DietSummary[]; foodData?: FoodDataCardState; focusId?: string | null }
+type HarnessProps = {
+  initial: ImportDraft
+  diets?: DietSummary[]
+  foodData?: FoodDataCardState
+  focusId?: string | null
+  onSave?: () => void
+  onSaveProposed?: () => void
+}
 
-function Harness({ initial, diets = [], foodData = card(), focusId = null }: HarnessProps) {
+function Harness({ initial, diets = [], foodData = card(), focusId = null, onSave = vi.fn(), onSaveProposed = vi.fn() }: HarnessProps) {
   const [draft, setDraft] = useState(initial)
   return (
     <ReviewStep
@@ -60,7 +67,8 @@ function Harness({ initial, diets = [], foodData = card(), focusId = null }: Har
       onEditDish={vi.fn()}
       onEditFood={vi.fn()}
       onBack={vi.fn()}
-      onSave={vi.fn()}
+      onSave={onSave}
+      onSaveProposed={onSaveProposed}
       saving={false}
       error={null}
       errorId="err"
@@ -82,8 +90,25 @@ describe('ReviewStep', () => {
     it('sin pendientes dice que todo está listo y el botón no lleva cuenta', () => {
       render(<Harness initial={build([{ alimento: 'Pechuga de pollo', cantidad: 100 }])} />)
       expect(screen.getByText('Todo listo para guardar')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Guardar dieta' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeInTheDocument()
       expect(screen.queryByText(/faltan/i)).not.toBeInTheDocument()
+    })
+
+    it('sin pendientes, el principal deja las opciones propuestas y el secundario las elige', async () => {
+      const onSave = vi.fn()
+      const onSaveProposed = vi.fn()
+      render(<Harness initial={build([{ alimento: 'Pechuga de pollo', cantidad: 100 }])} onSave={onSave} onSaveProposed={onSaveProposed} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar y dejar las opciones propuestas' }))
+      expect(onSaveProposed).toHaveBeenCalledTimes(1)
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar y elegir las opciones' }))
+      expect(onSave).toHaveBeenCalledTimes(1)
+    })
+
+    it('con pendientes los dos guardados están desactivados', () => {
+      const draft = createMissingFoods(build([{ alimento: 'Kéfir', cantidad: 100 }]), catalog, counter('f'))
+      render(<Harness initial={draft} />)
+      expect(screen.getByRole('button', { name: 'Guardar y dejar las opciones propuestas' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeDisabled()
     })
 
     it('una píldora por sección que baja a ella y la enfoca', async () => {

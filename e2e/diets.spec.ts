@@ -7,7 +7,7 @@ const SECOND_START = '2027-03-01'
 
 async function importFixture(page: Page) {
   await page.getByRole('link', { name: 'Importar dieta' }).first().click()
-  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' }).click()
   await page.getByLabel('JSON de la dieta').fill(DIET_JSON)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
   await expect(page.getByRole('heading', { name: 'Revisa la dieta' })).toBeVisible()
@@ -22,9 +22,9 @@ async function expectNoDrink(page: Page) {
 
 async function resolveMisspelledFood(page: Page) {
   // «Pollo troceado» no existe: la importación lo crea sin datos y aquí se cambia por uno que ya tienes.
-  await expect(page.getByRole('button', { name: 'Guardar dieta' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeVisible()
   await swapNewFood(page, 'Pollo troceado', 'Pechuga de pollo')
-  await expect(page.getByRole('button', { name: 'Guardar dieta', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar y elegir las opciones', exact: true })).toBeVisible()
 }
 
 test('importa una dieta, resuelve un nombre, la ve vigente y reimporta reutilizando los platos', async ({ page }, testInfo) => {
@@ -47,7 +47,7 @@ test('importa una dieta, resuelve un nombre, la ve vigente y reimporta reutiliza
   await expect(page.getByText('Platos nuevos (2)')).toBeVisible()
   await expect(page.getByText('Alimentos nuevos (2)')).toBeVisible()
   await resolveMisspelledFood(page)
-  await page.getByRole('button', { name: 'Guardar dieta' }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones' }).click()
 
   // Al guardar se llega a «Elige tus opciones»: lo que se desmarca deja de salir en el horario
   await expect(page.getByRole('heading', { name: 'Elige tus opciones' })).toBeVisible()
@@ -87,7 +87,7 @@ test('importa una dieta, resuelve un nombre, la ve vigente y reimporta reutiliza
   await expect(page.getByText(/Arroz con pollo y queso fresco/)).toBeVisible()
   await resolveMisspelledFood(page)
   await page.getByLabel('Empieza el').fill(SECOND_START)
-  await page.getByRole('button', { name: 'Guardar dieta' }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones' }).click()
   await expect(page.getByRole('heading', { name: 'Elige tus opciones' })).toBeVisible()
   await page.getByRole('link', { name: 'Dieta de ejemplo' }).click()
 
@@ -119,13 +119,13 @@ test('un plato que la dieta nombra y no existe se crea solo y se cambia por uno 
   })
   await page.goto('/mas/dietas')
   await page.getByRole('link', { name: 'Importar dieta' }).first().click()
-  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' }).click()
   await page.getByLabel('JSON de la dieta').fill(json)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
 
   await expect(page.getByText('Platos nuevos (1)')).toBeVisible()
   await expect(page.getByText('Faltan los ingredientes')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Guardar dieta' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeVisible()
 
   await page.getByRole('button', { name: /Revuelto E2E/ }).click()
   await expect(page.getByRole('heading', { name: 'Plato de la dieta' })).toBeVisible()
@@ -133,7 +133,7 @@ test('un plato que la dieta nombra y no existe se crea solo y se cambia por uno 
   await page.getByRole('button', { name: 'Usar Lentejas con verduras y pollo' }).click()
 
   await expect(page.getByText(/Cambiados por otro/)).toBeVisible()
-  await page.getByRole('button', { name: 'Guardar dieta', exact: true }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones', exact: true }).click()
   await expect(page).toHaveURL(/\/mas\/dietas\/[0-9a-f-]{36}\/opciones$/)
 })
 
@@ -155,18 +155,18 @@ test('un alimento sin datos se completa con Gemini desde la tarjeta de la revisi
   })
   await page.goto('/mas/dietas')
   await page.getByRole('link', { name: 'Importar dieta' }).first().click()
-  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' }).click()
   await page.getByLabel('JSON de la dieta').fill(json)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
 
   await expect(page.getByRole('heading', { name: 'Completar los datos' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Guardar dieta' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeVisible()
   await page.getByRole('button', { name: /Completar con Gemini/ }).click()
 
   // Respuesta falsa de la función: Kéfir 61 kcal · 3,3 · 4 · 3,5.
   await expect(page.getByText(/Propuestos los macros de 1 alimento/)).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText(/61 kcal/)).toBeVisible()
-  await page.getByRole('button', { name: 'Guardar dieta', exact: true }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones', exact: true }).click()
   await expect(page).toHaveURL(/\/mas\/dietas\/[0-9a-f-]{36}\/opciones$/)
 })
 
@@ -200,12 +200,12 @@ test('un «o» de un elemento se importa como alternativa y se elige al terminar
   })
   await page.goto('/mas/dietas')
   await page.getByRole('link', { name: 'Importar dieta' }).first().click()
-  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' }).click()
   await page.getByLabel('JSON de la dieta').fill(json)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
   await page.getByRole('button', { name: /Así queda/ }).click()
   await expect(page.getByText('Kéfir 200 g o Yogur griego natural 125 g')).toBeVisible()
-  await page.getByRole('button', { name: 'Guardar dieta', exact: true }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones', exact: true }).click()
 
   await expect(page.getByRole('heading', { name: 'Elige tus opciones' })).toBeVisible()
   await expect(page.getByRole('radio', { name: /Kéfir/ })).toBeChecked()
@@ -227,10 +227,10 @@ test('un «o» de un elemento se importa como alternativa y se elige al terminar
 
   // …ni en la siguiente dieta que se importa.
   await page.goto('/mas/dietas/importar')
-  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' }).click()
   await page.getByLabel('JSON de la dieta').fill(json)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
   await page.getByLabel('Empieza el').fill(SECOND_START)
-  await page.getByRole('button', { name: 'Guardar dieta', exact: true }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones', exact: true }).click()
   await expectNoDrink(page)
 })

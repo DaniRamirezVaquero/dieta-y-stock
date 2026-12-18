@@ -67,12 +67,12 @@ async function setupHouse(page: Page, email: string, dietJson = DIET_JSON) {
   await fillProfile(page)
 
   await page.goto('/mas/dietas/importar')
-  await page.getByRole('button', { name: 'Usar copiar y pegar' }).click()
+  await page.getByRole('button', { name: '¿Gemini no puede? Hazlo a mano' }).click()
   await page.getByLabel('JSON de la dieta').fill(dietJson)
   await page.getByRole('button', { name: 'Revisar dieta' }).click()
   await expect(page.getByRole('heading', { name: 'Revisa la dieta' })).toBeVisible()
   await page.getByLabel('Empieza el').fill(isoDaysAgo(WEEK_DAYS))
-  await page.getByRole('button', { name: 'Guardar dieta' }).click()
+  await page.getByRole('button', { name: 'Guardar y elegir las opciones' }).click()
   await expect(page.getByRole('heading', { name: 'Elige tus opciones' })).toBeVisible()
 }
 

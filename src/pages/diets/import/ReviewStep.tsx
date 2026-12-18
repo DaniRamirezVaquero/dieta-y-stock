@@ -11,7 +11,7 @@ import { type Catalog, type ImportDraft } from '@/lib/dietImport'
 import { MEAL_LABEL, MEAL_ORDER, ROTATION_WEEKS } from '@/lib/dietLabels'
 import { findProblems } from '@/lib/dietProblems'
 import { type ImportField } from '@/lib/dietPayload'
-import { pendingItems } from '@/lib/dietReviewSummary'
+import { pendingItems, pendingTotal } from '@/lib/dietReviewSummary'
 import type { DietSummary } from '@/lib/diets'
 import { startDateError } from '@/lib/dietValidity'
 import type { FailureDetail } from '@/lib/result'
@@ -49,8 +49,13 @@ type ReviewStepProps = {
   onEditDish: (id: string) => void
   onEditFood: (id: string) => void
   onBack: () => void
+  // «Guardar y elegir las opciones»: guarda la dieta y abre «Elige tus opciones».
   onSave: () => void
+  // «Guardar y dejar las opciones propuestas»: guarda la dieta y sus opciones propuestas de una vez.
+  onSaveProposed: () => void
   saving: boolean
+  // Cuál de los dos guardados está en marcha.
+  savingMode?: 'propose' | 'choose' | null
   error: FailureDetail | null
   errorId: string
   // Aviso encima de todo (catálogo vacío).
@@ -70,7 +75,9 @@ export function ReviewStep({
   onEditFood,
   onBack,
   onSave,
+  onSaveProposed,
   saving,
+  savingMode = null,
   error,
   errorId,
   notice,
@@ -94,6 +101,7 @@ export function ReviewStep({
   }
   const problems = findProblems(draft, catalog)
   const pending = pendingItems(draft, catalog, diets)
+  const blocked = pendingTotal(pending) > 0
   const dateError = startDateError(draft.startsOn, '', diets)
   const dateErrorId = useId()
   const errorFor = (field: ImportField) => (error?.field === field ? errorId : undefined)
@@ -170,9 +178,19 @@ export function ReviewStep({
               {error.message}
             </p>
           )}
-          <Button type="button" disabled={saving} onClick={onSave}>
-            {saving ? 'Guardando…' : 'Guardar dieta'}
+          <Button type="button" disabled={saving || blocked} onClick={onSaveProposed}>
+            {saving && savingMode !== 'choose' ? 'Guardando…' : 'Guardar y dejar las opciones propuestas'}
           </Button>
+          <Button type="button" variant="outline" disabled={saving || blocked} onClick={onSave}>
+            {saving && savingMode === 'choose' ? 'Guardando…' : 'Guardar y elegir las opciones'}
+          </Button>
+          {!blocked && (
+            <p className="px-1 text-label font-normal text-muted-foreground">
+              {diets.length > 0
+                ? 'Lo que ya elegiste en la dieta anterior se mantiene; lo nuevo, con la primera opción.'
+                : 'Cada comida con alternativa, con la primera opción.'}
+            </p>
+          )}
         </StickySaveBar>
       </div>
     </>

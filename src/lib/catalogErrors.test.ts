@@ -21,9 +21,10 @@ describe('catalogErrorMessage', () => {
   it('traduce las claves de las dietas', () => {
     expect(catalogErrorMessage({ message: 'unique constraint "diets_household_start_key"' })).toContain('empieza ese día')
     expect(catalogErrorMessage({ message: 'invalid_diet' })).toContain('semanas')
-    expect(catalogErrorMessage({ message: 'constraint "diet_option_items_dish_fkey"' })).toBe('Lo usa alguna dieta. Borra la dieta antes.')
-    expect(catalogErrorMessage({ message: 'constraint "diet_option_items_food_fkey"' })).toBe('Lo usa alguna dieta. Borra la dieta antes.')
+    expect(catalogErrorMessage({ message: 'constraint "diet_option_items_dish_fkey"' })).toBe('Lo usa alguna dieta u opción propia. Quítalo de ahí antes de borrarlo.')
+    expect(catalogErrorMessage({ message: 'constraint "diet_option_items_food_fkey"' })).toBe('Lo usa alguna dieta u opción propia. Quítalo de ahí antes de borrarlo.')
     expect(catalogErrorMessage({ message: 'constraint "diet_option_items_unit_fkey"' })).toContain('Esa unidad la usa alguna dieta')
+    expect(catalogErrorMessage({ message: 'last_option' })).toContain('única opción')
   })
   it('traduce las claves del plan', () => {
     expect(catalogErrorMessage({ message: 'invalid_choice' })).toContain('guardar el plan')

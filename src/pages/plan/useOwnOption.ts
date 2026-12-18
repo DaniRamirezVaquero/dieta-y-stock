@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { choicesInput, draftFromDiet, toggleOption } from '@/lib/dietChoices'
-import { setDietChoices, type Diet } from '@/lib/diets'
+import { choicesInput, draftFromDiet, offeredOptions, toggleOption } from '@/lib/dietChoices'
+import { setDietChoices, type Diet, type DietChoicesInput } from '@/lib/diets'
 import { createOwnOption, duplicateOf, type OwnOption, type OwnOptionInput } from '@/lib/ownOption'
 import { savePlan } from '@/lib/plan'
 import type { PlannedMeal } from '@/lib/planResolve'
 import type { PlanWeek } from '@/lib/planWeek'
 import { batchExitNotice, ownOptionFailedNotice, ownOptionNotice } from './planText'
+
+// Solo marca esa fila: el borrador sale de las marcas guardadas tal cual (sin normalizar bloques) y la bebida del
+// desayuno no se toca (sin elegir sigue sin elegir).
+export function markOnly(diet: Diet, optionId: string): DietChoicesInput {
+  const saved = { ...draftFromDiet(diet), options: Object.fromEntries(diet.slots.flatMap(offeredOptions).map((o) => [o.id, o.selected])) }
+  const input = choicesInput(diet, toggleOption(saved, optionId, true))
+  return { ...input, drink: diet.breakfastDrink.chosen ? input.drink : null }
+}
 
 export const mealParam = (meal: { date: string; meal: string }) => `${meal.date}.${meal.meal}`
 
@@ -119,8 +127,7 @@ export function useOwnOption({ householdId, monday, announce, messageKey, reload
       const row = meal.slot.allOptions.find((candidate) => candidate.ownOptionId === existing.id && !candidate.archived)
       if (!row) return { message: 'Esa opción no está en esta dieta. Edítala o cámbiale el nombre a la tuya.' }
       if (!row.selected) {
-        const marked = setDietChoices(householdId!, diet.id, choicesInput(diet, toggleOption(draftFromDiet(diet), row.id, true)))
-        const result = await marked
+        const result = await setDietChoices(householdId!, diet.id, markOnly(diet, row.id))
         if (result.error) return { message: result.error.message }
       }
       const dishIds = existing.items.flatMap((item) => (item.dishId ? [item.dishId] : []))

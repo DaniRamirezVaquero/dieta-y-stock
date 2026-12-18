@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(77);
+select plan(87);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -350,6 +350,48 @@ select is((select array_agg(own_option_id is not null order by id) from public.d
   'dos con el mismo nombre en un bloque: una enlazada y la otra queda sin enlace');
 select private.rescue_own_options();
 select is((select count(*)::int from public.own_options where name_key in ('vieja', 'doble')), 2, 'rescatar otra vez no duplica');
+
+-- Sin bloque llega a la dieta vigente y a las futuras (las que diet_is_live acepta), no a las terminadas
+select pg_temp.login('22222222-2222-2222-2222-222222222222');
+select set_config('test.res', public.create_own_option(pg_temp.hid(), 'breakfast', 'Futura', null, pg_temp.items())::text, true);
+-- (la dieta 2 tiene además el jueves copiado más arriba: tres desayunos no libres)
+select is(cardinality(pg_temp.slots_of(pg_temp.own_id('Futura'), 2)), 3, 'sin bloque, en la dieta vigente');
+select is(pg_temp.slots_of(pg_temp.own_id('Futura'), 3), array[pg_temp.id(3, 10), pg_temp.id(3, 11)], 'y en la futura');
+select is(pg_temp.slots_of(pg_temp.own_id('Futura'), 1), '{}'::uuid[], 'pero no en la ya terminada');
+
+-- Borrar no deja un bloque vivo sin ninguna marcada
+select public.create_own_option(pg_temp.hid(), 'snack', 'Merienda propia', null, pg_temp.items(), pg_temp.id(3, 31), false);
+select pg_temp.su();
+update public.diet_options set selected = false where id = pg_temp.id(3, 310);
+select pg_temp.login('22222222-2222-2222-2222-222222222222');
+select public.delete_own_option(pg_temp.hid(), pg_temp.own_id('Merienda propia', 'snack'));
+select is((select selected from public.diet_options where id = pg_temp.id(3, 310)), true,
+  'si el bloque se queda sin marcadas, vuelve a marcarse su primera opción ofrecida');
+select public.create_own_option(pg_temp.hid(), 'snack', 'Sola', null, pg_temp.items(), pg_temp.id(3, 30), false);
+select pg_temp.su();
+delete from public.diet_options where id = pg_temp.id(3, 300);
+select pg_temp.login('22222222-2222-2222-2222-222222222222');
+select throws_ok(format('select public.delete_own_option(%L, %L)', current_setting('test.hid_a'), pg_temp.own_id('Sola', 'snack')),
+  'P0001', 'last_option', 'si no queda ninguna opción ofrecida, el borrado falla');
+select is((select array[count(*)::text, bool_and(selected)::text] from public.diet_options
+  where slot_id = pg_temp.id(3, 30)), array['1', 'true'], 'y no cambia nada: la propia sigue enlazada y marcada');
+
+-- Rescate: la duplicada archivada de una dieta viva se desmarca; si ella tenía la marca, pasa a la enlazada
+select pg_temp.su();
+select is((select array_agg(selected order by id) from public.diet_options where id in
+    ('99999999-0000-0000-0000-000000000003', '99999999-0000-0000-0000-000000000004')), array[true, false],
+  'la duplicada archivada de una dieta viva queda desmarcada');
+insert into public.diet_options (id, household_id, slot_id, position, name, is_own, selected) values
+  ('99999999-0000-0000-0000-000000000005', pg_temp.hid(), pg_temp.id(2, 10), 92, 'Mixta', true, false),
+  ('99999999-0000-0000-0000-000000000006', pg_temp.hid(), pg_temp.id(2, 10), 93, 'mixta', true, true);
+select private.rescue_own_options();
+select is((select array_agg(selected order by id) from public.diet_options where id in
+    ('99999999-0000-0000-0000-000000000005', '99999999-0000-0000-0000-000000000006')), array[true, false],
+  'si la archivada tenía la marca, la enlazada la hereda y el bloque no se queda sin ninguna');
+
+-- Nombre normalizado: NFC y espacios Unicode, como ownNameKey
+select is(private.own_name_key(E'\u00a0 Jamo\u0301n\u2003\u3000'), 'jamon', 'own_name_key: NFC y espacios Unicode recortados');
+select is(private.own_name_key(E'pan\u00a0\u2009con   tomate'), 'pan con tomate', 'y colapsados dentro');
 
 select * from finish();
 rollback;

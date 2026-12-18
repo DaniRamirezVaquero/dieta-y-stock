@@ -45,7 +45,8 @@ function Editor({ householdId, option }: EditorProps) {
     setSaving(true)
     setError(null)
     setDuplicateId(null)
-    const body = { name: input.name, description: input.description, items: input.items }
+    // El formulario no tiene descripción: al editar se conserva la que ya tenía.
+    const body = { name: input.name, description: option ? (option.description ?? undefined) : input.description, items: input.items }
     const result = option
       ? await updateOwnOption(householdId, option.id, body)
       : await createOwnOption(householdId, meal, body)

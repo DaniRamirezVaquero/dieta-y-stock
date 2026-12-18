@@ -175,6 +175,18 @@ describe('Editar opción propia', () => {
     )
   })
 
+  it('al guardar conserva la descripción que ya tenía', async () => {
+    const withDescription = { ...OPTIONS[1], description: 'con mucho queso' }
+    mocks.fetchOwnOptions.mockResolvedValue({ data: [OPTIONS[0], withDescription, OPTIONS[2]], error: null })
+    const { user } = setup('/mas/opciones-propias/o2')
+    await screen.findByRole('textbox', { name: 'Nombre' })
+
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(mocks.updateOwnOption).toHaveBeenCalled())
+    expect(mocks.updateOwnOption).toHaveBeenCalledWith('h1', 'o2', expect.objectContaining({ description: 'con mucho queso' }))
+  })
+
   it('«Borrar opción» pide confirmación', async () => {
     const { user, router } = setup('/mas/opciones-propias/o2')
     await screen.findByRole('textbox', { name: 'Nombre' })

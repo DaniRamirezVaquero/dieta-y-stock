@@ -7,11 +7,13 @@
 -- Dato compartido de la casa → lo escribe cualquier miembro. Compatible hacia atrás: no quita columnas y
 -- add_own_option conserva su firma (ahora delega aquí).
 
--- Nombre normalizado de una opción propia: sin mayúsculas, tildes ni espacios de más. src/lib/ownOption.ts
--- (ownNameKey) hace lo mismo; si cambias uno, cambia el otro.
+-- Nombre normalizado de una opción propia: NFC, sin mayúsculas, tildes ni espacios de más (los de Unicode incluidos:
+-- los mismos que `\s` de JavaScript). src/lib/ownOption.ts (ownNameKey) hace lo mismo; si cambias uno, cambia el otro.
 create function private.own_name_key(n text) returns text
 language sql immutable set search_path = '' as $$
-  select lower(translate(regexp_replace(trim(coalesce(n, '')), '\s+', ' ', 'g'),
+  select lower(translate(
+    btrim(regexp_replace(normalize(coalesce(n, ''), NFC),
+      '[\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+', ' ', 'g')),
     'ÁÀÂÄáàâäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÖóòôöÚÙÛÜúùûüÑñÇç',
     'AAAAaaaaEEEEeeeeIIIIiiiiOOOOooooUUUUuuuuNnCc'));
 $$;
@@ -284,7 +286,7 @@ $$;
 
 -- Crea una opción propia de la casa. Con `slot` la lleva a la dieta de ese bloque (a todos los bloques no libres de
 -- esa comida con all_days; el bloque debe ser de `for_meal` y no libre); sin él, a la dieta vigente (todos sus
--- bloques de esa comida) si la hay. Devuelve {id: la propia, option_id: la fila de `slot` o null}.
+-- bloques de esa comida) y a las futuras, si las hay. Devuelve {id: la propia, option_id: la fila de `slot` o null}.
 -- Errores: not_member, not_found, invalid_option, duplicate_own_option (DETAIL = id de la existente).
 create function public.create_own_option(
   hid uuid, for_meal public.meal_type, name text, description text, items jsonb,
@@ -292,6 +294,7 @@ create function public.create_own_option(
 ) returns jsonb
 language plpgsql security invoker set search_path = '' as $$
 declare
+  diets_ref uuid[];
   diet_ref uuid;
   slot_meal public.meal_type;
   slot_free boolean;
@@ -311,20 +314,22 @@ begin
     if slot_free or slot_meal is distinct from for_meal then
       raise exception 'invalid_option';
     end if;
+    diets_ref := array[diet_ref];
   else
-    select d.id into diet_ref from public.diets d
-    where d.household_id = hid and d.starts_on <= (now() at time zone 'Europe/Madrid')::date
-    order by d.starts_on desc limit 1;
+    -- La vigente y las futuras (las «vivas», como diet_is_live): todas llevan la propia.
+    select coalesce(array_agg(d.id order by d.starts_on), '{}') into diets_ref from public.diets d
+    where d.household_id = hid and (d.starts_on > (now() at time zone 'Europe/Madrid')::date or d.id = (
+      select c.id from public.diets c where c.household_id = hid
+        and c.starts_on <= (now() at time zone 'Europe/Madrid')::date order by c.starts_on desc limit 1));
   end if;
   -- Como set_diet_choices: dos cambios de la misma dieta se hacen en orden.
-  if diet_ref is not null then
-    perform 1 from public.diets d where d.household_id = hid and d.id = diet_ref for update;
-  end if;
+  perform 1 from public.diets d where d.household_id = hid and d.id = any (diets_ref) order by d.starts_on for update;
 
   own_id := private.create_own_option(hid, for_meal, name, description, items);
-  if diet_ref is not null then
-    row_id := private.materialize_own_option(hid, own_id, diet_ref, slot, slot is null or coalesce(all_days, false));
-  end if;
+  foreach diet_ref in array diets_ref loop
+    row_id := coalesce(
+      private.materialize_own_option(hid, own_id, diet_ref, slot, slot is null or coalesce(all_days, false)), row_id);
+  end loop;
   return jsonb_build_object('id', own_id, 'option_id', row_id);
 end;
 $$;
@@ -410,17 +415,22 @@ revoke execute on function public.update_own_option(uuid, uuid, text, text, json
 grant execute on function public.update_own_option(uuid, uuid, text, text, jsonb) to authenticated;
 
 -- Borra la propia de la casa: sale de las opciones futuras y de la dieta vigente, sin reescribir el pasado.
---  · Las elecciones de hoy en adelante que la usan se borran (la comida vuelve a su opción por defecto), de la casa
---    y por persona (por eso security definer: plan_person_choices solo se escribe por RPC; todo va filtrado por hid).
+--  · Las elecciones desde mañana (plan_date > hoy) que la usan se borran (la comida vuelve a su opción por defecto),
+--    de la casa y por persona (por eso security definer: plan_person_choices solo se escribe por RPC; todo va filtrado por hid).
 --  · La fila de una dieta sin elecciones de hoy hacia atrás se borra.
 --  · La que sí las tiene se ARCHIVA: pierde own_option_id y, si la dieta está viva, se desmarca, para que lo ya
 --    comido siga leyéndose igual y no vuelva a ofrecerse.
--- Las confirmaciones no cuelgan de la opción, así que no se tocan. Errores: not_member, not_found.
+--  · Un bloque vivo que se quede sin ninguna marcada vuelve a marcar su primera opción ofrecida; si no le queda
+--    ninguna, el borrado falla (last_option) y no cambia nada.
+-- Las confirmaciones no cuelgan de la opción, así que no se tocan. Errores: not_member, not_found, last_option.
 create function public.delete_own_option(hid uuid, own_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   today date := (now() at time zone 'Europe/Madrid')::date;
   rows_ref uuid[];
+  slots_ref uuid[];
+  slot_ref uuid;
+  fallback uuid;
 begin
   if not (select private.is_household_member(hid)) then
     raise exception 'not_member';
@@ -429,6 +439,11 @@ begin
   if not found then
     raise exception 'not_found';
   end if;
+
+  -- Los bloques vivos donde está, para repasarlos al final.
+  select coalesce(array_agg(distinct o.slot_id), '{}') into slots_ref
+  from public.diet_options o join public.diet_slots s on s.household_id = hid and s.id = o.slot_id
+  where o.household_id = hid and o.own_option_id = own_id and private.diet_is_live(hid, s.diet_id);
 
   select coalesce(array_agg(o.id), '{}') into rows_ref
   from public.diet_options o where o.household_id = hid and o.own_option_id = own_id;
@@ -449,6 +464,19 @@ begin
                     then false else o.selected end
   where o.household_id = hid and o.own_option_id = own_id;
 
+  foreach slot_ref in array slots_ref loop
+    if not exists (select 1 from public.diet_options o where o.household_id = hid and o.slot_id = slot_ref
+                   and o.selected and not (o.is_own and o.own_option_id is null)) then
+      select o.id into fallback from public.diet_options o
+      where o.household_id = hid and o.slot_id = slot_ref and not (o.is_own and o.own_option_id is null)
+      order by o.position, o.id limit 1;
+      if fallback is null then
+        raise exception 'last_option';
+      end if;
+      update public.diet_options o set selected = true where o.household_id = hid and o.id = fallback;
+    end if;
+  end loop;
+
   delete from public.own_options o where o.household_id = hid and o.id = own_id;
 end;
 $$;
@@ -457,7 +485,7 @@ grant execute on function public.delete_own_option(uuid, uuid) to authenticated;
 
 -- E. Rescate: las opciones propias ya creadas en las dietas pasan a la casa, una por casa + comida + nombre
 -- normalizado (la de la dieta más reciente; a igualdad, la del bloque «todos los días» y la última de su bloque), con
--- sus elementos, y las filas existentes se enlazan. Las filas no se tocan (siguen marcadas como estaban). Es una
+-- sus elementos, y las filas existentes se enlazan. Las filas siguen marcadas como estaban, salvo las duplicadas archivadas de dietas vivas (se desmarcan). Es una
 -- función para poder probarla (supabase/tests/own_options_house.test.sql); la migración la ejecuta una vez.
 -- Sin hid: lee todas las casas, por eso nadie más que el dueño puede llamarla.
 create function private.rescue_own_options() returns void
@@ -500,6 +528,18 @@ begin
       and not exists (select 1 from public.diet_options x where x.slot_id = o2.slot_id and x.own_option_id = n.id)
   ) m
   where o.id = m.id and m.rn = 1;
+
+  -- Las duplicadas que quedan archivadas en dietas vivas no se ofrecen: se desmarcan. Si alguna estaba marcada y su
+  -- gemela enlazada no, la marca pasa a la enlazada para que el bloque no se quede sin ninguna.
+  update public.diet_options l set selected = true
+  where not l.selected and l.own_option_id is not null and exists (
+    select 1 from public.diet_options d
+    where d.household_id = l.household_id and d.slot_id = l.slot_id and d.is_own and d.own_option_id is null
+      and d.selected and private.own_name_key(d.name) = private.own_name_key(l.name));
+  update public.diet_options o set selected = false
+  from public.diet_slots s
+  where s.household_id = o.household_id and s.id = o.slot_id and o.is_own and o.own_option_id is null and o.selected
+    and private.diet_is_live(o.household_id, s.diet_id);
 
   drop table pg_temp.own_pick;
 end;

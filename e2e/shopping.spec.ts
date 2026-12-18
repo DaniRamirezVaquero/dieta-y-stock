@@ -72,7 +72,7 @@ function previousMonday(): string {
 
 async function addMeasurementAndProfile(page: Page) {
   await page.goto('/mas')
-  await page.getByRole('link', { name: /Daniel/ }).click()
+  await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')

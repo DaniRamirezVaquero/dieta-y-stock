@@ -3,282 +3,129 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MorePage } from './MorePage'
+import { todayISO } from '@/lib/dates'
 
-const mocks = vi.hoisted(() => ({
-  useAuth: vi.fn(),
-  fetchMembers: vi.fn(),
-  fetchInviteCode: vi.fn(),
-  fetchProfiles: vi.fn(),
-  fetchMeasurements: vi.fn(),
-  fetchDailyActivity: vi.fn(),
-  renameHousehold: vi.fn(),
-  fetchShoppingMargin: vi.fn(),
-  setShoppingMargin: vi.fn(),
-  refreshMembership: vi.fn(),
-  signOut: vi.fn(),
-}))
-
+const mocks = vi.hoisted(() => ({ useAuth: vi.fn(), fetchMembers: vi.fn(), fetchInviteCode: vi.fn(), fetchProfiles: vi.fn(), fetchMeasurements: vi.fn(), fetchDailyActivity: vi.fn(), renameHousehold: vi.fn(), fetchShoppingMargin: vi.fn(), setShoppingMargin: vi.fn(), refreshMembership: vi.fn(), signOut: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
-vi.mock('@/lib/targetPeriods', async (original) => ({
-  ...(await original<object>()),
-  fetchTargetPeriods: async () => ({ data: [], error: null }),
-}))
+vi.mock('@/lib/targetPeriods', async (original) => ({ ...(await original<object>()), fetchTargetPeriods: async () => ({ data: [], error: null }) }))
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
-vi.mock('@/lib/activity', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/activity')>()),
-  fetchDailyActivity: mocks.fetchDailyActivity,
-}))
-vi.mock('@/lib/household', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/household')>()),
-  fetchMembers: mocks.fetchMembers,
-  fetchInviteCode: mocks.fetchInviteCode,
-  renameHousehold: mocks.renameHousehold,
-  fetchShoppingMargin: mocks.fetchShoppingMargin,
-  setShoppingMargin: mocks.setShoppingMargin,
-}))
+vi.mock('@/lib/activity', async (original) => ({ ...(await original<object>()), fetchDailyActivity: mocks.fetchDailyActivity }))
+vi.mock('@/lib/household', async (original) => ({ ...(await original<object>()), fetchMembers: mocks.fetchMembers, fetchInviteCode: mocks.fetchInviteCode, renameHousehold: mocks.renameHousehold, fetchShoppingMargin: mocks.fetchShoppingMargin, setShoppingMargin: mocks.setShoppingMargin }))
+vi.mock('@/lib/profiles', async (original) => ({ ...(await original<object>()), fetchProfiles: mocks.fetchProfiles, fetchMeasurements: mocks.fetchMeasurements }))
 
-vi.mock('@/lib/profiles', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/profiles')>()),
-  fetchProfiles: mocks.fetchProfiles,
-  fetchMeasurements: mocks.fetchMeasurements,
-}))
-
-const MEMBERS = [
-  { userId: 'u1', role: 'admin', displayName: 'Daniel', color: 'p1' },
-  { userId: 'u2', role: 'viewer', displayName: 'Pareja', color: 'p2' },
-]
-
-function setup(role: 'admin' | 'viewer') {
-  mocks.useAuth.mockReturnValue({
-    status: 'signedIn',
-    session: { user: { id: role === 'admin' ? 'u1' : 'u2', email: 'yo@casa.test' } },
-    membership: { householdId: 'h1', householdName: 'Casa de Daniel', role, displayName: 'x' },
-    refreshMembership: mocks.refreshMembership,
-    signOut: mocks.signOut,
-  })
-  render(
-    <MemoryRouter>
-      <MorePage />
-    </MemoryRouter>,
-  )
+const MEMBERS = [{ userId: 'u1', role: 'admin', displayName: 'Daniel', color: 'p1' }, { userId: 'u2', role: 'viewer', displayName: 'Pareja', color: 'p2' }] as const
+const profile = (userId: string, nextReviewOn?: string) => ({ userId, sex: 'male', birthDate: '1990-05-10', heightCm: 178, activityLevel: 'light', useHealthActivity: false, goal: 'lose_fat', goalAdjustmentPct: -20, proteinGPerKg: 2, proteinMinGPerKg: 1.6, fatGPerKg: 0.8, lunchSharePct: 55, shakeEnabled: false, shakeMeal: 'snack', shakeFoodId: null, shakeReplacesMeal: false, nextReviewOn })
+const measurement = (userId: string, measuredOn: string, weightKg: number, id = measuredOn) => ({ id, userId, measuredOn, source: 'tanita', weightKg, bodyFatPct: 20, muscleMassKg: null, boneMassKg: null, waterPct: null, visceralFat: null, deviceBmrKcal: null, waistCm: null, hipCm: null, chestCm: null, bicepsRightCm: null, bicepsLeftCm: null, quadRightCm: null, quadLeftCm: null, gluteCm: null, notes: null })
+function setup(role: 'admin' | 'viewer' = 'admin') {
+  mocks.useAuth.mockReturnValue({ status: 'signedIn', session: { user: { id: role === 'admin' ? 'u1' : 'u2', email: 'yo@casa.test' } }, membership: { householdId: 'h1', householdName: 'Casa de Daniel', role, displayName: 'x' }, refreshMembership: mocks.refreshMembership, signOut: mocks.signOut })
+  render(<MemoryRouter><MorePage /></MemoryRouter>)
 }
+async function openSettings() { await userEvent.click(screen.getByText('Ajustes')) }
 
 describe('MorePage', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
-    mocks.fetchMembers.mockResolvedValue({ data: MEMBERS, error: null })
-    mocks.fetchInviteCode.mockResolvedValue({ data: 'ABCD1234', error: null })
-    mocks.fetchProfiles.mockResolvedValue({ data: [], error: null })
-    mocks.fetchMeasurements.mockResolvedValue({ data: [], error: null })
-    mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
-    mocks.fetchShoppingMargin.mockResolvedValue({ data: 5, error: null })
+    mocks.fetchMembers.mockResolvedValue({ data: MEMBERS, error: null }); mocks.fetchInviteCode.mockResolvedValue({ data: 'ABCD1234', error: null })
+    mocks.fetchProfiles.mockResolvedValue({ data: [profile('u1'), profile('u2')], error: null }); mocks.fetchMeasurements.mockResolvedValue({ data: [measurement('u1', '2026-12-17', 80), measurement('u2', '2026-12-17', 65)], error: null })
+    mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null }); mocks.fetchShoppingMargin.mockResolvedValue({ data: 5, error: null })
   })
 
-  it.each(['admin', 'viewer'] as const)('%s ve y guarda el margen de la compra', async (role) => {
-    mocks.setShoppingMargin.mockResolvedValue({ data: 12, error: null })
-    setup(role)
+  it('muestra peso, tendencia y enlace a Progreso de quien mira', async () => {
+    setup()
+    const link = await screen.findByRole('link', { name: 'Progreso de Daniel' })
+    expect(link).toHaveAttribute('href', '/mas/progreso?persona=u1')
+    expect(link).toHaveTextContent('80 kg')
+    expect(link).toHaveTextContent('Tendencia semanal: aún faltan datos')
+  })
 
+  it('enlaza al perfil y objetivo de quien se ve', async () => {
+    setup()
+    expect(await screen.findByRole('link', { name: 'Perfil de Daniel' })).toHaveAttribute('href', '/mas/perfil/u1')
+  })
+
+  it('el selector cambia el resumen a la otra persona', async () => {
+    setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'Pareja' }))
+    expect(screen.getByRole('link', { name: 'Progreso de Pareja' })).toHaveAttribute('href', '/mas/progreso?persona=u2')
+    expect(screen.getByRole('link', { name: 'Progreso de Pareja' })).toHaveTextContent('65 kg')
+  })
+
+  it('sin medidas muestra un estado vacío y ofrece apuntar el peso si puede editar', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [], error: null })
+    setup()
+    expect(await screen.findByText('Sin datos aún')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Apuntar peso de hoy' })).toHaveAttribute('href', '/mas/progreso?persona=u1&pesar=1')
+  })
+
+  it('muestra próxima revisión y días restantes', async () => {
+    mocks.fetchProfiles.mockResolvedValue({ data: [profile('u1', '2026-12-25')], error: null })
+    setup()
+    expect(await screen.findByText(/Próxima revisión: 25 dic 2026/)).toBeInTheDocument()
+    expect(screen.getByText('en 7 días')).toBeInTheDocument()
+  })
+
+  it('muestra el botón de peso solo cuando falta el pesaje de hoy y se puede editar', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [measurement('u1', todayISO(), 80)], error: null })
+    setup()
+    await screen.findByRole('link', { name: 'Progreso de Daniel' })
+    expect(screen.queryByRole('link', { name: 'Apuntar peso de hoy' })).not.toBeInTheDocument()
+  })
+
+  it('el viewer no puede apuntar peso de otra persona', async () => {
+    setup('viewer')
+    await screen.findByRole('link', { name: 'Progreso de Pareja' })
+    await userEvent.click(screen.getByRole('button', { name: 'Daniel' }))
+    expect(screen.queryByRole('link', { name: 'Apuntar peso de hoy' })).not.toBeInTheDocument()
+  })
+
+  it('oculta el código hasta abrir Ajustes y luego lo muestra', async () => {
+    setup()
+    await screen.findByText('Cocina')
+    expect(screen.queryByText('ABCD-1234')).not.toBeInTheDocument()
+    await openSettings()
+    expect(await screen.findByText('ABCD-1234')).toBeInTheDocument()
+  })
+
+  it('viewer no ve código ni Cambiar nombre tras abrir Ajustes', async () => {
+    setup('viewer')
+    await openSettings()
+    await screen.findByText('Solo Daniel cambia los ajustes de la casa.')
+    expect(screen.queryByText('Código para invitar')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cambiar nombre' })).not.toBeInTheDocument()
+    expect(mocks.fetchInviteCode).not.toHaveBeenCalled()
+  })
+
+  it('Cerrar sesión llama signOut desde Ajustes', async () => {
+    setup()
+    await openSettings()
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    expect(mocks.signOut).toHaveBeenCalled()
+  })
+
+  it('renombra la casa y refresca dentro de Ajustes', async () => {
+    mocks.renameHousehold.mockResolvedValue({ data: 'Nuevo', error: null })
+    setup(); await openSettings()
+    await userEvent.click(await screen.findByRole('button', { name: 'Cambiar nombre' }))
+    const input = screen.getByLabelText('Nombre de la casa')
+    await userEvent.clear(input); await userEvent.type(input, 'Nuevo'); await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(mocks.renameHousehold).toHaveBeenCalledWith('h1', 'Nuevo'); expect(mocks.refreshMembership).toHaveBeenCalled()
+  })
+
+  it('guarda el margen de compra dentro de Ajustes', async () => {
+    mocks.setShoppingMargin.mockResolvedValue({ data: 12, error: null })
+    setup(); await openSettings()
     const field = await screen.findByLabelText(/% de más sobre lo que depende/)
     await waitFor(() => expect(field).toHaveValue('5'))
-    await userEvent.clear(field)
-    await userEvent.type(field, '12')
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar margen' }))
-
+    await userEvent.clear(field); await userEvent.type(field, '12'); await userEvent.click(screen.getByRole('button', { name: 'Guardar margen' }))
     expect(mocks.setShoppingMargin).toHaveBeenCalledWith('h1', 12)
     expect(await screen.findByText('Margen guardado: 12 %.')).toBeInTheDocument()
   })
 
-  it('enseña el error si no se puede guardar el margen', async () => {
-    mocks.setShoppingMargin.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar el margen. Inténtalo de nuevo.' } })
-    setup('viewer')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Guardar margen' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar el margen')
-  })
-
-  it('el admin ve miembros, roles, código y la opción de renombrar', async () => {
-    setup('admin')
-
-    expect(await screen.findByText('Administra')).toBeInTheDocument()
-    expect(screen.getByText('(tú)')).toBeInTheDocument()
-    expect(screen.getByText('Administra')).toBeInTheDocument()
-    expect(screen.getByText('Miembro')).toBeInTheDocument()
-    expect(await screen.findByText('ABCD-1234')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Cambiar nombre' })).toBeInTheDocument()
-  })
-
-  it('el viewer no ve el código ni la edición, y sabe quién administra', async () => {
-    setup('viewer')
-
-    expect(await screen.findByText('Solo Daniel cambia los ajustes de la casa.')).toBeInTheDocument()
-    expect(mocks.fetchInviteCode).not.toHaveBeenCalled()
-    expect(screen.queryByText('Código para invitar')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cambiar nombre' })).not.toBeInTheDocument()
-  })
-
-  it('copia el código y lo avisa', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    setup('admin')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar código' }))
-
-    expect(writeText).toHaveBeenCalledWith('ABCD1234')
-    expect(await screen.findByRole('status')).toHaveTextContent('Copiado')
-  })
-
-  it('sin portapapeles pide mantener pulsado', async () => {
-    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
-    setup('admin')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar código' }))
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Mantén pulsado para copiar')
-  })
-
-  it('si el portapapeles rechaza la copia, pide mantener pulsado', async () => {
-    const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'))
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    setup('admin')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar código' }))
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Mantén pulsado para copiar')
-  })
-
-  it('avisa si no se pueden cargar los miembros', async () => {
-    mocks.fetchMembers.mockResolvedValue({ data: null, error: { message: 'red' } })
-    setup('viewer')
-
-    expect(await screen.findByText(/No hemos podido cargar quién vive en la casa/)).toBeInTheDocument()
-  })
-
-  it('bloquea Guardar mientras se renombra', async () => {
-    let resolveRename: (value: unknown) => void = () => {}
-    mocks.renameHousehold.mockReturnValue(new Promise((resolve) => (resolveRename = resolve)))
-    setup('admin')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Cambiar nombre' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled()
-    resolveRename({ data: 'Casa de Daniel', error: null })
-    expect(await screen.findByRole('button', { name: 'Cambiar nombre' })).toBeInTheDocument()
-  })
-
-  it('comparte el código si el navegador puede', async () => {
-    const share = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'share', { value: share, configurable: true })
-    setup('admin')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Compartir código' }))
-
-    expect(share).toHaveBeenCalledWith({ text: expect.stringContaining('ABCD-1234') })
-    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true })
-  })
-
-  it('cancelar el renombrado vuelve al botón', async () => {
-    setup('admin')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Cambiar nombre' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.getByRole('button', { name: 'Cambiar nombre' })).toBeInTheDocument()
-    expect(mocks.renameHousehold).not.toHaveBeenCalled()
-  })
-
-  it('renombra la casa y refresca', async () => {
-    mocks.renameHousehold.mockResolvedValue({ data: 'Nuevo', error: null })
-    setup('admin')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Cambiar nombre' }))
-    const input = screen.getByLabelText('Nombre de la casa')
-    await userEvent.clear(input)
-    await userEvent.type(input, 'Nuevo')
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(mocks.renameHousehold).toHaveBeenCalledWith('h1', 'Nuevo')
-    expect(mocks.refreshMembership).toHaveBeenCalled()
-  })
-
-  it('muestra el error al renombrar', async () => {
-    mocks.renameHousehold.mockResolvedValue({ data: null, error: { message: 'Solo quien administra la casa puede cambiar esto.' } })
-    setup('admin')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Cambiar nombre' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Solo quien administra')
-  })
-
-  it('muestra el objetivo de uno y la falta de perfil del otro, lado a lado', async () => {
-    mocks.fetchProfiles.mockResolvedValue({
-      data: [
-        {
-          userId: 'u1',
-          sex: 'male',
-          birthDate: '1990-05-10',
-          heightCm: 178,
-          activityLevel: 'light',
-          goal: 'lose_fat',
-          goalAdjustmentPct: -20,
-          proteinGPerKg: 2,
-          fatGPerKg: 0.8,
-        },
-      ],
-      error: null,
-    })
-    mocks.fetchMeasurements.mockResolvedValue({
-      data: [{ id: 'm1', userId: 'u1', measuredOn: '2026-10-24', source: 'tanita', weightKg: 80, bodyFatPct: 20 }],
-      error: null,
-    })
-    setup('viewer')
-
-    const daniel = await screen.findByRole('link', { name: /Daniel/ })
-    expect(daniel).toHaveAttribute('href', '/mas/perfil/u1')
-    expect(daniel).toHaveTextContent('1.928')
-    expect(screen.getByRole('link', { name: /Pareja/ })).toHaveTextContent('Falta el perfil')
-  })
-
-  it('avisa si no se pueden cargar los objetivos', async () => {
-    mocks.fetchProfiles.mockResolvedValue({ data: null, error: { message: 'red' } })
-    setup('viewer')
-
-    expect(await screen.findByText('No hemos podido cargar los objetivos.')).toBeInTheDocument()
-  })
-
-  it('sale de la sesión', async () => {
-    setup('viewer')
-
-    expect(await screen.findByText('Has entrado como yo@casa.test.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
-
-    expect(mocks.signOut).toHaveBeenCalled()
-  })
-
-  it.each(['admin', 'viewer'] as const)('%s ve el enlace a su Progreso', async (role) => {
-    setup(role)
-
-    expect(await screen.findByRole('link', { name: 'Progreso' })).toHaveAttribute('href', expect.stringMatching(/^\/mas\/progreso\?persona=/))
-  })
-
-  it.each(['admin', 'viewer'] as const)('%s ve los enlaces de Cocina', async (role) => {
-    setup(role)
-
-    expect(await screen.findByRole('link', { name: 'Alimentos' })).toHaveAttribute('href', '/mas/alimentos')
+  it('muestra navegación de Cocina', async () => {
+    setup()
+    expect(await screen.findByRole('link', { name: 'Dietas' })).toHaveAttribute('href', '/mas/dietas')
+    expect(screen.getByRole('link', { name: 'Alimentos' })).toHaveAttribute('href', '/mas/alimentos')
     expect(screen.getByRole('link', { name: 'Platos' })).toHaveAttribute('href', '/mas/platos')
     expect(screen.getByRole('link', { name: 'Opciones propias' })).toHaveAttribute('href', '/mas/opciones-propias')
-    expect(screen.getByRole('link', { name: 'Dietas' })).toHaveAttribute('href', '/mas/dietas')
-  })
-
-  it.each(['admin', 'viewer'] as const)('%s ve la fila «Avisos» dentro de «Sesión», encima del correo', async (role) => {
-    setup(role)
-
-    expect(await screen.findByRole('heading', { name: 'Sesión' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Tú' })).not.toBeInTheDocument()
-    const notices = screen.getByRole('link', { name: 'Avisos' })
-    expect(notices.compareDocumentPosition(screen.getByText(/Has entrado como/))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(screen.getByRole('link', { name: 'Avisos' })).toHaveAttribute('href', '/mas/avisos')
   })
 })

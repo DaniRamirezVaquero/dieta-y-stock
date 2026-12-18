@@ -14,7 +14,7 @@ import { proposeOpenDays, proposeOpenedLocation, proposeStockMode } from '@/lib/
 export type FoodUnit = { id: string; name: string; grams: number }
 
 // Campos del formulario a los que puede apuntar un error de validación.
-export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'units' | 'openDays' | 'openUnit'
+export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'units' | 'openDays' | 'openUnit' | 'thawYield'
 
 export type Food = {
   id: string
@@ -35,6 +35,8 @@ export type Food = {
   openDays: number | null
   // false = se usa congelado (el pan que se tuesta): no avisa ni notifica de descongelarlo.
   thawNeeded: boolean
+  // Fracción útil al descongelar (0,72: de 500 g congelados salen 360 g); null = pesa igual. Fase 54.
+  thawYield?: number | null
   // A dónde va un envase al abrirse; null = se queda donde está.
   openedLocation: StorageLocation | null
   // Producto de la casa (papel higiénico…): no es comida, siempre «hay / no hay», y dietas y platos no lo ven.
@@ -76,6 +78,8 @@ export type FoodDraft = {
   openDays: string
   // false = se usa sin descongelar (no avisa de sacarlo del congelador).
   thawNeeded: boolean
+  // % que queda útil al descongelar ('' = pesa igual): «72» = de 500 g congelados salen 360 g.
+  thawYieldPct?: string
   // A dónde va al abrirse ('' = se queda donde está).
   openedLocation: StorageLocation | ''
   // La persona ya eligió «Cómo se gasta» / «Abierto dura» / «Abierto, va a»: un alimento nuevo deja de proponerlos solo.
@@ -121,7 +125,7 @@ export { UNIT_GRAMS_MAX }
 const GONE_MESSAGE = 'Ya no existe. Vuelve a la lista y recarga.'
 
 const FOOD_COLUMNS =
-  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, opened_location, is_household, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
+  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, thaw_yield, opened_location, is_household, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
 
 type FoodRow = {
   id: string
@@ -138,6 +142,7 @@ type FoodRow = {
   stock_mode: FoodStockMode
   open_days: number | null
   thaw_needed: boolean
+  thaw_yield?: number | null
   opened_location: StorageLocation | null
   is_household: boolean
   max_serving_g: number | null
@@ -169,6 +174,7 @@ function toFood(row: FoodRow): Food {
     stockMode: row.stock_mode,
     openDays: row.open_days,
     thawNeeded: row.thaw_needed,
+    thawYield: row.thaw_yield ?? null,
     openedLocation: row.opened_location,
     household: row.is_household,
     maxServingG: row.max_serving_g,
@@ -220,6 +226,7 @@ export function emptyFoodDraft(): FoodDraft {
     stockMode: 'weighed',
     openDays: '',
     thawNeeded: true,
+    thawYieldPct: '',
     openedLocation: '',
     maxServingG: '',
     mainKind: '',
@@ -258,6 +265,7 @@ export function foodToDraft(food: Food): FoodDraft {
     stockMode: food.stockMode,
     openDays: food.openDays === null ? '' : String(food.openDays),
     thawNeeded: food.thawNeeded,
+    thawYieldPct: food.thawYield == null ? '' : formatNumber(Math.round(food.thawYield * THAW_YIELD_PERCENT)),
     openedLocation: food.openedLocation ?? '',
     maxServingG: food.maxServingG === null ? '' : formatNumber(food.maxServingG),
     mainKind: food.mainKind ?? '',
@@ -311,6 +319,19 @@ function validateUnits(units: FoodDraft['units']): Result<UnitInput[]> {
 }
 
 const OPEN_DAYS_MAX = 365
+const THAW_YIELD_PERCENT = 100
+const THAW_YIELD_MIN_PCT = 10
+
+// «Rinde al descongelar»: porcentaje entre 10 y 100 que se guarda como fracción; vacío (o «hay / no hay») = pesa igual.
+function validateThawYield(draft: FoodDraft): Result<number | null> {
+  const text = (draft.thawYieldPct ?? '').trim()
+  if (text === '' || draft.stockMode === 'presence') return { data: null, error: null }
+  const pct = parseDecimal(text)
+  if (pct === null || pct < THAW_YIELD_MIN_PCT || pct > THAW_YIELD_PERCENT) {
+    return failure(`«Rinde al descongelar» va de ${THAW_YIELD_MIN_PCT} a ${THAW_YIELD_PERCENT} %.`, 'thawYield')
+  }
+  return { data: pct / THAW_YIELD_PERCENT, error: null }
+}
 
 // «Abierto dura»: días enteros; vacío (o un alimento «hay / no hay») = no caduca al abrirse.
 function validateOpenDays(draft: FoodDraft): Result<number | null> {
@@ -427,6 +448,9 @@ export function validateFoodDraft(draft: FoodDraft): Result<SaveFoodInput> {
   const openDays = validateOpenDays(draft)
   if (openDays.error) return openDays
 
+  const thawYield = validateThawYield(draft)
+  if (thawYield.error) return thawYield
+
   const units = validateUnits(draft.units)
   if (units.error) return units
 
@@ -455,6 +479,7 @@ export function validateFoodDraft(draft: FoodDraft): Result<SaveFoodInput> {
         stock_mode: draft.stockMode,
         open_days: openDays.data,
         thaw_needed: draft.thawNeeded,
+        thaw_yield: thawYield.data ?? '',
         opened_location: draft.openedLocation,
         max_serving_g: maxServing,
         main_kind: draft.mainKind,

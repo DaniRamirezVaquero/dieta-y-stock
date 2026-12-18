@@ -364,6 +364,18 @@ describe('FoodFields: más ajustes', () => {
     expect(screen.queryByLabelText('Abierto dura (días)')).toBeNull()
   })
 
+  it('«Rinde al descongelar» sale si se descongela y se esconde en «hay / no hay» o «se usa sin descongelar»', async () => {
+    render(<Harness />)
+    await userEvent.click(toggle())
+    await userEvent.type(screen.getByLabelText('Rinde al descongelar (%)'), '72')
+    expect(current.thawYieldPct).toBe('72')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Se usa sin descongelar/ }))
+    expect(screen.queryByLabelText('Rinde al descongelar (%)')).toBeNull()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Se usa sin descongelar/ }))
+    await userEvent.selectOptions(screen.getByLabelText('Cómo se gasta'), 'presence')
+    expect(screen.queryByLabelText('Rinde al descongelar (%)')).toBeNull()
+  })
+
   it('«Abierto, va a» marca que se tocó, se propone para la leche y se esconde en «hay / no hay»', async () => {
     render(<Harness />)
     await userEvent.type(screen.getByLabelText('Nombre'), 'Leche')

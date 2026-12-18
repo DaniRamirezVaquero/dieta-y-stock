@@ -28,12 +28,13 @@ import {
 import { focusInvalid } from '@/lib/forms'
 import type { FoodPrefill } from '@/lib/productDraft'
 import type { SearchOption } from '@/lib/optionSearch'
-import { parseDecimal } from '@/lib/nutrition'
+import { formatNumber, parseDecimal } from '@/lib/nutrition'
 import type { FailureDetail, Result } from '@/lib/result'
 import { addStock } from '@/lib/stock'
 import { foodPack } from '@/lib/foodPack'
 import { displayUnit } from '@/lib/stockView'
 import { packEntryText } from '@/lib/stockPacks'
+import { thawYieldOf, usefulFromFrozen } from '@/lib/thawYield'
 import { ROUTES, stockLocationPath } from '@/routes/paths'
 import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
 import { PlanLoadError } from '../plan/PlanLoadError'
@@ -50,6 +51,7 @@ const LOCATION_OPTIONS = options(LOCATION_LABEL)
 const GRAMS = 'g'
 // Unidad «paquete» del producto de Mercadona, cuando el alimento no tiene una unidad propia con ese nombre.
 const PACK = '__pack__'
+const FROZEN = '__frozen__'
 const NOT_CHOSEN = ''
 // Aquí solo se crea un alimento a la vez: una clave fija basta para ligar lo guardado a lo escrito.
 const STOCK_FOOD_KEY = 'stock'
@@ -133,6 +135,8 @@ export function AddStockPage() {
   )
   const food = data?.foods.get(foodId)
   const pack = foodPack(food)
+  // Con rendimiento al descongelar (gambas, calamares), se puede apuntar lo que se pesó congelado.
+  const yieldRatio = food?.stockMode === 'presence' ? null : thawYieldOf(food)
   // De un alimento «hay / no hay» no se apunta cantidad ni sitio: solo que hay.
   const presenceOnly = kind === 'food' && food?.stockMode === 'presence'
   const invalid = (field: FormField) => (error?.field === field ? errorId : undefined)
@@ -248,6 +252,8 @@ export function AddStockPage() {
   }
 
   function gramsOf(typed: number): number {
+    // Pesado congelado: al stock entra lo útil (descongelado), que es lo que dice el paquete y lo que se come.
+    if (unit === FROZEN && yieldRatio !== null) return Math.round(usefulFromFrozen(typed, yieldRatio) * GRAM_DECIMALS) / GRAM_DECIMALS
     const unitGrams = unit === PACK ? (pack?.grams ?? 1) : (food?.units.find((candidate) => candidate.name === unit)?.grams ?? 1)
     return Math.round(typed * unitGrams * GRAM_DECIMALS) / GRAM_DECIMALS
   }
@@ -343,6 +349,7 @@ export function AddStockPage() {
   const ownUnit = (food?.units ?? []).some((candidate) => pack && sameName(candidate.name, pack.name))
   const unitOptions = [
     { value: GRAMS, label: 'g' },
+    ...(yieldRatio !== null ? [{ value: FROZEN, label: 'g congelados' }] : []),
     ...(pack && !ownUnit ? [{ value: PACK, label: pack.name }] : []),
     ...(food?.units ?? []).map((candidate) => ({
       value: candidate.name,
@@ -353,6 +360,10 @@ export function AddStockPage() {
   const typedCount = parseDecimal(quantity)
   const inPacks = pack && (unit === PACK || sameName(unit, pack.name))
   const packText = inPacks && typedCount !== null ? packEntryText(typedCount, pack) : null
+  const frozenText =
+    unit === FROZEN && yieldRatio !== null && typedCount !== null && typedCount > 0
+      ? `${formatNumber(Math.round(gramsOf(typedCount)))} g útiles al descongelar`
+      : null
 
   return (
     <>
@@ -401,6 +412,7 @@ export function AddStockPage() {
                     </div>
                   </div>
                   {packText && <p className="text-label text-muted-foreground tabular-nums">{packText}</p>}
+                  {frozenText && <p className="text-label text-muted-foreground tabular-nums">{frozenText}</p>}
                   {fieldError('quantity')}
                 </>
               )}

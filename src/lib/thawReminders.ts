@@ -6,6 +6,7 @@ import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import type { MealNeed } from '@/lib/mealNeeds'
 import { mealTimeOf, type MealTimes } from '@/lib/mealSchedule'
 import type { StockItem } from '@/lib/stock'
+import { thawYieldOf } from '@/lib/thawYield'
 
 // Un corte («en filetes») de un alimento en una comida de ese día, con los gramos de esa comida si se conocen.
 export type ThawCut = { prep: string; meal: MealType; grams: number | null }
@@ -23,6 +24,8 @@ export type ThawReminder = {
   missingGrams: number | null
   // Paquete del alimento si se conoce (para decir «1 paquete (360 g)»); null en platos.
   pack: Pack | null
+  // Fracción útil al descongelar si el alimento pierde agua (ver `thawYieldOf`); null si pesa igual.
+  thawYield?: number | null
   // Cortes del alimento en los platos de ese día (fase 34 A); vacío en platos o sin corte guardado.
   cuts: ThawCut[]
 }
@@ -120,6 +123,7 @@ export function thawReminders(needs: MealNeed[], stock: StockItem[], catalog: Ca
       freezerItems: frozen,
       missingGrams: isFood ? missing : null,
       pack: isFood ? foodPack(food) : null,
+      thawYield: isFood ? thawYieldOf(food) : null,
       cuts: isFood ? cutsOn(needs, need.date, id, catalog) : [],
     })
   }

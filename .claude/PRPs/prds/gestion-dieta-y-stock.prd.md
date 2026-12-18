@@ -284,6 +284,8 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de los do
 | 65 | Notificaciones ricas en toda la app (nativo Android) | Formato con estilo y botones de acción para TODOS los tipos de aviso, aunque exija código nativo: mensaje FCM solo-datos + servicio nativo Android que construye la notificación (expandible multilínea/lista, icono y color por tipo, canal por tipo, acciones que resuelven sin abrir la app cuando se pueda), recompilación del APK y degradación elegante en web/PWA con el mismo contenido (14-12-2026) | pending | - | 64A/64B (docs/Bugs.md y docs/Mejoras.md) | - |
 | 67 | Opciones propias que perduran | «Añadir opción» reutiliza el formulario completo de creación de platos y el plato creado queda guardado en el catálogo; las opciones propias viven fuera de la dieta (por comida) y aparecen siempre entre las opciones, también al importar la dieta siguiente de el nutricionista, sin duplicarse ni pisar las suyas (15-12-2026). **Hecho el 18-12-2026**: entidad de casa `own_options` con migración y rescate de las existentes, «Crear plato nuevo» con el formulario completo, duplicados avisados, y Más › «Opciones propias» para editar y borrar (boceto aprobado `.claude/PRPs/bocetos/fase67/opciones-propias.html`) | complete | - | 23 | - |
 
+| 68 | «Más» pasa a apartado personal | Rediseñar el apartado Más con orden de uso, no de construcción: resumen personal arriba (peso y tendencia, objetivo de hoy, próxima revisión), Progreso como entrada principal, Cocina secundaria (Dietas, Alimentos, Platos, Opciones propias) y Ajustes plegado al final con la casa y el código de invitación dentro (18-12-2026) | pending | - | 43 | - |
+
 ### Phase Details
 
 **Phase 1: Fundaciones**
@@ -940,6 +942,19 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de los do
 - **Fuera de alcance**: opciones propias por persona (siguen siendo de la casa; la elección por persona es la 25); convertir automáticamente una opción de el nutricionista en propia (copiarla como punto de partida sigue en «puede esperar» de la 23); que la opción propia altere los macros objetivo o las reglas de el nutricionista (se dimensiona con el mismo motor que cualquier opción).
 - **Tamaño**: N2 (entidad nueva + migración y rescate, resolución de opciones en plan/compra/confirmación, reutilizar `DishFields` en el flujo, tests de persistencia entre dietas y duplicados).
 - **Success signal**: Dani crea una opción propia de cena con un plato nuevo creado desde el formulario completo; el plato aparece en la biblioteca; importa la dieta siguiente de el nutricionista y la opción sigue entre las opciones de cena, una sola vez, lista para marcarla sin recrear nada.
+
+
+**Phase 68: «Más» pasa a apartado personal** (18-12-2026)
+- **Goal**: que el quinto apartado de la navegación se ordene por frecuencia de uso y no por orden de construcción: lo personal y semanal arriba, la administración de la casa plegada al final.
+- **Origen**: Dani (18-12-2026): en Más lo primero son los dos perfiles y después el código y la invitación de la casa, algo que se usó una vez al invitar a su pareja y ya no se utiliza, ocupando mucho espacio y protagonismo. Estado verificado en código (`MorePage.tsx`): perfiles, código para invitar, nombre de la casa, objetivo diario, Seguimiento (Progreso), Cocina (Dietas, Alimentos, Platos, Opciones propias) y Sesión (Avisos, Salud). Con la fase 43 mergeada (Progreso con Peso, Comida, revisión quincenal, perímetros y fotos privadas), Progreso es lo que más se abre de ese apartado y hoy está enterrado como un enlace más.
+- **A. Resumen personal arriba**: al abrir el apartado, lo primero es un resumen de la persona: peso actual y tendencia, objetivo de hoy y fecha de la próxima revisión, de un vistazo y enlazando a Progreso. Los dos perfiles dejan de ser tarjetas protagonistas y quedan como selector de persona en pequeño, solo si hace falta cambiar de vista.
+- **B. Progreso como entrada principal**: Progreso (Peso, Comida, revisión, perímetros y fotos) es la entrada principal del apartado, con el peso visual que merece tras la 43, no un enlace dentro de un bloque «Seguimiento».
+- **C. Cocina secundaria**: Dietas, Alimentos, Platos y Opciones propias quedan como bloque secundario claro: se usa al importar dieta y al mantener el catálogo, no a diario.
+- **D. Ajustes plegado al final**: avisos, salud, sesión y la casa (nombre y código de invitación dentro de «Casa») ocupan una línea plegable al final. El código de invitación deja de estar en la primera pantalla: se usa una vez y su sitio es dentro de los ajustes de la casa.
+- **E. Nombre del apartado**: valorar renombrar «Más» a algo personal («Tú» o equivalente que encaje con la identidad Táper/Huerta y con cómo lo nombran Dani y su pareja); si el nombre no convence, se mantiene «Más» pero con la jerarquía nueva. Decidirlo en el boceto, no en el código.
+- **Fuera de alcance**: añadir una sexta pestaña a la navegación inferior; mover Hoy, Plan, Stock o Compra; rediseñar las pantallas destino (Progreso, catálogo, ajustes) más allá de cómo se llega a ellas; tocar permisos o privacidad de fotos/perfiles.
+- **Tamaño**: N2 (reordenación y jerarquía de una pantalla, resumen con datos ya calculados por la 43, rutas y enlaces existentes, boceto previo como en fases recientes).
+- **Success signal**: Dani abre el apartado y lo primero que ve es su peso, su tendencia y su próxima revisión; Progreso se abre en un toque; el código de invitación ya no aparece sin desplegar Ajustes › Casa.
 
 
 **Dónde quedó cada nota del 10-12-2026**

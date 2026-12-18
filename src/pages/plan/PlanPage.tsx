@@ -119,27 +119,28 @@ export function PlanPage() {
       <PageHeader
         title="Plan"
         action={
-          <div className="flex items-start gap-1">
-            <Button asChild variant="outline">
-              <Link to={ROUTES.importDiet}>
-                <Plus strokeWidth={1.9} aria-hidden />
-                Importar dieta
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to={printPlanPath(monday)} aria-label="Para la nevera">
-                <Printer strokeWidth={1.9} aria-hidden />
-                Nevera
-              </Link>
-            </Button>
-            <RowMenu name="" label="Herramientas de la semana" items={tools} />
-          </div>
+          <Button asChild variant="outline">
+            <Link to={ROUTES.importDiet}>
+              <Plus strokeWidth={1.9} aria-hidden />
+              Importar dieta
+            </Link>
+          </Button>
         }
       />
       <WeekNav
         monday={monday}
         thisMonday={thisMonday}
         onWeek={goToWeek}
+        actions={
+          <>
+            <Button asChild size="icon" variant="ghost">
+              <Link to={printPlanPath(monday)} aria-label="Para la nevera">
+                <Printer strokeWidth={1.9} aria-hidden />
+              </Link>
+            </Button>
+            <RowMenu name="" label="Herramientas de la semana" items={tools} />
+          </>
+        }
         onThisWeek={() => {
           goToWeek(thisMonday)
           setSelectedDate(todayISO())

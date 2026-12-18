@@ -75,3 +75,9 @@ El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus 
 - Fuente única Figtree; cantidades con `tabular-nums`; zonas táctiles ≥ 44 px; iconos Lucide.
 - Al cerrar una tarea de UI: pasar `/impeccable critique` o `/impeccable audit` sobre ella (sobre el código y `DESIGN.md`) y, si cambia el sistema visual, actualizar `DESIGN.md` con `/impeccable document`. Los agentes **no abren la app ni hacen capturas**: la revisión visual la hace Dani en la preview de Vercel de la PR.
 - Revisión visual por preview: Vercel comenta cada PR con una tabla cuya columna «Preview» lleva la URL (alias estable de la rama, la misma tras cada push). Se lee con `gh api repos/daniramirezvaquero/dieta-y-stock/issues/<n>/comments` (comentario de `vercel[bot]`, enlace `[Preview](…)`), o con el MCP de Vercel (`get_deployment` / `list_deployments`) si el comentario aún no está. Si la PR cambia la UI, el agente la anuncia con **«Ya puedes revisar la preview»**, el enlace y unos pasos concretos: pantalla donde entrar, datos o usuario demo, qué mirar (a 390 px, claro y oscuro, textos largos o plurales que no desborden) y qué comparar con lo anterior. No espera la revisión: sigue el flujo normal y fusiona con el CI en verde; si Dani encuentra algo, se arregla en otra PR.
+
+## Coordinación (Claude Projects)
+
+- Para saber qué sigue, lee `docs/Estado.md`, no la PRD entera. La PRD, `docs/Bugs.md` y `docs/Mejoras.md` son la fuente de verdad; `docs/Estado.md` es la foto corta de en curso, siguiente y bloqueado.
+- Coordinador: propone la siguiente tarjeta desde `docs/Estado.md` y abre un hilo trabajador por tarjeta, con su número de fase, bug o mejora. No reanalices todo el backlog en cada «¿cómo seguimos?».
+- Trabajador, al terminar: actualiza el estado en la PRD/Bugs/Mejoras y `docs/Estado.md` (mover a «Hecho recientemente», dejar «En curso» limpio) en el mismo cambio. Si Estado y PRD discrepan, manda la PRD y se corrige Estado.

@@ -48,8 +48,8 @@ test('la importación sigue en segundo plano al ir a otra pantalla y se revisa d
 
   // Navegación de la app, no page.goto: una recarga abandonaría la importación.
   await page.getByRole('link', { name: 'Hoy' }).click()
-  await expect(page.getByText(/Importando la dieta|Dieta lista para revisar/)).toBeVisible()
-  await expect(page.getByText('Dieta lista para revisar')).toBeVisible(SLOW)
+  await expect(page.getByText(/Importando la dieta|Dieta leída/)).toBeVisible()
+  await expect(page.getByText(/Dieta leída/)).toBeVisible(SLOW)
 
   await page.getByRole('link', { name: 'Revisar' }).click()
   await expect(page.getByRole('heading', { name: 'Revisa la dieta' })).toBeVisible()

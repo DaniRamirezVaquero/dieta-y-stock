@@ -121,7 +121,7 @@ Correcciones de comportamiento incorrecto: algo que hoy funciona mal. Separado d
 
 ### 84. El test pgTAP `meal_auto_confirm` falla entre las 23:00 y las 00:00 UTC
 
-- **Estado**: pendiente (detectado el 18-12-2026 en el CI de la PR de la fase 68; no la causa esa PR)
+- **Estado**: hecho (18-12-2026; arreglado en `meal_auto_confirm.test.sql`; otros ficheros de `supabase/tests` aún usan `current_date`, sin fallo conocido)
 - **Qué pasa**: `supabase/tests/meal_auto_confirm.test.sql` falla en el test 13 (y aborta con «Bad plan: 36 planificados, 22 ejecutados») cuando el CI corre entre las 23:00 y las 00:00 UTC, es decir, tras la medianoche de Madrid. Fuera de esa franja pasa. El CI de master también salió en rojo por ello.
 - **Causa probable**: el fichero mezcla `current_date` (la fecha del servidor, UTC) con una fecha de Madrid (`pg_temp.d0()` usa `now() at time zone 'Europe/Madrid'`). En esa hora una es un día posterior a la otra y el test espera lo mismo en ambas.
 - **Arreglo**: usar la fecha de Madrid (`pg_temp.d0()`) en todo el fichero en lugar de `current_date`, y comprobar el resto de `supabase/tests` con `grep current_date`.

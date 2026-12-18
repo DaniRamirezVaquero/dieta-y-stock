@@ -19,10 +19,10 @@ type ErrorLike = { message?: string; code?: string } | null
 // Los errores propios de la puntual antes que los compartidos: `future` e `invalid_extra` no están en el catálogo, y
 // `already_confirmed` al guardar significa otra cosa que al confirmar.
 function extraErrorMessage(error: ErrorLike, fallback: string, op: 'save' | 'other' = 'other'): string {
-  const text = `${error?.code ?? ''} ${error?.message ?? ''}`
-  if (text.includes('future')) return EXTRA_FUTURE
-  if (text.includes('invalid_extra')) return EXTRA_INVALID
-  if (op === 'save' && text.includes('already_confirmed')) return EXTRA_LOCKED
+  const text = error?.message ?? ''
+  if (text === 'future') return EXTRA_FUTURE
+  if (text === 'invalid_extra') return EXTRA_INVALID
+  if (op === 'save' && text === 'already_confirmed') return EXTRA_LOCKED
   return catalogErrorMessage(error, fallback)
 }
 

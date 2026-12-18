@@ -3,7 +3,7 @@ import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { Loading } from '@/components/Loading'
 import { Button } from '@/components/ui/button'
-import { isValidISODate, todayISO } from '@/lib/dates'
+import { isValidISODate, todayInMadrid } from '@/lib/dates'
 import { DAY_LOAD_FAILED } from '@/lib/today'
 import { EXTRA_DATE_PARAM, EXTRA_EDIT_PARAM, scopeFrom, todayPath } from '@/routes/paths'
 import { ExtraMealForm } from './ExtraMealForm'
@@ -20,7 +20,7 @@ export function ExtraMealPage() {
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
   const [params] = useSearchParams()
-  const today = todayISO()
+  const today = todayInMadrid()
   const requested = params.get(EXTRA_DATE_PARAM) ?? ''
   const date = isValidISODate(requested) ? requested : today
   const editId = params.get(EXTRA_EDIT_PARAM)

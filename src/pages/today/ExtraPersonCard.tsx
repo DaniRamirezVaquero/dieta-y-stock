@@ -14,6 +14,7 @@ import { EatOutEstimate } from './EatOutEstimate'
 import { AmountField } from './AmountField'
 import type { ExtraForm } from './useExtraMealForm'
 import type { DayPerson } from './useDayPortions'
+import { useShownUnit } from './useShownUnit'
 
 type Props = {
   form: ExtraForm
@@ -27,6 +28,32 @@ type Props = {
 }
 
 const ORIGIN_LINE = 'flex items-start gap-2 text-label font-normal text-muted-foreground'
+
+// La cantidad de un alimento de la comida: el texto de la fila va siempre en gramos y, si el alimento tiene unidades
+// caseras, el campo las ofrece (el hook va aquí porque no se puede llamar dentro del `map`).
+function FoodAmount({ id, food, grams, label, invalid, onGrams }: {
+  id: string
+  food: Food | undefined
+  grams: string
+  label: string
+  invalid: boolean
+  onGrams: (grams: string) => void
+}) {
+  const shown = useShownUnit({ food, base: null, text: grams, onText: onGrams })
+  return (
+    <AmountField
+      id={id}
+      shown={shown}
+      fixed={{ label: 'g', grams: 1 }}
+      text={grams}
+      onText={onGrams}
+      label={label}
+      foodName={food?.name}
+      invalid={invalid}
+      selectOnFocus
+    />
+  )
+}
 
 export function ExtraPersonCard({ form, person, first, onCreateFood, choices, householdId }: Props) {
   const { userId, displayName } = person.member
@@ -93,14 +120,13 @@ export function ExtraPersonCard({ form, person, first, onCreateFood, choices, ho
                 return (
                   <li key={item.foodId} className="flex min-h-[52px] items-center gap-2">
                     <span className="min-w-0 flex-1 text-body font-[650] break-words">{name}</span>
-                    <AmountField
+                    <FoodAmount
                       id={`${id}-${item.foodId}`}
-                      value={item.grams}
-                      unit="g"
+                      food={form.foods.get(item.foodId)}
+                      grams={item.grams}
                       label={`Gramos de ${name}${first ? '' : ` para ${displayName}`}`}
                       invalid={invalidFood(item.foodId)}
-                      selectOnFocus
-                      onChange={(grams) => form.setGrams(userId, item.foodId, grams)}
+                      onGrams={(grams) => form.setGrams(userId, item.foodId, grams)}
                     />
                     <Button type="button" variant="ghost" size="icon" aria-label={`Quitar ${name}`} onClick={() => form.removeFood(userId, item.foodId)}>
                       <X className="size-5" strokeWidth={1.9} aria-hidden />

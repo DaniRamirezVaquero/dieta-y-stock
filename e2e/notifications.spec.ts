@@ -69,6 +69,7 @@ test('avisos: activar en el móvil, preferencias, horario del perfil y necesidad
 
   // Más › Avisos
   await page.getByRole('navigation').getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByText('Ajustes').click()
   await page.getByRole('link', { name: 'Avisos' }).click()
   await expect(page.getByRole('heading', { name: 'Avisos', level: 1 })).toBeVisible()
   const enable = page.getByRole('button', { name: 'Activar avisos' })

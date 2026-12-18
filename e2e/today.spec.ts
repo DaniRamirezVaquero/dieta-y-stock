@@ -31,6 +31,7 @@ async function signIn(page: Page, email: string) {
 
 async function signOut(page: Page) {
   await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByText('Ajustes').click()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
 }
 
@@ -99,6 +100,7 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await signUp(page, adminEmail)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
   await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByText('Ajustes').click()
   const code = (await page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/).textContent()) ?? ''
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
 

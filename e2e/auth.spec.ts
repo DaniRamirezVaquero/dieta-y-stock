@@ -16,6 +16,7 @@ test('admin crea la casa y la pareja se une como consulta', async ({ page }, tes
 
   await page.getByRole('link', { name: 'Más' }).click()
   await expect(page.getByText('Administra')).toBeVisible()
+  await page.getByText('Ajustes').click()
   const codeText = (await page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/).textContent()) ?? ''
   expect(codeText).not.toBe('')
 
@@ -23,6 +24,7 @@ test('admin crea la casa y la pareja se une como consulta', async ({ page }, tes
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Más' })).toBeVisible()
 
+  await page.getByText('Ajustes').click()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
 

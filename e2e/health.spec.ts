@@ -13,6 +13,7 @@ test('Más › Salud explica que Health Connect es de la app de Android', async 
   await createHousehold(page, 'Casa de Salud', 'Daniel')
 
   await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByText('Ajustes').click()
   await page.getByRole('link', { name: 'Salud' }).click()
 
   await expect(page.getByRole('heading', { name: 'Salud' })).toBeVisible()

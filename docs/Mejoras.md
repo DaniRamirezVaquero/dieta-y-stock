@@ -242,3 +242,14 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 - **Fuera de alcance**: cambiar `share_pct`, el modelo de datos o los platos de proporción fija.
 - **Tamaño**: N2 (cambio en `mainsOf` y `fillRole` con tests de reparto; sin migración si se calcula al vuelo).
 - **Success signal**: una comida con «sopa con huevo» y «rosada» da un huevo cerca de su ración habitual y el resto de la proteína en la rosada, sin tocar ningún porcentaje a mano.
+
+### 87. Aprovechar lo que ya hay en casa en otra forma (congelado por fresco)
+
+- **Estado**: pending · **Depende de**: — · **Descripción**: Al importar la dieta o generar la lista de la compra, detectar que un alimento pedido ya está en casa en otra forma (congelado frente a fresco) y proponer usarlo en vez de comprarlo (19-12-2026)
+
+**Mejora 87: aprovechar lo que ya hay en casa en otra forma** (19-12-2026)
+- **Origen**: la dieta pedía espárragos trigueros y la lista de la compra los pedía frescos, habiendo espárragos trigueros congelados en casa. Dani lo resolvió a mano («Esta vez no» en la compra), pero el paso natural es que la app lo detecte sola: la importación elige o crea el alimento fresco sin mirar si ya existe un equivalente en casa en otra forma.
+- **Qué hacer**: al importar la dieta y/o al generar la lista de la compra, si un alimento de la dieta tiene un equivalente en el catálogo con stock en casa (misma base, distinta forma: congelado/fresco, y en general variantes que Dani considere intercambiables), proponer usar el de casa: en la revisión de la importación como alimento propuesto, o en la compra como aviso «ya tienes X congelado» con acción de usarlo («Esta vez no» aplicado con nota). Nunca cambiarlo en silencio: puede haber motivos para comprar fresco (textura, cantidad insuficiente).
+- **Fuera de alcance**: equivalencias automáticas entre alimentos distintos (pollo por pavo) y cambiar macros del plato; el equivalente se trata como el mismo alimento a efectos de stock.
+- **Tamaño**: N2 (detección de equivalentes + propuesta en importación o compra, con tests; revisar si hace falta marcar equivalencias en el catálogo o basta el nombre base).
+- **Success signal**: con espárragos congelados en stock y una dieta que pide espárragos, la compra no los pide frescos sin avisar: propone usar los congelados y, si Dani acepta, la fila desaparece de la compra y el stock se descuenta al confirmar la comida.

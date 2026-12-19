@@ -31,6 +31,7 @@ async function signIn(page: Page, email: string) {
 
 async function signOut(page: Page) {
   await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByText('Ajustes').click()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
 }
 
@@ -77,7 +78,7 @@ async function takeShots(page: Page, date: string) {
     await expect(page.getByRole('heading', { name: 'Reparto de la olla' })).toBeVisible()
     await page.screenshot({ path: `${SHOTS_DIR}/ficha-${scheme}.png`, fullPage: true })
     await page.goto('/mas')
-    await page.getByRole('link', { name: /Laura/ }).click()
+    await page.getByRole('link', { name: 'Perfil de Laura' }).click()
     await expect(page.getByRole('heading', { name: 'Comidas y batido' })).toBeVisible()
     await page.screenshot({ path: `${SHOTS_DIR}/perfil-comidas-${scheme}.png`, fullPage: true })
     await page.goto('/mas/alimentos')
@@ -99,6 +100,7 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await signUp(page, adminEmail)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
   await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByText('Ajustes').click()
   const code = (await page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/).textContent()) ?? ''
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
 
@@ -117,7 +119,7 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()
 
   await page.goto('/mas')
-  await page.getByRole('link', { name: /Daniel/ }).click()
+  await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await fillProfile(page, '1990-05-10', '178')
@@ -140,7 +142,7 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   // Laura: perfil y medida, sin batido
   await signIn(page, partnerEmail)
   await page.getByRole('link', { name: 'Más', exact: true }).click()
-  await page.getByRole('link', { name: /Laura/ }).click()
+  await page.getByRole('link', { name: 'Perfil de Laura' }).click()
   await page.getByRole('button', { name: 'Mujer' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await fillProfile(page, '1992-03-01', '165')
@@ -238,7 +240,7 @@ async function setupBatidoDay(page: Page, testInfo: { project: { name: string } 
 
   // El batido se activa aquí y no en el seed: con él activado el comodín cambiaría los demás E2E.
   await page.goto('/mas')
-  await page.getByRole('link', { name: /Daniel/ }).click()
+  await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await fillProfile(page, '1990-05-10', '178')

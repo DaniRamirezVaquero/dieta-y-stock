@@ -63,7 +63,7 @@ async function setupHouse(page: Page, email: string, dietJson = DIET_JSON) {
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()
 
   await page.goto('/mas')
-  await page.getByRole('link', { name: /Daniel/ }).click()
+  await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
   await fillProfile(page)
 
   await page.goto('/mas/dietas/importar')

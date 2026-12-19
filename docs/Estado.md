@@ -6,10 +6,11 @@ Foto corta para coordinar sin releer la PRD entera. La fuente de verdad sigue si
 
 ## En curso
 
-- Carril motor y datos: fase 54 (peso del congelador), motor y datos en PR; queda el peso real por paquete al guardar (necesita boceto).
+- Nada en curso.
 
 ## Hecho recientemente
 
+- 18-12-2026: fase 68 («Más» como apartado personal: resumen de quien mira, Cocina secundaria y Ajustes plegado); bug 84 (test pgTAP con la fecha de Madrid, PR 46).
 - 18-12-2026: fase 26 A4 (MCP: `cocina_de_la_casa` en `plan_del_dia`, gramos de cocina de la casa por comida); mejora 69 (buscador de crear alimento: Mercadona primero, parecidos acotados y «Crear a mano» fijo, PR 42); fase 43 partes 1-3 (Progreso Peso y Comida, revisión quincenal, perímetros y fotos privadas), mejora 63 C/D/E (importar dieta sin fricción), fase 67 (opciones propias que perduran), mejoras 79, 80 y 84, y fase 48 (comida puntual desde «Hoy»: formulario con alimentos de casa o estimación con IA, «Fuera de casa», cuenta en macros, stock y compra).
 - 17-12-2026: fase 62 (etapas del objetivo), mejora 64B (notificaciones), 78, 81, 82, 85 y 86; bugs 49 B, 61, 64A, 67, 75, 76 y 77 marcados hechos.
 
@@ -19,11 +20,11 @@ Carriles por zona de ficheros: puede ir un hilo por carril a la vez si no compar
 
 ### Carril interfaz (pantallas y navegación)
 
-1. Fase 68: «Más» pasa a apartado personal. Propuesta preliminar de Muse: el agente debe reanalizarla contra código y flujos reales, decir si está bien o qué mejoraría, y presentar su propuesta con boceto para aprobación de Dani antes de implementar.
+- Sin tarjeta siguiente asignada.
 
 ### Carril MCP y servidor (Edge Functions, herramientas)
 
-1. Fase 26 A2/A3: escritura MCP con confirmación (`importar_dieta` a borrador y lista de la compra).
+- Fase 26 A2/A3: escritura MCP con confirmación (`importar_dieta` a borrador y lista de la compra). Bloqueada (18-12-2026): necesita un token de escritura separado y secretos nuevos del MCP, que crea Dani.
 
 ### Carril motor y datos (cálculo, migraciones, stock y compra)
 
@@ -31,6 +32,7 @@ Carriles por zona de ficheros: puede ir un hilo por carril a la vez si no compar
 
 ## Bloqueado o esperando
 
+- Fase 26 A2/A3 (carril MCP): espera a Dani por el token de escritura y los secretos del MCP.
 - Bug 66 D: revisión de actividad medida con datos reales tras una semana limpia de Health Connect; no reactivar el cálculo hasta verificarlo. Falta redesplegar el MCP (`npm run mcp:deploy`) cuando toque.
 - Dieta nueva del nutricionista el 04-01-2027: la importación debe ser sin fricción (mejora 63).
 

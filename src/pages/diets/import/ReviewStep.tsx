@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { BackButton } from '@/components/BackLink'
+import { ConfirmBack } from './ConfirmBack'
 import { Field } from '@/components/Field'
 import { NativeSelect } from '@/components/NativeSelect'
 import { PageHeader } from '@/components/PageHeader'
@@ -49,6 +49,8 @@ type ReviewStepProps = {
   onEditDish: (id: string) => void
   onEditFood: (id: string) => void
   onBack: () => void
+  // Hay cambios hechos a mano: «Volver a pegar» pregunta antes de rehacer la revisión.
+  dirty?: boolean
   // «Guardar y elegir las opciones»: guarda la dieta y abre «Elige tus opciones».
   onSave: () => void
   // «Guardar y dejar las opciones propuestas»: guarda la dieta y sus opciones propuestas de una vez.
@@ -74,6 +76,7 @@ export function ReviewStep({
   onEditDish,
   onEditFood,
   onBack,
+  dirty = false,
   onSave,
   onSaveProposed,
   saving,
@@ -108,7 +111,13 @@ export function ReviewStep({
 
   return (
     <>
-      <BackButton onClick={onBack} label="Volver a pegar" />
+      <ConfirmBack
+        dirty={dirty}
+        onBack={onBack}
+        label="Volver a pegar"
+        detail="Se rehace la revisión desde el texto y perderás los cambios que hayas hecho aquí."
+        stayLabel="Seguir revisando"
+      />
       <PageHeader title="Revisa la dieta" focusOnMount subtitle={plural(draft.rotationWeeks, 'semana', 'semanas')} />
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}

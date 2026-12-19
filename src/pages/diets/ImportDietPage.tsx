@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
@@ -13,6 +13,7 @@ import { createMissingDishes, undoOtherDish, useOtherDish as switchToOtherDish }
 import { createMissingFoods, replaceNewFood, undoOtherFood, useOtherFood as switchToOtherFood } from '@/lib/dietProblems'
 import { toImportPayload } from '@/lib/dietPayload'
 import { buildDietPrompt } from '@/lib/dietPrompt'
+import { clearStoredDraft, readStoredDraft, storeDraft } from '@/lib/dietImportDraftStore'
 import { inspectDietJson } from '@/lib/dietJsonStatus'
 import { parseDietText, type DietFile } from '@/lib/dietSchema'
 import { fetchDiets, fetchLatestDrink, importDiet, type DietSummary, type LatestDrink } from '@/lib/diets'
@@ -26,6 +27,7 @@ import { NewFoodEditor } from './import/NewFoodEditor'
 import { NEW_FOODS_SECTION_ID } from './import/NewFoodsSection'
 import { NEW_UNITS_SECTION_ID } from './import/NewUnitsReview'
 import { PasteStep } from './import/PasteStep'
+import { ResumeDraftCard } from './import/ResumeDraftCard'
 import { StarterCatalogCard } from './import/StarterCatalogCard'
 import { UploadCard } from './import/UploadCard'
 import { PROBLEMS_PANEL_ID } from './import/ProblemsPanel'
@@ -33,7 +35,7 @@ import { ReviewStep } from './import/ReviewStep'
 import { useFoodDataCard } from './import/useFoodDataCard'
 
 // Lo pegado sobrevive a salir de la pantalla y a cerrar la app (p. ej. al ir a Alimentos) hasta que se guarda la dieta;
-// el borrador de la revisión no se guarda.
+// el borrador de la revisión se guarda aparte (`dietImportDraftStore`) y se ofrece retomarlo.
 const PASTE_STORAGE_KEY = 'diet-import-text'
 
 function readStoredText(): string {
@@ -93,6 +95,10 @@ export function ImportDietPage() {
   const [text, setText] = useState(readStoredText)
   const [pasteOpen, setPasteOpen] = useState(() => readStoredText() !== '')
   const [draft, setDraft] = useState<ImportDraft | null>(null)
+  // Revisión a medias de otra visita: se ofrece retomarla en el paso de pegar.
+  const [resumable, setResumable] = useState(readStoredDraft)
+  // El borrador tal como salió del texto: lo que difiera son cambios hechos a mano. null = retomado con cambios, de base desconocida.
+  const [baseline, setBaseline] = useState<string | null>(null)
   const [view, setView] = useState<View>({ kind: 'paste' })
   // Fila de la revisión (plato o alimento) que se abrió para editar: al volver se enfoca.
   const [returnId, setReturnId] = useState<string | null>(null)
@@ -103,6 +109,13 @@ export function ImportDietPage() {
   const [starterError, setStarterError] = useState<string | null>(null)
   const [starterStored, setStarterStored] = useState(false)
   const { state: importState, consume } = useAutoImport()
+  // Abre la revisión con un borrador recién hecho del texto: lo que cambie después son cambios de la persona.
+  const openReview = useCallback((next: ImportDraft) => {
+    setError(null)
+    setDraft(next)
+    setBaseline(JSON.stringify(next))
+    setView({ kind: 'review' })
+  }, [])
   const foodData = useFoodDataCard(draft, loaded?.catalog, (next) => {
     setError(null)
     setDraft(next)
@@ -136,9 +149,7 @@ export function ImportDietPage() {
     if (importState.phase === 'ready') {
       setText(importState.json)
       storeText(importState.json)
-      setError(null)
-      setDraft(draftFor(importState.file, loaded))
-      setView({ kind: 'review' })
+      openReview(draftFor(importState.file, loaded))
       // Si quedan datos por completar, se piden solos (cuando acaben las búsquedas por nombre).
       armFoodData()
       consume()
@@ -150,12 +161,18 @@ export function ImportDietPage() {
         storeText(importState.partialJson)
       }
     }
-  }, [importState, loaded, consume, armFoodData])
+  }, [importState, loaded, consume, armFoodData, openReview])
 
   const viewKey = view.kind === 'dish' || view.kind === 'food' ? `${view.kind}:${view.id}` : view.kind
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [viewKey])
+
+  // La revisión se guarda en cada cambio: salir de la pantalla o cerrar la app no la pierde.
+  const edited = useMemo(() => draft !== null && (baseline === null || JSON.stringify(draft) !== baseline), [draft, baseline])
+  useEffect(() => {
+    if (draft && view.kind !== 'paste') storeDraft(text, draft, edited)
+  }, [draft, edited, text, view.kind])
 
   const jsonStatus = useMemo(() => inspectDietJson(text), [text])
   const prompt = useMemo(() => (loaded ? buildDietPrompt(loaded.catalog) : ''), [loaded])
@@ -177,9 +194,7 @@ export function ImportDietPage() {
 
   function handleReview() {
     if (jsonStatus.kind !== 'valid') return
-    setError(null)
-    setDraft(draftFor(jsonStatus.file, { catalog, diets, latestDrink }))
-    setView({ kind: 'review' })
+    openReview(draftFor(jsonStatus.file, { catalog, diets, latestDrink }))
   }
 
   // Un .json subido en el selector del PDF: si es válido se revisa directamente; si no, queda en el cuadro con su aviso.
@@ -188,9 +203,7 @@ export function ImportDietPage() {
     setPasteOpen(true)
     const status = inspectDietJson(content)
     if (status.kind !== 'valid') return
-    setError(null)
-    setDraft(draftFor(status.file, { catalog, diets, latestDrink }))
-    setView({ kind: 'review' })
+    openReview(draftFor(status.file, { catalog, diets, latestDrink }))
   }
 
   // Carga el catálogo inicial; en la revisión, además rehace el borrador desde el texto con el catálogo nuevo.
@@ -218,7 +231,11 @@ export function ImportDietPage() {
     setLoaded(next)
     if (!rematch) return
     const parsed = parseDietText(text)
-    if (parsed.ok) setDraft(draftFor(parsed.file, next))
+    if (parsed.ok) {
+      const rebuilt = draftFor(parsed.file, next)
+      setDraft(rebuilt)
+      setBaseline(JSON.stringify(rebuilt))
+    }
     else setStarterError('No hemos podido rehacer la revisión: el texto pegado ya no es válido. Tus cambios siguen aquí.')
   }
 
@@ -242,6 +259,7 @@ export function ImportDietPage() {
       return
     }
     storeText('')
+    clearStoredDraft()
     // Si las opciones propuestas no se pueden guardar, la dieta ya está: se pasa a elegirlas a mano.
     const stored = mode === 'propose' && (await saveProposedChoices({ householdId, dietId: saved.data, diets, foods: catalog.foods, latestDrink }))
     setSaving(false)
@@ -281,6 +299,22 @@ export function ImportDietPage() {
   }
 
   const backToReview = () => setView({ kind: 'review' })
+
+  // Retoma la revisión guardada: el texto y los cambios tal como se dejaron.
+  function handleResume() {
+    if (!resumable) return
+    setText(resumable.text)
+    storeText(resumable.text)
+    setError(null)
+    setDraft(resumable.draft)
+    setBaseline(resumable.edited ? null : JSON.stringify(resumable.draft))
+    setView({ kind: 'review' })
+    setResumable(null)
+  }
+  function handleDiscardResumable() {
+    clearStoredDraft()
+    setResumable(null)
+  }
 
   if (view.kind === 'dish' && draft) {
     const dish = draft.newDishes.find((candidate) => candidate.draft.id === view.id)
@@ -338,8 +372,10 @@ export function ImportDietPage() {
           setReturnId(id)
           setView({ kind: 'food', id })
         }}
+        dirty={edited}
         onBack={() => {
           setReturnId(null)
+          clearStoredDraft()
           setView({ kind: 'paste' })
         }}
         onSave={() => void handleSave('choose')}
@@ -365,6 +401,7 @@ export function ImportDietPage() {
 
   return (
     <PasteStep
+      resume={resumable && <ResumeDraftCard savedAt={resumable.savedAt} onResume={handleResume} onDiscard={handleDiscardResumable} />}
       catalogNotice={
         catalog.foods.length === 0 && (
           <StarterCatalogCard

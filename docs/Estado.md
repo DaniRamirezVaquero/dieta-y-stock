@@ -6,7 +6,7 @@ Foto corta para coordinar sin releer la PRD entera. La fuente de verdad sigue si
 
 ## En curso
 
-- Nada en curso.
+- Carril interfaz: mejora 63 B (no perder trabajo), en PR.
 
 ## Hecho recientemente
 

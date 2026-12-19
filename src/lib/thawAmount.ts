@@ -31,7 +31,7 @@ const gramsText = (grams: number) => `${formatNumber(Math.round(grams))} g`
 // Lo que se saca, en grande: «1 paquete + 90 g», «2 paquetes» o «200 g» (sin paquete conocido, o menos de uno).
 export function thawAmountMain(amount: ThawAmount): string {
   const { pack, packs, grams, frozenGrams } = amount
-  if (!pack || !packs) return frozenGrams === null ? gramsText(grams) : `${gramsText(frozenGrams)} congelados`
+  if (!pack || !packs) return frozenGrams === null ? gramsText(grams) : `Saca ${gramsText(frozenGrams)} congelados`
   const label = pluralizeUnit(packs, pack.name.toLowerCase())
   const rest = grams - packs * pack.grams
   return rest > PACK_TOLERANCE_G ? `${label} + ${gramsText(rest)}` : label
@@ -45,7 +45,7 @@ export function thawAmountDetail(amount: ThawAmount): string | null {
   const parts: string[] = []
   // Con rendimiento, lo que se pesa congelado y lo útil: «540 g congelados · 450 g útiles».
   if (frozenGrams !== null && pack && packs) parts.push(`${gramsText(frozenGrams)} congelados · ${gramsText(grams)} útiles`)
-  else if (frozenGrams !== null) parts.push(`${gramsText(grams)} útiles`)
+  else if (frozenGrams !== null) parts.push(`${gramsText(grams)} útiles para la comida`)
   else if (pack && packs) parts.push(`${gramsText(grams)} en total`)
   if (pack && packs === 0) parts.push(`de un paquete de ${gramsText(pack.grams)}`)
   if (available - grams > PACK_TOLERANCE_G) parts.push(`quedan ${gramsText(available - grams)}`)

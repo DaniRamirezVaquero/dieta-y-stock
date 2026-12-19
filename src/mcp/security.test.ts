@@ -48,6 +48,14 @@ describe('readOnlyFetch', () => {
     expect(base).toHaveBeenCalledOnce()
   })
 
+  it('de households solo deja leer el margen de la compra, nunca el código de invitación', async () => {
+    const { base, client } = setup()
+    expect((await client.from('households').select('shopping_margin_pct').eq('id', 'h')).error).toBeNull()
+    expect((await client.from('households').select('*').eq('id', 'h')).error).not.toBeNull()
+    expect((await client.from('households').select('shopping_margin_pct, invite_code').eq('id', 'h')).error).not.toBeNull()
+    expect(base).toHaveBeenCalledOnce()
+  })
+
   it('no deja pasar ninguna escritura, RPC ni tabla ajena a la lista', async () => {
     const { base, client } = setup()
     const attempts = [

@@ -1,6 +1,6 @@
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
-import type { StorageLocation } from '@/lib/catalogLabels'
+import type { StorageLocation, StoreKind } from '@/lib/catalogLabels'
 import { isValidISODate, mondayOf, todayISO } from '@/lib/dates'
 import { fetchMyMembership } from '@/lib/household'
 import { MIN_TOKEN_LENGTH, tokenFrom, userIdForToken, type TokenOwner } from './auth'
@@ -10,6 +10,7 @@ import { readDay } from './tools/day'
 import { readDiet } from './tools/diet'
 import { readMeasurements, readProfile } from './tools/person'
 import { RANGE_MAX_DAYS, readConfirmations, readPlan } from './tools/range'
+import { readShopping } from './tools/shopping'
 import { readStock } from './tools/stock'
 
 // Una entrada por persona con acceso: su token decide de quién son los datos personales.
@@ -23,6 +24,13 @@ const PLACES: Record<'despensa' | 'nevera' | 'congelador', StorageLocation> = {
   despensa: 'pantry',
   nevera: 'fridge',
   congelador: 'freezer',
+}
+
+const STORES: Record<'fruteria' | 'carniceria' | 'mercadona' | 'otra', StoreKind> = {
+  fruteria: 'greengrocer',
+  carniceria: 'butcher',
+  mercadona: 'mercadona',
+  otra: 'other',
 }
 
 const INSTRUCTIONS =
@@ -152,6 +160,23 @@ function registerHouseTools(server: McpServer, answer: ReturnType<typeof reader>
     ({ buscar, sitio }) =>
       answer('stock_de_casa', (owner, { today }) =>
         readStock(owner, { search: buscar, location: sitio && PLACES[sitio] }, today),
+      ),
+  )
+  server.registerTool(
+    'lista_de_la_compra',
+    {
+      title: 'Lista de la compra',
+      description:
+        'La lista de la compra de la casa, la misma que la pantalla «Compra» (toda la dieta, con margen), por tienda: qué falta, cuánto comprar redondeado al formato de compra, lo ya comprado y para qué comidas es. Con solo_pendientes, solo lo que falta.',
+      inputSchema: z.object({
+        tienda: z.enum(['fruteria', 'carniceria', 'mercadona', 'otra']).optional().describe('Solo esta tienda'),
+        solo_pendientes: z.boolean().default(false).describe('Solo lo que aún no se ha comprado'),
+      }),
+      annotations: READ_ONLY,
+    },
+    ({ tienda, solo_pendientes }) =>
+      answer('lista_de_la_compra', (owner, { today }) =>
+        readShopping(owner, { store: tienda && STORES[tienda], onlyPending: solo_pendientes }, today),
       ),
   )
 }

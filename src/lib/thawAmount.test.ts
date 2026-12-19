@@ -46,7 +46,7 @@ describe('thawAmount: ultracongelados con agua (fase 54)', () => {
   it('sin paquete: se saca el peso congelado y se dice lo útil', () => {
     const a = thawAmount(450, null, 1080, 0.83)
     expect(a).toMatchObject({ grams: 450, frozenGrams: 542 })
-    expect(texts(a)).toEqual(['542 g congelados', '450 g útiles · quedan 630 g'])
+    expect(texts(a)).toEqual(['Saca 542 g congelados', '450 g útiles para la comida · quedan 630 g'])
   })
   it('con paquetes: los paquetes en grande y el peso congelado y útil en secundario', () => {
     const a = thawAmount(720, pack, 1080, 0.72)

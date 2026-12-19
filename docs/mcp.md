@@ -17,6 +17,7 @@ Servidor MCP propio (fase 26, ruta B) para que Claude y Muse respondan con los d
 | `plan_de_varios_dias` | Menú de la casa y mis macros por comida | `desde`, `dias` (máx. 14) |
 | `dieta_vigente` | La dieta en vigor, por semana de la rotación | `semana` |
 | `stock_de_casa` | Alimentos, platos preparados y lo que va a ojo | `buscar`, `sitio` |
+| `lista_de_la_compra` | La lista de «Compra» (toda la dieta, con margen) por tienda: pendiente o comprado, cantidad redondeada y para qué comidas | `tienda`, `solo_pendientes` |
 
 Las cifras salen del mismo código que la pantalla «Hoy» (`src/lib`), no de consultas aparte.
 

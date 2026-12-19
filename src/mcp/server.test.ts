@@ -10,9 +10,22 @@ vi.mock('@/lib/targetPeriods', async (original) => ({
   ...(await original<object>()),
   fetchTargetPeriods: async () => ({ data: [], error: null }),
 }))
-vi.mock('@/lib/household', () => ({ fetchMyMembership: vi.fn() }))
+vi.mock('@/lib/household', () => ({ fetchMyMembership: vi.fn(), fetchShoppingMargin: async () => success(5) }))
 vi.mock('@/lib/today', () => ({ fetchDayData: async () => success(dayData()) }))
 vi.mock('@/lib/mealRangeLoad', () => ({ loadRange: async () => success({ views: [], confirmations: [] }) }))
+vi.mock('@/lib/shoppingWeek', async () => {
+  const { listRange } = await import('@/lib/shoppingRange')
+  const { buildDayView } = await import('@/lib/dayView')
+  return {
+    loadShoppingStatic: async (_household: string, monday: string, today: string) => {
+      const data = dayData()
+      const range = listRange(data.diets, monday, today, 'diet')
+      const views = range.dates.map((date) => ({ date, view: buildDayView(data, date) }))
+      return success({ monday, scope: 'diet', range, data, views })
+    },
+    loadShoppingStock: async () => success({ stock: [], purchases: [], presence: new Map(), extras: [], skips: [] }),
+  }
+})
 vi.mock('@/lib/stock', () => ({ fetchStock: async () => success([]) }))
 vi.mock('@/lib/foodPresence', async (original) => ({ ...(await original<object>()), fetchFoodPresence: async () => success(new Map()) }))
 vi.mock('@/lib/foods', async (original) => ({ ...(await original<object>()), fetchFoods: async () => success([]) }))
@@ -38,6 +51,7 @@ const TOKEN = 't'.repeat(43)
 const TOKEN_2 = 'n'.repeat(43)
 const TOOLS = [
   'dieta_vigente',
+  'lista_de_la_compra',
   'mi_perfil',
   'mis_confirmaciones',
   'mis_medidas',

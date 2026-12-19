@@ -28,17 +28,15 @@ import { fetchShoppingMargin } from '@/lib/household'
 import { fetchMercadonaAisles, type MercadonaAisle } from '@/lib/mercadona'
 import { formatNumber } from '@/lib/nutrition'
 import { purchaseAmountText, roundPurchase } from '@/lib/purchaseRounding'
-import { buildShoppingList, rowKey, SHOPPING_MARGIN_DEFAULT, splitBought, splitFreshWeeks, STORE_ORDER, type ShoppingRow as Row } from '@/lib/shoppingList'
-import { computeNeeds } from '@/lib/shoppingNeeds'
-import { withExtras } from '@/lib/shoppingExtras'
+import { rowKey, SHOPPING_MARGIN_DEFAULT, splitBought, splitFreshWeeks, STORE_ORDER, type ShoppingRow as Row } from '@/lib/shoppingList'
+import { shoppingListFor, shoppingNeedsFor } from '@/lib/shoppingAssemble'
 import { removeShoppingExtras } from '@/lib/shoppingExtrasData'
 import { addShoppingSkip, removeShoppingSkip } from '@/lib/shoppingSkips'
-import { rotationWeekAt, type ListScope } from '@/lib/shoppingRange'
+import type { ListScope } from '@/lib/shoppingRange'
 import { pendingStoreLines, storeLines } from '@/lib/shoppingStore'
 import { loadShoppingStatic, loadShoppingStock, type ShoppingStatic, type ShoppingStock } from '@/lib/shoppingWeek'
 import { replaceDietFood } from '@/lib/replaceFood'
 import { addStock, undoPurchase } from '@/lib/stock'
-import { preparedByDish } from '@/lib/stockView'
 import { ROUTES, profilePath, storeShoppingPath } from '@/routes/paths'
 import { ENTER_MS, LEAVE_MS, SETTLE_MS } from '@/lib/shoppingSettle'
 import { asBoolean, isString, listOf, oneOf, usePersistedState } from '@/lib/usePersistedState'
@@ -262,25 +260,15 @@ export function ShoppingPage() {
   const swapChoices = useMemo(() => [...foods.values()].filter((food) => !food.household), [foods])
   const needs = useMemo(() => {
     if (!ready || !statics || !stockState) return null
-    const planned = computeNeeds({
-      days: statics.views,
-      batches: statics.data.plan.batches,
-      prepared: preparedByDish(stockState.stock),
-      today: todayISO(),
-    })
-    return withExtras(planned, stockState.extras, statics.range.mondays)
+    return shoppingNeedsFor(statics, stockState, todayISO())
   }, [ready, statics, stockState])
   const list = useMemo(() => {
     if (!needs || !statics || !stockState || marginPct === null) return null
-    return buildShoppingList({
+    return shoppingListFor({
       needs,
+      statics,
+      stock: stockState,
       foods,
-      stock: stockState.stock,
-      purchases: stockState.purchases,
-      mondays: statics.range.mondays,
-      weekOf: (weekMonday) => rotationWeekAt(statics.data.diets, weekMonday),
-      presence: stockState.presence,
-      skips: new Set(stockState.skips.map((skip) => rowKey(skip))),
       aisles: aisles ?? undefined,
       today: todayISO(),
       marginPct,

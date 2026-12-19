@@ -9,6 +9,8 @@ import { dayOut } from './tools/day'
 import { dietOut } from './tools/diet'
 import { measurementsOut, profileOut } from './tools/person'
 import { confirmationsOut, planOut } from './tools/range'
+import type { ShoppingList, ShoppingRow } from '@/lib/shoppingList'
+import { shoppingOut } from './tools/shopping'
 import { stockOut } from './tools/stock'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -220,5 +222,44 @@ describe('stock_de_casa', () => {
   it('filtra por sitio y por nombre sin tildes ni mayúsculas', () => {
     expect(stockOut(data, { location: 'freezer' }, DAY).alimentos[0].gramos).toBe(600)
     expect(stockOut(data, { search: 'LENTEJAS' }, DAY)).toMatchObject({ alimentos: [], platos_preparados: [{ raciones: 2 }] })
+  })
+})
+
+describe('lista_de_la_compra', () => {
+  const row = (extra: Partial<ShoppingRow>): ShoppingRow => ({
+    foodId: 'f1', name: 'Pechuga de pollo', store: 'butcher', listWeek: DAY, purchaseWeeks: [DAY],
+    toBuy: { grams: 1000, units: null, unitName: null }, bought: 0, inStock: 200, checked: false, marginOnly: false,
+    notes: [], uses: [{ date: DAY, meal: 'lunch', dishName: 'Pollo al horno', grams: 250 }], presence: null, household: false,
+    ...extra,
+  })
+  const list = (rows: ShoppingRow[]): ShoppingList => ({
+    stores: [{ store: 'butcher', rows, checked: rows.filter((item) => item.checked).length }],
+    freshWeeks: [], covered: [{ foodId: 'f9', name: 'Arroz', inStock: 900 }], skipped: [], hasMargin: false, peopleWithoutTarget: [],
+  })
+
+  it('agrupa por tienda con cantidad redondeada, lo comprado y para qué comidas', () => {
+    const out = shoppingOut(list([row({}), row({ foodId: 'f2', name: 'Huevos', checked: true, bought: 600, toBuy: null })]), { onlyPending: false })
+    expect(out.tiendas).toEqual([
+      {
+        tienda: 'Carnicería',
+        filas: [
+          expect.objectContaining({
+            alimento: 'Pechuga de pollo',
+            estado: 'pendiente',
+            cantidad_a_comprar: '1 kg',
+            en_casa_g: 200,
+            para_que_comidas: [{ dia: DAY, comida: 'Almuerzo', plato: 'Pollo al horno', gramos: 250 }],
+          }),
+          expect.objectContaining({ alimento: 'Huevos', estado: 'comprado', comprado_g: 600 }),
+        ],
+      },
+    ])
+    expect(out.ya_cubierto_con_lo_que_hay).toEqual(['Arroz'])
+  })
+
+  it('filtra por tienda y solo pendientes', () => {
+    const data = list([row({}), row({ foodId: 'f2', name: 'Huevos', checked: true })])
+    expect(shoppingOut(data, { onlyPending: true }).tiendas[0].filas.map((item) => item.alimento)).toEqual(['Pechuga de pollo'])
+    expect(shoppingOut(data, { store: 'mercadona', onlyPending: false }).tiendas).toEqual([])
   })
 })

@@ -48,7 +48,8 @@ export function shoppingOut(list: ShoppingList, filter: ShoppingFilter) {
   }
 }
 
-export async function readShopping(owner: Owner, filter: ShoppingFilter, today: string) {
+// La lista de hoy, con lo que hace falta para actuar sobre ella (semanas de compra y alimentos).
+export async function loadCurrentShopping(owner: Owner, today: string) {
   const monday = mondayOf(today)
   const statics = dataOf(await loadShoppingStatic(owner.householdId, monday, today, 'diet'))
   const [stock, margin] = await Promise.all([
@@ -66,5 +67,9 @@ export async function readShopping(owner: Owner, filter: ShoppingFilter, today: 
     today,
     marginPct: margin.data ?? SHOPPING_MARGIN_DEFAULT,
   })
-  return shoppingOut(list, filter)
+  return { list, foods, monday }
+}
+
+export async function readShopping(owner: Owner, filter: ShoppingFilter, today: string) {
+  return shoppingOut((await loadCurrentShopping(owner, today)).list, filter)
 }

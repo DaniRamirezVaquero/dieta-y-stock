@@ -1,0 +1,34 @@
+import { createClient } from '@supabase/supabase-js'
+import type { Database } from '@/types/database'
+import { readEnv } from './env'
+
+// Lo único que el MCP puede escribir: POST a estas RPC (migración mcp_write). Nada de tablas, Auth ni Storage.
+export const WRITABLE_RPCS: ReadonlySet<string> = new Set(['mcp_buy', 'mcp_unbuy', 'mcp_add_shopping_extra'])
+
+const RPC_PATH = /^\/rest\/v1\/rpc\/([a-z_]+)$/
+
+export function assertWritable(method: string, url: string): void {
+  const rpc = RPC_PATH.exec(new URL(url).pathname)?.[1]
+  if (method.toUpperCase() !== 'POST' || rpc === undefined || !WRITABLE_RPCS.has(rpc)) {
+    throw new Error(`El MCP solo puede escribir por sus RPC cerradas: ${method} no permitido`)
+  }
+}
+
+export function writeOnlyFetch(base: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const request = input instanceof Request ? input : null
+    assertWritable(init?.method ?? request?.method ?? 'GET', request?.url ?? String(input))
+    return base(input, init)
+  }
+}
+
+// Cliente aparte del de lectura: solo lo usan las herramientas de escritura, que además exigen el token de escritura.
+// Se crea al primer uso: en los tests no hay secretos y el cliente no los necesita hasta escribir.
+let client: ReturnType<typeof createClient<Database>> | null = null
+export function writeClient() {
+  client ??= createClient<Database>(readEnv('SUPABASE_URL'), readEnv('SUPABASE_SERVICE_ROLE_KEY'), {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: writeOnlyFetch((input, init) => fetch(input, init)) },
+  })
+  return client
+}

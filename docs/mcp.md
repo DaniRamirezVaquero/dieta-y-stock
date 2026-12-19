@@ -23,7 +23,7 @@ Las cifras salen del mismo código que la pantalla «Hoy» (`src/lib`), no de co
 
 ## Qué no se puede
 
-- **Escribir**: no hay herramientas de escritura y `src/mcp/readOnlyFetch.ts` solo deja pasar `GET` a una lista cerrada de tablas. No hay SQL libre ni RPC.
+- **Escribir con el token de lectura**: no hay herramientas de escritura y `src/mcp/readOnlyFetch.ts` solo deja pasar `GET` a una lista cerrada de tablas. No hay SQL libre ni RPC. Escribir exige el token de escritura (abajo).
 - **Ver datos personales de la otra persona de la casa**: ni medidas, ni macros, ni lo que ha registrado. La función sí los lee por dentro, porque una olla o una tanda se reparte entre quienes comen, pero no salen en ninguna respuesta (`src/mcp/tools.test.ts` lo comprueba).
 - **Ver la clave `service_role`**: la pone Supabase dentro de la función y no sale de ahí. Como esa clave se salta la RLS, los filtros por casa y por persona del código son la única barrera: toda herramienta nueva necesita su test de fuga.
 
@@ -46,6 +46,15 @@ No hemos encontrado documentación oficial de Meta; estos pasos salen de [guías
 
 Si solo ofrece una cabecera de clave, sirve `x-api-key`.
 
+## Escribir (token de escritura)
+
+Con `MCP_WRITE_TOKEN` (o `_2`) como token del conector, además de leer hay tres herramientas: `marcar_comprado`, `desmarcar_comprado` y `anadir_extra_compra` (solo alimentos del catálogo; no crea alimentos). Reglas:
+
+- **Confirmación**: cada una exige `confirmado: true`; la descripción obliga a proponer en la conversación y llamar solo tras el sí.
+- **Mismas reglas que la app**: llaman a RPC `mcp_*` (migración `mcp_write`) que actúan «como» la persona del token y reutilizan `add_stock`, `undo_purchase` y `set_food_presence`. Solo `service_role` puede ejecutarlas, y `src/mcp/writeClient.ts` solo deja pasar POST a esas tres.
+- **Auditoría**: tabla `mcp_audit` (quién, qué herramienta, detalle y cuándo), legible por el admin de la casa.
+- **Deshacer**: desmarcar es todo o nada; si el envase ya se abrió o se gastó, no toca nada y lo dice.
+
 ## Secretos de la función
 
 | Secreto | Qué es |
@@ -54,6 +63,8 @@ Si solo ofrece una cabecera de clave, sirve `x-api-key`.
 | `MCP_USER_ID` | `user_id` de quien es ese token: decide de quién son los datos personales y de qué casa, el stock |
 | `MCP_ACCESS_TOKEN_2` | El token de la segunda persona de la casa, con su propio conector |
 | `MCP_USER_ID_2` | `user_id` de la segunda persona |
+| `MCP_WRITE_TOKEN` | Token de escritura de la primera persona (mismo `user_id`). Mínimo 32 caracteres; distinto del de lectura |
+| `MCP_WRITE_TOKEN_2` | Token de escritura de la segunda persona |
 
 Cada token ve solo los datos personales de su dueño; el menú y el stock de la casa son comunes. La segunda pareja es opcional: sin ella, esa persona no puede entrar y la primera sigue igual. Si falta o es corta la primera pareja y tampoco hay segunda, la función responde 503 a todo.
 

@@ -9,4 +9,9 @@ export const handler = createHandler({
     { token: readEnv('MCP_ACCESS_TOKEN'), userId: readEnv('MCP_USER_ID') },
     { token: readEnv('MCP_ACCESS_TOKEN_2'), userId: readEnv('MCP_USER_ID_2') },
   ],
+  // Los tokens de escritura son aparte de los de lectura y cada uno es de la misma persona que su pareja de arriba.
+  writers: [
+    { token: readEnv('MCP_WRITE_TOKEN'), userId: readEnv('MCP_USER_ID') },
+    { token: readEnv('MCP_WRITE_TOKEN_2'), userId: readEnv('MCP_USER_ID_2') },
+  ],
 })

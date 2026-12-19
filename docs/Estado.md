@@ -6,7 +6,7 @@ Foto corta para coordinar sin releer la PRD entera. La fuente de verdad sigue si
 
 ## En curso
 
-- Carril MCP y servidor: fase 26 A3 parte 1 (lectura `lista_de_la_compra`); falta la escritura de A/A2/A3, que pide decisiones de diseño (ver «Bloqueado o esperando»).
+- Carril MCP y servidor: fase 26 A3 parte 2 (escritura de la compra: `marcar_comprado`, `desmarcar_comprado`, `anadir_extra_compra`, con migración `mcp_write`); después `importar_dieta` (A2) con su tabla de borradores.
 - Carril interfaz: mejora 63 B (no perder trabajo), en PR.
 
 ## Hecho recientemente
@@ -34,7 +34,6 @@ Carriles por zona de ficheros: puede ir un hilo por carril a la vez si no compar
 
 ## Bloqueado o esperando
 
-- Fase 26 A/A2/A3, escritura del MCP: los secretos ya existen, pero hay que decidir con Dani el diseño antes de construir (borrador de dieta en servidor, cómo escribe la función sin `service_role` libre, auditoría).
 - Bug 66 D: revisión de actividad medida con datos reales tras una semana limpia de Health Connect; no reactivar el cálculo hasta verificarlo. Falta redesplegar el MCP (`npm run mcp:deploy`) cuando toque.
 - Dieta nueva del nutricionista el 04-01-2027: la importación debe ser sin fricción (mejora 63).
 

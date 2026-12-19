@@ -11,10 +11,12 @@ import { readDiet } from './tools/diet'
 import { readMeasurements, readProfile } from './tools/person'
 import { RANGE_MAX_DAYS, readConfirmations, readPlan } from './tools/range'
 import { readShopping } from './tools/shopping'
+import { addExtra, buyRow, unbuyRow } from './tools/shoppingWrite'
 import { readStock } from './tools/stock'
 
 // Una entrada por persona con acceso: su token decide de quién son los datos personales.
-export type McpConfig = { users: ReadonlyArray<TokenOwner> }
+// `writers`: los tokens de escritura (otro secreto por persona). Un token de lectura nunca escribe.
+export type McpConfig = { users: ReadonlyArray<TokenOwner>; writers?: ReadonlyArray<TokenOwner> }
 
 const MEASUREMENTS_DEFAULT = 30
 const MEASUREMENTS_MAX = 365
@@ -35,7 +37,8 @@ const STORES: Record<'fruteria' | 'carniceria' | 'mercadona' | 'otra', StoreKind
 
 const INSTRUCTIONS =
   'Datos reales de la app «Gestión Dieta y Stock» del dueño de este conector: su perfil, objetivo, medidas y comidas, ' +
-  'y el menú y la despensa de su casa. Solo lectura: desde aquí no se puede cambiar nada. Las cantidades del plan son ' +
+  'y el menú y la despensa de su casa. Con el token de lectura es solo lectura; con el de escritura también hay herramientas ' +
+  'para marcar la compra, y todas exigen que la persona lo confirme antes. Las cantidades del plan son ' +
   'por ración del dueño, en gramos y en crudo salvo que se diga otra cosa; para cocinar para toda la casa, cada comida de ' +
   'plan_del_dia trae «cocina_de_la_casa» con los gramos totales y por persona. No hay medidas ni macros de otras personas ' +
   'de la casa.'
@@ -181,12 +184,59 @@ function registerHouseTools(server: McpServer, answer: ReturnType<typeof reader>
   )
 }
 
-export function createServer(userId: string): McpServer {
+const CONFIRMED = z
+  .literal(true)
+  .describe('Solo true si la persona ha confirmado en la conversación esta acción concreta; antes, propónsela y espera')
+const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+
+function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>) {
+  server.registerTool(
+    'marcar_comprado',
+    {
+      title: 'Marcar comprado',
+      description:
+        'Marca como comprada una fila pendiente de la lista de la compra, como en la pantalla «Compra»: entra al stock con la cantidad redondeada y en su sitio habitual. Propón primero («marco comprada la pechuga, ¿vale?») y llama solo tras el sí.',
+      inputSchema: z.object({ alimento: z.string().min(2).max(80), confirmado: CONFIRMED }),
+      annotations: WRITE,
+    },
+    ({ alimento }) => answer('marcar_comprado', (owner, { today }) => buyRow(owner, alimento, today)),
+  )
+  server.registerTool(
+    'desmarcar_comprado',
+    {
+      title: 'Desmarcar comprado',
+      description:
+        'Deshace la compra de una fila comprada. Si el envase ya se abrió o se gastó, no toca nada y lo dice. Propón primero y llama solo tras el sí.',
+      inputSchema: z.object({ alimento: z.string().min(2).max(80), confirmado: CONFIRMED }),
+      annotations: { ...WRITE, destructiveHint: true },
+    },
+    ({ alimento }) => answer('desmarcar_comprado', (owner, { today }) => unbuyRow(owner, alimento, today)),
+  )
+  server.registerTool(
+    'anadir_extra_compra',
+    {
+      title: 'Añadir un extra a la compra',
+      description:
+        'Añade a la lista de esta semana un alimento que ya está en el catálogo (nunca crea alimentos nuevos). Sin gramos, «a ojo». Propón primero y llama solo tras el sí.',
+      inputSchema: z.object({
+        alimento: z.string().min(2).max(80),
+        gramos: z.number().positive().max(100000).optional().describe('Cantidad en gramos; sin ella, a ojo'),
+        confirmado: CONFIRMED,
+      }),
+      annotations: WRITE,
+    },
+    ({ alimento, gramos }) =>
+      answer('anadir_extra_compra', (owner, { today }) => addExtra(owner, alimento, gramos ?? null, today)),
+  )
+}
+
+export function createServer(userId: string, canWrite = false): McpServer {
   const server = new McpServer({ name: 'dieta-y-stock', version: '1.0.0' }, { instructions: INSTRUCTIONS })
   const answer = reader(userId)
   registerPersonTools(server, answer)
   registerPlanTools(server, answer)
   registerHouseTools(server, answer)
+  if (canWrite) registerWriteTools(server, answer)
   return server
 }
 
@@ -195,22 +245,28 @@ const refuse = (status: number, error: string, headers: Record<string, string> =
 
 // Claude y Muse hablan con la misma dirección: Streamable HTTP sin sesión y el token en una cabecera.
 // Cada persona tiene su token y ve solo sus datos personales; el menú y el stock de la casa son comunes.
-export function createHandler({ users }: McpConfig): (request: Request) => Promise<Response> {
+export function createHandler({ users, writers = [] }: McpConfig): (request: Request) => Promise<Response> {
   const configured = users.filter((user) => user.token.length >= MIN_TOKEN_LENGTH && user.userId !== '')
+  const configuredWriters = writers.filter((user) => user.token.length >= MIN_TOKEN_LENGTH && user.userId !== '')
   const handlers = new Map<string, ReturnType<typeof createMcpHandler>>()
   return async (request) => {
     if (configured.length === 0) {
       console.error('mcp', { step: 'config' })
       return refuse(503, 'not_configured')
     }
-    const userId = await userIdForToken(tokenFrom(request.headers), configured)
+    const given = tokenFrom(request.headers)
+    // Se comprueban los dos juegos de tokens siempre, para que el tiempo no diga de cuál era.
+    const [readerId, writerId] = await Promise.all([userIdForToken(given, configured), userIdForToken(given, configuredWriters)])
+    const userId = writerId ?? readerId
     if (userId === null) {
       return refuse(401, 'invalid_token', { 'WWW-Authenticate': 'Bearer' })
     }
-    let mcp = handlers.get(userId)
+    const canWrite = writerId !== null
+    const key = `${userId}:${canWrite}`
+    let mcp = handlers.get(key)
     if (!mcp) {
-      mcp = createMcpHandler(() => createServer(userId), { maxRequestBodySize: MAX_BODY_BYTES })
-      handlers.set(userId, mcp)
+      mcp = createMcpHandler(() => createServer(userId, canWrite), { maxRequestBodySize: MAX_BODY_BYTES })
+      handlers.set(key, mcp)
     }
     return mcp.fetch(request)
   }

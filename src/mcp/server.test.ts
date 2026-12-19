@@ -59,7 +59,11 @@ const TOOLS = [
   'plan_del_dia',
   'stock_de_casa',
 ]
-const handler = createHandler({ users: [{ token: TOKEN, userId: 'u1' }, { token: TOKEN_2, userId: 'u2' }] })
+const WRITE_TOKEN = 'w'.repeat(43)
+const handler = createHandler({
+  users: [{ token: TOKEN, userId: 'u1' }, { token: TOKEN_2, userId: 'u2' }],
+  writers: [{ token: WRITE_TOKEN, userId: 'u1' }],
+})
 
 const request = (body: object, headers: Record<string, string> = { Authorization: `Bearer ${TOKEN}` }) =>
   new Request('https://x.supabase.co/functions/v1/mcp', {
@@ -123,6 +127,17 @@ describe('servidor MCP', () => {
     const tools = result?.tools as Array<{ name: string; annotations: { readOnlyHint: boolean } }>
     expect(tools.map((tool) => tool.name).sort()).toEqual(TOOLS)
     expect(tools.every((tool) => tool.annotations.readOnlyHint)).toBe(true)
+  })
+
+  it('las herramientas de escritura solo salen con el token de escritura y exigen confirmación', async () => {
+    const names = async (token: string) =>
+      ((await rpc('tools/list', {}, token)).result?.tools as Array<{ name: string }> | undefined ?? []).map((tool) => tool.name)
+    expect(await names(TOKEN)).not.toContain('marcar_comprado')
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra'])))
+    const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
+    expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
+    const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
+    expect(JSON.stringify(readOnly)).toMatch(/not found|desconocid|unknown|Tool/i)
   })
 
   it.each(TOOLS)('%s responde con datos', async (name) => {

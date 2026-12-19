@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { BackButton } from '@/components/BackLink'
+import { KindCards } from '@/components/KindCards'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { validateFoodDraft, withStockProposal, type FoodDraft, type FoodField, type SaveFoodInput } from '@/lib/foods'
@@ -20,6 +21,8 @@ type QuickFoodFormProps = {
   error?: FailureDetail | null
   onSubmit: (draft: FoodDraft, input: SaveFoodInput) => void
   onCancel: () => void
+  // Con él, arriba salen las tarjetas «¿Qué es?» (un alimento, ya elegida) para cambiar a «Otra cosa de casa».
+  onSwitchToHome?: (name: string) => void
 }
 
 // Sub-vista de alimento nuevo para crearlo sin salir de lo que se está haciendo: estado, no ruta.
@@ -33,6 +36,7 @@ export function QuickFoodForm({
   error = null,
   onSubmit,
   onCancel,
+  onSwitchToHome,
 }: QuickFoodFormProps) {
   const errorId = useId()
   // Lo que ya se sabe del alimento (nombre, tienda…) también propone «Cómo se gasta» y «Abierto dura».
@@ -64,6 +68,12 @@ export function QuickFoodForm({
       <BackButton onClick={onCancel} label={backLabel} />
       <PageHeader title="Nuevo alimento" subtitle={context} focusOnMount />
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {onSwitchToHome && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-label">¿Qué es?</span>
+            <KindCards value="food" onChange={(kind) => kind === 'home' && onSwitchToHome(draft.name.trim())} />
+          </div>
+        )}
         <FoodFields
           draft={draft}
           onChange={(change) => setDraft((current) => ({ ...current, ...change }))}

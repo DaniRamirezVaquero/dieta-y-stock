@@ -12,6 +12,8 @@ import { Card, CardDescription } from '@/components/ui/card'
 import { LOCATION_LABEL, options, type StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
 import { setFoodPresence } from '@/lib/foodPresence'
+import type { Food } from '@/lib/foods'
+import { markHouseholdMissing } from '@/lib/householdItems'
 import { matchFoods } from '@/lib/foodAppearances'
 import type { StockItem } from '@/lib/stock'
 import { groupByFood, groupPlaceText, groupQuantityText, presentFoods, stockQuantityText, stockSummary } from '@/lib/stockView'
@@ -19,6 +21,7 @@ import { isString, usePersistedState } from '@/lib/usePersistedState'
 import { ROUTES, stockFoodPath } from '@/routes/paths'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { FoodStockRow } from './FoodStockRow'
+import { HouseholdStock } from './HouseholdStock'
 import { PresenceRow } from './PresenceRow'
 import { StockRow } from './StockRow'
 import { useFinish } from './useFinish'
@@ -34,12 +37,20 @@ const EMPTY_TEXT: Record<StorageLocation, string> = {
   freezer: 'No hay nada en el congelador.',
 }
 
+const SECTION_PARAM = 'apartado'
+type Section = 'food' | 'house'
+const SECTION_OPTIONS = [
+  { value: 'food', label: 'Alimentos' },
+  { value: 'house', label: 'Casa' },
+] as const
+const HOUSE_PARAM_VALUE = 'casa'
+
 const isLocation = (value: string | null): value is StorageLocation => value !== null && value in LOCATION_LABEL
 
 function subtitleOf(data: StockData): string {
   const { products, opened } = stockSummary(data.items)
   if (products === 0) {
-    return presentFoods(data.foods.values(), data.presence, 'all').length > 0 ? 'Sin envases en casa' : 'Nada en casa todavía'
+    return presentFoods(food(data), data.presence, 'all').length > 0 ? 'Sin envases en casa' : 'Nada en casa todavía'
   }
   const productsText = products === 1 ? '1 producto' : `${products} productos`
   if (opened === 0) return `${productsText} en casa`
@@ -73,6 +84,9 @@ function PreparedSection({ rows, data, today }: PreparedSectionProps) {
   )
 }
 
+// Los alimentos del catálogo: los productos de casa tienen su apartado.
+const food = (data: StockData) => [...data.foods.values()].filter((item) => !item.household)
+
 // Lo que se enseña: por sitio (sin texto) o lo que coincide en toda la casa (con texto).
 function visibleStock(data: StockData, location: StorageLocation, query: string) {
   const prepared = (items: StockItem[]) => items.filter((item) => item.dishId !== null)
@@ -82,14 +96,14 @@ function visibleStock(data: StockData, location: StorageLocation, query: string)
         data.items.filter((item) => item.location === location),
         data.foods,
       ),
-      present: presentFoods(data.foods.values(), data.presence, location),
+      present: presentFoods(food(data), data.presence, location),
       prepared: prepared(data.items.filter((item) => item.location === location)).sort(byItemName(data)),
     }
   }
   const named = prepared(data.items).map((item) => ({ item, name: stockItemName(item, data) }))
   return {
     groups: matchFoods(groupByFood(data.items, data.foods), query),
-    present: matchFoods(presentFoods(data.foods.values(), data.presence, 'all'), query),
+    present: matchFoods(presentFoods(food(data), data.presence, 'all'), query),
     prepared: matchFoods(named, query).map(({ item }) => item).sort(byItemName(data)),
   }
 }
@@ -106,6 +120,8 @@ export function StockPage() {
   const [search, setSearch] = usePersistedState('stock:search', '', { parse: (raw) => (isString(raw) ? raw : undefined) })
   const requested = params.get(LOCATION_PARAM)
   const location = isLocation(requested) ? requested : DEFAULT_LOCATION
+  const section: Section = params.get(SECTION_PARAM) === HOUSE_PARAM_VALUE ? 'house' : 'food'
+  const inHouse = section === 'house'
   const today = todayISO()
   const query = search.trim()
   const searching = query !== ''
@@ -125,7 +141,18 @@ export function StockPage() {
     void finish(foodId, `${name}: apuntado que no queda.`, () => setFoodPresence(householdId, foodId, false), undo)
   }
 
-  const shown = data ? visibleStock(data, location, query) : null
+  const setHave = (item: Food, have: boolean) => {
+    if (!householdId) return
+    const week = data?.presence.get(item.id)?.listWeek ?? null
+    if (have) {
+      const undo = () => void finish(item.id, `${item.name}: vuelve a «no hay».`, () => markHouseholdMissing(householdId, item.id))
+      return void finish(item.id, `${item.name}: hay.`, () => setFoodPresence(householdId, item.id, true), undo)
+    }
+    const undo = () => void finish(item.id, `${item.name}: vuelve a «hay».`, () => setFoodPresence(householdId, item.id, true, week))
+    void finish(item.id, `${item.name}: apuntado en la lista de la compra.`, () => markHouseholdMissing(householdId, item.id), undo)
+  }
+
+  const shown = data && !inHouse ? visibleStock(data, location, query) : null
   const isEmpty = shown !== null && shown.groups.length + shown.present.length + shown.prepared.length === 0
 
   return (
@@ -154,9 +181,26 @@ export function StockPage() {
         }
       />
       <div className="flex flex-col gap-2">
-        <SearchBox label="¿Tengo…?" value={search} onChange={setSearch} />
+        <SearchBox label={inHouse ? 'Buscar en Casa' : '¿Tengo…?'} value={search} onChange={setSearch} />
+        <Segmented
+          label="Apartado"
+          options={SECTION_OPTIONS}
+          value={section}
+          onChange={(next) => {
+            clear()
+            setParams(
+              (now) => {
+                const merged = new URLSearchParams(now)
+                if (next === 'house') merged.set(SECTION_PARAM, HOUSE_PARAM_VALUE)
+                else merged.delete(SECTION_PARAM)
+                return merged
+              },
+              { replace: true, preventScrollReset: true },
+            )
+          }}
+        />
         {/* Con texto se busca en toda la casa: el sitio no pinta nada. */}
-        {!searching && (
+        {!searching && !inHouse && (
           <Segmented
             label="Ubicación"
             options={LOCATION_OPTIONS}
@@ -177,6 +221,7 @@ export function StockPage() {
             </Button>
           </Card>
         )}
+        {data && inHouse && <HouseholdStock data={data} query={query} busy={busy} onHave={setHave} />}
         {data && shown && (
           <>
             {shown.groups.length > 0 && (

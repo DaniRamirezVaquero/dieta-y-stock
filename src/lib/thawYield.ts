@@ -1,6 +1,5 @@
 import type { MercadonaProduct } from '@/lib/mercadonaFormat'
 
-const GRAMS_PER_KG = 1000
 const FROZEN_NAME = /congelad/i
 
 type YieldSource = { thawYield?: number | null; mercadonaProduct: MercadonaProduct | null }
@@ -17,9 +16,6 @@ export function thawYieldOf(food: YieldSource | undefined): number | null {
   if (unitSize === null || drainedWeight === null || drainedWeight <= 0 || drainedWeight >= unitSize) return null
   return drainedWeight / unitSize
 }
-
-// Gramos útiles (descongelados, los que van al stock) de lo que se pesó congelado.
-export const usefulFromFrozen = (frozen: number, yieldRatio: number): number => Math.round(frozen * yieldRatio * GRAMS_PER_KG) / GRAMS_PER_KG
 
 // Gramos que pesan congelados para obtener esos gramos útiles, redondeados al gramo.
 export const frozenFromUseful = (useful: number, yieldRatio: number): number => Math.round(useful / yieldRatio)

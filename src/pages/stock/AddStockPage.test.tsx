@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   fetchDishes: vi.fn(),
   addStock: vi.fn(),
   createFood: vi.fn(),
+  fetchMealNeeds: vi.fn(),
+  proposePacks: vi.fn(),
 }))
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
@@ -38,6 +40,8 @@ vi.mock('@/lib/foodPresence', async (importOriginal) => ({
   setFoodPresence: mocks.setFoodPresence,
 }))
 vi.mock('@/lib/dishes', () => ({ fetchDishes: mocks.fetchDishes }))
+vi.mock('@/lib/mealNeedsSync', () => ({ fetchMealNeeds: mocks.fetchMealNeeds }))
+vi.mock('@/lib/packProposal', () => ({ proposePacks: mocks.proposePacks }))
 
 const ok = <T,>(data: T) => ({ data, error: null })
 
@@ -65,6 +69,8 @@ describe('AddStockPage', () => {
     mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
     mocks.fetchDishes.mockResolvedValue(ok([...DISHES.values()]))
     mocks.addStock.mockResolvedValue(ok('new'))
+    mocks.fetchMealNeeds.mockResolvedValue(ok([]))
+    mocks.proposePacks.mockReturnValue({ packs: [], leftover: 0 })
   })
 
   it('añade un alimento en gramos y vuelve al sitio elegido', async () => {
@@ -103,23 +109,155 @@ describe('AddStockPage', () => {
     })
   })
 
-  it('con rendimiento al descongelar se pesa congelado y al stock entra lo útil (fase 54)', async () => {
+  it('no ofrece «g congelados» ni apunta gramos útiles: al guardar no hay rendimiento (fase 54)', async () => {
     mocks.fetchFoods.mockResolvedValue(ok([{ ...FOODS.gambas, thawYield: 0.72 }]))
     setup()
     await pickOption(await screen.findByRole('button', { name: FOOD_TRIGGER }), FOODS.gambas.name)
 
-    await userEvent.selectOptions(screen.getByLabelText('Unidad'), 'g congelados')
+    expect(screen.queryByRole('option', { name: 'g congelados' })).toBeNull()
     await userEvent.type(screen.getByLabelText('Cantidad'), '500')
-    expect(screen.getByText('360 g útiles al descongelar')).toBeInTheDocument()
+    expect(screen.queryByText(/útiles al descongelar/)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
 
-    expect(mocks.addStock).toHaveBeenCalledWith('h1', expect.objectContaining({ foodId: FOODS.gambas.id, quantity: 360 }))
+    expect(mocks.addStock).toHaveBeenCalledWith('h1', expect.objectContaining({ foodId: FOODS.gambas.id, quantity: 500 }))
   })
 
-  it('sin rendimiento no ofrece «g congelados»', async () => {
-    setup()
-    await pickOption(await screen.findByRole('button', { name: FOOD_TRIGGER }), FOODS.gambas.name)
-    expect(screen.queryByRole('option', { name: 'g congelados' })).toBeNull()
+  describe('paquetes de la carnicería (fase 54)', () => {
+    const POLLO = { ...FOODS.pollo, store: 'butcher' as const, location: 'freezer' as const }
+    const PROPOSAL = {
+      packs: [
+        { mealDate: '2026-12-22', meal: 'lunch' as const, cut: 'en filetes', grams: 350 },
+        { mealDate: '2026-12-23', meal: 'dinner' as const, cut: null, grams: 400 },
+      ],
+      leftover: 250,
+    }
+    const pesoDe = (no: number) => screen.getByLabelText(`Peso del paquete ${no}, gramos`)
+
+    async function chooseButcherFood(quantity = '1000') {
+      mocks.fetchFoods.mockResolvedValue(ok([POLLO]))
+      mocks.proposePacks.mockReturnValue(PROPOSAL)
+      setup()
+      await pickOption(await screen.findByRole('button', { name: FOOD_TRIGGER }), POLLO.name)
+      await userEvent.type(screen.getByLabelText('Cantidad'), quantity)
+    }
+
+    it('propone un paquete por comida con los gramos comprados y sin textos de rendimiento', async () => {
+      await chooseButcherFood()
+
+      expect(mocks.proposePacks).toHaveBeenLastCalledWith(expect.objectContaining({ foodId: POLLO.id, quantity: 1000 }))
+      expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveTextContent('2 paquetes (nº 1–2) · confirma los pesos')
+      await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
+      expect(screen.getByText('Almuerzo · mar 22')).toBeInTheDocument()
+      expect(screen.getByText('en filetes')).toBeInTheDocument()
+      expect(screen.getByText('Sobran 250 g')).toBeInTheDocument()
+    })
+
+    it('numera con los huecos libres del congelador', async () => {
+      mocks.fetchStock.mockResolvedValue(
+        ok([{ id: 's1', foodId: 'x', dishId: null, location: 'freezer', openedOn: null, listWeek: null, createdAt: '', quantity: 300, pack: { no: 1, mealDate: null, meal: null, cut: null } }]),
+      )
+      await chooseButcherFood()
+
+      expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveTextContent('(nº 2–3)')
+    })
+
+    it('guarda con los paquetes tal cual (sin confirmar) y con el peso que se haya cambiado', async () => {
+      await chooseButcherFood()
+      await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
+      await userEvent.clear(pesoDe(2))
+      await userEvent.type(pesoDe(2), '388')
+
+      expect(screen.getByText('era 400 g')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveTextContent('1 pesado distinto')
+      await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
+
+      expect(mocks.addStock).toHaveBeenCalledWith(
+        'h1',
+        expect.objectContaining({
+          kind: 'entry',
+          quantity: 1000,
+          location: 'freezer',
+          packs: [
+            { grams: 350, mealDate: '2026-12-22', meal: 'lunch', cut: 'en filetes' },
+            { grams: 388, mealDate: '2026-12-23', meal: 'dinner', cut: null },
+          ],
+        }),
+      )
+    })
+
+    it('la flecha del campo vuelve al peso propuesto', async () => {
+      await chooseButcherFood()
+      await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
+      await userEvent.clear(pesoDe(1))
+      await userEvent.type(pesoDe(1), '300')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Volver al peso propuesto, 350 g' }))
+
+      expect(pesoDe(1)).toHaveValue('350')
+      expect(screen.queryByText(/^era /)).toBeNull()
+    })
+
+    it('añade un paquete sin comida con lo que sobra, con etiqueta, y se puede quitar', async () => {
+      await chooseButcherFood()
+      await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Añadir paquete' }))
+      expect(screen.getByText('Sin comida')).toBeInTheDocument()
+      expect(pesoDe(3)).toHaveValue('250')
+      await userEvent.type(screen.getByLabelText('Etiqueta del paquete 3'), 'Para el niño')
+      expect(screen.queryByRole('button', { name: 'Añadir paquete' })).toBeNull()
+      expect(screen.getByText('Todo repartido')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
+      expect(mocks.addStock).toHaveBeenCalledWith(
+        'h1',
+        expect.objectContaining({ packs: expect.arrayContaining([{ grams: 250, mealDate: null, meal: null, cut: 'Para el niño' }]) }),
+      )
+    })
+
+    it('quitar el paquete sin comida devuelve lo que sobra', async () => {
+      await chooseButcherFood()
+      await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Añadir paquete' }))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Quitar' }))
+
+      expect(screen.getByText('Sobran 250 g')).toBeInTheDocument()
+    })
+
+    it('avisa en rojo si los paquetes pesan más de lo comprado y no guarda', async () => {
+      await chooseButcherFood()
+      await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
+      await userEvent.clear(pesoDe(1))
+      await userEvent.type(pesoDe(1), '700')
+
+      expect(screen.getByText('Pesan 100 g más de lo comprado')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
+
+      expect(mocks.addStock).not.toHaveBeenCalled()
+      expect(screen.getByText('Revisa los pesos de los paquetes.')).toBeInTheDocument()
+    })
+
+    it('no saca paquetes si no va al congelador, si está abierto o si no es de la carnicería', async () => {
+      await chooseButcherFood()
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Ya está abierto' }))
+      expect(screen.queryByRole('button', { name: /Paquetes/ })).toBeNull()
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Ya está abierto' }))
+      expect(screen.getByRole('button', { name: /Paquetes/ })).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Nevera' }))
+      expect(screen.queryByRole('button', { name: /Paquetes/ })).toBeNull()
+    })
+
+    it('un alimento de Mercadona al congelador se guarda sin paquetes', async () => {
+      mocks.fetchFoods.mockResolvedValue(ok([{ ...FOODS.gambas, location: 'freezer' }]))
+      setup()
+      await pickOption(await screen.findByRole('button', { name: FOOD_TRIGGER }), FOODS.gambas.name)
+      await userEvent.type(screen.getByLabelText('Cantidad'), '400')
+
+      expect(screen.queryByRole('button', { name: /Paquetes/ })).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
+      expect(mocks.addStock).toHaveBeenCalledWith('h1', { kind: 'entry', foodId: FOODS.gambas.id, quantity: 400, location: 'freezer', opened: false })
+    })
   })
 
   it('el sitio que se toca a mano no lo pisa el del alimento', async () => {
@@ -405,6 +543,8 @@ describe('AddStockPage: un alimento «hay / no hay»', () => {
     mocks.fetchDishes.mockResolvedValue(ok([]))
     mocks.fetchFoodPresence.mockResolvedValue(ok(new Map()))
     mocks.setFoodPresence.mockResolvedValue(ok(null))
+    mocks.fetchMealNeeds.mockResolvedValue(ok([]))
+    mocks.proposePacks.mockReturnValue({ packs: [], leftover: 0 })
   })
 
   it('no pide cantidad ni sitio: solo apunta que hay y vuelve', async () => {

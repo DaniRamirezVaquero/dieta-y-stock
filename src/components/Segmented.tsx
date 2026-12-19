@@ -49,8 +49,8 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={option.value === value}
             onClick={() => onChange(option.value)}
-            className={cn(
-              'min-h-11 flex-1 rounded-inner px-3 text-sm font-[650] text-muted-foreground transition-[background-color,box-shadow] duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
+              className={cn(
+              'min-h-11 min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-inner px-3 text-sm font-[650] text-muted-foreground transition-[background-color,box-shadow] duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
               option.value === value && 'bg-card text-foreground shadow-elegido dark:bg-secondary',
             )}
           >

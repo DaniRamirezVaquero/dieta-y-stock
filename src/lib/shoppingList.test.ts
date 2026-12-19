@@ -573,6 +573,25 @@ describe('productos de la casa', () => {
     expect(result.stores[0].checked).toBe(1)
   })
 
+  it('lleva la cantidad apuntada en su unidad, y la recuerda aunque ya se comprara', () => {
+    const agua = { ...papel, id: 'f-agua', name: 'Agua', householdUnit: 'pack' }
+    const rows = (inStock: boolean, listWeek: string | null) =>
+      buildShoppingList({
+        needs: needsOf(),
+        foods: new Map([[agua.id, agua]]),
+        stock: [],
+        purchases: [],
+        mondays: [MONDAY],
+        presence: new Map([[agua.id, { foodId: agua.id, inStock, listWeek, wantQty: 2 }]]),
+      }).stores[0].rows[0]
+    expect(rows(false, null).wanted).toEqual({ quantity: 2, unit: 'pack' })
+    expect(rows(true, MONDAY)).toMatchObject({ checked: true, wanted: { quantity: 2, unit: 'pack' } })
+  })
+
+  it('sin cantidad apuntada no lleva ninguna', () => {
+    expect(list(state(false, null)).stores[0].rows[0].wanted).toBeNull()
+  })
+
   it('si hay en casa por otra vía no sale, ni como «ya lo tienes»', () => {
     for (const week of [null, '2026-11-02']) {
       const result = list(state(true, week))

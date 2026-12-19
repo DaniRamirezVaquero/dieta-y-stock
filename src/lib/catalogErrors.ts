@@ -20,6 +20,8 @@ const KNOWN_ERRORS: ReadonlyArray<readonly [string, string]> = [
   // Antes que not_found: la clave se busca por contenido y «product_not_found» la contiene.
   ['product_not_found', 'Ese producto de Mercadona ya no está en la copia. Busca otro.'],
   ['not_found', NOT_FOUND],
+  ['name_taken', 'Ya tienes un alimento con ese nombre. Búscalo en Alimentos o ponle otro nombre.'],
+  ['invalid_item', 'Revisa el nombre, la unidad y la cantidad e inténtalo de nuevo.'],
   ['portion_unit_missing', 'La unidad de ración tiene que ser una de las unidades caseras del alimento.'],
   ['open_unit_missing', 'La unidad suelta tiene que ser una de las unidades caseras del alimento.'],
   ['purchase_unit_missing', 'El formato de compra tiene que ser una de las unidades caseras del alimento.'],

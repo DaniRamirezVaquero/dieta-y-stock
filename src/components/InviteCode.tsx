@@ -6,7 +6,7 @@ import { formatInviteCode } from '@/lib/household'
 
 const COPY_FALLBACK_NOTICE = 'Mantén pulsado para copiar'
 
-export function InviteCode({ code }: { code: string }) {
+export function InviteCode({ code, copyTextLabel = false }: { code: string; copyTextLabel?: boolean }) {
   const [notice, setNotice] = useState('')
   const canShare = typeof navigator.share === 'function'
 
@@ -33,8 +33,8 @@ export function InviteCode({ code }: { code: string }) {
               <Share2 strokeWidth={1.9} aria-hidden />
             </Button>
           )}
-          <Button type="button" variant="outline" size="icon" aria-label="Copiar código" onClick={copyCode}>
-            <Copy strokeWidth={1.9} aria-hidden />
+          <Button type="button" variant="outline" size={copyTextLabel ? 'default' : 'icon'} aria-label="Copiar código" onClick={copyCode}>
+            <Copy strokeWidth={1.9} aria-hidden />{copyTextLabel && 'Copiar código'}
           </Button>
         </div>
       </div>

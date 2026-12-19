@@ -1,4 +1,5 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { useEffect, useId, useState, type FormEvent, type SyntheticEvent } from 'react'
 import { Field } from '@/components/Field'
 import { CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -12,6 +13,7 @@ export function ShoppingMarginSection({ householdId }: { householdId: string }) 
   const [saved, setSaved] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     let ignore = false
@@ -40,8 +42,14 @@ export function ShoppingMarginSection({ householdId }: { householdId: string }) 
   }
 
   return (
-    <form onSubmit={handleSave} className="flex flex-col gap-3 border-t border-border pt-3">
-      <CardTitle>Margen de la compra</CardTitle>
+    <details className="group" onToggle={(event: SyntheticEvent<HTMLDetailsElement>) => setOpen(event.currentTarget.open)}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-inner px-1 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1 font-[650]">Margen de compra</span>
+        <span className="text-quantity tabular-nums">{text} %</span>
+        <ChevronDown aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      {open && <form onSubmit={handleSave} className="flex flex-col gap-3 border-t border-border pt-3">
+      <CardTitle>Margen de compra</CardTitle>
       <Field
         label="% de más sobre lo que depende de vuestro objetivo"
         hint={`Entre 0 y ${SHOPPING_MARGIN_MAX}. Con 0 la lista pide justo lo que marca el plan.`}
@@ -67,6 +75,7 @@ export function ShoppingMarginSection({ householdId }: { householdId: string }) 
       <Button type="submit" variant="outline" disabled={saving} className="min-h-11 self-start">
         {saving ? 'Guardando…' : 'Guardar margen'}
       </Button>
-    </form>
+      </form>}
+    </details>
   )
 }

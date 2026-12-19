@@ -18,7 +18,7 @@ public class PagePrintPlugin extends Plugin {
 
     @PluginMethod
     public void print(PluginCall call) {
-        String name = call.getString("name", "Dieta y Stock");
+        String name = call.getString("name", "Táper");
         // La WebView y el diálogo solo se tocan desde el hilo principal, con la Activity (no el contexto de la app).
         getActivity().runOnUiThread(() -> {
             try {

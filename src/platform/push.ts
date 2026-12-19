@@ -21,7 +21,7 @@ export type PushPlatform = {
 
 export const PUSH_DENIED = 'Has bloqueado los avisos. Actívalos en los ajustes de Chrome para esta app y vuelve aquí.'
 export const PUSH_DENIED_NATIVE =
-  'Has bloqueado los avisos. Actívalos en Ajustes › Apps › Dieta y Stock › Notificaciones y vuelve aquí.'
+  'Has bloqueado los avisos. Actívalos en Ajustes › Apps › Táper › Notificaciones y vuelve aquí.'
 // = ANDROID_CHANNEL_ID en supabase/functions/_shared/fcm.ts y default_notification_channel_id en strings.xml.
 export const PUSH_CHANNEL_ID = 'avisos'
 export const TOKEN_TIMEOUT_MS = 10_000

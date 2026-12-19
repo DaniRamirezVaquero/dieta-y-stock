@@ -38,7 +38,7 @@ const STORES: Record<'fruteria' | 'carniceria' | 'mercadona' | 'otra', StoreKind
 }
 
 const INSTRUCTIONS =
-  'Datos reales de la app «Gestión Dieta y Stock» del dueño de este conector: su perfil, objetivo, medidas y comidas, ' +
+  'Datos reales de la app «Táper» del dueño de este conector: su perfil, objetivo, medidas y comidas, ' +
   'y el menú y la despensa de su casa. Con el token de lectura es solo lectura; con el de escritura también hay herramientas ' +
   'para marcar la compra, y todas exigen que la persona lo confirme antes. Las cantidades del plan son ' +
   'por ración del dueño, en gramos y en crudo salvo que se diga otra cosa; para cocinar para toda la casa, cada comida de ' +

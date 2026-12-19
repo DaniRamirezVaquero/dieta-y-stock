@@ -18,14 +18,20 @@ export default defineConfig({
         globIgnores: ['**/pdf.worker*', '**/pdf-*.js', '**/lib-*.js'],
         importScripts: ['share-target.js', 'push-handler.js'],
       },
-      pwaAssets: { config: true },
       manifest: {
-        name: 'Gestión Dieta y Stock',
-        short_name: 'Dieta y Stock',
+        name: 'Táper',
+        short_name: 'Táper',
         description: 'Plan de comidas y despensa compartida de casa',
         lang: 'es',
         theme_color: '#2F6B4F',
         background_color: '#F3F5EF',
+        // Un solo icono de manifiesto, el oscuro (ningún navegador elige variante por tema); la clara está preparada en public/.
+        icons: [
+          { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

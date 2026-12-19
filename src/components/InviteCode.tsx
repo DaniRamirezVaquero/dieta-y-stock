@@ -17,7 +17,7 @@ export function InviteCode({ code, copyTextLabel = false, centered = false }: { 
 
   async function shareCode() {
     try {
-      await navigator.share({ text: `Únete a mi casa en Dieta y Stock con el código ${formatInviteCode(code)}` })
+      await navigator.share({ text: `Únete a mi casa en Táper con el código ${formatInviteCode(code)}` })
     } catch {
       // Cancelar el panel de compartir no es un error.
     }

@@ -70,7 +70,7 @@ test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, tes
   // Daniel: sin perfil → perfil → medida → objetivo
   await signIn(page, adminEmail)
   await page.getByRole('link', { name: 'Más', exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Progreso de Daniel' })).toContainText('Falta el perfil')
+  await expect(page.getByRole('link', { name: 'Progreso de Daniel' })).toContainText('Aún no hay peso')
   await openProfileFromMore(page, 'Daniel')
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()

@@ -1,6 +1,5 @@
 import { Check } from 'lucide-react'
 import { useId, useMemo, useState, type FormEvent } from 'react'
-import { BackButton } from '@/components/BackLink'
 import { SearchSelect } from '@/components/SearchSelect'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -15,6 +14,7 @@ import { focusInvalid } from '@/lib/forms'
 import type { SearchOption } from '@/lib/optionSearch'
 import type { FailureDetail } from '@/lib/result'
 import { FoodFields } from '@/pages/catalog/FoodFields'
+import { ConfirmBack } from './ConfirmBack'
 import { ROW_ACTION_CLASS } from './rowStyles'
 
 const SELF = 'self'
@@ -50,6 +50,9 @@ export function NewFoodEditor({ food, catalogFoods, newFoods, onDone, onUseOther
   // Si ya cambia por otro (cadena A→B→C), se abre en el destino final, que siempre está entre las opciones.
   const [choice, setChoice] = useState<string>(finalReplacementId(newFoods, food) ?? SELF)
   const [error, setError] = useState<FailureDetail | null>(null)
+  // Lo que se abrió, para saber si hay cambios sin aplicar al volver.
+  const [opened] = useState(() => JSON.stringify([food, finalReplacementId(newFoods, food) ?? SELF]))
+  const dirty = JSON.stringify([draft, choice]) !== opened
 
   // Los alimentos con los que se puede sustituir: los del catálogo y los nuevos que no se hayan cambiado por otro.
   const options = useMemo<Option[]>(
@@ -116,7 +119,7 @@ export function NewFoodEditor({ food, catalogFoods, newFoods, onDone, onUseOther
 
   return (
     <>
-      <BackButton onClick={onCancel} label="Volver a la revisión" />
+      <ConfirmBack dirty={dirty} onBack={onCancel} label="Volver a la revisión" detail="Los cambios de este alimento que no hayas aplicado con «Listo» se pierden." />
       <PageHeader title={food.origin === 'missing' ? 'Alimento de la dieta' : 'Alimento nuevo'} subtitle={usingOther ? food.name : undefined} />
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">

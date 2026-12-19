@@ -1,6 +1,5 @@
 import { Check } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
-import { BackButton } from '@/components/BackLink'
 import { PageHeader } from '@/components/PageHeader'
 import { SEARCH_SELECT_TRIGGER, SearchSelect } from '@/components/SearchSelect'
 import { Button } from '@/components/ui/button'
@@ -17,6 +16,7 @@ import type { FailureDetail } from '@/lib/result'
 import { DishFields } from '@/pages/catalog/DishFields'
 import type { FoodPrefill } from '@/lib/productDraft'
 import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
+import { ConfirmBack } from './ConfirmBack'
 import { ROW_ACTION_CLASS } from './rowStyles'
 
 const SELF = 'self'
@@ -60,6 +60,9 @@ export function NewDishEditor({ dish, foods, catalogDishes, newDishes, onDone, o
   const isMissing = dish.origin === 'missing'
   // Si ya cambia por otro (cadena A→B→C), se abre en el destino final, que siempre está entre las opciones.
   const [choice, setChoice] = useState<string>(finalReplacementDishId(newDishes, dish) ?? SELF)
+  // Lo que se abrió, para saber si hay cambios sin aplicar al volver.
+  const [opened] = useState(() => JSON.stringify([dish.draft, finalReplacementDishId(newDishes, dish) ?? SELF]))
+  const dirty = JSON.stringify([draft, choice]) !== opened
 
   const options = useMemo<Option[]>(
     () =>
@@ -182,7 +185,7 @@ export function NewDishEditor({ dish, foods, catalogDishes, newDishes, onDone, o
   return (
     <>
       {live}
-      <BackButton onClick={onCancel} label="Volver a la revisión" />
+      <ConfirmBack dirty={dirty} onBack={onCancel} label="Volver a la revisión" detail="Los cambios de este plato que no hayas aplicado con «Listo» se pierden." />
       {/* El subtítulo lleva siempre el nombre del plato: así la cabecera no salta al elegir otro. */}
       <PageHeader title={isMissing ? 'Plato de la dieta' : 'Plato nuevo'} subtitle={dish.draft.name || undefined} />
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">

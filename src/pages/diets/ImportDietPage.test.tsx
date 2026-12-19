@@ -511,6 +511,77 @@ describe('ImportDietPage', () => {
     expect(await screen.findByLabelText('JSON de la dieta')).toHaveValue(DIET_JSON)
   })
 
+  describe('no perder trabajo (mejora 63 B)', () => {
+    const STORED_KEY = 'diet-import-draft'
+
+    async function reviewWithEdit() {
+      const view = setup()
+      await pasteAndReview(DIET_JSON)
+      const name = await screen.findByLabelText('Nombre')
+      await userEvent.clear(name)
+      await userEvent.type(name, 'Mi dieta editada')
+      return view
+    }
+
+    it('guarda la revisión y, al volver, ofrece seguirla con los cambios', async () => {
+      const first = await reviewWithEdit()
+      await waitFor(() => expect(localStorage.getItem(STORED_KEY)).toContain('Mi dieta editada'))
+      first.unmount()
+
+      setup()
+      expect(await screen.findByText('Tienes una revisión sin terminar')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Seguir con la revisión que dejaste' }))
+      expect(await screen.findByLabelText('Nombre')).toHaveValue('Mi dieta editada')
+      expect(screen.queryByText('Tienes una revisión sin terminar')).toBeNull()
+    })
+
+    it('«Descartarla» borra el borrador guardado', async () => {
+      const first = await reviewWithEdit()
+      await waitFor(() => expect(localStorage.getItem(STORED_KEY)).not.toBeNull())
+      first.unmount()
+
+      setup()
+      await userEvent.click(await screen.findByRole('button', { name: 'Descartarla' }))
+      expect(screen.queryByText('Tienes una revisión sin terminar')).toBeNull()
+      expect(localStorage.getItem(STORED_KEY)).toBeNull()
+    })
+
+    it('«Volver a pegar» con cambios pregunta y dice que se rehace; «Seguir revisando» no pierde nada', async () => {
+      await reviewWithEdit()
+      await userEvent.click(screen.getByRole('button', { name: 'Volver a pegar' }))
+      expect(screen.getByRole('group', { name: /¿Volver a pegar\?/ })).toHaveTextContent('Se rehace la revisión')
+      await userEvent.click(screen.getByRole('button', { name: 'Seguir revisando' }))
+      expect(screen.getByLabelText('Nombre')).toHaveValue('Mi dieta editada')
+      expect(localStorage.getItem(STORED_KEY)).not.toBeNull()
+    })
+
+    it('confirmar «Volver a pegar» vuelve al texto y borra el borrador guardado', async () => {
+      await reviewWithEdit()
+      await userEvent.click(screen.getByRole('button', { name: 'Volver a pegar' }))
+      const group = screen.getByRole('group', { name: /¿Volver a pegar\?/ })
+      await userEvent.click(within(group).getByRole('button', { name: 'Volver a pegar' }))
+      expect(await screen.findByLabelText('JSON de la dieta')).toHaveValue(DIET_JSON)
+      expect(localStorage.getItem(STORED_KEY)).toBeNull()
+    })
+
+    it('sin cambios, «Volver a pegar» vuelve sin preguntar', async () => {
+      setup()
+      await pasteAndReview(DIET_JSON)
+      await userEvent.click(await screen.findByRole('button', { name: 'Volver a pegar' }))
+      expect(await screen.findByLabelText('JSON de la dieta')).toHaveValue(DIET_JSON)
+    })
+
+    it('al guardar la dieta se borra el borrador', async () => {
+      mocks.importDiet.mockResolvedValue({ data: 'new1', error: null })
+      setup()
+      await pasteAndReview(DIET_JSON)
+      await waitFor(() => expect(localStorage.getItem(STORED_KEY)).not.toBeNull())
+      await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
+      await screen.findByText('Opciones de la dieta')
+      expect(localStorage.getItem(STORED_KEY)).toBeNull()
+    })
+  })
+
   it('importa una dieta de 3 semanas y deja elegir de 1 a 4 en la revisión', async () => {
     mocks.importDiet.mockResolvedValue({ data: 'new1', error: null })
     const three = JSON.parse(DIET_JSON)
@@ -845,8 +916,26 @@ describe('ImportDietPage', () => {
         expect(screen.getByLabelText('Usar uno que ya tengo')).toHaveAccessibleName('Usar uno que ya tengo Pechuga de pollo')
         expect(screen.getByRole('button', { name: 'Usar Pechuga de pollo' })).toBeInTheDocument()
         await pickOption(screen.getByLabelText('Usar uno que ya tengo'), 'No, crear «Kéfir»')
+        // Con el cambio sin aplicar, volver pregunta antes de tirarlo.
         await userEvent.click(screen.getByRole('button', { name: 'Volver a la revisión' }))
+        const asking = screen.getByRole('group', { name: /¿Volver a la revisión\?/ })
+        await userEvent.click(within(asking).getByRole('button', { name: 'Volver a la revisión' }))
         expect(await screen.findByText('Usan otro alimento (2)')).toBeInTheDocument()
+      })
+
+      it('volver de la ficha de un alimento con cambios sin aplicar pregunta; sin cambios vuelve directo', async () => {
+        setup()
+        await pasteAndReview(withPollo())
+        await userEvent.click(await screen.findByRole('button', { name: /^Pollo troceado/ }))
+        await userEvent.click(screen.getByRole('button', { name: 'Volver a la revisión' }))
+        expect(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' })).toBeInTheDocument()
+
+        await userEvent.click(await screen.findByRole('button', { name: /^Pollo troceado/ }))
+        await userEvent.type(screen.getByLabelText('Nombre'), ' bueno')
+        await userEvent.click(screen.getByRole('button', { name: 'Volver a la revisión' }))
+        expect(screen.getByRole('group', { name: /¿Volver a la revisión\?/ })).toHaveTextContent('Los cambios de este alimento')
+        await userEvent.click(screen.getByRole('button', { name: 'Seguir aquí' }))
+        expect(screen.getByLabelText('Nombre')).toHaveValue('Pollo troceado bueno')
       })
     })
   })

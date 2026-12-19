@@ -15,12 +15,16 @@ const mocks = vi.hoisted(() => ({
   fetchChunks: vi.fn(),
   runChunk: vi.fn(),
   deleteJob: vi.fn(),
+  fetchFoods: vi.fn(),
+  fetchDishes: vi.fn(),
 }))
 
 vi.mock('@/auth/useAuth', () => ({
   useAuth: () => ({ status: mocks.status, membership: mocks.household ? { householdId: mocks.household } : null }),
 }))
 vi.mock('@/lib/documentText', () => ({ extractDocumentText: mocks.extract }))
+vi.mock('@/lib/foods', () => ({ fetchFoods: mocks.fetchFoods }))
+vi.mock('@/lib/dishes', () => ({ fetchDishes: mocks.fetchDishes }))
 vi.mock('@/lib/dietImportJob', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/dietImportJob')>()),
   startImportJob: mocks.startJob,
@@ -48,6 +52,11 @@ function installFakeServer() {
     return { data: created, error: null }
   })
   mocks.fetchChunks.mockImplementation(async () => ({ data: rows.map((row) => ({ ...row })), error: null }))
+  installRunChunk()
+}
+
+// Los trozos «se hacen» solos poco después de lanzarlos, con las respuestas del modo falso.
+function installRunChunk() {
   mocks.runChunk.mockImplementation(async (chunkId: string) => {
     const row = rows.find((item) => item.id === chunkId)
     if (!row) return { kind: 'error', message: 'sin trozo' }
@@ -98,12 +107,96 @@ beforeEach(() => {
   mocks.household = 'h1'
   mocks.status = 'signedIn'
   answers = {}
-  for (const mock of [mocks.extract, mocks.startJob, mocks.addChunks, mocks.fetchChunks, mocks.runChunk, mocks.deleteJob]) mock.mockReset()
+  localStorage.clear()
+  for (const mock of [mocks.extract, mocks.startJob, mocks.addChunks, mocks.fetchChunks, mocks.runChunk, mocks.deleteJob, mocks.fetchFoods, mocks.fetchDishes]) mock.mockReset()
+  mocks.fetchFoods.mockResolvedValue({ data: CATALOG.foods, error: null })
+  mocks.fetchDishes.mockResolvedValue({ data: CATALOG.dishes, error: null })
   mocks.extract.mockResolvedValue({ data: 'texto de la dieta '.repeat(20), error: null })
   installFakeServer()
 })
 
 describe('AutoImportProvider', () => {
+  describe('reenganche tras recargar (mejora 63 B)', () => {
+    const KEY = 'diet-import-job'
+
+    it('al empezar guarda lo necesario y al terminar lo borra', async () => {
+      const user = userEvent.setup()
+      mocks.runChunk.mockResolvedValue({ kind: 'started' })
+      render(<Screen />)
+      await user.click(screen.getByRole('button', { name: 'Subir' }))
+      await waitFor(() => expect(localStorage.getItem(KEY)).not.toBeNull())
+      expect(JSON.parse(localStorage.getItem(KEY) ?? '')).toMatchObject({ householdId: 'h1', jobId: 'job-1', fileName: 'dieta.pdf' })
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+      expect(localStorage.getItem(KEY)).toBeNull()
+    })
+
+    it('cuando acaba bien tampoco queda guardado', async () => {
+      const user = userEvent.setup()
+      render(<Screen />)
+      await user.click(screen.getByRole('button', { name: 'Subir' }))
+      await waitFor(() => expect(phase()).toBe('ready'))
+      expect(localStorage.getItem(KEY)).toBeNull()
+    })
+
+    // Recargar la app no ejecuta la limpieza del proveedor: se simula quitando el montaje y devolviendo lo guardado.
+    async function reload(until: () => boolean) {
+      const user = userEvent.setup()
+      const first = render(<Screen />)
+      await user.click(screen.getByRole('button', { name: 'Subir' }))
+      await waitFor(until)
+      const kept = localStorage.getItem(KEY) ?? ''
+      first.unmount()
+      localStorage.setItem(KEY, kept)
+      mocks.deleteJob.mockClear()
+      installRunChunk()
+      render(<Screen />)
+    }
+
+    it('con el índice sin resolver, retoma el sondeo y llega a «lista»', async () => {
+      mocks.runChunk.mockResolvedValue({ kind: 'started' })
+      await reload(() => rows.length === 1)
+      await waitFor(() => expect(phase()).toBe('ready'))
+      expect(screen.getByTestId('phase')).toBeInTheDocument()
+    })
+
+    it('con trozos ya hechos y otros por hacer, los casa con su especificación y llega a «lista»', async () => {
+      await reload(() => rows.length > 1)
+      await waitFor(() => expect(phase()).toBe('ready'))
+      expect(mocks.deleteJob).toHaveBeenCalledWith('job-1')
+      expect(localStorage.getItem(KEY)).toBeNull()
+    })
+
+    it('al retomar enseña el archivo de la importación', async () => {
+      mocks.runChunk.mockResolvedValue({ kind: 'started' })
+      await reload(() => rows.length === 1)
+      await waitFor(() => expect(screen.getByTestId('file')).toHaveTextContent('dieta.pdf'))
+    })
+
+    it('si el trabajo ya no existe en el servidor, se olvida sin avisar', async () => {
+      localStorage.setItem(KEY, JSON.stringify({ householdId: 'h1', jobId: 'viejo', text: 'texto', fileName: 'a.pdf', startedAt: Date.now() }))
+      render(<Screen />)
+      await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull())
+      expect(phase()).toBe('idle')
+    })
+
+    it('lo de otra casa no se retoma', async () => {
+      localStorage.setItem(KEY, JSON.stringify({ householdId: 'h2', jobId: 'otro', text: 'texto', fileName: 'a.pdf', startedAt: Date.now() }))
+      render(<Screen />)
+      await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull())
+      expect(mocks.fetchChunks).not.toHaveBeenCalled()
+      expect(phase()).toBe('idle')
+    })
+
+    it('sin red al leer el trabajo no lo olvida: se reintenta en el próximo arranque', async () => {
+      localStorage.setItem(KEY, JSON.stringify({ householdId: 'h1', jobId: 'j', text: 'texto', fileName: 'a.pdf', startedAt: Date.now() }))
+      mocks.fetchChunks.mockResolvedValue({ data: null, error: { message: 'sin red' } })
+      render(<Screen />)
+      await waitFor(() => expect(mocks.fetchChunks).toHaveBeenCalled())
+      expect(localStorage.getItem(KEY)).not.toBeNull()
+      expect(phase()).toBe('idle')
+    })
+  })
+
   it('llega a «lista» con las respuestas y borra el trabajo', async () => {
     const user = userEvent.setup()
     render(<Screen />)

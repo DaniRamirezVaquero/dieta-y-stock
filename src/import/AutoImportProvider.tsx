@@ -5,6 +5,7 @@ import {
   planComplement,
   mergeChunks,
   outlinePrompt,
+  parseOutline,
   planChunks,
   promptFits,
   type ChunkPart,
@@ -13,6 +14,9 @@ import {
   type Outline,
 } from '@/lib/dietChunks'
 import { extractDocumentText } from '@/lib/documentText'
+import { fetchDishes } from '@/lib/dishes'
+import { fetchFoods } from '@/lib/foods'
+import { forgetJob, readStoredJob, storeJob, type StoredJob } from '@/lib/dietImportJobStore'
 import type { Catalog } from '@/lib/dietImport'
 import {
   addChunks,
@@ -76,7 +80,7 @@ const sameState = (a: AutoImportState, b: AutoImportState) =>
   a.phase !== 'failed' && a.phase !== 'ready'
 
 // Conduce la importación con Gemini desde un proveedor montado por encima de las rutas: cambiar de pantalla no la para.
-// Recargar o cerrar la app sí la abandona (el texto del documento no se guarda en ningún sitio).
+// Recargar o cerrar la app no la abandona: el trabajo vive en la base de datos y, al volver, se reengancha el sondeo (`reattach`).
 export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_JOB_MS }: { children: ReactNode; pollMs?: number; maxJobMs?: number }) {
   const auth = useAuth()
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
@@ -96,7 +100,10 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
   const discardSuspended = useCallback(() => {
     const kept = suspended.current
     suspended.current = null
-    if (kept?.jobId) void deleteImportJob(kept.jobId)
+    if (kept?.jobId) {
+      forgetJob()
+      void deleteImportJob(kept.jobId)
+    }
   }, [])
 
   const stopRun = useCallback(() => {
@@ -104,7 +111,10 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
     if (!current) return
     current.stopped = true
     if (current.timer) clearTimeout(current.timer)
-    if (current.jobId) void deleteImportJob(current.jobId)
+    if (current.jobId) {
+      forgetJob()
+      void deleteImportJob(current.jobId)
+    }
     run.current = null
   }, [])
 
@@ -113,7 +123,10 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
     (current: Run, next: AutoImportState) => {
       if (current.stopped) return
       current.stopped = true
-      if (current.jobId) void deleteImportJob(current.jobId)
+      if (current.jobId) {
+        forgetJob()
+        void deleteImportJob(current.jobId)
+      }
       run.current = null
       show(next)
     },
@@ -276,6 +289,7 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
           if (current.stopped) return
           if (job.error) return failWith(current, job.error.message)
           current.jobId = job.data
+          storeJob({ householdId, jobId: job.data, text: current.text, fileName: file.name, startedAt: current.clockStart })
           const first = await addChunks(householdId, job.data, [OUTLINE_SPEC])
           if (current.stopped) return
           if (first.error) return failWith(current, first.error.message)
@@ -288,6 +302,53 @@ export function AutoImportProvider({ children, pollMs = POLL_MS, maxJobMs = MAX_
     },
     [householdId, show, failWith, tick, discardSuspended],
   )
+
+  // Tras recargar o reabrir la app: si quedó un trabajo en marcha de esta casa, se retoma el sondeo donde estaba. Los
+  // prompts se rehacen del texto guardado y las filas se casan con su trozo por tipo, semana y posición; lo que no casa es
+  // del complemento (se pide una sola vez) y se da por apartado.
+  const reattach = useCallback(
+    async (stored: StoredJob) => {
+      const [foods, dishes, fetched] = await Promise.all([fetchFoods(stored.householdId), fetchDishes(stored.householdId), fetchChunks(stored.jobId)])
+      // Sin red no se sabe: se deja lo guardado para el siguiente arranque.
+      if (!foods.data || !dishes.data || fetched.error || run.current) return
+      // El trabajo ya no está (lo borró el servidor o acabó en otro sitio): no hay nada que retomar.
+      if (fetched.data.length === 0) return forgetJob()
+      const catalog: Catalog = { foods: foods.data, dishes: dishes.data }
+      const current: Run = {
+        householdId: stored.householdId, jobId: stored.jobId, text: stored.text, catalog, memo: {}, outline: null, inFlight: new Set(), complementRequested: false,
+        skipped: new Set(), failures: 0, startedAt: Date.now(), stopped: false, timer: null, fileName: stored.fileName, clockStart: stored.startedAt, replaced: new Set(), phases: READING_PHASES,
+      }
+      const outlineRow = fetched.data.find((row) => row.kind === 'outline')
+      const parsed = outlineRow?.status === 'done' ? parseOutline(outlineRow.answer ?? '') : null
+      const rest = fetched.data.filter((row) => row.kind !== 'outline')
+      if (outlineRow) current.memo[outlineRow.id] = { spec: OUTLINE_SPEC, prompt: outlinePrompt(current.text, catalog), fixSent: false }
+      // Sin más filas que el índice, el conductor aún tiene que crear el resto: lo hace al ver el índice hecho.
+      if (parsed?.ok && rest.length > 0) {
+        current.outline = parsed.outline
+        const specs = planChunks(parsed.outline, catalog)
+        for (const row of rest) {
+          const spec = specs.find((item) => item.kind === row.kind && item.week === row.week && item.position === row.position)
+          if (spec) current.memo[row.id] = { spec, prompt: chunkPrompt(spec, parsed.outline, current.text, catalog), fixSent: false }
+          else current.skipped.add(row.id)
+        }
+        current.complementRequested = rest.some((row) => current.skipped.has(row.id))
+      }
+      run.current = current
+      show({ phase: 'working', done: 0, total: 0, waiting: false, ...progressOf(current), phases: current.phases })
+      void tick(current)
+    },
+    [show, tick],
+  )
+
+  // Una sola vez por carga de la app y casa conocida.
+  const reattachTried = useRef(false)
+  useEffect(() => {
+    if (!householdId || reattachTried.current) return
+    reattachTried.current = true
+    const stored = readStoredJob()
+    if (stored && stored.householdId === householdId) void reattach(stored)
+    else if (stored) forgetJob()
+  }, [householdId, reattach])
 
   const cancel = useCallback(() => {
     stopRun()

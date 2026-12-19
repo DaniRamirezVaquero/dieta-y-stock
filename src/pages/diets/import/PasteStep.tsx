@@ -17,6 +17,8 @@ const MANUAL_COPY_NOTICE = 'Mantén pulsado el texto de abajo para copiarlo'
 const MANUAL_ERRORS_NOTICE = 'Mantén pulsados los mensajes para copiarlos'
 
 type PasteStepProps = {
+  // Revisión a medias que se puede retomar (mejora 63 B).
+  resume?: ReactNode
   // Aviso encima de la subida (catálogo vacío).
   catalogNotice?: ReactNode
   upload: ReactNode
@@ -34,7 +36,7 @@ type PasteStepProps = {
 const number = (value: number) => value.toLocaleString('es-ES')
 const plural = (count: number, one: string, many: string) => `${number(count)} ${count === 1 ? one : many}`
 
-export function PasteStep({ catalogNotice, upload, text, onTextChange, prompt, status, onReview, open, onToggle }: PasteStepProps) {
+export function PasteStep({ resume, catalogNotice, upload, text, onTextChange, prompt, status, onReview, open, onToggle }: PasteStepProps) {
   const errorId = useId()
   const pasteId = useId()
   const countId = useId()
@@ -53,6 +55,7 @@ export function PasteStep({ catalogNotice, upload, text, onTextChange, prompt, s
       <BackLink to={ROUTES.diets} label="Dietas" />
       <PageHeader title="Importar dieta" subtitle="Sube el PDF, el Word o el JSON." />
       <div className="flex flex-col gap-3">
+        {resume}
         {catalogNotice}
         {upload}
         <button

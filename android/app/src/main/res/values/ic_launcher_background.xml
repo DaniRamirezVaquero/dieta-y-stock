@@ -4,4 +4,6 @@
     <color name="ic_launcher_background">#F3F5EF</color>
     <color name="ic_launcher_taper">#2F6B4F</color>
     <color name="ic_launcher_vapor">#86B89D</color>
+    <!-- Fondo de la pantalla de arranque = background de DESIGN.md (oscuro en values-night/colors.xml). -->
+    <color name="splash_background">#F3F5EF</color>
 </resources>

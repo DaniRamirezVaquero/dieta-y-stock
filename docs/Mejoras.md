@@ -275,3 +275,25 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 - **Fuera de alcance**: la pantalla de carga de arranque y su animación (mejora 57C) y cambiar qué datos carga cada pantalla o cuándo.
 - **Tamaño**: N2 (componentes de esqueleto por pantalla reutilizando las tarjetas existentes; sin migración).
 - **Success signal**: al abrir Hoy, Plan o Stock con red lenta se ve la estructura de la pantalla en esqueleto y, al llegar los datos, el contenido ocupa su sitio sin saltos; ya no aparece «Cargando…» en esas pantallas.
+
+### 90. En Hoy, la fecha en numérico corto: «Sáb. 19/12»
+
+- **Estado**: pending · **Depende de**: - · **Descripción**: La cabecera de Hoy pasa de «Sábado 19 de diciembre» a fecha numérica corta con el día abreviado, «Sáb. 19/12» (19-12-2026)
+
+**Mejora 90: fecha numérica corta en la cabecera de Hoy** (19-12-2026)
+- **Origen**: Dani, 19-12-2026: arriba del todo en Hoy, en vez de «sábado 19 de diciembre», que ponga la fecha en numérico, «Sáb. 19/12».
+- **Qué hacer**: cambiar `formatToday` en `src/pages/TodayPage.tsx` (hoy `Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })`) a día de la semana abreviado con mayúscula inicial y fecha `DD/MM`, p. ej. «Sáb. 19/12». Revisar dónde más se usa `formatToday` y los tests que esperan el formato largo; si otra pantalla necesita la fecha larga, que la pida aparte y no herede el cambio en silencio.
+- **Fuera de alcance**: el resto de fechas de la app (Plan, fichas, avisos) salvo que usen el mismo `formatToday`.
+- **Tamaño**: N1 (formato y tests; sin migración).
+- **Success signal**: la cabecera de Hoy dice «Sáb. 19/12» y ningún otro sitio cambia de formato sin querer.
+
+### 91. «Resolver las comidas pendientes del día» solo cuando de verdad hay algo que resolver
+
+- **Estado**: pending · **Depende de**: - · **Descripción**: El botón de resolver pendientes de Hoy aparece con una sola comida del propio día sin confirmar (p. ej. la merienda de hoy); solo debe aparecer cuando de verdad haya días anteriores que resolver (19-12-2026)
+
+**Mejora 91: el botón de resolver pendientes, solo con días anteriores que resolver** (19-12-2026)
+- **Origen**: Dani, 19-12-2026: en Hoy aparece de vez en cuando el botón «Resolver las comidas pendientes del día». Hoy las comidas se confirman solas y con las notificaciones nunca quedan cosas sin confirmar, así que el botón casi nunca hace falta; y encima salta con una sola comida del propio día sin resolver (la merienda de hoy sin confirmar y ya estaba el botón). Dani descartó esconderlo en un menú de tres puntitos y también mover «Añadir comida», que se queda abajo como está: lo que quiere es que el botón de resolver aparezca solo si de verdad hay varios días que resolver.
+- **Qué hacer**: apretar la condición que enseña el botón en `src/pages/TodayPage.tsx` (`hasResolvableMeal` en `src/lib/mealRange.ts`, que hoy devuelve true con cualquier comida confirmable sin registro, incluida una de hoy): que no aparezca por comidas del propio día, solo cuando haya comidas sin resolver de días anteriores a hoy. La pantalla de resolver (`ResolveRangePage`) y su ruta no cambian; «Añadir comida» se queda al final de la lista como está.
+- **Fuera de alcance**: quitar la función de resolver, el menú de tres puntitos (descartado por Dani) y la confirmación automática o las notificaciones.
+- **Tamaño**: N1 (condición y tests de `hasResolvableMeal`; sin migración).
+- **Success signal**: con solo la merienda de hoy sin confirmar no aparece el botón; con comidas sin resolver de ayer o antes, sí aparece.

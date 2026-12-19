@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent, type SyntheticEvent } from 'react'
 import { Field } from '@/components/Field'
 import { CardTitle } from '@/components/ui/card'
@@ -43,10 +43,10 @@ export function ShoppingMarginSection({ householdId }: { householdId: string }) 
 
   return (
     <details className="group" onToggle={(event: SyntheticEvent<HTMLDetailsElement>) => setOpen(event.currentTarget.open)}>
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-inner px-1 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1 font-[650]">Margen de compra</span>
-        <span className="text-quantity tabular-nums">{text} %</span>
-        <ChevronDown aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-inner px-1 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1"><b className="block">Margen de compra</b><small className="block text-label text-muted-foreground">Se compra un poco más de lo justo</small></span>
+        <span className="text-body font-[650] tabular-nums">{text} %</span>
+        <ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
       </summary>
       {open && <form onSubmit={handleSave} className="flex flex-col gap-3 border-t border-border pt-3">
       <CardTitle>Margen de compra</CardTitle>

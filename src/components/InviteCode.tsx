@@ -6,7 +6,7 @@ import { formatInviteCode } from '@/lib/household'
 
 const COPY_FALLBACK_NOTICE = 'Mantén pulsado para copiar'
 
-export function InviteCode({ code, copyTextLabel = false }: { code: string; copyTextLabel?: boolean }) {
+export function InviteCode({ code, copyTextLabel = false, centered = false }: { code: string; copyTextLabel?: boolean; centered?: boolean }) {
   const [notice, setNotice] = useState('')
   const canShare = typeof navigator.share === 'function'
 
@@ -25,8 +25,9 @@ export function InviteCode({ code, copyTextLabel = false }: { code: string; copy
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2 rounded-inner bg-secondary py-2 pr-2 pl-3.5">
-        <span className="text-quantity select-all">{formatInviteCode(code)}</span>
+      <div className={centered ? 'flex flex-col items-center gap-2' : 'flex items-center justify-between gap-2 rounded-inner bg-secondary py-2 pr-2 pl-3.5'}>
+        <span className={centered ? 'text-[28px] leading-tight font-extrabold tracking-[0.18em] tabular-nums select-all' : 'text-quantity select-all'}>{formatInviteCode(code)}</span>
+        {centered && <p className="text-label text-muted-foreground">Pásaselo a quien quieras invitar a la casa. Lo meterá al crear su cuenta.</p>}
         <div className="flex gap-2">
           {canShare && (
             <Button type="button" variant="outline" size="icon" aria-label="Compartir código" onClick={shareCode}>

@@ -10,11 +10,14 @@ const isExiting = () => document.getElementById('splash')!.classList.contains('s
 describe('SplashGate', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    document.body.insertAdjacentHTML('afterbegin', '<div id="splash"></div>')
+    vi.spyOn(performance, 'now').mockReturnValue(10_000)
+    document.body.insertAdjacentHTML('afterbegin', '<div id="splash"></div><div id="root"></div>')
   })
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
     document.getElementById('splash')?.remove()
+    document.getElementById('root')?.remove()
   })
 
   it('mantiene la pantalla de carga mientras la sesión carga', () => {
@@ -27,7 +30,9 @@ describe('SplashGate', () => {
   it.each(['signedOut', 'signedIn', 'membershipError'])('la retira con la sesión resuelta (%s)', (status) => {
     useAuth.mockReturnValue({ status })
     render(<SplashGate />)
+    expect(isExiting()).toBe(false)
 
+    vi.advanceTimersByTime(151)
     expect(isExiting()).toBe(true)
   })
 

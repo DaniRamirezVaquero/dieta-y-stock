@@ -23,7 +23,8 @@ export type StockItem = {
 }
 
 // Un paquete a crear al entrar un alimento de la carnicería (`add_stock` con `packs`).
-export type StockPackInput = { grams: number; mealDate: string; meal: MealType; cut: string | null }
+// Un paquete sin comida (lo que sobra) viaja sin fecha ni comida.
+export type StockPackInput = { grams: number; mealDate: string | null; meal: MealType | null; cut: string | null }
 
 export type StockEntry =
   | {
@@ -51,6 +52,8 @@ export type WeekPurchase = {
   touched: boolean
   // Ya se cambió de sitio alguna vez («Dónde guardar» o desde Stock): no hace falta volver a proponérselo.
   moved: boolean
+  // Ya es un paquete numerado de la carnicería (fase 54): no se vuelve a proponer en «Dónde guardar».
+  packed?: boolean
 }
 
 // 'consume' = gasto manual (consumido); 'discard' = tirado; 'adjust' = corrección (sube o baja).
@@ -103,7 +106,7 @@ export async function fetchStock(householdId: string): Promise<Result<StockItem[
 export async function fetchListPurchases(householdId: string, mondays: string[]): Promise<Result<WeekPurchase[]>> {
   const { data, error } = await supabase
     .from('stock_items')
-    .select('id, food_id, list_week, location, created_at, opened_on, stock_movements(kind, delta)')
+    .select('id, food_id, list_week, location, created_at, opened_on, pack_no, stock_movements(kind, delta)')
     .eq('household_id', householdId)
     .in('list_week', mondays)
     .order('created_at')
@@ -125,6 +128,7 @@ export async function fetchListPurchases(householdId: string, mondays: string[])
           grams,
           touched: row.opened_on !== null || row.stock_movements.some((movement) => movement.kind !== 'purchase' && movement.kind !== 'move'),
           moved: row.stock_movements.some((movement) => movement.kind === 'move'),
+          packed: typeof row.pack_no === 'number',
         },
       ]
     }),

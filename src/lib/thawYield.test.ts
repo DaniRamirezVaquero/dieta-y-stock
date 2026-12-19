@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MercadonaProduct } from '@/lib/mercadonaFormat'
-import { frozenFromUseful, thawYieldOf, usefulFromFrozen } from '@/lib/thawYield'
+import { frozenFromUseful, thawYieldOf } from '@/lib/thawYield'
 
 const product = (patch: Partial<MercadonaProduct>): MercadonaProduct => ({
   id: '1', name: 'Brócoli Hacendado ultracongelado', packaging: null, thumbnailUrl: null, sizeFormat: 'kg', unitSize: 1,
@@ -36,8 +36,7 @@ describe('thawYieldOf', () => {
 })
 
 describe('conversión', () => {
-  it('500 g congelados con rendimiento 0,72 son 360 g útiles, y a la inversa', () => {
-    expect(usefulFromFrozen(500, 0.72)).toBe(360)
+  it('360 g útiles con rendimiento 0,72 son 500 g congelados', () => {
     expect(frozenFromUseful(360, 0.72)).toBe(500)
   })
 

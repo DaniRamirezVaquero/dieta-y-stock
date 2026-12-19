@@ -20,6 +20,10 @@ export type StoreLine = {
   nextUse: string | null
   reason: StoreReason
   moved: boolean
+  // Semana de la lista a la que pertenece la compra (el lunes).
+  listWeek: string
+  // De la carnicería: al congelador se reparte en paquetes numerados (fase 54).
+  butcher: boolean
 }
 
 const COLLATOR = new Intl.Collator('es')
@@ -48,7 +52,7 @@ export function storeLines(input: {
   const lines: StoreLine[] = []
   for (const purchase of purchases) {
     const food = foods.get(purchase.foodId)
-    if (!food || purchase.touched || todayISO(new Date(purchase.createdAt)) !== today) continue
+    if (!food || purchase.touched || purchase.packed || todayISO(new Date(purchase.createdAt)) !== today) continue
     // Lo que se compra en su semana se usa dentro de ella; el resto, desde el primer día de la lista.
     const need =
       food.keeping === 'weekly' ? needs.byWeek.get(purchase.listWeek)?.get(food.id) : needs.needs.get(food.id)
@@ -64,6 +68,8 @@ export function storeLines(input: {
       nextUse,
       reason,
       moved: purchase.moved,
+      listWeek: purchase.listWeek,
+      butcher: food.store === 'butcher',
     })
   }
   return lines.sort((a, b) => COLLATOR.compare(a.name, b.name))
@@ -77,9 +83,10 @@ export const pendingStoreLines = (lines: StoreLine[]): StoreLine[] =>
 
 // Lo que se guarda de manera anormal y por eso se enseña en «Dónde guardar» (mejora 68): un congelable cuyo sitio
 // depende de cuándo se usa (`soon`/`later`), lo que ya se movió a mano hoy (para poder corregirlo) y lo que no está
-// donde la propuesta lo deja. El resto va a su sitio de siempre y solo se ve en un resumen plegado.
+// donde la propuesta lo deja. Lo de la carnicería que va al congelador también se ve siempre: lleva paquetes que hay
+// que numerar y pesar (fase 54). El resto va a su sitio de siempre y solo se ve en un resumen plegado.
 export const isStoreException = (line: StoreLine): boolean =>
-  line.reason === 'soon' || line.reason === 'later' || line.moved || line.proposed !== line.current
+  line.reason === 'soon' || line.reason === 'later' || line.moved || line.proposed !== line.current || (line.butcher && line.proposed === 'freezer')
 
 export function splitStoreLines(lines: StoreLine[]): { exceptions: StoreLine[]; usual: StoreLine[] } {
   return { exceptions: lines.filter(isStoreException), usual: lines.filter((line) => !isStoreException(line)) }

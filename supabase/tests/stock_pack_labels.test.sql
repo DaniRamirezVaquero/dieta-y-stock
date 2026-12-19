@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(23);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -78,7 +78,23 @@ select ok((select quantity = 500 and pack_no is null and pack_meal is null from 
   'sin packs: un envase sin etiqueta');
 select is(pg_temp.nos(pg_temp.t('cerdo')), array[1, 2, 4], 'sin packs no cambia la numeración');
 
--- 16. Casa ajena
+-- 17-23. Paquetes sin comida (v4): meal_date y meal nulos a la vez, con etiqueta de hasta 24 caracteres
+select pg_temp.add(pg_temp.t('pollo'), 300, jsonb_build_array(pg_temp.pack(120, null, null, 'Para el niño'), pg_temp.pack(100, '2026-12-28', 'lunch')));
+select ok((select pack_meal_date is null and pack_meal is null and pack_cut = 'Para el niño' and quantity = 120 and pack_no is not null
+  from public.stock_levels where pack_cut = 'Para el niño'), 'sin comida: peso, etiqueta y número, sin fecha ni comida');
+select ok((select pack_meal = 'lunch' from public.stock_levels where pack_meal_date = '2026-12-28'), 'en la misma tanda, el de comida sigue igual');
+select throws_ok(format($$ select pg_temp.add(%L, 100, jsonb_build_array(pg_temp.pack(50, null, null))) $$, pg_temp.t('pollo')),
+  'P0001', 'invalid_stock', 'sin comida y sin etiqueta');
+select throws_ok(format($$ select pg_temp.add(%L, 100, jsonb_build_array(pg_temp.pack(50, null, null, repeat('x', 25)))) $$, pg_temp.t('pollo')),
+  'P0001', 'invalid_stock', 'sin comida: etiqueta de más de 24 caracteres');
+select throws_ok(format($$ select pg_temp.add(%L, 100, jsonb_build_array(pg_temp.pack(50, '2026-12-22', null, 'x'))) $$, pg_temp.t('pollo')),
+  'P0001', 'invalid_stock', 'fecha sin comida');
+select throws_ok(format($$ select pg_temp.add(%L, 100, jsonb_build_array(pg_temp.pack(50, null, 'lunch', 'x'))) $$, pg_temp.t('pollo')),
+  'P0001', 'invalid_stock', 'comida sin fecha');
+select throws_ok(format($$ select pg_temp.add(%L, 100, jsonb_build_array(pg_temp.pack(0, null, null, 'x'))) $$, pg_temp.t('pollo')),
+  'P0001', 'invalid_stock', 'sin comida: sigue exigiendo gramos > 0');
+
+-- 24. Casa ajena
 select pg_temp.login('33333333-3333-3333-3333-333333333333');
 select throws_ok(format($$ select pg_temp.add(%L, 100, jsonb_build_array(pg_temp.pack(50, '2026-12-22', 'lunch'))) $$, pg_temp.t('pollo')),
   'P0001', 'not_member', 'un no miembro: not_member');

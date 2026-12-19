@@ -22,7 +22,7 @@ const NO_MAIN_KIND = { value: '', label: 'Sin tipo' } as const
 const NO_OPEN_UNIT = { value: '', label: 'Ninguna: el envase entero' } as const
 const BY_WEIGHT = { value: '', label: 'Gramos' } as const
 // Campos que viven plegados: si uno falla, el panel se abre solo para que se vea y se pueda enfocar.
-const FOLDED_FIELDS: FoodField[] = ['openDays', 'maxServingG', 'portionStepG', 'portionUnit', 'purchaseStepG', 'purchaseUnit', 'openUnit', 'units']
+const FOLDED_FIELDS: FoodField[] = ['openDays', 'thawYield', 'maxServingG', 'portionStepG', 'portionUnit', 'purchaseStepG', 'purchaseUnit', 'openUnit', 'units']
 
 // Si se renombra o quita la unidad elegida para la ración o la compra, esa opción deja de usar unidades.
 function keepUnit(current: string, units: FoodDraft['units']): string {
@@ -90,6 +90,18 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
             detail="No avisa de sacarlo del congelador (pan que se tuesta congelado)."
             checked={!draft.thawNeeded}
             onChange={(frozen) => onChange({ thawNeeded: !frozen })}
+          />
+        )}
+        {draft.stockMode !== 'presence' && draft.thawNeeded && (
+          <Field
+            label="Rinde al descongelar (%)"
+            hint="Solo si pesa más congelado (gambas, calamares, pescado): 72 = de 500 g congelados salen 360 g. Vacío: pesa igual."
+            inputMode="decimal"
+            autoComplete="off"
+            className="tabular-nums"
+            errorId={invalid('thawYield')}
+            value={draft.thawYieldPct ?? ''}
+            onChange={(event) => onChange({ thawYieldPct: event.target.value })}
           />
         )}
         {draft.stockMode !== 'presence' && (

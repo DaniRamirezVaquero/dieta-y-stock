@@ -42,6 +42,19 @@ describe('thawAmount: lo justo', () => {
   it('brik', () => expect(texts(thawAmount(200, { grams: 1000, name: 'Brik' }, 1000))).toEqual(['200 g', 'de un paquete de 1000 g · quedan 800 g']))
 })
 
+describe('thawAmount: ultracongelados con agua (fase 54)', () => {
+  it('sin paquete: se saca el peso congelado y se dice lo útil', () => {
+    const a = thawAmount(450, null, 1080, 0.83)
+    expect(a).toMatchObject({ grams: 450, frozenGrams: 542 })
+    expect(texts(a)).toEqual(['542 g congelados', '450 g útiles · quedan 630 g'])
+  })
+  it('con paquetes: los paquetes en grande y el peso congelado y útil en secundario', () => {
+    const a = thawAmount(720, pack, 1080, 0.72)
+    expect(texts(a)).toEqual(['2 paquetes', '1000 g congelados · 720 g útiles · quedan 360 g'])
+  })
+  it('sin rendimiento todo sigue igual', () => expect(thawAmount(450, pack, 1080).frozenGrams).toBeNull())
+})
+
 describe('pickFreezerItems', () => {
   it('450 g con paquetes de 360: uno entero y 90 g de otro', () => expect(pickFreezerItems([item('a', 360, '1'), item('b', 360, '2'), item('c', 360, '3')], 450)).toEqual([{ itemId: 'a', grams: 360 }, { itemId: 'b', grams: 90 }]))
   it('elige uno más antiguo si varios cubren', () => expect(pickFreezerItems([item('s1', 360, '1'), item('s2', 360, '2'), item('s3', 360, '3')], 300)).toEqual([{ itemId: 's1', grams: 300 }]))

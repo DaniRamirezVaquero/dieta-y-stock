@@ -70,6 +70,7 @@ describe('thawReminders', () => {
         freezerItems: [stock[0], stock[1]],
         missingGrams: null,
         pack: null,
+        thawYield: null,
         cuts: [],
       },
     ])
@@ -102,6 +103,14 @@ describe('thawReminders', () => {
     expect(reminder.missingGrams).toBe(300)
     expect(reminder.pack).toEqual({ grams: 360, name: 'Paquete' })
     expect(reminder.freezerItems).toEqual(stock)
+  })
+
+  it('lleva el rendimiento al descongelar del alimento (fase 54)', () => {
+    const gambas = { ...FOODS.gambas, thawYield: 0.72 }
+    const catalog = { foods: new Map([[gambas.id, gambas]]), dishes: DISHES }
+    const stock = [item({ foodId: gambas.id, quantity: 1080 })]
+    const [reminder] = thawReminders([need({ foodIds: [gambas.id], foodGrams: { [gambas.id]: 360 } })], stock, catalog, BOTH)
+    expect(reminder.thawYield).toBe(0.72)
   })
 
   it('lleva el corte del alimento en cada plato de ese día, con los gramos de cada comida', () => {

@@ -18,7 +18,7 @@ export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const total = reminder.freezerItems.reduce((sum, item) => sum + item.quantity, 0)
-  const amount = reminder.missingGrams === null ? null : thawAmount(reminder.missingGrams, reminder.pack, total)
+  const amount = reminder.missingGrams === null ? null : thawAmount(reminder.missingGrams, reminder.pack, total, reminder.thawYield ?? null)
   const detail = amount ? thawAmountDetail(amount) : null
   // Sin cantidad conocida: con un solo envase se mueve de un toque; con varios, que la persona elija cuál.
   const singleId = reminder.freezerItems.length === 1 ? reminder.freezerItems[0].id : null

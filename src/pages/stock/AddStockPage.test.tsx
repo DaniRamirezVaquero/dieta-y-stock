@@ -103,6 +103,25 @@ describe('AddStockPage', () => {
     })
   })
 
+  it('con rendimiento al descongelar se pesa congelado y al stock entra lo útil (fase 54)', async () => {
+    mocks.fetchFoods.mockResolvedValue(ok([{ ...FOODS.gambas, thawYield: 0.72 }]))
+    setup()
+    await pickOption(await screen.findByRole('button', { name: FOOD_TRIGGER }), FOODS.gambas.name)
+
+    await userEvent.selectOptions(screen.getByLabelText('Unidad'), 'g congelados')
+    await userEvent.type(screen.getByLabelText('Cantidad'), '500')
+    expect(screen.getByText('360 g útiles al descongelar')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
+
+    expect(mocks.addStock).toHaveBeenCalledWith('h1', expect.objectContaining({ foodId: FOODS.gambas.id, quantity: 360 }))
+  })
+
+  it('sin rendimiento no ofrece «g congelados»', async () => {
+    setup()
+    await pickOption(await screen.findByRole('button', { name: FOOD_TRIGGER }), FOODS.gambas.name)
+    expect(screen.queryByRole('option', { name: 'g congelados' })).toBeNull()
+  })
+
   it('el sitio que se toca a mano no lo pisa el del alimento', async () => {
     setup()
     await screen.findByLabelText('Alimento')

@@ -197,6 +197,23 @@ describe('foods', () => {
       ).toBe('Hay dos unidades con el mismo nombre.')
     })
 
+    it('«Rinde al descongelar» (fase 54): % que se manda como fracción, vacío si no hay y rango 10-100', () => {
+      expect(validateFoodDraft(validDraft({ thawYieldPct: '72' })).data?.food).toMatchObject({ thaw_yield: 0.72 })
+      expect(validateFoodDraft(validDraft({ thawYieldPct: '72,5' })).data?.food).toMatchObject({ thaw_yield: 0.725 })
+      expect(validateFoodDraft(validDraft()).data?.food).toMatchObject({ thaw_yield: '' })
+      expect(validateFoodDraft(validDraft({ thawYieldPct: '5' })).error?.message).toBe('«Rinde al descongelar» va de 10 a 100 %.')
+      expect(validateFoodDraft(validDraft({ thawYieldPct: '120' })).error?.message).toBe('«Rinde al descongelar» va de 10 a 100 %.')
+      expect(validateFoodDraft(validDraft({ thawYieldPct: 'x' })).error?.field).toBe('thawYield')
+      expect(validateFoodDraft(validDraft({ thawYieldPct: '72', stockMode: 'presence' })).data?.food).toMatchObject({ thaw_yield: '' })
+    })
+
+    it('foodToDraft enseña el rendimiento en %', async () => {
+      from.mockReturnValue(queryChain({ data: [{ ...row, thaw_yield: 0.72 }, row], error: null }))
+      const { data } = await fetchFoods('h1')
+      expect(foodToDraft(data![0]).thawYieldPct).toBe('72')
+      expect(foodToDraft(data![1]).thawYieldPct).toBe('')
+    })
+
     it('manda el tipo de ración elegido y vacío si no hay', () => {
       expect(validateFoodDraft(validDraft({ mainKind: 'tuber' })).data?.food).toMatchObject({ main_kind: 'tuber' })
       expect(validateFoodDraft(validDraft()).data?.food).toMatchObject({ main_kind: '' })
@@ -230,6 +247,7 @@ describe('foods', () => {
           open_days: null,
           main_kind: '',
           thaw_needed: true,
+          thaw_yield: '',
           opened_location: '',
           max_serving_g: 200,
           portion_step_g: null,

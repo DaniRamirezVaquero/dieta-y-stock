@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MorePage } from './MorePage'
 import { todayISO } from '@/lib/dates'
 
@@ -23,6 +23,8 @@ function setup(role: 'admin' | 'viewer' = 'admin') {
 async function openSettings() { await userEvent.click(screen.getByText('Ajustes')) }
 
 describe('MorePage', () => {
+  afterEach(() => vi.useRealTimers())
+
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
     mocks.fetchMembers.mockResolvedValue({ data: MEMBERS, error: null }); mocks.fetchInviteCode.mockResolvedValue({ data: 'ABCD1234', error: null })
@@ -58,6 +60,8 @@ describe('MorePage', () => {
   })
 
   it('muestra próxima revisión y días restantes', async () => {
+    // Solo se falsea la fecha: «en 7 días» no puede depender del día en que corra el test.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 18, 12) })
     mocks.fetchProfiles.mockResolvedValue({ data: [profile('u1', '2026-12-25')], error: null })
     setup()
     expect(await screen.findByText(/Próxima revisión: 25 dic 2026/)).toBeInTheDocument()

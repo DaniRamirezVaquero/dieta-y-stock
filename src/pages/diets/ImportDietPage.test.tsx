@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   setDietChoices: vi.fn(),
   useAutoImport: vi.fn(),
   consume: vi.fn(),
+  fetchAgentDraft: vi.fn(),
+  discardAgentDraft: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -31,6 +33,7 @@ vi.mock('@/lib/dietFoodSearch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/dietFoodSearch')>()),
   searchDraftMacros: async () => new Map(),
 }))
+vi.mock('@/lib/dietAgentDraft', () => ({ fetchAgentDraft: mocks.fetchAgentDraft, discardAgentDraft: mocks.discardAgentDraft }))
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/import/useAutoImport', () => ({ useAutoImport: mocks.useAutoImport }))
 vi.mock('@/lib/dates', async (importOriginal) => ({
@@ -55,6 +58,12 @@ vi.mock('@/lib/diets', async (importOriginal) => ({
   fetchDiet: mocks.fetchDiet,
   setDietChoices: mocks.setDietChoices,
 }))
+
+// Sin dieta dejada por el agente (cada bloque reinicia los mocks y vuelve a llamarla).
+function noAgentDraft() {
+  mocks.fetchAgentDraft.mockResolvedValue({ data: null, error: null })
+  mocks.discardAgentDraft.mockResolvedValue({ data: null, error: null })
+}
 
 const DIET_JSON = JSON.stringify({
   version: 1,
@@ -129,7 +138,35 @@ describe('ImportDietPage', () => {
     mocks.fetchDiets.mockResolvedValue({ data: [], error: null })
     mocks.fetchLatestDrink.mockResolvedValue({ data: null, error: null })
     mocks.ensureGenerics.mockResolvedValue({ data: 0, error: null })
+    noAgentDraft()
     localStorage.clear()
+  })
+
+  describe('dieta que dejó el agente por el MCP', () => {
+    const left = { text: DIET_JSON, createdAt: '2026-12-19T10:00:00Z' }
+
+    it('ofrece revisarla, abre la revisión y quita el borrador del servidor', async () => {
+      mocks.fetchAgentDraft.mockResolvedValue({ data: left, error: null })
+      setup()
+      expect(await screen.findByText('Tu asistente te ha dejado una dieta')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Revisar la dieta' }))
+      expect(await screen.findByLabelText('Nombre')).toHaveValue('Dieta nueva')
+      expect(mocks.discardAgentDraft).toHaveBeenCalledWith('h1')
+    })
+
+    it('«Descartarla» la quita sin abrir nada', async () => {
+      mocks.fetchAgentDraft.mockResolvedValue({ data: left, error: null })
+      setup()
+      await userEvent.click(await screen.findByRole('button', { name: 'Descartarla' }))
+      expect(screen.queryByText('Tu asistente te ha dejado una dieta')).toBeNull()
+      expect(mocks.discardAgentDraft).toHaveBeenCalledWith('h1')
+    })
+
+    it('sin borrador del agente no sale la tarjeta', async () => {
+      setup()
+      await screen.findByText('Importar dieta')
+      expect(screen.queryByText('Tu asistente te ha dejado una dieta')).toBeNull()
+    })
   })
 
   it('avisa si no puede preparar la importación', async () => {
@@ -961,6 +998,7 @@ describe('ImportDietPage: «o» y café con leche', () => {
 
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    noAgentDraft()
     mocks.useAutoImport.mockReturnValue({ state: { phase: 'idle' }, start: vi.fn(), cancel: vi.fn(), consume: mocks.consume })
     window.scrollTo = vi.fn()
     mocks.fetchFoods.mockResolvedValue({
@@ -1029,6 +1067,7 @@ describe('ImportDietPage: «o» y café con leche', () => {
 describe('ImportDietPage: copiar y pegar, archivo .json y un solo guardado', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    noAgentDraft()
     mocks.useAutoImport.mockReturnValue({ state: { phase: 'idle' }, start: vi.fn(), cancel: vi.fn(), consume: mocks.consume })
     window.scrollTo = vi.fn()
     mocks.fetchFoods.mockResolvedValue({ data: CATALOG.foods, error: null })

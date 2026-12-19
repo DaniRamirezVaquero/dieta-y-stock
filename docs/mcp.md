@@ -48,7 +48,7 @@ Si solo ofrece una cabecera de clave, sirve `x-api-key`.
 
 ## Escribir (token de escritura)
 
-Con `MCP_WRITE_TOKEN` (o `_2`) como token del conector, además de leer hay tres herramientas: `marcar_comprado`, `desmarcar_comprado` y `anadir_extra_compra` (solo alimentos del catálogo; no crea alimentos). Reglas:
+Con `MCP_WRITE_TOKEN` (o `_2`) como token del conector, además de leer hay cuatro herramientas: `marcar_comprado`, `desmarcar_comprado`, `anadir_extra_compra` (solo alimentos del catálogo; no crea alimentos) e `importar_dieta`. Esta última recibe el JSON completo de una dieta (mismo formato y mismos errores que «Importar dieta»), lo valida y lo deja como **borrador de la casa** (`diet_import_drafts`, uno por casa; el nuevo sustituye al anterior): en «Importar dieta» sale «Tu asistente te ha dejado una dieta» y la persona la revisa y la guarda; nunca se guarda sola. Cuerpo máximo de la petición: 512 KB. Reglas:
 
 - **Confirmación**: cada una exige `confirmado: true`; la descripción obliga a proponer en la conversación y llamar solo tras el sí.
 - **Mismas reglas que la app**: llaman a RPC `mcp_*` (migración `mcp_write`) que actúan «como» la persona del token y reutilizan `add_stock`, `undo_purchase` y `set_food_presence`. Solo `service_role` puede ejecutarlas, y `src/mcp/writeClient.ts` solo deja pasar POST a esas tres.

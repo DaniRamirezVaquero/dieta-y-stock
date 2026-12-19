@@ -4,7 +4,7 @@ import type { ShoppingList, ShoppingRow } from '@/lib/shoppingList'
 import { normalizeSearch } from '@/lib/text'
 import type { Owner } from '../shared'
 import { loadCurrentShopping } from './shopping'
-import { writeClient } from '../writeClient'
+import { writeRpc } from '../writeClient'
 
 type Outcome = { hecho: boolean; motivo?: string; detalle?: unknown }
 
@@ -31,8 +31,7 @@ const REASONS: Record<string, string> = {
 }
 
 async function call(name: 'mcp_buy' | 'mcp_unbuy' | 'mcp_add_shopping_extra', args: Record<string, unknown>) {
-  // Las tres RPC existen en la base (migración mcp_write); los tipos generados se regeneran con `npm run db:types`.
-  const { data, error } = await writeClient().rpc(name as never, args as never)
+  const { data, error } = await writeRpc(name, args)
   if (error) {
     console.error('mcp', { tool: name, reason: error.message })
     const known = Object.keys(REASONS).find((key) => error.message.includes(key))

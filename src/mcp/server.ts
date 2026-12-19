@@ -11,6 +11,7 @@ import { readDiet } from './tools/diet'
 import { readMeasurements, readProfile } from './tools/person'
 import { RANGE_MAX_DAYS, readConfirmations, readPlan } from './tools/range'
 import { readShopping } from './tools/shopping'
+import { leaveDietDraft } from './tools/dietDraft'
 import { addExtra, buyRow, unbuyRow } from './tools/shoppingWrite'
 import { readStock } from './tools/stock'
 
@@ -21,7 +22,8 @@ export type McpConfig = { users: ReadonlyArray<TokenOwner>; writers?: ReadonlyAr
 const MEASUREMENTS_DEFAULT = 30
 const MEASUREMENTS_MAX = 365
 const RANGE_DEFAULT_DAYS = 7
-const MAX_BODY_BYTES = 64 * 1024
+// Una dieta entera en JSON puede pasar de 80 KB (importar_dieta).
+const MAX_BODY_BYTES = 512 * 1024
 const PLACES: Record<'despensa' | 'nevera' | 'congelador', StorageLocation> = {
   despensa: 'pantry',
   nevera: 'fridge',
@@ -227,6 +229,20 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
     },
     ({ alimento, gramos }) =>
       answer('anadir_extra_compra', (owner, { today }) => addExtra(owner, alimento, gramos ?? null, today)),
+  )
+  server.registerTool(
+    'importar_dieta',
+    {
+      title: 'Importar una dieta como borrador',
+      description:
+        'Deja el JSON de una dieta (mismo formato que el de «Importar dieta» en la app) como borrador de la casa. No guarda ninguna dieta: la persona lo abre en la app, resuelve lo nuevo y guarda ella. Si el JSON no pasa la validación devuelve los errores para que lo corrijas y reintentes, sin tocar nada. Usa los nombres exactos de alimentos y platos del catálogo. Propón primero («te dejo la dieta del día X como borrador, ¿vale?») y llama solo tras el sí.',
+      inputSchema: z.object({
+        json: z.string().min(2).max(200_000).describe('El JSON completo de la dieta, como texto'),
+        confirmado: CONFIRMED,
+      }),
+      annotations: WRITE,
+    },
+    ({ json }) => answer('importar_dieta', (owner) => leaveDietDraft(owner, json)),
   )
 }
 

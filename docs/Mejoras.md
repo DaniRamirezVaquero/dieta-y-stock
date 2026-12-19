@@ -264,3 +264,47 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 - **Fuera de alcance**: cambiar que el stock vaya en peso útil y aplicar el rendimiento al entrar en el stock desde la compra.
 - **Tamaño**: N2 (marca por paquete en el stock, con migración, y ajuste de `thawAmount`/avisos con tests).
 - **Success signal**: tras recongelar un paquete de gambas, el aviso y «Sacar» piden 100 g congelados para 100 g útiles, y los paquetes nuevos de gambas siguen pidiendo 139 g.
+
+### 89. Esqueletos de carga fieles a cada pantalla en toda la app
+
+- **Estado**: pending · **Depende de**: - · **Descripción**: Sustituir el texto «Cargando…» (`src/components/Loading.tsx`) por esqueletos (skeletons) bien hechos en toda la app: cada pantalla enseña su estructura real en gris mientras carga, no barras genéricas (19-12-2026)
+
+**Mejora 89: esqueletos de carga fieles a cada pantalla** (19-12-2026)
+- **Origen**: Dani, 19-12-2026, al revisar la mejora 57: la pantalla de carga de arranque es de la 57, pero los estados de carga dentro de la app (Hoy, Plan, Stock…) hoy son solo el texto «Cargando…» y la 57C los dejaba fuera expresamente. Dani prefiere esqueletos en toda la aplicación, bien hechos, porque la app tiene una estructura muy clara y el esqueleto puede representar de verdad lo que después va a cargar. Mejora aparte, no parte de la 57.
+- **Qué hacer**: un esqueleto por pantalla principal (Hoy, Plan, Stock, Compra y las demás que hoy enseñen «Cargando…») calcando su estructura real (tarjetas, filas, cabeceras) con las medidas y radios del tema, para que al llegar los datos no haya saltos de layout. Sustituye al texto de `Loading.tsx` en esos estados; el texto solo queda donde no haya estructura que representar o como `aria-label`/`role="status"` para lectores de pantalla. Respetar `prefers-reduced-motion`: sin brillo animado, esqueleto estático.
+- **Fuera de alcance**: la pantalla de carga de arranque y su animación (mejora 57C) y cambiar qué datos carga cada pantalla o cuándo.
+- **Tamaño**: N2 (componentes de esqueleto por pantalla reutilizando las tarjetas existentes; sin migración).
+- **Success signal**: al abrir Hoy, Plan o Stock con red lenta se ve la estructura de la pantalla en esqueleto y, al llegar los datos, el contenido ocupa su sitio sin saltos; ya no aparece «Cargando…» en esas pantallas.
+
+### 90. En Hoy, la fecha en numérico corto: «Sáb. 19/12»
+
+- **Estado**: pending · **Depende de**: - · **Descripción**: La cabecera de Hoy pasa de «Sábado 19 de diciembre» a fecha numérica corta con el día abreviado, «Sáb. 19/12» (19-12-2026)
+
+**Mejora 90: fecha numérica corta en la cabecera de Hoy** (19-12-2026)
+- **Origen**: Dani, 19-12-2026: arriba del todo en Hoy, en vez de «sábado 19 de diciembre», que ponga la fecha en numérico, «Sáb. 19/12».
+- **Qué hacer**: cambiar `formatToday` en `src/pages/TodayPage.tsx` (hoy `Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })`) a día de la semana abreviado con mayúscula inicial y fecha `DD/MM`, p. ej. «Sáb. 19/12». Revisar dónde más se usa `formatToday` y los tests que esperan el formato largo; si otra pantalla necesita la fecha larga, que la pida aparte y no herede el cambio en silencio.
+- **Fuera de alcance**: el resto de fechas de la app (Plan, fichas, avisos) salvo que usen el mismo `formatToday`.
+- **Tamaño**: N1 (formato y tests; sin migración).
+- **Success signal**: la cabecera de Hoy dice «Sáb. 19/12» y ningún otro sitio cambia de formato sin querer.
+
+### 91. «Resolver las comidas pendientes del día» solo cuando de verdad hay algo que resolver
+
+- **Estado**: pending · **Depende de**: - · **Descripción**: El botón de resolver pendientes de Hoy aparece con una sola comida del propio día sin confirmar (p. ej. la merienda de hoy); solo debe aparecer cuando de verdad haya días anteriores que resolver (19-12-2026)
+
+**Mejora 91: el botón de resolver pendientes, solo con días anteriores que resolver** (19-12-2026)
+- **Origen**: Dani, 19-12-2026: en Hoy aparece de vez en cuando el botón «Resolver las comidas pendientes del día». Hoy las comidas se confirman solas y con las notificaciones nunca quedan cosas sin confirmar, así que el botón casi nunca hace falta; y encima salta con una sola comida del propio día sin resolver (la merienda de hoy sin confirmar y ya estaba el botón). Dani descartó esconderlo en un menú de tres puntitos y también mover «Añadir comida», que se queda abajo como está: lo que quiere es que el botón de resolver aparezca solo si de verdad hay varios días que resolver.
+- **Qué hacer**: apretar la condición que enseña el botón en `src/pages/TodayPage.tsx` (`hasResolvableMeal` en `src/lib/mealRange.ts`, que hoy devuelve true con cualquier comida confirmable sin registro, incluida una de hoy): que no aparezca por comidas del propio día, solo cuando haya comidas sin resolver de días anteriores a hoy. La pantalla de resolver (`ResolveRangePage`) y su ruta no cambian; «Añadir comida» se queda al final de la lista como está.
+- **Fuera de alcance**: quitar la función de resolver, el menú de tres puntitos (descartado por Dani) y la confirmación automática o las notificaciones.
+- **Tamaño**: N1 (condición y tests de `hasResolvableMeal`; sin migración).
+- **Success signal**: con solo la merienda de hoy sin confirmar no aparece el botón; con comidas sin resolver de ayer o antes, sí aparece.
+
+### 92. En Hoy, aviso de lo que falta comprar para mañana, no solo en la notificación
+
+- **Estado**: pending · **Depende de**: - · **Descripción**: El aviso de que falta algo para las comidas de mañana solo llega por notificación; al entrar en la app, Hoy no enseña nada. Hoy debe seguir avisando dentro de la app (19-12-2026)
+
+**Mejora 92: lo que falta para mañana, también en Hoy** (19-12-2026)
+- **Origen**: Dani, 19-12-2026: la app le avisó por notificación de que para mañana faltaban zanahoria y espárrago verde congelado, pero al entrar en Hoy no había ningún aviso. Aunque él ya lo tuviera resuelto en la cabeza (zanahoria en el frutero por la mañana, espárrago con lo que hay), es algo que le incumbe hoy y dentro de la app lo suyo es que siga avisando, no que viva solo en una notificación que se descarta y se olvida.
+- **Qué hacer**: que Hoy enseñe lo que falta comprar para las comidas de mañana (y, si el cálculo ya lo cubre, de los próximos días que la notificación mira), en la fila de avisos que ya existe (`PendingSummary`, que hoy solo junta descongelar, avisos de la dieta de hoy y comidas por confirmar) o en una tarjeta propia si no cabe en la fila. Mismo cálculo que genera la notificación y la lista de la compra, sin duplicar la lógica: si la lista dice que falta, Hoy lo dice; al marcarlo comprado o entrar en stock, el aviso desaparece. Que lleve a la lista de la compra al tocarlo.
+- **Fuera de alcance**: cambiar la notificación, su hora o su texto, y la lista de la compra en sí.
+- **Tamaño**: N1–N2 según se reutilice el cálculo de la notificación/lista tal cual o haya que exponerlo a Hoy (sin migración).
+- **Success signal**: con zanahoria y espárrago pendientes para mañana, Hoy lo avisa dentro de la app aunque la notificación se haya descartado; al marcarlos comprados, el aviso desaparece de Hoy.

@@ -253,3 +253,14 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 - **Fuera de alcance**: equivalencias automáticas entre alimentos distintos (pollo por pavo) y cambiar macros del plato; el equivalente se trata como el mismo alimento a efectos de stock.
 - **Tamaño**: N2 (detección de equivalentes + propuesta en importación o compra, con tests; revisar si hace falta marcar equivalencias en el catálogo o basta el nombre base).
 - **Success signal**: con espárragos congelados en stock y una dieta que pide espárragos, la compra no los pide frescos sin avisar: propone usar los congelados y, si Dani acepta, la fila desaparece de la compra y el stock se descuenta al confirmar la comida.
+
+### 88. Rendimiento al descongelar según el paquete: «recongelado» rinde 100 %
+
+- **Estado**: pending (no prioritaria; Dani, 19-12-2026: caso límite, se apunta pero no se hace aún) · **Depende de**: 54 · **Descripción**: El rendimiento al descongelar pasa de depender solo del alimento a poder depender del paquete: un paquete que se descongeló y se vuelve a congelar sin consumirse ya no tiene glaseado y rinde 100 % (19-12-2026)
+
+**Mejora 88: rendimiento al descongelar según el paquete** (19-12-2026)
+- **Origen**: la fase 54 guarda `foods.thaw_yield` (p. ej. 0,72: 500 g congelados rinden 360 g útiles). El stock va siempre en peso útil, y el rendimiento solo sirve para decir cuántos gramos congelados hay que pesar al sacar parte de un paquete («saca 139 g congelados para 100 g»). Si un paquete se descongela, no se consume y se vuelve a congelar, ya no lleva glaseado y esa cuenta le sobra: habría que pesar 100 g para 100 g.
+- **Qué hacer**: que el rendimiento dependa del paquete y no solo del alimento. Un paquete marcado «recongelado» rinde 100 %; el alimento conserva su rendimiento para los paquetes nuevos. Marcarlo al volver a congelar un paquete ya descongelado.
+- **Fuera de alcance**: cambiar que el stock vaya en peso útil y aplicar el rendimiento al entrar en el stock desde la compra.
+- **Tamaño**: N2 (marca por paquete en el stock, con migración, y ajuste de `thawAmount`/avisos con tests).
+- **Success signal**: tras recongelar un paquete de gambas, el aviso y «Sacar» piden 100 g congelados para 100 g útiles, y los paquetes nuevos de gambas siguen pidiendo 139 g.

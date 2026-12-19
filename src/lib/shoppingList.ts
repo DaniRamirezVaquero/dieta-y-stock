@@ -1,6 +1,7 @@
 import type { StoreKind } from '@/lib/catalogLabels'
 import type { FoodPresence } from '@/lib/foodPresence'
 import type { Food } from '@/lib/foods'
+import { wantedQuantity, type WantedQuantity } from '@/lib/householdUnits'
 import type { MercadonaAisle } from '@/lib/mercadona'
 import { roundPurchase, type PurchaseAmount } from '@/lib/purchaseRounding'
 import type { RotationWeek } from '@/lib/dietLabels'
@@ -53,6 +54,8 @@ export type ShoppingRow = {
   presence: { pieces: number | null } | null
   // Producto de la casa (papel higiénico…): no viene del plan, está en la lista mientras no «haya».
   household: boolean
+  // Cantidad a comprar de un producto de casa («2 packs»), recordada de la última vez; null/ausente = sin cantidad.
+  wanted?: WantedQuantity | null
 }
 // `aisles`: solo en Mercadona y si se conocen los pasillos; `rows` va entonces en el orden de las secciones.
 export type ShoppingStore = { store: StoreKind; rows: ShoppingRow[]; checked: number; aisles?: ShoppingAisle<ShoppingRow>[] }
@@ -182,6 +185,7 @@ function householdRow(food: Food, presence: FoodPresence | undefined, mondays: s
     uses: [],
     presence: { pieces: null },
     household: true,
+    wanted: wantedQuantity(food.householdUnit, presence),
   }
 }
 

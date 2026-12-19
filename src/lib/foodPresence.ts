@@ -5,18 +5,19 @@ import { supabase } from '@/lib/supabase'
 
 // «Hay / no hay» de un alimento a ojo sin envases. listWeek = lunes de la semana de compra si se marcó «comprado»
 // en la lista; null si se puso a mano.
-export type FoodPresence = { foodId: string; inStock: boolean; listWeek: string | null }
+// `wantQty`: cantidad a comprar de un producto de casa (fase 55b); se recuerda al comprarlo.
+export type FoodPresence = { foodId: string; inStock: boolean; listWeek: string | null; wantQty?: number | null }
 
 export async function fetchFoodPresence(householdId: string): Promise<Result<Map<string, FoodPresence>>> {
   const { data, error } = await supabase
     .from('food_presence')
-    .select('food_id, in_stock, list_week')
+    .select('food_id, in_stock, list_week, want_qty')
     .eq('household_id', householdId)
 
   if (error) return failure(LOAD_FAILED)
   return {
     data: new Map(
-      data.map((row) => [row.food_id, { foodId: row.food_id, inStock: row.in_stock, listWeek: row.list_week }]),
+      data.map((row) => [row.food_id, { foodId: row.food_id, inStock: row.in_stock, listWeek: row.list_week, wantQty: row.want_qty }]),
     ),
     error: null,
   }

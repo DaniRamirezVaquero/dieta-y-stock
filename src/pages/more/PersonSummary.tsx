@@ -38,21 +38,22 @@ export function PersonSummary({ member, profile, measurements, activity, periods
   const personPath = progressPath(member.userId)
 
   return (
-    <Card className="gap-3 p-3.5">
+    <Card className="gap-0 p-3.5">
       <Link to={personPath} aria-label={`Progreso de ${member.displayName}`} className="block min-w-0 rounded-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="text-section">Progreso</span>
-          <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} />
+          <span className="flex min-w-0 items-center gap-2">
+            <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${member.color === 'p2' ? 'bg-person-2' : 'bg-person-1'}`} />
+            <p title={member.displayName} className={`min-w-0 truncate text-body font-[650] ${member.color === 'p2' ? 'text-person-2' : 'text-person-1'}`}>{member.displayName}</p>
+          </span>
+          <span className="inline-flex shrink-0 items-center text-label font-[650]">Progreso <ChevronRight aria-hidden className="size-4" strokeWidth={1.9} /></span>
         </div>
         {latest ? (
           <>
-            <div className="mt-2 min-w-0">
-              <p className="truncate text-label text-muted-foreground" title={member.displayName}>{member.displayName}</p>
-              <p className="mt-1 text-[40px] leading-none font-extrabold tracking-tight tabular-nums">{formatDecimal(latest.weightKg, 1)} <small className="text-label font-normal text-muted-foreground">kg</small></p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-1 text-label tabular-nums">
-                  <TrendIcon aria-hidden className="size-3.5 shrink-0" />
-                  {trendDescription}
+            <div className="mt-3 flex min-w-0 items-center justify-between gap-2">
+              <p className="shrink-0 text-[40px] leading-none font-extrabold tracking-tight tabular-nums">{formatDecimal(latest.weightKg, 1)} <small className="text-label font-normal text-muted-foreground">kg</small></p>
+              <div className="flex min-w-0 flex-col items-end gap-1 text-right">
+                <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-1 text-label tabular-nums whitespace-nowrap">
+                  <TrendIcon aria-hidden className="size-3.5 shrink-0" />{trendDescription}
                 </span>
                 <span className="text-label text-muted-foreground">últimas 4 semanas</span>
               </div>
@@ -70,7 +71,7 @@ export function PersonSummary({ member, profile, measurements, activity, periods
                 </div>
               ) : <p className="mt-1 text-label text-muted-foreground">{target.status === 'missingProfile' ? 'Completa tu perfil para calcular el objetivo.' : 'Añade una medida para calcular el objetivo.'}</p>}
             </div>
-            {nextReview && <p className="mt-1 flex flex-wrap items-center gap-1.5 text-label text-muted-foreground"><CalendarCheck aria-hidden className="size-4 shrink-0" />Próxima revisión: <b className="font-[650] text-foreground">{reviewLabel}</b>{daysToReview !== null && <span className="rounded-full bg-secondary px-2 py-1 tabular-nums">{daysToReview === 0 ? 'hoy' : daysToReview > 0 ? `en ${daysToReview} ${daysToReview === 1 ? 'día' : 'días'}` : `hace ${Math.abs(daysToReview)} días`}</span>}</p>}
+            {nextReview && <p className="mt-3 flex flex-wrap items-center gap-1.5 text-label text-muted-foreground"><CalendarCheck aria-hidden className="size-4 shrink-0" />Próxima revisión: <b className="font-[650] text-foreground">{reviewLabel}</b>{daysToReview !== null && <span className="rounded-full bg-secondary px-2 py-1 tabular-nums">{daysToReview === 0 ? 'hoy' : daysToReview > 0 ? `en ${daysToReview} ${daysToReview === 1 ? 'día' : 'días'}` : `hace ${Math.abs(daysToReview)} días`}</span>}</p>}
           </>
         ) : (
           <div className="mt-3">
@@ -80,8 +81,8 @@ export function PersonSummary({ member, profile, measurements, activity, periods
           </div>
         )}
       </Link>
-      <Link to={profilePath(member.userId)} aria-label={`Perfil de ${member.displayName}`} className="-mt-2 inline-flex min-h-11 items-center gap-1 self-start rounded-inner text-label text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">Perfil y objetivo <ChevronRight aria-hidden className="size-4" /></Link>
-      {!hasWeighInOn(measurements, today) && canEdit && <Button asChild type="button" variant={latest ? 'outline' : 'default'} className="w-full"><Link to={weighPath(member.userId)}><Plus aria-hidden />{latest ? 'Apuntar peso de hoy' : 'Apuntar el primer peso'}</Link></Button>}
+      <Link to={profilePath(member.userId)} aria-label={`Perfil de ${member.displayName}`} className="mt-1 inline-flex min-h-9 items-center gap-1 self-start rounded-inner text-[11px] text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">Perfil y objetivo <ChevronRight aria-hidden className="size-3.5" /></Link>
+      {!hasWeighInOn(measurements, today) && canEdit && <div className="mt-2 border-t border-border pt-3"><Button asChild type="button" variant={latest ? 'outline' : 'default'} className="w-full"><Link to={weighPath(member.userId)}><Plus aria-hidden />{latest ? 'Apuntar peso de hoy' : 'Apuntar el primer peso'}</Link></Button></div>}
     </Card>
   )
 }

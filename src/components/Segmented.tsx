@@ -1,8 +1,9 @@
 import { useId } from 'react'
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 type SegmentedProps<T extends string> = {
-  options: ReadonlyArray<{ value: T; label: string }>
+  options: ReadonlyArray<{ value: T; label: string; leading?: ReactNode }>
   value: T
   onChange: (value: T) => void
   label: string
@@ -50,11 +51,11 @@ export function Segmented<T extends string>({
             aria-pressed={option.value === value}
             onClick={() => onChange(option.value)}
               className={cn(
-              'min-h-11 min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-inner px-3 text-sm font-[650] text-muted-foreground transition-[background-color,box-shadow] duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
+              'inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-inner px-2 text-sm font-[650] text-muted-foreground transition-[background-color,box-shadow] duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
               option.value === value && 'bg-card text-foreground shadow-elegido dark:bg-secondary',
             )}
           >
-            {option.label}
+            {option.leading}<span className="truncate">{option.label}</span>
           </button>
         ))}
       </div>

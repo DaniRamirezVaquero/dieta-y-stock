@@ -1,4 +1,4 @@
-import { Apple, ClipboardList, CookingPot, ListPlus } from 'lucide-react'
+import { Apple, BookOpen, CookingPot, ListPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { LinkRow } from '@/components/LinkRow'
 import { Card } from '@/components/ui/card'
@@ -37,7 +37,7 @@ export function KitchenList({ householdId }: { householdId: string }) {
   }, [householdId])
   const dietCount = counts?.dietEnd ? `vigente hasta ${counts.dietEnd}` : undefined
   const rows = [
-    { icon: ClipboardList, label: 'Dietas', to: ROUTES.diets, count: dietCount },
+    { icon: BookOpen, label: 'Dietas', to: ROUTES.diets, count: dietCount },
     { icon: Apple, label: 'Alimentos', to: ROUTES.foods, count: counts?.foods ?? undefined },
     { icon: CookingPot, label: 'Platos', to: ROUTES.dishes, count: counts?.dishes ?? undefined },
     { icon: ListPlus, label: 'Opciones propias', to: ROUTES.ownOptions, count: counts?.ownOptions ?? undefined },

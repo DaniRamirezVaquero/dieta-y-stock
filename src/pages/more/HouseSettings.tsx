@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, ChevronRight, HeartPulse, House, Pencil, UserRound } from 'lucide-react'
+import { Bell, ChevronRight, HeartPulse, House, Pencil, SlidersHorizontal, UserRound } from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent, type SyntheticEvent } from 'react'
 import { useAuth } from '@/auth/useAuth'
 import { Field } from '@/components/Field'
@@ -59,8 +59,9 @@ export function HouseSettings({ membership, userId, members, membersFailed, emai
   return (
     <details className="group mt-4 rounded-card bg-card p-3.5 text-card-foreground shadow-recipiente dark:ring-1 dark:ring-border" onToggle={(event: SyntheticEvent<HTMLDetailsElement>) => setOpen(event.currentTarget.open)}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-inner focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <SlidersHorizontal aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1"><span className="block text-section">Ajustes</span><span className="block text-label text-muted-foreground">Casa, avisos, salud y sesión</span></span>
-        <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+        <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
       </summary>
       {open && <div className="flex flex-col gap-3 pt-3">
         <section aria-labelledby="settings-house" className="flex flex-col gap-1">
@@ -78,11 +79,12 @@ export function HouseSettings({ membership, userId, members, membersFailed, emai
           <ul className="flex flex-col">{members.map((member) => <li key={member.userId} className="flex min-h-12 items-center gap-2 rounded-inner px-1">
             <PersonDot name={member.displayName} person={member.color === 'p2' ? 2 : 1} />
             {member.userId === userId && <span className="sr-only">(tú)</span>}
-            <span className="min-w-0 flex-1 truncate" title={member.displayName}>{member.displayName}</span>
+            <span className="flex-1" />
             <Badge>{ROLE_LABEL[member.role]}</Badge>
           </li>)}</ul>
-          {isAdmin && <div className="flex min-h-12 items-center gap-2 rounded-inner px-1">
-            <div className="min-w-0 flex-1"><p className="text-label text-muted-foreground">Código de invitación</p>{inviteCode ? <InviteCode code={inviteCode} copyTextLabel /> : <p className="text-body text-muted-foreground">Cargando código…</p>}</div>
+          {isAdmin && <div className="rounded-inner bg-secondary p-3 text-center">
+            <p className="text-label text-muted-foreground">Código de invitación</p>
+            {inviteCode ? <InviteCode code={inviteCode} copyTextLabel centered /> : <p className="text-body text-muted-foreground">Cargando código…</p>}
           </div>}
           <div className="border-t border-border pt-2"><ShoppingMarginSection householdId={membership.householdId} /></div>
           {!isAdmin && <p className="border-t border-border pt-2 text-body text-muted-foreground">Solo {members.find((member) => member.role === 'admin')?.displayName ?? 'quien administra la casa'} cambia los ajustes de la casa.</p>}

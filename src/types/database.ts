@@ -1245,14 +1245,14 @@ isOneToOne: false
                   ]
                 },"stock_items": {
                   Row: {
-                    "created_at": string,"dish_id": string | null,"food_id": string | null,"household_id": string,"id": string,"list_week": string | null,"location": Database["public"]['Enums']["storage_location"],"opened_on": string | null
+                    "created_at": string,"dish_id": string | null,"food_id": string | null,"household_id": string,"id": string,"list_week": string | null,"location": Database["public"]['Enums']["storage_location"],"opened_on": string | null,"pack_cut": string | null,"pack_meal": Database["public"]['Enums']["meal_type"] | null,"pack_meal_date": string | null,"pack_no": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"dish_id"?: string | null,"food_id"?: string | null,"household_id": string,"id"?: string,"list_week"?: string | null,"location": Database["public"]['Enums']["storage_location"],"opened_on"?: string | null
+                    "created_at"?: string,"dish_id"?: string | null,"food_id"?: string | null,"household_id": string,"id"?: string,"list_week"?: string | null,"location": Database["public"]['Enums']["storage_location"],"opened_on"?: string | null,"pack_cut"?: string | null,"pack_meal"?: Database["public"]['Enums']["meal_type"] | null,"pack_meal_date"?: string | null,"pack_no"?: number | null
                   }
                   Update: {
-                    "created_at"?: string,"dish_id"?: string | null,"food_id"?: string | null,"household_id"?: string,"id"?: string,"list_week"?: string | null,"location"?: Database["public"]['Enums']["storage_location"],"opened_on"?: string | null
+                    "created_at"?: string,"dish_id"?: string | null,"food_id"?: string | null,"household_id"?: string,"id"?: string,"list_week"?: string | null,"location"?: Database["public"]['Enums']["storage_location"],"opened_on"?: string | null,"pack_cut"?: string | null,"pack_meal"?: Database["public"]['Enums']["meal_type"] | null,"pack_meal_date"?: string | null,"pack_no"?: number | null
                   }
                   Relationships: [
                     {
@@ -1350,7 +1350,7 @@ isOneToOne: false
           Views: {
             "stock_levels": {
                   Row: {
-                    "created_at": string,"dish_id": string | null,"food_id": string | null,"household_id": string,"id": string,"list_week": string | null,"location": Database["public"]['Enums']["storage_location"],"opened_on": string | null,"quantity": number | null
+                    "created_at": string,"dish_id": string | null,"food_id": string | null,"household_id": string,"id": string,"list_week": string | null,"location": Database["public"]['Enums']["storage_location"],"opened_on": string | null,"pack_cut": string | null,"pack_meal": Database["public"]['Enums']["meal_type"] | null,"pack_meal_date": string | null,"pack_no": number | null,"quantity": number | null
                   }
                   ComputedFields: never
                   Relationships: [

@@ -1,7 +1,12 @@
 import { LOAD_FAILED, SAVE_FAILED, catalogErrorMessage } from '@/lib/catalogErrors'
 import type { StorageLocation } from '@/lib/catalogLabels'
+import type { MealType } from '@/lib/dietLabels'
 import { failure, type Result } from '@/lib/result'
 import { supabase } from '@/lib/supabase'
+
+// Etiqueta de un paquete de la carnicería (fase 54): número único en el congelador de la casa, comida a la que
+// pertenece (fecha y tipo) y corte que pide el plato. No se mueve si cambia el plan.
+export type PackLabel = { no: number; mealDate: string | null; meal: MealType | null; cut: string | null }
 
 // Un envase o lote con su cantidad actual: gramos si es un alimento, raciones si es un plato preparado.
 export type StockItem = {
@@ -13,7 +18,12 @@ export type StockItem = {
   listWeek: string | null
   createdAt: string
   quantity: number
+  // Solo los paquetes numerados (fase 54); ausente en el resto.
+  pack?: PackLabel
 }
+
+// Un paquete a crear al entrar un alimento de la carnicería (`add_stock` con `packs`).
+export type StockPackInput = { grams: number; mealDate: string; meal: MealType; cut: string | null }
 
 export type StockEntry =
   | {
@@ -23,6 +33,8 @@ export type StockEntry =
       location: StorageLocation
       opened?: boolean
       listWeek?: string
+      // Fase 54: un envase por paquete con su peso exacto y su etiqueta (la suma no pasa de `quantity`).
+      packs?: StockPackInput[]
     }
   | { kind: 'cooked'; dishId: string; quantity: number; location: StorageLocation }
 
@@ -44,7 +56,7 @@ export type WeekPurchase = {
 // 'consume' = gasto manual (consumido); 'discard' = tirado; 'adjust' = corrección (sube o baja).
 export type StockReason = 'adjust' | 'discard' | 'consume'
 
-const STOCK_COLUMNS = 'id, food_id, dish_id, location, opened_on, list_week, created_at, quantity'
+const STOCK_COLUMNS = 'id, food_id, dish_id, location, opened_on, list_week, created_at, quantity, pack_no, pack_meal_date, pack_meal, pack_cut'
 
 // Lo que la RPC espera: snake_case y solo los campos que aplican a cada tipo de entrada.
 function entryPayload(entry: StockEntry) {
@@ -55,6 +67,9 @@ function entryPayload(entry: StockEntry) {
     food_id: entry.foodId,
     ...(entry.opened ? { opened: true } : {}),
     ...(entry.listWeek ? { list_week: entry.listWeek } : {}),
+    ...(entry.packs
+      ? { packs: entry.packs.map((pack) => ({ grams: pack.grams, meal_date: pack.mealDate, meal: pack.meal, cut: pack.cut })) }
+      : {}),
   }
 }
 
@@ -76,6 +91,9 @@ export async function fetchStock(householdId: string): Promise<Result<StockItem[
       listWeek: row.list_week,
       createdAt: row.created_at,
       quantity: Number(row.quantity),
+      ...(row.pack_no == null
+        ? {}
+        : { pack: { no: row.pack_no, mealDate: row.pack_meal_date, meal: row.pack_meal, cut: row.pack_cut } }),
     })),
     error: null,
   }

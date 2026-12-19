@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DISHES, FOOD_MAP, FOODS, LENTEJAS_CON_POLLO, SALMON_CON_PATATA } from '@/test/dayFixtures'
 import type { MealNeed } from '@/lib/mealNeeds'
+import type { MealType } from '@/lib/dietLabels'
 import type { StockItem } from '@/lib/stock'
 import { DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
 import { thawHeadline, thawReminders, thawWindowDates, upcomingNeeds, type ThawReminder } from './thawReminders'
@@ -72,6 +73,7 @@ describe('thawReminders', () => {
         pack: null,
         thawYield: null,
         cuts: [],
+        packs: [],
       },
     ])
   })
@@ -132,6 +134,26 @@ describe('thawReminders', () => {
       { prep: 'en filetes', meal: 'lunch', grams: 350 },
       { prep: 'en tiras', meal: 'dinner', grams: 250 },
     ])
+  })
+
+  it('expone los paquetes numerados del congelador de esa comida, por número', () => {
+    const label = (no: number, mealDate: string, meal: MealType, cut: string | null) => ({ no, mealDate, meal, cut })
+    const stock = [
+      item({ foodId: FOODS.salmon.id, quantity: 350, pack: label(7, TOMORROW, 'dinner', 'en lomos') }),
+      item({ foodId: FOODS.salmon.id, quantity: 300, pack: label(3, TOMORROW, 'dinner', null) }),
+      item({ foodId: FOODS.salmon.id, quantity: 280, pack: label(5, TOMORROW, 'lunch', null) }),
+      item({ foodId: FOODS.salmon.id, quantity: 400 }),
+    ]
+    const [reminder] = thawReminders([need({ foodIds: [FOODS.salmon.id] })], stock, CATALOG, BOTH)
+    expect(reminder.packs).toEqual([
+      { no: 3, grams: 300, cut: null },
+      { no: 7, grams: 350, cut: 'en lomos' },
+    ])
+  })
+
+  it('sin paquetes etiquetados para esa comida, la lista va vacía', () => {
+    const other = item({ foodId: FOODS.salmon.id, pack: { no: 1, mealDate: TODAY, meal: 'dinner', cut: null } })
+    expect(thawReminders([need({ foodIds: [FOODS.salmon.id] })], [other], CATALOG, BOTH)[0].packs).toEqual([])
   })
 
   it('sin corte guardado no hay cortes', () => {
@@ -298,6 +320,7 @@ describe('thawHeadline', () => {
     missingGrams: null,
     pack: null,
     cuts: [],
+    packs: [],
   })
 
   it('con una cosa, su nombre en minúscula inicial', () => {

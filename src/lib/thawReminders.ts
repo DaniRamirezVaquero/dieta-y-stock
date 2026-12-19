@@ -11,6 +11,9 @@ import { thawYieldOf } from '@/lib/thawYield'
 // Un corte («en filetes») de un alimento en una comida de ese día, con los gramos de esa comida si se conocen.
 export type ThawCut = { prep: string; meal: MealType; grams: number | null }
 
+// Un paquete numerado del congelador que pertenece a esa comida (fase 54): su número, su peso y su corte.
+export type ThawPack = { no: number; grams: number; cut: string | null }
+
 // Algo que hay que pasar del congelador a la nevera para una comida.
 export type ThawReminder = {
   kind: 'food' | 'dish'
@@ -28,6 +31,8 @@ export type ThawReminder = {
   thawYield?: number | null
   // Cortes del alimento en los platos de ese día (fase 34 A); vacío en platos o sin corte guardado.
   cuts: ThawCut[]
+  // Paquetes numerados del congelador etiquetados para esa comida (fase 54), por número; vacío en platos o sin etiquetas.
+  packs: ThawPack[]
 }
 
 const COLLATOR = new Intl.Collator('es')
@@ -65,7 +70,7 @@ function amountOn(needs: MealNeed[], date: string, kind: ThawReminder['kind'], i
 }
 
 // Cortes de un alimento ese día: uno por corte y comida, con los gramos de esa comida. Sin corte guardado, nada.
-function cutsOn(needs: MealNeed[], date: string, foodId: string, catalog: Catalog): ThawCut[] {
+export function cutsOn(needs: MealNeed[], date: string, foodId: string, catalog: Catalog): ThawCut[] {
   const cuts = new Map<string, ThawCut>()
   for (const need of needs.filter((item) => item.date === date && item.foodIds.includes(foodId))) {
     for (const dishId of need.dishIds) {
@@ -78,6 +83,15 @@ function cutsOn(needs: MealNeed[], date: string, foodId: string, catalog: Catalo
     }
   }
   return [...cuts.values()].sort((a, b) => MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal) || COLLATOR.compare(a.prep, b.prep))
+}
+
+// Paquetes del congelador etiquetados para esa comida, por número.
+function packsFor(frozen: StockItem[], date: string, meal: MealType): ThawPack[] {
+  return frozen
+    .flatMap((item) =>
+      item.pack?.mealDate === date && item.pack.meal === meal ? [{ no: item.pack.no, grams: item.quantity, cut: item.pack.cut }] : [],
+    )
+    .sort((a, b) => a.no - b.no)
 }
 
 const byMeal = (a: { date: string; meal: MealType }, b: { date: string; meal: MealType }): number =>
@@ -125,6 +139,7 @@ export function thawReminders(needs: MealNeed[], stock: StockItem[], catalog: Ca
       pack: isFood ? foodPack(food) : null,
       thawYield: isFood ? thawYieldOf(food) : null,
       cuts: isFood ? cutsOn(needs, need.date, id, catalog) : [],
+      packs: isFood ? packsFor(frozen, need.date, need.meal) : [],
     })
   }
 

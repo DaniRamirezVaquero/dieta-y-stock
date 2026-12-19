@@ -7,6 +7,7 @@ Foto corta para coordinar sin releer la PRD entera. La fuente de verdad sigue si
 ## En curso
 
 - Carril interfaz: mejora 63 B (no perder trabajo), en PR.
+- Carril interfaz: mejora 57 (nueva marca y pantalla de carga): boceto de nombres e iconos hecho como artefacto (19-12-2026), esperando que Dani elija nombre e icono antes de implementar.
 
 ## Hecho recientemente
 

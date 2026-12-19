@@ -9,6 +9,7 @@ import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
 import { LOCATION_LABEL, options, STORE_LABEL, type StorageLocation, type StoreKind } from '@/lib/catalogLabels'
 import type { Food } from '@/lib/foods'
+import { DEFAULT_HOUSEHOLD_UNIT, formatWanted } from '@/lib/householdUnits'
 import { productFormatText } from '@/lib/mercadonaFormat'
 import { cookedUses } from '@/lib/needUses'
 import { formatNumber, parseDecimal } from '@/lib/nutrition'
@@ -21,6 +22,7 @@ import { ROUTES } from '@/routes/paths'
 import { cn } from '@/lib/utils'
 import { RowDetails, type RowFact } from './RowDetails'
 import { RowUses } from './RowUses'
+import { WantedEditor } from './WantedEditor'
 import { SwapFood } from './SwapFood'
 import type { OnCreateFood } from './useShoppingNewFood'
 import { SwipeRow, type SwipeAction } from './SwipeRow'
@@ -40,6 +42,17 @@ const keepUnits = (text: string) => text.replace(/(\d) (?=\p{L})/gu, '$1 ')
 const marginAmount = (marginPct: number) => `margen ${formatNumber(marginPct, 0)} %`
 const NOTE_TEXT = { batch: 'Incluye una tanda', shake: 'Para el batido', extra: 'Añadido a mano' } as const
 const SCOPE_TEXT: Record<ListScope, string> = { week: 'esta semana', diet: 'hasta el final de la dieta' }
+
+// «2 packs»: la cifra grande y la unidad pequeña, como en el resto de la lista.
+function WantedText({ text }: { text: string }) {
+  const [value, ...unit] = text.split(' ')
+  return (
+    <span>
+      <span className="text-quantity">{value}</span>
+      <span className="text-xs font-semibold text-muted-foreground"> {unit.join(' ')}</span>
+    </span>
+  )
+}
 
 // Un alimento «hay / no hay»: sin cantidad que cerrar, solo cuánto pide el plan para orientar (si se sabe).
 function presenceText(pieces: number | null, food: Food, scope: ListScope): string | null {
@@ -63,7 +76,7 @@ function withPurchaseUnit(food: Food): Array<{ name: string; grams: number }> {
 }
 
 // Qué panel de la fila está abierto debajo de ella. En toda la lista solo hay uno: lo decide `ShoppingPage`.
-export type RowPanel = 'details' | 'uses' | 'edit'
+export type RowPanel = 'details' | 'uses' | 'edit' | 'wanted'
 
 // Un fallo de la fila; con `stockLink` acaba en un enlace a Stock para ajustar la compra.
 export type RowError = { message: string; stockLink: boolean }
@@ -105,15 +118,18 @@ type ShoppingRowProps = {
   onBuy: (grams: number, location: StorageLocation) => Promise<boolean>
   // Cambiar dónde se compra el alimento (devuelve el error). La fila pasa a la otra tienda.
   onChangeStore?: (store: StoreKind) => Promise<string | null>
+  // Cambiar o quitar cuánto comprar de un producto de casa (devuelve el error).
+  onSetWanted?: (quantity: number | null) => Promise<string | null>
 }
 
-export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onSwiped, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onCreateFood }: ShoppingRowProps) {
+export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onSwiped, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onCreateFood }: ShoppingRowProps) {
   const editorId = useId()
   const errorId = useId()
   const usesId = useId()
   const textId = useId()
   const amountId = useId()
   const detailsId = useId()
+  const wantedId = useId()
   // En una fila ya comprada, el editor propone una unidad más; si no, lo que falta.
   const proposal = checked || !row.toBuy ? roundPurchase(1, food) : row.toBuy
   // Las unidades del alimento y, si se compra por el envase de su producto de Mercadona, esa unidad también.
@@ -125,12 +141,15 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   const gearRef = useRef<HTMLButtonElement>(null)
   const usesRef = useRef<HTMLButtonElement>(null)
   const amountRef = useRef<HTMLButtonElement>(null)
+  const wantedRef = useRef<HTMLButtonElement>(null)
+  const wantedBoxRef = useRef<HTMLFormElement>(null)
   // Desde qué botón se abrió el editor (la cantidad o «Ajustar»): Escape devuelve ahí el foco.
   const editorOrigin = useRef<HTMLButtonElement>(null)
   const editing = panel === 'edit'
   // «Para qué comidas» se abre aparte del editor: es para mirar, no para ajustar.
   const showUses = panel === 'uses'
   const showDetails = panel === 'details'
+  const showWanted = panel === 'wanted' && onSetWanted !== undefined
   const [quantity, setQuantity] = useState('')
   const [unit, setUnit] = useState(GRAMS)
   const [location, setLocation] = useState<StorageLocation>(food.location)
@@ -148,6 +167,9 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   useEffect(() => {
     if (showDetails) detailsBoxRef.current?.focus()
   }, [showDetails])
+  useEffect(() => {
+    if (showWanted) wantedBoxRef.current?.focus()
+  }, [showWanted])
 
   function openEditor(origin: { current: HTMLButtonElement | null }) {
     if (!editing) {
@@ -174,9 +196,12 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
 
   // Escape cierra lo abierto debajo y deja el foco en su botón (que vuelve a descubrir las acciones).
   function closeOnEscape(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || (!editing && !showUses && !showDetails)) return
+    if (event.key !== 'Escape' || (!editing && !showUses && !showDetails && !showWanted)) return
     event.stopPropagation()
-    if (editing) {
+    if (showWanted) {
+      onPanel(null)
+      wantedRef.current?.focus()
+    } else if (editing) {
       closeEditor()
       editorOrigin.current?.focus()
     } else if (showUses) {
@@ -235,9 +260,9 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   // curso o un aviso por leer; el foco, si estaba dentro, vuelve al botón que lo abrió.
   const proposed = formatNumber(proposal.units ?? proposal.grams, 2).replace('.', ',')
   const dirty = editing && (quantity !== proposed || unit !== (proposal.unitName ?? GRAMS) || location !== food.location)
-  const panelBox = showUses ? usesBoxRef : showDetails ? detailsBoxRef : editorRef
+  const panelBox = showUses ? usesBoxRef : showDetails ? detailsBoxRef : showWanted ? wantedBoxRef : editorRef
   useAutoClose(panelBox, panel !== null, dirty || busy || pendingStore !== null || (editing && shownError !== null && shownError !== undefined), () => {
-    const origin = showUses ? usesRef : showDetails ? detailsRef : editorOrigin
+    const origin = showUses ? usesRef : showDetails ? detailsRef : showWanted ? wantedRef : editorOrigin
     const hadFocus = panelBox.current?.contains(document.activeElement) ?? false
     onPanel(null)
     if (hadFocus) origin.current?.focus()
@@ -333,14 +358,35 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
                   </span>
                 )}
                 {/* El nombre baja de línea antes que mover la cantidad (hasta 3; entero en el tooltip). */}
-                <span
-                  id={textId}
-                  title={row.name}
-                  className={cn('line-clamp-3 min-w-0 flex-1 break-words text-body font-[650]', checked && 'text-muted-foreground line-through')}
-                >
-                  {row.name}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span
+                    id={textId}
+                    title={row.name}
+                    className={cn('line-clamp-3 break-words text-body font-[650]', checked && 'text-muted-foreground line-through')}
+                  >
+                    {row.name}
+                  </span>
+                  {row.household && <span className="text-label font-normal text-muted-foreground">Producto de casa</span>}
                 </span>
               </label>
+              {row.household && onSetWanted && (
+                <button
+                  ref={wantedRef}
+                  type="button"
+                  aria-label={`Cambiar la cantidad de ${row.name}`}
+                  aria-expanded={showWanted}
+                  aria-controls={wantedId}
+                  disabled={busy}
+                  onClick={() => onPanel(showWanted ? null : 'wanted')}
+                  className={cn(
+                    'flex min-h-11 min-w-11 max-w-28 shrink-0 items-center justify-end rounded-inner text-right tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring disabled:opacity-50',
+                    !row.wanted && 'text-label font-semibold text-primary',
+                    checked && 'text-muted-foreground',
+                  )}
+                >
+                  {row.wanted ? <WantedText text={formatWanted(row.wanted)} /> : 'Cantidad'}
+                </button>
+              )}
               {!row.presence && (
                 <button
                   ref={amountRef}
@@ -374,6 +420,21 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
           <div id={usesId} ref={usesBoxRef} tabIndex={-1} role="group" aria-label={`Para qué comidas es ${row.name}`} className="mb-2 rounded-inner bg-secondary p-2.5">
             <RowUses uses={row.uses} />
           </div>
+        )}
+        {showWanted && onSetWanted && (
+          <WantedEditor
+            ref={wantedBoxRef}
+            id={wantedId}
+            name={row.name}
+            wanted={row.wanted ?? null}
+            unit={food.householdUnit ?? DEFAULT_HOUSEHOLD_UNIT}
+            busy={busy}
+            onSave={async (quantity) => {
+              const failed = await onSetWanted(quantity)
+              if (!failed) onPanel(null)
+              return failed
+            }}
+          />
         )}
         {editing && (
           <div id={editorId} ref={editorRef} tabIndex={-1} role="group" aria-label={`Ajuste de ${row.name}`} className="mb-2 flex flex-col gap-3 rounded-inner bg-secondary p-2.5">

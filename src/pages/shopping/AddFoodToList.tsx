@@ -14,6 +14,8 @@ type AddFoodToListProps = {
   foods: Food[]
   // Lunes de la lista en que se añade (desde esa semana cuenta).
   listWeek: string
+  // Alimento con el que arranca (el elegido en el buscador o el recién creado).
+  initialFoodId?: string
   // Se llama con el alimento ya guardado: la lista recarga lo añadido a mano.
   onAdded: () => Promise<void>
   onCreateFood: OnCreateFood
@@ -25,8 +27,8 @@ const AMOUNT_ERROR_ID = 'add-food-amount-error'
 
 // Añade un alimento del catálogo a la lista con cantidad o «a ojo», sin pasar por la dieta. Se queda abierto
 // para añadir varios seguidos.
-export function AddFoodToList({ householdId, foods, listWeek, onAdded, onCreateFood }: AddFoodToListProps) {
-  const [foodId, setFoodId] = useState('')
+export function AddFoodToList({ householdId, foods, listWeek, initialFoodId = '', onAdded, onCreateFood }: AddFoodToListProps) {
+  const [foodId, setFoodId] = useState(initialFoodId)
   const [amountText, setAmountText] = useState('1')
   const [unitKey, setUnitKey] = useState('')
   const [amountError, setAmountError] = useState<string | null>(null)

@@ -1,11 +1,13 @@
 import {
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   House,
   Plus,
   Ban,
   ShoppingBasket,
+  ShoppingCart,
   TriangleAlert,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -41,13 +43,17 @@ import { ROUTES, profilePath, storeShoppingPath } from '@/routes/paths'
 import { ENTER_MS, LEAVE_MS, SETTLE_MS } from '@/lib/shoppingSettle'
 import { asBoolean, isString, listOf, oneOf, usePersistedState } from '@/lib/usePersistedState'
 import { cn } from '@/lib/utils'
+import { setHouseholdQuantity } from '@/lib/householdItems'
+import { readLastStore, rememberStore } from '@/lib/lastStore'
 import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
 import { PlanLoadError } from '../plan/PlanLoadError'
-import { AddToList } from './AddToList'
+import { AddSheet, type AddStart } from './add/AddSheet'
 import { ShoppingRow, type RowError, type RowPanel } from './ShoppingRow'
 import { useDeferredRemoval } from './useDeferredRemoval'
 import { useShoppingNewFood } from './useShoppingNewFood'
 import { useSwipeHint } from './useSwipeHint'
+
+const ALL_STORES = Object.keys(STORE_LABEL) as StoreKind[]
 
 // «Otra» en el catálogo es «Otra / online» en la lista de la compra.
 const STORE_HEADING = { ...STORE_LABEL, other: 'Otra / online' }
@@ -143,7 +149,9 @@ export function ShoppingPage() {
   const [coveredOpen, setCoveredOpen] = usePersistedState('shopping:coveredOpen', false, { parse: asBoolean })
   const { showHint, dismissHint } = useSwipeHint()
   // Panel para apuntar cosas de la casa que no vienen de la dieta.
-  const [addOpen, setAddOpen] = useState(false)
+  // La hoja del «+»: cada apertura lleva una clave nueva para que arranque limpia.
+  const [addSheet, setAddSheet] = useState<{ key: number; start: AddStart } | null>(null)
+  const openAdd = (start: AddStart = { kind: 'search' }) => setAddSheet((now) => ({ key: (now?.key ?? 0) + 1, start }))
   // El panel abierto debajo de una fila: uno solo en toda la lista; abrir otro reemplaza al anterior.
   const [openPanel, setOpenPanel] = useState<{ key: string; panel: RowPanel } | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -321,8 +329,8 @@ export function ShoppingPage() {
                 size="icon"
                 variant="outline"
                 aria-label="Añadir a la lista"
-                aria-expanded={addOpen}
-                onClick={() => setAddOpen((now) => !now)}
+                aria-haspopup="dialog"
+                onClick={() => openAdd()}
               >
                 <Plus strokeWidth={1.9} aria-hidden />
               </Button>
@@ -593,6 +601,15 @@ export function ShoppingPage() {
     removalNoticeRef.current?.focus({ preventScroll: true })
   }
 
+  // Cuánto comprar de un producto de casa: se guarda en su «hay / no hay» y se recarga lo de casa.
+  async function setWanted(row: Row, quantity: number | null): Promise<string | null> {
+    if (!householdId) return null
+    const { error } = await setHouseholdQuantity(householdId, row.foodId, quantity)
+    if (error) return error.message
+    await refreshHousehold()
+    return null
+  }
+
   function undoRemoval() {
     const item = removal.undo()
     if (item) focusAfterMove.current = item.key
@@ -722,12 +739,18 @@ export function ShoppingPage() {
         swapChoices={row.household ? undefined : swapChoices}
         onSwap={row.household ? undefined : (to) => swapFood(row, to)}
         onChangeStore={(store) => changeStore(row, store)}
+        onSetWanted={row.household ? (quantity) => setWanted(row, quantity) : undefined}
         onCreateFood={newFood.create}
         onBuy={(grams, location) => buyFromEditor(row, grams, location)}
       />
     ) : null
   }
   const hasMeals = statics.views.some(({ view }) => view.menu.length > 0)
+  // Con dieta esta semana pero ya cubierta: solo queda lo de casa que se apuntó a mano.
+  const onlyHome =
+    hasMeals &&
+    total > 0 &&
+    [...list.stores.flatMap((group) => group.rows), ...list.freshWeeks.flatMap((week) => week.rows)].every((row) => row.household)
   const withoutTarget = list.peopleWithoutTarget
   // Botón fijo de guardar la compra (mejora 68): en cuanto hay algo comprado hoy desde la lista.
   const storeBar =
@@ -751,34 +774,48 @@ export function ShoppingPage() {
       </p>
       {newFood.creating && (
         <QuickFoodForm
-          initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null })}
+          initial={quickFoodDraft({
+            name: newFood.prefill.name,
+            mercadonaProduct: newFood.prefill.product ?? null,
+            store: readLastStore(ALL_STORES, quickFoodDraft().store),
+          })}
           backLabel="Volver a la compra"
           context="Para la lista de la compra"
           busy={newFood.busy}
           error={newFood.error}
-          onSubmit={(_, input) => void newFood.save(input)}
+          onSubmit={(draft, input) => {
+            rememberStore(draft.store)
+            void newFood.save(input)
+          }}
+          onSwitchToHome={(name) => {
+            newFood.cancel()
+            openAdd({ kind: 'manual', name, choice: 'home' })
+          }}
           onCancel={newFood.cancel}
         />
       )}
       <div hidden={newFood.creating}>
       {header}
       {loadError && <PlanLoadError message={loadError} onRetry={reload} />}
-      {addOpen && !pastWeek && (
-        <div className="mb-3">
-          <AddToList
-            householdId={householdId}
-            foods={swapChoices}
-            listWeek={statics.range.mondays[0]}
-            onFoodAdded={async () => void (await refreshStock())}
-            onHouseholdAdded={async (foodId) => {
-              // Volver a apuntar lo que se acaba de quitar es deshacerlo.
-              if (removal.pending?.foodId === foodId) removal.undo()
-              await refreshHousehold()
-            }}
-            onClose={() => setAddOpen(false)}
-            onCreateFood={newFood.create}
-          />
-        </div>
+      {addSheet && !pastWeek && (
+        <AddSheet
+          key={addSheet.key}
+          householdId={householdId}
+          open={!newFood.creating}
+          start={addSheet.start}
+          foods={[...foods.values()]}
+          listWeek={statics.range.mondays[0]}
+          onFoodAdded={async () => void (await refreshStock())}
+          onHouseholdAdded={async (foodId) => {
+            // Volver a apuntar lo que se acaba de quitar es deshacerlo.
+            if (removal.pending?.foodId === foodId) removal.undo()
+            await refreshHousehold()
+          }}
+          onCreateFood={(prefill) =>
+            newFood.create(prefill, (food) => openAdd({ kind: 'food', foodId: food.id }))
+          }
+          onClose={() => setAddSheet(null)}
+        />
       )}
       {pastWeek ? (
         <Card>
@@ -831,9 +868,31 @@ export function ShoppingPage() {
             </div>
           )}
           {total === 0 && (
-            <Card>
-              <CardTitle>No falta nada</CardTitle>
-              <CardDescription>Lo tienes todo en casa.</CardDescription>
+            <Card role="status" className="items-center text-center">
+              <span className="flex size-14 items-center justify-center rounded-sheet bg-secondary text-primary">
+                <ShoppingCart className="size-7" strokeWidth={1.9} aria-hidden />
+              </span>
+              <CardTitle>Nada que comprar esta semana</CardTitle>
+              <CardDescription>
+                Lo de la dieta ya lo tienes en casa. Si te falta algo más —fruta, limpieza, lo que sea— apúntalo aquí.
+              </CardDescription>
+              <Button type="button" onClick={() => openAdd()}>
+                <Plus strokeWidth={1.9} aria-hidden />
+                Añadir a la lista
+              </Button>
+            </Card>
+          )}
+          {onlyHome && (
+            <Card role="status" className="flex-row items-start gap-3 p-3.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-inner bg-secondary text-primary">
+                <Check className="size-5" strokeWidth={1.9} aria-hidden />
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <strong className="text-body font-bold">Lo de la dieta ya lo tienes</strong>
+                <span className="text-label font-normal text-muted-foreground">
+                  Esta semana no hace falta comprar comida. Abajo, lo de casa que apuntaste.
+                </span>
+              </span>
             </Card>
           )}
           {total > 0 && nothingPending && (

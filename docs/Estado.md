@@ -10,6 +10,7 @@ Foto corta para coordinar sin releer la PRD entera. La fuente de verdad sigue si
 
 ## Hecho recientemente
 
+- 19-12-2026: fase 55b completa («Añadir cualquier producto»): datos y RPC (PR 61) y pantallas (PR 62): hoja del «+» con cantidad separada («2 packs de agua»), «Crear a mano» con las dos tarjetas, Stock › Casa («Hay / No hay» que apunta en la lista) y cantidad recordada editable en la fila.
 - 19-12-2026: fase 26 A/A2/A3 (escritura del MCP con token de escritura, RPC `mcp_*` y auditoría `mcp_audit`): lectura `lista_de_la_compra`, `marcar_comprado`, `desmarcar_comprado`, `anadir_extra_compra` e `importar_dieta` (borrador que se revisa en «Importar dieta»); PR 52 y 53 y la de A2. Queda la escritura de plan y stock (resto de A, a pedir cuando Dani la quiera).
 - 19-12-2026: fase 54 completa: rendimiento al descongelar (PR 48) y paquetes numerados de carnicería con peso, corte y comida (propuestos por comida; PR 56, 57, 59 y 60). Pendiente aparte: el push de descongelar sigue sin número de paquete y que Dani rellene el rendimiento de gambas, calamar, sepia y pescado.
 - 18-12-2026: fase 68 («Más» como apartado personal: resumen de quien mira, Cocina secundaria y Ajustes plegado); bug 84 (test pgTAP con la fecha de Madrid, PR 46).

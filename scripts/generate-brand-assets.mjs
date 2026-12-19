@@ -145,10 +145,11 @@ vector('ic_launcher_monochrome', {
 })
 vector('splash_symbol', { width: 160, height: 160, fill: 0.9, colors: THEMED, comment: 'Símbolo de la pantalla de arranque (Android 11 y anteriores).' })
 
-const colorsXml = (c) =>
+// `splash_background` del tema oscuro ya vive en values-night/colors.xml; aquí solo el del tema claro (valor base).
+const colorsXml = (c, base = '') =>
   `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <!-- Generado por scripts/generate-brand-assets.mjs: no editar a mano. -->\n` +
-  `    <color name="ic_launcher_background">${c.bg}</color>\n    <color name="ic_launcher_taper">${c.taper}</color>\n    <color name="ic_launcher_vapor">${c.vapor}</color>\n</resources>\n`
-write(`${res}/values/ic_launcher_background.xml`, colorsXml(LIGHT))
+  `    <color name="ic_launcher_background">${c.bg}</color>\n    <color name="ic_launcher_taper">${c.taper}</color>\n    <color name="ic_launcher_vapor">${c.vapor}</color>\n${base}</resources>\n`
+write(`${res}/values/ic_launcher_background.xml`, colorsXml(LIGHT, `    <!-- Fondo de la pantalla de arranque = background de DESIGN.md (oscuro en values-night/colors.xml). -->\n    <color name="splash_background">${LIGHT.bg}</color>\n`))
 write(`${res}/values-night/ic_launcher_background.xml`, colorsXml(DARK))
 
 const adaptive =

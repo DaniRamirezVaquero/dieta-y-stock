@@ -52,7 +52,7 @@ export function FridgePaper({ monday, sheet }: { monday: string; sheet: FridgeSh
       </table>
       <footer className="mt-3.5 flex justify-between text-xs text-muted-foreground">
         <span>Las cantidades de cada día están en la app.</span>
-        <span>Dieta y Stock</span>
+        <span>Táper</span>
       </footer>
     </section>
   )

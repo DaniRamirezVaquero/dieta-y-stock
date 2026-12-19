@@ -9,7 +9,7 @@ if (!serverUrl) throw new Error('Falta CAP_SERVER_URL en .env.local (URL de Verc
 
 const config: CapacitorConfig = {
   appId: 'es.dietaystock.app',
-  appName: 'Dieta y Stock',
+  appName: 'Táper',
   webDir: 'dist',
   server: { url: serverUrl, androidScheme: 'https' },
   // Con la app abierta, el aviso también sale en la bandeja (fase 12b).

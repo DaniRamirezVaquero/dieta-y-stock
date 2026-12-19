@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Generado por scripts/generate-brand-assets.mjs: no editar a mano. -->
+    <color name="ic_launcher_background">#0F1411</color>
+    <color name="ic_launcher_taper">#7CC79C</color>
+    <color name="ic_launcher_vapor">#E8EEE9</color>
+</resources>

@@ -71,7 +71,7 @@ export function ReceiptUploadCard({ reading, message, onFile }: ReceiptUploadCar
       )}
       {!reading && (
         <p id={noteId} className="text-body text-muted-foreground">
-          Desde Gmail también puedes usar Compartir → Dieta y Stock.
+          Desde Gmail también puedes usar Compartir → Táper.
         </p>
       )}
     </Card>

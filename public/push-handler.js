@@ -1,7 +1,7 @@
 // Lo importa el service worker de Workbox (vite.config.ts → workbox.importScripts).
 // Muestra los avisos push (payload {title, body, url, tag} de la Edge Function send-notifications) y, al tocarlos,
 // abre la ruta del aviso en la app.
-const DEFAULT_TITLE = 'Dieta y Stock'
+const DEFAULT_TITLE = 'Táper'
 const ICON = '/pwa-192x192.png'
 const BADGE = '/pwa-64x64.png'
 

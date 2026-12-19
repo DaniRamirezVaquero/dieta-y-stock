@@ -30,7 +30,7 @@ import { profilePath, ROUTES } from '@/routes/paths'
 import { HealthImportedCard } from './HealthImportedCard'
 
 export const WEB_TEXT =
-  'Esto funciona en la app de Android (icono «Dieta y Stock» instalado desde el APK), no en el navegador ni en la versión instalada desde Chrome. Allí trae el peso y la actividad solos.'
+  'Esto funciona en la app de Android (icono «Táper» instalado desde el APK), no en el navegador ni en la versión instalada desde Chrome. Allí trae el peso y la actividad solos.'
 export const UNAVAILABLE_TEXT =
   'Health Connect no está disponible en este móvil. Instálalo o actualízalo desde Google Play y vuelve aquí.'
 export const PROMPT_TEXT =

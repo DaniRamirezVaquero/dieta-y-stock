@@ -1,4 +1,4 @@
-# Gestión Dieta y Stock
+# Táper
 
 PWA móvil para gestionar el plan de comidas y la despensa compartida de una casa (varios usuarios por hogar, siempre online).
 
@@ -21,7 +21,7 @@ npm run lint           # oxlint
 npm test               # tests unitarios
 npm run test:coverage  # exige 80% de cobertura
 npm run test:e2e       # Playwright (requiere: npx playwright install chromium)
-npm run generate-pwa-assets  # regenera iconos desde public/favicon.svg
+npm run generate-brand-assets  # regenera iconos web y Android desde assets/brand/taper-icono.svg
 npm run db:start       # Supabase local (requiere Docker Desktop arrancado)
 npm run db:stop        # para Supabase local
 npm run db:reset       # reaplica migraciones y seed

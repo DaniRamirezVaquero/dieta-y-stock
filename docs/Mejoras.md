@@ -264,3 +264,14 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 - **Fuera de alcance**: cambiar que el stock vaya en peso útil y aplicar el rendimiento al entrar en el stock desde la compra.
 - **Tamaño**: N2 (marca por paquete en el stock, con migración, y ajuste de `thawAmount`/avisos con tests).
 - **Success signal**: tras recongelar un paquete de gambas, el aviso y «Sacar» piden 100 g congelados para 100 g útiles, y los paquetes nuevos de gambas siguen pidiendo 139 g.
+
+### 89. Esqueletos de carga fieles a cada pantalla en toda la app
+
+- **Estado**: pending · **Depende de**: - · **Descripción**: Sustituir el texto «Cargando…» (`src/components/Loading.tsx`) por esqueletos (skeletons) bien hechos en toda la app: cada pantalla enseña su estructura real en gris mientras carga, no barras genéricas (19-12-2026)
+
+**Mejora 89: esqueletos de carga fieles a cada pantalla** (19-12-2026)
+- **Origen**: Dani, 19-12-2026, al revisar la mejora 57: la pantalla de carga de arranque es de la 57, pero los estados de carga dentro de la app (Hoy, Plan, Stock…) hoy son solo el texto «Cargando…» y la 57C los dejaba fuera expresamente. Dani prefiere esqueletos en toda la aplicación, bien hechos, porque la app tiene una estructura muy clara y el esqueleto puede representar de verdad lo que después va a cargar. Mejora aparte, no parte de la 57.
+- **Qué hacer**: un esqueleto por pantalla principal (Hoy, Plan, Stock, Compra y las demás que hoy enseñen «Cargando…») calcando su estructura real (tarjetas, filas, cabeceras) con las medidas y radios del tema, para que al llegar los datos no haya saltos de layout. Sustituye al texto de `Loading.tsx` en esos estados; el texto solo queda donde no haya estructura que representar o como `aria-label`/`role="status"` para lectores de pantalla. Respetar `prefers-reduced-motion`: sin brillo animado, esqueleto estático.
+- **Fuera de alcance**: la pantalla de carga de arranque y su animación (mejora 57C) y cambiar qué datos carga cada pantalla o cuándo.
+- **Tamaño**: N2 (componentes de esqueleto por pantalla reutilizando las tarjetas existentes; sin migración).
+- **Success signal**: al abrir Hoy, Plan o Stock con red lenta se ve la estructura de la pantalla en esqueleto y, al llegar los datos, el contenido ocupa su sitio sin saltos; ya no aparece «Cargando…» en esas pantallas.

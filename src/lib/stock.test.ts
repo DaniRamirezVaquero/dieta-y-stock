@@ -252,7 +252,7 @@ describe('fetchListPurchases', () => {
         },
         { id: 's4', food_id: 'f4', list_week: '2026-11-09', location: 'fridge', created_at: 'c4', opened_on: null, stock_movements: [{ kind: 'purchase', delta: 100 }, { kind: 'discard', delta: -100 }] },
         { id: 's5', food_id: null, list_week: '2026-11-09', location: 'fridge', created_at: 'c5', opened_on: null, stock_movements: [] },
-        { id: 's6', food_id: 'f6', list_week: '2026-11-09', location: 'fridge', created_at: 'c6', opened_on: null, stock_movements: [{ kind: 'purchase', delta: '400.00' }] },
+        { id: 's6', food_id: 'f6', list_week: '2026-11-09', location: 'fridge', created_at: 'c6', opened_on: null, pack_no: 4, stock_movements: [{ kind: 'purchase', delta: '400.00' }] },
       ],
       error: null,
     })
@@ -263,13 +263,13 @@ describe('fetchListPurchases', () => {
     expect(from).toHaveBeenCalledWith('stock_items')
     expect(chain.eq).toHaveBeenCalledWith('household_id', 'h1')
     expect(chain.in).toHaveBeenCalledWith('list_week', ['2026-11-09', '2026-11-16'])
-    // El envase vacío (s4) y el que no es un alimento (s5) no cuentan.
+    // El envase vacío (s4) y el que no es un alimento (s5) no cuentan; s6 es un paquete numerado (fase 54).
     expect(data).toEqual([
       // s1 solo tiene un cambio de sitio: sigue siendo la compra intacta.
-      { itemId: 's1', foodId: 'f1', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c1', grams: 300, touched: false, moved: true },
-      { itemId: 's2', foodId: 'f2', listWeek: '2026-11-16', location: 'freezer', createdAt: 'c2', grams: 150, touched: true, moved: false },
-      { itemId: 's3', foodId: 'f3', listWeek: '2026-11-09', location: 'pantry', createdAt: 'c3', grams: 80, touched: true, moved: false },
-      { itemId: 's6', foodId: 'f6', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c6', grams: 400, touched: false, moved: false },
+      { itemId: 's1', foodId: 'f1', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c1', grams: 300, touched: false, moved: true, packed: false },
+      { itemId: 's2', foodId: 'f2', listWeek: '2026-11-16', location: 'freezer', createdAt: 'c2', grams: 150, touched: true, moved: false, packed: false },
+      { itemId: 's3', foodId: 'f3', listWeek: '2026-11-09', location: 'pantry', createdAt: 'c3', grams: 80, touched: true, moved: false, packed: false },
+      { itemId: 's6', foodId: 'f6', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c6', grams: 400, touched: false, moved: false, packed: true },
     ])
   })
 

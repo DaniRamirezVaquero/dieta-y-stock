@@ -116,4 +116,46 @@ describe('ThawNotice', () => {
     expect(mocks.moveStockPart).toHaveBeenCalledTimes(2)
     expect(onMoved).not.toHaveBeenCalled()
   })
+
+  it('con paquetes numerados: chapas, pesos sumados y mueve justo esos envases', async () => {
+    setup([
+      reminder({
+        freezerItems: [item('s1', 250), item('s2', 240), item('s3', 360)],
+        packs: [
+          { itemId: 's1', no: 1, grams: 250, cut: 'en dados' },
+          { itemId: 's2', no: 2, grams: 240, cut: 'en dados' },
+        ],
+      }),
+    ])
+    expect(screen.getByText('Gambas peladas (en dados)')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Paquetes 1 y 2' })).toBeInTheDocument()
+    expect(screen.getByText('250 g + 240 g')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pasar a la nevera: Gambas peladas' }))
+
+    expect(mocks.moveStock.mock.calls.map((call) => call[1])).toEqual(['s1', 's2'])
+    expect(mocks.moveStockPart).not.toHaveBeenCalled()
+    expect(onMoved).toHaveBeenCalledWith('Gambas peladas')
+  })
+
+  it('un paquete: chapa en singular y su peso', () => {
+    setup([reminder({ packs: [{ itemId: 's3', no: 3, grams: 352, cut: null }] })])
+    expect(screen.getByRole('img', { name: 'Paquete 3' })).toBeInTheDocument()
+    expect(screen.getByText('352 g')).toBeInTheDocument()
+  })
+
+  it('sin paquetes y con rendimiento: «Saca … congelados» y los útiles para la comida', () => {
+    setup([reminder({ missingGrams: 309, pack: null, thawYield: 0.75 })])
+    expect(screen.getByText('Saca 412 g congelados')).toBeInTheDocument()
+    expect(screen.getByText(/309 g útiles para la comida/)).toBeInTheDocument()
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('si falla mover un paquete, avisa y no da el aviso por hecho', async () => {
+    mocks.moveStock.mockResolvedValueOnce({ data: null, error: { message: 'x' } })
+    setup([reminder({ packs: [{ itemId: 's1', no: 1, grams: 250, cut: null }] })])
+    await userEvent.click(screen.getByRole('button', { name: 'Pasar a la nevera: Gambas peladas' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(onMoved).not.toHaveBeenCalled()
+  })
 })

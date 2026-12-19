@@ -139,15 +139,15 @@ describe('thawReminders', () => {
   it('expone los paquetes numerados del congelador de esa comida, por número', () => {
     const label = (no: number, mealDate: string, meal: MealType, cut: string | null) => ({ no, mealDate, meal, cut })
     const stock = [
-      item({ foodId: FOODS.salmon.id, quantity: 350, pack: label(7, TOMORROW, 'dinner', 'en lomos') }),
-      item({ foodId: FOODS.salmon.id, quantity: 300, pack: label(3, TOMORROW, 'dinner', null) }),
+      item({ id: 'p7', foodId: FOODS.salmon.id, quantity: 350, pack: label(7, TOMORROW, 'dinner', 'en lomos') }),
+      item({ id: 'p3', foodId: FOODS.salmon.id, quantity: 300, pack: label(3, TOMORROW, 'dinner', null) }),
       item({ foodId: FOODS.salmon.id, quantity: 280, pack: label(5, TOMORROW, 'lunch', null) }),
       item({ foodId: FOODS.salmon.id, quantity: 400 }),
     ]
     const [reminder] = thawReminders([need({ foodIds: [FOODS.salmon.id] })], stock, CATALOG, BOTH)
     expect(reminder.packs).toEqual([
-      { no: 3, grams: 300, cut: null },
-      { no: 7, grams: 350, cut: 'en lomos' },
+      { itemId: 'p3', no: 3, grams: 300, cut: null },
+      { itemId: 'p7', no: 7, grams: 350, cut: 'en lomos' },
     ])
   })
 

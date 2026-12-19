@@ -318,23 +318,26 @@ test('compra: se añade comida a mano desde el «+», se arrastra y se quita o s
 
   await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
   await page.getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Comida', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  const sheet = page.getByRole('dialog')
 
   // Una naranja de 500 g y un perejil «a ojo».
-  await pickOption(page, 'Alimento', 'Naranja')
+  await sheet.getByRole('searchbox', { name: 'Buscar' }).fill('Naranja')
+  await sheet.getByRole('button', { name: 'Elegir Naranja', exact: true }).click()
   await page.getByRole('button', { name: /^Unidad: .*Cambiar unidad$/ }).click()
   await page.getByRole('option', { name: /^Gramos/ }).click()
   await page.getByLabel('Cantidad', { exact: true }).fill('500')
   await takeShots(page, 'compra-mas-comida', scheme)
-  await page.getByRole('button', { name: 'Añadir a la lista', exact: true }).last().click()
+  await sheet.getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
   await expect(page.getByText(/«Naranja · 500 g» está en la lista\./)).toBeVisible()
 
-  await pickOption(page, 'Alimento', 'Perejil')
+  await sheet.getByRole('button', { name: 'Volver al buscador' }).click()
+  await sheet.getByRole('searchbox', { name: 'Buscar' }).fill('Perejil')
+  await sheet.getByRole('button', { name: 'Elegir Perejil', exact: true }).click()
   await page.getByRole('button', { name: /^Unidad: .*Cambiar unidad$/ }).click()
   await page.getByRole('option', { name: /^A ojo/ }).click()
-  await page.getByRole('button', { name: 'Añadir a la lista', exact: true }).last().click()
+  await sheet.getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
   await expect(page.getByText(/«Perejil · a ojo» está en la lista\./)).toBeVisible()
-  await page.getByRole('button', { name: 'Hecho' }).click()
+  await sheet.getByRole('button', { name: 'Cerrar' }).click()
 
   const naranja = page.getByRole('checkbox', { name: /Naranja/ }).locator('xpath=ancestor::li')
   const details = page.getByRole('button', { name: 'Detalles de Naranja', exact: true })
@@ -381,20 +384,21 @@ test('compra: se busca un producto de Mercadona que no tienes, se guarda la fich
 
   await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
   await page.getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
-  await page.getByRole('button', { name: /^Alimento/ }).click()
-  const sheet = page.getByRole('dialog', { name: 'Alimento', exact: true })
-  await sheet.getByLabel('Buscar').fill('filetes pechuga')
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('searchbox', { name: 'Buscar' }).fill('filetes pechuga')
   await sheet.getByRole('button', { name: /^Filetes pechuga de pollo, / }).click()
+  await sheet.getByRole('button', { name: 'Es un alimento' }).click()
 
   // La ficha llega rellena con el producto y sus macros; hasta guardar no se crea nada.
   await expect(page.getByRole('heading', { name: 'Nuevo alimento' })).toBeVisible()
   await expect(page.getByLabel('Kcal')).toHaveValue('110')
   await page.getByRole('button', { name: 'Guardar y usar' }).click()
 
-  await expect(page.getByRole('button', { name: /^Alimento Filetes pechuga de pollo/ })).toBeFocused()
+  // La hoja vuelve en el paso del alimento, ya con él elegido.
+  await expect(page.getByRole('button', { name: /^Alimento Filetes pechuga de pollo/ })).toBeVisible()
   await expect(page.getByText('Alimento «Filetes pechuga de pollo» creado y elegido.')).toBeAttached()
-  await page.getByRole('button', { name: 'Añadir a la lista', exact: true }).last().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
   await expect(page.getByText(/«Filetes pechuga de pollo · .+» está en la lista\./)).toBeVisible()
-  await page.getByRole('button', { name: 'Hecho' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
   await expect(page.getByRole('checkbox', { name: /Filetes pechuga de pollo/ })).toBeVisible()
 })

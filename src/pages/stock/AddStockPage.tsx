@@ -26,18 +26,23 @@ import {
   type SaveFoodInput,
 } from '@/lib/foods'
 import { focusInvalid } from '@/lib/forms'
+import { todayISO } from '@/lib/dates'
+import { freeNumbers, packsAreValid, toPackInputs } from '@/lib/packDraft'
+import { proposePacks } from '@/lib/packProposal'
 import type { FoodPrefill } from '@/lib/productDraft'
 import type { SearchOption } from '@/lib/optionSearch'
-import { formatNumber, parseDecimal } from '@/lib/nutrition'
+import { parseDecimal } from '@/lib/nutrition'
 import type { FailureDetail, Result } from '@/lib/result'
 import { addStock } from '@/lib/stock'
 import { foodPack } from '@/lib/foodPack'
 import { displayUnit } from '@/lib/stockView'
 import { packEntryText } from '@/lib/stockPacks'
-import { thawYieldOf, usefulFromFrozen } from '@/lib/thawYield'
 import { ROUTES, stockLocationPath } from '@/routes/paths'
 import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
 import { PlanLoadError } from '../plan/PlanLoadError'
+import { PacksFold } from './PacksFold'
+import { usePackDraft } from './usePackDraft'
+import { useMealNeeds } from './useMealNeeds'
 import { useStockData } from './useStockData'
 
 type Kind = 'food' | 'dish'
@@ -51,8 +56,9 @@ const LOCATION_OPTIONS = options(LOCATION_LABEL)
 const GRAMS = 'g'
 // Unidad «paquete» del producto de Mercadona, cuando el alimento no tiene una unidad propia con ese nombre.
 const PACK = '__pack__'
-const FROZEN = '__frozen__'
 const NOT_CHOSEN = ''
+const PACKS_KEY = 'add'
+const CHECK_PACKS = 'Revisa los pesos de los paquetes.'
 // Aquí solo se crea un alimento a la vez: una clave fija basta para ligar lo guardado a lo escrito.
 const STOCK_FOOD_KEY = 'stock'
 const STAPLE_NOT_STOCKED = 'Los básicos de despensa no van al stock.'
@@ -135,10 +141,22 @@ export function AddStockPage() {
   )
   const food = data?.foods.get(foodId)
   const pack = foodPack(food)
-  // Con rendimiento al descongelar (gambas, calamares), se puede apuntar lo que se pesó congelado.
-  const yieldRatio = food?.stockMode === 'presence' ? null : thawYieldOf(food)
   // De un alimento «hay / no hay» no se apunta cantidad ni sitio: solo que hay.
   const presenceOnly = kind === 'food' && food?.stockMode === 'presence'
+  const today = todayISO()
+  const needs = useMealNeeds(householdId, today)
+  // Paquetes numerados (fase 54): solo lo de la carnicería que va al congelador cerrado.
+  const withPacks = kind === 'food' && !presenceOnly && !opened && location === 'freezer' && food?.store === 'butcher'
+  const typedGrams = parseDecimal(quantity)
+  const boughtGrams = withPacks && typedGrams !== null && typedGrams > 0 ? gramsOf(typedGrams) : 0
+  const proposed =
+    withPacks && data && food && needs && boughtGrams > 0
+      ? proposePacks({ needs, catalog: { foods: data.foods, dishes: data.dishes }, foodId: food.id, purchaseDate: today, quantity: boughtGrams }).packs
+      : []
+  const { draftsOf, setDrafts } = usePackDraft({ [PACKS_KEY]: proposed })
+  const packDrafts = draftsOf(PACKS_KEY)
+  const [revealPacks, setRevealPacks] = useState(0)
+  const packNumbers = freeNumbers((data?.items ?? []).flatMap((item) => (item.pack ? [item.pack.no] : [])), packDrafts.length)
   const invalid = (field: FormField) => (error?.field === field ? errorId : undefined)
   // El mensaje va justo debajo del campo que falla.
   const fieldError = (field: FormField) =>
@@ -252,8 +270,6 @@ export function AddStockPage() {
   }
 
   function gramsOf(typed: number): number {
-    // Pesado congelado: al stock entra lo útil (descongelado), que es lo que dice el paquete y lo que se come.
-    if (unit === FROZEN && yieldRatio !== null) return Math.round(usefulFromFrozen(typed, yieldRatio) * GRAM_DECIMALS) / GRAM_DECIMALS
     const unitGrams = unit === PACK ? (pack?.grams ?? 1) : (food?.units.find((candidate) => candidate.name === unit)?.grams ?? 1)
     return Math.round(typed * unitGrams * GRAM_DECIMALS) / GRAM_DECIMALS
   }
@@ -279,6 +295,12 @@ export function AddStockPage() {
       const grams = gramsOf(typed)
       if (grams <= 0) return fail('Pon una cantidad mayor que 0.', 'quantity')
       if (grams > MAX_GRAMS) return fail('Esa cantidad es demasiado grande.', 'quantity')
+      const packs = withPacks && packDrafts.length > 0 ? packDrafts : null
+      if (packs && !packsAreValid(packs, grams)) {
+        setRevealPacks((now) => now + 1)
+        setError({ message: CHECK_PACKS })
+        return
+      }
       request = () =>
         addStock(householdId, {
           kind: 'entry',
@@ -286,6 +308,7 @@ export function AddStockPage() {
           quantity: grams,
           location,
           opened,
+          ...(packs ? { packs: toPackInputs(packs) } : {}),
         })
     } else {
       if (dishId === NOT_CHOSEN) return fail('Elige un plato.', 'dish')
@@ -349,7 +372,6 @@ export function AddStockPage() {
   const ownUnit = (food?.units ?? []).some((candidate) => pack && sameName(candidate.name, pack.name))
   const unitOptions = [
     { value: GRAMS, label: 'g' },
-    ...(yieldRatio !== null ? [{ value: FROZEN, label: 'g congelados' }] : []),
     ...(pack && !ownUnit ? [{ value: PACK, label: pack.name }] : []),
     ...(food?.units ?? []).map((candidate) => ({
       value: candidate.name,
@@ -360,10 +382,6 @@ export function AddStockPage() {
   const typedCount = parseDecimal(quantity)
   const inPacks = pack && (unit === PACK || sameName(unit, pack.name))
   const packText = inPacks && typedCount !== null ? packEntryText(typedCount, pack) : null
-  const frozenText =
-    unit === FROZEN && yieldRatio !== null && typedCount !== null && typedCount > 0
-      ? `${formatNumber(Math.round(gramsOf(typedCount)))} g útiles al descongelar`
-      : null
 
   return (
     <>
@@ -412,7 +430,6 @@ export function AddStockPage() {
                     </div>
                   </div>
                   {packText && <p className="text-label text-muted-foreground tabular-nums">{packText}</p>}
-                  {frozenText && <p className="text-label text-muted-foreground tabular-nums">{frozenText}</p>}
                   {fieldError('quantity')}
                 </>
               )}
@@ -453,6 +470,15 @@ export function AddStockPage() {
                   setLocationTouched(true)
                 }}
               />
+              {withPacks && packDrafts.length > 0 && (
+                <PacksFold
+                  drafts={packDrafts}
+                  numbers={packNumbers}
+                  bought={boughtGrams}
+                  reveal={revealPacks}
+                  onChange={(next) => setDrafts(PACKS_KEY, next)}
+                />
+              )}
               {kind === 'food' && <CheckboxRow label="Ya está abierto" checked={opened} onChange={setOpened} />}
             </>
           )}

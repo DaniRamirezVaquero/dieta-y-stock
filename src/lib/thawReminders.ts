@@ -12,7 +12,7 @@ import { thawYieldOf } from '@/lib/thawYield'
 export type ThawCut = { prep: string; meal: MealType; grams: number | null }
 
 // Un paquete numerado del congelador que pertenece a esa comida (fase 54): su número, su peso y su corte.
-export type ThawPack = { no: number; grams: number; cut: string | null }
+export type ThawPack = { itemId: string; no: number; grams: number; cut: string | null }
 
 // Algo que hay que pasar del congelador a la nevera para una comida.
 export type ThawReminder = {
@@ -89,7 +89,7 @@ export function cutsOn(needs: MealNeed[], date: string, foodId: string, catalog:
 function packsFor(frozen: StockItem[], date: string, meal: MealType): ThawPack[] {
   return frozen
     .flatMap((item) =>
-      item.pack?.mealDate === date && item.pack.meal === meal ? [{ no: item.pack.no, grams: item.quantity, cut: item.pack.cut }] : [],
+      item.pack?.mealDate === date && item.pack.meal === meal ? [{ itemId: item.id, no: item.pack.no, grams: item.quantity, cut: item.pack.cut }] : [],
     )
     .sort((a, b) => a.no - b.no)
 }

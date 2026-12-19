@@ -32,7 +32,9 @@ const mocks = vi.hoisted(() => ({
   setFoodPresence: vi.fn(),
   fetchFoods: vi.fn(),
   deleteFood: vi.fn(),
-  addHouseholdItem: vi.fn(),
+  createHouseholdItem: vi.fn(),
+  markHouseholdMissing: vi.fn(),
+  setHouseholdQuantity: vi.fn(),
   searchMercadonaProducts: vi.fn(),
   replaceDietFood: vi.fn(),
   fetchShoppingMargin: vi.fn(),
@@ -60,7 +62,11 @@ vi.mock('@/lib/foods', async (importOriginal) => ({
 vi.mock('@/lib/foodSearch', () => ({ lookupFoodMacros: vi.fn().mockResolvedValue({ status: 'none' }), lookupByProductName: vi.fn() }))
 vi.mock('@/lib/household', () => ({ fetchShoppingMargin: mocks.fetchShoppingMargin }))
 vi.mock('@/lib/replaceFood', () => ({ replaceDietFood: mocks.replaceDietFood }))
-vi.mock('@/lib/householdItems', () => ({ addHouseholdItem: mocks.addHouseholdItem }))
+vi.mock('@/lib/householdItems', () => ({
+  createHouseholdItem: mocks.createHouseholdItem,
+  markHouseholdMissing: mocks.markHouseholdMissing,
+  setHouseholdQuantity: mocks.setHouseholdQuantity,
+}))
 vi.mock('@/lib/mercadona', () => ({
   searchMercadonaProducts: mocks.searchMercadonaProducts,
   fetchMercadonaAisles: mocks.fetchMercadonaAisles,
@@ -600,7 +606,8 @@ describe('ShoppingPage lista', () => {
     data = { ...data, diets: data.diets }
     stock = data.foods.map((food, index) => item({ id: `x${index}`, foodId: food.id, quantity: 100000 }))
     setup()
-    expect(await screen.findByText('No falta nada')).toBeInTheDocument()
+    expect(await screen.findByText('Nada que comprar esta semana')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Añadir a la lista' })).toHaveLength(2)
   })
 
   it('avisa si no se puede cargar y deja reintentar', async () => {
@@ -1454,9 +1461,9 @@ describe('ShoppingPage productos de la casa', () => {
     presence = missing
   }
 
-  it('abre un buscador de Mercadona y apunta el producto en la lista', async () => {
+  it('un producto de Mercadona que no es comida se apunta con su cantidad y queda sin marcar', async () => {
     mocks.searchMercadonaProducts.mockResolvedValue(ok([product]))
-    mocks.addHouseholdItem.mockImplementation(async () => {
+    mocks.createHouseholdItem.mockImplementation(async () => {
       presence = missing
       return ok(papel.id)
     })
@@ -1464,29 +1471,105 @@ describe('ShoppingPage productos de la casa', () => {
     const { user } = setup()
 
     await user.click(await screen.findByRole('button', { name: 'Añadir a la lista' }))
-    await user.click(screen.getByRole('button', { name: 'De casa' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar en Mercadona' }), 'papel')
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), '2 packs de papel')
+    expect(screen.getByText('Cantidad: 2 packs')).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: /Papel higiénico doble rollo/ }))
+    await user.click(screen.getByRole('button', { name: 'Añadir a la lista' }))
 
-    expect(mocks.addHouseholdItem).toHaveBeenCalledWith('h1', '9101')
+    expect(mocks.createHouseholdItem).toHaveBeenCalledWith('h1', {
+      name: 'Papel higiénico doble rollo',
+      unit: 'pack',
+      store: 'mercadona',
+      productId: '9101',
+      quantity: 2,
+    })
     expect(mocks.fetchFoods).toHaveBeenCalledWith('h1', { withHousehold: true })
     expect(await screen.findByText('«Papel higiénico doble rollo» está en la lista.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
     expect(screen.getByRole('checkbox', { name: /Papel higiénico/ })).not.toBeChecked()
-    expect(screen.queryByText('Lo que te apetezca')).not.toBeInTheDocument()
   })
 
   it('un fallo al apuntarlo se dice y no toca la lista', async () => {
     mocks.searchMercadonaProducts.mockResolvedValue(ok([product]))
-    mocks.addHouseholdItem.mockResolvedValue(failed('Ese producto de Mercadona ya no está en la copia. Busca otro.'))
+    mocks.createHouseholdItem.mockResolvedValue(failed('Ese producto de Mercadona ya no está en la copia. Busca otro.'))
     const { user } = setup()
 
     await user.click(await screen.findByRole('button', { name: 'Añadir a la lista' }))
-    await user.click(screen.getByRole('button', { name: 'De casa' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar en Mercadona' }), 'papel')
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'papel')
     await user.click(await screen.findByRole('button', { name: /Papel higiénico doble rollo/ }))
+    await user.click(screen.getByRole('button', { name: 'Añadir a la lista' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('ya no está en la copia')
     expect(mocks.fetchFoods).not.toHaveBeenCalled()
+  })
+
+  it('«Crear a mano» ofrece dos tarjetas sin elegir y «Otra cosa de casa» se queda en la hoja', async () => {
+    mocks.searchMercadonaProducts.mockResolvedValue(ok([]))
+    mocks.createHouseholdItem.mockResolvedValue(ok(papel.id))
+    mocks.fetchFoods.mockResolvedValue(ok([...data.foods, papel]))
+    const { user } = setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Añadir a la lista' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), '3 rollos de bayeta')
+    await user.click(screen.getByRole('button', { name: /^Crear «bayeta» a mano/ }))
+
+    expect(screen.getByRole('button', { name: /^Un alimento/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /^Otra cosa de casa/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Elige qué es' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: /^Otra cosa de casa/ }))
+    expect(screen.getByRole('button', { name: 'Mercadona' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Frutería' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'rollo' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Otra' }))
+    await user.click(screen.getByRole('button', { name: 'Uno más' }))
+    await user.click(screen.getByRole('button', { name: 'Añadir a la lista' }))
+
+    expect(mocks.createHouseholdItem).toHaveBeenCalledWith('h1', { name: 'Bayeta', unit: 'rollo', store: 'other', productId: null, quantity: 4 })
+    expect(await screen.findByText('«Bayeta» está en la lista.')).toBeInTheDocument()
+  })
+
+  it('un producto de casa parecido sale arriba y tocarlo lo apunta con la cantidad escrita', async () => {
+    withPaper()
+    presence = new Map([[papel.id, { foodId: papel.id, inStock: true, listWeek: null }]])
+    mocks.searchMercadonaProducts.mockResolvedValue(ok([]))
+    mocks.markHouseholdMissing.mockResolvedValue({ data: null, error: null })
+    mocks.fetchFoods.mockResolvedValue(ok(data.foods))
+    const { user } = setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Añadir a la lista' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), '2 papel')
+    await user.click(await screen.findByRole('button', { name: 'Añadir Papel higiénico a la lista' }))
+
+    expect(mocks.markHouseholdMissing).toHaveBeenCalledWith('h1', papel.id, 2)
+    expect(await screen.findByText('«Papel higiénico» está en la lista.')).toBeInTheDocument()
+  })
+
+  it('la cantidad de la fila se ve con su unidad y se cambia desde ella', async () => {
+    withPaper()
+    presence = new Map([[papel.id, { foodId: papel.id, inStock: false, listWeek: null, wantQty: 2 }]])
+    data = { ...data, foods: data.foods.map((food) => (food.id === papel.id ? { ...food, householdUnit: 'pack' } : food)) }
+    mocks.setHouseholdQuantity.mockResolvedValue({ data: null, error: null })
+    mocks.fetchFoods.mockResolvedValue(ok(data.foods))
+    const { user } = setup()
+
+    const change = await screen.findByRole('button', { name: 'Cambiar la cantidad de Papel higiénico' })
+    expect(change).toHaveTextContent('2 packs')
+    await user.click(change)
+    await user.clear(screen.getByLabelText(/Cuánto comprar/))
+    await user.type(screen.getByLabelText(/Cuánto comprar/), '3')
+    await user.click(screen.getByRole('button', { name: 'Guardar cantidad' }))
+
+    expect(mocks.setHouseholdQuantity).toHaveBeenCalledWith('h1', papel.id, 3)
+  })
+
+  it('con la dieta cubierta, avisa y sigue enseñando lo de casa', async () => {
+    withPaper()
+    stock = data.foods.filter((food) => !food.household).map((food, index) => item({ id: `y${index}`, foodId: food.id, quantity: 100000 }))
+    setup()
+
+    expect(await screen.findByText('Lo de la dieta ya lo tienes')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Papel higiénico/ })).toBeInTheDocument()
   })
 
   it('marcarlo comprado apunta que hay, con la semana de la lista', async () => {
@@ -1803,14 +1886,15 @@ describe('ShoppingPage comida añadida a mano', () => {
     expect(detailsOf('Zanahoria')).toEqual(['Nota: Añadido a mano'])
   })
 
-  it('el «+» abre en «Comida» y «De casa» enseña el buscador de Mercadona', async () => {
+  it('el «+» abre la hoja del buscador, con Mercadona y «Crear a mano» al escribir', async () => {
+    mocks.searchMercadonaProducts.mockResolvedValue(ok([]))
     const { user } = setup()
 
     await user.click(await screen.findByRole('button', { name: 'Añadir a la lista' }))
-    expect(screen.getByRole('button', { name: 'Comida' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('searchbox', { name: 'Buscar en Mercadona' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'De casa' }))
-    expect(screen.getByRole('searchbox', { name: 'Buscar en Mercadona' })).toBeInTheDocument()
+    const sheet = screen.getByRole('dialog')
+    expect(within(sheet).queryByRole('button', { name: /a mano/ })).not.toBeInTheDocument()
+    await user.type(within(sheet).getByRole('searchbox', { name: 'Buscar' }), 'agua')
+    expect(within(sheet).getByRole('button', { name: /^Crear «agua» a mano/ })).toBeInTheDocument()
   })
 
   it('comprar una fila que solo es lo añadido a mano tampoco saca aviso con «Deshacer»', async () => {
@@ -1827,11 +1911,18 @@ describe('ShoppingPage crear un alimento sin salir de la lista', () => {
   const tofu = makeFood('f-tofu', 'Tofu', 76, 8, 2, 4, { units: [] })
   type User = ReturnType<typeof userEvent.setup>
 
-  async function openCreate(user: User, trigger: RegExp, query: string) {
+  // Desde un desplegable de la fila («Cambiar por»).
+  async function openCreateFromSelect(user: User, trigger: RegExp, query: string) {
     await user.click(screen.getByRole('button', { name: trigger }))
     const sheet = screen.getByRole('dialog')
     await user.type(within(sheet).getByRole('textbox'), query)
     await user.click(within(sheet).getByRole('button', { name: `Crear «${query}» a mano` }))
+  }
+  async function openCreate(user: User, query: string) {
+    const sheet = screen.getByRole('dialog')
+    await user.type(within(sheet).getByRole('searchbox', { name: 'Buscar' }), query)
+    await user.click(within(sheet).getByRole('button', { name: new RegExp(`^Crear «${query}» a mano`) }))
+    await user.click(within(sheet).getByRole('button', { name: /^Un alimento/ }))
   }
   async function save(user: User) {
     await openManualFood()
@@ -1850,35 +1941,43 @@ describe('ShoppingPage crear un alimento sin salir de la lista', () => {
     mocks.createFood.mockResolvedValue({ food: tofu, savedId: tofu.id, error: null })
   })
 
-  it('desde «Añadir a la lista» vuelve con el alimento elegido y el «+» abierto', async () => {
+  it('desde «Añadir a la lista» vuelve con el alimento elegido en la hoja', async () => {
     const { user } = setup()
     await openAddToList(user)
-    await openCreate(user, /^Alimento/, 'Tofu')
+    await openCreate(user, 'Tofu')
     expect(screen.getByRole('heading', { name: 'Nuevo alimento' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Compra' })).not.toBeInTheDocument()
+    // Con las tarjetas arriba para poder cambiar a «Otra cosa de casa».
+    expect(screen.getByRole('button', { name: /^Un alimento/ })).toHaveAttribute('aria-pressed', 'true')
 
     await save(user)
 
-    expect(await screen.findByRole('button', { name: /^Alimento Tofu/ })).toHaveFocus()
-    expect(screen.getByRole('button', { name: 'Hecho' })).toBeInTheDocument()
-    expect(screen.getByText('Alimento «Tofu» creado y elegido.')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Alimento Tofu/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Añadir un alimento' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Nuevo alimento' })).not.toBeInTheDocument()
   })
 
-  it('cancelar conserva lo escrito', async () => {
+  it('cancelar la pantalla de macros devuelve a la hoja con lo escrito', async () => {
     const { user } = setup()
     await openAddToList(user)
-    await user.click(screen.getByRole('button', { name: /^Alimento/ }))
-    await user.click(await screen.findByRole('button', { name: 'Lentejas' }))
-    await user.clear(screen.getByLabelText('Cantidad'))
-    await user.type(screen.getByLabelText('Cantidad'), '350')
-    await openCreate(user, /^Alimento/, 'Tofu')
+    await openCreate(user, 'Tofu')
 
     await user.click(screen.getByRole('button', { name: 'Volver a la compra' }))
 
-    expect(screen.getByRole('button', { name: /^Alimento Lentejas/ })).toBeInTheDocument()
-    expect(screen.getByLabelText('Cantidad')).toHaveValue('350')
+    expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Tofu')
     expect(mocks.createFood).not.toHaveBeenCalled()
+  })
+
+  it('desde la pantalla de macros se puede cambiar a «Otra cosa de casa»', async () => {
+    const { user } = setup()
+    await openAddToList(user)
+    await openCreate(user, 'Tofu')
+
+    await user.click(screen.getByRole('button', { name: /^Otra cosa de casa/ }))
+
+    expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Tofu')
+    expect(screen.getByRole('button', { name: /^Otra cosa de casa/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Añadir a la lista' })).toBeEnabled()
   })
 
   it('desde «Cambiar este alimento en la dieta» vuelve con él elegido y sigue pidiendo confirmar', async () => {
@@ -1886,7 +1985,7 @@ describe('ShoppingPage crear un alimento sin salir de la lista', () => {
     await screen.findByRole('heading', { name: 'Carnicería' })
     await openAdjust(user, 'Pechuga de pollo')
     await user.click(screen.getByRole('button', { name: 'Cambiar este alimento en la dieta' }))
-    await openCreate(user, /Cambiar por/, 'Tofu')
+    await openCreateFromSelect(user, /Cambiar por/, 'Tofu')
 
     await save(user)
 

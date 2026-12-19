@@ -54,8 +54,8 @@ describe('fetchFoodPresence', () => {
   it('devuelve un mapa por alimento, filtrado por casa', async () => {
     const chain = queryChain({
       data: [
-        { food_id: 'f1', in_stock: true, list_week: '2026-11-09' },
-        { food_id: 'f2', in_stock: false, list_week: null },
+        { food_id: 'f1', in_stock: true, list_week: '2026-11-09', want_qty: null },
+        { food_id: 'f2', in_stock: false, list_week: null, want_qty: 2 },
       ],
       error: null,
     })
@@ -65,7 +65,8 @@ describe('fetchFoodPresence', () => {
 
     expect(from).toHaveBeenCalledWith('food_presence')
     expect(chain.eq).toHaveBeenCalledWith('household_id', 'h1')
-    expect(data?.get('f1')).toEqual({ foodId: 'f1', inStock: true, listWeek: '2026-11-09' })
+    expect(data?.get('f1')).toEqual({ foodId: 'f1', inStock: true, listWeek: '2026-11-09', wantQty: null })
+    expect(data?.get('f2')?.wantQty).toBe(2)
     expect(isPresent(data!, 'f1')).toBe(true)
     expect(isPresent(data!, 'f2')).toBe(false)
     expect(isPresent(data!, 'otro')).toBe(false)

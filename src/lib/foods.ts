@@ -41,6 +41,8 @@ export type Food = {
   openedLocation: StorageLocation | null
   // Producto de la casa (papel higiénico…): no es comida, siempre «hay / no hay», y dietas y platos no lo ven.
   household: boolean
+  // Unidad de un producto de casa (`HOUSEHOLD_UNITS`: ud, pack, botella…); null en la comida. Fase 55b.
+  householdUnit?: string | null
   maxServingG: number | null
   // Tipo de principal (proteína o hidrato) que fija el tope o el mínimo de su ración; null = sin tipo.
   mainKind: MainKind | null
@@ -125,7 +127,7 @@ export { UNIT_GRAMS_MAX }
 const GONE_MESSAGE = 'Ya no existe. Vuelve a la lista y recarga.'
 
 const FOOD_COLUMNS =
-  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, thaw_yield, opened_location, is_household, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
+  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, thaw_yield, opened_location, is_household, household_unit, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
 
 type FoodRow = {
   id: string
@@ -145,6 +147,7 @@ type FoodRow = {
   thaw_yield?: number | null
   opened_location: StorageLocation | null
   is_household: boolean
+  household_unit?: string | null
   max_serving_g: number | null
   main_kind: MainKind | null
   portion_step_g: number | null
@@ -177,6 +180,7 @@ function toFood(row: FoodRow): Food {
     thawYield: row.thaw_yield ?? null,
     openedLocation: row.opened_location,
     household: row.is_household,
+    householdUnit: row.household_unit ?? null,
     maxServingG: row.max_serving_g,
     mainKind: row.main_kind,
     portionStepG: row.portion_step_g,

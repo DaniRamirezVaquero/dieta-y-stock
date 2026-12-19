@@ -297,3 +297,14 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 - **Fuera de alcance**: quitar la función de resolver, el menú de tres puntitos (descartado por Dani) y la confirmación automática o las notificaciones.
 - **Tamaño**: N1 (condición y tests de `hasResolvableMeal`; sin migración).
 - **Success signal**: con solo la merienda de hoy sin confirmar no aparece el botón; con comidas sin resolver de ayer o antes, sí aparece.
+
+### 92. En Hoy, aviso de lo que falta comprar para mañana, no solo en la notificación
+
+- **Estado**: pending · **Depende de**: - · **Descripción**: El aviso de que falta algo para las comidas de mañana solo llega por notificación; al entrar en la app, Hoy no enseña nada. Hoy debe seguir avisando dentro de la app (19-12-2026)
+
+**Mejora 92: lo que falta para mañana, también en Hoy** (19-12-2026)
+- **Origen**: Dani, 19-12-2026: la app le avisó por notificación de que para mañana faltaban zanahoria y espárrago verde congelado, pero al entrar en Hoy no había ningún aviso. Aunque él ya lo tuviera resuelto en la cabeza (zanahoria en el frutero por la mañana, espárrago con lo que hay), es algo que le incumbe hoy y dentro de la app lo suyo es que siga avisando, no que viva solo en una notificación que se descarta y se olvida.
+- **Qué hacer**: que Hoy enseñe lo que falta comprar para las comidas de mañana (y, si el cálculo ya lo cubre, de los próximos días que la notificación mira), en la fila de avisos que ya existe (`PendingSummary`, que hoy solo junta descongelar, avisos de la dieta de hoy y comidas por confirmar) o en una tarjeta propia si no cabe en la fila. Mismo cálculo que genera la notificación y la lista de la compra, sin duplicar la lógica: si la lista dice que falta, Hoy lo dice; al marcarlo comprado o entrar en stock, el aviso desaparece. Que lleve a la lista de la compra al tocarlo.
+- **Fuera de alcance**: cambiar la notificación, su hora o su texto, y la lista de la compra en sí.
+- **Tamaño**: N1–N2 según se reutilice el cálculo de la notificación/lista tal cual o haya que exponerlo a Hoy (sin migración).
+- **Success signal**: con zanahoria y espárrago pendientes para mañana, Hoy lo avisa dentro de la app aunque la notificación se haya descartado; al marcarlos comprados, el aviso desaparece de Hoy.

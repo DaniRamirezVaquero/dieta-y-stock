@@ -31,6 +31,7 @@ const reminder = (extra: Partial<ThawReminder>): ThawReminder => ({
   missingGrams: 300,
   pack: PACK,
   cuts: [],
+  packs: [],
   ...extra,
 })
 

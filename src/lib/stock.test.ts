@@ -78,6 +78,23 @@ describe('fetchStock', () => {
     ])
   })
 
+  it('un paquete numerado lleva su etiqueta y el resto no', async () => {
+    from.mockReturnValue(
+      queryChain({
+        data: [
+          { id: 's1', food_id: 'f1', dish_id: null, location: 'freezer', opened_on: null, list_week: null, created_at: 'c', quantity: 300,
+            pack_no: 4, pack_meal_date: '2026-11-05', pack_meal: 'lunch', pack_cut: 'en filetes' },
+          { id: 's2', food_id: 'f1', dish_id: null, location: 'freezer', opened_on: null, list_week: null, created_at: 'c', quantity: 90,
+            pack_no: null, pack_meal_date: null, pack_meal: null, pack_cut: null },
+        ],
+        error: null,
+      }),
+    )
+    const { data } = await fetchStock('h1')
+    expect(data?.[0].pack).toEqual({ no: 4, mealDate: '2026-11-05', meal: 'lunch', cut: 'en filetes' })
+    expect(data?.[1]).not.toHaveProperty('pack')
+  })
+
   it('un fallo de carga da el mensaje genérico', async () => {
     from.mockReturnValue(queryChain(bad))
     expect(await fetchStock('h1')).toEqual({
@@ -104,6 +121,33 @@ describe('addStock', () => {
     expect(rpc).toHaveBeenCalledWith('add_stock', {
       hid: 'h1',
       entry: { kind: 'purchase', food_id: 'f1', quantity: 300, location: 'pantry', list_week: '2026-11-09' },
+    })
+  })
+
+  it('los paquetes con etiqueta se envían en snake_case', async () => {
+    rpc.mockResolvedValue({ data: 'x', error: null })
+    await addStock('h1', {
+      kind: 'purchase',
+      foodId: 'f1',
+      quantity: 700,
+      location: 'freezer',
+      packs: [
+        { grams: 300, mealDate: '2026-11-05', meal: 'lunch', cut: 'en filetes' },
+        { grams: 400, mealDate: '2026-11-06', meal: 'dinner', cut: null },
+      ],
+    })
+    expect(rpc).toHaveBeenCalledWith('add_stock', {
+      hid: 'h1',
+      entry: {
+        kind: 'purchase',
+        food_id: 'f1',
+        quantity: 700,
+        location: 'freezer',
+        packs: [
+          { grams: 300, meal_date: '2026-11-05', meal: 'lunch', cut: 'en filetes' },
+          { grams: 400, meal_date: '2026-11-06', meal: 'dinner', cut: null },
+        ],
+      },
     })
   })
 

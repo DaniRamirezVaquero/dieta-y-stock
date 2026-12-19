@@ -15,7 +15,7 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 const meal = (date: string, ...userIds: string[]): PendingMeal => ({ date, meal: 'lunch', userIds })
 const thawOf = (...names: string[]): ThawReminder[] =>
-  names.map((name) => ({ kind: 'dish', id: name, name, date: '2026-11-13', meal: 'lunch', freezerItems: [], missingGrams: null, pack: null, cuts: [] }))
+  names.map((name) => ({ kind: 'dish', id: name, name, date: '2026-11-13', meal: 'lunch', freezerItems: [], missingGrams: null, pack: null, cuts: [], packs: [] }))
 
 const shortfall = (name: string): DayWarning => ({
   key: `${name}-protein`, userId: name, name, kind: 'shortfall', grams: 41, reason: 'at_max', hasShake: false,

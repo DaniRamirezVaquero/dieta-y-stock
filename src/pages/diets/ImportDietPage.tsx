@@ -13,6 +13,7 @@ import { createMissingDishes, undoOtherDish, useOtherDish as switchToOtherDish }
 import { createMissingFoods, replaceNewFood, undoOtherFood, useOtherFood as switchToOtherFood } from '@/lib/dietProblems'
 import { toImportPayload } from '@/lib/dietPayload'
 import { buildDietPrompt } from '@/lib/dietPrompt'
+import { discardAgentDraft, fetchAgentDraft, type AgentDraft } from '@/lib/dietAgentDraft'
 import { clearStoredDraft, readStoredDraft, storeDraft } from '@/lib/dietImportDraftStore'
 import { inspectDietJson } from '@/lib/dietJsonStatus'
 import { parseDietText, type DietFile } from '@/lib/dietSchema'
@@ -22,6 +23,7 @@ import { ensureGenericFoods, fetchFoods, loadStarterCatalog } from '@/lib/foods'
 import type { FailureDetail } from '@/lib/result'
 import { saveProposedChoices } from '@/lib/dietProposedChoices'
 import { ROUTES, dietChoicesPath, dietPath } from '@/routes/paths'
+import { AgentDraftCard } from './import/AgentDraftCard'
 import { NewDishEditor } from './import/NewDishEditor'
 import { NewFoodEditor } from './import/NewFoodEditor'
 import { NEW_FOODS_SECTION_ID } from './import/NewFoodsSection'
@@ -97,6 +99,8 @@ export function ImportDietPage() {
   const [draft, setDraft] = useState<ImportDraft | null>(null)
   // Revisión a medias de otra visita: se ofrece retomarla en el paso de pegar.
   const [resumable, setResumable] = useState(readStoredDraft)
+  // Dieta que dejó el agente por el MCP: se ofrece revisarla en el paso de pegar. Si falla la lectura, simplemente no sale.
+  const [agentDraft, setAgentDraft] = useState<AgentDraft | null>(null)
   // El borrador tal como salió del texto: lo que difiera son cambios hechos a mano. null = retomado con cambios, de base desconocida.
   const [baseline, setBaseline] = useState<string | null>(null)
   const [view, setView] = useState<View>({ kind: 'paste' })
@@ -136,6 +140,17 @@ export function ImportDietPage() {
         return
       }
       setLoaded({ catalog: { foods: foods.data, dishes: dishes.data }, diets: diets.data, latestDrink: drink.data })
+    })
+    return () => {
+      ignore = true
+    }
+  }, [householdId])
+
+  useEffect(() => {
+    if (!householdId) return
+    let ignore = false
+    void fetchAgentDraft(householdId).then(({ data }) => {
+      if (!ignore) setAgentDraft(data)
     })
     return () => {
       ignore = true
@@ -204,6 +219,19 @@ export function ImportDietPage() {
     const status = inspectDietJson(content)
     if (status.kind !== 'valid') return
     openReview(draftFor(status.file, { catalog, diets, latestDrink }))
+  }
+
+  // La dieta del agente entra como un JSON pegado; el borrador del servidor se quita al abrirla (queda la revisión local).
+  function handleAgentReview() {
+    if (!agentDraft || !householdId) return
+    handleJsonFile(agentDraft.text)
+    setAgentDraft(null)
+    void discardAgentDraft(householdId)
+  }
+  function handleAgentDiscard() {
+    if (!householdId) return
+    setAgentDraft(null)
+    void discardAgentDraft(householdId)
   }
 
   // Carga el catálogo inicial; en la revisión, además rehace el borrador desde el texto con el catálogo nuevo.
@@ -401,7 +429,12 @@ export function ImportDietPage() {
 
   return (
     <PasteStep
-      resume={resumable && <ResumeDraftCard savedAt={resumable.savedAt} onResume={handleResume} onDiscard={handleDiscardResumable} />}
+      resume={
+        <>
+          {agentDraft && <AgentDraftCard createdAt={agentDraft.createdAt} onReview={handleAgentReview} onDiscard={handleAgentDiscard} />}
+          {resumable && <ResumeDraftCard savedAt={resumable.savedAt} onResume={handleResume} onDiscard={handleDiscardResumable} />}
+        </>
+      }
       catalogNotice={
         catalog.foods.length === 0 && (
           <StarterCatalogCard

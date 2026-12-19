@@ -4,7 +4,7 @@ import type { ShoppingList, ShoppingRow } from '@/lib/shoppingList'
 import { addExtra, buyRow, unbuyRow } from './tools/shoppingWrite'
 
 const rpc = vi.fn()
-vi.mock('./writeClient', () => ({ writeClient: () => ({ rpc: (...args: unknown[]) => rpc(...args) }) }))
+vi.mock('./writeClient', () => ({ writeRpc: (...args: unknown[]) => rpc(...args) }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 const row = (extra: Partial<ShoppingRow>): ShoppingRow => ({

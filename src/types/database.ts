@@ -153,6 +153,26 @@ isOneToOne: false
       referencedColumns: ["household_id","id"]
     }
                   ]
+                },"diet_import_drafts": {
+                  Row: {
+                    "created_at": string,"created_by": string,"household_id": string,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"household_id": string,"text": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"household_id"?: string,"text"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "diet_import_drafts_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: true
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"diet_import_jobs": {
                   Row: {
                     "created_at": string,"household_id": string,"id": string

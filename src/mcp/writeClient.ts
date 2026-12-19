@@ -3,7 +3,7 @@ import type { Database } from '@/types/database'
 import { readEnv } from './env'
 
 // Lo único que el MCP puede escribir: POST a estas RPC (migración mcp_write). Nada de tablas, Auth ni Storage.
-export const WRITABLE_RPCS: ReadonlySet<string> = new Set(['mcp_buy', 'mcp_unbuy', 'mcp_add_shopping_extra'])
+export const WRITABLE_RPCS: ReadonlySet<string> = new Set(['mcp_buy', 'mcp_unbuy', 'mcp_add_shopping_extra', 'mcp_save_diet_draft'])
 
 const RPC_PATH = /^\/rest\/v1\/rpc\/([a-z_]+)$/
 
@@ -32,3 +32,6 @@ export function writeClient() {
   })
   return client
 }
+
+// Las RPC `mcp_*` no están en los tipos generados (`npm run db:types` las trae si se regenera con la base al día): un solo sitio con el molde.
+export const writeRpc = (name: string, args: Record<string, unknown>) => writeClient().rpc(name as never, args as never)

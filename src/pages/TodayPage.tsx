@@ -38,12 +38,15 @@ import { useOpenMeals } from './today/useOpenMeals'
 import { useScrollToMeal } from './today/useScrollToMeal'
 import { useThawReminders } from './today/useThawReminders'
 
-const DAY_FORMAT = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat('es-ES', { weekday: 'short' })
 const HOUSEHOLD_SIZE = 2
 
+// «Sáb. 19/12»: día abreviado y fecha numérica corta, sin año.
 export function formatToday(date: Date): string {
-  const text = DAY_FORMAT.format(date).replace(',', '')
-  return `${text[0].toUpperCase()}${text.slice(1)}`
+  const weekday = WEEKDAY_FORMAT.format(date).replace('.', '')
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  return `${weekday[0].toUpperCase()}${weekday.slice(1)}. ${day}/${month}`
 }
 
 // Código de invitación mientras el hogar no esté completo; null en cuanto se une la pareja.

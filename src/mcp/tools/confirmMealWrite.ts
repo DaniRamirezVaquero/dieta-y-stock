@@ -18,7 +18,9 @@ import { writeRpc } from '../writeClient'
 // por defecto sin editar cantidades) y la RPC `mcp_confirm_meal` lo aplica con private.confirm_meal_core, así que
 // stock, olla/tanda y faltas siguen las reglas de la app. «Saltada» no apunta macros ni stock; «fuera» lleva los
 // macros estimados por el agente con estimate_source = 'agente' y tampoco descuenta stock. Si ya está confirmada no
-// se pisa: se corrige desde la app, sin deshacer por MCP.
+// se pisa con confirmar_comida: para eso está corregir_comida (mismo cálculo, RPC mcp_replace_meal sobre
+// replace_meal_confirmation, que deshace y reconfirma todo o nada devolviendo el stock), pensada para cuando la app
+// autoconfirma según el plan y lo que fue es otra cosa.
 
 export type ConfirmEstado = 'comida' | 'saltada' | 'fuera'
 export type ConfirmPersonInput = {
@@ -46,7 +48,9 @@ const REAL_DEPS: Deps = { loadDay: fetchDayData, loadBatch: fetchBatchPlan }
 const REASONS: Record<string, string> = {
   future: 'Esa fecha aún no ha llegado: no se confirman comidas futuras.',
   too_old: `Esa comida ya pasó el plazo de confirmación de la app (${CONFIRM_MAX_DAYS_BACK} días hacia atrás).`,
-  already_confirmed: 'Esa comida ya está confirmada para esa persona; no la piso. Se corrige desde la app.',
+  already_confirmed: 'Esa comida ya está confirmada para esa persona; no la piso con confirmar. Para cambiarla usa corregir_comida.',
+  not_confirmed: 'Esa comida no estaba confirmada para esa persona: no hay nada que corregir. Para registrarla usa confirmar_comida.',
+  confirmation_changed: 'Lo que salió del stock ya se tocó a mano y no se puede deshacer solo: corrígela desde la app.',
   invalid_confirmation: 'Esa confirmación no encaja. Revisa la comida, la fecha y los macros e inténtalo de nuevo.',
   not_member: 'La persona del token no es de esta casa.',
   no_other_person: 'No hay exactamente otra persona en la casa a la que confirmársela.',
@@ -62,11 +66,20 @@ const ESTADO_TEXT: Record<ConfirmEstado, string> = {
 const fail = (motivo: string): Outcome => ({ hecho: false, motivo })
 
 // `now` es la hora de Madrid (madridNow): sin fecha, hoy.
-export async function confirmMealWrite(
+export function confirmMealWrite(owner: Owner, input: ConfirmMealInput, now: Date, deps: Deps = REAL_DEPS) {
+  return mealWrite(owner, input, now, deps, 'confirmar')
+}
+
+export function replaceMealWrite(owner: Owner, input: ConfirmMealInput, now: Date, deps: Deps = REAL_DEPS) {
+  return mealWrite(owner, input, now, deps, 'corregir')
+}
+
+async function mealWrite(
   owner: Owner,
   input: ConfirmMealInput,
   now: Date,
-  deps: Deps = REAL_DEPS,
+  deps: Deps,
+  mode: 'confirmar' | 'corregir',
 ): Promise<Outcome> {
   const fecha = input.fecha ?? todayISO(now)
   const meal = input.comida
@@ -110,8 +123,15 @@ export async function confirmMealWrite(
   if (resolved.some(({ person }) => person === null)) return fail(REASONS.no_other_person)
 
   const existing = view.confirmations.filter((confirmation) => confirmation.date === fecha && confirmation.meal === meal)
-  const logged = new Set(existing.flatMap((confirmation) => confirmation.logs.filter((log) => !log.auto).map((log) => log.userId)))
-  if (resolved.some(({ person }) => logged.has(person!.member.userId))) return fail(REASONS.already_confirmed)
+  if (mode === 'confirmar') {
+    const logged = new Set(existing.flatMap((confirmation) => confirmation.logs.filter((log) => !log.auto).map((log) => log.userId)))
+    if (resolved.some(({ person }) => logged.has(person!.member.userId))) return fail(REASONS.already_confirmed)
+  } else {
+    // Corregir exige registro previo de cada persona, también el autoconfirmado por la app (autoConfirmed);
+    // los derivados de ausencia (auto) no existen en la base y no se pueden corregir.
+    const logged = new Set(existing.flatMap((confirmation) => confirmation.logs.filter((log) => !log.auto).map((log) => log.userId)))
+    if (resolved.some(({ person }) => !logged.has(person!.member.userId))) return fail(REASONS.not_confirmed)
+  }
   // Quien según el plan come fuera no tiene cantidades en casa: «comida» no puede descontar su parte.
   if (input.estado === 'comida' && resolved.some(({ person }) => person!.awayMeals.includes(meal))) {
     return fail(`Según el plan, ${label} es fuera de casa para esa persona: márcala «fuera» o corrige el plan en la app.`)
@@ -196,7 +216,7 @@ export async function confirmMealWrite(
     people = resolved.map(({ input: who }) => ({ quien: who.quien }))
   }
 
-  const { data, error } = await writeRpc('mcp_confirm_meal', {
+  const { data, error } = await writeRpc(mode === 'confirmar' ? 'mcp_confirm_meal' : 'mcp_replace_meal', {
     person: owner.userId,
     hid: owner.householdId,
     on_date: fecha,
@@ -207,8 +227,9 @@ export async function confirmMealWrite(
     cooked,
   })
   if (error) {
-    console.error('mcp', { tool: 'confirmar_comida', reason: error.message })
+    console.error('mcp', { tool: mode === 'confirmar' ? 'confirmar_comida' : 'corregir_comida', reason: error.message })
     const known = Object.keys(REASONS).find((key) => error.message.includes(key))
+    if (mode === 'corregir' && known === 'not_found') return fail(REASONS.not_confirmed)
     return fail(known ? REASONS[known] : 'No se ha podido guardar.')
   }
   const saved = (data ?? {}) as { faltas?: unknown }

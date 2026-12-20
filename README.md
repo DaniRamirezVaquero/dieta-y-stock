@@ -26,9 +26,10 @@ lo de fuera y los extras, todo suma en el día.
 
 ![Plan semanal con opciones por comida](docs/assets/seccion-plan.png)
 
-Se importa la dieta —con ayuda de IA o a mano— y la app reparte las comidas por la semana, con
-opciones por comida. Cada uno puede elegir la suya sin cocinar dos veces, y el plan sabe qué
-hay en casa y qué no.
+La dieta entra como venga: el PDF que te manda tu nutricionista, una foto, un texto pegado o
+creada a mano en la app. La IA la lee y la convierte en plan —comidas, opciones y cantidades—,
+tú revisas el borrador y la app reparte la semana. Cada uno puede elegir su opción sin cocinar
+dos veces, y el plan sabe qué hay en casa y qué no.
 
 ### Compra: la lista sale sola
 
@@ -94,6 +95,11 @@ Comprobaciones: `npm run typecheck`, `npm run lint`, `npm run test`, `npm run db
 > La anon key de Supabase y la clave pública VAPID son **públicas por diseño**: viajan en el
 > cliente y no dan acceso por sí solas. La seguridad la dan las políticas RLS de la base de datos
 > y las claves privadas, que nunca están en este repo.
+
+Las funciones de IA (importar la dieta, leer tickets, estimar macros) usan la API de Google
+Gemini: hace falta una clave propia de [Google AI Studio](https://aistudio.google.com/apikey)
+en el secreto `GEMINI_API_KEY` de las Edge Functions de Supabase —nunca en el cliente—. Sin
+ella, la app funciona igual creando la dieta a mano; solo se apagan esas lecturas automáticas.
 
 ### App de Android
 

@@ -1,4 +1,6 @@
 # Puerta de entrada: nada se fusiona en master sin que esto pase. En local solo se hacen comprobaciones rápidas de lo tocado.
+# Una PR que solo toca documentación no corre la suite: los dos checks requeridos pasan sin ejecutarla (un paths-ignore
+# los dejaría esperando para siempre y la PR no podría fusionarse). En push a master corre siempre todo.
 # En master, si todo pasa, primero se aplican las migraciones nuevas (migrate.yml) y después se despliegan las Edge Functions que hayan cambiado (deploy-functions.yml).
 name: CI
 
@@ -15,8 +17,57 @@ permissions:
   contents: read
 
 jobs:
+  # Decide si hay que correr la suite. Solo en PR y solo si todos los ficheros
+  # cambiados son documentación se salta; ante cualquier duda (lista vacía,
+  # renombrado desde código, extensión no prevista) se corre entera.
+  changes:
+    name: Detectar cambios
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      codigo: ${{ steps.detectar.outputs.codigo }}
+    steps:
+      - name: ¿La PR toca código?
+        id: detectar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "Push a master: la suite corre siempre."
+            echo "codigo=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          archivos=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          codigo=false
+          if [ -z "$archivos" ]; then
+            echo "Sin lista de ficheros: por seguridad, la suite corre."
+            codigo=true
+          fi
+          while IFS= read -r archivo; do
+            [ -z "$archivo" ] && continue
+            case "$archivo" in
+              *.md|*.markdown|docs/*|.github/ISSUE_TEMPLATE/*|LICENSE|LICENSE.md|LICENSE.txt)
+                echo "documentación: $archivo" ;;
+              *)
+                echo "código: $archivo"
+                codigo=true ;;
+            esac
+          done <<< "$archivos"
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+
   checks:
     name: Typecheck, lint, tests y build
+    needs: changes
+    # Sin !cancelled() un fallo del job de detección dejaría este check en
+    # «skipped», y un check requerido skipped cuenta como éxito: la PR podría
+    # fusionarse sin suite. Así el job corre siempre y falla si la detección falló.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Los tests importan src/lib/supabase.ts, que exige estas variables (en local salen de .env.local). Valores falsos.
@@ -24,35 +75,69 @@ jobs:
       VITE_SUPABASE_URL: https://ci.invalid
       VITE_SUPABASE_ANON_KEY: ci
     steps:
+      - name: La detección de cambios tiene que haber pasado
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::El job de detección de cambios no terminó bien; la suite no se da por pasada."
+          exit 1
+      - name: Solo documentación, se salta la suite
+        if: needs.changes.outputs.codigo != 'true'
+        run: echo "La PR solo toca documentación; este check pasa sin correr la suite."
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.codigo == 'true'
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.codigo == 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: needs.changes.outputs.codigo == 'true'
       - run: npm run typecheck
+        if: needs.changes.outputs.codigo == 'true'
       - run: npm run lint
+        if: needs.changes.outputs.codigo == 'true'
       - run: npm run test:coverage
+        if: needs.changes.outputs.codigo == 'true'
       - run: npm run build
+        if: needs.changes.outputs.codigo == 'true'
       - name: Empaquetar el MCP
+        if: needs.changes.outputs.codigo == 'true'
         run: npm run mcp:build
 
   database:
     name: Base de datos (pgTAP) y E2E
+    needs: changes
+    # Sin !cancelled() un fallo del job de detección dejaría este check en
+    # «skipped», y un check requerido skipped cuenta como éxito: la PR podría
+    # fusionarse sin suite. Así el job corre siempre y falla si la detección falló.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      - name: La detección de cambios tiene que haber pasado
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::El job de detección de cambios no terminó bien; la suite no se da por pasada."
+          exit 1
+      - name: Solo documentación, se salta la suite
+        if: needs.changes.outputs.codigo != 'true'
+        run: echo "La PR solo toca documentación; este check pasa sin correr la suite."
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.codigo == 'true'
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.codigo == 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: needs.changes.outputs.codigo == 'true'
       - uses: supabase/setup-cli@v1
+        if: needs.changes.outputs.codigo == 'true'
         with:
           version: latest
 
       - name: Arrancar Supabase local
+        if: needs.changes.outputs.codigo == 'true'
         run: |
           npm run mcp:build   # config.toml referencia supabase/functions/mcp/server.bundle.js
           cp supabase/functions/.env.example supabase/functions/.env
@@ -60,9 +145,11 @@ jobs:
           supabase start -x studio,imgproxy,vector,logflare
 
       - name: Tests pgTAP (RLS y RPC)
+        if: needs.changes.outputs.codigo == 'true'
         run: supabase test db
 
       - name: Variables del E2E
+        if: needs.changes.outputs.codigo == 'true'
         run: |
           supabase status -o env > /tmp/supabase.env
           set -a; . /tmp/supabase.env; set +a
@@ -74,11 +161,13 @@ jobs:
           } | tee .env.local >> "$GITHUB_ENV"
 
       - run: npx playwright install --with-deps chromium
+        if: needs.changes.outputs.codigo == 'true'
       - name: E2E (móvil, claro y oscuro)
+        if: needs.changes.outputs.codigo == 'true'
         run: npm run test:e2e -- --trace off
 
       - name: Informe del E2E
-        if: failure()
+        if: failure() && needs.changes.outputs.codigo == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
@@ -89,11 +178,11 @@ jobs:
           retention-days: 7
 
       - name: Registros de Supabase
-        if: failure()
+        if: failure() && needs.changes.outputs.codigo == 'true'
         run: docker ps -a --format '{{.Names}} {{.Status}}'
 
       - name: Parar Supabase
-        if: always()
+        if: always() && needs.changes.outputs.codigo == 'true'
         run: supabase stop --no-backup
 
   migrate:

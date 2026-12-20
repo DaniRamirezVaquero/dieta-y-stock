@@ -12,6 +12,7 @@ import { readMeasurements, readProfile } from './tools/person'
 import { RANGE_MAX_DAYS, readConfirmations, readPlan } from './tools/range'
 import { readShopping } from './tools/shopping'
 import { leaveDietDraft } from './tools/dietDraft'
+import { addExtraMeal } from './tools/extraMealWrite'
 import { addExtra, buyRow, unbuyRow } from './tools/shoppingWrite'
 import { readStock } from './tools/stock'
 
@@ -40,7 +41,8 @@ const STORES: Record<'fruteria' | 'carniceria' | 'mercadona' | 'otra', StoreKind
 const INSTRUCTIONS =
   'Datos reales de la app «Táper» del dueño de este conector: su perfil, objetivo, medidas y comidas, ' +
   'y el menú y la despensa de su casa. Con el token de lectura es solo lectura; con el de escritura también hay herramientas ' +
-  'para marcar la compra, y todas exigen que la persona lo confirme antes. Las cantidades del plan son ' +
+  'para marcar la compra, dejar una dieta como borrador y añadir una comida puntual estimada por ti, y todas exigen que la ' +
+  'persona lo confirme antes. Las cantidades del plan son ' +
   'por ración del dueño, en gramos y en crudo salvo que se diga otra cosa; para cocinar para toda la casa, cada comida de ' +
   'plan_del_dia trae «cocina_de_la_casa» con los gramos totales y por persona. No hay medidas ni macros de otras personas ' +
   'de la casa.'
@@ -229,6 +231,47 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
     },
     ({ alimento, gramos }) =>
       answer('anadir_extra_compra', (owner, { today }) => addExtra(owner, alimento, gramos ?? null, today)),
+  )
+  server.registerTool(
+    'anadir_comida_puntual',
+    {
+      title: 'Añadir una comida puntual estimada por ti',
+      description:
+        'Mete como comida puntual ya confirmada lo que la persona te dice que ha comido, con los macros estimados por ti mismo: no llames a Gemini ni a ninguna estimación externa, calcula tú las kcal y macros de cada persona en raciones típicas de España y crea un título corto. Por defecto es solo para el dueño del token («yo»); añade «otra» solo si la persona dice expresamente que también fue para la otra persona de la casa, con sus macros si difieren. Es solo estimación: no descuenta stock, sea fuera de casa o no. Sin fecha ni hora, hoy y ahora (Madrid); una fecha futura se rechaza porque es «he comido». Antes de llamar, propón título, texto, macros por persona, para quién y fecha/hora, y llama solo tras el sí.',
+      inputSchema: z.object({
+        titulo: z.string().trim().min(1).max(80).describe('Título corto creado por ti, p. ej. «Cerveza y tapa de ensaladilla»'),
+        texto: z.string().trim().min(1).max(500).describe('Lo que comió, tal como te lo contó, para que quede escrito'),
+        fecha: date('Día en que lo comió; por defecto, hoy'),
+        hora: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora no válida: usa HH:MM')
+          .optional()
+          .describe('Hora en que lo comió (HH:MM, Madrid); por defecto, ahora'),
+        fuera: z.boolean().default(false).describe('True si fue fuera de casa'),
+        personas: z
+          .array(
+            z.object({
+              quien: z.enum(['yo', 'otra']).describe('«yo» es el dueño del token; «otra», la otra persona de la casa'),
+              kcal: z.number().positive().max(5000).describe('Kcal estimadas por ti para esa persona'),
+              proteina_g: z.number().min(0).max(400).describe('Proteína estimada en gramos'),
+              hidratos_g: z.number().min(0).max(700).describe('Hidratos estimados en gramos'),
+              grasa_g: z.number().min(0).max(400).describe('Grasa estimada en gramos'),
+            }),
+          )
+          .min(1)
+          .max(2)
+          .refine((people) => new Set(people.map((person) => person.quien)).size === people.length, {
+            message: 'Cada persona puede ir una sola vez',
+          })
+          .describe('Una entrada por persona, con tus macros estimados; por defecto solo «yo»'),
+        confirmado: CONFIRMED,
+      }),
+      annotations: WRITE,
+    },
+    ({ titulo, texto, fecha, hora, fuera, personas }) =>
+      answer('anadir_comida_puntual', (owner, { now }) =>
+        addExtraMeal(owner, { titulo, texto, fecha, hora, fuera, personas }, now),
+      ),
   )
   server.registerTool(
     'importar_dieta',

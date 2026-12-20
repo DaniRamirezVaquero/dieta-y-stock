@@ -133,11 +133,21 @@ describe('servidor MCP', () => {
     const names = async (token: string) =>
       ((await rpc('tools/list', {}, token)).result?.tools as Array<{ name: string }> | undefined ?? []).map((tool) => tool.name)
     expect(await names(TOKEN)).not.toContain('marcar_comprado')
-    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'importar_dieta'])))
+    expect(await names(TOKEN)).not.toContain('anadir_comida_puntual')
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'importar_dieta'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
     expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
     const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
     expect(JSON.stringify(readOnly)).toMatch(/not found|desconocid|unknown|Tool/i)
+    const meal = {
+      titulo: 'Cerveza',
+      texto: 'Una cerveza',
+      personas: [{ quien: 'yo', kcal: 150, proteina_g: 1, hidratos_g: 12, grasa_g: 0 }],
+    }
+    const mealUnconfirmed = await rpc('tools/call', { name: 'anadir_comida_puntual', arguments: meal }, WRITE_TOKEN)
+    expect(JSON.stringify(mealUnconfirmed)).toMatch(/confirmado|invalid/i)
+    const mealReadOnly = await rpc('tools/call', { name: 'anadir_comida_puntual', arguments: { ...meal, confirmado: true } }, TOKEN)
+    expect(JSON.stringify(mealReadOnly)).toMatch(/not found|desconocid|unknown|Tool/i)
   })
 
   it.each(TOOLS)('%s responde con datos', async (name) => {

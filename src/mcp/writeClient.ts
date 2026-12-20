@@ -3,7 +3,7 @@ import type { Database } from '@/types/database'
 import { readEnv } from './env'
 
 // Lo único que el MCP puede escribir: POST a estas RPC (migración mcp_write). Nada de tablas, Auth ni Storage.
-export const WRITABLE_RPCS: ReadonlySet<string> = new Set(['mcp_buy', 'mcp_unbuy', 'mcp_add_shopping_extra', 'mcp_save_diet_draft'])
+export const WRITABLE_RPCS: ReadonlySet<string> = new Set(['mcp_buy', 'mcp_unbuy', 'mcp_add_shopping_extra', 'mcp_save_diet_draft', 'mcp_add_extra_meal'])
 
 const RPC_PATH = /^\/rest\/v1\/rpc\/([a-z_]+)$/
 

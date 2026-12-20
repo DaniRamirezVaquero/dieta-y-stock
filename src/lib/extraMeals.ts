@@ -80,7 +80,7 @@ export type ExtraMealRow = {
   }>
 }
 
-const ESTIMATE_SOURCES: readonly EstimateSource[] = ['google', 'gemini_app', 'manual', 'sizes']
+const ESTIMATE_SOURCES: readonly EstimateSource[] = ['google', 'gemini_app', 'manual', 'sizes', 'agente']
 
 function parseMissing(raw: unknown): ExtraMissing[] {
   if (!Array.isArray(raw)) return []
@@ -458,7 +458,8 @@ export function draftFromExtra(extra: ExtraMeal): ExtraMealDraft {
           protein: String(macros.protein),
           carbs: String(macros.carbs),
           fat: String(macros.fat),
-          source: estimate.source,
+          // Igual que en mealEstimateDraft: al editarla en la app pasa a «a mano» (el borrador no produce `agente`).
+          source: estimate.source === 'agente' ? 'manual' : estimate.source,
           panel: false,
         },
       }

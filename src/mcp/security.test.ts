@@ -83,10 +83,11 @@ describe('readOnlyFetch', () => {
 })
 
 describe('writeClient', () => {
-  it('solo deja POST a las tres RPC de escritura del MCP', () => {
+  it('solo deja POST a las RPC de escritura del MCP', () => {
     const rpc = (name: string) => `https://x.supabase.co/rest/v1/rpc/${name}`
-    for (const name of ['mcp_buy', 'mcp_unbuy', 'mcp_add_shopping_extra']) expect(() => assertWritable('POST', rpc(name))).not.toThrow()
+    for (const name of ['mcp_buy', 'mcp_unbuy', 'mcp_add_shopping_extra', 'mcp_save_diet_draft', 'mcp_add_extra_meal']) expect(() => assertWritable('POST', rpc(name))).not.toThrow()
     expect(() => assertWritable('POST', rpc('add_stock'))).toThrow()
+    expect(() => assertWritable('POST', rpc('save_extra_meal'))).toThrow()
     expect(() => assertWritable('POST', 'https://x.supabase.co/rest/v1/foods')).toThrow()
     expect(() => assertWritable('GET', rpc('mcp_buy'))).toThrow()
     expect(() => assertWritable('DELETE', 'https://x.supabase.co/rest/v1/stock_items')).toThrow()

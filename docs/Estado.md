@@ -10,8 +10,7 @@ Foto corta para coordinar sin releer la PRD entera. La fuente de verdad sigue si
 
 ## Hecho recientemente
 
-- 20-12-2026: fase 26 A5 (comida puntual estimada por el agente por el MCP: `anadir_comida_puntual` con macros estimados por el agente sin Gemini, solo para el dueño del token salvo que se pida también para la otra persona; PR 67).
-- 20-12-2026: mejora 91 (el botón «Resolver las comidas pendientes del día» ya no aparece por comidas de hoy, solo al mirar un día anterior con pendientes; PR 66).
+- 20-12-2026: mejora 91 (el botón «Resolver las comidas pendientes del día» ya no aparece por comidas de hoy, solo al mirar un día anterior con pendientes; PR en borrador).
 - 20-12-2026: mejora 57 (marca «Táper»: nombre, símbolo «Vapor sobre táper» en todos los formatos web y Android, y pantalla de carga animada con apertura, bucle y salida; PR en borrador). Falta rehacer y reinstalar el APK (`npm run android:apk`). Los estados de carga dentro de la app van en la mejora 89.
 - 19-12-2026: fase 55b completa («Añadir cualquier producto»): datos y RPC (PR 61) y pantallas (PR 62): hoja del «+» con cantidad separada («2 packs de agua»), «Crear a mano» con las dos tarjetas, Stock › Casa («Hay / No hay» que apunta en la lista) y cantidad recordada editable en la fila.
 - 19-12-2026: fase 26 A/A2/A3 (escritura del MCP con token de escritura, RPC `mcp_*` y auditoría `mcp_audit`): lectura `lista_de_la_compra`, `marcar_comprado`, `desmarcar_comprado`, `anadir_extra_compra` e `importar_dieta` (borrador que se revisa en «Importar dieta»); PR 52 y 53 y la de A2. Queda la escritura de plan y stock (resto de A, a pedir cuando Dani la quiera).

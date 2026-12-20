@@ -10,6 +10,7 @@ Foto corta para coordinar sin releer la PRD entera. La fuente de verdad sigue si
 
 ## Hecho recientemente
 
+- 20-12-2026: fase 26 A6 (confirmar una comida del plan por el MCP: `confirmar_comida` comida/saltada/fuera como en la app, con descuento de stock y olla/tanda en «comida» y estimación del agente en «fuera»; solo para el dueño del token salvo que se pida también para la otra persona; PR en borrador).
 - 20-12-2026: fase 26 A5 (comida puntual estimada por el agente por el MCP: `anadir_comida_puntual` con macros estimados por el agente sin Gemini, solo para el dueño del token salvo que se pida también para la otra persona; PR 67).
 - 20-12-2026: mejora 91 (el botón «Resolver las comidas pendientes del día» ya no aparece por comidas de hoy, solo al mirar un día anterior con pendientes; PR en borrador).
 - 20-12-2026: mejora 57 (marca «Táper»: nombre, símbolo «Vapor sobre táper» en todos los formatos web y Android, y pantalla de carga animada con apertura, bucle y salida; PR en borrador). Falta rehacer y reinstalar el APK (`npm run android:apk`). Los estados de carga dentro de la app van en la mejora 89.

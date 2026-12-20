@@ -46,6 +46,18 @@ describe('esqueletos de carga (mejora 89)', () => {
     expect(houseRows.length).toBe(2)
   })
 
+  it('Hoy despliega y marca solo la tarjeta estimada y le pasa la ref al aparecer', () => {
+    const ref = vi.fn()
+    const { container } = render(<TodaySkeleton scope="mine" nowIndex={3} nowCardRef={ref} />)
+    expect(ref).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(200))
+    const cards = container.querySelectorAll('[data-skeleton-meal]')
+    expect(cards.length).toBe(5)
+    expect(ref).toHaveBeenCalledWith(cards[3])
+    expect(cards[3].className).toContain('shadow-ahora')
+    expect(container.querySelectorAll('.shadow-ahora').length).toBe(1)
+  })
+
   it('Hoy reserva la línea de «Ver progreso» y Plan la de proteína/kcal de cada opción', () => {
     const today = render(<TodaySkeleton scope="house" />)
     act(() => vi.advanceTimersByTime(200))

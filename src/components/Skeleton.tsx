@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode, type Ref } from 'react'
 import { cn } from '@/lib/utils'
 import type { DayScope } from '@/routes/paths'
 
@@ -28,9 +28,21 @@ function SoftBar({ className }: { className?: string }) {
 }
 
 // Tarjeta con las medidas de Card/MealCard: radio, relleno y sombra del tema.
-function Shell({ className, children }: { className?: string; children: ReactNode }) {
+function Shell({
+  className,
+  children,
+  ref,
+  mealIndex,
+}: {
+  className?: string
+  children: ReactNode
+  ref?: Ref<HTMLDivElement>
+  mealIndex?: number
+}) {
   return (
     <div
+      ref={ref}
+      data-skeleton-meal={mealIndex}
       aria-hidden
       className={cn('flex flex-col gap-3 rounded-card bg-card p-3.5 shadow-recipiente dark:ring-1 dark:ring-border', className)}
     >
@@ -96,9 +108,19 @@ function PersonRowSkeleton() {
 }
 
 // Tarjeta de comida de Hoy: plegada deja hora y plato; desplegada añade ingredientes y botón.
-function MealCardSkeleton({ expanded = false, now = false }: { expanded?: boolean; now?: boolean }) {
+function MealCardSkeleton({
+  expanded = false,
+  now = false,
+  index,
+  ref,
+}: {
+  expanded?: boolean
+  now?: boolean
+  index?: number
+  ref?: Ref<HTMLDivElement>
+}) {
   return (
-    <Shell className={cn('gap-2.5', now && 'shadow-ahora')}>
+    <Shell ref={ref} mealIndex={index} className={cn('gap-2.5', now && 'shadow-ahora')}>
       <div className="flex items-center justify-between gap-2">
         <SoftBar className="h-4 w-24" />
         <SoftBar className="h-4 w-12" />
@@ -122,7 +144,18 @@ function MealCardSkeleton({ expanded = false, now = false }: { expanded?: boolea
 }
 
 // Hoy: selector de ámbito, resumen con las filas del ámbito guardado, comidas y «Añadir comida».
-export function TodaySkeleton({ scope }: { scope: DayScope }) {
+// `nowIndex` es la comida «Ahora» estimada sin datos del día (hora + horario propio, o la pedida en la
+// dirección): esa tarjeta va desplegada y marcada, y su ref la desplaza a su sitio al aparecer, para que
+// al llegar el contenido no haya salto desde arriba. Sin estimación, todas plegadas y sin desplazamiento.
+export function TodaySkeleton({
+  scope,
+  nowIndex = null,
+  nowCardRef,
+}: {
+  scope: DayScope
+  nowIndex?: number | null
+  nowCardRef?: Ref<HTMLDivElement>
+}) {
   const rows = scope === 'house' ? 2 : 1
   return (
     <SkeletonFrame variant="today">
@@ -135,11 +168,15 @@ export function TodaySkeleton({ scope }: { scope: DayScope }) {
             ))}
           </div>
         </Shell>
-        <MealCardSkeleton expanded />
-        <MealCardSkeleton expanded now />
-        <MealCardSkeleton />
-        <MealCardSkeleton />
-        <MealCardSkeleton />
+        {Array.from({ length: 5 }, (_, index) => (
+          <MealCardSkeleton
+            key={index}
+            index={index}
+            expanded={index === nowIndex}
+            now={index === nowIndex}
+            ref={index === nowIndex ? nowCardRef : undefined}
+          />
+        ))}
         <div aria-hidden className="flex min-h-11 items-center justify-center">
           <SoftBar className="h-[22px] w-36" />
         </div>

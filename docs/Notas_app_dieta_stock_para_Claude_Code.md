@@ -8,7 +8,7 @@
 
 ## Contexto
 
-- **Repo:** `DaniRamirezVaquero/gestion-dieta-stock` (privado), rama `master`. React + TypeScript + Vite, PWA Android con Capacitor / Health Connect.
+- **Repo:** `DaniRamirezVaquero/dieta-y-stock` (público), rama `master`. React + TypeScript + Vite, PWA Android con Capacitor / Health Connect.
 - **PRD:** `.claude/PRPs/prds/gestion-dieta-y-stock.prd.md` (fases 1–12b, 14–25, 27, 29–33, 35, 35b, 36, 37 completas; fases 26, 34, 38, 39, 40, 41, 42, 43 pendientes; fase 28 absorbida por la 43).
 - **Usuarios:** usuario 1 (admin) y usuario 2 (miembro). Dos personas, una casa. RLS por hogar en Supabase. Coste 0 € (planes gratuitos de Supabase y Vercel).
 - **Qué hace la app:** convertir la dieta de la nutricionista (que dice *qué* comer) en *cuántos gramos* por persona, y cruzar el plan con el stock real de casa. Éxito según el PRD: lista de la compra lista en menos de 15 minutos tras cada sesión, no tirar comida (como mucho 1 producto cada 15 días) y que no falte ningún ingrediente de la dieta.

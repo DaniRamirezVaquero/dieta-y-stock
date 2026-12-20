@@ -1,6 +1,7 @@
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
 import type { StorageLocation, StoreKind } from '@/lib/catalogLabels'
+import type { MealType } from '@/lib/dietLabels'
 import { isValidISODate, mondayOf, todayISO } from '@/lib/dates'
 import { fetchMyMembership } from '@/lib/household'
 import { MIN_TOKEN_LENGTH, tokenFrom, userIdForToken, type TokenOwner } from './auth'
@@ -13,6 +14,7 @@ import { RANGE_MAX_DAYS, readConfirmations, readPlan } from './tools/range'
 import { readShopping } from './tools/shopping'
 import { leaveDietDraft } from './tools/dietDraft'
 import { addExtraMeal } from './tools/extraMealWrite'
+import { confirmMealWrite } from './tools/confirmMealWrite'
 import { addExtra, buyRow, unbuyRow } from './tools/shoppingWrite'
 import { readStock } from './tools/stock'
 
@@ -41,7 +43,8 @@ const STORES: Record<'fruteria' | 'carniceria' | 'mercadona' | 'otra', StoreKind
 const INSTRUCTIONS =
   'Datos reales de la app «Táper» del dueño de este conector: su perfil, objetivo, medidas y comidas, ' +
   'y el menú y la despensa de su casa. Con el token de lectura es solo lectura; con el de escritura también hay herramientas ' +
-  'para marcar la compra, dejar una dieta como borrador y añadir una comida puntual estimada por ti, y todas exigen que la ' +
+  'para marcar la compra, dejar una dieta como borrador, añadir una comida puntual estimada por ti y confirmar una comida ' +
+  'del plan (comida, saltada o fuera), y todas exigen que la ' +
   'persona lo confirme antes. Las cantidades del plan son ' +
   'por ración del dueño, en gramos y en crudo salvo que se diga otra cosa; para cocinar para toda la casa, cada comida de ' +
   'plan_del_dia trae «cocina_de_la_casa» con los gramos totales y por persona. No hay medidas ni macros de otras personas ' +
@@ -188,6 +191,14 @@ function registerHouseTools(server: McpServer, answer: ReturnType<typeof reader>
   )
 }
 
+const MEALS: Record<'desayuno' | 'media_manana' | 'almuerzo' | 'merienda' | 'cena', MealType> = {
+  desayuno: 'breakfast',
+  media_manana: 'mid_morning',
+  almuerzo: 'lunch',
+  merienda: 'snack',
+  cena: 'dinner',
+}
+
 const CONFIRMED = z
   .literal(true)
   .describe('Solo true si la persona ha confirmado en la conversación esta acción concreta; antes, propónsela y espera')
@@ -271,6 +282,84 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
     ({ titulo, texto, fecha, hora, fuera, personas }) =>
       answer('anadir_comida_puntual', (owner, { now }) =>
         addExtraMeal(owner, { titulo, texto, fecha, hora, fuera, personas }, now),
+      ),
+  )
+  server.registerTool(
+    'confirmar_comida',
+    {
+      title: 'Confirmar una comida del plan',
+      description:
+        'Confirma una comida del plan como en la app: «comida» es que se comió lo planificado, con sus macros y su descuento de stock (incluida la olla o tanda si toca); «saltada» no apunta macros ni stock; «fuera» es que se comió fuera de casa, con el texto de lo que fue y los macros estimados por ti mismo (sin Gemini), sin descontar stock. Por defecto solo para el dueño del token («yo»); añade «otra» solo si la persona dice expresamente que también es para la otra persona de la casa. Sin fecha, hoy; no se confirman comidas futuras ni de hace más de 7 días, y una ya confirmada no se pisa (se corrige desde la app). Antes de llamar, propón comida, fecha, estado y para quién (y texto y macros si fue fuera), y llama solo tras el sí.',
+      inputSchema: z
+        .object({
+          comida: z
+            .enum(['desayuno', 'media_manana', 'almuerzo', 'merienda', 'cena'])
+            .describe('La comida del plan que se confirma'),
+          fecha: date('Día de la comida; por defecto, hoy'),
+          estado: z
+            .enum(['comida', 'saltada', 'fuera'])
+            .describe('«comida»: lo planificado; «saltada»: no se comió; «fuera»: se comió fuera de casa'),
+          texto: z
+            .string()
+            .trim()
+            .min(1)
+            .max(500)
+            .optional()
+            .describe('Solo con estado «fuera»: lo que comió, tal como te lo contó'),
+          personas: z
+            .array(
+              z.object({
+                quien: z.enum(['yo', 'otra']).describe('«yo» es el dueño del token; «otra», la otra persona de la casa'),
+                kcal: z.number().positive().max(5000).optional().describe('Solo «fuera»: kcal estimadas por ti para esa persona'),
+                proteina_g: z.number().min(0).max(400).optional().describe('Solo «fuera»: proteína estimada en gramos'),
+                hidratos_g: z.number().min(0).max(700).optional().describe('Solo «fuera»: hidratos estimados en gramos'),
+                grasa_g: z.number().min(0).max(400).optional().describe('Solo «fuera»: grasa estimada en gramos'),
+              }),
+            )
+            .min(1)
+            .max(2)
+            .refine((people) => new Set(people.map((person) => person.quien)).size === people.length, {
+              message: 'Cada persona puede ir una sola vez',
+            })
+            .describe('Una entrada por persona; por defecto solo «yo». Los macros solo con estado «fuera»'),
+          confirmado: CONFIRMED,
+        })
+        .refine(
+          (value) =>
+            value.estado === 'fuera'
+              ? value.texto !== undefined &&
+                value.personas.every(
+                  (person) =>
+                    person.kcal !== undefined &&
+                    person.proteina_g !== undefined &&
+                    person.hidratos_g !== undefined &&
+                    person.grasa_g !== undefined,
+                )
+              : value.texto === undefined &&
+                value.personas.every(
+                  (person) =>
+                    person.kcal === undefined &&
+                    person.proteina_g === undefined &&
+                    person.hidratos_g === undefined &&
+                    person.grasa_g === undefined,
+                ),
+          { message: 'El texto y los macros solo van con estado «fuera», y ahí son obligatorios' },
+        ),
+      annotations: WRITE,
+    },
+    ({ comida, fecha, estado, texto, personas }) =>
+      answer('confirmar_comida', (owner, { now }) =>
+        confirmMealWrite(
+          owner,
+          {
+            comida: MEALS[comida],
+            fecha,
+            estado,
+            texto,
+            personas,
+          },
+          now,
+        ),
       ),
   )
   server.registerTool(

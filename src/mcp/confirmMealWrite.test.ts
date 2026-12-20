@@ -1,0 +1,146 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DayData } from '@/lib/today'
+import { DAY, dayData } from '@/test/dayData'
+import { confirmMealWrite, type ConfirmMealInput } from './tools/confirmMealWrite'
+
+const rpc = vi.fn()
+vi.mock('./writeClient', () => ({ writeRpc: (...args: unknown[]) => rpc(...args) }))
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
+const OWNER = { userId: 'u1', householdId: 'h1' }
+const NOW = new Date(`${DAY}T16:00:00`)
+const deps = (data: DayData = dayData()) => ({
+  loadDay: async () => ({ data, error: null }),
+  loadBatch: async () => ({ data: { meals: [], away: [] }, error: null }),
+})
+const run = (input: ConfirmMealInput, data?: DayData) => confirmMealWrite(OWNER, input, NOW, deps(data))
+
+beforeEach(() => {
+  rpc.mockReset()
+  rpc.mockResolvedValue({ data: { fecha: DAY, comida: 'lunch', estado: 'comida', personas: ['yo'], faltas: [] }, error: null })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+describe('confirmar una comida del plan por el MCP (fase 26 A6)', () => {
+  it('«comida» manda los macros del plan y las líneas de stock de la propuesta, solo para mí', async () => {
+    const out = await run({ comida: 'lunch', estado: 'comida', personas: [{ quien: 'yo' }] })
+    expect(out).toMatchObject({
+      hecho: true,
+      detalle: { comida: 'Almuerzo', fecha: DAY, estado: 'comido según el plan', personas: ['yo'], mis_macros: { kcal: expect.any(Number) } },
+    })
+    const [name, args] = rpc.mock.calls[0]
+    expect(name).toBe('mcp_confirm_meal')
+    expect(args).toMatchObject({ person: 'u1', hid: 'h1', on_date: DAY, which_meal: 'lunch', estado: 'comida' })
+    expect(args.people).toHaveLength(1)
+    expect(args.people[0]).toMatchObject({ quien: 'yo', kcal: expect.any(Number) })
+    expect(args.lines.length).toBeGreaterThan(0)
+    // Todas las líneas son mías o de la olla: nada a nombre de la otra persona.
+    expect(args.lines.every((line: { user_id?: string }) => line.user_id === undefined || line.user_id === 'u1')).toBe(true)
+  })
+
+  it('«comida» para los dos incluye a la otra sin enseñar sus macros en la respuesta', async () => {
+    const out = await run({ comida: 'dinner', estado: 'comida', personas: [{ quien: 'yo' }, { quien: 'otra' }] })
+    expect(out).toMatchObject({ hecho: true, detalle: { personas: ['yo', 'otra persona'] } })
+    const args = rpc.mock.calls[0][1]
+    expect(args.people.map((person: { quien: string }) => person.quien)).toEqual(['yo', 'otra'])
+    const theirs = args.people[1].kcal as number
+    expect(JSON.stringify(out)).not.toContain(String(Math.round(theirs)))
+  })
+
+  it('«saltada» no lleva macros, líneas ni tanda', async () => {
+    const out = await run({ comida: 'snack', estado: 'saltada', personas: [{ quien: 'yo' }] })
+    expect(out).toMatchObject({ hecho: true, detalle: { comida: 'Merienda', estado: 'saltada' } })
+    expect(rpc.mock.calls[0][1]).toMatchObject({ estado: 'saltada', people: [{ quien: 'yo' }], lines: [], cooked: null })
+  })
+
+  it('«fuera» manda texto y macros estimados por persona, sin stock', async () => {
+    const out = await run({
+      comida: 'lunch',
+      estado: 'fuera',
+      texto: 'Una pizza',
+      personas: [
+        { quien: 'yo', kcal: 900, proteina_g: 35, hidratos_g: 110, grasa_g: 32 },
+        { quien: 'otra', kcal: 7771, proteina_g: 30, hidratos_g: 90, grasa_g: 25 },
+      ],
+    })
+    expect(out).toMatchObject({
+      hecho: true,
+      detalle: { estado: 'fuera de casa', personas: ['yo', 'otra persona'], mis_macros: { kcal: 900 } },
+    })
+    expect(JSON.stringify(out)).not.toContain('7771')
+    const args = rpc.mock.calls[0][1]
+    expect(args).toMatchObject({ estado: 'fuera', lines: [], cooked: null })
+    expect(args.people[0]).toEqual({ quien: 'yo', texto: 'Una pizza', kcal: 900, protein: 35, carbs: 110, fat: 32 })
+  })
+
+  it('macros fuera de «fuera», o «fuera» sin texto o sin macros, no toca nada', async () => {
+    expect(await run({ comida: 'lunch', estado: 'comida', personas: [{ quien: 'yo', kcal: 900 }] })).toMatchObject({ hecho: false })
+    expect(await run({ comida: 'lunch', estado: 'saltada', texto: 'Pizza', personas: [{ quien: 'yo' }] })).toMatchObject({ hecho: false })
+    expect(await run({ comida: 'lunch', estado: 'fuera', personas: [{ quien: 'yo', kcal: 900, proteina_g: 1, hidratos_g: 1, grasa_g: 1 }] })).toMatchObject({ hecho: false })
+    expect(await run({ comida: 'lunch', estado: 'fuera', texto: 'Pizza', personas: [{ quien: 'yo' }] })).toMatchObject({ hecho: false })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('fecha futura, pasada de plazo o persona repetida no toca nada', async () => {
+    expect(await run({ comida: 'lunch', fecha: '2026-11-04', estado: 'comida', personas: [{ quien: 'yo' }] })).toMatchObject({
+      hecho: false,
+      motivo: expect.stringContaining('aún no ha llegado'),
+    })
+    expect(await run({ comida: 'lunch', fecha: '2026-10-26', estado: 'comida', personas: [{ quien: 'yo' }] })).toMatchObject({
+      hecho: false,
+      motivo: expect.stringContaining('plazo'),
+    })
+    expect(await run({ comida: 'lunch', estado: 'comida', personas: [{ quien: 'yo' }, { quien: 'yo' }] })).toMatchObject({ hecho: false })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('«comida» de quien según el plan come fuera se rechaza sin tocar nada', async () => {
+    const data = dayData({
+      plan: { choices: [], personChoices: [], away: [{ date: DAY, meal: 'dinner', userId: 'u1' }], batches: [] },
+    })
+    expect(await run({ comida: 'dinner', estado: 'comida', personas: [{ quien: 'yo' }] }, data)).toMatchObject({
+      hecho: false,
+      motivo: expect.stringContaining('fuera de casa'),
+    })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('ya confirmada no se pisa', async () => {
+    const data = dayData({
+      confirmations: [
+        {
+          date: DAY,
+          meal: 'lunch',
+          missing: [],
+          logs: [{ userId: 'u1', status: 'eaten', awaySize: null, macros: { kcal: 800, protein: 60, carbs: 80, fat: 20 } }],
+        },
+      ],
+    })
+    expect(await run({ comida: 'lunch', estado: 'saltada', personas: [{ quien: 'yo' }] }, data)).toMatchObject({
+      hecho: false,
+      motivo: expect.stringContaining('ya está confirmada'),
+    })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('errores conocidos en español y sin filtrar el motivo interno', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'already_confirmed' } })
+    expect(await run({ comida: 'lunch', estado: 'comida', personas: [{ quien: 'yo' }] })).toMatchObject({
+      hecho: false,
+      motivo: expect.stringContaining('ya está confirmada'),
+    })
+    rpc.mockResolvedValue({ data: null, error: { message: 'relation secreta' } })
+    const out = await run({ comida: 'lunch', estado: 'comida', personas: [{ quien: 'yo' }] })
+    expect(out).toMatchObject({ hecho: false })
+    expect(JSON.stringify(out)).not.toContain('secreta')
+  })
+
+  it('las faltas de stock salen con nombre', async () => {
+    rpc.mockResolvedValue({
+      data: { faltas: [{ food_id: 'f-pollo', dish_id: null, quantity: 120 }] },
+      error: null,
+    })
+    const out = await run({ comida: 'lunch', estado: 'comida', personas: [{ quien: 'yo' }] })
+    expect(out).toMatchObject({ hecho: true, detalle: { faltaban_en_casa: [{ cantidad: 120 }] } })
+  })
+})

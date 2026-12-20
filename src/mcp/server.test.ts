@@ -134,7 +134,8 @@ describe('servidor MCP', () => {
       ((await rpc('tools/list', {}, token)).result?.tools as Array<{ name: string }> | undefined ?? []).map((tool) => tool.name)
     expect(await names(TOKEN)).not.toContain('marcar_comprado')
     expect(await names(TOKEN)).not.toContain('anadir_comida_puntual')
-    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'importar_dieta'])))
+    expect(await names(TOKEN)).not.toContain('confirmar_comida')
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'confirmar_comida', 'importar_dieta'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
     expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
     const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
@@ -148,6 +149,17 @@ describe('servidor MCP', () => {
     expect(JSON.stringify(mealUnconfirmed)).toMatch(/confirmado|invalid/i)
     const mealReadOnly = await rpc('tools/call', { name: 'anadir_comida_puntual', arguments: { ...meal, confirmado: true } }, TOKEN)
     expect(JSON.stringify(mealReadOnly)).toMatch(/not found|desconocid|unknown|Tool/i)
+    const confirm = { comida: 'cena', estado: 'saltada', personas: [{ quien: 'yo' }] }
+    const confirmUnconfirmed = await rpc('tools/call', { name: 'confirmar_comida', arguments: confirm }, WRITE_TOKEN)
+    expect(JSON.stringify(confirmUnconfirmed)).toMatch(/confirmado|invalid/i)
+    const confirmReadOnly = await rpc('tools/call', { name: 'confirmar_comida', arguments: { ...confirm, confirmado: true } }, TOKEN)
+    expect(JSON.stringify(confirmReadOnly)).toMatch(/not found|desconocid|unknown|Tool/i)
+    const confirmBadMacros = await rpc(
+      'tools/call',
+      { name: 'confirmar_comida', arguments: { comida: 'cena', estado: 'comida', personas: [{ quien: 'yo', kcal: 900 }], confirmado: true } },
+      WRITE_TOKEN,
+    )
+    expect(JSON.stringify(confirmBadMacros)).toMatch(/fuera|invalid/i)
   })
 
   it.each(TOOLS)('%s responde con datos', async (name) => {

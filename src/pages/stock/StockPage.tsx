@@ -16,7 +16,7 @@ import type { Food } from '@/lib/foods'
 import { markHouseholdMissing } from '@/lib/householdItems'
 import { matchFoods } from '@/lib/foodAppearances'
 import type { StockItem } from '@/lib/stock'
-import { groupByFood, groupPlaceText, groupQuantityText, presentFoods, stockQuantityText, stockSummary } from '@/lib/stockView'
+import { groupByFood, groupPlaceText, groupQuantityText, presentFoods, stockQuantityText } from '@/lib/stockView'
 import { isString, usePersistedState } from '@/lib/usePersistedState'
 import { ROUTES, stockFoodPath } from '@/routes/paths'
 import { PlanLoadError } from '../plan/PlanLoadError'
@@ -46,16 +46,6 @@ const SECTION_OPTIONS = [
 const HOUSE_PARAM_VALUE = 'casa'
 
 const isLocation = (value: string | null): value is StorageLocation => value !== null && value in LOCATION_LABEL
-
-function subtitleOf(data: StockData): string {
-  const { products, opened } = stockSummary(data.items)
-  if (products === 0) {
-    return presentFoods(food(data), data.presence, 'all').length > 0 ? 'Sin envases en casa' : 'Nada en casa todavía'
-  }
-  const productsText = products === 1 ? '1 producto' : `${products} productos`
-  if (opened === 0) return `${productsText} en casa`
-  return `${productsText} en casa · ${opened === 1 ? '1 abierto' : `${opened} abiertos`}`
-}
 
 type PreparedSectionProps = {
   rows: StockItem[]
@@ -159,7 +149,6 @@ export function StockPage() {
     <>
       <PageHeader
         title="Stock"
-        subtitle={data ? subtitleOf(data) : undefined}
         action={
           <div className="flex gap-2">
             <Button asChild size="icon" variant="outline">

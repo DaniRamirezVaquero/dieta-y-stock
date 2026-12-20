@@ -6,7 +6,9 @@ type OptionInfoLineProps = { info?: OptionInfo; userId?: string }
 // Subtítulo de una opción: proteína y kcal de la ración de esa persona y si hay en casa lo que pide. Una opción muy por
 // debajo de lo que le toca a la comida lo dice, pero no se bloquea.
 export function OptionInfoLine({ info, userId }: OptionInfoLineProps) {
-  if (!info) return null
+  // La info llega después que el plan: mientras tanto se reserva el alto de su línea
+  // (text-label) para que la tarjeta no salte cuando aparecen proteína y kcal.
+  if (!info) return <span aria-hidden data-option-info-pending className="block h-[17px]" />
   const macros = userId ? (info.macros.get(userId) ?? null) : null
   const warning = macros ? lowText(macros) : null
   const stock = info.stock

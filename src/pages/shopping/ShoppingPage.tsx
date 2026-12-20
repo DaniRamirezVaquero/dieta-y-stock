@@ -318,7 +318,7 @@ export function ShoppingPage() {
         title="Compra"
         subtitle={
           <span className="block tabular-nums">
-            {ready && statics ? formatDateRange(monday, statics.range.end) : formatWeekRange(monday)} · ya descontado el stock
+            {ready && statics ? formatDateRange(monday, statics.range.end) : formatWeekRange(monday)}
           </span>
         }
         action={

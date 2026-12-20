@@ -45,4 +45,16 @@ describe('esqueletos de carga (mejora 89)', () => {
     const houseRows = house.container.querySelectorAll('[data-skeleton="today"] .divide-y > div')
     expect(houseRows.length).toBe(2)
   })
+
+  it('Hoy reserva la línea de «Ver progreso» y Plan la de proteína/kcal de cada opción', () => {
+    const today = render(<TodaySkeleton scope="house" />)
+    act(() => vi.advanceTimersByTime(200))
+    expect(today.container.querySelectorAll('[data-skeleton-trend]').length).toBe(2)
+    today.unmount()
+
+    const plan = render(<PlanSkeleton />)
+    act(() => vi.advanceTimersByTime(200))
+    // Cuatro tarjetas con dos opciones: ocho líneas de info reservadas.
+    expect(plan.container.querySelectorAll('[data-skeleton-option-info]').length).toBe(8)
+  })
 })

@@ -216,7 +216,7 @@ describe('ShoppingPage lista', () => {
     expect(screen.getByRole('heading', { name: 'Mercadona' })).toBeInTheDocument()
     expect(screen.getAllByText(/^faltan \d+$/).length).toBeGreaterThanOrEqual(3)
     expect(screen.getByText(/^Llevas 0 de \d+$/)).toBeInTheDocument()
-    expect(screen.getByText('2–8 nov · ya descontado el stock')).toBeInTheDocument()
+    expect(screen.getByText('2–8 nov')).toBeInTheDocument()
     expect(rowOf('Pechuga de pollo')).not.toBeChecked()
   })
 
@@ -1189,7 +1189,7 @@ describe('ShoppingPage hasta el final de la dieta', () => {
     setup(`/compra?semana=${WEEK1}`)
     expect(await screen.findByRole('heading', { name: 'Compra de la semana 2' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Toda la dieta' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('26 oct – 8 nov · ya descontado el stock')).toBeInTheDocument()
+    expect(screen.getByText('26 oct – 8 nov')).toBeInTheDocument()
     expect(within(weekGroup()).getByRole('checkbox', { name: /Zanahoria/ })).toBeInTheDocument()
     expect(within(weekGroup()).queryByRole('checkbox', { name: /Pechuga de pollo/ })).not.toBeInTheDocument()
     // Lo que se congela va entero al grupo principal.
@@ -1254,7 +1254,7 @@ describe('ShoppingPage hasta el final de la dieta', () => {
     expect(await screen.findByRole('heading', { name: 'Carnicería' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Compra de la semana/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Esta semana' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('26 oct – 1 nov · ya descontado el stock')).toBeInTheDocument()
+    expect(screen.getByText('26 oct – 1 nov')).toBeInTheDocument()
     expect(mocks.loadShoppingStatic).toHaveBeenCalledWith('h1', WEEK1, '2026-10-28', 'week')
   })
 

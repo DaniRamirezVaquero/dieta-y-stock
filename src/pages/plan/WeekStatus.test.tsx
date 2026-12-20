@@ -39,7 +39,7 @@ describe('OptionInfoLine', () => {
     expect(screen.getByText(/muy baja en proteína y kcal/)).toBeInTheDocument()
   })
 
-  it('cada persona ve lo suyo y sin datos no pinta nada', () => {
+  it('cada persona ve lo suyo y sin datos reserva el alto de la línea', () => {
     const info: OptionInfo = {
       macros: new Map([
         ['u1', { protein: 30, kcal: 400, lowProtein: false, lowKcal: false }],
@@ -50,7 +50,8 @@ describe('OptionInfoLine', () => {
     const { container, rerender } = render(<OptionInfoLine info={info} userId="u2" />)
     expect(screen.getByText('20 g proteína · 300 kcal')).toBeInTheDocument()
     rerender(<OptionInfoLine info={undefined} userId="u2" />)
-    expect(container).toBeEmptyDOMElement()
+    expect(container.querySelector('[data-option-info-pending]')).not.toBeNull()
+    expect(screen.queryByText(/proteína/)).not.toBeInTheDocument()
   })
 })
 

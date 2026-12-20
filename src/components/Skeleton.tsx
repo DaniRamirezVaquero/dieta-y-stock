@@ -85,6 +85,12 @@ function PersonRowSkeleton() {
         <span className="absolute inset-y-0 left-0 w-2/5 rounded-full bg-primary" />
       </span>
       <SoftBar className="h-4 w-3/4" />
+      {/* La línea de tendencia («Ver progreso») llega con los datos: se reserva su alto (min-h-11)
+          para que la tarjeta no salte al aparecer. */}
+      <div data-skeleton-trend className="flex min-h-11 items-center justify-between gap-2">
+        <SoftBar className="h-4 w-36" />
+        <SoftBar className="h-4 w-24" />
+      </div>
     </div>
   )
 }
@@ -164,9 +170,12 @@ function PlanMealSkeleton() {
       {[0, 1].map((option) => (
         <div key={option} className="flex min-h-11 items-start gap-3 py-2">
           <span aria-hidden className="mt-0.5 size-[22px] shrink-0 rounded-full border-2 border-border" />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex min-w-0 flex-1 flex-col">
             <Bar className="h-[22px] w-3/5" />
-            <SoftBar className="h-4 w-2/5" />
+            {/* Proteína, kcal y stock de la opción: una línea de text-label reservada. */}
+            <span data-skeleton-option-info className="flex h-[17px] items-center">
+              <SoftBar className="h-4 w-3/5" />
+            </span>
           </span>
         </div>
       ))}

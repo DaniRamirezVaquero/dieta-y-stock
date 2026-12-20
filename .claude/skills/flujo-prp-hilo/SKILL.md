@@ -60,4 +60,5 @@ No abras la app ni hagas capturas. Cuando la PR exista:
   1. Un subagente con `model: opus` diseña el boceto (lee antes `DESIGN.md` y `PRODUCT.md`).
   2. Lo construye como **artefacto de Claude** (desde el 18-12-2026; no HTML adjunto) y enlaza el artefacto en el mensaje, para que Dani pueda señalar elementos y mencionarlos en el chat. Los HTML antiguos se quedan. Nunca un enlace a GitHub, donde solo se ve el código.
   3. Una vez aprobado, la implementación la hacen subagentes con `model: sonnet`.
+- El repo es público: en issues, PR, commits y docs, sin nombres propios de personas ni datos sensibles («usuario 1» / «usuario 2», «el nutricionista»); nunca tokens ni claves.
 - Habla en español.

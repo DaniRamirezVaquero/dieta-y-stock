@@ -452,7 +452,7 @@ describe('DaySummary: línea de tendencia (fase 43)', () => {
 describe('DaySummary: contador de proteína por comida (mejora 100)', () => {
   it('en Casa, una fila por persona con 4 puntos y texto accesible', () => {
     setup(true, people())
-    expect(screen.getAllByText(/de 4 comidas con proteína/)).toHaveLength(2)
+    expect(screen.getAllByText(/de 4 comidas con proteína suficiente/)).toHaveLength(2)
     expect(document.querySelectorAll('[data-protein-dot]')).toHaveLength(8)
     expect(screen.getAllByText('Proteína por comida')).toHaveLength(2)
   })
@@ -469,6 +469,22 @@ describe('DaySummary: contador de proteína por comida (mejora 100)', () => {
     const dots = [...document.querySelectorAll('[data-protein-dot]')]
     expect(dots).toHaveLength(4)
     expect(dots[1]).toHaveAttribute('data-protein-dot', 'filled')
+  })
+
+  it('una comida a la mitad de su umbral deja media pelotita y el texto accesible lo distingue', () => {
+    const list = people()
+    const weightKg = list[0].status.status === 'ready' ? (list[0].status.target.weightKg ?? 80) : 80
+    const confirmed: MealConfirmation = {
+      date: DAY,
+      meal: 'lunch',
+      missing: [],
+      // Almuerzo: umbral 0,4 g/kg; justo la mitad.
+      logs: [{ userId: list[0].member.userId, status: 'eaten', awaySize: null, macros: { kcal: 300, protein: 0.2 * weightKg, carbs: 0, fat: 0 } }],
+    }
+    setup(true, [list[0]], [confirmed])
+    const dots = [...document.querySelectorAll('[data-protein-dot]')]
+    expect(dots[1]).toHaveAttribute('data-protein-dot', 'half')
+    expect(screen.getByText(/a medias/)).toBeInTheDocument()
   })
 
   it('sin peso en el objetivo no sale la línea', () => {

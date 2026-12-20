@@ -144,26 +144,35 @@ function ProteinMealsLine({ entry, confirmations, date }: { entry: DayPerson; co
   )
   const dots = proteinMealDots(proteinByMeal, weightKg)
   if (!dots) return null
-  const count = dots.filter(Boolean).length
+  const full = dots.filter((dot) => dot === 1).length
+  const half = dots.filter((dot) => dot === 0.5).length
+  const count = full + half / 2
+  const countLabel = Number.isInteger(count) ? String(count) : count.toFixed(1).replace('.', ',')
   return (
     <span className={MACRO_LINE}>
-      <span className="sr-only">{count} de 4 comidas con proteína</span>
+      <span className="sr-only">
+        {full} de 4 comidas con proteína suficiente{half > 0 ? ` y ${half} a medias` : ''}
+      </span>
       <span aria-hidden className="flex items-center gap-2">
         Proteína por comida
         <span className="flex items-center gap-1.5">
-          {dots.map((filled, index) => (
+          {dots.map((dot, index) => (
             <span
               key={index}
-              data-protein-dot={filled ? 'filled' : 'empty'}
+              data-protein-dot={dot === 1 ? 'filled' : dot === 0.5 ? 'half' : 'empty'}
               className={cn(
-                'size-2.5 rounded-full border',
-                filled ? 'border-transparent bg-person-1' : 'border-muted-foreground/50 bg-transparent',
-                filled && entry.person === 2 && 'bg-person-2',
+                'relative size-2.5 overflow-hidden rounded-full border',
+                dot === 1 ? 'border-transparent bg-person-1' : 'border-muted-foreground/50 bg-transparent',
+                dot === 1 && entry.person === 2 && 'bg-person-2',
               )}
-            />
+            >
+              {dot === 0.5 && (
+                <span className={cn('absolute inset-y-0 left-0 w-1/2 bg-person-1', entry.person === 2 && 'bg-person-2')} />
+              )}
+            </span>
           ))}
         </span>
-        <span className="tabular-nums">{count}/4</span>
+        <span className="tabular-nums">{countLabel}/4</span>
       </span>
     </span>
   )

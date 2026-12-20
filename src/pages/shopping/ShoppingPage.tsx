@@ -15,7 +15,7 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { FoldSection } from '@/components/FoldSection'
-import { Loading } from '@/components/Loading'
+import { ShoppingSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { StickySaveBar } from '@/components/StickySaveBar'
 import { Segmented } from '@/components/Segmented'
@@ -373,7 +373,7 @@ export function ShoppingPage() {
     return (
       <>
         {header}
-        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <Loading />}
+        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <ShoppingSkeleton />}
       </>
     )
   }

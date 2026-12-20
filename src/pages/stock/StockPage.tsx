@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
-import { Loading } from '@/components/Loading'
+import { StockSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { SearchBox } from '@/components/SearchBox'
 import { Segmented } from '@/components/Segmented'
@@ -211,7 +211,7 @@ export function StockPage() {
             }}
           />
         )}
-        {!data && !loadError && <Loading />}
+        {!data && !loadError && <StockSkeleton />}
         {loadError && <PlanLoadError message={loadError} onRetry={() => void reload()} />}
         {shown && isEmpty && (
           <Card>

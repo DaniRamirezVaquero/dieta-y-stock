@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { proteinMealDots } from './proteinMeals'
 
-describe('proteinMealDots (mejora 100)', () => {
+describe('proteinMealDots (mejora 100: contador en el resumen)', () => {
   it('umbral exacto 0,4 g/kg: llegar justo suma, quedarse corto no', () => {
     // 75 kg → 30 g por comida.
     expect(proteinMealDots({ breakfast: 30, lunch: 29.9, snack: 45, dinner: 0 }, 75)).toEqual([true, false, true, false])

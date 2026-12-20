@@ -19,6 +19,11 @@ export type NotificationItem =
       // Fase 34 A: corte del alimento en cada plato de ese día («en filetes»), con los gramos y la comida. Puede faltar
       // si la función se despliega antes que la migración.
       cuts?: Array<{ prep: string; grams?: number | null; meal: MealKey }>
+      // Fase 54: paquetes numerados del congelador etiquetados para ese día, por número. Puede faltar si la función
+      // se despliega antes que la migración.
+      packs?: Array<{ no: number; grams: number; meal: MealKey; cut?: string | null }>
+      // Fase 54: fracción útil al descongelar (0,72 = de 500 g congelados salen 360 g); null o ausente = pesa igual.
+      thaw_yield?: number | null
     }
   | { type: 'dish'; name: string; quantity: number; meal: MealKey }
   // Solo los alimentos con «Abierto dura» (open_days): el resto de abiertos no avisa.
@@ -208,18 +213,43 @@ function foodAmount(item: Extract<NotificationItem, { type: 'food' }>): string |
   return rest > 0.5 ? `${label} + ${Math.round(rest)} g` : `${label} de ${Math.round(packGrams)} g`
 }
 
+// Gramos que pesan aún congelados para obtener esos gramos útiles (el stock y el plan van en peso útil);
+// null si el alimento pesa igual. Misma cuenta que frozenFromUseful (src/lib/thawYield.ts).
+function frozenGrams(item: Extract<NotificationItem, { type: 'food' }>, useful: number | null | undefined): number | null {
+  const ratio = item.thaw_yield
+  if (!isPositive(useful) || !isPositive(ratio) || ratio >= 1) return null
+  return Math.round(useful / ratio)
+}
+
+const frozenText = (item: Extract<NotificationItem, { type: 'food' }>, useful: number | null | undefined): string => {
+  const frozen = frozenGrams(item, useful)
+  return frozen === null ? '' : `${frozen} g congelados, `
+}
+
 function thawBody(items: NotificationItem[]): string {
   const parts = items.flatMap((item) => {
+    if (item.type === 'food' && item.packs && item.packs.length > 0) {
+      // Paquetes numerados de ese día (fase 54): se nombran por su número, como en el aviso de la app, con los
+      // gramos congelados a sacar; el corte solo si todos comparten el mismo.
+      const packs = [...item.packs].sort((a, b) => a.no - b.no)
+      const label = packs.length === 1 ? `paquete nº ${packs[0].no}` : `paquetes nº ${packs.map((pack) => pack.no).join(' y ')}`
+      const cuts = [...new Set(packs.map((pack) => pack.cut).filter(Boolean))]
+      const cut = cuts.length === 1 ? `${cuts[0]}, ` : ''
+      const useful = packs.reduce((sum, pack) => sum + pack.grams, 0)
+      const frozen = frozenGrams(item, useful)
+      const amount = frozen === null ? `${Math.round(useful)} g, ` : `${frozen} g congelados, `
+      return [`${lowerFirst(item.name)} (${cut}${label}, ${amount}${MEAL_SHORT[packs[0].meal]})`]
+    }
     if (item.type === 'food' && item.cuts && item.cuts.length > 0) {
       // Una línea por corte y comida, con sus gramos, sin sumarlos en un total mudo.
       return item.cuts.map((cut) => {
         const grams = isPositive(cut.grams) ? `${Math.round(cut.grams)} g, ` : ''
-        return `${lowerFirst(item.name)} (${cut.prep}, ${grams}${MEAL_SHORT[cut.meal]})`
+        return `${lowerFirst(item.name)} (${cut.prep}, ${grams}${frozenText(item, cut.grams)}${MEAL_SHORT[cut.meal]})`
       })
     }
     if (item.type === 'food') {
       const amount = foodAmount(item)
-      return [`${lowerFirst(item.name)} (${amount ? `${amount}, ` : ''}${MEAL_SHORT[item.meal]})`]
+      return [`${lowerFirst(item.name)} (${amount ? `${amount}, ` : ''}${frozenText(item, item.grams)}${MEAL_SHORT[item.meal]})`]
     }
     if (item.type === 'dish') return [`${lowerFirst(item.name)}, ${servingsText(item.quantity)} (${MEAL_SHORT[item.meal]})`]
     return []

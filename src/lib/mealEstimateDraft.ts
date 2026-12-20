@@ -3,7 +3,8 @@ import type { EstimateSource, MealLog } from '@/lib/mealLogs'
 import { formatNumber, scaleMacros, type Macros } from '@/lib/nutrition'
 import { LIMITS, TEXT_MAX } from '../../supabase/functions/_shared/mealEstimate.ts'
 
-export type DraftSource = Exclude<EstimateSource, 'sizes'>
+// El borrador de la app nunca produce `sizes` (eso es «a ojo») ni `agente` (solo entra por el MCP, fase 26 A5).
+export type DraftSource = Exclude<EstimateSource, 'sizes' | 'agente'>
 export type EstimateField = 'kcal' | 'protein' | 'carbs' | 'fat'
 
 // Lo que una persona tiene escrito en «¿Qué comiste?»: los números son lo del input (texto), `source` de dónde vienen
@@ -87,5 +88,6 @@ export function draftFromLog(log: MealLog): EstimateDraft {
   if (!estimate) return EMPTY_DRAFT
   const text = estimate.text ?? ''
   if (estimate.source === 'sizes' || !macros) return { ...EMPTY_DRAFT, text }
-  return applyEstimate({ ...EMPTY_DRAFT, text }, macros, estimate.source)
+  // Lo estimado por el agente, al editarlo en la app, pasa a «a mano»: el borrador no puede volver a producir `agente`.
+  return applyEstimate({ ...EMPTY_DRAFT, text }, macros, estimate.source === 'agente' ? 'manual' : estimate.source)
 }

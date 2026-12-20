@@ -1,7 +1,8 @@
--- Fase 26 A/A3: RPC de escritura del MCP (compra). Solo service_role las ejecuta y actúan como la persona del token.
+-- Fase 26 A/A3/A5: RPC de escritura del MCP (compra y comida puntual estimada por el agente). Solo service_role las
+-- ejecuta y actúan como la persona del token.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(33);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -91,7 +92,69 @@ select throws_ok(format($f$select public.mcp_buy('33333333-3333-3333-3333-333333
   pg_temp.hid(), pg_temp.food('pollo')), 'P0001', 'not_member', 'el intruso no actúa en la casa A');
 select throws_ok(format($f$select public.mcp_buy('11111111-1111-1111-1111-111111111111', %L, gen_random_uuid(), 100, 'fridge', '2026-12-07')$f$,
   pg_temp.hid()), 'P0001', 'invalid_food', 'un alimento que no es de la casa no entra');
-select is((select count(*)::int from public.mcp_audit), 5, 'cada escritura dejó su fila de auditoría');
+-- 20-21. Comida puntual del agente (A5): un usuario normal no la ejecuta y el intruso no actúa en la casa A
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select throws_ok(format($f$select public.mcp_add_extra_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, '14:35', 'Cerveza', true,
+  '[{"quien":"yo","texto":"Una cerveza","kcal":210,"proteina_g":2,"hidratos_g":18,"grasa_g":0}]'::jsonb)$f$,
+  pg_temp.hid()), '42501', null, 'un usuario normal no mete puntuales por el MCP');
+reset role;
+select set_config('role', 'service_role', true);
+select throws_ok(format($f$select public.mcp_add_extra_meal('33333333-3333-3333-3333-333333333333', %L,
+  (now() at time zone 'Europe/Madrid')::date, '14:35', 'Cerveza', true,
+  '[{"quien":"yo","texto":"Una cerveza","kcal":210,"proteina_g":2,"hidratos_g":18,"grasa_g":0}]'::jsonb)$f$,
+  pg_temp.hid()), 'P0001', 'not_member', 'el intruso no mete puntuales en la casa A');
+
+-- 22-26. Solo para el dueño del token: queda confirmada, con fuente agente y auditada
+select lives_ok(format($f$select public.mcp_add_extra_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, '14:35', 'Cerveza Alhambra Roja', true,
+  '[{"quien":"yo","texto":"Una Alhambra Reserva Roja de 33 cl","kcal":210,"proteina_g":2,"hidratos_g":18,"grasa_g":0}]'::jsonb)$f$,
+  pg_temp.hid()), 'mete la puntual solo para mí');
+select is((select count(*)::int from public.extra_meals where household_id = pg_temp.hid() and name = 'Cerveza Alhambra Roja'),
+  1, 'la puntual existe');
+select is((select count(*)::int from public.extra_meal_people x
+  join public.extra_meals e on e.household_id = x.household_id and e.id = x.extra_meal_id
+  where x.household_id = pg_temp.hid() and e.name = 'Cerveza Alhambra Roja'
+    and x.user_id = '11111111-1111-1111-1111-111111111111'
+    and x.source = 'estimate' and x.estimate_source = 'agente' and x.confirmed_at is not null),
+  1, 'confirmada para mí con fuente agente');
+select is((select x.kcal::int from public.extra_meal_people x
+  join public.extra_meals e on e.household_id = x.household_id and e.id = x.extra_meal_id
+  where x.household_id = pg_temp.hid() and e.name = 'Cerveza Alhambra Roja'),
+  210, 'con los macros estimados por el agente');
+select is((select count(*)::int from public.mcp_audit where tool = 'anadir_comida_puntual'
+  and detail->'people'->0->>'quien' = 'yo' and not (detail ? 'texto')),
+  1, 'auditada sin texto libre');
+
+-- 27-29. Para los dos, con macros por persona
+select lives_ok(format($f$select public.mcp_add_extra_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date - 1, '21:15', 'Pizza compartida', false,
+  '[{"quien":"yo","texto":"Media pizza cada uno","kcal":600,"proteina_g":25,"hidratos_g":70,"grasa_g":22},
+    {"quien":"otra","texto":"Media pizza cada uno","kcal":450,"proteina_g":20,"hidratos_g":55,"grasa_g":16}]'::jsonb)$f$,
+  pg_temp.hid()), 'mete la puntual para los dos');
+select is((select count(*)::int from public.extra_meal_people x
+  join public.extra_meals e on e.household_id = x.household_id and e.id = x.extra_meal_id
+  where x.household_id = pg_temp.hid() and e.name = 'Pizza compartida' and x.confirmed_at is not null),
+  2, 'confirmada para los dos');
+select is((select x.kcal::int from public.extra_meal_people x
+  join public.extra_meals e on e.household_id = x.household_id and e.id = x.extra_meal_id
+  where x.household_id = pg_temp.hid() and e.name = 'Pizza compartida'
+    and x.user_id = '22222222-2222-2222-2222-222222222222'),
+  450, 'la otra persona lleva sus macros');
+
+-- 30-32. Fecha futura y macros inválidos se rechazan sin crear nada
+select throws_ok(format($f$select public.mcp_add_extra_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date + 1, '14:35', 'Mañana', true,
+  '[{"quien":"yo","texto":"Lo que sea","kcal":100,"proteina_g":1,"hidratos_g":10,"grasa_g":1}]'::jsonb)$f$,
+  pg_temp.hid()), 'P0001', 'future', 'una fecha futura se rechaza');
+select throws_ok(format($f$select public.mcp_add_extra_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, '14:35', 'Imposible', true,
+  '[{"quien":"yo","texto":"Lo que sea","kcal":6000,"proteina_g":1,"hidratos_g":10,"grasa_g":1}]'::jsonb)$f$,
+  pg_temp.hid()), 'P0001', 'invalid_extra', 'unas kcal fuera de rango se rechazan');
+select is((select count(*)::int from public.extra_meals where household_id = pg_temp.hid()),
+  2, 'los rechazos no crearon ninguna puntual');
+
+select is((select count(*)::int from public.mcp_audit), 7, 'cada escritura dejó su fila de auditoría');
 
 select * from finish();
 rollback;

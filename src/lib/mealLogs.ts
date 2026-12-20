@@ -10,8 +10,9 @@ import type { Database } from '@/types/database'
 
 export type MealStatus = Database['public']['Enums']['meal_status']
 export type AwaySize = Database['public']['Enums']['away_size']
-// De dónde salen las cifras de una comida fuera o libre (fase 50): `sizes` = ligera/normal/copiosa (con el texto, si lo hay).
-export type EstimateSource = 'google' | 'gemini_app' | 'manual' | 'sizes'
+// De dónde salen las cifras de una comida fuera o libre (fase 50): `sizes` = ligera/normal/copiosa (con el texto, si lo hay);
+// `agente` = las estimó el agente externo por el MCP (fase 26 A5), sin pasar por Gemini.
+export type EstimateSource = 'google' | 'gemini_app' | 'manual' | 'sizes' | 'agente'
 // macros null = sin objetivo: no se sabe lo que ha comido.
 export type MealLog = {
   userId: string

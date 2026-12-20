@@ -1,10 +1,10 @@
 # Mejoras antes de la 1.0
 
-Análisis de vectores de mejora de toda la app hecho el 10-12-2026, cruzado contra la PRD y las 26 notas para no repetir lo ya planeado, y revisado el 11-12-2026 contra `master` (tras la revisión de pendientes y el cierre de la ola M). Dani decidió el 11-12-2026 guardar todo aquí y atenderlo antes de la 1.0. El 12-12-2026 se añadió la auditoría de desincronizaciones de toda la app (sección propia al final, detalle en `docs/Auditoria_desincronizaciones_2026-12-12.md`). Ese mismo día se añadió también la auditoría UI/UX (sección propia, detalle en `docs/Auditoria_ui_ux_2026-12-12.md`).
+Análisis de vectores de mejora de toda la app hecho el 10-12-2026, cruzado contra el documento de producto de entonces y las 26 notas para no repetir lo ya planeado, y revisado el 11-12-2026 contra `master` (tras la revisión de pendientes y el cierre de la ola M). Dani decidió el 11-12-2026 guardar todo aquí y atenderlo antes de la 1.0. El 12-12-2026 se añadió la auditoría de desincronizaciones de toda la app (sección propia al final, detalle en `docs/Auditoria_desincronizaciones_2026-12-12.md`). Ese mismo día se añadió también la auditoría UI/UX (sección propia, detalle en `docs/Auditoria_ui_ux_2026-12-12.md`).
 
-**Cómo usar este documento:** es una lista de candidatos, no fases de la PRD todavía. Cuando se atienda uno, primero se verifica contra el código y la PRD actuales (puede haber quedado cubierto por una fase posterior), y si sigue vivo se escribe en la PRD como fase nueva con el siguiente número libre, siguiendo el formato de las demás. Al cerrarlo, se marca aquí con la fecha y la fase o PR que lo resolvió. El análisis no se pudo comprobar contra los datos de producción, así que lo que dependa de eso hay que mirarlo al atenderlo.
+**Cómo usar este documento:** es una lista de candidatos, no issues todavía. Cuando se atienda uno, primero se verifica contra el código y `docs/producto.md` actuales (puede haber quedado cubierto por un cambio posterior), y si sigue vivo se abre como GitHub Issue con sus etiquetas de tipo y carril. Al cerrarlo, se marca aquí con la fecha y la issue o PR que lo resolvió. El análisis no se pudo comprobar contra los datos de producción, así que lo que dependa de eso hay que mirarlo al atenderlo.
 
-Tamaños como en la PRD: N1 pequeño, N2 mediano, N3 grande.
+Tamaños: N1 pequeño, N2 mediano, N3 grande.
 
 ## Los 12 más fuertes
 

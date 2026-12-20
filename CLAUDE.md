@@ -54,7 +54,7 @@ npm run db:types       # regenera src/types/database.ts (tras cambiar el esquema
 
 ## Notas por área
 
-El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus ficheros (`paths`). Al planificar una fase o tocar un área sin haber abierto aún sus ficheros, lee antes su regla. Las notas de una fase nueva van a la regla de su área (o a una nueva con sus `paths`), no a este fichero.
+El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus ficheros (`paths`). Al planificar una issue o tocar un área sin haber abierto aún sus ficheros, lee antes su regla. Las notas de una issue nueva van a la regla de su área (o a una nueva con sus `paths`), no a este fichero.
 
 - [`importacion-y-catalogo.md`](.claude/rules/importacion-y-catalogo.md): Importación de dietas, alimentos y platos (fases 14–17, macros por nombre).
 - [`stock-y-compra.md`](.claude/rules/stock-y-compra.md): Stock, lista de la compra y ticket de Mercadona (fases 7, 8 y compra con margen).
@@ -76,8 +76,9 @@ El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus 
 - Al cerrar una tarea de UI: pasar `/impeccable critique` o `/impeccable audit` sobre ella (sobre el código y `DESIGN.md`) y, si cambia el sistema visual, actualizar `DESIGN.md` con `/impeccable document`. Los agentes **no abren la app ni hacen capturas**: la revisión visual la hace Dani en la preview de Vercel de la PR.
 - Revisión visual por preview: Vercel comenta cada PR con una tabla cuya columna «Preview» lleva la URL (alias estable de la rama, la misma tras cada push). Se lee con `gh api repos/daniramirezvaquero/dieta-y-stock/issues/<n>/comments` (comentario de `vercel[bot]`, enlace `[Preview](…)`), o con el MCP de Vercel (`get_deployment` / `list_deployments`) si el comentario aún no está. Si la PR cambia la UI, el agente la anuncia con **«Ya puedes revisar la preview»**, el enlace y unos pasos concretos: pantalla donde entrar, datos o usuario demo, qué mirar (a 390 px, claro y oscuro, textos largos o plurales que no desborden) y qué comparar con lo anterior. No espera la revisión: sigue el flujo normal y fusiona con el CI en verde; si Dani encuentra algo, se arregla en otra PR.
 
-## Coordinación (Claude Projects)
+## Backlog y coordinación
 
-- Para saber qué sigue, lee `docs/Estado.md`, no la PRD entera. La PRD, `docs/Bugs.md` y `docs/Mejoras.md` son la fuente de verdad; `docs/Estado.md` es la foto corta de en curso, siguiente y bloqueado.
-- Coordinador: propone la siguiente tarjeta desde `docs/Estado.md` y abre un hilo trabajador por tarjeta, con su número de fase, bug o mejora. No reanalices todo el backlog en cada «¿cómo seguimos?». Puede abrir un hilo por carril a la vez (interfaz, MCP y servidor, motor y datos) si no comparten ficheros, ni migración, ni dependen una de otra; dos tarjetas del mismo carril van en serie.
-- Trabajador, al terminar: actualiza el estado en la PRD/Bugs/Mejoras y `docs/Estado.md` (mover a «Hecho recientemente», dejar «En curso» limpio) en el mismo cambio. Si Estado y PRD discrepan, manda la PRD y se corrige Estado.
+- El backlog vive en **GitHub Issues**: etiquetas de tipo (`fase` capacidad nueva o cambio de producto, `mejora` pulido sin funcionalidad nueva, `bug` algo que hoy funciona mal, `suelto` tarea menor), de carril (`interfaz`, `mcp-servidor`, `motor-datos`) y `bloqueado` cuando aplica. No hay ficheros de estado en el repo: nada de listas de pendientes ni diarios de avance en markdown. `docs/producto.md` guarda solo producto y decisiones.
+- Se trabaja desde una issue: el hilo lee la issue y la regla de su área, y la PR la referencia con `Closes #N` para cerrarla al fusionar. Lo que quede a medias o aparezca por el camino se apunta como issue nueva o comentario en la misma, no en un fichero.
+- Coordinador: propone la siguiente issue desde el backlog abierto y abre un hilo trabajador por issue. No reanalices todo el backlog en cada «¿cómo seguimos?». Puede abrir un hilo por carril a la vez (interfaz, MCP y servidor, motor y datos) si no comparten ficheros, ni migración, ni dependen una de otra; dos issues del mismo carril van en serie.
+- Una decisión de producto nueva se anota en `docs/producto.md` (Decisions Log, con fecha y motivo) en el mismo cambio que la aplica; las notas técnicas, a la regla de su área.

@@ -1,21 +1,21 @@
 ---
 name: flujo-prp-hilo
-description: "Flujo PRP corto para hilos en la nube (sin Codex, Gemini, Playwright local ni MCP de producción): implementa una fase de un PRD de .claude/PRPs en una rama, valida, revisa, cierra la fase en el PRD y abre la PR en borrador. No migra producción, no despliega funciones y no fusiona. Úsala cuando un hilo de proyecto reciba «implementa la fase N» o «siguiente fase»."
-argument-hint: "[fase N | ruta del PRD + fase]"
+description: "Flujo corto para hilos en la nube (sin Codex, Gemini, Playwright local ni MCP de producción): implementa una issue de GitHub en una rama, valida, revisa y abre la PR en borrador referenciándola. No migra producción, no despliega funciones y no fusiona. Úsala cuando un hilo de proyecto reciba «implementa la issue N» o «siguiente issue»."
+argument-hint: "[issue N]"
 ---
 
 # Flujo PRP para hilos
 
-Un hilo implementa **una fase** y se para en la PR. Producción, fusión y bocetos los gestiona quien coordina o Dani; la revisión visual la hace Dani en la preview de Vercel.
+Un hilo implementa **una issue** y se para en la PR. Producción, fusión y bocetos los gestiona quien coordina o Dani; la revisión visual la hace Dani en la preview de Vercel.
 
 ## 1. Arranque
 
-1. Lee la fase en el PRD (`.claude/PRPs/prds/`), su fila en «Parallelism Notes», la regla del área en `.claude/rules/` y, si toca UI, `DESIGN.md` y `PRODUCT.md`.
+1. Lee la issue de GitHub (cuerpo y comentarios), la regla del área en `.claude/rules/` y, si toca UI, `DESIGN.md`, `PRODUCT.md` y `docs/producto.md` si la issue toca una decisión de producto.
 2. Elige nivel y dilo en una línea:
    - **N1**: UI o lógica pura, sin migración ni RPC. Sin fichero de plan.
    - **N2**: migración, RPC o RLS acotadas. `/prp-plan` y se sigue sin parar.
    - **N3**: varias áreas o bloques independientes. Se implementa solo la parte pedida y se avisa de las siguientes.
-3. Si el PRD no resuelve una decisión de producto, junta todas las dudas en **una sola** pregunta con tu recomendación primero; si no, no preguntes.
+3. Si la issue ni `docs/producto.md` resuelven una decisión de producto, junta todas las dudas en **una sola** pregunta con tu recomendación primero; si no, no preguntes.
 
 ## 2. Implementación
 
@@ -30,14 +30,15 @@ Local, rápida y solo de lo tocado: `npm run typecheck`, `npm run lint` y `npx v
 
 Luego `/code-review high` y se aplica lo que se sostenga, con un test por cada arreglo de lógica.
 
-## 4. Cerrar la fase (en el mismo cambio)
+## 4. Cerrar la issue (en el mismo cambio)
 
-- PRD: la fase pasa a `complete` con enlace al plan (movido a `plans/completed/`) o al informe; se marcan las Open Questions resueltas.
+- La PR lleva `Closes #N`: la issue se cierra al fusionar, no a mano antes. Lo que quede a medias o aparezca por el camino, como comentario en la issue o issue nueva con sus etiquetas; nada de ficheros de estado.
+- Una decisión de producto nueva, al Decisions Log de `docs/producto.md` con fecha y motivo.
 - Notas técnicas a la regla de su área en `.claude/rules/`, nunca a `CLAUDE.md`.
 
 ## 5. PR y mensaje final
 
-Push y PR en borrador. El mensaje final lleva: qué se hizo, enlace de la PR, resultado de las comprobaciones locales y del CI, y una lista **«Pendiente para Dani/coordinador»** con, si aplica:
+Push y PR en borrador con `Closes #N`. El mensaje final lleva: qué se hizo, enlace de la PR, resultado de las comprobaciones locales y del CI, y una lista **«Pendiente para Dani/coordinador»** con, si aplica:
 
 - migraciones nuevas por aplicar con `apply_migration` (nombre del fichero, sin fecha) **antes** de fusionar;
 - secretos o pasos manuales;
@@ -54,7 +55,7 @@ No abras la app ni hagas capturas. Cuando la PR exista:
 ## Límites
 
 - No fusiona, no aplica migraciones en producción, no despliega funciones a mano, no toca `.env*`.
-- Una fase por hilo; no encadena la siguiente.
+- Una issue por hilo; no encadena la siguiente.
 - Pantalla nueva o rediseñada (o tarjeta que cambia, o controles que cambian de patrón): no la inventa. Si no hay boceto aprobado por Dani, lo prepara así y para:
   1. Un subagente con `model: opus` diseña el boceto (lee antes `DESIGN.md` y `PRODUCT.md`).
   2. Lo construye como **artefacto de Claude** (desde el 18-12-2026; no HTML adjunto) y enlaza el artefacto en el mensaje, para que Dani pueda señalar elementos y mencionarlos en el chat. Los HTML antiguos se quedan. Nunca un enlace a GitHub, donde solo se ve el código.

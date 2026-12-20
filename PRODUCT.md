@@ -48,7 +48,7 @@ Parte de una dieta pautada por un profesional, no de recetas propias ni de un re
 - Fuera del alcance: registro libre de comidas, precios, recetas con pasos, control de caducidades y planificación de la comida libre del sábado.
 - Las cantidades son orientativas; la pauta del nutricionista prevalece.
 - Nombre definitivo: **Táper** (19-12-2026, mejora 57). Deja de usarse el nombre de trabajo «Gestión Dieta y Stock» / «Dieta y Stock». Wordmark en Figtree Bold 700 con tracking −0,02 em; símbolo «Vapor sobre táper» (un táper con la tapa entreabierta y tres curvas de vapor), fuente de verdad `assets/brand/taper-icono.svg`.
-- Referencia completa: `.claude/PRPs/prds/gestion-dieta-y-stock.prd.md`.
+- Referencia completa: `docs/producto.md` (producto y decisiones); el backlog vive en GitHub Issues.
 
 ## Brand Commitments
 

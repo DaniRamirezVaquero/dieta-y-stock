@@ -250,7 +250,7 @@ function weighDishes(specs: MainSpec[]): MainSpec[] {
 
 // Raciones habituales (g) de lo que la dieta deja «a gusto», por palabra del nombre del alimento. Son estimaciones, nunca
 // una cantidad de la nutricionista. Sin coincidencia: 100 g de proteína o 40 g de hidratos; otras categorías, nada.
-// Fuentes (docs/Bugs.md, bug 75): SENC 2004 «Raciones recomendadas» (queso fresco 80-125 g, cereales de desayuno 30-40 g,
+// Fuentes (bug 75 histórico): SENC 2004 «Raciones recomendadas» (queso fresco 80-125 g, cereales de desayuno 30-40 g,
 // pan 40-60 g, pescado 125-150 g, carnes magras 100-125 g), tablas de pesos de medidas caseras de la UCM (yogur 125 g,
 // loncha de jamón 30-40 g, de pavo 25 g, lata de atún 56-82 g, rebanada grande de pan 40 g, salmón ahumado 20 g/loncha) y
 // envases de Open Food Facts (skyr 150 g = 1 ración, cottage Hacendado 200 g = 1 ración). El orden importa: gana el primero.

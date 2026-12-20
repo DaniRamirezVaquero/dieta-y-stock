@@ -467,7 +467,7 @@ describe('TodayPage', () => {
     setup()
     await expandAll()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Martes 3 de noviembre' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mar. 03/11' })).toBeInTheDocument()
     expect(screen.getByText('Dieta d1')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Tostadas',
@@ -736,7 +736,7 @@ describe('TodayPage', () => {
     vi.setSystemTime(new Date(2026, 10, 4, 9, 0))
     setup('/?dia=2026-02-30')
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Miércoles 4 de noviembre' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mié. 04/11' })).toBeInTheDocument()
     expect(mocks.fetchDayData).toHaveBeenCalledWith('h1', '2026-11-04')
   })
 
@@ -747,7 +747,7 @@ describe('TodayPage', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'Día siguiente' }, { timeout: 3000 }))
     expect(router.state.location.search).toBe('?dia=2026-11-04')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Miércoles 4 de noviembre' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mié. 04/11' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('link', { name: 'Día anterior' }))
     expect(router.state.location.search).toBe('')

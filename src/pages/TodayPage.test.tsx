@@ -941,21 +941,12 @@ describe('TodayPage', () => {
       expect(screen.queryByRole('link', { name: 'Resolver las comidas pendientes del día' })).not.toBeInTheDocument()
     })
 
-    it('hoy aparece solo cuando ya se puede confirmar alguna comida', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] })
-      vi.setSystemTime(new Date(2026, 10, 3, 6, 0))
-      setup('/')
-      await screen.findByText('Desayuno · 8:00')
-      expect(screen.queryByRole('link', { name: 'Resolver las comidas pendientes del día' })).not.toBeInTheDocument()
-    })
-
-    it('hoy, pasada la hora de la primera comida, aparece con el día de hoy', async () => {
+    it('hoy no aparece, ni pasada la hora de la primera comida (mejora 91)', async () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(new Date(2026, 10, 3, 9, 0))
       setup('/')
-
-      const link = await screen.findByRole('link', { name: 'Resolver las comidas pendientes del día' })
-      expect(link).toHaveAttribute('href', `/pendientes/varios-dias?desde=${DAY}&hasta=${DAY}&vista=casa`)
+      await screen.findByText('Desayuno · 8:00')
+      expect(screen.queryByRole('link', { name: 'Resolver las comidas pendientes del día' })).not.toBeInTheDocument()
     })
 
     it('un día futuro no lo ofrece', async () => {

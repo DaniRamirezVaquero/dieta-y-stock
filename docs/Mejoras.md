@@ -289,7 +289,7 @@ Pulidos y UX sin funcionalidad nueva: algo que ya funciona y se quiere mejor. Se
 
 ### 91. «Resolver las comidas pendientes del día» solo cuando de verdad hay algo que resolver
 
-- **Estado**: pending · **Depende de**: - · **Descripción**: El botón de resolver pendientes de Hoy aparece con una sola comida del propio día sin confirmar (p. ej. la merienda de hoy); solo debe aparecer cuando de verdad haya días anteriores que resolver (19-12-2026)
+- **Estado**: hecho 20-12-2026 (rama `bmax/mejora-91-resolver-solo-dias-anteriores`, sin migración: `hasResolvableMeal` solo devuelve true en días anteriores a hoy; las pendientes de días anteriores siguen avisándose en la fila de Hoy hacia «Pendientes») · **Depende de**: - · **Descripción**: El botón de resolver pendientes de Hoy aparece con una sola comida del propio día sin confirmar (p. ej. la merienda de hoy); solo debe aparecer cuando de verdad haya días anteriores que resolver (19-12-2026)
 
 **Mejora 91: el botón de resolver pendientes, solo con días anteriores que resolver** (19-12-2026)
 - **Origen**: Dani, 19-12-2026: en Hoy aparece de vez en cuando el botón «Resolver las comidas pendientes del día». Hoy las comidas se confirman solas y con las notificaciones nunca quedan cosas sin confirmar, así que el botón casi nunca hace falta; y encima salta con una sola comida del propio día sin resolver (la merienda de hoy sin confirmar y ya estaba el botón). Dani descartó esconderlo en un menú de tres puntitos y también mover «Añadir comida», que se queda abajo como está: lo que quiere es que el botón de resolver aparezca solo si de verdad hay varios días que resolver.

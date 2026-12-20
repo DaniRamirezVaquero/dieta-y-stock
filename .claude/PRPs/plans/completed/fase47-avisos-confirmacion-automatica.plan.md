@@ -6,7 +6,7 @@
 - **Reglas**: `.claude/rules/notificaciones.md` (todo) y `.claude/rules/consumo-y-plan.md` (apartados «La comida se apunta sola» y «El batido a su hora»).
 - **Lectura P0 de UI**: `DESIGN.md` y `PRODUCT.md` (tarjetas de Avisos: `Card`, casilla, una línea de ayuda, zonas táctiles ≥ 44 px).
 
-## Qué pide Dani
+## Qué pide usuario 1
 
 1. **Comida apuntada sola (A, nota 9)**: cuando el servidor apunta sola una comida de una persona (32A, `auto_confirm_meals`), esa persona recibe una notificación, cada una a su hora. Al tocarla se abre la confirmación en modo edición (`?editar=1`) y se vuelve a la vista «Casa» para ver la de los dos. Interruptor en Más › Avisos.
 2. **Aviso del batido (46 C)**: el batido es por necesidad de proteína y no debe saltarse. Notificación a la hora de la comida en la que está el batido ese día (la de esa persona; si se movió con la 46 B, la del destino) y otra **1 h después solo si sigue sin marcar**. Vale para el batido del plan (comodín) y para el añadido a mano. Al tocarla se llega a marcarlo como tomado. Interruptor en Más › Avisos.

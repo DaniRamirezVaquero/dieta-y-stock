@@ -4,7 +4,7 @@
 Sexta fase del PRD: decidir qué se come cada día entre las opciones de la dieta. La pestaña **Plan** (hoy un marcador de posición) pasa a ser un calendario semanal: para cada día y comida muestra la dieta vigente (con el **solape del lunes** resuelto por la vigencia de la fase 4), deja **elegir opción/alternativa** (por defecto la primera, sin tocar nada), marcar a **cada persona «fuera»**, **copiar las elecciones de otra semana** y **aceptar tandas** cuando un plato apto para tanda se repite. Se guardan solo las desviaciones (elecciones explícitas, ausencias y tandas); todo lo demás lo resuelve una función pura que podrán reutilizar «Hoy» (fase 5) y la lista de la compra (fase 7).
 
 ## User Story
-Como miembro de la casa (Daniel o su pareja), quiero elegir en un calendario semanal qué opción de la dieta comemos cada día, marcar las comidas que alguno hace fuera y aceptar las tandas que propone la app, para tener la semana planificada en menos de 5 minutos con el almuerzo del lunes cubierto.
+Como miembro de la casa (usuario 1 o su pareja), quiero elegir en un calendario semanal qué opción de la dieta comemos cada día, marcar las comidas que alguno hace fuera y aceptar las tandas que propone la app, para tener la semana planificada en menos de 5 minutos con el almuerzo del lunes cubierto.
 
 ## Problem → Solution
 Hoy la dieta solo se ve en «Más → Dietas» como lista de opciones y la pestaña Plan es un marcador → la pestaña Plan resuelve, para cada (fecha, comida), qué dieta manda, qué bloque toca (semana de rotación + día, o «todos los días») y qué opción se come; guarda en `plan_choices`, `plan_away`, `cooking_batches` y `cooking_batch_meals` solo lo que el usuario cambia, y propone tandas de platos aptos repetidos en la semana.
@@ -20,7 +20,7 @@ Hoy la dieta solo se ve en «Más → Dietas» como lista de opciones y la pesta
 ## Decisiones de diseño (cerradas con el usuario el 02-11-2026)
 
 1. **Opción por comida, compartida por los dos**: los dos comen lo mismo (PRD). Una elección es `(fecha, comida) → option_id`. Sin fila = **primera opción** del bloque (PRD: «por defecto la primera»). Así una semana sin tocar ya está planificada.
-2. **«Fuera» por persona** (respuesta del usuario): `(fecha, comida, user_id)`. Cualquier miembro puede marcar a cualquiera (el plan es dato compartido, como planifica Daniel por los dos). Una comida libre (`is_free`) no se marca.
+2. **«Fuera» por persona** (respuesta del usuario): `(fecha, comida, user_id)`. Cualquier miembro puede marcar a cualquiera (el plan es dato compartido, como planifica usuario 1 por los dos). Una comida libre (`is_free`) no se marca.
 3. **Copiar semana** (respuesta del usuario, opción «Copiar semana»): en la semana que se planifica, «Copiar de…» + una de las 4 semanas anteriores. Copia la opción elegida de cada comida cuando **el bloque de origen y el de destino son el mismo** (`slot.id` igual): eso cubre los desayunos/medias mañanas/meriendas «todos los días» de la misma dieta (lunes→lunes, martes→martes…) y los almuerzos/cenas solo si es la misma semana de rotación de la misma dieta. **Lo marcado «fuera» no se copia**. No toca bloques con una sola opción ni comidas libres.
 4. **Tandas confirmadas** (respuesta del usuario): la app propone la tanda; al aceptarla se guarda `cooking_batches` (plato, día de cocinar) + `cooking_batch_meals` (qué comidas cubre). Las **raciones** y **dónde va cada ración** no se guardan: se derivan (raciones = personas no ausentes en cada comida cubierta; ubicación por `dishes.fridge_days`). Así un «fuera» posterior ajusta las raciones solo. La fase 7 creará el stock de plato preparado a partir de esto.
 5. **Propuesta de tanda**: dentro de la **semana visible** (lunes–domingo), un plato con `batch_friendly = true` que aparece en **≥ 2 comidas** con ≥ 1 ración y que no están ya en una tanda. Día de cocinar por defecto = el de la primera comida; se puede adelantar hasta 2 días. Ubicación de cada ración: el mismo día que se cocina → «recién hecha»; si `daysBetween(cook_on, fecha) < fridge_days` → nevera; si no → congelador.
@@ -66,12 +66,12 @@ Plan (semana)                               Revisar tanda (sub-vista)
 │ │ ◉ Tostada integral con tomate…│ │        Semana sin dieta
 │ │ ○ Yogur con avena             │ │        ┌──────────────────────────────────┐
 │ │ ○ Yogur con plátano           │ │        │ No hay dieta para esta semana    │
-│ │ ☐ Daniel fuera ☐ Ana fuera    │ │        │ Importa la dieta para planificar.│
+│ │ ☐ usuario 1 fuera ☐ usuario 2 fuera    │ │        │ Importa la dieta para planificar.│
 │ └───────────────────────────────┘ │        │ [Importar dieta]                 │
 │ ┌ Almuerzo     [Dieta anterior] ┐ │        └──────────────────────────────────┘
 │ │ Lentejas con verduras y pollo │ │
 │ │ [Tanda]                       │ │
-│ │ ☐ Daniel fuera ☐ Ana fuera    │ │
+│ │ ☐ usuario 1 fuera ☐ usuario 2 fuera    │ │
 │ └───────────────────────────────┘ │
 │ ┌ Cena ─────────────────────────┐ │
 │ │ Comida libre                  │ │
@@ -656,18 +656,18 @@ export async function loadPlanWeek(householdId: string, monday: string): Promise
 - **VALIDATE**: `PlanPage.test.tsx` (ver «Testing Strategy»); `npm run dev` y comprobar a 390 px en claro y oscuro.
 
 ### Task 11: E2E `e2e/plan.spec.ts`
-- **ACTION**: CREATE, mismo arranque que `e2e/diets.spec.ts` (alta, casa «Casa de Daniel» con «Daniel», «Cargar alimentos y platos»).
+- **ACTION**: CREATE, mismo arranque que `e2e/diets.spec.ts` (alta, casa «Casa del usuario 1» con «Usuario 1», «Cargar alimentos y platos»).
 - **IMPLEMENT**: importar el fixture fijando «Empieza el» al lunes de la semana actual (calcularlo en el test con `Date` local: `const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7))` y formatear `YYYY-MM-DD`) y guardar. Ir a «Plan»:
   1. Se ve el subtítulo con «Dieta de ejemplo, semana 1».
   2. Elegir el día «Lun»; en «Almuerzo» marcar «Pollo al curry con arroz»; en «Desayuno» marcar «Yogur con avena».
   3. Aparece la propuesta «Pollo al curry con arroz» con «Sale 5 veces esta semana.».
-  4. Elegir «Mié» y marcar «Daniel fuera» en la cena.
-  5. «Preparar tanda» → se ve «4 raciones» (5 comidas, una con Daniel fuera, 1 persona) → «Guardar tanda» → sección «Tandas» con «Se cocina el Lunes …»; la etiqueta «Tanda» en el almuerzo del lunes.
+  4. Elegir «Mié» y marcar «Usuario 1 fuera» en la cena.
+  5. «Preparar tanda» → se ve «4 raciones» (5 comidas, una con usuario 1 fuera, 1 persona) → «Guardar tanda» → sección «Tandas» con «Se cocina el Lunes …»; la etiqueta «Tanda» en el almuerzo del lunes.
   6. Recargar la página: siguen la elección del desayuno, el «fuera» y la tanda.
   7. «Semana siguiente» → «Copiar de otra semana» → «Copiar» (la anterior por defecto) → «Copiadas …»; el lunes el desayuno «Yogur con avena» está marcado.
   8. «Semana anterior» → «Deshacer tanda» → vuelve la propuesta.
 - **MIRROR**: `e2e/diets.spec.ts`, `e2e/helpers.ts`.
-- **GOTCHA**: El E2E corre contra `vite preview` con `.env.local` incrustado: si cambia, parar el `vite preview` del puerto 4173. Usar `getByRole('radio', { name: … })` y `getByRole('checkbox', { name: 'Daniel fuera' })`. Si el test corre un lunes por la noche, nada cambia: la fecha de inicio es el lunes actual y `first_meal` = desayuno (primera dieta).
+- **GOTCHA**: El E2E corre contra `vite preview` con `.env.local` incrustado: si cambia, parar el `vite preview` del puerto 4173. Usar `getByRole('radio', { name: … })` y `getByRole('checkbox', { name: 'usuario 1 fuera' })`. Si el test corre un lunes por la noche, nada cambia: la fecha de inicio es el lunes actual y `first_meal` = desayuno (primera dieta).
 - **VALIDATE**: `npm run test:e2e` (los dos proyectos: `mobile-chrome` y `mobile-390-dark`).
 
 ### Task 12: Documentación y PRD
@@ -704,7 +704,7 @@ export async function loadPlanWeek(householdId: string, monday: string): Promise
 | `PlanPage` | Carga, vacío, error de carga | Contenido / «No hay dieta…» / `role=alert` | Sí |
 | `PlanPage` elegir opción | Click en radio | `savePlan` con `optionId` (o `null` si es la primera) y radio marcado | No |
 | `PlanPage` fallo al guardar | `savePlan` falla | Vuelve a la opción anterior + error | Sí |
-| `PlanPage` fuera | Click en «Daniel fuera» | `setAway(..., true)` | No |
+| `PlanPage` fuera | Click en «Usuario 1 fuera» | `setAway(..., true)` | No |
 | `PlanPage` tanda | Propuesta → editor → guardar | `createBatch` con las comidas marcadas; botón deshabilitado con < 2 | Sí |
 | `PlanPage` copiar | Copiar sin cambios / con cambios | «No había nada que copiar.» / `savePlan` + «Copiadas…» | Sí |
 | `PlanPage` navegación | `?semana=` inválida, flechas | Semana actual / `setSearchParams` ±7 | Sí |

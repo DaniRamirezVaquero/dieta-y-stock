@@ -4,7 +4,7 @@
 Envolver la app en un APK de Android con Capacitor 8 que abre la web desplegada en Vercel (`server.url`) y, desde ese APK, leer de Health Connect el peso, el % de grasa y la actividad (kcal activas, kcal totales y pasos) de la persona del móvil. Las medidas entran en `body_measurements` con origen `health_connect` (sin pisar las de la Tanita o las apuntadas a mano) y la actividad diaria en una tabla nueva `daily_activity`; si el perfil lo activa, el objetivo diario usa `basal × 1,2 + media de kcal activas de 7 días` en vez del factor fijo. El push nativo (FCM) queda para la fase 12b: en el APK los avisos siguen llegando por la PWA instalada.
 
 ## User Story
-Como Daniel (y su pareja), quiero que el peso y el % de grasa de la báscula y la actividad del reloj lleguen solos a la app, para que el objetivo de kcal y las cantidades sigan mi cuerpo y mi actividad reales sin apuntar nada a mano.
+Como usuario 1 (y su pareja), quiero que el peso y el % de grasa de la báscula y la actividad del reloj lleguen solos a la app, para que el objetivo de kcal y las cantidades sigan mi cuerpo y mi actividad reales sin apuntar nada a mano.
 
 ## Problem → Solution
 Hoy las medidas se apuntan a mano y la actividad es un factor fijo por perfil (sedentario 1,2 … alto 1,725) → la app Android sincroniza Health Connect al abrirse y el objetivo se calcula con la actividad medida (con el factor fijo como respaldo).

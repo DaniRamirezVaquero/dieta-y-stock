@@ -1,16 +1,16 @@
 # Plan fase 48: comida puntual desde «Hoy» (N3)
 
-Boceto aprobado por Dani (18-12-2026): `.claude/PRPs/bocetos/fase48/comida-puntual.html` (claro y oscuro, 390 px). Léelo entero antes de tocar UI.
+Boceto aprobado por usuario 1 (18-12-2026): `.claude/PRPs/bocetos/fase48/comida-puntual.html` (claro y oscuro, 390 px). Léelo entero antes de tocar UI.
 
-## Decisiones de Dani (cerradas)
+## Decisiones del usuario 1 (cerradas)
 
 - Hueco **nuevo** que se coloca por su hora entre los fijos; **no sustituye** a ninguna comida. Cuenta en macros y stock.
 - Punto de entrada: botón «+ Añadir comida» al final de la lista de «Hoy».
-- Formulario «Nueva comida»: nombre opcional, fecha (por defecto el día que se ve), hora, interruptor «Fuera de casa», selector «Para quién» (Solo yo / Dani y Ana, como el que ya existe), y por persona «Qué se come» con segmentado **Alimentos de casa / Escribir qué comí (IA)**. No se mezclan alimentos y texto en la misma persona (si hace falta, dos puntuales). «Fuera de casa» solo permite escribir y no gasta stock.
+- Formulario «Nueva comida»: nombre opcional, fecha (por defecto el día que se ve), hora, interruptor «Fuera de casa», selector «Para quién» (Solo yo / usuario 1 y usuario 2, como el que ya existe), y por persona «Qué se come» con segmentado **Alimentos de casa / Escribir qué comí (IA)**. No se mezclan alimentos y texto en la misma persona (si hace falta, dos puntuales). «Fuera de casa» solo permite escribir y no gasta stock.
 - Escribir qué comí = bloque `EatOutEstimate` de la fase 50 (texto, Calcular, vía manual con foto/app de Gemini, kcal y macros editables). **«A ojo» sin plan**: ligera 8 %, normal 15 %, copiosa 30 % de las kcal del objetivo diario de la persona; macros con el reparto de su objetivo; sin objetivo, sin tamaños.
 - Confirmación **solo a mano** (nunca automática, no la toca el cron). Fecha pasada: se guarda ya como hecha con aviso («sale del stock ahora» con alimentos; «no sale nada del stock» con estimación). Fecha futura: queda pendiente y **solo lo de alimentos de casa entra en la lista de la compra**.
 - La tarjeta de la puntual **no** ofrece «Comí otra cosa» ni «Comí fuera»: solo confirmar («He comido esto»), editar, deshacer, borrar. Borrar una confirmada devuelve al stock lo que salió.
-- Vista «Casa»: cada persona con su origen (cantidades o «Estimado» + texto); línea de resumen «Sale del stock lo de Dani · lo de Ana es estimado».
+- Vista «Casa»: cada persona con su origen (cantidades o «Estimado» + texto); línea de resumen «Sale del stock lo del usuario 1 · lo de usuario 2 es estimado».
 
 ## Restricción de coordinación
 
@@ -27,7 +27,7 @@ La mejora 85 toca `src/pages/today/MealToggle.tsx` y `src/lib/mealConfirmationTe
 - `private.consume_food`: reemplazar (drop de la firma de 7 argumentos + create con un 8.º `extra uuid default null`) para que escriba `extra_meal_id` en sus `stock_movements`. Las llamadas existentes de 7 argumentos siguen valiendo. **Sin tocar nada más de las RPC de consumo existentes.**
 - RPC (`security definer`, `search_path = ''`, cualquier miembro, `revoke … from public, anon`, `grant … to authenticated`; errores nombrados como las demás: `not_member`, `not_found`, `invalid_extra`, `already_confirmed`, `confirmation_changed`):
   - `save_extra_meal(hid, extra_id|null, on_date, at_time, name, away, people jsonb)`: crea o edita una puntual **pendiente** (no se edita una ya confirmada: primero se deshace). `people` = `[{user_id, source, items:[{food_id, grams}], estimate:{text, source, kcal, protein_g, carbs_g, fat_g}}]`. Valida que `away` solo lleve `estimate`, que no se mezclen fuentes y límites (gramos 0–20 000, kcal 0–20 000 como `meal_logs`).
-  - `confirm_extra_meal(hid, extra_id, person|null)`: confirma a una persona (o a todas las pendientes si null) con `consume_food(…, extra => id)` por cada línea de alimentos, en orden de consumo estándar, apuntando `missing` si falta stock como hace `confirm_meal` (reutilizar el mismo mecanismo); fija `confirmed_at` y los macros guardados (los de alimentos los calcula el cliente y los manda en `people[]` de `save_extra_meal`; la RPC los valida en rango). Fecha futura: error `future`. Fecha pasada: permitido sin límite de días (Dani lo pidió).
+  - `confirm_extra_meal(hid, extra_id, person|null)`: confirma a una persona (o a todas las pendientes si null) con `consume_food(…, extra => id)` por cada línea de alimentos, en orden de consumo estándar, apuntando `missing` si falta stock como hace `confirm_meal` (reutilizar el mismo mecanismo); fija `confirmed_at` y los macros guardados (los de alimentos los calcula el cliente y los manda en `people[]` de `save_extra_meal`; la RPC los valida en rango). Fecha futura: error `future`. Fecha pasada: permitido sin límite de días (usuario 1 lo pidió).
   - Al guardar con fecha **pasada o hoy pasada su hora no se confirma sola**: el cliente llama a `confirm_extra_meal` justo después de guardar si la fecha es pasada (una sola acción visible para la persona).
   - `undo_extra_meal(hid, extra_id, person)`: borra las salidas de esa persona y devuelve `confirmed_at` a null; `confirmation_changed` si lo que habría que devolver ya se ajustó o gastó después (misma regla que `undo_meal_confirmation`).
   - `delete_extra_meal(hid, extra_id)`: solo si nadie está confirmado, o deshace antes lo confirmado con la misma regla; borra sus filas.

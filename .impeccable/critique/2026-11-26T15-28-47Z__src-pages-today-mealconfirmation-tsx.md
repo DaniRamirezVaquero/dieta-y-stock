@@ -5,9 +5,9 @@ max_score: 32
 na_heuristics: 9,10
 p0_count: 0
 p1_count: 1
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fuera-recurrente-b-39db39\\src\\pages\\today\\MealConfirmation.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\fuera-recurrente-b-39db39\\src\\pages\\today\\MealConfirmation.tsx"
 target_fingerprint: "sha256:77f5667da9aaf823f315315e8a00c092bb053822d40de6b55c7a8ba4cc2081bb"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fuera-recurrente-b-39db39\\src\\pages\\today\\MealConfirmation.tsx"
+target_path: "<repo>\\.claude\\worktrees\\fuera-recurrente-b-39db39\\src\\pages\\today\\MealConfirmation.tsx"
 timestamp: 2026-11-26T15-28-47Z
 slug: src-pages-today-mealconfirmation-tsx
 ---

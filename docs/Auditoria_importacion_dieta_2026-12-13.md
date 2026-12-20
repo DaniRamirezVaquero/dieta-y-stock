@@ -6,7 +6,7 @@ componentes de `src/pages/diets/import/`, «Elige tus opciones» y la lógica de
 `docs/Mejoras_antes_de_la_1_0.md` y `docs/Auditoria_ui_ux_2026-12-12.md` (esta última no
 cubrió la importación: ningún hallazgo de aquí repite los suyos).
 
-Contexto de uso que manda: Dani importa cada ~2 semanas con el catálogo ya maduro. El flujo
+Contexto de uso que manda: usuario 1 importa cada ~2 semanas con el catálogo ya maduro. El flujo
 está muy trabajado para la primera importación (catálogo vacío, 70 alimentos nuevos) y menos
 para el caso quincenal, donde casi todo ya existe y lo que duele es perder trabajo, no poder
 comprobar qué ha entendido Gemini y repetir decisiones ya tomadas la quincena anterior.
@@ -64,7 +64,7 @@ Tamaños como en la PRD: N1 pequeño, N2 mediano, N3 grande.
 - **Dónde:** `DietsPage.tsx` (botón «+» solo icono), navegación «Más › Dietas».
 - **Qué pasa:** importar es la tarea que se repite cada dos semanas y exige tres toques por
   una ruta que no se adivina («Más», «Dietas», un «+» sin texto que podría ser cualquier
-  cosa). En «Plan», donde se ve que la dieta se acaba, no hay acceso. (Dani lo señaló él
+  cosa). En «Plan», donde se ve que la dieta se acaba, no hay acceso. (usuario 1 lo señaló él
   mismo el 13-12-2026.)
 - **Propuesta mínima:** botón con texto «Importar dieta» en «Plan» (y/o en la cabecera de
   «Dietas» en vez del icono solo).
@@ -76,7 +76,7 @@ Tamaños como en la PRD: N1 pequeño, N2 mediano, N3 grande.
 - **Qué pasa:** si al guardar la fecha o la primera comida quedan mal (fácil: el valor por
   defecto es cena si ya había dieta, sin explicar por qué), la única salida es borrar la
   dieta y reimportarla entera, gastando otra vez cupo de Gemini y repitiendo la revisión.
-  (Señalado por Dani el 13-12-2026; verificado en la ficha: no hay edición de vigencia.)
+  (Señalado por usuario 1 el 13-12-2026; verificado en la ficha: no hay edición de vigencia.)
 - **Propuesta mínima:** editar nombre/fecha/primera comida desde la ficha de la dieta, con
   las mismas validaciones del guardado (fecha no duplicada) y aviso si mueve comidas ya
   confirmadas.
@@ -116,7 +116,7 @@ Tamaños como en la PRD: N1 pequeño, N2 mediano, N3 grande.
 - **Dónde:** `dietChoices.ts` (`slotMarks`), `DietChoicesPage.tsx`, `DrinkReview.tsx`.
 - **Qué pasa:** «Elige tus opciones» parte de cero en cada dieta: en desayuno/media
   mañana/merienda quedan **todas** las opciones marcadas (se turnan), en almuerzo/cena la
-  primera. Si Dani guarda sin tocar, la compra pide de todo un poco; si toca, repite las
+  primera. Si usuario 1 guarda sin tocar, la compra pide de todo un poco; si toca, repite las
   mismas elecciones de la quincena anterior. El café con leche sí hereda de la dieta
   anterior (`fetchLatestDrink`), demostrando que el patrón existe; las opciones no.
 - **Propuesta mínima:** pre-marcar por coincidencia con la dieta anterior (mismo plato/
@@ -295,7 +295,7 @@ Tamaños como en la PRD: N1 pequeño, N2 mediano, N3 grande.
    «reimportar todo» en un tropiezo menor. N2 en conjunto.
 2. A2 (ver el menú antes de guardar): la comprobación que hoy no existe. N2.
 3. A4 + A5 (entrada visible y vigencia editable): fricción quincenal pura, señalada por
-   Dani. N1 + N2.
+   usuario 1. N1 + N2.
 4. A8 + A9 (heredar opciones y un solo guardado): el caso quincenal feliz pasa a ser
    subir → revisar lo nuevo → guardar. N2.
 5. A6 + A7 (espera y fallo con salida barata). N1 + N2.

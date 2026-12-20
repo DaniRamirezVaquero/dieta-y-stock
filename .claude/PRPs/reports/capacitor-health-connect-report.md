@@ -44,7 +44,7 @@ Fase 12a del PRD. La fase 12 se partió el 13-11-2026: el push nativo (FCM) qued
 - **Migración**: el `alter type … add value` funcionó en la misma migración, así que no hizo falta separarla.
 - **Fixtures de tests**: ganaron `useHealthActivity: false` y `activity: []`. Cuatro suites mockean `fetchDailyActivity`. El comportamiento que comprueban no cambia.
 - **E2E**:
-  - La casilla del perfil de Dani se queda marcada al acabar, porque los proyectos claro y oscuro podrían pisarse.
+  - La casilla del perfil del usuario 1 se queda marcada al acabar, porque los proyectos claro y oscuro podrían pisarse.
   - En esta máquina, Chromium se cae con varios workers: se ejecuta con `--workers=1` (anotado en `CLAUDE.md`).
   - Los 2 tests de avisos necesitaron una clave VAPID pública de prueba en `.env.local`, que es local e ignorado por git.
 

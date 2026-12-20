@@ -6,7 +6,7 @@ Tres fricciones del uso real: (1) en la importación, un plato que la dieta nomb
 
 ## User Story
 
-Como Daniel, quiero crear el alimento o el plato que me falta en el mismo sitio donde me doy cuenta de que falta, y poner el rango de los huevos en huevos, para no perder lo que estaba haciendo ni hacer cuentas de gramos.
+Como usuario 1, quiero crear el alimento o el plato que me falta en el mismo sitio donde me doy cuenta de que falta, y poner el rango de los huevos en huevos, para no perder lo que estaba haciendo ni hacer cuentas de gramos.
 
 ## Problem → Solution
 

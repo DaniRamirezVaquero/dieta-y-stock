@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 2
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\food-creation-flow-improvements-098554\\src\\pages\\catalog\\FoodFormPage.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\food-creation-flow-improvements-098554\\src\\pages\\catalog\\FoodFormPage.tsx"
 target_fingerprint: "sha256:631414f6a9f86a043468b913f21905676f04258b948fc330daa4e669ba1cbf0e"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\food-creation-flow-improvements-098554\\src\\pages\\catalog\\FoodFormPage.tsx"
+target_path: "<repo>\\.claude\\worktrees\\food-creation-flow-improvements-098554\\src\\pages\\catalog\\FoodFormPage.tsx"
 timestamp: 2026-11-28T22-21-49Z
 slug: src-pages-catalog-foodformpage-tsx
 ---

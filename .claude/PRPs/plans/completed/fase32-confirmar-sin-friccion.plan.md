@@ -529,8 +529,8 @@ EXPECT: todo verde en cada parte antes de abrir su PR. Si cambia `.env.local`, p
 
 ## Decisiones de producto (03-12-2026, cerradas; no preguntar)
 1. ✕ en un fijo o batido: **sí** resta sus kcal (si cuenta en kcal).
-2. Deshacer o editar una confirmación con «Se acabó»: **sí, vuelve a «hay»** (decisión de Daniel). La confirmación guarda qué alimentos pasó a «no hay» y cuál era su estado anterior (con su `list_week`), p. ej. en `meal_confirmations` o en `meal_logs.detail` (`finished: [{food_id, prev_list_week}]`); `private.undo_person`/deshacer a la última persona lo restaura con la misma lógica que `set_food_presence(..., true, prev_list_week)`, y `replace_meal_confirmation` restaura y vuelve a aplicar lo nuevo, todo o nada. Al editar, la marca «Se acabó» aparece puesta con lo guardado. Si entretanto alguien marcó «hay» (p. ej. compró), deshacer no lo toca (solo restaura si sigue en «no hay» por esa confirmación). Tests pgTAP de ida y vuelta.
-3. La tanda se cocina sola al apuntarse sola: **sí**, según el plan (decisión de Daniel); las sobras van al sitio sugerido.
+2. Deshacer o editar una confirmación con «Se acabó»: **sí, vuelve a «hay»** (decisión del usuario 1). La confirmación guarda qué alimentos pasó a «no hay» y cuál era su estado anterior (con su `list_week`), p. ej. en `meal_confirmations` o en `meal_logs.detail` (`finished: [{food_id, prev_list_week}]`); `private.undo_person`/deshacer a la última persona lo restaura con la misma lógica que `set_food_presence(..., true, prev_list_week)`, y `replace_meal_confirmation` restaura y vuelve a aplicar lo nuevo, todo o nada. Al editar, la marca «Se acabó» aparece puesta con lo guardado. Si entretanto alguien marcó «hay» (p. ej. compró), deshacer no lo toca (solo restaura si sigue en «no hay» por esa confirmación). Tests pgTAP de ida y vuelta.
+3. La tanda se cocina sola al apuntarse sola: **sí**, según el plan (decisión del usuario 1); las sobras van al sitio sugerido.
 4. Si el cron no corre, recupera ayer y hoy.
 5. Horizonte de lo que sube la app: hoy y mañana; lo que no se suba queda en «Pendientes» como ahora.
 6. Persona sin objetivo: se apunta sola (stock; macros null).

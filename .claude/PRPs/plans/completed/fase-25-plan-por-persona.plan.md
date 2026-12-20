@@ -39,9 +39,9 @@ Lectura obligatoria P0 para toda parte con UI: `DESIGN.md` y `PRODUCT.md`. Compo
 ### Before
 ```
 Plan · Almuerzo                Hoy                         Confirmar almuerzo
-(•) Tostada de jamón           Almuerzo · Tostada jamón    [Dani: Comí ▾] [Ana: Comí ▾]
-( ) Tostada de aguacate        Dani 420 kcal · Ana 380     Sale del stock: jamón 160 g (los dos)
-☐ Dani fuera ☐ Ana fuera       [Confirmar]                 [Confirmar]  → una confirmación de la casa
+(•) Tostada de jamón           Almuerzo · Tostada jamón    [usuario 1: Comí ▾] [usuario 2: Comí ▾]
+( ) Tostada de aguacate        usuario 1 420 kcal · usuario 2 380     Sale del stock: jamón 160 g (los dos)
+☐ usuario 1 fuera ☐ usuario 2 fuera       [Confirmar]                 [Confirmar]  → una confirmación de la casa
 ```
 ### After
 ```
@@ -49,7 +49,7 @@ Plan · Almuerzo                    Hoy   [Mi día | Casa]          Confirmar al
 (•) Tostada de jamón               Almuerzo · Tostada aguacate ●   Tú: [Comí] [Con ajustes] [Otra] [Fuera]
 ( ) Tostada de aguacate            420 kcal                        Lo que comí: aguacate [ 90 ] g   (25d)
 [Distinta para cada uno]           [Confirmar]                     Sale del stock: aguacate 90 g, pan 60 g
-  ● Dani  ( ) jamón (•) aguacate                                   ☑ Ana también: comió lo del plan
+  ● usuario 1  ( ) jamón (•) aguacate                                   ☑ usuario 2 también: comió lo del plan
   ● Ana   (•) jamón ( ) aguacate                                   [Confirmar]
 [Igual para los dos]
 Tanda: «Ana no come de la tanda este día.»
@@ -252,7 +252,7 @@ export function mealGroups(view: DayView, meal: MealType, eaters?: string[]): Ar
 - `plannedMealMacros(person, meal, menu)`: los llamadores pasan `person.menu` (`mealAutoAway.ts`, `mealRange.ts`, `ConfirmMealForm.tsx:229`, `mealOther.ts`). `mealOther.dishServing` sustituye la entrada en `person.menu`.
 
 ### Task A5: Compra, avisos y propuesta de salida
-- `shoppingNeeds.computeNeeds`: el bucle `for (const entry of view.menu)` pasa a `for (const meal of view.menu.map(e => e.meal)) for (const { entry, people: present } of mealGroups(view, meal))`; el resto del cuerpo igual, con `present` del grupo (fijos por ración × `present.length`, tanda una vez por tanda con `batchesSeen`, platos preparados por grupo). Test del success signal: Dani jamón, Ana aguacate → la lista pide los dos, cada uno con sus gramos; fijos por ración de cada opción solo × 1.
+- `shoppingNeeds.computeNeeds`: el bucle `for (const entry of view.menu)` pasa a `for (const meal of view.menu.map(e => e.meal)) for (const { entry, people: present } of mealGroups(view, meal))`; el resto del cuerpo igual, con `present` del grupo (fijos por ración × `present.length`, tanda una vez por tanda con `batchesSeen`, platos preparados por grupo). Test del success signal: usuario 1 jamón, usuario 2 aguacate → la lista pide los dos, cada uno con sus gramos; fijos por ración de cada opción solo × 1.
 - `mealNeeds.mealNeedsFor`: los `foodIds`/`dishIds` de una comida salen de **todas** las opciones que se comen ese día (la de la casa ∪ las personales con personas no fuera). Lee `src/lib/mealNeeds.ts` entero antes de tocarlo; `dinerIds` sin cambios.
 - `mealConsumption.consumptionProposal`: la entrada `entry` pasa a `meal: MealType`; dentro, `mealGroups(view, meal, eaters)` y el cuerpo actual por grupo (cada grupo con su `entry` y sus `eaters`), sumando las líneas del mismo `key` (gramos y `covers`). La tanda solo en el grupo cuya opción lleva `batch.dishId`. Ajustar llamadores (`ConfirmMealForm`, `mealUsage`, tests). `mealUsage(meal, view, date)` igual.
 - `mealFoodIds(entry, catalog)` (mealNeeds) sigue por entrada; en `ConfirmMealForm` («¿Congelas lo fresco?») unir las de los grupos.
@@ -276,7 +276,7 @@ export function mealGroups(view: DayView, meal: MealType, eaters?: string[]): Ar
 
 ### Done 25a
 - [ ] pgTAP verde (`npm run db:test`), tipos regenerados, seed ampliado.
-- [ ] Success signal en tests: Dani jamón / Ana aguacate → cada `DayPerson.portions` con lo suyo; `computeNeeds` pide jamón y aguacate; la confirmación (aún de la casa) propone lo de cada uno.
+- [ ] Success signal en tests: usuario 1 jamón / usuario 2 aguacate → cada `DayPerson.portions` con lo suyo; `computeNeeds` pide jamón y aguacate; la confirmación (aún de la casa) propone lo de cada uno.
 - [ ] Tanda: con Ana en otra opción, `mealServings` y `planBatch` cuentan una ración menos.
 - [ ] Regla `consumo-y-plan.md`: párrafo «Opción por persona (fase 25A)». PRD: no cambiar el estado de la fase (lo cierra 25d).
 - [ ] Despliegue: `apply_migration` de `plan_person_choices` **antes** de fusionar (el cliente la pide en `fetchPlanRange`: sin la tabla no carga el plan en ninguna pantalla).
@@ -412,7 +412,7 @@ export const isAwayFor = (awayUserIds: string[], userId: string) => awayUserIds.
 ```
 - `isAllAway` desaparece (o queda solo si algún sitio lo necesita: búscalo).
 - `mealAutoAway.ts`: `withAutoAway(view, date, now): MealConfirmation[]` devuelve las confirmaciones del día con, para **cada persona** fuera según el plan, sin log real y ya en hora (`confirmStarted`), un log derivado `{ status: 'away', awaySize: 'normal', macros: intakeFor('away', 'normal', plannedMealMacros(person, meal, person.menu)), auto: true }` (añadido a la confirmación real si existe, o en una confirmación nueva con `auto: true` si todos sus logs son derivados). `MealLog` gana `auto?: true`. Sustituye a `autoAwayConfirmations` en `TodayPage` y `loadRange`.
-- Tests: Ana fuera por regla y Dani en casa → Ana auto, Dani pendiente; real de Ana manda; las dos fuera → como hoy.
+- Tests: usuario 2 fuera por regla y usuario 1 en casa → usuario 2 auto, usuario 1 pendiente; real de usuario 2 manda; las dos fuera → como hoy.
 
 ### Task C2: «Mi día · Casa»
 - `TodayPage` y `PendingPage`: `Segmented` «Mi día · Casa» bajo la cabecera; `?vista=casa` (por defecto «Mi día», sin parámetro). Usa el `Segmented` existente con su `aria-label` «Ver».

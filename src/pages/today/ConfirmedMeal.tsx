@@ -78,7 +78,7 @@ export function useConfirmedActions({ householdId, date, meal, people, logs, all
   return { items, undo, name: `cómo fue: ${MEAL_LABEL[meal].toLowerCase()}` }
 }
 
-// «● Dani y ● Ana · lo del plan · 253 kcal cada uno»; una línea por grupo.
+// «● Leo y ● Ana · lo del plan · 253 kcal cada uno»; una línea por grupo.
 export function ConfirmedLines({ people, logs }: { people: DayPerson[]; logs: MealLog[] }) {
   const groups = confirmedGroups(logs, people)
   return (

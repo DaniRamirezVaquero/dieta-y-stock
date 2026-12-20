@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\configurar-dieta-d-79e347\\src\\pages\\diets\\choices\\MainMealChoices.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\configurar-dieta-d-79e347\\src\\pages\\diets\\choices\\MainMealChoices.tsx"
 target_fingerprint: "sha256:188e700f8ba1d58c0294e3309ffa2cdeb90d153736ec733ea8d4250a4badcae5"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\configurar-dieta-d-79e347\\src\\pages\\diets\\choices\\MainMealChoices.tsx"
+target_path: "<repo>\\.claude\\worktrees\\configurar-dieta-d-79e347\\src\\pages\\diets\\choices\\MainMealChoices.tsx"
 timestamp: 2026-11-27T17-26-59Z
 slug: src-pages-diets-choices-mainmealchoices-tsx
 ---

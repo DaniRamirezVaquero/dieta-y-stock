@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\catalog\\FoodFields.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\catalog\\FoodFields.tsx"
 target_fingerprint: "sha256:ae570efa77cd771cf20b12e5b25fe4c8db02e8bc2260cea04eb650f730725a4a"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\catalog\\FoodFields.tsx"
+target_path: "<repo>\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\catalog\\FoodFields.tsx"
 timestamp: 2026-11-28T14-33-22Z
 slug: src-pages-catalog-foodfields-tsx
 ---

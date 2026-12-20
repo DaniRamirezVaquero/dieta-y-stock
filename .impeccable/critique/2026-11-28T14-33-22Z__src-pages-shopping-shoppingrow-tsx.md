@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\shopping\\ShoppingRow.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\shopping\\ShoppingRow.tsx"
 target_fingerprint: "sha256:1923eb40b0aba08cb3ae170070c3b8f09d916b022c8a4c737a0a863dd114c0d9"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\shopping\\ShoppingRow.tsx"
+target_path: "<repo>\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\shopping\\ShoppingRow.tsx"
 timestamp: 2026-11-28T14-33-22Z
 slug: src-pages-shopping-shoppingrow-tsx
 ---

@@ -103,7 +103,7 @@ export function weekdaysLabel(dates: string[]): string {
   return days.join(', ')
 }
 
-// El resumen del chip de «fuera» de una comida: «Los dos en casa», «Ana fuera», «Dani y Ana fuera», «Los dos fuera».
+// El resumen del chip de «fuera» de una comida: «Los dos en casa», «Ana fuera», «Ana y Leo fuera», «Los dos fuera».
 export function awaySummary(names: string[], awayNames: string[]): string {
   const count = names.length
   if (awayNames.length === 0) return count === 1 ? 'En casa' : count === 2 ? 'Los dos en casa' : 'Todos en casa'

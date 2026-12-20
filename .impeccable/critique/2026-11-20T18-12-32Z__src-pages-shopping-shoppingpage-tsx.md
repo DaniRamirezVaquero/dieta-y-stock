@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 2
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\src\\pages\\shopping\\ShoppingPage.tsx"
+target_identity: "file:<repo>\\src\\pages\\shopping\\ShoppingPage.tsx"
 target_fingerprint: "sha256:f9c560bfe401ec6f5d8d1e9f3842bb3cccf6b56b8c74296e8098dd723c118ef4"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\src\\pages\\shopping\\ShoppingPage.tsx"
+target_path: "<repo>\\src\\pages\\shopping\\ShoppingPage.tsx"
 timestamp: 2026-11-20T18-12-32Z
 slug: src-pages-shopping-shoppingpage-tsx
 ---

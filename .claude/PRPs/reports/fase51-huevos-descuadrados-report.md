@@ -26,6 +26,6 @@ El mismo patrón (ajuste al alza de un envase con otro envase del mismo alimento
 
 ## Decisión
 
-Daniel lo da por error de uso: la cantidad de la ficha de un envase es la de ese envase. Lo corrigió el 11-12-2026 juntando los huevos en un solo envase (25). Se descarta, por ahora, el aviso «Quedan en este envase · N en total» en la ficha del envase.
+Usuario 1 lo da por error de uso: la cantidad de la ficha de un envase es la de ese envase. Lo corrigió el 11-12-2026 juntando los huevos en un solo envase (25). Se descarta, por ahora, el aviso «Quedan en este envase · N en total» en la ficha del envase.
 
 Nota: los 7 huevos quitados al juntar quedaron como `discard` (desechados), aunque no se tiraron.

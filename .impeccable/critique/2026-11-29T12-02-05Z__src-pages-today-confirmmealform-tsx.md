@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase25d-lo-que-comi-ff5548\\src\\pages\\today\\ConfirmMealForm.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\fase25d-lo-que-comi-ff5548\\src\\pages\\today\\ConfirmMealForm.tsx"
 target_fingerprint: "sha256:45dbe41942a08de74b3c52d5868df021db804686983601a2144ce036db902944"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase25d-lo-que-comi-ff5548\\src\\pages\\today\\ConfirmMealForm.tsx"
+target_path: "<repo>\\.claude\\worktrees\\fase25d-lo-que-comi-ff5548\\src\\pages\\today\\ConfirmMealForm.tsx"
 timestamp: 2026-11-29T12-02-05Z
 slug: src-pages-today-confirmmealform-tsx
 ---

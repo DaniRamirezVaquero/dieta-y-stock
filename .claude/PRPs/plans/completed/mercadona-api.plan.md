@@ -7,7 +7,7 @@ La app guarda una copia del surtido de comida de Mercadona. Una Edge Function la
 - en la lista de la compra, sección Mercadona, enseña el producto vinculado con su foto y su formato.
 
 ## User Story
-Como Daniel, que compra en Mercadona cada lunes,
+Como usuario 1, que compra en Mercadona cada lunes,
 quiero que la app conozca los productos de Mercadona con su foto y su formato,
 para no tener que teclear gramos ni macros, y para saber qué producto coger en la tienda.
 
@@ -762,7 +762,7 @@ npm run test:e2e
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Akamai bloquea las peticiones desde las Edge Functions en la nube (403), aunque desde un PC funcionan | M | A | Probarlo nada más desplegar (`get_logs` y la respuesta del sync). Si se bloquea: (a) añadir `User-Agent` y `Accept-Language` de navegador; (b) si sigue, un script local `scripts/sync-mercadona.mjs` que reutilice `_shared/mercadona.ts` y escriba con la clave de servicio desde el PC de Daniel una vez por semana. La app funciona igual con la copia que haya |
+| Akamai bloquea las peticiones desde las Edge Functions en la nube (403), aunque desde un PC funcionan | M | A | Probarlo nada más desplegar (`get_logs` y la respuesta del sync). Si se bloquea: (a) añadir `User-Agent` y `Accept-Language` de navegador; (b) si sigue, un script local `scripts/sync-mercadona.mjs` que reutilice `_shared/mercadona.ts` y escriba con la clave de servicio desde el PC del usuario 1 una vez por semana. La app funciona igual con la copia que haya |
 | La API cambia de forma o de rutas | M | M | Guardas de tipo que descartan lo malformado; el sync falla sin borrar nada; la app funciona sin propuestas (PRD: «Could», frágil) |
 | `wh` de 29580 imposible de averiguar | B | B | Surtido por defecto sin `wh`; el formato y la foto casi no cambian entre almacenes |
 | Términos de uso de Mercadona (API no oficial) | B | M | Uso personal de un hogar, 25 peticiones/h como mucho y solo cuando hay algo pendiente; sin precios ni redistribución |

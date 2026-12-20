@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\distracted-ishizaka-d1dfa2\\src\\pages\\today\\ConfirmMealForm.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\distracted-ishizaka-d1dfa2\\src\\pages\\today\\ConfirmMealForm.tsx"
 target_fingerprint: "sha256:286bf3e38cc47e0e735403ec2d13d444430f9fc60c1a47995147076d4b28f05d"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\distracted-ishizaka-d1dfa2\\src\\pages\\today\\ConfirmMealForm.tsx"
+target_path: "<repo>\\.claude\\worktrees\\distracted-ishizaka-d1dfa2\\src\\pages\\today\\ConfirmMealForm.tsx"
 timestamp: 2026-11-26T10-25-15Z
 slug: src-pages-today-confirmmealform-tsx
 ---

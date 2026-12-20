@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fuera-recurrente-a-81ff77\\src\\pages\\plan\\AwayRules.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\fuera-recurrente-a-81ff77\\src\\pages\\plan\\AwayRules.tsx"
 target_fingerprint: "sha256:017c552a44d74dd11f2fc9c13d71bf921bec1288dbbc10e472af55d87e32157a"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fuera-recurrente-a-81ff77\\src\\pages\\plan\\AwayRules.tsx"
+target_path: "<repo>\\.claude\\worktrees\\fuera-recurrente-a-81ff77\\src\\pages\\plan\\AwayRules.tsx"
 timestamp: 2026-11-26T15-28-42Z
 slug: src-pages-plan-awayrules-tsx
 ---

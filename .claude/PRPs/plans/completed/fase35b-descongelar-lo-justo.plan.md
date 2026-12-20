@@ -186,7 +186,7 @@ La función del cron se prueba pasándole la hora: `public.claim_due_notificatio
 | C | C1 Migración `meal_by_eye` + pgTAP | Sonnet | `supabase/migrations/20261212140000_meal_by_eye.sql`, `supabase/tests/meal_by_eye.test.sql`, `src/types/database.ts` | `db:test` verde |
 | C | C2 `byEyeRows` + ajuste de macros (puros, con tests) | Codex | `src/lib/mealByEye.ts` (+test), `src/lib/mealDetail.ts` (+test) | Tablas de C2 en verde |
 | C | C3–C5 Cliente y revisión | Sonnet | `src/pages/today/ByEyeList.tsx`, `ConfirmMealForm.tsx` y sus tests | Validación de C |
-| — | Datos de producción (congelador ya guardado, `opened_location` de lo guardado, pan integral) | Principal (Opus) | Solo datos de producción | Repasado con Daniel |
+| — | Datos de producción (congelador ya guardado, `opened_location` de lo guardado, pan integral) | Principal (Opus) | Solo datos de producción | Repasado con usuario 1 |
 
 Codex: `codex exec --sandbox workspace-write --skip-git-repo-check "<tarea>"`, con la firma y la tabla de casos de este plan como contrato; después `git diff` y `npm test` antes de seguir. Si falla o no tiene cuota, lo hace Sonnet y se anota. **Migraciones, SQL, pgTAP, commits, push y producción: nunca Codex.** Un solo escritor por fichero.
 
@@ -1147,7 +1147,7 @@ export function packEntryText(count: number, pack: Pack): string | null
 
 Rama `feat/fase35b-c-a-ojo`, cortada de `master` **después de fusionar A** (no depende de B; no comparte ficheros con B salvo `src/types/database.ts`, que se regenera: quien fusione segundo rebasa y vuelve a pasar `db:types`). Migración con fecha `20261212140000` (posterior a la de B aunque se fusione antes: las dos son independientes).
 
-**Origen** (04-12-2026): el desayuno «Tostada integral con aguacate y jamón serrano» (pan integral 2 y jamón 20 g «A ojo, por envase»; aguacate ¼ «hay / no hay») al confirmar solo enseña el aguacate. `finishableFoods` (`src/lib/mealByEye.ts`) solo recoge `stockMode === 'presence'` y `ConfirmMealForm` filtra además por `isPresent`; lo que va por envase no resta al confirmar (no está en «Sale del stock») y no sale en ningún sitio. Daniel quiere verlos todos y poder cambiar sus cantidades.
+**Origen** (04-12-2026): el desayuno «Tostada integral con aguacate y jamón serrano» (pan integral 2 y jamón 20 g «A ojo, por envase»; aguacate ¼ «hay / no hay») al confirmar solo enseña el aguacate. `finishableFoods` (`src/lib/mealByEye.ts`) solo recoge `stockMode === 'presence'` y `ConfirmMealForm` filtra además por `isPresent`; lo que va por envase no resta al confirmar (no está en «Sale del stock») y no sale en ningún sitio. Usuario 1 quiere verlos todos y poder cambiar sus cantidades.
 
 ## Files to Change (Parte C)
 | File | Action | Why |

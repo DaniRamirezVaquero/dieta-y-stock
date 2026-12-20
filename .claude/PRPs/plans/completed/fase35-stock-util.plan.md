@@ -111,7 +111,7 @@ Envases
 | B2 `stockDefaults.ts` (+ tests) | Codex | `src/lib/stockDefaults.ts`, `src/lib/stockDefaults.test.ts` | Tests de la tabla de B2 en verde |
 | Resto de A y B, integración, revisión de lo de Codex | Sonnet (sesión de cada parte) | Todo lo demás | Validación completa |
 | Migración, RPC, SQL, commits, push | Sonnet (nunca Codex) | `supabase/**` | `db:test` en verde |
-| Clasificación de los alimentos ya guardados en producción | Principal (Opus) | Solo datos de producción | Repasado con Daniel |
+| Clasificación de los alimentos ya guardados en producción | Principal (Opus) | Solo datos de producción | Repasado con usuario 1 |
 
 Codex: `codex exec --sandbox workspace-write --skip-git-repo-check "<tarea>"`, con la tabla de casos de este plan como contrato. Si falla o no tiene cuota, lo hace Sonnet y se anota.
 

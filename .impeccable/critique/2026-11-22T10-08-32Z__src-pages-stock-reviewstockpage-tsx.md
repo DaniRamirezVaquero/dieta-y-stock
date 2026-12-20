@@ -5,9 +5,9 @@ max_score: 36
 na_heuristics: 10
 p0_count: 0
 p1_count: 2
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\src\\pages\\stock\\ReviewStockPage.tsx"
+target_identity: "file:<repo>\\src\\pages\\stock\\ReviewStockPage.tsx"
 target_fingerprint: "sha256:8e1d68c3f7bde440566dfeae4d0b87164a0b28376686f06bd4c3fe94bc60d585"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\src\\pages\\stock\\ReviewStockPage.tsx"
+target_path: "<repo>\\src\\pages\\stock\\ReviewStockPage.tsx"
 timestamp: 2026-11-22T10-08-32Z
 slug: src-pages-stock-reviewstockpage-tsx
 ---

@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase24c-culillos-537cd6\\src\\pages\\today\\ConfirmMealForm.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\fase24c-culillos-537cd6\\src\\pages\\today\\ConfirmMealForm.tsx"
 target_fingerprint: "sha256:6ff1fd4c7f367ddf8f63e405fb8fef222950c7a5ee38b294f913d5a99ceb1145"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase24c-culillos-537cd6\\src\\pages\\today\\ConfirmMealForm.tsx"
+target_path: "<repo>\\.claude\\worktrees\\fase24c-culillos-537cd6\\src\\pages\\today\\ConfirmMealForm.tsx"
 timestamp: 2026-11-28T10-45-33Z
 slug: src-pages-today-confirmmealform-tsx
 ---

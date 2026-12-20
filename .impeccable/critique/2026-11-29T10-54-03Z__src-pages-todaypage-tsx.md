@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 1
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase25c-mi-dia-casa-2e4eb7\\src\\pages\\TodayPage.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\fase25c-mi-dia-casa-2e4eb7\\src\\pages\\TodayPage.tsx"
 target_fingerprint: "sha256:ba54a9584aba9d8bbb670e737d60b874bfc838080828a93ab4f86b89476d4a26"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase25c-mi-dia-casa-2e4eb7\\src\\pages\\TodayPage.tsx"
+target_path: "<repo>\\.claude\\worktrees\\fase25c-mi-dia-casa-2e4eb7\\src\\pages\\TodayPage.tsx"
 timestamp: 2026-11-29T10-54-03Z
 slug: src-pages-todaypage-tsx
 ---

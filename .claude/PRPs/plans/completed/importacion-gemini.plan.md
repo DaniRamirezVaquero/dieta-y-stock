@@ -4,7 +4,7 @@
 Fase 14 del PRD: en «Importar dieta» el usuario sube el PDF o el Word de la dieta y llega a la pantalla de revisión de la fase 4 sin salir de la app. El navegador extrae el texto (pdf.js / mammoth), la app reparte el trabajo en **trozos** (un índice corto, las comidas fijas, una semana de rotación por trozo y las recetas nuevas en lotes) y cada trozo es una llamada a una Edge Function de Supabase que llama a la capa gratuita de Gemini **en segundo plano** (`EdgeRuntime.waitUntil`) y guarda la respuesta en `diet_import_chunks`. El cliente consulta el estado, valida cada trozo con zod (con un reintento de corrección por trozo), los une y entra en la revisión de siempre. Copiar/pegar sigue debajo como respaldo y recibe el JSON unido si algo falla al final.
 
 ## User Story
-Como Daniel (o su pareja), quiero subir el PDF de la dieta nueva en la app y llegar directamente a la revisión, para no tener que ir a Gemini, copiar el prompt, pegar el JSON y corregir errores a mano cada dos semanas.
+Como usuario 1 (o su pareja), quiero subir el PDF de la dieta nueva en la app y llegar directamente a la revisión, para no tener que ir a Gemini, copiar el prompt, pegar el JSON y corregir errores a mano cada dos semanas.
 
 ## Problem → Solution
 Hoy el paso 1 de «Importar dieta» obliga a copiar un prompt, ir a Gemini/ChatGPT con el PDF, copiar la respuesta y pegarla (y repetir si no valida) → el paso 1 tiene «Subir la dieta»: un botón para elegir el archivo, una barra de progreso de 1–3 min y, al acabar, la revisión con la dieta ya validada. Si la API falla o se agota la cuota, la app lo dice y deja el flujo manual a mano (con el JSON parcial pegado si llegó a unirse).
@@ -17,13 +17,13 @@ Hoy el paso 1 de «Importar dieta» obliga a copiar un prompt, ir a Gemini/ChatG
 
 ---
 
-## Decisiones de diseño (propuestas en este plan; confirmar con Daniel antes de implementar)
+## Decisiones de diseño (propuestas en este plan; confirmar con usuario 1 antes de implementar)
 
 1. **Primero un índice corto («outline»)**. La primera llamada solo devuelve `{ nombre, semanas, platos[] }` (nombre de la dieta, nº de semanas de rotación y los nombres de todos los platos cocinados). Es una salida pequeña (~10–30 s). Con ella el cliente sabe cuántos trozos de semana crear y qué platos no están en el catálogo, y **todos los demás trozos salen en paralelo** (comidas fijas + 1 por semana + recetas en lotes de 6). Los trozos de semana reciben la lista de nombres para usar exactamente los mismos. Alternativa descartada: cortar el texto por marcadores («Lunes», «2 semana»), que solo servía para el PDF de la POC.
 2. **Llamadas por importación**: 1 índice + 1 fijas + N semanas + ⌈platos nuevos / 6⌉. Dieta de ejemplo (2 semanas, ~18 platos nuevos): 1+1+2+3 = 7; con reintentos ~10. Tope por trabajo: **16 llamadas**; tope por casa y día: **30**. Ritmo ≤ 5/min y ≤ 20/día de Gemini 3.8 Flash los impone la base de datos (RPC `claim_gemini_call`, atómica). Cuando la cuota diaria del modelo principal se agota, se usa el de reserva.
 3. **Modelos por variable de entorno**: `GEMINI_MODEL` (por defecto `gemini-3.8-flash`, 5 RPM / 20 RPD) y `GEMINI_FALLBACK_MODEL` (por defecto `gemini-3.5-flash-lite`, 15 RPM / 500 RPD). Intento 1 y 2 de un trozo con el principal; desde el 3.º, o tras un timeout o un 429 de cuota diaria, con el de reserva. `thinkingLevel: low` solo con el principal (con Flash Lite la POC no mostró razonamiento y no está probado que acepte el parámetro).
 4. **El documento no se guarda**: el texto extraído vive en memoria del cliente y viaja dentro del prompt de cada llamada. En base de datos solo quedan las respuestas de los trozos mientras dura el trabajo; el cliente **borra el trabajo** (y en cascada sus trozos) al terminar, y al empezar uno nuevo borra los de más de 1 día que se quedaran colgados. El registro de llamadas (`gemini_calls`) no lleva contenido, solo casa, trabajo, modelo y hora.
-5. **La importación sigue en segundo plano dentro de la app** (decidido por Daniel el 11-11-2026). El conductor no vive en la pantalla «Importar dieta», sino en un proveedor de React (`AutoImportProvider`) montado en `AppLayout`, por encima de las rutas. Si el usuario se va a «Hoy», «Plan» o cualquier otra pantalla, la importación continúa. Encima del contenido de cualquier pantalla (salvo la propia de importar) aparece una **franja de estado**: «Importando la dieta · 3 de 7» con enlace «Ver»; al acabar, «La dieta está lista para revisar» con «Revisar»; si falla, un Aviso con el motivo y «Ver». La dieta unida se queda en el proveedor hasta que el usuario abre «Importar dieta», que entra sola en la revisión. Bloquear el móvil tampoco la rompe: las llamadas siguen en el servidor y el cliente continúa al volver. Límite: si se **recarga o se cierra la app** (o Android la mata), se pierde el estado en memoria (el texto del documento no se guarda en ningún sitio) y la importación se abandona; lo ya llamado se borra con la limpieza. Solo hay una importación a la vez por app; el botón de subir se desactiva mientras hay una en marcha. Cerrar sesión o cambiar de casa la cancela.
+5. **La importación sigue en segundo plano dentro de la app** (decidido por usuario 1 el 11-11-2026). El conductor no vive en la pantalla «Importar dieta», sino en un proveedor de React (`AutoImportProvider`) montado en `AppLayout`, por encima de las rutas. Si el usuario se va a «Hoy», «Plan» o cualquier otra pantalla, la importación continúa. Encima del contenido de cualquier pantalla (salvo la propia de importar) aparece una **franja de estado**: «Importando la dieta · 3 de 7» con enlace «Ver»; al acabar, «La dieta está lista para revisar» con «Revisar»; si falla, un Aviso con el motivo y «Ver». La dieta unida se queda en el proveedor hasta que el usuario abre «Importar dieta», que entra sola en la revisión. Bloquear el móvil tampoco la rompe: las llamadas siguen en el servidor y el cliente continúa al volver. Límite: si se **recarga o se cierra la app** (o Android la mata), se pierde el estado en memoria (el texto del documento no se guarda en ningún sitio) y la importación se abandona; lo ya llamado se borra con la limpieza. Solo hay una importación a la vez por app; el botón de subir se desactiva mientras hay una en marcha. Cerrar sesión o cambiar de casa la cancela.
 6. **PDF escaneado (sin texto)**: si pdf.js saca menos de 200 caracteres, la app dice «Este PDF no tiene texto (parece escaneado). Usa copiar y pegar con Gemini, que lee imágenes.» y no llama a la API. No se envía el PDF en base64 (la POC no lo probó y multiplicaría el tamaño de cada llamada).
 7. **Validación por trozo en el cliente** con el mismo zod de la fase 4 (versión «trozo» que admite 0 comidas), y comprobaciones de alcance (el trozo de la semana k solo aporta bloques de la semana k; el de recetas, solo los platos pedidos y todos ellos). Si un trozo no valida, se repite **una vez** con su respuesta anterior y `fixRequestText(errores)`. Si vuelve a fallar, el trabajo falla con mensaje claro y el flujo manual queda disponible.
 8. **Ajustes del esquema y del prompt de la fase 4** que salen de la POC (afectan también al flujo manual): `MAX_OPTIONS` 12 → 20 (la media mañana real trae 12 frutas + castañas), regla «no añadas días que no estén en el texto» y regla «si la dieta da una lista de frutas u opciones, cada una es una opción». Los `alimentos_nuevos` que repiten uno del catálogo se descartan al unir (Flash Lite los duplica a veces; `buildImportDraft` ya los ignora, pero se quitan antes para que no cuenten en límites ni en la revisión).
@@ -117,7 +117,7 @@ Tokens y componentes (`DESIGN.md`): tarjetas `Card` (recipiente 20 px, sombra re
 | P0 | `src/lib/dietPrompt.ts` | all | `TEMPLATE`, `RULES`, `buildDietPrompt`; los prompts de trozo lo reutilizan |
 | P0 | `supabase/migrations/20261102170000_meal_plan.sql` | 1-90 | Plantilla de tablas, FK compuestas, RLS, `revoke`/`grant`, comentarios |
 | P0 | `supabase/tests/meal_plan_rls.test.sql` | 1-60 | Plantilla pgTAP (login, casas A/C, `lives_ok`/`throws_ok`) |
-| P0 | Informe de la POC: `C:\Users\usuario\AppData\Local\Temp\claude\D--DANIEL-Apps-Gesti-n-Dieta-y-Stock\59988315-4e21-4f84-835c-3f0cebcf67a2\scratchpad\gemini-poc\INFORME.md` | all | Latencias, 503, esquema Gemini, fallos de calidad |
+| P0 | Informe de la POC: `C:\Users\usuario\AppData\Local\Temp\claude\<proyecto>\59988315-4e21-4f84-835c-3f0cebcf67a2\scratchpad\gemini-poc\INFORME.md` | all | Latencias, 503, esquema Gemini, fallos de calidad |
 | P1 | `…\gemini-poc\bench.ts` y `…\gemini-poc\schema.mjs` | all | Llamada `generateContent` que funcionó, reintentos, esquema JSON a mano, instrucciones por trozo |
 | P1 | `…\gemini-poc\extract-pdfjs.mjs` | all | Reconstrucción de líneas con pdf.js por coordenada Y |
 | P1 | `src/lib/diets.ts` | 128-157 | Patrón de repositorio (`Result`, `failure`, `supabase.rpc`) |
@@ -134,9 +134,9 @@ Tokens y componentes (`DESIGN.md`): tarjetas `Card` (recipiente 20 px, sombra re
 | Topic | Source | Key Takeaway |
 |---|---|---|
 | Salida estructurada | https://ai.google.dev/gemini-api/docs/structured-output | `generationConfig.responseMimeType: "application/json"` + `responseJsonSchema`; la POC lo usó con `generateContent` y funcionó |
-| Límites | https://ai.google.dev/gemini-api/docs/rate-limits + AI Studio (visto por Daniel el 02-11-2026) | 3.8 Flash: 5 RPM / 20 RPD; 3.5 Flash Lite: 15 RPM / 500 RPD; RPD se reinicia a medianoche del Pacífico |
+| Límites | https://ai.google.dev/gemini-api/docs/rate-limits + AI Studio (visto por usuario 1 el 02-11-2026) | 3.8 Flash: 5 RPM / 20 RPD; 3.5 Flash Lite: 15 RPM / 500 RPD; RPD se reinicia a medianoche del Pacífico |
 | Errores | https://ai.google.dev/gemini-api/docs/troubleshooting | 429 `RESOURCE_EXHAUSTED` (detalle `RetryInfo.retryDelay` «23s» y `QuotaFailure` con `quotaId` que contiene `PerDay` para la diaria), 503 `UNAVAILABLE` (saturación: reintentar ≥ 20 s), 500 |
-| Términos | https://ai.google.dev/gemini-api/terms | Capa gratuita usa el contenido; aceptado por Daniel (uso personal, sin datos personales) |
+| Términos | https://ai.google.dev/gemini-api/terms | Capa gratuita usa el contenido; aceptado por usuario 1 (uso personal, sin datos personales) |
 | Edge Functions: límites | https://supabase.com/docs/guides/functions/limits | Plan gratuito: 150 s de reloj, también en tareas en segundo plano |
 | Tareas en segundo plano | https://supabase.com/docs/guides/functions/background-tasks | `EdgeRuntime.waitUntil(promise)`; la respuesta sale ya y la promesa sigue |
 | Secretos | https://supabase.com/docs/guides/functions/secrets | Local: `supabase/functions/.env`; nube: `supabase secrets set`; `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` vienen de serie |
@@ -311,7 +311,7 @@ $$;
 - Realtime de Supabase: basta con sondear cada 2 s.
 - Guardar el documento o su texto en Storage o en la base.
 - Cambios en la pantalla de revisión, en el motor, en el plan o en `import_diet`.
-- Despliegue en la nube (`supabase functions deploy` y `supabase secrets set`): lo hace Daniel tras la PR (se deja anotado en el informe y en `CLAUDE.md`).
+- Despliegue en la nube (`supabase functions deploy` y `supabase secrets set`): lo hace usuario 1 tras la PR (se deja anotado en el informe y en `CLAUDE.md`).
 - Pantalla de uso/cuota o ajustes de modelo en la app.
 
 ---
@@ -857,5 +857,5 @@ Preview `dev` a 390 px en claro y oscuro: estado inicial, trabajando (modo falso
 
 ## Notes
 - La POC del 02-11-2026 midió calidad y latencias; este plan sigue su recomendación de reserva (Flash Lite) y sus ajustes (MAX_OPTIONS, duplicados, reglas de prompt).
-- PRD «Open Questions»: el PDF escaneado se resuelve detectándolo y mandando al flujo manual (decisión 6); la ejecución en una Edge Function real se comprueba en local con el edge runtime de Supabase y, en la nube, cuando Daniel la despliegue.
+- PRD «Open Questions»: el PDF escaneado se resuelve detectándolo y mandando al flujo manual (decisión 6); la ejecución en una Edge Function real se comprueba en local con el edge runtime de Supabase y, en la nube, cuando usuario 1 la despliegue.
 - El success signal del PRD (< 3 min) depende del modelo: con Flash Lite ~1 min; con 3.8 Flash hay que medirlo en la prueba manual.

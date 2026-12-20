@@ -26,8 +26,8 @@ hr{border:0;border-top:1px solid var(--track)}
 </style><body><div id="root"></div>
 <script>
 const people=[
- {n:'Dani',c:'var(--p1)',e:1250,pl:2250,t:2400,txt:'P 82 / 160 g · H 120 · G 41 · plan 2.250 kcal'},
- {n:'Natty',c:'var(--p2)',e:760,pl:1820,t:1650,txt:'P 48 / 105 g · H 70 · G 25 · plan 1.820 kcal'}];
+ {n:'usuario 1',c:'var(--p1)',e:1250,pl:2250,t:2400,txt:'P 82 / 160 g · H 120 · G 41 · plan 2.250 kcal'},
+ {n:'usuario 2',c:'var(--p2)',e:760,pl:1820,t:1650,txt:'P 48 / 105 g · H 70 · G 25 · plan 1.820 kcal'}];
 const prot={e:82,pl:136,t:160,min:128,c:'var(--p1)'};
 const pc=(v,s)=>Math.min(100,v/s*100)+'%';
 function bar(kind,d){
@@ -43,7 +43,7 @@ function bar(kind,d){
 }
 function card(kind){
  return `<div class="card ${kind}">`+people.map(p=>`<div class="row"><div class="top"><span><i class="dot" style="background:${p.c}"></i>${p.n}</span><span>comido ${p.e.toLocaleString('de-DE')} / ${p.t.toLocaleString('de-DE')} kcal</span></div>${bar(kind,p)}<div class="sub">${p.txt}</div></div>`).join('')+
- `<hr><div class="row"><div class="top"><span>Proteína (Dani, desplegada)</span><span>82 / 160 g</span></div>${bar(kind,prot)}</div></div>`;
+ `<hr><div class="row"><div class="top"><span>Proteína (usuario 1, desplegada)</span><span>82 / 160 g</span></div>${bar(kind,prot)}</div></div>`;
 }
 document.getElementById('root').innerHTML=[['now','Ahora'],['A','A · El plan es un tramo rayado'],['B','B · El objetivo es una bandera'],['C','C · Sin marca del plan']].map(([k,t])=>`<h2>${t}</h2>${card(k)}`).join('');
 </script></body></html>

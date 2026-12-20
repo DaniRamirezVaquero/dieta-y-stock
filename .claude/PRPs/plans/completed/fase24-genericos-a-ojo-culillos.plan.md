@@ -1,7 +1,7 @@
 # Plan: Fase 24 — Genéricos, «a ojo» y culillos (N3, por partes)
 
 ## Summary
-Alimentos «a ojo» que cuentan en macros y compra pero no restan stock al confirmar (por envase: la leche; sin envase: «hay / no hay» para fruta, frutos secos, lechuga…), genéricos de grupo («Fruta», «Frutos secos», «Semillas», «Ensalada verde», «Fruta congelada») que la importación usa en lugar de crear una opción por fruta, y culillos: «Usar todo» al confirmar y «¿Se acabó?» en el aviso del envase abierto. El arreglo de la dieta real (D) lo hace la sesión principal en producción con el OK de Dani.
+Alimentos «a ojo» que cuentan en macros y compra pero no restan stock al confirmar (por envase: la leche; sin envase: «hay / no hay» para fruta, frutos secos, lechuga…), genéricos de grupo («Fruta», «Frutos secos», «Semillas», «Ensalada verde», «Fruta congelada») que la importación usa en lugar de crear una opción por fruta, y culillos: «Usar todo» al confirmar y «¿Se acabó?» en el aviso del envase abierto. El arreglo de la dieta real (D) lo hace la sesión principal en producción con el OK del usuario 1.
 
 ## User Story
 Como persona de la casa, quiero no elegir ni apuntar qué fruta o fruto seco como cuando a la dieta le da igual, y que lo que uso a ojo (la leche del café, el culillo de arroz) no descuadre el stock, para que la app no me pida datos que no tengo.
@@ -23,7 +23,7 @@ Como persona de la casa, quiero no elegir ni apuntar qué fruta o fruto seco com
 
 24b y 24c no comparten ficheros (24b: importación y catálogo; 24c: confirmación y «Hoy»). Ambas parten de la rama de 24a ya fusionada en `master` (o de su rama si aún no se ha fusionado: entonces su PR se rebasa al fusionar 24a).
 
-## Decisiones (Dani, 28-11-2026)
+## Decisiones (usuario 1, 28-11-2026)
 1. **Columna**: enum `public.food_stock_mode` = `'weighed' | 'by_pack' | 'presence'`, columna `foods.stock_mode not null default 'weighed'`. En la ficha: «Cómo se gasta» con «Se pesa» · «A ojo, por envase» · «A ojo, hay o no hay».
 2. **Hay / no hay**: tabla nueva `food_presence` (casa, alimento, `in_stock`, `list_week`), solo escrita por la RPC `set_food_presence`. El libro de movimientos en gramos no se toca.
 3. **Culillo**: hay culillo si, tras sacar la línea en el orden del servidor, al último envase usado le quedaría `0 < resto ≤ 50 %` de la cantidad de la línea (`CULILLO_SHARE = 0.5`). «¿Se acabó?» en el aviso del abierto: si lo que queda en el abierto es `≤ 50 %` de lo que esa comida usa de ese alimento.
@@ -403,7 +403,7 @@ Reutiliza `consumptionOrder` (mismo fichero). Resto = `round1(sum(quantity de lo
 
 ### Task C4 — Cierre de la fase (en esta PR)
 - `.claude/rules/consumo-y-plan.md`: bullet «Culillos (fase 24, parte C, sin migración)» con `CULILLO_SHARE`, `leftoverAfter`, que «Usar todo» no marca `adjusted`, el `low` del aviso y que la fase 25 lo pasa a por persona.
-- PRD: fila 24 de la tabla de fases → `complete` con enlace a `.claude/PRPs/plans/completed/fase24-genericos-a-ojo-culillos.plan.md`; mover el plan a `plans/completed/`. Nota en el apartado de la fase: «D (arreglo de la dieta real) se aplica en producción aparte, con el OK de Dani».
+- PRD: fila 24 de la tabla de fases → `complete` con enlace a `.claude/PRPs/plans/completed/fase24-genericos-a-ojo-culillos.plan.md`; mover el plan a `plans/completed/`. Nota en el apartado de la fase: «D (arreglo de la dieta real) se aplica en producción aparte, con el OK del usuario 1».
 - **GOTCHA**: 24b y 24c van en paralelo: si 24b aún no está fusionada, no toques nada de su alcance; el cierre del PRD lo hace 24c igualmente.
 
 ### Hecho (24c)
@@ -413,9 +413,9 @@ Validación completa; confirmación y «Hoy» vistas a 390 px en claro y oscuro;
 
 ## Parte D — Arreglo de la dieta real (la sesión principal, en producción)
 
-Solo con 24a y 24b fusionadas, sus migraciones aplicadas y el **OK explícito de Dani** sobre el SQL. Se hace con `execute_sql` en una transacción, con un `select` de antes y de después que se le enseña.
+Solo con 24a y 24b fusionadas, sus migraciones aplicadas y el **OK explícito del usuario 1** sobre el SQL. Se hace con `execute_sql` en una transacción, con un `select` de antes y de después que se le enseña.
 1. `select public.load_generic_foods('<hid de «casita»>')` (o insertar como la RPC si se ejecuta sin `auth.uid()`; la RPC comprueba miembro: en `execute_sql` hay que hacerlo con `set local role` + claims o replicando el insert).
-2. Dieta «Plan semanal Dani»: en el bloque de media mañana, dejar una opción «Fruta 1 pieza + infusión» (la primera, con sus elementos cambiados) y borrar las otras 9 (`diet_options` y sus `diet_option_items`); revisar antes que ninguna `plan_choices` las use (si las usa, repuntarlas a la que queda).
+2. Dieta «Plan semanal usuario 1»: en el bloque de media mañana, dejar una opción «Fruta 1 pieza + infusión» (la primera, con sus elementos cambiados) y borrar las otras 9 (`diet_options` y sus `diet_option_items`); revisar antes que ninguna `plan_choices` las use (si las usa, repuntarlas a la que queda).
 3. Merienda «Fruta de temporada»: el elemento «Manzana» → «Fruta» (1 pieza).
 4. Platos: «Bol de fruta con yogur…» (manzana), «Fruta con yogur griego y corn flakes» (fresas), «Tortitas de avena con fruta» (fresas y plátano → un solo ingrediente «Fruta» con la suma en gramos), «Bol de yogur con proteína, avena, fruta…» y «Yogurt griego con frutos secos…» (plátano) → ingrediente «Fruta» con los mismos gramos (y «Frutos secos» donde nombre «frutos secos»).
 5. «Leche Puleva Omega 3» → `stock_mode = 'by_pack'`.
@@ -463,4 +463,4 @@ npm run test:e2e -- <specs tocados>   # solo los de stock/compra/confirmar; para
 - «Deshacer» de «Se acabó» (el servidor no revive envases vacíos).
 - Cambios en `confirm_meal`, `undo_meal_confirmation`, `import_diet` o el esquema de Gemini.
 - Gramos orientativos para los `presence` en el stock.
-- Arreglar dietas que no sean «Plan semanal Dani».
+- Arreglar dietas que no sean «Plan semanal usuario 1».

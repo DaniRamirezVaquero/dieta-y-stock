@@ -64,7 +64,7 @@ Fase S2 del PRD [gestion-dieta-y-stock.prd.md](../prds/gestion-dieta-y-stock.prd
 | `npm run db:reset` + `db:types` + `db:test` | 17 ficheros, 696 aserciones OK (`meal_range` pasa) |
 | `npm run build` | OK |
 | E2E `pending` (nuevo) | 2/2 (`mobile-chrome` y `mobile-390-dark`) |
-| E2E `today` y `plan` | **Fallan.** La principal lo reprodujo en `today`: `article` de la cena sin «Daniel», es decir, la tarjeta está plegada. Esta fase solo añade un enlace en Hoy. El plegado de comidas viene de `108614d` (20-11-2026), que abre solo la comida de «Ahora», así que el fallo parece depender de la hora y ser anterior a la fase. **No se ha comprobado en `master`** |
+| E2E `today` y `plan` | **Fallan.** La principal lo reprodujo en `today`: `article` de la cena sin «Usuario 1», es decir, la tarjeta está plegada. Esta fase solo añade un enlace en Hoy. El plegado de comidas viene de `108614d` (20-11-2026), que abre solo la comida de «Ahora», así que el fallo parece depender de la hora y ser anterior a la fase. **No se ha comprobado en `master`** |
 
 ## Capturas (390 px)
 `C:\Users\usuario\AppData\Local\Temp\claude\6194d76563b39b4f\49d39461-d5f7-46f8-96fe-85c6457fff41\scratchpad\shots\`:

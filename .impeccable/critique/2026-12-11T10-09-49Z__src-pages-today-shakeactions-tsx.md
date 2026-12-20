@@ -5,9 +5,9 @@ max_score: 36
 na_heuristics: 10
 p0_count: 0
 p1_count: 1
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\src\\pages\\today\\ShakeActions.tsx"
+target_identity: "file:<repo>\\src\\pages\\today\\ShakeActions.tsx"
 target_fingerprint: "sha256:66132fbd61d2f4d8e375ae3bae8308e8c97189e39bd7ed5a57da59dc54016221"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\src\\pages\\today\\ShakeActions.tsx"
+target_path: "<repo>\\src\\pages\\today\\ShakeActions.tsx"
 timestamp: 2026-12-11T10-09-49Z
 slug: src-pages-today-shakeactions-tsx
 ---
@@ -46,7 +46,7 @@ Propio del producto: sale de la regla real del batido (uno al día, la comida au
 
 ## Sin aplicar (P3)
 
-- El `aria-label` «Mover el batido de Dani a la merienda» no contiene seguido el texto visible (WCAG 2.5.3).
+- El `aria-label` «Mover el batido del usuario 1 a la merienda» no contiene seguido el texto visible (WCAG 2.5.3).
 - `ArrowDownToLine`/`ArrowUpToLine` se leen como descargar/subir; `ArrowRightLeft` sería más claro.
 - «sin marcar» frente a «sin apuntar».
 - Ni el botón ni el aviso dicen que el cambio es solo de ese día.

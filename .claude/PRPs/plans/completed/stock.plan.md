@@ -4,7 +4,7 @@
 Primera mitad de la fase 7 del PRD, que se partió en dos el 11-11-2026 (7a stock, 7b lista de la compra). La pestaña **Stock** (hoy un marcador de posición) pasa a ser real. El stock es un **libro de movimientos inmutable** por envase o lote (`stock_items` + `stock_movements`, con la cantidad = suma de movimientos en la vista `stock_levels`), con ubicación, estado abierto, traslados y platos preparados en raciones. Se añade el **formato de compra** de cada alimento, que sirve para separar un envase al abrirlo y que la 7b usará para redondear la lista. «Hoy» y la ficha de cocina avisan de los envases abiertos y de los platos preparados que sirven para cada comida. La base de datos de la 7a ya admite las compras de la lista (`kind 'purchase'` con `list_week`, `undo_purchase`), así la 7b no necesita migración.
 
 ## User Story
-Como miembro de la casa (Daniel o su pareja), quiero ver qué hay en la despensa, la nevera y el congelador, mover cosas de sitio, marcar un envase como abierto y apuntar lo que cocino de más, para saber qué tengo sin abrir los armarios y que «Hoy» me recuerde lo que ya está empezado.
+Como miembro de la casa (usuario 1 o su pareja), quiero ver qué hay en la despensa, la nevera y el congelador, mover cosas de sitio, marcar un envase como abierto y apuntar lo que cocino de más, para saber qué tengo sin abrir los armarios y que «Hoy» me recuerde lo que ya está empezado.
 
 ## Problem → Solution
 Hoy no hay stock → tablas con RLS y RPC `security definer` que validan cada movimiento; pantallas Stock (por ubicación), Envase (acciones) y Añadir; avisos derivados del stock en «Hoy» y en la ficha de cocina.
@@ -65,7 +65,7 @@ Stock (/stock?sitio=fridge)             Envase (/stock/:itemId)           Añadi
 │ │ Huevo               8 ud │ │        │ Cena · 21:30 · Faji-pizza    │
 └──────────────────────────────┘        │ ⚠ Usa el tomate frito abierto│
                                         │ de la nevera · hace 4 días   │
-                                        │ [Daniel 150 g] [Ana 110 g]   │
+                                        │ [usuario 1 150 g] [usuario 2 110 g]   │
                                         └──────────────────────────────┘
 ```
 
@@ -441,7 +441,7 @@ pgTAP: `begin; select plan(n); ... pg_temp.login(uid) ... select * from finish()
 - **VALIDATE**: test: añade alimento en unidades (convierte a gramos), plato preparado, validaciones, error de la RPC.
 
 ### Task 15: Seed de demo (`supabase/seed.sql`)
-- **ACTION**: tras cargar catálogo y dieta, con los claims de Dani: formatos de compra (huevo por «docena» si existe la unidad, si no por su unidad; atún por «lata»; pechuga de pollo paso 100 g); stock con `public.add_stock`: tomate frito (o el alimento abierto que encaje con la dieta de demo) abierto en nevera hace días (`update public.stock_items set opened_on = current_date - 4` como postgres tras crearlo), huevos 8 ud cerrados en nevera, arroz en despensa, merluza en congelador, un plato preparado de la dieta con 3 raciones en el congelador.
+- **ACTION**: tras cargar catálogo y dieta, con los claims del usuario 1: formatos de compra (huevo por «docena» si existe la unidad, si no por su unidad; atún por «lata»; pechuga de pollo paso 100 g); stock con `public.add_stock`: tomate frito (o el alimento abierto que encaje con la dieta de demo) abierto en nevera hace días (`update public.stock_items set opened_on = current_date - 4` como postgres tras crearlo), huevos 8 ud cerrados en nevera, arroz en despensa, merluza en congelador, un plato preparado de la dieta con 3 raciones en el congelador.
 - **GOTCHA**: usar solo alimentos que existan en `load_starter_catalog` (buscar por nombre con `lower(name)`); el seed solo corre en local.
 - **VALIDATE**: `npm run db:reset` y entrar con `dani@demo.test`: Stock muestra datos en los tres sitios y «Hoy» enseña el aviso del envase abierto si una comida de hoy lo usa.
 

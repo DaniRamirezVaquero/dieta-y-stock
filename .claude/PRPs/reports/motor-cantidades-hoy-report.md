@@ -22,7 +22,7 @@ En `shots/`: `motor-hoy-light.png`, `motor-hoy-dark.png`, `motor-ficha-light.png
 - `pluralizeUnit` devuelve el texto completo («2 latas», «2 ud»), como ejemplifica el plan.
 - `MainInput.food` pide solo kcal/proteína/hidratos/grasa (no el `NutrientFood` largo del plan).
 - Lectura de `foods` usa `food_units!food_units_food_fkey(...)`: la nueva FK compuesta `foods → food_units` hacía ambigua la relación y PostgREST devolvía un objeto en vez de un array.
-- El E2E compara la suma de cantidades de Daniel y Laura (almuerzo + cena), no el pollo: con la dieta del catálogo inicial la cena de ambos queda topada en el máximo del salmón (175 g).
+- El E2E compara la suma de cantidades del usuario 1 y Laura (almuerzo + cena), no el pollo: con la dieta del catálogo inicial la cena de ambos queda topada en el máximo del salmón (175 g).
 - `mealSettings.ts` (tipo y helpers del formulario) separado de `MealSettingsFields.tsx` por el lint de fast refresh. `src/test/dayFixtures.ts` y `dayData.ts` como fixtures compartidos (excluidos de cobertura).
 - Traspaso: lo que una comida saturada no absorbe se resta de su propio objetivo y se suma a las receptoras (conserva el total); `PASS_ON_MIN_G = 1`. Una comida sin principales de un papel cuenta como saturada para ese macro.
 - Redondeo: si el rango no contiene ningún múltiplo del paso se usa el borde, sin salirse del rango.
@@ -35,7 +35,7 @@ En `shots/`: `motor-hoy-light.png`, `motor-hoy-dark.png`, `motor-ficha-light.png
 ## Para la critique / revisión
 - El aviso «los platos ya están en su máximo» sale también si falta por otro motivo (p. ej. sin principal de hidrato).
 - Línea de macros de cada panel a 390 px: ahora con segmentos `nowrap`; revisar densidad.
-- La dieta del catálogo inicial deja a Daniel 76 g de proteína por debajo (menú corto); `CATEGORY_RANGE`/`MEAL_WEIGHT` están pendientes de validar con la dieta real.
+- La dieta del catálogo inicial deja al usuario 1 76 g de proteína por debajo (menú corto); `CATEGORY_RANGE`/`MEAL_WEIGHT` están pendientes de validar con la dieta real.
 
 ## Critique y revisión
 

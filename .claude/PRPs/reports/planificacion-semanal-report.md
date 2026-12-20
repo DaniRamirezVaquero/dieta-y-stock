@@ -45,7 +45,7 @@ La pestaña Plan ya funciona: semana con flechas, tira de días, opciones con ra
 
 ## Deviations from Plan
 - **`plan_away` sin `references households`**. Con esa FK, PostgREST veía `plan_away` como tabla puente entre `households` y `household_members`. El embed `households(name)` de `fetchMyMembership` pasaba a dar PGRST201. La casa sigue garantizada por la FK compuesta a `household_members`, y el borrado de la casa llega en cascada por ella.
-- **E2E**: con un solo miembro, marcar «Daniel fuera» en la cena del miércoles deja esa comida con 0 raciones, así que sale de la propuesta: «Sale 4 veces» y «4 raciones», no «Sale 5 veces» como decía el plan. Es lo que el plan pide en `proposeBatches`; el error era del paso del E2E en el plan.
+- **E2E**: con un solo miembro, marcar «Usuario 1 fuera» en la cena del miércoles deja esa comida con 0 raciones, así que sale de la propuesta: «Sale 4 veces» y «4 raciones», no «Sale 5 veces» como decía el plan. Es lo que el plan pide en `proposeBatches`; el error era del paso del E2E en el plan.
 - Nuevo `src/lib/planTestKit.ts` (datos compartidos por los tests) y `src/pages/plan/planText.ts` (plurales).
 
 ## Issues Encountered

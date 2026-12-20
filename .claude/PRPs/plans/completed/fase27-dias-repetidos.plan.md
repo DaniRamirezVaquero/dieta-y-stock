@@ -15,7 +15,7 @@ La «Dieta José Manuel Aranda» (2 semanas) se importó sin sábado ni domingo 
 - **PRD Phase**: 27 — Días que repiten otros
 - **Estimated Files**: ~22 (8 nuevos)
 
-## Decisiones (Dani, 28-11-2026; ya en el Decisions Log del PRD)
+## Decisiones (usuario 1, 28-11-2026; ya en el Decisions Log del PRD)
 1. **JSON**: `repite: { semana, dia }` dentro del bloque (misma `comida`), con `opciones: []` y `libre: false`. Nada de lista aparte.
 2. **Copias independientes**: bloques propios con sus opciones copiadas, **incluido** `selected` de opciones, `alt_group`/`selected` de elementos e `is_own`. Editar uno no toca el otro. Plan, Hoy y Compra no cambian.
 3. **«Copiar de…» copia el día entero**: todas las comidas que le faltan a ese día (almuerzo y cena), con casillas para quitar alguna. Origen propuesto: el mismo día de otra semana.

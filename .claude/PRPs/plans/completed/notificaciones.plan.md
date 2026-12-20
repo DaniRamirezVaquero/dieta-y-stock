@@ -4,7 +4,7 @@
 Avisos push (Web Push con VAPID) para la PWA: «descongela esta noche» la víspera y «antes de cocinar» (envases abiertos o platos preparados que usar) unos minutos antes de cada comida. La app sube cada vez que se abre (y tras cambiar el plan o la dieta) **qué alimentos y platos lleva cada comida de los próximos 8 días**; un `pg_cron` cada 5 min llama a una Edge Function que, con el **stock del momento** y las preferencias y horarios de cada persona, decide qué avisos tocan, compone el texto y los envía. Así un traslado del congelador a la nevera cancela el aviso sin lógica extra. Incluye la pantalla «Avisos» (activar en este móvil, tipos, horas) y el horario de comidas por perfil y tipo de día, que también usa «Hoy».
 
 ## User Story
-As Daniel (y su pareja), I want que el móvil me avise la víspera de lo que hay que sacar del congelador y, antes de cocinar, de lo que ya está abierto o preparado, so that no se nos olvide descongelar ni abramos un envase nuevo teniendo uno empezado.
+As usuario 1 (y su pareja), I want que el móvil me avise la víspera de lo que hay que sacar del congelador y, antes de cocinar, de lo que ya está abierto o preparado, so that no se nos olvide descongelar ni abramos un envase nuevo teniendo uno empezado.
 
 ## Problem → Solution
 Los avisos solo existen dentro de «Hoy» y de la ficha (fase 7a, `stockNotices`): si no abres la app, no te enteras → push en los dos móviles, derivado del plan y del stock actuales, con preferencias por persona.
@@ -242,7 +242,7 @@ async function takeShots(page: Page, name: string, scheme: string) {
 test('…', async ({ page }, testInfo) => {
   const stamp = `${testInfo.project.name}-${Date.now()}`
   await signUp(page, `stock+${stamp}@test.local`)
-  await createHousehold(page, 'Casa de Daniel', 'Daniel')
+  await createHousehold(page, 'Casa del usuario 1', 'usuario 1')
 ```
 
 ---

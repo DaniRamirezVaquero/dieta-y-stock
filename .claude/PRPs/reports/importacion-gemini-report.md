@@ -85,7 +85,7 @@ Llamadas: 16 en total, 11 a `gemini-3.8-flash` y 5 a `gemini-3.5-flash-lite`.
 - Guardar el último error de cada intento.
 
 ## Ajustes tras la prueba real (12-11-2026)
-Decididos por Daniel. El principal sigue siendo 3.8 Flash; Flash Lite no vale como principal, pero sí para el índice.
+Decididos por usuario 1. El principal sigue siendo 3.8 Flash; Flash Lite no vale como principal, pero sí para el índice.
 
 - **Modelos**:
   - Índice con `GEMINI_OUTLINE_MODEL` (Flash Lite por defecto).
@@ -129,7 +129,7 @@ Intentos (13 llamadas):
 - **Intento 1 (casa demo)**: Flash Lite dio 503 y 3.8 Flash volvió a dar timeouts y 503 (6 llamadas, 0 ok). Acabó en «cupo agotado» por el tope de la casa. Sumando las dos pruebas, 3.8 Flash lleva 9 llamadas y **ninguna correcta**.
 - **Intento 2 (casa nueva)**: falló porque la fase 7a había reseteado la base compartida con una migración que no está en esta rama, y faltaban las tablas de esta fase.
 
-**Conclusión (corregida por Daniel)**: 3.8 Flash ya había llegado a su límite diario de 20 peticiones en Google, sumando todas las pruebas del día. A 3.6 Flash solo le quedan 4. Por eso no es un fallo del modelo, y estos datos no sirven para juzgar su latencia. Hay que repetir A y B con el cupo recién renovado de los dos modelos, contando cuántas peticiones consume cada importación, y con la base reseteada desde esta rama. Los 335 s de A incluyen las esperas de los timeouts de 3.8 Flash antes de pasar a la reserva.
+**Conclusión (corregida por usuario 1)**: 3.8 Flash ya había llegado a su límite diario de 20 peticiones en Google, sumando todas las pruebas del día. A 3.6 Flash solo le quedan 4. Por eso no es un fallo del modelo, y estos datos no sirven para juzgar su latencia. Hay que repetir A y B con el cupo recién renovado de los dos modelos, contando cuántas peticiones consume cada importación, y con la base reseteada desde esta rama. Los 335 s de A incluyen las esperas de los timeouts de 3.8 Flash antes de pasar a la reserva.
 
 ## Critique y revisión
 Se hicieron en paralelo y sin editar: la critique de diseño con Sonnet (`/impeccable critique`, 390 px) y la revisión de código con Opus (`/code-review high`). Ninguna dio nada CRITICAL. Los hallazgos consolidados están en [importacion-gemini-findings.md](importacion-gemini-findings.md): 16 para aplicar (3 HIGH) y 6 para anotar. Los aplicó una subsesión con Sonnet; el `destroy()` de pdf.js lo terminó la sesión principal.
@@ -198,7 +198,7 @@ Las de «trabajando» muestran «Leyendo el documento…» con la barra indeterm
 ## Pending / Notes
 - **Decidir lo del modelo y los topes** (arriba) y repetir la prueba real con PDF y `.docx`.
 - **La fase 7a tiene que relanzar su `db:reset` desde su worktree.** Comparten la base local y el último `db:reset` se hizo aquí.
-- **Despliegue tras la PR** (lo hace Daniel): `npx supabase functions deploy diet-import-chunk` y `npx supabase secrets set --env-file supabase/functions/.env`, sin `GEMINI_FAKE`.
+- **Despliegue tras la PR** (lo hace usuario 1): `npx supabase functions deploy diet-import-chunk` y `npx supabase secrets set --env-file supabase/functions/.env`, sin `GEMINI_FAKE`.
 - `supabase/functions/.env` queda con `GEMINI_FAKE=1`; está en `.gitignore`.
 - Pasos del flujo que faltan: critique de diseño y revisión de código.
 - **Fusionada** en la PR #9 (12-11-2026). **Despliegue en la nube pendiente**: aún no existe proyecto de Supabase en la nube para esta app (solo `control-alquileres` y `gestor-clases`); cuando se cree, aplicar las migraciones en orden (la de esta fase, `20261112130000_diet_import_jobs.sql`, la última), desplegar `diet-import-chunk` y crear los secretos de Gemini sin `GEMINI_FAKE`.

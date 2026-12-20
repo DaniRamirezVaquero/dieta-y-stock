@@ -4,7 +4,7 @@
 Tercera fase del PRD: dar a cada hogar un catálogo propio de alimentos (macros por 100 g, categoría proteína/hidrato/otro, tienda y ubicación habituales, básico de despensa, máximo por ración), sus **unidades caseras → gramos** («1 tostada = 30 g», «1 lata = 52 g») y una **biblioteca de platos** con ingredientes principal/periférico/básico y cantidades por ración o por tanda. Un catálogo inicial con los 191 alimentos y 5 platos de la dieta real se carga con un botón (RPC idempotente, datos en migración para que existan también en producción). Pantallas en «Más → Alimentos» y «Más → Platos»: los dos miembros de la casa consultan y editan (el catálogo es un dato compartido; regla de permisos corregida en el PRD el 01-11-2026).
 
 ## User Story
-Como miembro de la casa (Daniel o su pareja), quiero tener los alimentos de mi dieta con sus macros, su tienda y sus unidades caseras, y los platos con su receta completa, para que la app pueda pasar de macros a gramos (fase 5), de la dieta a la lista de la compra (fase 7) y reutilizar las recetas entre dietas (fase 4).
+Como miembro de la casa (usuario 1 o su pareja), quiero tener los alimentos de mi dieta con sus macros, su tienda y sus unidades caseras, y los platos con su receta completa, para que la app pueda pasar de macros a gramos (fase 5), de la dieta a la lista de la compra (fase 7) y reutilizar las recetas entre dietas (fase 4).
 
 ## Problem → Solution
 No existe ningún dato de alimentos ni de platos; «Más» solo gestiona la casa → tablas `foods`, `food_units`, `dishes`, `dish_ingredients` con RLS por hogar, RPC de guardado atómico, catálogo inicial cargable en un toque y pantallas de lista y edición en móvil.
@@ -23,8 +23,8 @@ No existe ningún dato de alimentos ni de platos; «Más» solo gestiona la casa
 ```
 ┌─────────────────────────────┐
 │ Más                         │
-│ ┌─ Casa de Daniel ────────┐ │
-│ │ ● Daniel (tú) Administra│ │
+│ ┌─ Casa del usuario 1 ────────┐ │
+│ │ ● usuario 1 (tú) Administra│ │
 │ │ ● Pareja      Consulta  │ │
 │ │ Código · Cambiar nombre │ │
 │ └─────────────────────────┘ │
@@ -36,7 +36,7 @@ No existe ningún dato de alimentos ni de platos; «Más» solo gestiona la casa
 ```
 Más                                   Alimentos                       Editar alimento
 ┌──────────────────────────┐  ┌──────────────────────────────┐  ┌──────────────────────────────┐
-│ Casa de Daniel (igual)   │  │ ‹ Más                         │  │ ‹ Alimentos                   │
+│ Casa del usuario 1 (igual)   │  │ ‹ Más                         │  │ ‹ Alimentos                   │
 │                          │  │ Alimentos              [＋]   │  │ Pechuga de pollo              │
 │ Cocina                   │  │ [Buscar alimento…         ]   │  │ Nombre [Pechuga de pollo    ] │
 │ ┌──────────────────────┐ │  │ [Todos|Proteína|Hidrato|Otro] │  │ Tipo [Proteína|Hidrato|Otro]  │
@@ -640,7 +640,7 @@ rollback;
 - **GOTCHA**:
   - Los VALUES con `numeric` mezclados con enteros necesitan cast en la primera fila (`110::numeric`) o en el `select` (`v.kcal::numeric`); los enums también (`'protein'::public.food_category`).
   - El `on conflict` con índice de expresión debe escribir la expresión igual que el índice: `(household_id, lower(name))`.
-  - Ingredientes solo para platos nuevos: si Daniel editó un plato y vuelve a pulsar cargar, no se le pisa.
+  - Ingredientes solo para platos nuevos: si usuario 1 editó un plato y vuelve a pulsar cargar, no se le pisa.
 - **VALIDATE**: `npm run db:reset`; en `npx supabase db` psql: `select public.load_starter_catalog(<hid>)` como miembro devuelve 191 y 0 la segunda vez.
 
 ### Task 3: Tests pgTAP
@@ -861,7 +861,7 @@ rollback;
 ### Task 11: E2E
 - **ACTION**: crear `e2e/helpers.ts` (mover `signUp` y añadir `createHousehold(page, houseName, memberName)`), actualizar `e2e/auth.spec.ts`, crear `e2e/catalog.spec.ts`.
 - **IMPLEMENT** (`catalog.spec.ts`):
-  1. Daniel se registra, crea casa, va a Más → Alimentos, ve «Aún no tienes alimentos», pulsa «Cargar alimentos y platos» y ve «Pechuga de pollo».
+  1. Usuario 1 se registra, crea casa, va a Más → Alimentos, ve «Aún no tienes alimentos», pulsa «Cargar alimentos y platos» y ve «Pechuga de pollo».
   2. Busca «platano» → ve «Plátano».
   3. Abre Platos → «Lentejas con verduras y pollo» con badge «Tanda»; abre el plato y ve los ingredientes «Zanahoria» y «Patata».
   4. Crea «Tofu» (proteína, 76 kcal, 8 / 1,9 / 4,8, Mercadona, Nevera, unidad «bloque» = 200) → aparece en la lista con «76 kcal».
@@ -968,11 +968,11 @@ EXPECT: `auth.spec.ts` y `catalog.spec.ts` en verde
 Preview `dev` (`.claude/launch.json`) a 390 px, claro y oscuro: Más, Alimentos (vacío y lleno), Editar alimento (con aviso de kcal), Platos, Editar plato.
 
 ### Manual Validation
-- [ ] Como Daniel: cargar catálogo → 191 alimentos y 5 platos; volver a pulsar no duplica (el botón ya no aparece porque hay alimentos)
+- [ ] Como usuario 1: cargar catálogo → 191 alimentos y 5 platos; volver a pulsar no duplica (el botón ya no aparece porque hay alimentos)
 - [ ] Editar «Atún al natural»: cambiar la lata a 56 g, guardar, reabrir → 56
 - [ ] Crear plato «Tortilla francesa con atún» (Huevo principal, Atún periférico 1 lata por ración) y verlo en la lista
 - [ ] Borrar un alimento usado → mensaje claro; borrar uno sin usar → desaparece
-- [ ] Como pareja: ve las listas, crea un alimento y edita un plato (mismos permisos que Daniel en el catálogo)
+- [ ] Como pareja: ve las listas, crea un alimento y edita un plato (mismos permisos que usuario 1 en el catálogo)
 - [ ] Todas las zonas táctiles ≥ 44 px; foco visible con teclado
 
 ---

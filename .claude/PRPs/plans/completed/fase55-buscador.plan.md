@@ -5,7 +5,7 @@ Fuente: PRD `.claude/PRPs/prds/gestion-dieta-y-stock.prd.md`, «Phase 55» A, D 
 Bocetos, **referencia obligatoria**: `.claude/PRPs/bocetos/fase55/buscador.html` y `cantidad.html`.
 Lectura P0: `DESIGN.md`, `PRODUCT.md`, `.claude/rules/{mercadona,importacion-y-catalogo,stock-y-compra}.md`.
 
-## Decisiones de Daniel (12-12-2026)
+## Decisiones del usuario 1 (12-12-2026)
 
 - Mercadona sale **siempre debajo de lo propio** al escribir: «Tus alimentos» → «En Mercadona» (5 y «Ver más») → «Crear «X» a mano».
 - Tocar un producto que no se tiene abre la **ficha ya rellena** (nombre, tienda, formato, macros); «Guardar y usar» vuelve con él elegido. Nunca se crea sin ver la ficha.

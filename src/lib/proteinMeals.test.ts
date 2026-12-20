@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { proteinMealDots } from './proteinMeals'
 
-describe('proteinMealDots (mejora 100: contador en el resumen)', () => {
+describe('proteinMealDots (mejora 100: contador con umbral por comida)', () => {
   it('umbral por tipo de comida: ligeras 0,25 g/kg, principales 0,4 g/kg', () => {
     // 80 kg → desayuno/merienda 20 g, almuerzo/cena 32 g.
     expect(proteinMealDots({ breakfast: 20, lunch: 31.9, snack: 19.9, dinner: 32 }, 80)).toEqual([1, 0.5, 0.5, 1])

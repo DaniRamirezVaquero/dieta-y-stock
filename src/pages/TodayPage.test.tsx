@@ -1393,7 +1393,9 @@ describe('TodayPage', () => {
         await expandAll()
 
         expect(within(lunchCard()).getByText(/estaba planificado/)).toBeInTheDocument()
-        expect(within(lunchCard()).queryByRole('button', { name: /^Más acciones de/ })).not.toBeInTheDocument()
+        // Solo queda «Ver ficha» en el «⋯»: ni «Cambiar» ni «Deshacer».
+        await openMenu(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }))
+        expect(within(lunchCard()).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Ver ficha'])
       })
 
       it('una confirmación real manda sobre la derivada', async () => {
@@ -1471,9 +1473,29 @@ describe('TodayPage', () => {
       // «Sin registrar» ya lo dice la cabecera: no se repite en el cuerpo.
       if (status === 'unrecorded') expect(within(lunchCard()).getAllByText(/sin registrar/i)).toHaveLength(1)
       expect(within(lunchCard()).getAllByRole('button', { name: /^Más acciones de/ })).toHaveLength(1)
+      // La cabecera ya nombra a quiénes afecta: el resumen de abajo no los repite.
+      expect(within(lunchCard()).getAllByText(/Daniel/)).toHaveLength(1)
+      // Sin comer el plato no se enseña el plan (gramos, «Por persona…», avisos de stock) ni «Ver ficha» suelto.
+      expect(lunchCard().querySelector('.text-quantity')).toBeNull()
+      expect(within(lunchCard()).queryByRole('link', { name: 'Ver ficha' })).not.toBeInTheDocument()
+      expect(within(lunchCard()).queryByRole('status')).not.toBeInTheDocument()
       await openMenu(user)
+      expect(within(lunchCard()).getByRole('menuitem', { name: 'Ver ficha' })).toHaveAttribute('href', `/ficha/${DAY}/lunch?vista=casa`)
       await user.click(within(lunchCard()).getByRole('menuitem', { name: 'Deshacer lo de Daniel' }))
       expect(within(lunchCard()).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
+    })
+
+    it('en «Casa», si solo uno comió fuera, su panel cuenta lo ocurrido y no el plan', async () => {
+      const user = userEvent.setup()
+      mocks.fetchDayData.mockResolvedValue(confirmedLunch())
+      setup()
+      await screen.findByText('Desayuno · 8:00')
+
+      await expandLunch(user)
+      const card = within(lunchCard())
+      expect(card.getByText('Comió fuera · no sale del stock')).toBeInTheDocument()
+      // Solo quien comió conserva sus gramos (Pechuga y Lentejas de Daniel).
+      expect(lunchCard().querySelectorAll('.text-quantity')).toHaveLength(2)
     })
 
     it('una libre que consta como «fuera» también lo dice plegada', async () => {

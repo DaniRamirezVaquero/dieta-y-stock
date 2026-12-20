@@ -28,6 +28,15 @@ export function AppLayout() {
         </main>
         <BottomNav />
       </div>
+      {/* Android dibuja el contenido bajo el reloj y el gesto: franjas opacas para que nada pase por debajo. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[max(env(safe-area-inset-top),var(--safe-area-inset-top,0px))] bg-background print:hidden"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-10 h-[env(safe-area-inset-bottom)] bg-background print:hidden"
+      />
     </AutoImportProvider>
   )
 }

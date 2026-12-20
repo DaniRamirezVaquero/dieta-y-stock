@@ -33,7 +33,7 @@ type Props = {
 const UNEATEN_LABEL = { away: 'Fuera', unrecorded: 'Sin registrar', skipped: 'Saltada' } as const
 
 // El plato que no se comió: se lee, pero ya no cuenta.
-const STRUCK = 'text-muted-foreground line-through decoration-muted-foreground/60 decoration-[1.5px]'
+const STRUCK = 'text-muted-foreground line-through decoration-muted-foreground/80 decoration-[1.5px]'
 
 function UneatenBadge({ kind, className }: { kind: UneatenMark['kind']; className?: string }) {
   const Icon = STATUS_ICON[kind]

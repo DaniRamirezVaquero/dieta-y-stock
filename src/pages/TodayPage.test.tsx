@@ -390,8 +390,10 @@ describe('TodayPage', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('formatToday incluye día de la semana, número y mes', () => {
-    expect(formatToday(new Date(2026, 9, 30))).toBe('Viernes 30 de octubre')
+  it('formatToday es numérico corto con el día abreviado y sin año', () => {
+    expect(formatToday(new Date(2026, 11, 19))).toBe('Sáb. 19/12')
+    expect(formatToday(new Date(2026, 9, 30))).toBe('Vie. 30/10')
+    expect(formatToday(new Date(2027, 0, 2))).toBe('Sáb. 02/01')
   })
 
   it('el admin con la casa a medias ve el código para invitar', async () => {

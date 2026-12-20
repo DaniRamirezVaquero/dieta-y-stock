@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boceto esqueleto Hoy</title><style>
+  *{box-sizing:border-box;margin:0}
+  body{font-family:system-ui,-apple-system,sans-serif;background:#888;display:flex;flex-wrap:wrap;gap:28px;justify-content:center;padding:28px 16px}
+  figure{width:380px}
+  figcaption{text-align:center;color:#fff;font-size:14px;font-weight:600;margin-bottom:10px}
+  .phone{border-radius:28px;overflow:hidden;position:relative;padding:24px 16px 110px;min-height:780px}
+  @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+  .p{animation:pulse 1.6s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){.p{animation:none}}
+  .dark{--bg:#0F1411;--card:#18201B;--secondary:#222C26;--border:#2E3A33;--primary:#7CC79C;--person2:#39443D;--txt:#39443D;--txt-soft:#2C362F;--fg:#EDF3EC;--muted:#9DB0A2;background:var(--bg)}
+  .light{--bg:#F3F5EF;--card:#FFFFFF;--secondary:#E6ECE2;--border:#D3DBCF;--primary:#2F6B4F;--person2:#C9D2C6;--txt:#C9D2C6;--txt-soft:#DFE6DB;--fg:#1B2A20;--muted:#5E7263;background:var(--bg)}
+  .bar{height:12px;border-radius:6px;background:var(--txt)}
+  .bar.soft{background:var(--txt-soft)}
+  .bar.big{height:26px;border-radius:8px}
+  .bar.title{height:19px;border-radius:7px}
+  .bar.label{height:10px;border-radius:5px}
+  .card{background:var(--card);border-radius:20px;padding:14px;box-shadow:0 2px 8px -2px rgb(16 24 20/.1),0 1px 2px rgb(16 24 20/.06)}
+  .dark .card{box-shadow:0 0 0 1px var(--border)}
+  .col{display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;align-items:center;gap:8px}
+  .sp{flex:1}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:16px}
+  .daynav{display:flex;gap:6px}
+  .daynav i{width:44px;height:44px;border-radius:16px;background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--fg)}
+  h1{font-size:26px;font-weight:700;color:var(--fg);letter-spacing:-.01em}
+  .dark .daynav i{box-shadow:0 0 0 1px var(--border)}
+  .scope{display:flex;background:var(--secondary);border-radius:16px;padding:4px;gap:4px}
+  .scope i{flex:1;height:36px;border-radius:12px;display:block}
+  .scope i.on{background:var(--card)}
+  .person+.person{border-top:1px solid var(--border);padding-top:14px;margin-top:12px}
+  .dot{width:12px;height:12px;border-radius:50%;flex:none}
+  .dot.p1{background:var(--txt)} .dot.p2{background:var(--person2)}
+  .eaten{height:8px;border-radius:4px;background:var(--secondary);margin:10px 0 8px;overflow:hidden}
+  .eaten i{display:block;height:100%;width:46%;border-radius:4px;background:var(--primary)}
+  .eaten.p2 i{background:var(--person2);width:38%}
+  .meal{display:flex;flex-direction:column;gap:10px}
+  .meal.now{box-shadow:0 0 0 2px var(--primary),0 6px 16px -6px rgb(16 24 20/.18)}
+  .chip{height:24px;border-radius:999px;background:var(--secondary);flex:none}
+  .ing{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+  .btn{height:44px;border-radius:16px;background:var(--primary)}
+  .btn.ghost{background:transparent;box-shadow:inset 0 0 0 1px var(--border)}
+  .extra{height:44px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--border);display:flex;align-items:center;justify-content:center}
+  .extra i{width:18px;height:18px;border-radius:6px;background:var(--txt);display:block}
+  nav{position:absolute;left:10px;right:10px;bottom:10px;background:var(--card);border-radius:24px;padding:6px;display:flex;box-shadow:0 6px 18px -6px rgb(0 0 0/.25)}
+  .dark nav{box-shadow:0 0 0 1px var(--border)}
+  nav .item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0}
+  nav .pill{width:52px;height:28px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+  nav .item.on .pill{background:var(--secondary)}
+  nav .item{color:var(--muted);font-size:11px;font-weight:600}
+  nav .item.on{color:var(--fg)}
+  nav svg{width:20px;height:20px}
+</style></head>
+<body>
+<figure><figcaption>Oscuro</figcaption><div class="phone dark">
+  <header>
+    <div style="flex:1">
+      <h1>Domingo 20 de diciembre</h1>
+      <div class="p bar soft" style="width:44%;margin-top:8px"></div>
+    </div>
+    <div class="daynav"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></i><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></i></div>
+  </header>
+  <div class="col">
+    <div class="scope p"><i class="on"></i><i></i><i></i></div>
+    <div class="card">
+      <div class="person">
+        <div class="row"><span class="dot p1"></span><div class="p bar" style="width:26%"></div><span class="sp"></span><div class="p bar" style="width:30%"></div></div>
+        <div class="p eaten"><i></i></div>
+        <div class="p bar label soft" style="width:78%"></div>
+      </div>
+      <div class="person">
+        <div class="row"><span class="dot p2"></span><div class="p bar" style="width:26%"></div><span class="sp"></span><div class="p bar" style="width:30%"></div></div>
+        <div class="p eaten p2"><i></i></div>
+        <div class="p bar label soft" style="width:72%"></div>
+      </div>
+    </div>
+    <div class="card meal">
+      <div class="row"><div class="p bar label" style="width:22%"></div><span class="sp"></span><div class="p bar label soft" style="width:14%"></div></div>
+      <div class="p bar title" style="width:64%"></div>
+      <div>
+        <div class="ing"><div class="p bar" style="width:52%"></div><div class="p bar soft" style="width:16%"></div></div>
+        <div class="ing"><div class="p bar" style="width:44%"></div><div class="p bar soft" style="width:16%"></div></div>
+        <div class="ing"><div class="p bar" style="width:58%"></div><div class="p bar soft" style="width:16%"></div></div>
+      </div>
+      <div class="p btn"></div>
+    </div>
+    <div class="card meal now">
+      <div class="row"><div class="p bar label" style="width:20%"></div><div class="p chip" style="width:54px"></div><span class="sp"></span><div class="p bar label soft" style="width:14%"></div></div>
+      <div class="p bar title" style="width:74%"></div>
+      <div>
+        <div class="ing"><div class="p bar" style="width:48%"></div><div class="p bar soft" style="width:16%"></div></div>
+        <div class="ing"><div class="p bar" style="width:56%"></div><div class="p bar soft" style="width:16%"></div></div>
+        <div class="ing"><div class="p bar" style="width:40%"></div><div class="p bar soft" style="width:16%"></div></div>
+        <div class="ing"><div class="p bar" style="width:62%"></div><div class="p bar soft" style="width:16%"></div></div>
+      </div>
+      <div class="row"><div class="p btn" style="flex:1"></div><div class="p btn ghost" style="flex:1"></div></div>
+    </div>
+    <div class="card meal">
+      <div class="row"><div class="p bar label" style="width:18%"></div><span class="sp"></span><div class="p bar label soft" style="width:14%"></div></div>
+      <div class="p bar title" style="width:56%"></div>
+    </div>
+    <div class="card meal">
+      <div class="row"><div class="p bar label" style="width:16%"></div><span class="sp"></span><div class="p bar label soft" style="width:14%"></div></div>
+      <div class="p bar title" style="width:68%"></div>
+    </div>
+    <div class="extra"><i class="p"></i></div>
+  </div>
+  <nav><div class="item on"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>Hoy</div><div class="item"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></span>Plan</div><div class="item"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg></span>Stock</div><div class="item"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 11 4-7M19 11l-4-7M2 11h20M3.5 11l1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6L20.5 11M9 15v3M15 15v3"/></svg></span>Compra</div><div class="item"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>Más</div></nav>
+</div></figure>
+<figure><figcaption>Claro</figcaption><div class="phone light">
+  <header>
+    <div style="flex:1">
+      <h1>Domingo 20 de diciembre</h1>
+      <div class="p bar soft" style="width:44%;margin-top:8px"></div>
+    </div>
+    <div class="daynav"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></i><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></i></div>
+  </header>
+  <div class="col">
+    <div class="scope p"><i class="on"></i><i></i><i></i></div>
+    <div class="card">
+      <div class="person">
+        <div class="row"><span class="dot p1"></span><div class="p bar" style="width:26%"></div><span class="sp"></span><div class="p bar" style="width:30%"></div></div>
+        <div class="p eaten"><i></i></div>
+        <div class="p bar label soft" style="width:78%"></div>
+      </div>
+      <div class="person">
+        <div class="row"><span class="dot p2"></span><div class="p bar" style="width:26%"></div><span class="sp"></span><div class="p bar" style="width:30%"></div></div>
+        <div class="p eaten p2"><i></i></div>
+        <div class="p bar label soft" style="width:72%"></div>
+      </div>
+    </div>
+    <div class="card meal">
+      <div class="row"><div class="p bar label" style="width:22%"></div><span class="sp"></span><div class="p bar label soft" style="width:14%"></div></div>
+      <div class="p bar title" style="width:64%"></div>
+      <div>
+        <div class="ing"><div class="p bar" style="width:52%"></div><div class="p bar soft" style="width:16%"></div></div>
+        <div class="ing"><div class="p bar" style="width:44%"></div><div class="p bar soft" style="width:16%"></div></div>
+        <div class="ing"><div class="p bar" style="width:58%"></div><div class="p bar soft" style="width:16%"></div></div>
+      </div>
+      <div class="p btn"></div>
+    </div>
+    <div class="card meal now">
+      <div class="row"><div class="p bar label" style="width:20%"></div><div class="p chip" style="width:54px"></div><span class="sp"></span><div class="p bar label soft" style="width:14%"></div></div>
+      <div class="p bar title" style="width:74%"></div>
+      <div>
+        <div class="ing"><div class="p bar" style="width:48%"></div><div class="p bar soft" style="width:16%"></div></div>
+        <div class="ing"><div class="p bar" style="width:56%"></div><div class="p bar soft" style="width:16%"></div></div>
+        <div class="ing"><div class="p bar" style="width:40%"></div><div class="p bar soft" style="width:16%"></div></div>
+        <div class="ing"><div class="p bar" style="width:62%"></div><div class="p bar soft" style="width:16%"></div></div>
+      </div>
+      <div class="row"><div class="p btn" style="flex:1"></div><div class="p btn ghost" style="flex:1"></div></div>
+    </div>
+    <div class="card meal">
+      <div class="row"><div class="p bar label" style="width:18%"></div><span class="sp"></span><div class="p bar label soft" style="width:14%"></div></div>
+      <div class="p bar title" style="width:56%"></div>
+    </div>
+    <div class="card meal">
+      <div class="row"><div class="p bar label" style="width:16%"></div><span class="sp"></span><div class="p bar label soft" style="width:14%"></div></div>
+      <div class="p bar title" style="width:68%"></div>
+    </div>
+    <div class="extra"><i class="p"></i></div>
+  </div>
+  <nav><div class="item on"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>Hoy</div><div class="item"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></span>Plan</div><div class="item"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg></span>Stock</div><div class="item"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 11 4-7M19 11l-4-7M2 11h20M3.5 11l1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6L20.5 11M9 15v3M15 15v3"/></svg></span>Compra</div><div class="item"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>Más</div></nav>
+</div></figure>
+<p style="width:100%;text-align:center;color:#fff;font-size:14px">Caso Casa: dos filas de persona. En «Mi día» es una sola fila; el ámbito se lee de lo guardado en el móvil antes de cargar.</p>
+</body></html>

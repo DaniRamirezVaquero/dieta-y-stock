@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { buildDayView } from '@/lib/dayView'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { plannedMealMacros } from '@/lib/mealIntake'
-import { DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
 import { DAY, dayData } from '@/test/dayData'
 import { RANGE_MAX_DAYS, hasResolvableMeal, rangeDates, rangeMeals } from './mealRange'
 
@@ -153,9 +152,9 @@ describe('por persona', () => {
     const view = { ...buildDayView(data, DAY), confirmations }
     const later = new Date(2026, 10, 20, 9, 0)
 
-    expect(hasResolvableMeal(view, DAY, later, ['u1'], DEFAULT_MEAL_TIMES)).toBe(false)
-    expect(hasResolvableMeal(view, DAY, later, ['u2'], DEFAULT_MEAL_TIMES)).toBe(true)
-    expect(hasResolvableMeal(view, DAY, later, BOTH, DEFAULT_MEAL_TIMES)).toBe(true)
+    expect(hasResolvableMeal(view, DAY, later, ['u1'])).toBe(false)
+    expect(hasResolvableMeal(view, DAY, later, ['u2'])).toBe(true)
+    expect(hasResolvableMeal(view, DAY, later, BOTH)).toBe(true)
   })
 })
 
@@ -164,25 +163,21 @@ describe('hasResolvableMeal', () => {
   const at = (hour: number) => new Date(2026, 10, 3, hour, 0)
 
   it('un día pasado con comidas sin confirmar, sí', () => {
-    expect(hasResolvableMeal(view, DAY, new Date(2026, 10, 20, 9, 0), BOTH, DEFAULT_MEAL_TIMES)).toBe(true)
+    expect(hasResolvableMeal(view, DAY, new Date(2026, 10, 20, 9, 0), BOTH)).toBe(true)
   })
 
   it('un día pasado con todo confirmado, no', () => {
     const confirmations = (['breakfast', 'lunch', 'snack', 'dinner'] as const).map((meal) => done(DAY, meal))
-    expect(hasResolvableMeal({ ...view, confirmations }, DAY, new Date(2026, 10, 20, 9, 0), BOTH, DEFAULT_MEAL_TIMES)).toBe(false)
+    expect(hasResolvableMeal({ ...view, confirmations }, DAY, new Date(2026, 10, 20, 9, 0), BOTH)).toBe(false)
   })
 
-  it('hoy, solo cuando ya se puede confirmar alguna comida', () => {
-    expect(hasResolvableMeal(view, DAY, at(6), BOTH, DEFAULT_MEAL_TIMES)).toBe(false)
-    expect(hasResolvableMeal(view, DAY, at(9), BOTH, DEFAULT_MEAL_TIMES)).toBe(true)
+  it('hoy no, aunque ya se pueda confirmar alguna comida (mejora 91)', () => {
+    expect(hasResolvableMeal(view, DAY, at(6), BOTH)).toBe(false)
+    expect(hasResolvableMeal(view, DAY, at(9), BOTH)).toBe(false)
+    expect(hasResolvableMeal(view, DAY, at(23), BOTH)).toBe(false)
   })
 
   it('mañana, no', () => {
-    expect(hasResolvableMeal(view, NEXT, at(20), BOTH, DEFAULT_MEAL_TIMES)).toBe(false)
-  })
-
-  it('usa la hora de quien mira, no la de por defecto (regresión)', () => {
-    const early = { ...DEFAULT_MEAL_TIMES, workday: { ...DEFAULT_MEAL_TIMES.workday, breakfast: '06:00' } }
-    expect(hasResolvableMeal(view, DAY, at(6), BOTH, early)).toBe(true)
+    expect(hasResolvableMeal(view, NEXT, at(20), BOTH)).toBe(false)
   })
 })

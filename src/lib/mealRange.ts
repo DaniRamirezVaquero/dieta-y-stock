@@ -3,8 +3,7 @@ import type { DayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import { intakeFor, plannedMealMacros } from '@/lib/mealIntake'
 import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
-import type { MealTimes } from '@/lib/mealSchedule'
-import { hasLog, isConfirmable, needsConfirmation } from '@/lib/pendingMeals'
+import { hasLog, needsConfirmation } from '@/lib/pendingMeals'
 
 // Hasta cuántos días caben en un rango (31 × 5 comidas = 155, por debajo del tope de 200 de la RPC).
 export const RANGE_MAX_DAYS = 31
@@ -72,22 +71,18 @@ export function rangeMeals(
   return { meals, days: new Set(meals.map((meal) => meal.date)).size, already }
 }
 
-// ¿Tiene sentido ofrecer «Marcar el día entero»? Algún día anterior a hoy con una comida a la que le falte alguna de
-// `userIds`, o hoy con una así que ya se pueda confirmar. Mañana en adelante, nunca.
+// ¿Tiene sentido ofrecer «Resolver las comidas pendientes del día»? Solo en un día anterior a hoy con una comida a
+// la que le falte alguna de `userIds` (mejora 91): las de hoy se confirman solas o desde su tarjeta, y ofrecer
+// resolver el día por una sola comida de hoy solo mete ruido.
 export function hasResolvableMeal(
   view: { menu: DayView['menu']; confirmations: MealConfirmation[] },
   date: string,
   now: Date,
   userIds: string[],
-  // El horario de quien mira (pendingMeals.ts explica de quién es la hora que abre la confirmación).
-  times: MealTimes,
 ): boolean {
-  const today = todayISO(now)
-  if (date > today) return false
+  if (date >= todayISO(now)) return false
   return view.menu.some(
     (entry) =>
-      needsConfirmation(entry) &&
-      userIds.some((userId) => !hasLog(view.confirmations, date, entry.meal, userId)) &&
-      (date < today || isConfirmable(date, entry.meal, now, times)),
+      needsConfirmation(entry) && userIds.some((userId) => !hasLog(view.confirmations, date, entry.meal, userId)),
   )
 }

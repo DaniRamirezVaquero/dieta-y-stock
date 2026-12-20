@@ -246,7 +246,7 @@ export function TodayPage() {
             now={now}
             isToday={isToday}
           />
-          {hasResolvableMeal({ menu: day.menu, confirmations }, date, now, shownIds, mealTimes) && (
+          {hasResolvableMeal({ menu: day.menu, confirmations }, date, now, shownIds) && (
             <Button asChild variant="outline" className="min-h-11 w-full">
               <Link to={resolveRangePath(scope, { from: date, to: date })}>
                 <CalendarCheck aria-hidden />

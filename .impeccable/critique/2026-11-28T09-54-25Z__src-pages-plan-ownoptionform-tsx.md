@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 1
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase23-opciones-propias-46f670\\src\\pages\\plan\\OwnOptionForm.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\fase23-opciones-propias-46f670\\src\\pages\\plan\\OwnOptionForm.tsx"
 target_fingerprint: "sha256:4f34211d3bd21f56d6a22f86b8ab2c35dbda5805a9765149c4ba0d2f392e24f4"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase23-opciones-propias-46f670\\src\\pages\\plan\\OwnOptionForm.tsx"
+target_path: "<repo>\\.claude\\worktrees\\fase23-opciones-propias-46f670\\src\\pages\\plan\\OwnOptionForm.tsx"
 timestamp: 2026-11-28T09-54-25Z
 slug: src-pages-plan-ownoptionform-tsx
 ---

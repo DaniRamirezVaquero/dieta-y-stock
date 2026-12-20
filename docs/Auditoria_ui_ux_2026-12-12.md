@@ -1,6 +1,6 @@
 # Auditoría UI/UX — 12-12-2026
 
-**Qué se buscaba.** Problemas de experiencia de usuario en toda la app: flujos demasiado complicados, cosas que requieren demasiados toques pudiendo requerir menos, y cosas que no se ven bien. Pedida por Dani el 12-12-2026, después de la auditoría de desincronizaciones del mismo día.
+**Qué se buscaba.** Problemas de experiencia de usuario en toda la app: flujos demasiado complicados, cosas que requieren demasiados toques pudiendo requerir menos, y cosas que no se ven bien. Pedida por usuario 1 el 12-12-2026, después de la auditoría de desincronizaciones del mismo día.
 
 **Método.** Cinco frentes en paralelo sobre `master` (solo lectura): A) Hoy y confirmación; B) Plan y dieta; C) Compra; D) Stock, Repaso y catálogo; E) navegación, Más, perfil y patrones transversales. Cada hallazgo tiene evidencia de código (fichero/componente) y propuesta pequeña. Lo ya planeado en PRD o backlog se marca «ya previsto» y no cuenta como hallazgo nuevo. Sin cortes de GitHub esta vez.
 
@@ -42,7 +42,7 @@
 - **Corregir una confirmación está escondido en el «⋯»**: 4-5 toques para corregir un gramo. Tocar la fila confirmada de la persona debería abrir su edición. Toques: 4-5 → 2.
 - **Deshacer pide confirmación de algo reversible**: menú → Deshacer → pregunta → Deshacer. Directo con aviso y rehacer. Toques: 3 → 2.
 - **Saltarse una comida es el camino más largo de los frecuentes**: enlace de texto → formulario → píldora «Saltada» → bajar → guardar (4 toques + scroll para decir «no comí»). Acción directa desde la tarjeta. Toques: → 1.
-- **Las barras no se leen sin leyenda**: comido sólido, plan rayado y zona del objetivo solo se explican al lector de pantalla. Dani ya se confundió con estas marcas. Cifra «plan 148 g» junto a cada macro y leyenda la primera vez.
+- **Las barras no se leen sin leyenda**: comido sólido, plan rayado y zona del objetivo solo se explican al lector de pantalla. Usuario 1 ya se confundió con estas marcas. Cifra «plan 148 g» junto a cada macro y leyenda la primera vez.
 - **«Ver ficha» compite con confirmar**: botón ancho completo justo encima de «He comido esto»; el frecuente es el segundo. Enlace con icono junto al título.
 - **El bloque de estimación fuera/libre ofrece demasiadas vías a la vez** (textarea, Calcular, Escribir kcal, foto con Gemini, píldoras a ojo). «Calcular» clara y el resto tras «Otras formas» plegado.
 - **Dos modelos de guardado en la comida libre**: la píldora de tamaño guarda al instante y descarta la estimación calculada sin aviso; la estimación escrita exige botón. Avisar o deshacer.
@@ -54,7 +54,7 @@
 - **Cambiar de semana pierde el día que estabas mirando**: viernes → semana siguiente aterriza en lunes. Conservar el día de la semana. Toques: 2 → 1.
 - **La tira de días no dice nada de cada día**: solo marca hoy. Días sin dieta es la mejora 26 (ya prevista); cambios y ausencias no están en ninguna parte. Segundo indicador mínimo.
 - **«Para toda la semana» tiene peso de acción principal en cada tarjeta** y se ejecuta sin confirmación ni deshacer, reescribiendo hasta 7 días; «Igual para los dos» sí tiene Deshacer. Bajarlo a acción secundaria con Deshacer.
-- **«Distinta para cada uno» triplica la tarjeta**: lista completa de opciones tres veces (casa, Dani, Ana); con 4 opciones, 12 radios. Colapsar la casa a línea resumen cuando está abierto.
+- **«Distinta para cada uno» triplica la tarjeta**: lista completa de opciones tres veces (casa, usuario 1, usuario 2); con 4 opciones, 12 radios. Colapsar la casa a línea resumen cuando está abierto.
 - **En una comida libre no se puede marcar «fuera»**: la tarjeta es solo texto, sin checkboxes ni acciones, ocupando lo mismo que las demás. Mantener «fuera» o fila compacta.
 - **Marcar ausencia de varios días es un formulario largo** (6-8 toques + scroll, sin atajos) y «Quitar ausencias» comparte formulario sin confirmación. Atajos de rango y separar quitar.
 - **Copiar semana sin vista previa ni deshacer** (perder opciones personales en silencio ya es la mejora 8). Mensaje con Deshacer tras copiar.
@@ -86,7 +86,7 @@
 - **Perfil: página única larguísima y las medidas al final**: añadir medida, lo más frecuente, exige pasar dos formularios; histórico completo sin límite ni cabeceras de columna. Botón de nueva medida en cabecera y lista recortada a 10. (La fase 43 aliviará esto.)
 - **Carga y error inconsistentes entre pantallas**: el patrón bueno existe (Avisos/Hoy con reintento); Perfil pinta en blanco y Más usa esqueletos y errores sin botón. Aplicar el patrón bueno en todas.
 - **Errores crudos del servidor en pantalla**: `error.message` de Supabase en inglés al guardar perfil, horario, medidas, casa y avisos. Mapa de errores en español como el de auth.
-- **Sin recuperar contraseña**: si Dani o Ana la pierden, no hay salida en la app. Enlace y flujo de restablecimiento.
+- **Sin recuperar contraseña**: si usuario 1 o usuario 2 la pierden, no hay salida en la app. Enlace y flujo de restablecimiento.
 - **Ninguna pestaña marcada en Pendientes, confirmar y ficha**: la barra inferior se queda sin activo justo en las pantallas diarias. Mapear esas rutas a «Hoy».
 - **Formulario de perfil con todo desplegado, incluido un campo que no hace nada** («Proteína mínima», solo referencia). Pliegue «Ajuste fino» con resumen.
 
@@ -103,7 +103,7 @@
 ## Patrones que se repiten entre frentes
 
 1. **Lo frecuente, enterrado**: acciones de semana bajo el día entero (Plan), «Dónde guardar» al final (Compra), acciones de stock a dos pantallas (Stock), perfil sin puerta y medidas al final (Más), corregir confirmación en el «⋯» y saltar comida como camino más largo (Hoy).
-2. **Guardar al final sin barra fija donde ya existe**: «Dónde guardar», ticket, QuickFoodForm. La app ya tiene `StickySaveBar` y Dani pidió guardar fijo en formularios largos; falta aplicarlo en estos tres.
+2. **Guardar al final sin barra fija donde ya existe**: «Dónde guardar», ticket, QuickFoodForm. La app ya tiene `StickySaveBar` y usuario 1 pidió guardar fijo en formularios largos; falta aplicarlo en estos tres.
 3. **Deshacer inconsistente**: existe y bien (añadir/quitar en Hoy, «Igual para los dos», presencia), se pide confirmación de lo reversible (deshacer comida), o no hay vuelta atrás («Para toda la semana», copiar semana, acciones de envase, producto de casa añadido).
 4. **Estado recordado que confunde, y al revés**: pliegues de Plan y Compra y búsqueda de Stock se recuerdan entre sesiones y esconden cosas; «Mi día/Casa» no se recuerda y obliga a tocar en cada apertura.
 5. **Avisos que compiten**: proteína baja tres veces en Hoy; aviso flotante en cada producto marcado en Compra.

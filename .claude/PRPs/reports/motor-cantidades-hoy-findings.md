@@ -4,7 +4,7 @@ Fuentes: `/impeccable critique` (subsesión B, en vivo a 390 px en claro y oscur
 
 La migración pasa la revisión: `save_food` sigue `security invoker` con `search_path=''` y comprueba la pertenencia a la casa, las FK compuestas impiden cruzar de hogar o de alimento, y el `grant update` cubre solo las 5 columnas nuevas.
 
-**Los 76 g de proteína que le faltan a Daniel** no son un fallo del motor. El sistema conjunto está bien y aquí no hay caso degenerado. El tope sale de los rangos y de la dieta: desayuno y merienda no tienen principales, y el pollo (200 g por `max_serving_g`), las lentejas (150 g por `CATEGORY_RANGE`), el salmón (180 g, que el redondeo deja en 175) y la patata (150 g) limitan el día a unos 135–140 g de proteína. Lo que sí está mal es el aviso, que culpa a «los platos en su máximo» sea cual sea la causa (punto 3).
+**Los 76 g de proteína que le faltan al usuario 1** no son un fallo del motor. El sistema conjunto está bien y aquí no hay caso degenerado. El tope sale de los rangos y de la dieta: desayuno y merienda no tienen principales, y el pollo (200 g por `max_serving_g`), las lentejas (150 g por `CATEGORY_RANGE`), el salmón (180 g, que el redondeo deja en 175) y la patata (150 g) limitan el día a unos 135–140 g de proteína. Lo que sí está mal es el aviso, que culpa a «los platos en su máximo» sea cual sea la causa (punto 3).
 
 Este archivo es de solo lectura para la subsesión de fixes.
 
@@ -14,7 +14,7 @@ Este archivo es de solo lectura para la subsesión de fixes.
 1. **[HIGH] La ficha cuenta solo la primera principal de cada alimento** — `src/lib/cookingCard.ts:51-58` (`mainLines`): usa `find`, así que si el mismo alimento es principal en dos platos de la comida la ficha cuenta la mitad. Arreglo: sumar todas las principales de ese alimento por persona (`filter` + suma de gramos y unidades). Test.
 2. **[MEDIUM] Líneas repetidas y claves duplicadas en la ficha** — `src/pages/today/CookingCardPage.tsx:113` y `buildCookingCard`: el mismo alimento sale varias veces (fijo en dos platos, o principal y fijo a la vez) con `key={line.foodId}` repetida. Arreglo: fusionar en `buildCookingCard` las líneas del mismo alimento y la misma base (las principales con las principales, las fijas por ración entre sí, sumando cantidades; las de tanda y «al gusto» aparte) y usar una clave única (`${foodId}-${note}`). Test.
 3. **[MEDIUM] El aviso no dice la causa real** — `src/lib/dishSolver.ts:138` (`isSaturated` da verdadero si no hay ninguna principal de ese papel) y `src/pages/today/DaySummary.tsx:51-63`. Arreglo: que el solver y `computeDayPortions` devuelvan el motivo de lo que falta (`no_main`: ninguna comida tiene principal de ese macro; `at_max`: las principales están en su tope; `rounds`: se agotaron las rondas de traspaso) y que `DaySummary` lo diga. Texto (de la critique, P1), con el nombre en negrita y el resto en texto normal:
-   - `at_max`: «A Daniel le faltan 76 g de proteína hoy. Los platos ya llevan la ración máxima{ y ya cuenta el batido}. Consulta con tu nutricionista o añade proteína a mano.»
+   - `at_max`: «Al usuario 1 le faltan 76 g de proteína hoy. Los platos ya llevan la ración máxima{ y ya cuenta el batido}. Consulta con tu nutricionista o añade proteína a mano.»
    - `no_main`: «… Ninguna comida de hoy tiene una proteína que se pueda ajustar.»
    - `rounds`: el mismo texto que `at_max` sin culpar a los platos («No se ha podido repartir del todo entre las comidas.»).
    Tests de motor y de componente.

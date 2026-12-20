@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\configurar-dieta-b-paso-e05cf5\\src\\pages\\diets\\DietChoicesPage.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\configurar-dieta-b-paso-e05cf5\\src\\pages\\diets\\DietChoicesPage.tsx"
 target_fingerprint: "sha256:cbc84e132d68ad1df46ec6c668f0816b2bda0f544601004c53ae86550e8d3153"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\configurar-dieta-b-paso-e05cf5\\src\\pages\\diets\\DietChoicesPage.tsx"
+target_path: "<repo>\\.claude\\worktrees\\configurar-dieta-b-paso-e05cf5\\src\\pages\\diets\\DietChoicesPage.tsx"
 timestamp: 2026-11-26T18-08-55Z
 slug: src-pages-diets-dietchoicespage-tsx
 ---

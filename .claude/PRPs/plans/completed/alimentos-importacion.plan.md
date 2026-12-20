@@ -6,7 +6,7 @@ En el primer uso real, la importación con Gemini dejó **72 alimentos «Para re
 
 ## User Story
 
-Como Daniel, al importar la dieta quiero que los alimentos que no tengo se creen solos (con sus datos estimados) y poder cambiar cualquiera por uno que ya tengo, para guardar la dieta sin salir de la importación ni rellenar decenas de fichas a mano.
+Como usuario 1, al importar la dieta quiero que los alimentos que no tengo se creen solos (con sus datos estimados) y poder cambiar cualquiera por uno que ya tengo, para guardar la dieta sin salir de la importación ni rellenar decenas de fichas a mano.
 
 ## Problem → Solution
 

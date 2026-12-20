@@ -64,7 +64,7 @@ Hoy una comida libre cuenta siempre como «normal» (su parte del objetivo) desd
 
 ### Después («Casa», dos personas: una debajo de otra)
 ```
-│ ┌ ● Dani ─────────── ≈ 1.050 kcal┐│
+│ ┌ ● usuario 1 ─────────── ≈ 1.050 kcal┐│
 │ │ (Ligera) (Normal) (✓Copiosa)   ││
 │ └────────────────────────────────┘│
 │ ┌ ● Ana ───────────── ≈ 610 kcal ┐│
@@ -83,7 +83,7 @@ Hoy una comida libre cuenta siempre como «normal» (su parte del objetivo) desd
 | Cabecera plegada | «Comida libre» | «Comida libre · copiosa» / «· ligera» si todos los que se ven tienen la misma marca no normal | Sin `CircleCheck` ni sello: no es una comida «hecha» |
 | Barra de «Hoy» (`DaySummary`) | Libre siempre normal | Suma lo marcado | Tras recargar el día |
 | Error al guardar | — | Texto `role="alert"` bajo el panel y vuelve la píldora anterior; `already_confirmed`/`not_found` recargan el día | Mensajes de `catalogErrorMessage` |
-| Pasados 7 días | — | Línea de solo lectura «● Dani · copiosa · 1.050 kcal» (sin píldoras) | Mismo formato que `ConfirmedLines` |
+| Pasados 7 días | — | Línea de solo lectura «● usuario 1 · copiosa · 1.050 kcal» (sin píldoras) | Mismo formato que `ConfirmedLines` |
 
 Tokens y piezas: `Pills` (`src/components/Pills.tsx`, variante `pills`, 3 opciones con tic), `PersonDot`, panel `rounded-inner bg-secondary p-2.5`, texto `text-label text-muted-foreground`, cifras `tabular-nums`. Nada de hex ni `<select>`. Las tarjetas de persona van **una debajo de otra** (tres píldoras no caben en media pantalla a 360 px).
 
@@ -220,19 +220,19 @@ alter table public.meal_logs add constraint meal_logs_away_size
   check ((status::text in ('away', 'free')) = (away_size is not null));
 ```
 - **GOTCHA**: no escribir `status in ('away', 'free')` sin `::text` (convierte `'free'` al enum en la misma transacción → `unsafe use of new value`). Comprobar con `grep -n "meal_logs_away_size" supabase/migrations/*.sql` que ninguna migración posterior a `20261114130000` cambió el CHECK (a fecha del plan, ninguna).
-- **pgTAP** `supabase/tests/meal_free.test.sql` (ayudantes de `meal_other.test.sql`; Daniel `1111…`, pareja `2222…`; fecha `current_date - 1`, comida `dinner`):
+- **pgTAP** `supabase/tests/meal_free.test.sql` (ayudantes de `meal_other.test.sql`; usuario 1 `1111…`, pareja `2222…`; fecha `current_date - 1`, comida `dinner`):
 
 | # | Test | Esperado |
 |---|---|---|
-| 1 | `confirm_meal` de Daniel `{status:'free', away_size:'heavy', kcal:900, protein:40, carbs:90, fat:35}` | `lives_ok` |
+| 1 | `confirm_meal` del usuario 1 `{status:'free', away_size:'heavy', kcal:900, protein:40, carbs:90, fat:35}` | `lives_ok` |
 | 2 | Su `meal_logs` | `status::text = 'free'`, `away_size = 'heavy'`, `kcal = 900`, `from_pot = false` |
 | 3 | Ninguna salida de stock de esa fecha y comida | `count(stock_movements) = 0` |
 | 4 | `free` sin `away_size` | `throws_ok … 'invalid_confirmation'` |
 | 5 | `free` con una línea de stock (`pg_temp.line(pollo, 100)`) | `throws_ok … 'invalid_confirmation'` (nadie come) |
 | 6 | `eaten` con `away_size` | `throws_ok … 'invalid_confirmation'` (el CHECK sigue valiendo para el resto) |
-| 7 | `replace_meal_confirmation` de Daniel a `light`, `kcal 450` | `lives_ok`; `away_size = 'light'`, `kcal = 450` |
-| 8 | Logueada la pareja: `confirm_meal` de **la suya** `heavy` y `replace_meal_confirmation` de **la de Daniel** a `heavy` | `lives_ok` las dos (cualquier miembro edita lo de cualquiera, por persona); dos logs `free` |
-| 9 | `undo_meal_confirmation(hid, fecha, 'dinner', Daniel)` | `lives_ok`; ya no hay log de Daniel y el de la pareja sigue |
+| 7 | `replace_meal_confirmation` del usuario 1 a `light`, `kcal 450` | `lives_ok`; `away_size = 'light'`, `kcal = 450` |
+| 8 | Logueada la pareja: `confirm_meal` de **la suya** `heavy` y `replace_meal_confirmation` de **la del usuario 1** a `heavy` | `lives_ok` las dos (cualquier miembro edita lo de cualquiera, por persona); dos logs `free` |
+| 9 | `undo_meal_confirmation(hid, fecha, 'dinner', usuario 1)` | `lives_ok`; ya no hay log del usuario 1 y el de la pareja sigue |
 | 10 | Deshacer a la pareja | No queda `meal_confirmations` de esa comida |
 | 11 | `resolve_meals` con `{status:'free', away_size:'heavy'}` | `throws_ok … 'invalid_range'` |
 | 12 | `confirm_meal` de `free` con fecha `current_date - 8` | `throws_ok … 'invalid_confirmation'` (plazo de 7 días) |
@@ -366,7 +366,7 @@ type Props = {
 ```
 - Por persona visible: `mark = freeMarkOf(confirmation, id)`. Si `mark.kind === 'other'`, esa persona no sale aquí (la tarjeta enseña su registro con `MealConfirmation`; ver T5).
 - Si `isConfirmable(date, entry.meal, now)`: con una persona (o «Mi día»), un panel con título «¿Cómo fue?» a la izquierda y «≈ N kcal» a la derecha; con varias, un panel por persona (cabecera `PersonDot` + kcal), uno debajo de otro. `Pills` con `SIZE_OPTIONS` (moverlo a `freeMeal.ts` o exportarlo de `PersonPanel.tsx`; una sola definición), `value = pending[id] ?? shownSize(mark)`, `label` «Cómo fue tu {comida} libre» / «Cómo fue la {comida} libre de {Nombre}» (`MEAL_LABEL[meal].toLowerCase()`). kcal = `freeMealMacros(person, meal, menu, value)?.kcal`; sin objetivo, «Sin objetivo». Debajo, una vez, «Sin marcar cuenta como normal.» (Label `ink-muted`). Error: `<p role="alert">`.
-- Si no es confirmable y ya pasó (`confirmStarted` y > 7 días) y hay marcas: una línea de solo lectura por grupo como `ConfirmedLines` («● Dani · libre (copiosa) · 1.050 kcal»; reutilizar `ConfirmedLines` con los logs `free`). Antes de su hora: nada.
+- Si no es confirmable y ya pasó (`confirmStarted` y > 7 días) y hay marcas: una línea de solo lectura por grupo como `ConfirmedLines` («● usuario 1 · libre (copiosa) · 1.050 kcal»; reutilizar `ConfirmedLines` con los logs `free`). Antes de su hora: nada.
 - Tests `FreeMealSizes.test.tsx` (`vi.mock('@/lib/mealLogs')`, vista con `buildDayView` + cena libre como en `freeMealIntake.test.ts`, `now` = 22:00 del día):
 
 | Caso | Esperado |
@@ -387,7 +387,7 @@ type Props = {
   - Libre: `const marks = people.map((item) => freeMarkOf(confirmation, item.member.userId))`; `dish` = `entry.isFree ? freeMealTitle(marks) : …` (también el `h2`).
   - `stamped` exige `!entry.isFree`; `MealToggle confirmed={complete && !entry.isFree}` (una libre marcada no lleva tic ni sello: no es una comida «hecha»). `away`/`unrecorded` siguen igual.
   - Cuerpo de la libre: el texto actual «Come lo que quieras: esta comida no cuenta en el reparto.» y debajo `<FreeMealSizes … onChanged={onUndone} />` (renombrar la prop `onUndone` a `onChanged` en `MealCard` si queda más claro; actualizar `TodayPage`).
-  - `MealConfirmation` en una libre solo si alguna persona visible tiene `mark.kind === 'other'` (le pasa solo esos logs); si no, no se pinta (así no sale «● Dani · libre (copiosa)» repetido bajo las píldoras).
+  - `MealConfirmation` en una libre solo si alguna persona visible tiene `mark.kind === 'other'` (le pasa solo esos logs); si no, no se pinta (así no sale «● usuario 1 · libre (copiosa)» repetido bajo las píldoras).
 - `DaySummary.tsx`: sin cambios (usa `eatenOn`, que no cambia de firma). Verificar en su test que una libre marcada copiosa sube «comido».
 - `ConfirmMealForm.tsx`: `CHOICE_OF_STATUS.free = 'away'` con comentario «una libre no llega a este formulario (`needsConfirmation`); se pone por ser exhaustivo».
 - Buscar con `grep -rn "Record<MealStatus\|\[log.status\]\|log.status ===" src` otros sitios exhaustivos y añadir `free` donde haga falta (el typecheck los señala).

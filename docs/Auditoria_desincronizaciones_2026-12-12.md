@@ -1,6 +1,6 @@
 # Auditoría de desincronizaciones — 12-12-2026
 
-**Qué se buscaba.** El patrón del caso detectado hoy: la barra de proteína de «Hoy» contaba la estimación del almuerzo libre pendiente (plan 148 g) y el aviso de previsión la excluía («te quedarás en 87 g», objetivo 155 g; la diferencia era el almuerzo libre, 61 g). Dos partes que miran lo mismo con referencias distintas, por haberse construido en fases distintas. Dani pidió buscar más casos del mismo patrón en toda la app.
+**Qué se buscaba.** El patrón del caso detectado hoy: la barra de proteína de «Hoy» contaba la estimación del almuerzo libre pendiente (plan 148 g) y el aviso de previsión la excluía («te quedarás en 87 g», objetivo 155 g; la diferencia era el almuerzo libre, 61 g). Dos partes que miran lo mismo con referencias distintas, por haberse construido en fases distintas. Usuario 1 pidió buscar más casos del mismo patrón en toda la app.
 
 **Método.** Cinco frentes en paralelo sobre `master` (solo lectura): A) objetivo/macros/previsión/comidas libres; B) plan/porciones/confirmaciones/fechas; C) stock/compra/descongelación; D) MCP frente a la app, notificaciones y medidas; E) catálogo y cruce con PRD/backlog. Cada hallazgo confirmado tiene evidencia de código de ambos lados (fichero y función).
 
@@ -60,7 +60,7 @@ Además, un paquete de **avisos de proteína con puertas y umbrales distintos** 
 - **Su parte del objetivo (×1,0):** `dayProjection.ts:11-14` (`wholeDayPlan`) suma las libres con `plannedMealMacros` (`mealIntake.ts:15-24`, reparto del objetivo según `mealWeight`). Es la barra de Hoy y la `prevision_fin_del_dia` del MCP.
 - **Parte × factor de tamaño:** `mealIntake.ts:64-69` (`intakeFor`) al registrar: `AWAY_FACTOR = {light: 0.75, normal: 1, heavy: 1.5}`.
 - Hay además un **salto temporal**: en cuanto la libre «empieza» (`confirmStarted`) pasa de contar 0 a contar su parte normal en `eatenOn`, sin que el usuario haga nada. Antes de esa hora su proteína no está ni en comido ni en pendiente.
-- **Fuente única:** que la previsión de proteína se derive de `projectedDay(...).protein` (una sola definición de «fin de día previsto» para los 4 macros) y `proteinForecast` solo añada metadatos (comidas pendientes, dónde proponer el batido). Si se quiere prudencia con la libre pendiente, factor explícito y compartido con la barra, no exclusión silenciosa en un solo sitio. *(Prompt de arreglo ya entregado a Dani hoy, junto con bajar el inicio de la zona sombreada de la barra.)*
+- **Fuente única:** que la previsión de proteína se derive de `projectedDay(...).protein` (una sola definición de «fin de día previsto» para los 4 macros) y `proteinForecast` solo añada metadatos (comidas pendientes, dónde proponer el batido). Si se quiere prudencia con la libre pendiente, factor explícito y compartido con la barra, no exclusión silenciosa en un solo sitio. *(Prompt de arreglo ya entregado al usuario 1 hoy, junto con bajar el inicio de la zona sombreada de la barra.)*
 
 **Paquete asociado — puertas y umbrales de los avisos de proteína:**
 - `expectedProtein` y `proteinForecast` son el mismo cálculo con puertas distintas (el segundo es `null` si no se ha comido nada o no queda nada pendiente), y el aviso `shortfall` tiene una tercera puerta (`shortfallReason` del plan + `SHORTFALL_SHOW_G`). Consecuencias: por la mañana puede salir «faltan N g» sin el aviso con ayuda concreta; al final del día, si el plan cubría pero se comió menos, ningún aviso refleja el déficit real aunque la barra sí lo enseñe.
@@ -83,14 +83,14 @@ Además, un paquete de **avisos de proteína con puertas y umbrales distintos** 
 ### 4. Los gramos que se suben para avisos ignoran preparados y confirmaciones por persona
 - `mealNeedsSync.ts:gramsOrEmpty` llama a `computeNeeds` con `prepared: new Map()` y `confirmations: []`. Compra llama al mismo `computeNeeds` con `preparedByDish(stock)` y excluye a quien ya confirmó y comidas cubiertas por raciones.
 - Ejemplo: 2 raciones de lentejas con pollo en nevera cubren el almuerzo; el pollo crudo está en el congelador. Compra no pide pollo y la confirmación gasta raciones, pero el aviso pide descongelar el pollo; si las lentejas están congeladas, avisa de descongelar **las lentejas y el pollo**.
-- Sentido contrario: `thawReminders:upcomingNeeds` elimina la comida de hoy entera si *alguien* la confirmó. Dani confirma a las 13:00, Ana come a las 14:00 con el pollo congelado: el aviso desaparece para los dos. `MealNeed.dinerIds` existe pero no se usa para esto.
+- Sentido contrario: `thawReminders:upcomingNeeds` elimina la comida de hoy entera si *alguien* la confirmó. Usuario 1 confirma a las 13:00, usuario 2 come a las 14:00 con el pollo congelado: el aviso desaparece para los dos. `MealNeed.dinerIds` existe pero no se usa para esto.
 - **Fuente única:** un solo `computeNeeds` con los mismos inputs en Compra, Hoy y sincronización de avisos (stock → preparados, confirmaciones de hoy, pendientes por persona).
 
 ### 5. Comensales de la olla: tres poblaciones distintas
 - `dayView.ts:dinersOf` cuenta a quien tiene objetivo y come la misma opción, **sin mirar `awayMeals`**; `dayPortions.ts:fixedMacros` divide los gramos de tanda (`basis: 'batch'`) entre ese número. Quien está fuera no tiene porción: su mitad de macros de la olla desaparece del día.
 - La ficha de cocina (`CookingCardPage` + `cookingCard.ts:potWeights`) reparte solo entre quien come en casa; `shoppingNeeds:computeNeeds` y `mealConsumption:addGroup` cobran la olla entera una vez.
-- Ejemplo: fijo de tanda de 200 g, Ana fuera. Dani ve 100 g en sus macros, la ficha dice que la olla es para 1 y lleva 200 g, la compra/confirmación descuenta 200 g. La otra mitad no la cuenta nadie.
-- Variante sin objetivo: si Ana come sin perfil/medida, `dinersOf` la excluye y Dani se apunta la olla entera; la ficha ni la cuenta como comensal y sus fijos por ración no salen, mientras `computeNeeds` sí los pide y la confirmación sí los descuenta por comensal.
+- Ejemplo: fijo de tanda de 200 g, usuario 2 fuera. Usuario 1 ve 100 g en sus macros, la ficha dice que la olla es para 1 y lleva 200 g, la compra/confirmación descuenta 200 g. La otra mitad no la cuenta nadie.
+- Variante sin objetivo: si usuario 2 come sin perfil/medida, `dinersOf` la excluye y usuario 1 se apunta la olla entera; la ficha ni la cuenta como comensal y sus fijos por ración no salen, mientras `computeNeeds` sí los pide y la confirmación sí los descuenta por comensal.
 - **Fuente única:** `dinersOfMeal(view, meal)` — quién come esa opción en casa, con o sin objetivo — usada por motor, ficha, compra y confirmación; divisor de tanda y multiplicador de fijos salen de ahí.
 
 ### 6. Lo añadido a mano no existe para la compra ni para `meal_needs`

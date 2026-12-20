@@ -1,10 +1,10 @@
 # Plan: Perfiles y objetivos (fase 2)
 
 ## Summary
-Cada persona del hogar tiene un perfil (sexo, fecha de nacimiento, altura, actividad, objetivo y parámetros de macros) y un histórico de medidas (Tanita N para Daniel, RENPHO para su pareja). Una función pura y testeada al 100 % calcula a partir del perfil y de la última medida el objetivo diario de kcal, proteína, grasa e hidratos. La pantalla Más muestra el objetivo de los dos lado a lado y cada persona tiene una pantalla de perfil. Cada persona edita su propio perfil y sus medidas; el admin puede además editar los de la otra persona. Lo único exclusivo del admin son los ajustes globales de la casa.
+Cada persona del hogar tiene un perfil (sexo, fecha de nacimiento, altura, actividad, objetivo y parámetros de macros) y un histórico de medidas (Tanita N para usuario 1, RENPHO para su pareja). Una función pura y testeada al 100 % calcula a partir del perfil y de la última medida el objetivo diario de kcal, proteína, grasa e hidratos. La pantalla Más muestra el objetivo de los dos lado a lado y cada persona tiene una pantalla de perfil. Cada persona edita su propio perfil y sus medidas; el admin puede además editar los de la otra persona. Lo único exclusivo del admin son los ajustes globales de la casa.
 
 ## User Story
-Como persona del hogar (Daniel o su pareja), quiero apuntar mis medidas y mi objetivo, para que la app calcule cuántas kcal y gramos de macros nos tocan al día a mi pareja y a mí.
+Como persona del hogar (usuario 1 o su pareja), quiero apuntar mis medidas y mi objetivo, para que la app calcule cuántas kcal y gramos de macros nos tocan al día a mi pareja y a mí.
 
 ## Problem → Solution
 Hoy el objetivo diario se calcula a ojo y la nutricionista no da kcal → la app guarda medidas y perfil por persona y deriva un objetivo reproducible (Katch-McArdle con masa magra, o Mifflin-St Jeor si falta el % de grasa) que la fase 5 usará para escalar los gramos de cada plato.
@@ -23,8 +23,8 @@ Hoy el objetivo diario se calcula a ojo y la nutricionista no da kcal → la app
 ```
 ┌──────────────────────────────┐
 │ Más                          │
-│ ── Casa de Daniel ─────────  │
-│ ● Daniel (tú)    Administra  │
+│ ── Casa del usuario 1 ─────────  │
+│ ● usuario 1 (tú)    Administra  │
 │ ● Pareja         Consulta    │
 │ [Código] [Cambiar nombre]    │
 │ ── Sesión ─────────────────  │
@@ -37,15 +37,15 @@ No existe ningún dato de perfil ni medidas.
 ```
 Más                                  /mas/perfil/:userId (propio)
 ┌──────────────────────────────┐     ┌──────────────────────────────┐
-│ Más                          │     │ Daniel                       │
+│ Más                          │     │ usuario 1                       │
 │ ── Objetivo diario ────────  │     │ Objetivo diario              │
 │ ┌────────────┐┌────────────┐ │     │ ┌──────────────────────────┐ │
-│ │● Daniel   ›││● Pareja   ›│ │     │ │ 1.928 kcal               │ │
+│ │● usuario 1   ›││● Pareja   ›│ │     │ │ 1.928 kcal               │ │
 │ │ 1.928 kcal ││ Falta el   │ │     │ │ P 160g · G 64g · H 178g  │ │
 │ │ P160 G64   ││ perfil     │ │     │ │ Cómo sale: masa magra    │ │
 │ │ H178 g     ││            │ │     │ │ 64 kg → basal 1.752 ×    │ │
 │ └────────────┘└────────────┘ │     │ │ 1,375 → −20 %            │ │
-│ ── Casa de Daniel ───────── │     │ └──────────────────────────┘ │
+│ ── Casa del usuario 1 ───────── │     │ └──────────────────────────┘ │
 │ ...                          │     │ ── Perfil ───────────────    │
 └──────────────────────────────┘     │ Sexo [Mujer|Hombre]          │
                                      │ Nacimiento [____] Altura [__]│
@@ -58,7 +58,7 @@ Más                                  /mas/perfil/:userId (propio)
                                      │ 10 oct 2026  83,1 kg  22,0 % │
                                      └──────────────────────────────┘
 ```
-Quien puede editar (la propia persona o el admin) ve los formularios. Solo se ve en lectura el perfil de **otra** persona cuando no eres admin (la pareja mirando el de Daniel): valores en texto, sin formularios, y la nota «Solo {nombre} puede cambiar sus datos.».
+Quien puede editar (la propia persona o el admin) ve los formularios. Solo se ve en lectura el perfil de **otra** persona cuando no eres admin (la pareja mirando el del usuario 1): valores en texto, sin formularios, y la nota «Solo {nombre} puede cambiar sus datos.».
 
 ### Interaction Changes
 | Touchpoint | Before | After | Notes |
@@ -195,7 +195,7 @@ Para la nueva capa añadir `'upsert', 'insert', 'delete'` a la lista de métodos
 
 | Tema | Decisión | Motivo |
 |---|---|---|
-| Quién edita perfil y medidas | **La propia persona** (también la pareja, con rol `viewer`) **y el admin** para cualquiera del hogar. Leer: cualquier miembro | Corrección del usuario (01-11-2026): la pareja hace lo mismo que Daniel sobre su perfil; solo los ajustes globales de la casa son del admin |
+| Quién edita perfil y medidas | **La propia persona** (también la pareja, con rol `viewer`) **y el admin** para cualquiera del hogar. Leer: cualquier miembro | Corrección del usuario (01-11-2026): la pareja hace lo mismo que usuario 1 sobre su perfil; solo los ajustes globales de la casa son del admin |
 | A quién pertenece un perfil | A un **miembro del hogar** (`household_id, user_id` con FK compuesta a `household_members`) | La pareja ya tiene cuenta; la FK garantiza que el perfil es de alguien de esa casa. Si la pareja aún no se ha unido, su panel no aparece |
 | Edad | Se guarda `birth_date`, la edad se calcula a la fecha de cálculo | La edad cambia sola |
 | Fórmula | Katch-McArdle si la última medida tiene % de grasa; si no, Mifflin-St Jeor | El PRD fija Katch; Mifflin cubre medidas solo con peso |
@@ -203,7 +203,7 @@ Para la nueva capa añadir `'upsert', 'insert', 'delete'` a la lista de métodos
 | Objetivo calculado | **No se guarda**: se deriva en cliente con `computeDailyTarget()` | Es una función de datos ya guardados; la fase 5 la importa |
 | Ajuste por objetivo | Columna `goal_adjustment_pct` editable; al cambiar de objetivo en el formulario se rellena el valor por defecto (−20 / 0 / +10) | «% por objetivo, editable por perfil» |
 | Hidratos negativos | Se recortan a 0 g y se marca `carbsClamped` → aviso calabaza «La proteína y la grasa ya cubren tus kcal» | Nunca mostrar cantidades absurdas |
-| Medidas por día | Una por persona y día (`unique (household_id, user_id, measured_on)`) | Daniel introduce la Tanita N de cada sesión |
+| Medidas por día | Una por persona y día (`unique (household_id, user_id, measured_on)`) | Usuario 1 introduce la Tanita N de cada sesión |
 | Campos de medida | peso (obligatorio), % grasa, masa muscular, masa ósea, % agua, grasa visceral, kcal del aparato (referencia), cintura, cadera, notas | Campos comunes de Tanita N y RENPHO; sin segmentales |
 | Origen | enum `measurement_source`: `tanita`, `renpho`, `manual` | Distinguir de dónde viene la cifra |
 | Redondeo | Cálculo interno sin redondear; la salida redondea kcal y gramos a entero | La fase 5 trabaja con enteros visibles coherentes |
@@ -246,7 +246,7 @@ Para la nueva capa añadir `'upsert', 'insert', 'delete'` a la lista de métodos
 - Medidas segmentales, perímetros más allá de cintura y cadera, varias medidas por día.
 - Importar medidas desde PDF o Health Connect (fase 12).
 - Perfiles de personas sin cuenta o más de dos personas.
-- Que la pareja edite el perfil de Daniel (cada uno edita el suyo; solo el admin edita el de otra persona).
+- Que la pareja edite el perfil del usuario 1 (cada uno edita el suyo; solo el admin edita el de otra persona).
 - Seed de datos (el `seed.sql` lo toca la fase 3; no modificarlo).
 
 ---
@@ -535,7 +535,7 @@ Para la nueva capa añadir `'upsert', 'insert', 'delete'` a la lista de métodos
   - Sin `canEdit`: `p.text-body.text-muted-foreground` «Solo {member.displayName} puede cambiar sus datos.».
 - **MIRROR**: UI_PATTERN, SERVICE_PATTERN, `RenameSection` de `MorePage.tsx` (estado `saving`, `errorId`, `role="alert"`).
 - **GOTCHA**: ficheros < 400 líneas: por eso `ProfileForm`, `MeasurementForm` y `MeasurementList` van en `src/pages/profile/`. Estado inmutable (spread, nunca `push`). Todos los campos numéricos `type="text" inputMode="decimal"` + `parseDecimal` (en Android el `type="number"` rechaza la coma).
-- **VALIDATE**: `ProfilePage.test.tsx`: la pareja ve formularios en su perfil y no en el de Daniel; el admin los ve en los dos; guardar perfil llama a `saveProfile` con números parseados; alta de medida con «82,4» → `82.4`; error 23505 muestra el mensaje; borrar exige dos toques; userId ajeno redirige.
+- **VALIDATE**: `ProfilePage.test.tsx`: la pareja ve formularios en su perfil y no en el del usuario 1; el admin los ve en los dos; guardar perfil llama a `saveProfile` con números parseados; alta de medida con «82,4» → `82.4`; error 23505 muestra el mensaje; borrar exige dos toques; userId ajeno redirige.
 
 ### Task 11: Sección «Objetivo diario» en Más
 - **ACTION**: en `MorePage.tsx`, antes de `CasaSection`, `<TargetsSection householdId={...} />`: carga `fetchMembers`, `fetchProfiles`, `fetchMeasurements(householdId)` (todas las del hogar), agrupa por `userId` y pinta `grid grid-cols-2 gap-2` de `TargetPanel` con `targetFor(..., new Date())`.
@@ -544,7 +544,7 @@ Para la nueva capa añadir `'upsert', 'insert', 'delete'` a la lista de métodos
 
 ### Task 12: E2E
 - **ACTION**: `e2e/profiles.spec.ts`.
-- **IMPLEMENT**: crea admin + casa (copiar el helper `signUp` de `auth.spec.ts` dentro del fichero), une a la pareja, vuelve como admin: Más → panel «Daniel» «Falta el perfil» → perfil → rellena (Hombre, 1990-05-10, 178, Ligero, Perder grasa) → Guardar → «Añade una medida» → Nueva medida 80 kg, 20 % → aparece «1.928» (con estos datos y defaults: Katch, ligero, −20 %, 2/0,8). Entra como pareja → el perfil de Daniel no tiene «Guardar perfil» ni «Nueva medida»; en su propio perfil sí: rellena perfil y una medida y ve su objetivo.
+- **IMPLEMENT**: crea admin + casa (copiar el helper `signUp` de `auth.spec.ts` dentro del fichero), une a la pareja, vuelve como admin: Más → panel «Usuario 1» «Falta el perfil» → perfil → rellena (Hombre, 1990-05-10, 178, Ligero, Perder grasa) → Guardar → «Añade una medida» → Nueva medida 80 kg, 20 % → aparece «1.928» (con estos datos y defaults: Katch, ligero, −20 %, 2/0,8). Entra como pareja → el perfil del usuario 1 no tiene «Guardar perfil» ni «Nueva medida»; en su propio perfil sí: rellena perfil y una medida y ve su objetivo.
 - **GOTCHA**: `auth.spec.ts` no se toca (la fase 3 puede tocarlo). Si cambia `.env.local`, matar el `vite preview` del puerto 4173.
 - **VALIDATE**: `npm run test:e2e` (proyectos claro y oscuro).
 
@@ -627,9 +627,9 @@ npm run test:e2e
 Servidor `dev` de `.claude/launch.json` (puerto 5173): Más y perfil a 390 px en claro y oscuro.
 
 ### Manual Validation
-- [ ] Daniel introduce su perfil y la medida del 24-10-26 (Tanita N) y el objetivo le parece razonable frente a su referencia actual (**success signal del PRD**).
+- [ ] usuario 1 introduce su perfil y la medida del 24-10-26 (Tanita N) y el objetivo le parece razonable frente a su referencia actual (**success signal del PRD**).
 - [ ] La pareja introduce desde su móvil su perfil y su medida de la RENPHO, y su objetivo sale con su propio objetivo y actividad.
-- [ ] Como pareja: Más muestra los dos objetivos; puede editar su perfil, no el de Daniel.
+- [ ] Como pareja: Más muestra los dos objetivos; puede editar su perfil, no el del usuario 1.
 - [ ] Una medida sin % de grasa muestra el desglose de Mifflin.
 - [ ] Borrar una medida exige dos toques y el objetivo se recalcula.
 
@@ -641,7 +641,7 @@ Servidor `dev` de `.claude/launch.json` (puerto 5173): Más y perfil a 390 px en
 - [ ] `targets.ts` con 100 % de cobertura
 - [ ] Cada persona edita lo suyo, el admin lo de cualquiera, nadie lo de otro hogar (pgTAP + UI)
 - [ ] UI conforme a `DESIGN.md` en claro y oscuro a 390 px
-- [ ] Success signal del PRD validado por Daniel con sus datos reales
+- [ ] Success signal del PRD validado por usuario 1 con sus datos reales
 
 ## Completion Checklist
 - [ ] Código sigue los patrones descubiertos (`Result<T>`, columnas explícitas, `ignore` en efectos)
@@ -658,13 +658,13 @@ Servidor `dev` de `.claude/launch.json` (puerto 5173): Más y perfil a 390 px en
 | Conflicto con la fase 3 en `src/types/database.ts` | Alta | Bajo | Regenerar tras fusionar; nunca fusionar a mano |
 | Conflicto en `router.tsx`, `paths.ts`, `MorePage.tsx` | Media | Bajo | Cambios pequeños y localizados; `TargetsSection` como componente aparte |
 | Las dos fases crean `src/lib/result.ts` | Media | Bajo | Contenido mínimo idéntico; si la fase 3 lo crea distinto, unificar al fusionar |
-| Objetivo «poco razonable» para Daniel | Media | Alto | Desglose visible; parámetros editables por perfil (ajuste %, g/kg); validar con sus datos antes de cerrar la fase |
+| Objetivo «poco razonable» para usuario 1 | Media | Alto | Desglose visible; parámetros editables por perfil (ajuste %, g/kg); validar con sus datos antes de cerrar la fase |
 | Fechas desplazadas un día por zona horaria | Media | Medio | Tratar `date` como cadena `YYYY-MM-DD`; formatear con `timeZone: 'UTC'`; tests |
 | `type="number"` y coma decimal en Android | Alta | Medio | `inputMode="decimal"` + `parseDecimal` |
 | Docker Desktop parado | Media | Bajo | Arrancarlo antes de `db:start` (ver regla global de Supabase + Docker Desktop) |
 
 ## Notes
-- **Regla de permisos del producto (01-11-2026)**: la pareja puede hacer lo mismo que Daniel sobre sus propios datos y sobre los datos compartidos de la casa (stock, compra, plan…); solo los ajustes globales de la casa (nombre, invitación, miembros, configuración) son del admin. Esta fase aplica «sus propios datos»; las fases de datos compartidos deben escribir con `is_household_member`.
+- **Regla de permisos del producto (01-11-2026)**: la pareja puede hacer lo mismo que usuario 1 sobre sus propios datos y sobre los datos compartidos de la casa (stock, compra, plan…); solo los ajustes globales de la casa (nombre, invitación, miembros, configuración) son del admin. Esta fase aplica «sus propios datos»; las fases de datos compartidos deben escribir con `is_household_member`.
 - **Paralelo con la fase 3**: las dos ramas salen de `61390ba`. Esta fase no toca `seed.sql`, ni tablas de alimentos, ni `auth.spec.ts`. `household.ts` se deja como está aunque duplique `Result`: migrarlo a `@/lib/result` es un refactor para después de fusionar ambas fases.
 - `computeDailyTarget` es la API que consumirá la fase 5; mantener su firma estable y documentada.
 - El campo `device_bmr_kcal` es solo referencia (el PRD descarta usar el «Kcal» de la Tanita).

@@ -7,7 +7,7 @@ Hoy solo `import_diet` crea opciones de dieta, así que lo que se come de verdad
 de la dieta de esa comida, marcada (`selected`) y con una señal de «propia». A partir de ahí la usan sola toda la
 app (plan, Hoy, compra, avisos, confirmación), que resuelve las opciones al leer con `toDiet` → `dietOptions.ts`.
 
-Decisiones de Dani (28-11-2026, van al Decisions Log del PRD):
+Decisiones del usuario 1 (28-11-2026, van al Decisions Log del PRD):
 1. Al guardar, la opción **queda elegida ese día** (`plan_choices`); si ese día iba en una tanda, sale de ella con el aviso de siempre.
 2. Alcance por defecto: desayuno, media mañana y merienda → «Todos los días»; almuerzo y cena → «Solo este día». Se cambia en el formulario. Si esa comida tiene un único bloque (`week` null), no se pregunta.
 3. Insignia **«Propia»** junto al nombre de la opción en `PlanMealCard`.

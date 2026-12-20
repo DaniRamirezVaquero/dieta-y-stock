@@ -1,7 +1,7 @@
 ---
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase24a-a-ojo-98a770\\src\\pages\\stock\\StockPage.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\fase24a-a-ojo-98a770\\src\\pages\\stock\\StockPage.tsx"
 target_fingerprint: "sha256:8109f8e48f1a7dacbe1fd1b80ac99d30df6f748f9b810fffc96fc9e549c849db"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase24a-a-ojo-98a770\\src\\pages\\stock\\StockPage.tsx"
+target_path: "<repo>\\.claude\\worktrees\\fase24a-a-ojo-98a770\\src\\pages\\stock\\StockPage.tsx"
 timestamp: 2026-11-28T10-00-07Z
 slug: src-pages-stock-stockpage-tsx
 ---

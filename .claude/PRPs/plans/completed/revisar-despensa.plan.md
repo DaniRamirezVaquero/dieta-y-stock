@@ -4,7 +4,7 @@
 
 Hoy, para corregir el stock real hay que entrar en la ficha de cada envase (`StockItemPage`), y lo que se gasta fuera de una comida confirmada solo puede apuntarse como `adjust` o `discard` («tirado»). La fase 18 del PRD (`.claude/PRPs/prds/gestion-dieta-y-stock.prd.md`, líneas 350‑354) pide una sola pantalla de lista en «Stock» con −/+ y «Se acabó» por envase, cuyas salidas se guarden como `consume` («consumido»). Señal de éxito: revisar toda la despensa sin abrir ninguna ficha, con las salidas apuntadas como consumido. Rama: `feat/revisar-despensa` (ya creada y vacía).
 
-Decisiones de Dani (22-11-2026):
+Decisiones del usuario 1 (22-11-2026):
 - **Borrador + Guardar**: los −/+ y «Se acabó» cambian un borrador local. Una barra fija abajo, «Guardar N cambios», lo aplica todo, y antes de guardar se puede deshacer.
 - **Paso de −/+**: una unidad si el alimento tiene unidad de ración o de compra (`displayUnit`). Si no la tiene, su `purchaseStepG` y, si tampoco, 50 g. En un plato preparado, 1 ración.
 

@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase56-dieta-nevera-4a2fff\\src\\pages\\plan\\PrintPlanPage.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\fase56-dieta-nevera-4a2fff\\src\\pages\\plan\\PrintPlanPage.tsx"
 target_fingerprint: "sha256:15552df2d2a8db8c352570c2e9bef984cd1bbdb271cfdc90d8e54ca6c36bba68"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase56-dieta-nevera-4a2fff\\src\\pages\\plan\\PrintPlanPage.tsx"
+target_path: "<repo>\\.claude\\worktrees\\fase56-dieta-nevera-4a2fff\\src\\pages\\plan\\PrintPlanPage.tsx"
 timestamp: 2026-12-11T10-52-14Z
 slug: src-pages-plan-printplanpage-tsx
 ---

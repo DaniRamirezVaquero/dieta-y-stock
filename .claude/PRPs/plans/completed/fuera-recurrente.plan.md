@@ -4,10 +4,10 @@
 Reglas semanales de «fuera» por persona y comida (`plan_away_rules`) que se combinan **al leer** con las ausencias marcadas a mano, con anulación de un día (`plan_away_skips`) y una RPC única para el interruptor de «Fuera» de «Plan». Encima, toda comida en la que **toda la casa** está fuera se da por resuelta sola como «Fuera · normal» al llegar su hora, **derivada al leer** (sin escribir en `meal_confirmations`). Dos partes independientes (A y B), cada una con su PR.
 
 ## User Story
-Como Dani, que desayuno fuera los lunes y miércoles, quiero decirlo una vez y que la app lo aplique cada semana (y que esas comidas no me queden pendientes), para no tener que marcarlo ni cerrarlo a mano.
+Como usuario 1, que desayuno fuera los lunes y miércoles, quiero decirlo una vez y que la app lo aplique cada semana (y que esas comidas no me queden pendientes), para no tener que marcarlo ni cerrarlo a mano.
 
 ## Problem → Solution
-Hoy el «fuera» es una fila de `plan_away` por fecha, comida y persona: se marca a mano cada semana y, aunque esté marcada, la comida sigue pidiendo confirmación (`needsConfirmation`, `src/lib/pendingMeals.ts:46`, solo mira el menú). → Una regla «Dani · desayuno · L y X desde el 30-11» hace que `fetchPlanRange` devuelva esas ausencias como si existieran; quitar «Fuera» de un lunes concreto guarda una anulación; y si en una comida no come nadie en casa, al llegar su hora sale como «Fuera de casa · estaba planificado», sin pendientes y contando en las kcal del día.
+Hoy el «fuera» es una fila de `plan_away` por fecha, comida y persona: se marca a mano cada semana y, aunque esté marcada, la comida sigue pidiendo confirmación (`needsConfirmation`, `src/lib/pendingMeals.ts:46`, solo mira el menú). → Una regla «Usuario 1 · desayuno · L y X desde el 30-11» hace que `fetchPlanRange` devuelva esas ausencias como si existieran; quitar «Fuera» de un lunes concreto guarda una anulación; y si en una comida no come nadie en casa, al llegar su hora sale como «Fuera de casa · estaba planificado», sin pendientes y contando en las kcal del día.
 
 ## Metadata
 - **Complexity**: Large (N3, dos partes)
@@ -53,7 +53,7 @@ Lectura obligatoria P0: `DESIGN.md` (Cards, Buttons, Inputs/Fields, Chips, «Com
 Plan › Lunes 30                        Hoy › Desayuno (todos fuera)
 ┌──────────────────────────────┐       ┌──────────────────────────────┐
 │ Desayuno · Tostada…          │       │ 08:00 Desayuno               │
-│ ☐ Dani fuera   ☐ Ana fuera   │       │ [ Apuntar cómo fue ]         │  ← y queda en «Pendientes»
+│ ☐ usuario 1 fuera   ☐ usuario 2 fuera   │       │ [ Apuntar cómo fue ]         │  ← y queda en «Pendientes»
 └──────────────────────────────┘       └──────────────────────────────┘
 [ Fuera varios días ]   (rango, a mano cada semana)
 ```
@@ -63,17 +63,17 @@ Plan › Lunes 30                        Hoy › Desayuno (todos fuera)
 Plan › Lunes 30
 ┌──────────────────────────────┐
 │ Desayuno · Tostada…          │
-│ ☑ Dani fuera   ☐ Ana fuera   │   ← marcado por la regla; desmarcarlo = «este lunes como en casa»
+│ ☑ usuario 1 fuera   ☐ usuario 2 fuera   │   ← marcado por la regla; desmarcarlo = «este lunes como en casa»
 └──────────────────────────────┘
 [ Fuera varios días ]
 [ Fuera cada semana ]  ▾          (botón outline con icono Repeat, aria-expanded)
 ┌──────────────────────────────┐
-│ ● Dani · Desayuno            │   ← fila de regla: punto + nombre (Name-Beside-Color)
+│ ● usuario 1 · Desayuno            │   ← fila de regla: punto + nombre (Name-Beside-Color)
 │   Lunes y miércoles · desde  │     texto secundario ink-muted, tabular-nums
 │   el lunes 30                │
 │                  [ Quitar ]  │   ← ghost, min-h-11; solo si can_edit
 ├──────────────────────────────┤
-│ Quién   [ Dani ▾ ]           │   ← NativeSelect (solo personas que puedes editar; oculto si es una)
+│ Quién   [ usuario 1 ▾ ]           │   ← NativeSelect (solo personas que puedes editar; oculto si es una)
 │ Comida  [ Desayuno ▾ ]       │   ← NativeSelect con MEAL_LABEL
 │ Días    ☐Lun ☑Mar …          │   ← fieldset + 7 CheckboxRow en grid de 2 columnas (≥ 44 px)
 │ Desde [30/11]  Hasta [    ]  │   ← Field type=date (Hasta opcional, «Sin fin» por defecto)
@@ -456,7 +456,7 @@ export function AwayRules(props: AwayRulesProps)
 ```
   - Estructura y comportamiento como `AwayRange`: `<section>` con botón `variant="outline"` «Fuera cada semana» (icono `Repeat` de Lucide, `aria-expanded`, `aria-controls`), `Card hidden={!open}`; al abrir, carga `fetchAwayRules` (estado `loading | failed | ready`) y enfoca el primer control.
   - Lista: una fila por regla **activa o futura** (`endsOn === null || endsOn >= today`), con `PersonDot` + nombre (Label) y debajo `ruleSummary` en `text-muted-foreground tabular-nums`; botón `ghost min-h-11` «Quitar» solo si `isAdmin || rule.userId === userId`. Sin reglas: «Aún no hay reglas.» Tras quitar: `role="status"` «Quitada la regla de {nombre}.».
-  - Formulario (solo si hay alguna persona editable): `NativeSelect` «Quién» (personas editables; se oculta si es una), `NativeSelect` «Comida» (`MEAL_ORDER` con `MEAL_LABEL`), `fieldset` «Días» con 7 `CheckboxRow` (`WEEKDAY_LABEL`) en `grid grid-cols-2 gap-x-2`, `Field` «Desde» (`type=date`, `min=today`, por defecto `today`) y `Field` «Hasta» (opcional, `min=desde`, hint «Déjalo vacío si no tiene fin.»); texto de ayuda «Esas comidas salen fuera cada semana: ni se planifican ni se compran.»; botón primario «Guardar regla». Validación con `ruleInputError` → `role="alert"` enlazado con `errorId` y foco al campo culpable; ok → mensaje `role="status"` («Dani hará el desayuno fuera los lunes y miércoles.»), recarga la lista y `onChanged()`.
+  - Formulario (solo si hay alguna persona editable): `NativeSelect` «Quién» (personas editables; se oculta si es una), `NativeSelect` «Comida» (`MEAL_ORDER` con `MEAL_LABEL`), `fieldset` «Días» con 7 `CheckboxRow` (`WEEKDAY_LABEL`) en `grid grid-cols-2 gap-x-2`, `Field` «Desde» (`type=date`, `min=today`, por defecto `today`) y `Field` «Hasta» (opcional, `min=desde`, hint «Déjalo vacío si no tiene fin.»); texto de ayuda «Esas comidas salen fuera cada semana: ni se planifican ni se compran.»; botón primario «Guardar regla». Validación con `ruleInputError` → `role="alert"` enlazado con `errorId` y foco al campo culpable; ok → mensaje `role="status"` («Usuario 1 hará el desayuno fuera los lunes y miércoles.»), recarga la lista y `onChanged()`.
   - `busyRef` contra dobles toques (como `AwayRange`).
 - **MIRROR**: `src/pages/plan/AwayRange.tsx` (estructura, foco, mensajes, `todayInMadrid`).
 - **GOTCHA**: colores solo por tokens (`PersonDot` ya los usa); zonas táctiles ≥ 44 px; textos en español y tuteo; nada de calabaza (no es un aviso).
@@ -471,7 +471,7 @@ export function AwayRules(props: AwayRulesProps)
 
 ## Criterio de «hecho» (A)
 - `db:reset`, `db:test`, `typecheck`, `lint`, `test`, `test:coverage` (≥ 80 %), `build` en verde; E2E de `plan` (los specs que toquen «Plan»).
-- Con la regla «Dani · desayuno · L y X» creada desde «Plan»: los lunes y miércoles de las próximas semanas sale «Dani fuera»; la compra deja de pedir su desayuno; desmarcar un lunes lo vuelve a pedir; quitar la regla (ya empezada) deja los días pasados como estaban.
+- Con la regla «Usuario 1 · desayuno · L y X» creada desde «Plan»: los lunes y miércoles de las próximas semanas sale «Usuario 1 fuera»; la compra deja de pedir su desayuno; desmarcar un lunes lo vuelve a pedir; quitar la regla (ya empezada) deja los días pasados como estaban.
 - Despliegue: `apply_migration` de `plan_away_rules` en producción **antes** de fusionar (el cliente nuevo pide las tablas y la RPC; sin ellas `fetchPlanRange` falla en toda la app). Sin Edge Functions.
 
 ---

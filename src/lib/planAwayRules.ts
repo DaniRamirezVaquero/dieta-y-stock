@@ -73,7 +73,7 @@ export function ruleSummary(rule: AwayRule): string {
   return `${MEAL_LABEL[rule.meal]} · ${weekdaysText(rule.weekdays).toLowerCase()} · desde el ${formatDayInline(rule.startsOn)}${end}`
 }
 
-// «Dani hará el desayuno fuera los lunes y miércoles.» Sábado y domingo son los únicos días con plural propio.
+// «Ana hará el desayuno fuera los lunes y miércoles.» Sábado y domingo son los únicos días con plural propio.
 export function ruleAddedText(name: string, meal: MealType, weekdays: Weekday[]): string {
   const phrase = weekdaysText(weekdays).toLowerCase()
   const days =

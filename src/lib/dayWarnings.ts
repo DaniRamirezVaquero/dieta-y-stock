@@ -73,7 +73,7 @@ function namesOf(warnings: DayWarning[], kind: DayWarning['kind']): string[] {
   return [...new Set(warnings.filter((warning) => warning.kind === kind).map((warning) => warning.name))]
 }
 
-// Resumen en minúscula para la fila de «Hoy» («falta proteína a Dani y Ana»); la que falta en el plan pesa más que la proteína baja y esta, más que el batido.
+// Resumen en minúscula para la fila de «Hoy» («falta proteína a Ana y Leo»); la que falta en el plan pesa más que la proteína baja y esta, más que el batido.
 export function warningsFragment(warnings: DayWarning[]): string | null {
   const short = namesOf(warnings, 'shortfall')
   if (short.length > 0) return `falta proteína a ${joinNames(short)}`

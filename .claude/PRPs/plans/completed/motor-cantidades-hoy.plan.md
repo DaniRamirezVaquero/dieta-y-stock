@@ -4,7 +4,7 @@
 Quinta fase del PRD: saber cuánto comer en cada comida. Un **motor puro** (sin Supabase, testeado al 100 %) reparte el objetivo diario de cada persona entre las comidas del día, resuelve **a la vez** los gramos de todas las principales de cada plato (proteínas e hidratos con su % y sus macros cruzados), los acota con el **rango por ración** (plato → máximo del alimento → categoría), pasa lo que no cabe a otras comidas del día, añade el **batido de whey** a quien lo tenga activado cuando falta proteína y **redondea** a pasos prácticos por alimento. La pestaña **«Hoy»** muestra, para el día elegido, cada comida con los gramos de los dos lado a lado, kcal y macros por persona, lo fijo, el batido y lo que falte; desde cada comida se abre la **ficha de cocina** (ingredientes sumados para los dos, reparto de la olla por porcentaje y pasos breves). Se añaden a la base el paso de ración por alimento y los ajustes por persona (reparto almuerzo/cena y batido).
 
 ## User Story
-Como miembro de la casa (Daniel o su pareja), quiero abrir «Hoy» y ver qué toca en cada comida y cuántos gramos de lo principal le tocan a cada uno, con el batido cuando haga falta, para cocinar y servir sin calcular nada a ojo.
+Como miembro de la casa (usuario 1 o su pareja), quiero abrir «Hoy» y ver qué toca en cada comida y cuántos gramos de lo principal le tocan a cada uno, con el batido cuando haga falta, para cocinar y servir sin calcular nada a ojo.
 
 ## Problem → Solution
 La dieta importada (fase 4) dice qué platos tocan pero no cuánto, y «Hoy» es un marcador «Pronto» → `src/lib/` gana un motor de cantidades puro y «Hoy» lo pinta para los dos con la dieta vigente del día (la anterior cubre las comidas antes de `first_meal` del día de inicio), tomando **la primera opción** de cada bloque (la elección de opción es de la fase 6).
@@ -42,29 +42,29 @@ Hoy  (/  o  /?dia=2026-11-03)                       Ficha de cocina (/ficha/2026
 │ Martes 3 de noviembre        [‹] [›] │             │ ‹ Hoy                                │
 │ Semana 1 · Dieta 3 nov               │             │ Lentejas con verduras y pollo        │
 │ ┌──────────────────────────────────┐ │             │ Almuerzo · martes 3 nov · para los 2 │
-│ │ ● Daniel     plan 2.180/2.210 kcal│ │             │ ┌ Ingredientes ────────────────────┐ │
+│ │ ● usuario 1     plan 2.180/2.210 kcal│ │             │ ┌ Ingredientes ────────────────────┐ │
 │ │ ● Laura      plan 1.610/1.640 kcal│ │             │ │ Pechuga de pollo   275 g          │ │
-│ │ ⚠ Daniel: faltan 15 g de hidratos │ │             │ │   ● Daniel 175 g · ● Laura 100 g  │ │
+│ │ ⚠ usuario 1: faltan 15 g de hidratos │ │             │ │   ● usuario 1 175 g · ● Laura 100 g  │ │
 │ └──────────────────────────────────┘ │             │ │ Lentejas           130 g          │ │
-│ ┌ Desayuno · 8:00 ─────────────────┐ │             │ │   ● Daniel 70 g · ● Laura 60 g    │ │
+│ ┌ Desayuno · 8:00 ─────────────────┐ │             │ │   ● usuario 1 70 g · ● Laura 60 g    │ │
 │ │ Tostada con tomate y pavo        │ │             │ │ Zanahoria          2 ud           │ │
 │ │ Pan integral 1 tostada · Pavo 40 g│ │             │ │ Patata             200 g          │ │
-│ │ ● Daniel 410 kcal  ● Laura 410 kcal│ │            │ │ Cebolla            1 ud (tanda)   │ │
+│ │ ● usuario 1 410 kcal  ● Laura 410 kcal│ │            │ │ Cebolla            1 ud (tanda)   │ │
 │ └──────────────────────────────────┘ │             │ │ AOVE 2 cucharadas · Ajo · Sal …   │ │
 │ ┏ Almuerzo · 14:30 ━━━━━━━━━━━━━━━━┓ │  ← «Ahora»  │ └──────────────────────────────────┘ │
 │ ┃ Lentejas con verduras y pollo    ┃ │             │ ┌ Reparto de la olla ──────────────┐ │
-│ ┃ ┌ ● Daniel ──┐ ┌ ● Laura ────┐   ┃ │             │ │ ● Daniel 58 % · ● Laura 42 %     │ │
+│ ┃ ┌ ● usuario 1 ──┐ ┌ ● Laura ────┐   ┃ │             │ │ ● usuario 1 58 % · ● Laura 42 %     │ │
 │ ┃ │ Pollo 175g │ │ Pollo  100g │   ┃ │             │ │ Peso de la olla [ 1.850 ] g      │ │
-│ ┃ │ Lentej. 70g│ │ Lentej. 60g │   ┃ │             │ │ → Daniel 1.073 g · Laura 777 g   │ │
+│ ┃ │ Lentej. 70g│ │ Lentej. 60g │   ┃ │             │ │ → usuario 1 1.073 g · Laura 777 g   │ │
 │ ┃ │ 690 kcal   │ │ 480 kcal    │   ┃ │             │ └──────────────────────────────────┘ │
 │ ┃ │ P52 H68 G16│ │ P34 H52 G12 │   ┃ │             │ ┌ Pasos ───────────────────────────┐ │
 │ ┃ └────────────┘ └─────────────┘   ┃ │             │ │ 1. Sofríe la cebolla …            │ │
 │ ┃ Fijo: zanahoria 1 ud · patata 100 g┃│             │ │ 2. …                              │ │
 │ ┃ [🍲 Ver ficha]                    ┃ │             │ └──────────────────────────────────┘ │
 │ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ │             │ Es una orientación: manda la pauta   │
-│ ┌ Merienda · 18:00 [🥤 Batido · Daniel]│            │ de tu nutricionista.                 │
+│ ┌ Merienda · 18:00 [🥤 Batido · usuario 1]│            │ de tu nutricionista.                 │
 │ │ Yogur con nueces                 │ │             └──────────────────────────────────────┘
-│ │ ● Daniel: + Whey 1 cacito        │ │
+│ │ ● usuario 1: + Whey 1 cacito        │ │
 │ └──────────────────────────────────┘ │
 │ ┌ Cena · 21:30 … ──────────────────┐ │
 └──────────────────────────────────────┘
@@ -240,7 +240,7 @@ language plpgsql security invoker set search_path = '' as $$ ... if not (select 
 | `src/pages/profile/ProfileForm.tsx`, `src/pages/ProfilePage.tsx` (+ test) | UPDATE | Enganchar la sección; cargar alimentos proteicos para elegir la whey |
 | `src/pages/catalog/FoodFields.tsx`, `FoodFormPage.test.tsx` | UPDATE | Campos de paso y unidad de ración |
 | `src/routes/paths.ts`, `src/routes/router.tsx` | UPDATE | `cookingCard: '/ficha/:date/:meal'` |
-| `e2e/today.spec.ts` | CREATE | Flujo: dos personas, dieta, «Hoy» con gramos distintos, batido solo para Daniel, ficha |
+| `e2e/today.spec.ts` | CREATE | Flujo: dos personas, dieta, «Hoy» con gramos distintos, batido solo para usuario 1, ficha |
 | `src/test/fixtures/dieta-hoy.json` | CREATE | Dieta mínima de 1 semana para el E2E (todos los días: desayuno fijo, almuerzo lentejas, merienda yogur, cena salmón) |
 
 ## NOT Building
@@ -481,8 +481,8 @@ Incógnitas: `x` = proteína aportada por las principales proteicas, `y` = hidra
 - **GOTCHA**: el batido se calcula con el alimento `shakeFoodId` y su unidad de ración (si la whey tiene `portionUnitId` = cacito de 30 g, `units = round(dose/30)`; si no, `units: null`). `diners` (comensales de la comida) afecta solo a periféricos por tanda que cuentan kcal: usar el número de personas con objetivo.
 - **VALIDATE** (tests con un menú de fábrica: desayuno fijo, almuerzo «lentejas con pollo», merienda yogur fijo, cena «salmón con patata»):
   - Las kcal fijas del desayuno/merienda no se escalan y el resto va 55/45 a almuerzo/cena (con `lunchSharePct = 60` cambia a 60/40).
-  - Daniel (objetivo alto) recibe más gramos que Laura (objetivo bajo) en el mismo plato; **criterio de éxito del PRD**.
-  - Con objetivo de proteína muy alto y topes, Daniel con batido activado: aparece `shake` en `snack`, y los gramos de pollo/salmón bajan frente al cálculo sin batido; Laura con `shakeEnabled: false` y el mismo objetivo → `shake === null` y `shortfall.protein > 0`.
+  - Usuario 1 (objetivo alto) recibe más gramos que Laura (objetivo bajo) en el mismo plato; **criterio de éxito del PRD**.
+  - Con objetivo de proteína muy alto y topes, usuario 1 con batido activado: aparece `shake` en `snack`, y los gramos de pollo/salmón bajan frente al cálculo sin batido; Laura con `shakeEnabled: false` y el mismo objetivo → `shake === null` y `shortfall.protein > 0`.
   - Batido activado pero la merienda es libre o no está en el menú → `shake === null`.
   - Nunca más de un batido.
   - Traspaso: almuerzo con lentejas topadas a 90 g → la cena recibe más hidrato; si la cena también está topada, `shortfall.carbs > 0`.
@@ -529,18 +529,18 @@ Incógnitas: `x` = proteína aportada por las principales proteicas, `y` = hidra
 ### Task 15: Ficha de cocina (`CookingCardPage.tsx`) y rutas
 - **IMPLEMENT**:
   - `paths.ts`: `cookingCard: '/ficha/:date/:meal'` y `cookingCardPath = (date: string, meal: MealType) => `/ficha/${date}/${meal}``. `router.tsx`: `{ path: 'ficha/:date/:meal', element: <CookingCardPage /> }` dentro de `AppLayout`.
-  - Página: valida `date` (`isValidISODate`) y `meal` (`MEAL_ORDER.includes`); si no → `<Navigate to={ROUTES.today} replace />`. Usa `useDayPortions`; busca la entrada de esa comida; si no hay plato → mensaje «Esta comida no tiene receta.» `BackLink` a `/?dia=date` (o `/`). `PageHeader title={option.name} subtitle="Almuerzo · martes 3 nov · para los 2"`. `Card` «Ingredientes»: filas con nombre y `total` en `tabular-nums`, debajo `perPerson` con `PersonDot` pequeños; `note` → «(tanda)»/«a gusto». `Card` «Reparto de la olla» si hay 2 comensales: «● Daniel 58 % · ● Laura 42 %» y `Field` «Peso de la olla (g)» (`inputMode="decimal"`, `parseDecimal`) → gramos por persona con `potGrams`. `Card` «Pasos» con `<ol>` (si no hay pasos: «Este plato no tiene pasos. Añádelos en la biblioteca.» + `Link` a `dishPath`). Pie `text-label text-muted-foreground`: «Es una orientación: manda la pauta de tu nutricionista.»
+  - Página: valida `date` (`isValidISODate`) y `meal` (`MEAL_ORDER.includes`); si no → `<Navigate to={ROUTES.today} replace />`. Usa `useDayPortions`; busca la entrada de esa comida; si no hay plato → mensaje «Esta comida no tiene receta.» `BackLink` a `/?dia=date` (o `/`). `PageHeader title={option.name} subtitle="Almuerzo · martes 3 nov · para los 2"`. `Card` «Ingredientes»: filas con nombre y `total` en `tabular-nums`, debajo `perPerson` con `PersonDot` pequeños; `note` → «(tanda)»/«a gusto». `Card` «Reparto de la olla» si hay 2 comensales: «● usuario 1 58 % · ● Laura 42 %» y `Field` «Peso de la olla (g)» (`inputMode="decimal"`, `parseDecimal`) → gramos por persona con `potGrams`. `Card` «Pasos» con `<ol>` (si no hay pasos: «Este plato no tiene pasos. Añádelos en la biblioteca.» + `Link` a `dishPath`). Pie `text-label text-muted-foreground`: «Es una orientación: manda la pauta de tu nutricionista.»
 - **MIRROR**: `DietDetailPage.tsx` (página de detalle con `BackLink` y validación de parámetro).
 - **VALIDATE**: `CookingCardPage.test.tsx`: suma de las dos personas, reparto que suma 100 y gramos al escribir el peso, parámetros inválidos redirigen, comida sin plato.
 
 ### Task 16: Fixture y E2E `e2e/today.spec.ts`
 - **IMPLEMENT**:
   - `src/test/fixtures/dieta-hoy.json`: dieta válida según `dietSchema.ts` (copiar la estructura de `dieta-ejemplo.json`), `rotation_weeks: 1`, solo bloques «todos los días»: desayuno «Tostada con pavo» (alimentos fijos del catálogo inicial), almuerzo «Lentejas con verduras y pollo» (plato del catálogo inicial), merienda «Yogur natural» fijo, cena «Salmón a la plancha con patatas cocidas». Sin platos ni alimentos nuevos. Fecha de inicio: la que proponga el importador o la de hoy (ajustarla en la revisión a hoy con `todayISO`).
-  - Test (dos contextos de navegador como en `e2e/profiles.spec.ts` si ya invita a la pareja; si no, reproducir: Daniel crea casa, copia el código de «Invita a tu pareja», la pareja se une):
-    1. Daniel: perfil (hombre, 80 kg, 20 % grasa, objetivo perder grasa) con batido activado en la merienda con «Proteína whey»; pareja: perfil (mujer, 60 kg, 28 %) sin batido.
+  - Test (dos contextos de navegador como en `e2e/profiles.spec.ts` si ya invita a la pareja; si no, reproducir: usuario 1 crea casa, copia el código de «Invita a tu pareja», la pareja se une):
+    1. Usuario 1: perfil (hombre, 80 kg, 20 % grasa, objetivo perder grasa) con batido activado en la merienda con «Proteína whey»; pareja: perfil (mujer, 60 kg, 28 %) sin batido.
     2. Catálogo inicial + importar `dieta-hoy.json` con inicio hoy.
-    3. «Hoy»: la tarjeta «Almuerzo» muestra «Pechuga de pollo» con gramos distintos en el panel de Daniel y en el de la pareja (leer los dos números y comprobar Daniel > pareja).
-    4. Si el cálculo de Daniel activa el batido (objetivo alto), la merienda muestra «Batido · Daniel» y no hay badge con el nombre de la pareja. (Si con estos datos no se dispara, subir `protein_g_per_kg` de Daniel a 2,6 en el perfil para forzarlo.)
+    3. «Hoy»: la tarjeta «Almuerzo» muestra «Pechuga de pollo» con gramos distintos en el panel del usuario 1 y en el de la pareja (leer los dos números y comprobar usuario 1 > pareja).
+    4. Si el cálculo del usuario 1 activa el batido (objetivo alto), la merienda muestra «Batido · usuario 1» y no hay badge con el nombre de la pareja. (Si con estos datos no se dispara, subir `protein_g_per_kg` del usuario 1 a 2,6 en el perfil para forzarlo.)
     5. «Ver ficha» del almuerzo: ve «Reparto de la olla» y los pasos o el aviso de que no hay.
   - Capturas 390 px claro y oscuro de «Hoy» y de la ficha en `.claude/PRPs/reports/shots/` (las hace la sesión principal; la subsesión las devuelve en su mensaje o las deja en `test-results`).
 - **MIRROR**: `e2e/diets.spec.ts` (`importFixture`, `signUp`, `createHousehold`).
@@ -579,7 +579,7 @@ Incógnitas: `x` = proteína aportada por las principales proteicas, `y` = hidra
 - [x] Comida libre; comida sin principales; opción con dos platos
 - [x] Objetivo de hidratos 0 (`carbsClamped`) → principales de hidrato en su mínimo
 - [x] Batido activado sin whey en el catálogo / merienda libre
-- [x] Permisos: la pareja no cambia los ajustes de batido de Daniel (pgTAP); FK de whey de otra casa
+- [x] Permisos: la pareja no cambia los ajustes de batido del usuario 1 (pgTAP); FK de whey de otra casa
 - [ ] Concurrencia: no aplica (solo lectura en «Hoy»)
 - [x] Red: fallo de carga con «Reintentar»
 
@@ -628,8 +628,8 @@ Más preview `dev` (`.claude/launch.json`) a 390 px, claro y oscuro: «Hoy» con
 EXPECT: dos paneles lado a lado sin desbordar a 390 px; un solo anillo «Ahora»; textos en español.
 
 ### Manual Validation
-- [ ] «Lentejas con verduras y pollo» da gramos de pollo y lentejas distintos para Daniel y su pareja.
-- [ ] Con el batido activado y proteína alta, aparece «Batido · Daniel» y bajan los gramos de pollo/salmón; desactivarlo lo quita.
+- [ ] «Lentejas con verduras y pollo» da gramos de pollo y lentejas distintos para usuario 1 y su pareja.
+- [ ] Con el batido activado y proteína alta, aparece «Batido · usuario 1» y bajan los gramos de pollo/salmón; desactivarlo lo quita.
 - [ ] A la pareja nunca le aparece el batido.
 - [ ] Cambiar «Paso de ración» del pollo a 50 g cambia los gramos de «Hoy» a múltiplos de 50.
 - [ ] Huevo con «Ración en unidades enteras: ud» sale en «ud».

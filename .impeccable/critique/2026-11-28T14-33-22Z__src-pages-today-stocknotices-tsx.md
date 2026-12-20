@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\today\\StockNotices.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\today\\StockNotices.tsx"
 target_fingerprint: "sha256:f2f2a485f430db961003fc96cd659e6467b3490e2fa2c58628cc4f0ff859ef31"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\today\\StockNotices.tsx"
+target_path: "<repo>\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\today\\StockNotices.tsx"
 timestamp: 2026-11-28T14-33-22Z
 slug: src-pages-today-stocknotices-tsx
 ---

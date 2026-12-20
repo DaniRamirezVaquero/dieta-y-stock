@@ -5,13 +5,13 @@ max_score: 36
 na_heuristics: 10
 p0_count: 0
 p1_count: 1
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase27-impl-564d0f\\src\\pages\\diets\\DietSchedule.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\fase27-impl-564d0f\\src\\pages\\diets\\DietSchedule.tsx"
 target_fingerprint: "sha256:3ccc2959373a8cfe3906bf5cbf8dc4ab5901f4a03dd90d2c4c5d7da52a0ac8ce"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\fase27-impl-564d0f\\src\\pages\\diets\\DietSchedule.tsx"
+target_path: "<repo>\\.claude\\worktrees\\fase27-impl-564d0f\\src\\pages\\diets\\DietSchedule.tsx"
 timestamp: 2026-11-28T16-24-01Z
 slug: src-pages-diets-dietschedule-tsx
 ---
-⚠️ DEGRADED: single-context (la sesión no permite lanzar subagentes sin que Dani lo pida)
+⚠️ DEGRADED: single-context (la sesión no permite lanzar subagentes sin que usuario 1 lo pida)
 
 # Crítica: días que repiten otros (fase 27)
 
@@ -53,7 +53,7 @@ Propio del producto: habla de comidas, días y semanas de rotación, y reutiliza
 
 ## Personas
 
-- **Dani (importa cada quincena)**: con muchos platos y alimentos nuevos, el aviso queda abajo, junto a «Comidas»; se ve antes de «Guardar», pero tras bastante scroll.
+- **Usuario 1 (importa cada quincena)**: con muchos platos y alimentos nuevos, el aviso queda abajo, junto a «Comidas»; se ve antes de «Guardar», pero tras bastante scroll.
 - **La pareja (corrige desde «Plan»)**: el enlace la deja en la ficha con el panel abierto; para volver a «Plan» usa la barra inferior.
 
 ## Observaciones menores

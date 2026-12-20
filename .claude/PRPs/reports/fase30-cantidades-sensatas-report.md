@@ -11,7 +11,7 @@ A) Tope a la redistribución (`MAX_RECEIVED_SHARE` = 0,25) con motivo `capped` y
 - `cuenta_kcal` pasa a `optional()` y se resuelve por papel en `dietImport.ts` (la opción simple del plan).
 - La migración `shopping_margin` añade `grant select (shopping_margin_pct)`: sin él, `authenticated` no podía leer la columna (lo detectó pgTAP).
 - Botón del margen: «Guardar margen» (el «Guardar» del renombrado ya existía).
-- Fixtures de tests ajustados por el efecto del tope (más días con déficit pequeño): `PendingPage` (`lunchSharePct: 60`), `TodayPage` («Daniel y Laura»), `DaySummary`.
+- Fixtures de tests ajustados por el efecto del tope (más días con déficit pequeño): `PendingPage` (`lunchSharePct: 60`), `TodayPage` («Usuario 1 y Laura»), `DaySummary`.
 
 ## Validación
 typecheck, lint (solo avisos previos), 3515 tests, cobertura global 97 %, pgTAP 995 tests (pila aislada 573xx), build, E2E de Hoy, Compra y Pendientes.

@@ -8,13 +8,13 @@ Boceto aprobado, **referencia obligatoria**: `.claude/PRPs/bocetos/fase50/estima
 
 En una comida **Fuera** (pantalla de confirmar, `PersonPanel`) o **libre** («¿Cómo fue?» en «Hoy», `FreeMealSizes`), cada persona puede escribir qué comió (texto, sin foto), pulsar **«Calcular»** y recibir kcal, proteína, hidratos y grasa **editables**, que sustituyen a ligera/normal/copiosa. Se integra en las pantallas actuales; la fase 45 recolocará el bloque.
 
-Decisiones de Daniel (11-12-2026, ya en el Decisions Log):
+Decisiones del usuario 1 (11-12-2026, ya en el Decisions Log):
 - La IA se pide con un botón «Calcular» (nunca sola al escribir).
 - Los cuatro campos son siempre editables, con o sin IA; sin IA el origen es «a mano».
-- **Sin Claude ni ninguna API de pago** (Daniel, 11-12-2026: la suscripción Pro no cubre la API). Solo la capa gratuita de Gemini, con la `GEMINI_API_KEY` que ya existe.
+- **Sin Claude ni ninguna API de pago** (usuario 1, 11-12-2026: la suscripción Pro no cubre la API). Solo la capa gratuita de Gemini, con la `GEMINI_API_KEY` que ya existe.
 - Disposición: texto y «Calcular» arriba; debajo «o a ojo:» con los tres tamaños, que se atenúan cuando hay kcal y vuelven si se quita la estimación.
 - Orden: **Gemini 3.5 Flash Lite** → **`gemini-3.6-flash`** de reserva (calibrado: [informe](../../reports/fase50-calibracion.md); lento y con cuota compartida con las recetas de la importación, así que como mucho 5 al día) → tamaños. `gemini-3.8-flash` no se usa: es de la importación. **Confirmar nunca se bloquea por la IA.**
-- **Vía manual con la app de Gemini** (idea de Daniel, 11-12-2026; mismo patrón que `FoodDataCard`): copiar un prompt, pegarlo en la app de Gemini del móvil **con una foto del plato** y pegar aquí la respuesta. Se ofrece siempre («Tengo foto: usar la app de Gemini») y es la salida principal cuando «Calcular» falla. La foto solo va por esta vía: la API nunca recibe fotos y la app no las guarda.
+- **Vía manual con la app de Gemini** (idea del usuario 1, 11-12-2026; mismo patrón que `FoodDataCard`): copiar un prompt, pegarlo en la app de Gemini del móvil **con una foto del plato** y pegar aquí la respuesta. Se ofrece siempre («Tengo foto: usar la app de Gemini») y es la salida principal cuando «Calcular» falla. La foto solo va por esta vía: la API nunca recibe fotos y la app no las guarda.
 - Se guarda con la confirmación el texto y el origen: `google`, `gemini_app`, `manual` o `sizes`. El modelo concreto que respondió queda en `meal_estimate_calls`.
 
 ## Reparto

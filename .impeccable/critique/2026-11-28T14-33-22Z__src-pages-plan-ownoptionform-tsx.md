@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\plan\\OwnOptionForm.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\plan\\OwnOptionForm.tsx"
 target_fingerprint: "sha256:263cc280bcf51703a5079f835dd03d72de1116104b103f6d50fe852102712b0c"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\plan\\OwnOptionForm.tsx"
+target_path: "<repo>\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\plan\\OwnOptionForm.tsx"
 timestamp: 2026-11-28T14-33-22Z
 slug: src-pages-plan-ownoptionform-tsx
 ---

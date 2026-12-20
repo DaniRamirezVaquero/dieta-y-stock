@@ -59,7 +59,7 @@ Resolver varios días
  Desde [04/11/2026]   Hasta [11/11/2026]
  ¿Qué pasó?  [ Fuera | Saltadas | Sin registrar ]
    «Sin registrar» cierra las comidas sin contar sus kcal.
- Quién  ☑ Dani  ☑ Ana                  (solo si hay 2 personas)
+ Quién  ☑ usuario 1  ☑ usuario 2                  (solo si hay 2 personas)
  ───────────────────────────────────
  38 comidas de 8 días · 2 ya estaban confirmadas   (role=status, se recalcula)
  [ Marcar 38 comidas ]                (primario, deshabilitado si son 0)
@@ -75,7 +75,7 @@ En un día con alguna comida por confirmar que ya se pueda confirmar (anterior a
 ### Plan, fuera varios días
 Junto a «Cambiar semana de la dieta», el botón «Fuera varios días» abre una tarjeta (mismo patrón de interruptor que `DietWeekPicker`):
 ```
- Desde [hoy]  Hasta [  ]   Quién ☑ Dani ☑ Ana
+ Desde [hoy]  Hasta [  ]   Quién ☑ usuario 1 ☑ usuario 2
  [ Marcar fuera ]   [ Quitar ausencias ] (ghost)
  «Esos días no se planifican ni se compran.»
 ```

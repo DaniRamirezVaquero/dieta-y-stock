@@ -10,8 +10,8 @@ PWA instalable en Android, solo con conexión. Debe poder envolverse más adelan
 
 ## Users
 
-- **Daniel (administrador del hogar).** Sigue una dieta de pérdida de grasa pautada por su nutricionista, con sesiones cada dos semanas. Cocina y hace la compra para dos personas. Usa la app para importar la dieta, ver cada comida qué toca y cuánto, planificar la semana, mantener el stock y hacer la compra.
-- **Su pareja (miembro).** Come lo mismo con otro objetivo y otros hábitos. Hace lo mismo que Daniel sobre su propio perfil y medidas y sobre los datos de la casa (stock, compra, plan), y gestiona sus notificaciones. Solo los ajustes globales de la casa son de Daniel.
+- **Usuario 1 (administrador del hogar).** Sigue una dieta de pérdida de grasa pautada por su nutricionista, con sesiones cada dos semanas. Cocina y hace la compra para dos personas. Usa la app para importar la dieta, ver cada comida qué toca y cuánto, planificar la semana, mantener el stock y hacer la compra.
+- **Su pareja (miembro).** Come lo mismo con otro objetivo y otros hábitos. Hace lo mismo que usuario 1 sobre su propio perfil y medidas y sobre los datos de la casa (stock, compra, plan), y gestiona sus notificaciones. Solo los ajustes globales de la casa son del usuario 1.
 - Fuera del alcance: otros hogares, pacientes del nutricionista, nutricionistas e iOS.
 
 ## Product Purpose
@@ -22,11 +22,11 @@ Eliminar el trabajo manual después de cada sesión con el nutricionista y evita
 
 ## Positioning
 
-Parte de una dieta pautada por un profesional, no de recetas propias ni de un registro libre de comidas. Calcula los gramos de la proteína y el hidrato principales para cada persona según su composición corporal. Además aplica la regla del batido de whey que Daniel hace hoy a mano, y descuenta del stock real con envases abiertos, platos preparados y tandas. Ninguna app del mercado combina estas cosas.
+Parte de una dieta pautada por un profesional, no de recetas propias ni de un registro libre de comidas. Calcula los gramos de la proteína y el hidrato principales para cada persona según su composición corporal. Además aplica la regla del batido de whey que usuario 1 hace hoy a mano, y descuenta del stock real con envases abiertos, platos preparados y tandas. Ninguna app del mercado combina estas cosas.
 
 ## Operating Context
 
-- **Ritual quincenal:** el domingo o el lunes llega la dieta en PDF. Daniel la pasa por Gemini o ChatGPT con la plantilla y el prompt de la app, importa el JSON, revisa los platos e introduce las medidas nuevas (Tanita para él, báscula RENPHO para su pareja).
+- **Ritual quincenal:** el domingo o el lunes llega la dieta en PDF. Usuario 1 la pasa por Gemini o ChatGPT con la plantilla y el prompt de la app, importa el JSON, revisa los platos e introduce las medidas nuevas (Tanita para él, báscula RENPHO para su pareja).
 - **Compra del lunes por la tarde:** frutería de barrio, carnicería y Mercadona, más una tienda «Otra / online» para la whey. Mercadona envía un ticket digital en PDF; en frutería y carnicería se marca «comprado» a mano.
 - **Cada comida:** horarios por perfil (desayuno 8:00, media mañana 11:00, almuerzo 14:30, merienda 18:00 y cena 21:30). Se cocina en casa, a menudo por tandas, y la comida se pesa de forma aproximada.
 - **Avisos:** descongelar la víspera a las 21:00 y «antes de cocinar» 30 min antes de la comida.

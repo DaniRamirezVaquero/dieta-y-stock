@@ -49,7 +49,7 @@ Perfil por persona (sexo, nacimiento, altura, actividad, objetivo, ajuste %, g/k
 
 ## Pendiente / seguimiento
 - Pasar `/impeccable critique` sobre Más y perfil (no ejecutado en esta sesión) y, si cambia el sistema visual, `/impeccable document`.
-- Validación manual de Daniel con sus medidas reales (success signal del PRD).
+- Validación manual del usuario 1 con sus medidas reales (success signal del PRD).
 - Al fusionar con la fase 3: regenerar `src/types/database.ts` (no resolver a mano) y unificar `src/lib/result.ts` si la fase 3 lo crea distinto.
 - Con una sola persona en el hogar, su panel ocupa media fila en Más hasta que la pareja se una.
 

@@ -5,7 +5,7 @@
 - **Rama**: `feat/fase39b-recordatorios` (desde `origin/master` bdee966, con este plan).
 - **Reglas**: `.claude/rules/notificaciones.md` (apartado «Falta para mañana»).
 
-## Qué pide Dani (10-12-2026)
+## Qué pide usuario 1 (10-12-2026)
 
 Si tras el aviso de la víspera sigue faltando algo **para el almuerzo o la cena**:
 1. **Recordatorio de la mañana** del mismo día, a `missing_morning_time` (10:00 por defecto, ajustable): «Falta para hoy» — «Para hoy: falta pechuga (hay 300 g de 500 g)».

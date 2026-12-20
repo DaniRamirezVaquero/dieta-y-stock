@@ -4,7 +4,7 @@
 Tras cada comida, la app propone la salida de stock con las cantidades de los dos y se confirma en 2 toques. Se puede ajustar lo que sale, marcar a una persona «fuera de casa» (con estimación ligera/normal/copiosa) o «me la salté» sin tocar el stock. Al confirmar se descuenta primero de los envases abiertos y de los platos preparados. Si hay que empezar un envase, queda abierto con su resto. Si en esa comida se cocina una tanda, se descuenta la tanda entera y las raciones que sobran entran como plato preparado. «Hoy» marca las comidas confirmadas, avisa de las pendientes de días anteriores y añade al resumen del día lo comido (kcal y macros) frente al objetivo. Una confirmación hecha por error se puede deshacer.
 
 ## User Story
-Como Daniel (o su pareja), quiero confirmar lo que hemos comido con uno o dos toques, para que el stock refleje lo que queda en casa y sepa cuántas kcal llevo hoy de verdad.
+Como usuario 1 (o su pareja), quiero confirmar lo que hemos comido con uno o dos toques, para que el stock refleje lo que queda en casa y sepa cuántas kcal llevo hoy de verdad.
 
 ## Problem → Solution
 El stock solo baja si alguien lo ajusta a mano envase a envase. Las raciones preparadas de una tanda se meten a mano y el resumen del día solo enseña lo planificado. → Cada comida se confirma desde «Hoy» con una propuesta ya calculada. El servidor descuenta en orden (abiertos → nevera → despensa → congelador), abre y separa envases, apunta lo que faltaba y guarda las sobras de la tanda. El resumen del día suma lo confirmado.
@@ -27,12 +27,12 @@ El stock solo baja si alguien lo ajusta a mano envase a envase. Las raciones pre
 ### Before
 ```
 ┌ Hoy ─────────────────────────┐
-│ Daniel  plan 1980 / 2100 kcal│
+│ usuario 1  plan 1980 / 2100 kcal│
 │ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓░             │
 ├──────────────────────────────┤
 │ Almuerzo · 14:30 · Ahora     │
 │ Lentejas con pollo           │
-│ [Daniel 180 g][Laura 120 g]  │
+│ [usuario 1 180 g][Laura 120 g]  │
 │ [ Ver ficha ]                │
 └──────────────────────────────┘
  (el stock no baja solo)
@@ -45,19 +45,19 @@ El stock solo baja si alguien lo ajusta a mano envase a envase. Las raciones pre
 │ │ ayer por confirmar       │ │        │ Lentejas con pollo           │
 │ │ Ayer · cena  ›           │ │        │ Almuerzo · martes 3 nov      │
 │ └──────────────────────────┘ │        │ ┌ ¿Cómo fue? ──────────────┐ │
-│ Daniel  plan 1980/2100 kcal  │        │ │[▣La comimos][Fuera][Salt.]│ │
-│ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░              │        │ │┌Daniel────┐┌Laura─────┐  │ │
+│ usuario 1  plan 1980/2100 kcal  │        │ │[▣La comimos][Fuera][Salt.]│ │
+│ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░              │        │ │┌usuario 1────┐┌Laura─────┐  │ │
 │ Comido 640 kcal · P 52 · H 70│        │ ││Comió esto││Fuera ▾   │  │ │
 ├──────────────────────────────┤        │ ││ 640 kcal ││Normal ▾  │  │ │
 │ Almuerzo · 14:30 · Ahora     │        │ │└──────────┘│≈ 520 kcal│  │ │
 │ Lentejas con pollo           │        │ │            └──────────┘  │ │
-│ [Daniel 180 g][Laura 120 g]  │        │ └──────────────────────────┘ │
+│ [usuario 1 180 g][Laura 120 g]  │        │ └──────────────────────────┘ │
 │ [ Ver ficha ]                │        │ ┌ Sale del stock ──────────┐ │
 │ [■ Hemos comido esto ]       │        │ │Pechuga de pollo  [180] g │ │
 │   Fuera o saltada            │        │ │ del abierto de la nevera │ │
 ├──────────────────────────────┤        │ │Lentejas          [ 70] g │ │
 │ Desayuno · 8:00              │        │ │ de la despensa           │ │
-│ ✓ Confirmada · Daniel comió  │        │ │Zanahoria         [ 80] g │ │
+│ ✓ Confirmada · usuario 1 comió  │        │ │Zanahoria         [ 80] g │ │
 │   esto · Laura fuera (normal)│        │ │ faltan 30 g (calabaza)   │ │
 │   [Deshacer]                 │        │ └──────────────────────────┘ │
 └──────────────────────────────┘        │ ┌ Cocinas la tanda ────────┐ │
@@ -102,7 +102,7 @@ Si nadie come (todos fuera o saltada), «Sale del stock» se sustituye por «¿C
 | P1 | `src/lib/cookingCard.ts` | all | `mergeMains`, textos de cantidad |
 | P1 | `src/pages/catalog/ConfirmDelete.tsx`, `src/components/CheckboxRow.tsx`, `src/components/Segmented.tsx`, `src/components/NativeSelect.tsx`, `src/components/Field.tsx` | all | Componentes que se reutilizan |
 | P1 | `supabase/tests/stock_rls.test.sql` | 1-80 | Estructura pgTAP (login, casas A y C, `pg_temp`) |
-| P2 | `src/test/dayData.ts`, `src/test/dayFixtures.ts` | all | Fixtures de día (DAY = martes 3 nov, Daniel u1 y Laura u2) |
+| P2 | `src/test/dayData.ts`, `src/test/dayFixtures.ts` | all | Fixtures de día (DAY = martes 3 nov, usuario 1 u1 y Laura u2) |
 | P2 | `e2e/stock.spec.ts`, `e2e/helpers.ts` | all | E2E con alta, casa y dieta desde el lunes actual |
 | P2 | `supabase/seed.sql` | 100-150 | Stock de demo |
 
@@ -398,7 +398,7 @@ pgTAP: `begin; … select plan(N); … pg_temp.login(uid) …; select * from fin
   - Si la comida no existe, es libre, no tiene opción o no es `isConfirmable`, se muestra «Esta comida no se puede confirmar todavía.» con `BackLink`. Si ya está confirmada, «Esta comida ya está confirmada.» con enlace a Hoy.
   - Personas = `day.people`. Estado inicial: quien está fuera en el plan, o todos con `?como=fuera`, → `away` + `normal`; el resto, `eaten`.
   - `PageHeader` con título = nombre de la opción y subtítulo «Almuerzo · martes 3 nov».
-  - Card «¿Cómo fue?»: `Segmented showLabel label="¿Cómo fue?"` con `La comimos | Fuera de casa | Nos la saltamos`. Con una sola persona: `La comí | Fuera de casa | Me la salté`. Lo elegido se aplica a todos; si las personas tienen estados distintos, no hay segmento marcado (pásale un valor centinela o haz `value` opcional sin romper su API). Debajo, dos paneles lado a lado (`grid grid-cols-2 gap-2`, `rounded-inner bg-secondary p-2.5`): `PersonDot` y un `NativeSelect` («Comió esto / Fuera de casa / Se la saltó», con la etiqueta accesible «Cómo comió Daniel»). Si está fuera, un segundo `NativeSelect` «Ligera / Normal / Copiosa». La línea de kcal (`intakeFor`) va en `text-label tabular-nums text-muted-foreground`, o «Sin objetivo» si es null.
+  - Card «¿Cómo fue?»: `Segmented showLabel label="¿Cómo fue?"` con `La comimos | Fuera de casa | Nos la saltamos`. Con una sola persona: `La comí | Fuera de casa | Me la salté`. Lo elegido se aplica a todos; si las personas tienen estados distintos, no hay segmento marcado (pásale un valor centinela o haz `value` opcional sin romper su API). Debajo, dos paneles lado a lado (`grid grid-cols-2 gap-2`, `rounded-inner bg-secondary p-2.5`): `PersonDot` y un `NativeSelect` («Comió esto / Fuera de casa / Se la saltó», con la etiqueta accesible «Cómo comió usuario 1»). Si está fuera, un segundo `NativeSelect` «Ligera / Normal / Copiosa». La línea de kcal (`intakeFor`) va en `text-label tabular-nums text-muted-foreground`, o «Sin objetivo» si es null.
   - Si alguien come: `consumptionProposal` con `eaters`. Card «Sale del stock»: una fila por línea con el nombre, debajo `allocationText` (si `short > 0`: «faltan 30 g», o «No hay en casa», en `text-warning-foreground`), y a la derecha un `Field` compacto (`inputMode="decimal"`, `className="w-20 text-right tabular-nums"`, etiqueta accesible = nombre, sufijo «g» o «rac.»). Si una cantidad cambia, los que comen pasan de `eaten` a `adjusted`. Una cantidad de 0 quita la línea; una no válida da el error de campo «Pon una cantidad de 0 o más.» (patrón de `AddStockPage`). Si hay tanda: Card «Cocinas la tanda» con «Salen N raciones: X para hoy y Y para guardar.» y `Segmented showLabel label="Dónde guardas las Y raciones"` Nevera/Congelador (valor por defecto `suggested`).
   - Si no come nadie: Card «¿Congelas lo fresco?», con un `CheckboxRow` por envase de la nevera de `foodsOfMeal` (exporta esa función de `stockView.ts`) y por preparado de los platos de la comida en la nevera. Texto: «Pechuga de pollo · 450 g» (`stockQuantityText`). Sin envases, no sale la tarjeta.
   - Si la carga de la tanda (`fetchBatchPlan`) falla, se muestra el error y no se deja confirmar.
@@ -423,7 +423,7 @@ pgTAP: `begin; … select plan(N); … pg_temp.login(uid) …; select * from fin
 ### Task 10: «Hoy»: tarjeta, pendientes y resumen
 - **ACTION**:
   - `MealConfirmation.tsx` (props `entry`, `people`, `date`, `now`, `confirmation`, `onUndone`):
-    - Confirmada: bloque `rounded-inner bg-secondary p-2.5` con icono `CircleCheck` y «Confirmada · Daniel comió esto · Laura fuera de casa (normal)» (textos por estado: comió esto / la ajustó / fuera de casa (ligera/normal/copiosa) / se la saltó). Debajo, el botón `outline` «Deshacer» con confirmación en línea: «¿Deshacer la confirmación? Lo que salió vuelve al stock.» con [Deshacer] [Cancelar]. Al confirmar, `undoMealConfirmation` → `onUndone()` (recarga del día); si falla, la alerta.
+    - Confirmada: bloque `rounded-inner bg-secondary p-2.5` con icono `CircleCheck` y «Confirmada · usuario 1 comió esto · Laura fuera de casa (normal)» (textos por estado: comió esto / la ajustó / fuera de casa (ligera/normal/copiosa) / se la saltó). Debajo, el botón `outline` «Deshacer» con confirmación en línea: «¿Deshacer la confirmación? Lo que salió vuelve al stock.» con [Deshacer] [Cancelar]. Al confirmar, `undoMealConfirmation` → `onUndone()` (recarga del día); si falla, la alerta.
     - Si `missing` no está vacío, un aviso calabaza (`role="status"`, `TriangleAlert`) «Faltaban 30 g de zanahoria al confirmar.», con los nombres sacados del catálogo.
     - Sin confirmar, `needsConfirmation` e `isConfirmable`: `Button asChild` primario a todo el ancho `Link` → `confirmMealPath` («Hemos comido esto»; si todos están fuera en el plan, «Apuntar cómo fue»). Debajo, un `Link` `min-h-11 text-body underline` «Fuera o saltada» → `confirmMealPath(date, meal, 'fuera')`.
   - `MealCard`: recibe `confirmation`, `now` y `onUndone` y monta `MealConfirmation` al final (después de «Ver ficha»).
@@ -441,7 +441,7 @@ pgTAP: `begin; … select plan(N); … pg_temp.login(uid) …; select * from fin
 
 ### Task 11: Seed, E2E y docs
 - **ACTION**:
-  - `seed.sql`, al final del bloque de Dani: `perform public.confirm_meal(hid, current_date - 1, 'breakfast', people, lines)` con los dos en `eaten` (macros redondas, p. ej. 450/30/50/12 y 380/22/45/10) y una línea de huevo de 120 g. Ajusta el comentario de cabecera.
+  - `seed.sql`, al final del bloque del usuario 1: `perform public.confirm_meal(hid, current_date - 1, 'breakfast', people, lines)` con los dos en `eaten` (macros redondas, p. ej. 450/30/50/12 y 380/22/45/10) y una línea de huevo de 120 g. Ajusta el comentario de cabecera.
   - `e2e/consumption.spec.ts` (viewport móvil de la config):
     - `page.clock.setFixedTime(new Date(\`${hoy}T22:00:00\`))` antes de navegar.
     - Alta + casa + «Cargar alimentos y platos» + `importDietStartingToday(page, currentMonday())` + perfil y medida del usuario (copia los pasos de `e2e/today.spec.ts`).
@@ -466,7 +466,7 @@ pgTAP: `begin; … select plan(N); … pg_temp.login(uid) …; select * from fin
 | Test | Input | Expected Output | Edge Case? |
 |---|---|---|---|
 | `consumptionProposal` normal | Almuerzo, 2 comensales con porciones | Principales sumadas por alimento, fijos × 2, sin básicos ni «a gusto» | No |
-| … con batido | Daniel con batido en la merienda | Línea de whey solo con su dosis | No |
+| … con batido | Usuario 1 con batido en la merienda | Línea de whey solo con su dosis | No |
 | … preparado | 3 raciones del plato, 2 comensales | Línea «2 rac.», sin sus ingredientes | Sí |
 | … preparado insuficiente | 1 ración, 2 comensales | Ingredientes normales | Sí |
 | … tanda | Tanda de 3 comidas, una con Laura fuera | Raciones 5, sobras 3, sugerencia según `fridgeDays` | Sí |

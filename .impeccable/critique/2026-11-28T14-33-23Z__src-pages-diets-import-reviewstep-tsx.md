@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 0
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\diets\\import\\ReviewStep.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\diets\\import\\ReviewStep.tsx"
 target_fingerprint: "sha256:2ffb26ad1488ce83a3b1d5917b9c8a3c6c5a3e1f6005ab60d0e3b7f8e57afc8b"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\diets\\import\\ReviewStep.tsx"
+target_path: "<repo>\\.claude\\worktrees\\cierre-ola-d-7c7e04\\src\\pages\\diets\\import\\ReviewStep.tsx"
 timestamp: 2026-11-28T14-33-23Z
 slug: src-pages-diets-import-reviewstep-tsx
 ---

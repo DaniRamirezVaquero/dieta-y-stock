@@ -146,7 +146,7 @@ export type UneatenMark = { kind: 'away' | 'unrecorded' | 'skipped'; text: strin
 
 const UNEATEN_EFFECT = { away: 'no sale del stock', unrecorded: 'no cuenta en el día', skipped: 'no sale del stock' } as const
 
-// «Dani, Ana y Leo».
+// «Ana, Laura y Leo».
 const namesText = (names: string[]): string =>
   names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : (names[0] ?? '')
 

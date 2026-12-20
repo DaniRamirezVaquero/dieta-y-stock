@@ -4,7 +4,7 @@
 Segunda mitad de la fase 7 del PRD, que se partió el 11-11-2026. La pestaña **Compra** (hoy un marcador de posición) pasa a ser real. La lista **no se guarda**: se deriva del plan de la semana (las mismas cantidades que «Hoy», día a día, con `buildDayView`) menos el stock de la fase 7a. Se agrupa por tienda y se redondea hacia arriba al **formato de compra** de cada alimento. Al marcar «comprado», la app hace un `add_stock` con `kind 'purchase'` y la semana de la lista (`list_week`), y por eso la fila sigue marcada aunque se recargue. **No hay migración**: la 7a ya creó todo lo necesario en la base de datos.
 
 ## User Story
-Como miembro de la casa (Daniel o su pareja), quiero que la app me diga qué comprar esta semana en cada tienda, ya descontado lo que hay en casa, y que al marcarlo como comprado entre en el stock con su sitio, para no revisar despensa y nevera a mano ni comprar de más o de menos.
+Como miembro de la casa (usuario 1 o su pareja), quiero que la app me diga qué comprar esta semana en cada tienda, ya descontado lo que hay en casa, y que al marcarlo como comprado entre en el stock con su sitio, para no revisar despensa y nevera a mano ni comprar de más o de menos.
 
 ## Problem → Solution
 Con la 7a hay stock pero no lista → funciones puras calculan las necesidades de la semana (principales de cada persona, fijos por ración o por tanda, batido y platos preparados que cubren comidas), restan el stock y lo ya comprado y redondean al formato de compra; la pantalla Compra las muestra por tienda con un check de un toque.
@@ -315,7 +315,7 @@ pgTAP: `begin; select plan(n); ... pg_temp.login(uid) ... select * from finish()
 - **VALIDATE**: `ShoppingPage.test.tsx` (mock de `@/lib/shoppingWeek` y `@/lib/stock`): tiendas y recuento, marcar llama a `addStock` con la semana, desmarcar llama a `undoPurchase`, error en la fila, editor desplegado compra con otra cantidad y sitio, semana pasada, persona sin medidas, «Ya lo tienes en casa».
 
 ### Task 8: Seed de demo para la lista (`supabase/seed.sql`)
-- **ACTION**: añadir al bloque de stock de la 7a (mismo `do $$`, con los claims de Dani) una compra de esta semana: `public.add_stock(hid, jsonb_build_object('food_id', <pechuga>, 'quantity', 300, 'location', 'fridge', 'kind', 'purchase', 'list_week', monday))`, y formato de compra en 2–3 alimentos de Mercadona que salgan en la dieta de demo (p. ej. yogur por «ud», copos de avena con paso de 500 g).
+- **ACTION**: añadir al bloque de stock de la 7a (mismo `do $$`, con los claims del usuario 1) una compra de esta semana: `public.add_stock(hid, jsonb_build_object('food_id', <pechuga>, 'quantity', 300, 'location', 'fridge', 'kind', 'purchase', 'list_week', monday))`, y formato de compra en 2–3 alimentos de Mercadona que salgan en la dieta de demo (p. ej. yogur por «ud», copos de avena con paso de 500 g).
 - **GOTCHA**: solo alimentos que existan en `load_starter_catalog`; el seed solo corre en local.
 - **VALIDATE**: `npm run db:reset`; con `dani@demo.test`, Compra muestra la pechuga marcada y el resto por tiendas.
 
@@ -340,7 +340,7 @@ pgTAP: `begin; select plan(n); ... pg_temp.login(uid) ... select * from finish()
 | `roundPurchase` ruido | 300,0000001 g, paso 100 | 300 g | Sí |
 | `purchaseFormat` | frutería con ración «ud» | unidad «ud» | Sí |
 | `computeNeeds` dos personas | almuerzo con pollo 150 + 110 | 260 g de pollo | No |
-| `computeNeeds` fuera | Ana fuera en la cena | solo Daniel; fijos × 1 | Sí |
+| `computeNeeds` fuera | Usuario 2 fuera en la cena | solo usuario 1; fijos × 1 | Sí |
 | `computeNeeds` tanda | lentejas en 3 comidas de una tanda, zanahoria 2 ud por tanda | zanahoria 2 ud una sola vez | Sí |
 | `computeNeeds` preparado | 4 raciones, 3 comidas de 2 personas | cubre 2 comidas | Sí |
 | `computeNeeds` sin medidas | Ana sin medida | `peopleWithoutTarget: ['Ana']`, fijos × 2 | Sí |
@@ -417,7 +417,7 @@ Arrancar la preview `dev` (`.claude/launch.json`), entrar con `dani@demo.test` /
 - [ ] Tests escritos y en verde (≥ 80 %)
 - [ ] Sin errores de tipos ni de lint
 - [ ] Coincide con el diseño de UX (390 px, claro y oscuro)
-- [ ] La lista generada coincide con lo que Daniel compraría revisando a mano (señal de éxito del PRD)
+- [ ] La lista generada coincide con lo que usuario 1 compraría revisando a mano (señal de éxito del PRD)
 
 ## Completion Checklist
 - [ ] Lógica pura en `src/lib`; la página solo orquesta
@@ -438,6 +438,6 @@ Arrancar la preview `dev` (`.claude/launch.json`), entrar con `dani@demo.test` /
 | Conflicto con la fase 14 en `src/routes/router.tsx` o `CLAUDE.md` | Baja | Bajo | Rebase antes de la PR; solo se añaden líneas |
 
 ## Notes
-- Señal de éxito del PRD: «la lista generada coincide con lo que Daniel compraría revisando a mano». Comprobarlo con la dieta de demo y anotar las diferencias en el informe.
+- Señal de éxito del PRD: «la lista generada coincide con lo que usuario 1 compraría revisando a mano». Comprobarlo con la dieta de demo y anotar las diferencias en el informe.
 - Las decisiones 2–5 son las que más afectan a la experiencia; si el usuario prefiere una lista guardada con edición libre, cambian las tareas 3–5 y 7.
 - La sesión principal escribe el informe en `.claude/PRPs/reports/lista-compra-report.md`.

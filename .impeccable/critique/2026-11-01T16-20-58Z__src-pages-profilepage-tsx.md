@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 2
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\gestion-dieta-stock-fase-2-cff44a\\src\\pages\\ProfilePage.tsx"
+target_identity: "file:<repo>\\.claude\\worktrees\\gestion-dieta-stock-fase-2-cff44a\\src\\pages\\ProfilePage.tsx"
 target_fingerprint: "sha256:955efe08ad0006d6e6be7f659e36e1d1e6f7ee71692a1a2298b6c17fca473348"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\.claude\\worktrees\\gestion-dieta-stock-fase-2-cff44a\\src\\pages\\ProfilePage.tsx"
+target_path: "<repo>\\.claude\\worktrees\\gestion-dieta-stock-fase-2-cff44a\\src\\pages\\ProfilePage.tsx"
 timestamp: 2026-11-01T16-20-58Z
 slug: src-pages-profilepage-tsx
 ---

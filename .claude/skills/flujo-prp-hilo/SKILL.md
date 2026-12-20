@@ -6,7 +6,7 @@ argument-hint: "[issue N]"
 
 # Flujo PRP para hilos
 
-Un hilo implementa **una issue** y se para en la PR. Producción, fusión y bocetos los gestiona quien coordina o Dani; la revisión visual la hace Dani en la preview de Vercel.
+Un hilo implementa **una issue** y se para en la PR. Producción, fusión y bocetos los gestiona quien coordina; la revisión visual la hace el usuario en la preview de Vercel.
 
 ## 1. Arranque
 
@@ -38,7 +38,7 @@ Luego `/code-review high` y se aplica lo que se sostenga, con un test por cada a
 
 ## 5. PR y mensaje final
 
-Push y PR en borrador con `Closes #N`. El mensaje final lleva: qué se hizo, enlace de la PR, resultado de las comprobaciones locales y del CI, y una lista **«Pendiente para Dani/coordinador»** con, si aplica:
+Push y PR en borrador con `Closes #N`. El mensaje final lleva: qué se hizo, enlace de la PR, resultado de las comprobaciones locales y del CI, y una lista **«Pendiente para quien coordina»** con, si aplica:
 
 - migraciones nuevas por aplicar con `apply_migration` (nombre del fichero, sin fecha) **antes** de fusionar;
 - secretos o pasos manuales;
@@ -49,16 +49,16 @@ Push y PR en borrador con `Closes #N`. El mensaje final lleva: qué se hizo, enl
 No abras la app ni hagas capturas. Cuando la PR exista:
 
 1. Saca la URL de preview: espera a que `vercel[bot]` comente la PR y lee el enlace `[Preview](…)` con `gh api repos/daniramirezvaquero/dieta-y-stock/issues/<n>/comments`. Si tarda, el MCP de Vercel (`list_deployments` / `get_deployment`) la da igual.
-2. Dile a Dani «Ya puedes revisar la preview» con ese enlace y pasos concretos: a qué pantalla entrar y con qué usuario o datos, qué mirar (a 390 px, en claro y oscuro, textos largos o plurales que no desborden ni se monten) y qué ha cambiado respecto a antes.
-3. No dejes el hilo parado esperando: sigue con el CI y el resto del flujo. Si Dani ve algo, se corrige en otra PR.
+2. Dile al usuario «Ya puedes revisar la preview» con ese enlace y pasos concretos: a qué pantalla entrar y con qué usuario o datos, qué mirar (a 390 px, en claro y oscuro, textos largos o plurales que no desborden ni se monten) y qué ha cambiado respecto a antes.
+3. No dejes el hilo parado esperando: sigue con el CI y el resto del flujo. Si el usuario ve algo, se corrige en otra PR.
 
 ## Límites
 
 - No fusiona, no aplica migraciones en producción, no despliega funciones a mano, no toca `.env*`.
 - Una issue por hilo; no encadena la siguiente.
-- Pantalla nueva o rediseñada (o tarjeta que cambia, o controles que cambian de patrón): no la inventa. Si no hay boceto aprobado por Dani, lo prepara así y para:
+- Pantalla nueva o rediseñada (o tarjeta que cambia, o controles que cambian de patrón): no la inventa. Si no hay boceto aprobado por el usuario, lo prepara así y para:
   1. Un subagente con `model: opus` diseña el boceto (lee antes `DESIGN.md` y `PRODUCT.md`).
-  2. Lo construye como **artefacto de Claude** (desde el 18-12-2026; no HTML adjunto) y enlaza el artefacto en el mensaje, para que Dani pueda señalar elementos y mencionarlos en el chat. Los HTML antiguos se quedan. Nunca un enlace a GitHub, donde solo se ve el código.
+  2. Lo construye como **artefacto de Claude** (desde el 18-12-2026; no HTML adjunto) y enlaza el artefacto en el mensaje, para que el usuario pueda señalar elementos y mencionarlos en el chat. Los HTML antiguos se quedan. Nunca un enlace a GitHub, donde solo se ve el código.
   3. Una vez aprobado, la implementación la hacen subagentes con `model: sonnet`.
 - El repo es público: en issues, PR, commits y docs, sin nombres propios de personas ni datos sensibles («usuario 1» / «usuario 2», «el nutricionista»); nunca tokens ni claves.
 - Habla en español.

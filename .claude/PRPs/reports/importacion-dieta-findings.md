@@ -52,7 +52,7 @@ Este archivo es de solo lectura para la subsesión de fixes.
     - El `<p role="status">` del aviso de copiado solo ocupa sitio cuando hay aviso (`PasteStep.tsx:45-87`, `textarea.tsx:9`).
 19. **[LOW] Jerarquía de títulos del detalle** (`DietSchedule.tsx:41/50`): `h2` por comida, `h3` para «Todos los días» / «Semana N», coherente con una o dos semanas.
 
-### Ampliación del alcance (decidida con Daniel el 02-11-2026)
+### Ampliación del alcance (decidida con usuario 1 el 02-11-2026)
 20. **Pasos breves de los platos**: aplicar entera la sección «Ampliación 02-11-2026» del plan (`.claude/PRPs/plans/completed/importacion-dieta.plan.md`, al final). Incluye:
     - Columna `dishes.steps` con su check, en la migración `20261101140000_diets.sql`.
     - `import_diet` y `save_dish` guardan los pasos.

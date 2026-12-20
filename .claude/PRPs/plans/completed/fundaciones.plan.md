@@ -4,7 +4,7 @@
 Primera fase del PRD: dar a la app una base segura y compartida. Se añade Supabase Auth con email y contraseña, un esquema `households` + `household_members` con rol `admin`/`viewer` protegido por RLS, alta del hogar y unión con código de invitación (RPC `security definer`), y el layout móvil con navegación inferior y rutas protegidas por sesión y por rol. Las pantallas de negocio (Hoy, Plan, Stock, Compra) quedan como marcadores vacíos que llenarán las fases 2–10. También se implanta el sistema visual de `DESIGN.md` («Táper» + «Huerta») en `src/index.css` y en los componentes base, porque todas las fases siguientes lo heredan.
 
 ## User Story
-Como Daniel (administrador del hogar), quiero crear el hogar, invitar a mi pareja como usuaria de consulta y que cada uno entre con su cuenta, para que los dos compartamos los mismos datos sin que ella pueda modificarlos y sin que nadie de fuera pueda verlos.
+Como usuario 1 (administrador del hogar), quiero crear el hogar, invitar a mi pareja como usuaria de consulta y que cada uno entre con su cuenta, para que los dos compartamos los mismos datos sin que ella pueda modificarlos y sin que nadie de fuera pueda verlos.
 
 ## Problem → Solution
 Esqueleto Vite sin auth, sin esquema ni navegación → app con login, hogar compartido de dos miembros con roles, aislamiento por hogar demostrado con tests de RLS y shell móvil navegable con el estilo «Táper» + paleta «Huerta».
@@ -47,12 +47,12 @@ Esqueleto Vite sin auth, sin esquema ni navegación → app con login, hogar com
  /mas (admin)                        /mas (viewer)
 ┌──────────────────────────────┐    ┌──────────────────────────────┐
 │ Más                (Display) │    │ Más                          │
-│ Casa de Daniel     (Section) │    │ Casa de Daniel               │
+│ Casa del usuario 1     (Section) │    │ Casa del usuario 1               │
 │ ╭ card ──────────────────╮   │    │ ╭ card ──────────────────╮   │
-│ │● Daniel (tú)  [Administra]│ │    │ │● Daniel     [Administra] │   │
+│ │● usuario 1 (tú)  [Administra]│ │    │ │● usuario 1     [Administra] │   │
 │ │● Pareja       [Consulta]  │ │    │ │● Pareja (tú) [Consulta]  │   │
 │ ╰────────────────────────╯   │    │ ╰────────────────────────╯   │
-│ ╭ card ──────────────────╮   │    │ Solo Daniel puede cambiar    │
+│ ╭ card ──────────────────╮   │    │ Solo usuario 1 puede cambiar    │
 │ │Código para invitar     │   │    │ los datos de casa. (muted)   │
 │ │ ABCD-1234 (Quantity)[⧉]│   │    │                              │
 │ ╰────────────────────────╯   │    │ [ Salir (outline) ]          │
@@ -227,7 +227,7 @@ Descripciones en español, consultas por rol accesible, AAA. Para aislar Supabas
 ## NOT Building
 
 - Perfiles, medidas, objetivos (fase 2) — la tabla de perfiles nutricionales no se crea aquí; `household_members.display_name` y `color` son solo para mostrar a la persona.
-- Gestión de la cuenta de la pareja por Daniel (crear datos en su nombre) — llega con los perfiles de la fase 2.
+- Gestión de la cuenta de la pareja por usuario 1 (crear datos en su nombre) — llega con los perfiles de la fase 2.
 - Invitar por email, OAuth, magic links, recuperar contraseña por email (se puede usar el dashboard de Supabase si hace falta).
 - Más de un hogar por usuario, expulsar miembros desde la UI, cambiar roles desde la UI, transferir la administración.
 - Contenido real de Hoy/Plan/Stock/Compra (son marcadores).
@@ -388,8 +388,8 @@ Descripciones en español, consultas por rol accesible, AAA. Para aislar Supabas
   $$;
 
   select pg_temp.login('11111111-1111-1111-1111-111111111111');
-  select lives_ok($$ select public.create_household('Casa A', 'Daniel') $$, 'admin crea su hogar');
-  select throws_ok($$ select public.create_household('Otra', 'Daniel') $$, 'already_member');
+  select lives_ok($$ select public.create_household('Casa A', 'usuario 1') $$, 'admin crea su hogar');
+  select throws_ok($$ select public.create_household('Otra', 'usuario 1') $$, 'already_member');
   -- capturar código como admin
   select set_config('test.code', (select public.get_invite_code(id) from public.households limit 1), true);
 
@@ -684,7 +684,7 @@ EXPECT: sin resultados (colores solo por tokens)
 ---
 
 ## Acceptance Criteria
-- [ ] Daniel y su pareja inician sesión con cuentas distintas (señal de éxito del PRD)
+- [ ] usuario 1 y su pareja inician sesión con cuentas distintas (señal de éxito del PRD)
 - [ ] La pareja no puede editar (UI y RLS)
 - [ ] Los tests de RLS demuestran el aislamiento entre hogares
 - [ ] Layout móvil con navegación inferior y rutas protegidas por sesión y rol

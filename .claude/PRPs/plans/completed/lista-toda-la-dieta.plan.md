@@ -164,7 +164,7 @@ Al añadir pruebas, sube el número de `select plan(N)` del fichero.
 
 # PARTE A — «Conservación» del alimento
 
-**Objetivo**: el alimento tiene un campo «Conservación» con tres valores. Se guarda con `save_food`, se lee en `Food` y queda puesto en los alimentos que ya existen (con el visto bueno de Dani). Sustituye a la casilla «No se congela» del primer borrador: una sola casilla mezclaba «se compra en su semana» con «nunca al congelador», y el yogur, que no se congela pero aguanta semanas, no cabía en ninguno de los dos (decisión de Dani, 22-11-2026).
+**Objetivo**: el alimento tiene un campo «Conservación» con tres valores. Se guarda con `save_food`, se lee en `Food` y queda puesto en los alimentos que ya existen (con el visto bueno del usuario 1). Sustituye a la casilla «No se congela» del primer borrador: una sola casilla mezclaba «se compra en su semana» con «nunca al congelador», y el yogur, que no se congela pero aguanta semanas, no cabía en ninguno de los dos (decisión del usuario 1, 22-11-2026).
 
 | Valor (`food_keeping`) | Etiqueta | Lista (B) | «Dónde guardar» (C) |
 |---|---|---|---|
@@ -215,11 +215,11 @@ En `FoodFields.tsx`, justo debajo del `CheckboxRow` de «Básico de despensa», 
 En `FoodsPage.tsx`, junto a `{food.isStaple && <Badge>Básico</Badge>}`: badge «En su semana» si `weekly`, «No se congela» si `keeps`, nada si `freezes`.
 
 ### Task A4: Poner la conservación a los existentes (producción, con visto bueno)
-Sin migración de datos (depende de la casa). Propuesta para «Casita», sacada el 22-11-2026 con una consulta de solo lectura y **pendiente del sí de Dani**:
+Sin migración de datos (depende de la casa). Propuesta para «Casita», sacada el 22-11-2026 con una consulta de solo lectura y **pendiente del sí del usuario 1**:
 - `weekly` (se estropea en menos de dos semanas): Canónigos, Lechuga, Rúcula, Espinacas, Albahaca, Hierbabuena, Perejil; Tomate, Tomate cherry, Pepino, Champiñones, Setas, Espárragos trigueros; Fresas, Frambuesas, Cerezas, Uvas, Higos, Melón, Sandía, Piña, Plátano, Melocotón, Nectarina, Paraguayo, Ciruela, Pera, Mango, Kiwi, Aguacate, Caqui, Persimón, Chirimoya; Queso burrata, Queso fresco desnatado, Queso cottage; Huevo, Claras de huevo; Gazpacho, Salmorejo, Zumo de naranja.
 - `keeps` (no se congela, pero aguanta): Yogur alto en proteínas, Yogur griego ligero, Yogur griego natural, Yogur natural, Yogur natural 0 %, Kéfir, Queso fresco batido 0 %, Queso light de untar.
 - El resto se queda en `freezes`.
-Cuando Dani la apruebe (o la ajuste) y la migración esté en producción: un `update public.foods … set keeping = …` por nombre, limitado a la casa «Casita», con `execute_sql`, y una consulta de comprobación después. No hagas nada en producción sin preguntar.
+Cuando usuario 1 la apruebe (o la ajuste) y la migración esté en producción: un `update public.foods … set keeping = …` por nombre, limitado a la casa «Casita», con `execute_sql`, y una consulta de comprobación después. No hagas nada en producción sin preguntar.
 
 ### Tests A
 | Test | Expected |
@@ -509,7 +509,7 @@ Preview: `npm run dev` con Supabase local (`npm run db:start`), usuario `dani@de
 | Ficheros compartidos con otras fases: `shoppingNeeds.ts`/`shoppingList.ts` (21, 24, 25), `foods.ts`/`FoodFields.tsx` (21, 24), `router.tsx`/`paths.ts`, `src/types/database.ts`, `supabase/seed.sql` | Alta | Media | Partes en serie; rebasar sobre `master` antes de cada PR; regenerar tipos con `db:types` tras rebasar, nunca fusionarlos a mano |
 | Base local compartida entre worktrees (`db:reset`, E2E en el puerto 4173) | Media | Media | Una sola parte a la vez; parar el `vite preview` que quede antes del E2E |
 | `inStock` del grupo de la semana 2 confunde («Tienes X en casa») | Media | Baja | Usar el sobrante (B3, GOTCHA) y probarlo |
-| «Final de la dieta» = final de la vuelta podría no ser lo que espera Dani | Baja | Media | Decisión 1 explícita; confirmar en el PR de B con capturas |
+| «Final de la dieta» = final de la vuelta podría no ser lo que espera usuario 1 | Baja | Media | Decisión 1 explícita; confirmar en el PR de B con capturas |
 
 ## Notes
 - Paralelismo: ninguno dentro de la fase (B usa `keeping` de A; C usa `firstDate`/`byWeek` y `WeekPurchase.location/createdAt` de B).

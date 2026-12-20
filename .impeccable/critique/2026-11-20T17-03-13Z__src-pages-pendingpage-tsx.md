@@ -5,9 +5,9 @@ max_score: 40
 na_heuristics: 
 p0_count: 0
 p1_count: 3
-target_identity: "file:D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\src\\pages\\PendingPage.tsx"
+target_identity: "file:<repo>\\src\\pages\\PendingPage.tsx"
 target_fingerprint: "sha256:66af930e824dd6d57ca49f7a951675095f273cc54d0253605beda82dec98191d"
-target_path: "D:\\DANIEL\\Apps\\Gestión Dieta y Stock\\src\\pages\\PendingPage.tsx"
+target_path: "<repo>\\src\\pages\\PendingPage.tsx"
 timestamp: 2026-11-20T17-03-13Z
 slug: src-pages-pendingpage-tsx
 ---

@@ -30,7 +30,7 @@ Hoy `resolveWeek` (`src/lib/planResolve.ts:86`) y `plannedOption`/`firstOption` 
    - **Base para la 23**: una opción propia que «vale para todos los días de esa comida» será **una fila de `diet_options` por bloque de esa comida** (todas las semanas y días de la rotación), con `selected = true`. La 23 añadirá `own_group uuid` para tratarlas como una sola al editarlas o borrarlas. Este modelo ya lo admite sin cambios.
    - **Base para la 25**: la elección por persona se hará entre `slot.options`, que ya son solo las marcadas. El modelo admite **varias marcadas** también en comidas y cenas; en esta fase la UI pide **una** en esos bloques (PRD), pero no hay CHECK que lo impida.
 2. **Alternativas de un elemento («o»)**: son **filas hermanas en `diet_option_items`** con el mismo `alt_group smallint` (1–20, dentro de su opción) y `selected` (exactamente una `true` por grupo). Un elemento sin «o» lleva `alt_group null`, siempre `selected = true` (CHECK). Así se reutiliza la forma del elemento (plato o alimento, cantidad y unidad) y el motor no cambia. Se descartaron una columna jsonb (sin FK a `foods` ni a unidades) y una tabla hija (otra forma de elemento, otra RLS y otro embed).
-   - **Migración de la dieta actual**: solo columnas con valores por defecto. Las alternativas que se perdieron en «Plan semanal Dani» **no se reconstruyen** (en la base no quedó rastro, solo en las descripciones). Las tostadas siguen con «Pan integral» hasta que la 24 lo pase al genérico, y la bebida ya se borró a mano el 21-11. Si se quieren los «o», toca reimportar.
+   - **Migración de la dieta actual**: solo columnas con valores por defecto. Las alternativas que se perdieron en «Plan semanal usuario 1» **no se reconstruyen** (en la base no quedó rastro, solo en las descripciones). Las tostadas siguen con «Pan integral» hasta que la 24 lo pase al genérico, y la bebida ya se borró a mano el 21-11. Si se quieren los «o», toca reimportar.
 3. **Café con leche del desayuno**: **derivado al leer, no materializado**. `diets` gana `breakfast_coffee_food_id`, `breakfast_milk_food_id` (FK compuestas a `foods`, NO ACTION) y `breakfast_milk_g numeric(6,2) default 150`. `toDiet` añade a **cada opción de desayuno** dos elementos sintéticos: café (`amount null`, es básico, así que ni gasta ni cuenta) y leche (`amount = breakfast_milk_g` en gramos, por persona). Así cuentan para macros, compra (briks) y confirmación sin tocar el motor. Ids sintéticos: `drink-coffee:<optionId>` y `drink-milk:<optionId>`; ningún consumidor usa `item.id` para escribir (comprobado: `dayPortions`, `mealConsumption`, `shoppingNeeds` y `planBatches` usan `dishId`/`foodId`).
    - **«Ajustable en la casa»**: se elige en el paso «Elige tus opciones». Al importar, la propuesta es la de la última dieta de la casa que la tenga. Si no hay ninguna, el alimento cuya `foodKey` es la de «Leche Puleva Omega 3» y, para el café, el de «Café». En la práctica se queda para la casa sin necesitar un ajuste global, que además sería de admin.
    - Se descartó materializarlo como filas en `diet_option_items` porque cambiar la leche exigiría reescribir todas las opciones de desayuno, e `import_diet` y la 23 tendrían que repetir la regla.
@@ -59,7 +59,7 @@ Confirmar ▸ Sale del stock
 ```
 Importar ▸ Revisar ▸ [Guardar] ─▸ Elige tus opciones ─▸ [Guardar opciones] ─▸ Tandas propuestas
 ┌ Elige tus opciones ─────────────────────┐
-│ ‹ Plan semanal Dani                      │
+│ ‹ Plan semanal usuario 1                      │
 │ Marca lo que vais a comer de verdad. La  │
 │ compra, «Hoy» y el plan salen de aquí.   │
 │                                          │
@@ -733,14 +733,14 @@ Problema: `breakfast_coffee_food_id`/`breakfast_milk_food_id` a `null` significa
 - El agrupado por semana es lógica pura en `src/lib/dietChoices.ts` (`mainSlotsByWeek(slots): { week, slots, pending }[]`) con su test.
 - `useBlocker`/scroll al primer pendiente al guardar con errores: si apunta a una tarjeta de una semana plegada, abrir esa semana antes de hacer scroll.
 - Test de página: con 2 semanas, la 2 empieza plegada si la 1 tiene pendientes; al guardar con un pendiente en la 2, se abre la 2.
-- Preview a 390 px en claro y oscuro con «Plan semanal Dani» o el seed de 2 semanas, y `/impeccable critique` sobre la pantalla.
+- Preview a 390 px en claro y oscuro con «Plan semanal usuario 1» o el seed de 2 semanas, y `/impeccable critique` sobre la pantalla.
 
 ---
 
 ## NOT Building
 - Elegir o confirmar por persona (25); varias opciones marcadas en almuerzos y cenas desde la UI (el modelo lo admite).
 - Opciones propias (23), genéricos y «a ojo» (24): la leche sigue siendo un alimento normal que gasta gramos.
-- Reconstruir los «o» perdidos de «Plan semanal Dani» (decisión 2).
+- Reconstruir los «o» perdidos de «Plan semanal usuario 1» (decisión 2).
 - Café o infusión fuera del desayuno (sigue libre, sin macros ni stock).
 - Proponer la «Conservación» para alimentos que ya existen (lo hizo la 19).
 - Crear tandas desde el paso (se enlaza al editor de «Plan»).

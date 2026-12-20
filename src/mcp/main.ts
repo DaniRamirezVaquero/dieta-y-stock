@@ -2,7 +2,7 @@ import { readEnv } from './env'
 import { createHandler } from './server'
 
 // Entrada del paquete de la Edge Function `mcp` (scripts/build-mcp.mjs).
-// Una pareja token/persona por cada quien tenga acceso (Dani y Ana). La segunda es opcional:
+// Una pareja token/persona por cada quien tenga acceso (las dos personas del hogar). La segunda es opcional:
 // sin sus secretos, esa persona simplemente no puede entrar y la primera sigue igual.
 export const handler = createHandler({
   users: [

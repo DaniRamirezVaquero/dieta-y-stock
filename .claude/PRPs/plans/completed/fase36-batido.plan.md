@@ -13,7 +13,7 @@ A → B → C en serie (B toca `dayPortions.ts`, que C lee; C usa el mínimo de 
 Como persona que entrena y quiere perder grasa sin perder músculo, quiero que la app me proponga el batido (y la dosis justa) solo el día en que mi comida real no llega al mínimo de proteína, y que si ni así llego me diga qué añadir de lo que hay en casa, para no tomar batidos que no hacen falta ni quedarme corto sin enterarme.
 
 ## Problem → Solution
-Hoy el comodín del batido (fase 5) solo salta si las raciones del plan no caben, siempre con la dosis del perfil (30 g ≈ 22 g de proteína); los topes de las principales salen del plato (Gemini, sin criterio común) y el aviso «falta proteína» puede deberse a un tope mal puesto. La comida real (desayuno fuera, media mañana saltada) no dispara nada: el 02-12 Daniel se quedó en 119 g de 140 y nadie se lo propuso; el 04-12 ni con el batido llegaba y la app solo decía «añade proteína a mano». → Tope por tipo de alimento (el menor entre plato y alimento), mínimo por persona, comodín de 1 a 2 cacitos, aviso del mismo día con la previsión real (`meal_logs` + lo que queda) y «Añadir batido», sugerencias con lo que hay en casa para las comidas fijas, y la media semanal en el perfil.
+Hoy el comodín del batido (fase 5) solo salta si las raciones del plan no caben, siempre con la dosis del perfil (30 g ≈ 22 g de proteína); los topes de las principales salen del plato (Gemini, sin criterio común) y el aviso «falta proteína» puede deberse a un tope mal puesto. La comida real (desayuno fuera, media mañana saltada) no dispara nada: el 02-12 usuario 1 se quedó en 119 g de 140 y nadie se lo propuso; el 04-12 ni con el batido llegaba y la app solo decía «añade proteína a mano». → Tope por tipo de alimento (el menor entre plato y alimento), mínimo por persona, comodín de 1 a 2 cacitos, aviso del mismo día con la previsión real (`meal_logs` + lo que queda) y «Añadir batido», sugerencias con lo que hay en casa para las comidas fijas, y la media semanal en el perfil.
 
 ## Metadata
 - **Complexity**: Large (cuatro partes)
@@ -45,7 +45,7 @@ Hoy el comodín del batido (fase 5) solo salta si las raciones del plan no caben
 10. **Avisos**: el aviso B es un `DayWarning` nuevo (`kind 'protein_low'`) que se suma a los de `dayWarnings` en `TodayPage`/`PendingPage` (va a la fila flotante y a «Avisos de la dieta» de «Pendientes») y, además, una tarjeta con el botón dentro de la comida propuesta. No se cambia la forma de `shortfall`: la 41 solo tendrá que filtrar `carbs`.
 
 ## Compatibilidad con la fase 41 (va después)
-- La 41 quita el aviso de hidratos de `dayWarnings` y cambia «faltan macros a…» por «falta proteína a…»: aquí se añade `kind 'protein_low'` con su propio fragmento («proteína baja a Dani») y no se toca la rama `carbs`.
+- La 41 quita el aviso de hidratos de `dayWarnings` y cambia «faltan macros a…» por «falta proteína a…»: aquí se añade `kind 'protein_low'` con su propio fragmento («proteína baja al usuario 1») y no se toca la rama `carbs`.
 - La 41 pinta hidratos y grasa como rango en `DaySummary`: aquí solo se añaden la marca del mínimo en la barra de **proteína** y las sugerencias en un componente aparte (`ProteinSuggestions`), sin tocar `MacroBars` de hidratos y grasa.
 - Los mínimos de hidratos por tipo (36.0) van en la línea de la 41 D (el reparto sigue dimensionando la principal de hidratos con los topes).
 
@@ -61,8 +61,8 @@ Hoy el comodín del batido (fase 5) solo salta si las raciones del plan no caben
 
 ### Antes
 ```
-┌ Merienda · 17:30 ──────────────── [Batido · Dani] ┐   el comodín, siempre 30 g
-│ ● Dani   Yogur 1 ud · + Batido 1 cacito            │
+┌ Merienda · 17:30 ──────────────── [Batido · usuario 1] ┐   el comodín, siempre 30 g
+│ ● usuario 1   Yogur 1 ud · + Batido 1 cacito            │
 └────────────────────────────────────────────────────┘
 Resumen (desplegado): Proteína 92 / 140 g
   «El plan da 125 g: no llega aunque te lo comas todo»
@@ -75,13 +75,13 @@ Perfil: proteína g/kg; nada de mínimo ni de media semanal
 ### Después
 ```
 ┌ Merienda · 17:30 ─────────────────────────────────┐
-│ ┌ ⚠ Dani, hoy vas a quedarte en ~110 g de        ┐ │  Aviso (calabaza-soft, role=status)
+│ ┌ ⚠ usuario 1, hoy vas a quedarte en ~110 g de        ┐ │  Aviso (calabaza-soft, role=status)
 │ │   proteína (mínimo 125).                       │ │
 │ │   [ + Añadir batido · 1½ cacitos ]             │ │  botón outline ≥ 44 px
 │ │   Aun así faltan ~8 g:                         │ │  solo si ni con 2 cacitos se llega
 │ │   [ + 1 huevo en el desayuno ]                 │ │
 │ └────────────────────────────────────────────────┘ │
-│ ● Dani                                  ≈ 310 kcal │
+│ ● usuario 1                                  ≈ 310 kcal │
 │   Yogur griego                          1 ud       │
 │   🥤 + Batido                    1½ cacitos   [⋯]  │  ⋯ › Quitar (solo lo añadido a mano)
 │   [+ Añadir batido]                                │  botón de texto albahaca, Plus
@@ -89,7 +89,7 @@ Perfil: proteína g/kg; nada de mínimo ni de media semanal
 Resumen desplegado, barra de proteína: marca del plan + línea fina del mínimo
   «El plan da 125 g: no llega aunque te lo comas todo»
   (fuera del botón de la tarjeta) Puedes añadir:  [+ 1 huevo en el desayuno] [+ 40 g de pavo en la merienda]
-Fila flotante: «proteína baja a Dani · 2 comidas por confirmar»
+Fila flotante: «proteína baja al usuario 1 · 2 comidas por confirmar»
 Ficha › Raciones: «Tipo de ración» [Proteína magra · hasta 250 g ▾]; «Máximo por ración (g)» opcional
 Perfil › Objetivo: «Proteína mínima (g/kg)» 1,6; tarjeta «Proteína · últimos 7 días»:
   131 g de media   objetivo 140 · mínimo 125 · 2 batidos · 6 de 7 días
@@ -105,10 +105,10 @@ Perfil › Objetivo: «Proteína mínima (g/kg)» 1,6; tarjeta «Proteína · ú
 | «Hoy», barra de proteína (37) | Marca del plan | + línea del mínimo y leyenda («la línea fina es tu mínimo, 125 g») | Parte B |
 | Comodín del batido | Siempre 1 dosis | 1, 1½ o 2 cacitos; `Quantity` con fracción («1½ cacitos») | Parte B |
 | Comida pendiente (panel por persona) | — | «Añadir batido» (texto albahaca + `Plus`, ≥ 44 px) si tiene el batido activado y aún no hay batido ese día; lo añadido sale como fila con «⋯ › Quitar» | Parte C |
-| Comida propuesta | — | Aviso B dentro de la tarjeta, arriba de los paneles; un toque añade el batido con la dosis propuesta; `FloatingNotice` «Batido añadido a la merienda de Dani.» con «Deshacer» | Parte C |
+| Comida propuesta | — | Aviso B dentro de la tarjeta, arriba de los paneles; un toque añade el batido con la dosis propuesta; `FloatingNotice` «Batido añadido a la merienda del usuario 1.» con «Deshacer» | Parte C |
 | Resumen desplegado / aviso B | «añade proteína a mano» | Hasta 2 botones outline «+ 1 huevo en el desayuno»; sin nada en casa, «No hay en casa nada rico en proteína para añadir.» | Parte C; los botones van **fuera** del botón `TargetRow` (un botón no puede contener botones) |
 | Confirmar (`/comida/:date/:meal`) | — | Lo añadido sale en «Sale del stock» como línea con dueño (⋯ › Quitar) y suma en «≈ N kcal»; en «+ Añadir», arriba y fija, la opción «Batido (1 cacito)» para quien tiene el batido activado y no lo ha tomado hoy | Parte C |
-| Fila flotante y «Pendientes» | «faltan macros a…», «batido sin añadir a…» | + «proteína baja a Dani» (entre los dos, por prioridad) y, en «Avisos de la dieta», el bloque con un enlace «Ver la merienda» a la tarjeta de «Hoy» que lleva el botón | Parte C |
+| Fila flotante y «Pendientes» | «faltan macros a…», «batido sin añadir a…» | + «proteína baja al usuario 1» (entre los dos, por prioridad) y, en «Avisos de la dieta», el bloque con un enlace «Ver la merienda» a la tarjeta de «Hoy» que lleva el botón | Parte C |
 
 Reglas: textos en español y con tuteo; cifras con `tabular-nums`; zonas táctiles ≥ 44 px; colores solo por tokens (`bg-warning-soft`/`text-warning-foreground` para el aviso, `primary` para los botones de texto); nada se sale a 360 px («+ 40 g de pavo en la merienda» baja de línea dentro del botón, nunca se corta); una sola acción primaria por tarjeta (el aviso usa `variant="outline"`). Comprobar a 390 px en claro y oscuro y pasar `/impeccable critique` en «Hoy», la ficha y el perfil al cerrar cada parte con UI.
 
@@ -186,7 +186,7 @@ Tablas de casos con `it.each`; fixtures del motor con `src/lib/dayPortions.test.
 | C | C3 `proteinSuggestions.ts` (puro, con tests) | Codex | `src/lib/proteinSuggestions.ts` (+test) | Tabla de C3 en verde |
 | C | C4–C11 Datos, vista del día, propuesta, confirmación, «Hoy», avisos, E2E, revisión | Sonnet | El resto de C | Validación de C |
 | D | D1 El batido «a gusto» en la compra | Sonnet (o Codex si queda en `shoppingNeeds.ts` + test) | `src/lib/shoppingNeeds.ts` (+test), `src/pages/shopping/ShoppingRow.tsx` | Tabla de D1 en verde |
-| — | Datos de producción: tipo de los alimentos ya guardados (según la duda 1) | Principal (Opus) | Solo datos de producción | Repasado con Daniel |
+| — | Datos de producción: tipo de los alimentos ya guardados (según la duda 1) | Principal (Opus) | Solo datos de producción | Repasado con usuario 1 |
 
 Codex: `codex exec --sandbox workspace-write --skip-git-repo-check "<tarea>"`, con la firma y la tabla de casos de este plan como contrato; después `git diff` y `npm test` antes de seguir. Si falla o no tiene cuota, lo hace Sonnet y se anota. **Migraciones, SQL, pgTAP, commits, push y producción: nunca Codex.** Un solo escritor por fichero: mientras Codex hace A2/B2/B3/C2/C3, Sonnet no toca esos ficheros.
 
@@ -863,7 +863,7 @@ export function proteinForecast(view: DayView, confirmations: MealConfirmation[]
 // Dosis = `shakeDoseFor(profile, food, minG − forecastG)`.
 export function proteinLow(view: DayView, confirmations: MealConfirmation[], date: string, now: Date, userId: string): ProteinLow | null
 ```
-Tabla (fixture con `planTestKit`/`dayPortions.test.ts`; Dani 80 kg, mínimo 125 g, batido en la merienda, whey 30 g = 22,5 g):
+Tabla (fixture con `planTestKit`/`dayPortions.test.ts`; usuario 1 80 kg, mínimo 125 g, batido en la merienda, whey 30 g = 22,5 g):
 | Caso | Esperado |
 |---|---|
 | Ningún registro hoy | `proteinForecast` null, `proteinLow` null |
@@ -945,24 +945,24 @@ Tabla:
 ### Task C7: «Hoy»: filas, «Añadir batido» y aviso B (Sonnet)
 - `MealCard` `PersonPanel`: lo añadido sale bajo las cantidades (el batido con `ShakeRow`, el resto «+ Pavo · 40 g» con `Quantity`), cada fila con «⋯» (`RowMenu`, `aria-label` «Opciones de Batido») → «Quitar» (`removeMealAddition`). Solo si esa persona aún no tiene registro de la comida.
 - Bajo las filas, «Añadir batido» (botón de texto `primary` con `Plus`, ≥ 44 px) si: batido activado, alimento del batido en el catálogo, `!hasShakeOn`, comida pendiente para esa persona, no libre ni fuera. Añade con `shakeDoseFor(profile, food, falta hasta el mínimo)` (1 cacito si ya llega).
-- `ProteinLowCard` (arriba de los paneles de la comida de `proteinLow`): bloque de aviso (`rounded-card bg-warning-soft text-warning-foreground p-3`, icono `GlassWater` de 20 px, `role="status"`): «**Dani, hoy vas a quedarte en ~110 g de proteína** (mínimo 125).», botón `variant="outline"` «Añadir batido · 1½ cacitos» y, si `missingAfterShakeG ≥ SHORTFALL_SHOW_G`, «Aun así faltan ~10 g:» + `ProteinSuggestions`. En «Casa», una tarjeta por persona afectada; en «Mi día», solo la propia.
-- Tras añadir o quitar: `onChanged()` y `FloatingNotice` de `TodayPage` «Batido añadido a la merienda de Dani.» / «Pavo añadido al desayuno de Dani.» con «Deshacer» (borra lo añadido). Un fallo se queda en el aviso (no se cierra solo).
+- `ProteinLowCard` (arriba de los paneles de la comida de `proteinLow`): bloque de aviso (`rounded-card bg-warning-soft text-warning-foreground p-3`, icono `GlassWater` de 20 px, `role="status"`): «**Usuario 1, hoy vas a quedarte en ~110 g de proteína** (mínimo 125).», botón `variant="outline"` «Añadir batido · 1½ cacitos» y, si `missingAfterShakeG ≥ SHORTFALL_SHOW_G`, «Aun así faltan ~10 g:» + `ProteinSuggestions`. En «Casa», una tarjeta por persona afectada; en «Mi día», solo la propia.
+- Tras añadir o quitar: `onChanged()` y `FloatingNotice` de `TodayPage` «Batido añadido a la merienda del usuario 1.» / «Pavo añadido al desayuno del usuario 1.» con «Deshacer» (borra lo añadido). Un fallo se queda en el aviso (no se cierra solo).
 - `ProteinSuggestions`: un botón `variant="outline"` (`min-h-11`, texto que baja de línea, nunca cortado) por sugerencia: «+ 1 huevo en el desayuno», «+ 40 g de pavo en la merienda» (unidad con `pluralizeUnit`); `no_food` → «No hay en casa nada rico en proteína para añadir.»; `no_meal` → nada. Un toque = `addMealAddition(kind 'protein')`.
 
 ### Task C8: Sugerencias bajo «El plan no llega» (Sonnet)
 `DaySummary`: el plan de la barra y de `planShortMacros` pasa a `plannedWithAdditions` (lo añadido cuenta como plan). Si la proteína queda corta y la fecha es hoy o futura, bajo la tarjeta desplegada de esa persona y **fuera** del botón `TargetRow`: «Puedes añadir:» + `ProteinSuggestions` con `missingG = target.protein − plan`. Test: con huevos en casa y el desayuno pendiente salen los botones; tras añadir, la línea «El plan da…» desaparece si ya llega.
 
 ### Task C9: Avisos (Sonnet)
-- `dayWarnings.ts`: `DayWarning` gana `{ kind: 'protein_low'; meal: MealType; forecastG: number; minG: number }`; `proteinLowWarnings(view, confirmations, date, now): DayWarning[]` (una por persona con `proteinLow`); `warningsFragment`: prioridad `shortfall` > `protein_low` («proteína baja a Dani y Ana») > `shake`. La rama `shortfall` no cambia (la 41 la recortará a proteína).
+- `dayWarnings.ts`: `DayWarning` gana `{ kind: 'protein_low'; meal: MealType; forecastG: number; minG: number }`; `proteinLowWarnings(view, confirmations, date, now): DayWarning[]` (una por persona con `proteinLow`); `warningsFragment`: prioridad `shortfall` > `protein_low` («proteína baja al usuario 1 y usuario 2») > `shake`. La rama `shortfall` no cambia (la 41 la recortará a proteína).
 - `TodayPage` (solo hoy) y `PendingPage`: `[...dayWarnings(people), ...proteinLowWarnings(...)]`.
-- `DayWarnings.tsx`: bloque «**Dani:** hoy vas a quedarte en ~110 g de proteína (mínimo 125).» con enlace «Ver la merienda» a «Hoy» con `comida=snack` (la tarjeta lleva el botón).
+- `DayWarnings.tsx`: bloque «**Usuario 1:** hoy vas a quedarte en ~110 g de proteína (mínimo 125).» con enlace «Ver la merienda» a «Hoy» con `comida=snack` (la tarjeta lleva el botón).
 - Tests: `dayWarnings.test.ts`, `DayWarnings.test.tsx`, `PendingSummary.test.tsx` (fragmento y prioridad).
 
 ### Task C10: Revisión de lo de Codex e integración (Sonnet)
 `git diff` de C2/C3, `npm test`. Repasar que `hasShakeOn` y `proteinLow` usan la misma idea de «batido de hoy».
 
 ### Task C11: E2E (Sonnet)
-`e2e/today.spec.ts`: en el propio test, activar el batido de Dani desde el perfil (no en el seed: cambiaría los demás E2E por el comodín); marcar el desayuno «Se la saltó»; en la merienda sale «hoy vas a quedarte en…»; «Añadir batido» → fila «+ Batido» y aviso «Batido añadido…»; «Deshacer» la quita. Localizar las tarjetas por texto (regla de «Comida confirmada»).
+`e2e/today.spec.ts`: en el propio test, activar el batido del usuario 1 desde el perfil (no en el seed: cambiaría los demás E2E por el comodín); marcar el desayuno «Se la saltó»; en la merienda sale «hoy vas a quedarte en…»; «Añadir batido» → fila «+ Batido» y aviso «Batido añadido…»; «Deshacer» la quita. Localizar las tarjetas por texto (regla de «Comida confirmada»).
 
 ### Validación de la parte C
 `npm run typecheck && npm run lint && npm test && npm run test:coverage && npm run build`; `npm run db:reset && npm run db:test`; `npx playwright test e2e/today.spec.ts e2e/pending.spec.ts e2e/consumption.spec.ts`. Preview: «Hoy» con el aviso B y las sugerencias, y la confirmación de una comida con batido añadido, a 390 px en claro y oscuro; `/impeccable critique` de «Hoy».
@@ -1050,8 +1050,8 @@ EXPECT: todo en verde; cobertura ≥ 80 %. Base local compartida: no lanzar `db:
 | Gemini devuelve un tipo que no existe | M | L | `.catch(null)` en el esquema: el alimento queda sin tipo |
 | Desplegar el cliente sin la migración de su parte | M | H | Orden de «Despliegue»: migración → Edge Function (A) → fusionar |
 
-## Dudas de producto resueltas (04-12-2026, Daniel; Decisions Log del PRD)
-1. **Tipo de los alimentos ya guardados (A) → (b)**: la sesión principal, tras desplegar la parte A, propone a Daniel la lista de tipos de los 53 alimentos, la aplica en producción y borra el `max_serving_g` que coincida con el tope de su tipo. La parte A no implementa nada para esto.
+## Dudas de producto resueltas (04-12-2026, usuario 1; Decisions Log del PRD)
+1. **Tipo de los alimentos ya guardados (A) → (b)**: la sesión principal, tras desplegar la parte A, propone al usuario 1 la lista de tipos de los 53 alimentos, la aplica en producción y borra el `max_serving_g` que coincida con el tope de su tipo. La parte A no implementa nada para esto.
 2. **Huevo en las sugerencias (C) → (a)**: umbral **12 g de proteína/100 g** (`PROTEIN_RICH_MIN_G = 12`), sin excepciones.
 3. **Whey en la compra (D) → (c) dejarlo como hoy**: **la parte D no se hace.** La 36 son las partes A, B y C.
 4. **Día completo en la media de 7 días (B) → (b)**: solo cuentan los días en que **todas las comidas del plan de esa persona tienen registro** (cualquier estado: comió, ajustada, otra cosa, fuera, libre, saltada…; una comida libre sin marcar cuenta como registrada porque vale «normal»). Se carga el plan de los 7 días como «Resolver las comidas pendientes» (`mealRangeLoad`). El perfil dice «en N de 7 días»; si N = 0, no hay media. `proteinWeek.ts` recibe por día un `complete: boolean` además de los macros.

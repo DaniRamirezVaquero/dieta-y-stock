@@ -1,47 +1,72 @@
 <p align="center">
-  <img src="assets/brand/taper-icono.svg" alt="Icono de Táper" width="96" />
-</p>
-
-<h1 align="center">Táper</h1>
-
-<p align="center">
-  Plan de comidas y despensa compartida de una casa: qué toca comer hoy, cuánto le toca a cada
-  persona, qué hay en casa y qué falta comprar.
+  <img src="docs/assets/hero.png" alt="Táper: la dieta, la compra y la despensa, en orden" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/assets/producto.gif" alt="Recorrido por las pantallas de Táper" width="320" />
+  <strong>El plan de comidas y la despensa compartida de una casa.</strong><br>
+  Qué toca comer hoy, cuánto le toca a cada persona, qué hay en casa y qué falta comprar.<br>
+  Sin hacer cuentas, sin discutir el menú y sin comprar dos veces lo mismo.
 </p>
 
 <p align="center">
-  <img src="docs/assets/producto-hoy.png" alt="Qué toca comer hoy" width="270" />
-  <img src="docs/assets/producto-plan.png" alt="La semana, repartida" width="270" />
-  <img src="docs/assets/producto-compra.png" alt="La compra se hace sola" width="270" />
+  <img src="docs/assets/hero-animado.webp" alt="Las pantallas de Táper abriéndose en abanico" width="760" />
 </p>
-
-<p align="center">
-  <img src="docs/assets/producto-stock.png" alt="Despensa bajo control" width="270" />
-  <img src="docs/assets/producto-progreso.png" alt="Progreso que se ve" width="270" />
-  <img src="docs/assets/producto-hoy-oscuro.png" alt="También de noche, tema oscuro" width="270" />
-</p>
-
-<p align="center"><em>Capturas con datos de ejemplo, generadas con <code>scripts/capturas-readme.mjs</code>.</em></p>
 
 ## Qué hace
 
-- **Dieta y plan semanal**: se importa la dieta (con ayuda de IA o a mano) y la app reparte las
-  comidas por la semana, con opciones por comida y elección distinta para cada persona si hace falta.
-- **Macros por persona**: cada persona tiene su perfil y su objetivo; las cantidades de cada plato
-  se calculan para que cada uno llegue a sus kcal y macros, y se confirma lo comido comida a comida.
-- **Despensa compartida**: stock por ubicación (despensa, nevera, congelador), envases abiertos,
-  paquetes de carnicería etiquetados por comida y avisos de descongelar.
-- **Compra automática**: la lista sale del plan de la semana menos lo que ya hay en casa, agrupada
-  por tienda; al guardar la compra, el stock se actualiza solo. También lee tickets.
-- **Avisos**: descongelar la noche anterior, cocinar, lo que falta para mañana, el batido y las
-  comidas que se confirman solas, por Web Push y en Android.
-- **Progreso**: peso, medidas y fotos de revisión por persona, con tendencia y ritmo.
-- **MCP**: un servidor MCP propio permite consultar el plan, el stock y la compra, y registrar
-  comidas, desde un asistente de IA (ver [`docs/mcp.md`](docs/mcp.md)).
+### Hoy: qué toca comer, y cuánto le toca a cada uno
+
+![Pantalla de hoy con los macros de cada persona](docs/assets/seccion-hoy.png)
+
+Cada persona tiene su perfil y su objetivo. Las cantidades de cada plato se calculan para que
+cada uno llegue a sus kcal y sus macros, y lo comido se confirma comida a comida: lo de casa,
+lo de fuera y los extras, todo suma en el día.
+
+### Plan semanal: la semana, repartida sin discusiones
+
+![Plan semanal con opciones por comida](docs/assets/seccion-plan.png)
+
+Se importa la dieta —con ayuda de IA o a mano— y la app reparte las comidas por la semana, con
+opciones por comida. Cada uno puede elegir la suya sin cocinar dos veces, y el plan sabe qué
+hay en casa y qué no.
+
+### Compra: la lista sale sola
+
+![Lista de la compra generada desde el plan menos el stock](docs/assets/seccion-compra.png)
+
+Plan de la semana menos lo que ya hay en casa: esa es la lista, agrupada por tienda y con las
+cantidades ya calculadas. Al guardar la compra, el stock se actualiza solo. También lee
+tickets para dar de alta lo comprado sin teclearlo.
+
+### Despensa: ¿tengo…? Respondido en un vistazo
+
+![Stock por ubicación: despensa, nevera y congelador](docs/assets/seccion-stock.png)
+
+Stock por ubicación —despensa, nevera y congelador—, envases abiertos con su fecha y paquetes
+de carnicería etiquetados por comida. Si algo hay que descongelarlo, te enteras la noche
+anterior, no a la hora de cenar.
+
+### Avisos: antes de que sea un problema
+
+![Avisos de descongelar, de lo que falta mañana y del batido](docs/assets/seccion-avisos.png)
+
+Descongelar a tiempo, lo que falta para mañana, el batido, las comidas que se confirman solas…
+Los avisos llegan por Web Push y en Android, y solo cuando hay algo que hacer.
+
+### Progreso: la tendencia, no el peso de un día suelto
+
+![Gráfica de tendencia de peso por persona](docs/assets/seccion-progreso.png)
+
+Peso, medidas y fotos de revisión por persona, con el ritmo real frente al objetivo y la
+próxima revisión a la vista. El peso de un día varía por agua y sal; la línea es la que manda.
+
+### Asistente: pregúntale a tu IA
+
+![Conversación con el asistente sobre la cena y el stock](docs/assets/seccion-mcp.png)
+
+Táper habla MCP: tu asistente de IA puede consultar el plan, el stock y la compra, y registrar
+comidas cuando se lo pides —«apunta que hoy comí fuera»— con los macros estimados. El detalle
+está en [`docs/mcp.md`](docs/mcp.md).
 
 El producto y las decisiones tomadas están en [`docs/producto.md`](docs/producto.md).
 

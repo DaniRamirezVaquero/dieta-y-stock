@@ -68,7 +68,7 @@ Con `MCP_WRITE_TOKEN` (o `_2`) como token del conector, además de leer hay seis
 
 Cada token ve solo los datos personales de su dueño; el menú y el stock de la casa son comunes. La segunda pareja es opcional: sin ella, esa persona no puede entrar y la primera sigue igual. Si falta o es corta la primera pareja y tampoco hay segunda, la función responde 503 a todo.
 
-Viven solo en Supabase (Edge Functions > Secrets). No van en el repo, ni en la PRD, ni en una PR.
+Viven solo en Supabase (Edge Functions > Secrets). No van en el repo, ni en `docs/producto.md`, ni en una issue, ni en una PR.
 
 ## Cambiar el token (rotar o revocar)
 

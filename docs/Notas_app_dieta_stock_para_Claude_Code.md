@@ -1,5 +1,7 @@
 # Notas para la app de gestión de dieta y stock — revisión crítica para Claude Code
 
+> Histórico (9-12-2026): foto de aquel momento. El backlog vive hoy en GitHub Issues y el producto/decisiones en `docs/producto.md`; las referencias a la antigua PRD y sus fases son de la época.
+
 > **Cómo usar este documento:** cópialo y pégalo tal cual en Claude Code (o pásaselo a tus agentes). Contiene 26 notas: las 24 que Dani apuntó en su documento «App dieta y stock» y dos más que añadió después en el chat (notas 25 y 26), cada una contrastada con el PRD y con el código real del repo. Nada de lo que hay aquí es una decisión tomada: donde falta una respuesta de Dani, la nota queda marcada como pendiente de su respuesta en la sección final «Preguntas para Dani». No implementes una nota que tenga pregunta abierta sin antes pedirle a Dani esa respuesta (o sin que él la haya dado en el chat).
 >
 > **Nota sobre verificación:** los estados «hecho / parcialmente hecho / no hecho» se verificaron leyendo el código de la rama `master`. Si un estado dice «no verificable en el código», es porque depende de datos de producción (base de datos de Supabase) a los que esta revisión no tenía acceso. No inventes estados de implementación.

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(87);
+select plan(89);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -250,7 +250,10 @@ insert into public.meal_needs (household_id, need_date, meal, food_ids, dish_ids
 insert into public.push_subscriptions (household_id, user_id, endpoint, p256dh, auth)
 values (pg_temp.hid_c(), '33333333-3333-3333-3333-333333333333', 'https://push.test/intruso', repeat('p', 40), repeat('a', 20));
 
--- 34-42. Descongelar: ventana, aislamiento, idempotencia
+-- 34-44. Descongelar: ventana, aislamiento, idempotencia; el pollo lleva paquete numerado y rendimiento (83)
+update public.foods set thaw_yield = 0.72 where id = pg_temp.t('pollo');
+update public.stock_items set pack_no = 3, pack_meal_date = '2026-11-17', pack_meal = 'lunch', pack_cut = 'en filetes'
+  where id = pg_temp.t('pollo_item');
 select pg_temp.as_service();
 select is(jsonb_array_length(pg_temp.claim('2026-11-16 20:00')), 0, 'antes de las 21:00 no hay aviso de descongelar');
 select is(jsonb_array_length(pg_temp.claim('2026-11-16 21:31')), 0, 'pasada la ventana de 30 min no hay aviso');
@@ -273,9 +276,22 @@ select is(
     pg_temp.entry(current_setting('test.res')::jsonb, '22222222-2222-2222-2222-222222222222', 'thaw')->'subscriptions') s),
   '["https://push.test/pareja"]'::jsonb, 'las suscripciones son solo las de esa persona'
 );
+select is(
+  (select i->'packs' from jsonb_array_elements(
+    pg_temp.entry(current_setting('test.res')::jsonb, '11111111-1111-1111-1111-111111111111', 'thaw')->'items') i
+   where i->>'name' = 'Pollo'),
+  '[{"no": 3, "grams": 500, "meal": "lunch", "cut": "en filetes"}]'::jsonb,
+  'el aviso lleva el paquete numerado de ese día (83)'
+);
+select is(
+  (select (i->>'thaw_yield')::numeric from jsonb_array_elements(
+    pg_temp.entry(current_setting('test.res')::jsonb, '11111111-1111-1111-1111-111111111111', 'thaw')->'items') i
+   where i->>'name' = 'Pollo'),
+  0.72::numeric, 'y la fracción útil para decir los gramos congelados (83)'
+);
 select is(jsonb_array_length(pg_temp.claim('2026-11-16 21:00')), 0, 'una segunda llamada en la misma ventana no repite nada');
 
--- 43-44. Mover el pollo a la nevera cancela el aviso sin tocar nada más
+-- 45-46. Mover el pollo a la nevera cancela el aviso sin tocar nada más
 reset role;
 delete from public.notification_log;
 select pg_temp.login('11111111-1111-1111-1111-111111111111');
@@ -292,7 +308,7 @@ select is(
   array['Lentejas'], 'el admin solo recibe lo que sigue congelado'
 );
 
--- 45-46. Preferencias: sin avisos de descongelar, o sin suscripción
+-- 47-48. Preferencias: sin avisos de descongelar, o sin suscripción
 reset role;
 delete from public.notification_log;
 update public.notification_settings set thaw_enabled = false where user_id = '22222222-2222-2222-2222-222222222222';
@@ -313,7 +329,7 @@ select isnt(
   'y el admin sí'
 );
 
--- 47-48. Cambio de hora en Madrid (domingo 25/10/2026: 03:00 → 02:00). Aviso de la víspera del lunes 26 a las 21:00 CET.
+-- 49-50. Cambio de hora en Madrid (domingo 25/10/2026: 03:00 → 02:00). Aviso de la víspera del lunes 26 a las 21:00 CET.
 reset role;
 delete from public.notification_log;
 update public.notification_settings set thaw_enabled = true where user_id = '22222222-2222-2222-2222-222222222222';
@@ -326,7 +342,7 @@ select is(jsonb_array_length(public.claim_due_notifications('2026-10-25 19:00:00
 select is(jsonb_array_length(public.claim_due_notifications('2026-10-25 20:00:00+00')), 1,
   'el domingo del cambio de hora, 20:00 UTC son las 21:00 en Madrid: toca');
 
--- 49-55. Antes de cocinar: hora propia por tipo de día, ventana e idempotencia
+-- 51-57. Antes de cocinar: hora propia por tipo de día, ventana e idempotencia
 reset role;
 delete from public.notification_log;
 delete from public.meal_needs;
@@ -366,7 +382,7 @@ select is(
   false, 'una comida sin platos avisa con has_recipe falso (bug 64A)'
 );
 
--- 56-58. record_notification_result retira solo las suscripciones caducadas de esa persona
+-- 58-60. record_notification_result retira solo las suscripciones caducadas de esa persona
 reset role;
 select set_config('test.log', (select id::text from public.notification_log
   where user_id = '22222222-2222-2222-2222-222222222222' and kind = 'cooking' limit 1), true);
@@ -380,7 +396,7 @@ select is((select count(*)::int from public.push_subscriptions where user_id = '
   'y no la del admin, aunque venga en la lista');
 select is((select failed from public.notification_log where id = current_setting('test.log')::bigint), 2, 'anota los recuentos');
 
--- 56b-d. Reintento: si todos los envíos fallan sin «gone» (5xx, 429, red) el aviso se libera para el siguiente cron
+-- 58b-d. Reintento: si todos los envíos fallan sin «gone» (5xx, 429, red) el aviso se libera para el siguiente cron
 select set_config('test.log2', (select id::text from public.notification_log
   where user_id = '11111111-1111-1111-1111-111111111111' and kind = 'cooking' limit 1), true);
 select pg_temp.as_service();
@@ -400,7 +416,7 @@ select is(
 );
 reset role;
 
--- 59-61. Limpieza del registro y planificación
+-- 61-63. Limpieza del registro y planificación
 select pg_temp.as_service();
 select public.claim_due_notifications('2026-12-31 00:00:00+00');
 reset role;
@@ -412,7 +428,7 @@ select is(
   array[time '08:00', time '11:00', time '14:30', time '18:00', time '21:30'], 'horas por defecto de las cinco comidas'
 );
 
--- 62-66. RPC de guardado (security invoker: la RLS sigue mandando)
+-- 64-68. RPC de guardado (security invoker: la RLS sigue mandando)
 select pg_temp.login('22222222-2222-2222-2222-222222222222');
 select lives_ok(
   format($$ select public.save_notification_settings(%L, '{"thaw_enabled":false,"thaw_time":"20:15","cooking_enabled":true,"cooking_lead_min":10}') $$,
@@ -441,7 +457,7 @@ select lives_ok(
   'el admin guarda el horario de la pareja por RPC'
 );
 
--- 67-83. Push nativo (fase 12b): canal 'fcm' y regla «el APK manda»
+-- 69-85. Push nativo (fase 12b): canal 'fcm' y regla «el APK manda»
 create function pg_temp.fcm(token text) returns jsonb language sql as $$
   select jsonb_build_object('channel', 'fcm', 'endpoint', token);
 $$;

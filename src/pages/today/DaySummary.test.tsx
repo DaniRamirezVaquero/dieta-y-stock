@@ -448,3 +448,36 @@ describe('DaySummary: línea de tendencia (fase 43)', () => {
     expect(screen.queryByRole('link', { name: /Ver progreso/ })).not.toBeInTheDocument()
   })
 })
+
+describe('DaySummary: contador de proteína por comida (mejora 100)', () => {
+  it('en Casa, una fila por persona con 4 puntos y texto accesible', () => {
+    setup(true, people())
+    expect(screen.getAllByText(/de 4 comidas con proteína/)).toHaveLength(2)
+    expect(document.querySelectorAll('[data-protein-dot]')).toHaveLength(8)
+    expect(screen.getAllByText('Proteína por comida')).toHaveLength(2)
+  })
+
+  it('confirmar una comida con proteína suficiente rellena su punto', () => {
+    const list = people()
+    const confirmed: MealConfirmation = {
+      date: DAY,
+      meal: 'lunch',
+      missing: [],
+      logs: [{ userId: list[0].member.userId, status: 'eaten', awaySize: null, macros: { kcal: 600, protein: 200, carbs: 0, fat: 0 } }],
+    }
+    setup(true, [list[0]], [confirmed])
+    const dots = [...document.querySelectorAll('[data-protein-dot]')]
+    expect(dots).toHaveLength(4)
+    expect(dots[1]).toHaveAttribute('data-protein-dot', 'filled')
+  })
+
+  it('sin peso en el objetivo no sale la línea', () => {
+    const list = people().map((person) =>
+      person.status.status === 'ready'
+        ? { ...person, status: { ...person.status, target: { ...person.status.target, weightKg: undefined } } }
+        : person,
+    )
+    setup(true, list)
+    expect(screen.queryByText('Proteína por comida')).not.toBeInTheDocument()
+  })
+})

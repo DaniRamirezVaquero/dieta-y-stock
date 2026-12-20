@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DayData } from '@/lib/today'
 import { DAY, dayData } from '@/test/dayData'
-import { confirmMealWrite, type ConfirmMealInput } from './tools/confirmMealWrite'
+import { confirmMealWrite, replaceMealWrite, type ConfirmMealInput } from './tools/confirmMealWrite'
 
 const rpc = vi.fn()
 vi.mock('./writeClient', () => ({ writeRpc: (...args: unknown[]) => rpc(...args) }))
@@ -14,6 +14,26 @@ const deps = (data: DayData = dayData()) => ({
   loadBatch: async () => ({ data: { meals: [], away: [] }, error: null }),
 })
 const run = (input: ConfirmMealInput, data?: DayData) => confirmMealWrite(OWNER, input, NOW, deps(data))
+const fix = (input: ConfirmMealInput, data?: DayData) => replaceMealWrite(OWNER, input, NOW, deps(data))
+const autoconfirmada = () =>
+  dayData({
+    confirmations: [
+      {
+        date: DAY,
+        meal: 'lunch',
+        missing: [],
+        logs: [
+          {
+            userId: 'u1',
+            status: 'eaten',
+            awaySize: null,
+            autoConfirmed: true as const,
+            macros: { kcal: 787, protein: 67, carbs: 74, fat: 24 },
+          },
+        ],
+      },
+    ],
+  })
 
 beforeEach(() => {
   rpc.mockReset()
@@ -142,5 +162,68 @@ describe('confirmar una comida del plan por el MCP (fase 26 A6)', () => {
     })
     const out = await run({ comida: 'lunch', estado: 'comida', personas: [{ quien: 'yo' }] })
     expect(out).toMatchObject({ hecho: true, detalle: { faltaban_en_casa: [{ cantidad: 120 }] } })
+  })
+})
+
+describe('corregir una comida ya confirmada por el MCP (issue 69)', () => {
+  it('autoconfirmada según el plan se corrige a fuera con estimación del agente', async () => {
+    const out = await fix(
+      {
+        comida: 'lunch',
+        estado: 'fuera',
+        texto: 'Costillar y burrito',
+        personas: [{ quien: 'yo', kcal: 1100, proteina_g: 55, hidratos_g: 80, grasa_g: 60 }],
+      },
+      autoconfirmada(),
+    )
+    expect(out).toMatchObject({
+      hecho: true,
+      detalle: { comida: 'Almuerzo', estado: 'fuera de casa', personas: ['yo'], mis_macros: { kcal: 1100 } },
+    })
+    const [name, args] = rpc.mock.calls[0]
+    expect(name).toBe('mcp_replace_meal')
+    expect(args).toMatchObject({ estado: 'fuera', lines: [], cooked: null })
+    expect(args.people[0]).toEqual({ quien: 'yo', texto: 'Costillar y burrito', kcal: 1100, protein: 55, carbs: 80, fat: 60 })
+  })
+
+  it('se corrige a saltada sin macros ni stock', async () => {
+    const out = await fix({ comida: 'lunch', estado: 'saltada', personas: [{ quien: 'yo' }] }, autoconfirmada())
+    expect(out).toMatchObject({ hecho: true, detalle: { estado: 'saltada' } })
+    expect(rpc.mock.calls[0][0]).toBe('mcp_replace_meal')
+    expect(rpc.mock.calls[0][1]).toMatchObject({ estado: 'saltada', people: [{ quien: 'yo' }], lines: [], cooked: null })
+  })
+
+  it('se corrige a comida con las líneas del plan', async () => {
+    const out = await fix({ comida: 'lunch', estado: 'comida', personas: [{ quien: 'yo' }] }, autoconfirmada())
+    expect(out).toMatchObject({ hecho: true, detalle: { estado: 'comido según el plan' } })
+    expect(rpc.mock.calls[0][1].lines.length).toBeGreaterThan(0)
+  })
+
+  it('sin confirmar no crea nada y deriva a confirmar_comida', async () => {
+    const out = await fix({ comida: 'lunch', estado: 'saltada', personas: [{ quien: 'yo' }] })
+    expect(out).toMatchObject({ hecho: false, motivo: expect.stringContaining('confirmar_comida') })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('corregir a los dos exige registro de los dos', async () => {
+    const out = await fix(
+      { comida: 'lunch', estado: 'saltada', personas: [{ quien: 'yo' }, { quien: 'otra' }] },
+      autoconfirmada(),
+    )
+    expect(out).toMatchObject({ hecho: false, motivo: expect.stringContaining('no estaba confirmada') })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('not_found de la RPC y confirmation_changed salen en español', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'not_found' } })
+    expect(await fix({ comida: 'lunch', estado: 'saltada', personas: [{ quien: 'yo' }] }, autoconfirmada())).toMatchObject({
+      hecho: false,
+      motivo: expect.stringContaining('confirmar_comida'),
+    })
+    rpc.mockResolvedValue({ data: null, error: { message: 'confirmation_changed' } })
+    expect(await fix({ comida: 'lunch', estado: 'saltada', personas: [{ quien: 'yo' }] }, autoconfirmada())).toMatchObject({
+      hecho: false,
+      motivo: expect.stringContaining('desde la app'),
+    })
   })
 })

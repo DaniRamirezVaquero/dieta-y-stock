@@ -135,7 +135,8 @@ describe('servidor MCP', () => {
     expect(await names(TOKEN)).not.toContain('marcar_comprado')
     expect(await names(TOKEN)).not.toContain('anadir_comida_puntual')
     expect(await names(TOKEN)).not.toContain('confirmar_comida')
-    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'confirmar_comida', 'importar_dieta'])))
+    expect(await names(TOKEN)).not.toContain('corregir_comida')
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'confirmar_comida', 'corregir_comida', 'importar_dieta'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
     expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
     const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
@@ -160,6 +161,10 @@ describe('servidor MCP', () => {
       WRITE_TOKEN,
     )
     expect(JSON.stringify(confirmBadMacros)).toMatch(/fuera|invalid/i)
+    const fixUnconfirmed = await rpc('tools/call', { name: 'corregir_comida', arguments: confirm }, WRITE_TOKEN)
+    expect(JSON.stringify(fixUnconfirmed)).toMatch(/confirmado|invalid/i)
+    const fixReadOnly = await rpc('tools/call', { name: 'corregir_comida', arguments: { ...confirm, confirmado: true } }, TOKEN)
+    expect(JSON.stringify(fixReadOnly)).toMatch(/not found|desconocid|unknown|Tool/i)
   })
 
   it.each(TOOLS)('%s responde con datos', async (name) => {

@@ -1,8 +1,8 @@
--- Fase 26 A/A3/A5/A6: RPC de escritura del MCP (compra, comida puntual estimada y confirmar comida del plan). Solo service_role las
+-- Fase 26 A/A3/A5/A6 y corregir (issue 69): RPC de escritura del MCP (compra, comida puntual estimada y confirmar comida del plan). Solo service_role las
 -- ejecuta y actúan como la persona del token.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(56);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -203,7 +203,46 @@ select is((select count(*)::int from public.mcp_audit where tool = 'confirmar_co
   and not (detail ? 'texto')),
   3, 'cada confirmación auditada sin texto libre');
 
-select is((select count(*)::int from public.mcp_audit), 10, 'cada escritura dejó su fila de auditoría');
+
+-- 47-56. Corregir una comida ya confirmada (issue 69): deshace y reconfirma, devolviendo el stock
+select lives_ok(format($f$select public.mcp_replace_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'lunch', 'fuera',
+  '[{"quien":"yo","texto":"Costillar y burrito","kcal":1100,"protein":55,"carbs":80,"fat":60}]'::jsonb, '[]'::jsonb, null)$f$,
+  pg_temp.hid()), 'corrige el almuerzo confirmado a fuera');
+select is((select status::text || ':' || kcal::int || ':' || estimate_source from public.meal_logs
+  where household_id = pg_temp.hid() and meal = 'lunch' and user_id = '11111111-1111-1111-1111-111111111111'),
+  'away:1100:agente', 'queda fuera con los macros estimados por el agente');
+select is((select coalesce(sum(quantity), 0)::int from public.stock_levels
+  where food_id = pg_temp.food('pollo') and household_id = pg_temp.hid()),
+  500, 'el stock de lo autoconfirmado vuelve entero');
+select lives_ok(format($f$select public.mcp_replace_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'dinner', 'comida',
+  '[{"quien":"yo","kcal":700,"protein":50,"carbs":60,"fat":20,"from_pot":false}]'::jsonb,
+  '[{"food_id":"%s","quantity":100,"user_id":"11111111-1111-1111-1111-111111111111"}]'::jsonb, null)$f$,
+  pg_temp.hid(), pg_temp.food('pollo')), 'corrige la cena saltada a comida del plan');
+select is((select status::text || ':' || kcal::int from public.meal_logs
+  where household_id = pg_temp.hid() and meal = 'dinner' and user_id = '11111111-1111-1111-1111-111111111111'),
+  'eaten:700', 'la cena queda comida; la otra persona sigue saltada');
+select is((select coalesce(sum(quantity), 0)::int from public.stock_levels
+  where food_id = pg_temp.food('pollo') and household_id = pg_temp.hid()),
+  400, 'el stock descuenta lo corregido a comida');
+select throws_ok(format($f$select public.mcp_replace_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'snack', 'saltada', '[{"quien":"yo"}]'::jsonb, '[]'::jsonb, null)$f$,
+  pg_temp.hid()), 'P0001', 'not_found', 'sin confirmar no se corrige ni se crea');
+select throws_ok(format($f$select public.mcp_replace_meal('33333333-3333-3333-3333-333333333333', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'lunch', 'saltada', '[{"quien":"yo"}]'::jsonb, '[]'::jsonb, null)$f$,
+  pg_temp.hid()), 'P0001', 'not_member', 'el intruso no corrige en la casa A');
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select throws_ok(format($f$select public.mcp_replace_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'lunch', 'saltada', '[{"quien":"yo"}]'::jsonb, '[]'::jsonb, null)$f$,
+  pg_temp.hid()), '42501', null, 'un usuario normal no corrige por el MCP');
+reset role;
+select set_config('role', 'service_role', true);
+select is((select count(*)::int from public.mcp_audit where tool = 'corregir_comida'
+  and not (detail ? 'texto')),
+  2, 'cada corrección auditada sin texto libre');
+
+select is((select count(*)::int from public.mcp_audit), 12, 'cada escritura dejó su fila de auditoría');
 
 select * from finish();
 rollback;

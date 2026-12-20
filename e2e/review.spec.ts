@@ -50,8 +50,13 @@ test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se comp
   // La foto vuelve del bucket privado (dirección firmada) y lleva las medidas de ese día.
   await expect(page.getByRole('heading', { name: 'Fotos' })).toBeVisible()
   const image = page.getByRole('img', { name: /Frente/ })
-  await expect(image).toBeVisible()
-  await expect.poll(() => image.evaluate((element) => (element as unknown as { naturalWidth: number }).naturalWidth)).toBeGreaterThan(0)
+  // La <img> no existe hasta que llega la dirección firmada del bucket: en CI esa
+  // petición a veces tarda más que los 5 s por defecto y el test fallaba sin ser
+  // un fallo de la app. Se espera como en catalog.spec.ts con Gemini.
+  await expect(image).toBeVisible({ timeout: 15_000 })
+  await expect
+    .poll(() => image.evaluate((element) => (element as unknown as { naturalWidth: number }).naturalWidth), { timeout: 15_000 })
+    .toBeGreaterThan(0)
   await expect(page.getByText('62,4 kg · 27,1 %')).toBeVisible()
 
   await page.getByRole('button', { name: /Abrir/ }).click()

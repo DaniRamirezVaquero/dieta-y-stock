@@ -6,9 +6,10 @@ import { MISSING_TEXT } from '@/components/TargetSummary'
 import { Card } from '@/components/ui/card'
 import { dayWarnings, warningsFragment, type DayWarning } from '@/lib/dayWarnings'
 import type { DayView } from '@/lib/dayView'
-import { extraIntakeOn, type ExtraMeal } from '@/lib/extraMeals'
+import { extraIntakeOn } from '@/lib/extraMeals'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { projectedDay } from '@/lib/dayProjection'
+import { estimatedEatenOn, unrecordedCount } from '@/lib/honestTotals'
 import { dayIntake, plannedMealMacros } from '@/lib/mealIntake'
 import { PROTEIN_MEALS, proteinMealDots } from '@/lib/proteinMeals'
 import { planKcalGap } from '@/lib/planCoverage'
@@ -47,21 +48,26 @@ function MacroParts({ intake, target }: { intake: Macros; target?: Macros }) {
 const MACRO_LINE = 'flex flex-wrap gap-x-3 text-label font-normal tabular-nums text-muted-foreground'
 
 // Quien no tiene objetivo no tiene barra: solo lo que haya apuntado.
-function IntakeLine({ confirmations, extraMeals, date, userId }: { confirmations: MealConfirmation[]; extraMeals: ExtraMeal[] | undefined; date: string; userId: string }) {
-  const parts = [dayIntake(confirmations, userId), extraIntakeOn(extraMeals, date, userId)].filter((part): part is Macros => part !== null)
+function IntakeLine({ view, confirmations, date, now, userId }: { view: DayView; confirmations: MealConfirmation[]; date: string; now: Date; userId: string }) {
+  const parts = [dayIntake(confirmations, userId), extraIntakeOn(view.extraMeals, date, userId)].filter((part): part is Macros => part !== null)
   if (parts.length === 0) return null
   const intake = parts.reduce(addMacros, ZERO_MACROS)
+  const estimated = estimatedEatenOn(view, confirmations, date, now, userId)
+  const minimum = unrecordedCount(confirmations, userId) > 0
   return (
     <p className={MACRO_LINE}>
-      Comido {formatDecimal(intake.kcal, 0)} kcal
+      Comido {minimum ? '≥ ' : ''}{formatDecimal(intake.kcal, 0)} kcal
       <MacroParts intake={intake} />
+      {estimated && estimated.kcal > 0 && (
+        <span className="whitespace-nowrap">~{formatDecimal(estimated.kcal, 0)} kcal estimadas</span>
+      )}
     </p>
   )
 }
 
 // Las comidas del día que esta persona cerró sin registrar: no suman en «Comido».
 function UnrecordedNote({ confirmations, userId }: { confirmations: MealConfirmation[]; userId: string }) {
-  const count = confirmations.filter((item) => item.logs.some((log) => log.userId === userId && log.status === 'unrecorded')).length
+  const count = unrecordedCount(confirmations, userId)
   if (count === 0) return null
   return (
     <p className="text-label font-normal text-muted-foreground">
@@ -191,6 +197,8 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
   // Hasta dónde llegará el día si se come lo que queda del plan (lo añadido a mano cuenta como plan, fase 36 C).
   const planned = projectedDay(view, entry, confirmations, date)
   const kcalGap = planKcalGap(planned, target)
+  const estimated = estimatedEatenOn(view, confirmations, date, now, member.userId)
+  const minimum = unrecordedCount(confirmations, member.userId) > 0
   return (
     <>
       <button
@@ -205,10 +213,10 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
           <span className="flex items-center gap-1 tabular-nums">
             {/* A la vista, solo las cifras (lo comido manda); el lector de pantalla oye la frase entera. */}
             <span className="sr-only">
-              comido {formatDecimal(eatenKcal, 0)} / {formatDecimal(target.kcal, 0)} kcal
+              comido {minimum ? 'al menos ' : ''}{formatDecimal(eatenKcal, 0)} / {formatDecimal(target.kcal, 0)} kcal
             </span>
             <span aria-hidden data-kcal className="text-section whitespace-nowrap">
-              {formatDecimal(eatenKcal, 0)}{' '}
+              {minimum ? '≥ ' : ''}{formatDecimal(eatenKcal, 0)}{' '}
               <span className="text-label text-muted-foreground">/ {formatDecimal(target.kcal, 0)} kcal</span>
             </span>
             <ChevronDown
@@ -222,6 +230,9 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
         <span className={MACRO_LINE}>
           <MacroParts intake={eaten ?? ZERO_MACROS} target={target} />{' '}
           <span className="whitespace-nowrap">plan {formatDecimal(planned.kcal, 0)} kcal</span>
+          {estimated && estimated.kcal > 0 && (
+            <span className="whitespace-nowrap">~{formatDecimal(estimated.kcal, 0)} kcal estimadas</span>
+          )}
         </span>
         <ProteinMealsLine entry={entry} confirmations={confirmations} date={date} />
         {period && <span className={cn(MACRO_LINE, 'truncate')}>Etapa: {period.name}</span>}
@@ -292,7 +303,7 @@ export function DaySummary({ view, people, warningPeople = people, menu, confirm
                       </Link>
                     )}
                   </div>
-                  <IntakeLine confirmations={confirmations} extraMeals={view.extraMeals} date={date} userId={member.userId} />
+                  <IntakeLine view={view} confirmations={confirmations} date={date} now={now} userId={member.userId} />
                 </>
               )}
               <UnrecordedNote confirmations={confirmations} userId={member.userId} />

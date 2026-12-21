@@ -21,7 +21,7 @@ import { addMeasurementFromProfile, createHousehold, currentMonday, importDietSt
 const BUDGET = {
   // Hoy: lo diario, en la comida de «Ahora» (la que nace desplegada).
   cambiarComidaHoy: 2, // «Cambiar desayuno» + la opción elegida
-  confirmarTalCual: 2, // «He comido esto» + «Confirmar»
+  confirmarTalCual: 2, // «He/Hemos comido esto» + «Confirmar»
   saltada: 1, // «Saltada», con «Deshacer» en el aviso
   verFicha: 1, // «Ver ficha»
   fueraDeCasa: 2, // «Fuera» + «Guardar»
@@ -145,12 +145,12 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   flow = 'Hoy · Confirmar tal cual la comida de «Ahora» (al reabrir Hoy vuelve a nacer desplegada).'
   // Hoy · Confirmar tal cual la comida de «Ahora» (al reabrir Hoy vuelve a nacer desplegada).
   await page.goto('/')
-  await expect(mealCard(page, 'Desayuno').getByRole('link', { name: 'He comido esto' })).toBeVisible()
+  await expect(mealCard(page, 'Desayuno').getByRole('link', { name: /^H(e|emos) comido esto$/ })).toBeVisible()
   taps = new Taps()
-  await taps.tap(mealCard(page, 'Desayuno').getByRole('link', { name: 'He comido esto' }))
+  await taps.tap(mealCard(page, 'Desayuno').getByRole('link', { name: /^H(e|emos) comido esto$/ }))
   await taps.tap(page.getByRole('button', { name: /^(Confirmar|Guardar)$/ }))
   await expect(page).toHaveURL(/\/(\?dia=[\d-]+)?$/)
-  await expect(mealCard(page, 'Desayuno').getByRole('link', { name: 'He comido esto' })).toHaveCount(0)
+  await expect(mealCard(page, 'Desayuno').getByRole('link', { name: /^H(e|emos) comido esto$/ })).toHaveCount(0)
   taps.within('confirmarTalCual')
 
   flow = 'Hoy · Saltarse la siguiente comida pendiente (la media mañana pasa a ser «Ahora» al reabrir Hoy).'
@@ -161,7 +161,7 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   await expect(midMorning.getByRole('button', { name: 'Saltada', exact: true })).toBeVisible()
   taps = new Taps()
   await taps.tap(midMorning.getByRole('button', { name: 'Saltada', exact: true }))
-  await expect(page.getByText(/Apuntado que te has saltado/)).toBeVisible()
+  await expect(page.getByText(/Apuntado que (te has|os habéis) saltado/)).toBeVisible()
   taps.within('saltada')
 
   flow = 'Hoy · Ver la ficha de cocina de la comida de «Ahora» (el almuerzo).'

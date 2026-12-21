@@ -221,6 +221,17 @@ describe('buildCookingCard', () => {
     expect(lines.find((line) => line.name === 'Pavo')?.total).toBe('4 puñados')
   })
 
+  it('un periférico de tanda en unidades enseña los gramos de la tanda, sin multiplicar por comensales', () => {
+    const dish = makeDish('d-t', 'Tanda', [
+      main(FOODS.pollo, 'main_protein'),
+      ingredient(FOODS.zanahoria, { role: 'peripheral', amount: 2, unitName: 'ud', unitGrams: 80, basis: 'batch' }),
+    ])
+    const diet = makeDiet('dx', '2026-10-26', [slot('lunch', [option('Tanda', [dishItem(dish)])])])
+    const { catalog, menu, daniel, laura } = setup(diet, new Map([[dish.id, dish]]))
+    const lines = buildCookingCard(entryOf(menu, 'lunch'), [daniel, laura], catalog).lines
+    expect(lines.find((line) => line.name === 'Zanahoria')).toMatchObject({ total: '2 ud · 160 g', note: 'batch' })
+  })
+
   it('un elemento de la opción que es un alimento fijo cuenta ×comensales', () => {
     const diet = makeDiet('dx', '2026-10-26', [slot('breakfast', [option('Tostadas', [foodItem(FOODS.pan, 2, { name: 'tostada', grams: 30 })])])])
     const { catalog, menu, daniel, laura } = setup(diet)

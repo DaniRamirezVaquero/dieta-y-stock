@@ -97,6 +97,17 @@ function PersonRowSkeleton() {
         <span className="absolute inset-y-0 left-0 w-2/5 rounded-full bg-primary" />
       </span>
       <SoftBar className="h-4 w-3/4" />
+      {/* «Proteína por comida» (mejora 100): etiqueta, cuatro puntos neutros y conteo, con el alto
+          real de su línea de text-label para que no salte al llegar los datos. */}
+      <div data-skeleton-protein-meals className="flex h-[17px] items-center gap-2">
+        <SoftBar className="h-4 w-28" />
+        <span className="flex items-center gap-1.5">
+          {[0, 1, 2, 3].map((dot) => (
+            <span key={dot} aria-hidden className="size-2.5 rounded-full border border-border" />
+          ))}
+        </span>
+        <SoftBar className="h-4 w-7" />
+      </div>
       {/* La línea de tendencia («Ver progreso») llega con los datos: se reserva su alto (min-h-11)
           para que la tarjeta no salte al aparecer. */}
       <div data-skeleton-trend className="flex min-h-11 items-center justify-between gap-2">

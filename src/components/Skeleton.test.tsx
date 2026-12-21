@@ -58,9 +58,10 @@ describe('esqueletos de carga (mejora 89)', () => {
     expect(container.querySelectorAll('.shadow-ahora').length).toBe(1)
   })
 
-  it('Hoy reserva la línea de «Ver progreso» y Plan la de proteína/kcal de cada opción', () => {
+  it('Hoy reserva «Proteína por comida» y «Ver progreso», y Plan la de proteína/kcal de cada opción', () => {
     const today = render(<TodaySkeleton scope="house" />)
     act(() => vi.advanceTimersByTime(200))
+    expect(today.container.querySelectorAll('[data-skeleton-protein-meals]').length).toBe(2)
     expect(today.container.querySelectorAll('[data-skeleton-trend]').length).toBe(2)
     today.unmount()
 

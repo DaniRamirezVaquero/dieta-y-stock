@@ -1097,7 +1097,8 @@ describe('TodayPage', () => {
     setup('/')
 
     await screen.findByText('Desayuno · 8:00', undefined, { timeout: 3000 })
-    expect(scroll).toHaveBeenCalledTimes(1)
+    // El desplazamiento va en un efecto tras cargar el día: hay que esperarlo, no darlo por hecho al pintar.
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
     expect(scroll.mock.contexts[0]).toHaveTextContent('Almuerzo')
     expect(scroll.mock.calls[0][0]).toMatchObject({ block: 'start' })
   })
@@ -1117,7 +1118,7 @@ describe('TodayPage', () => {
     expect(scroll).not.toHaveBeenCalled()
 
     await act(async () => resolveTimes({ data: { workday: late, weekend: late }, error: null }))
-    expect(scroll).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
     expect(scroll.mock.contexts[0]).toHaveTextContent('Almuerzo')
 
     act(() => {
@@ -1133,7 +1134,7 @@ describe('TodayPage', () => {
     const router = setup(`/?dia=${DAY}&comida=snack`)
 
     await screen.findByText('Desayuno · 8:00')
-    expect(scroll).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
     expect(scroll.mock.contexts[0]).toHaveTextContent('Merienda')
 
     await act(async () => {

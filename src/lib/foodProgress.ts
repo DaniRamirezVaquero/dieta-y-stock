@@ -3,7 +3,7 @@ import { ACTIVITY_MIN_DAYS } from '@/lib/activity'
 import { addDays, isoWeekday } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
 import { projectedDay } from '@/lib/dayProjection'
-import type { DayView } from '@/lib/dayView'
+import { isNoPlanDay, type DayView } from '@/lib/dayView'
 import { MEAL_ORDER, MEAL_LABEL, WEEKDAY_SHORT, mealWithArticle, type MealType } from '@/lib/dietLabels'
 import { eatenOn } from '@/lib/freeMealIntake'
 import type { MealConfirmation } from '@/lib/mealLogs'
@@ -88,18 +88,20 @@ function buildDay(
 ): FoodDay {
   const person = view.people.find((item) => item.member.userId === userId)
   const hasMeals = view.menu.some(needsConfirmation)
-  const state: FoodDayState = !person || !hasMeals ? 'empty' : complete.has(date) ? 'complete' : 'incomplete'
-  const empty: FoodDay = { date, state, eaten: null, target: null, plannedProtein: null, mealProtein: {}, away: [], free: [], training: null }
-  if (!person || state === 'empty') return empty
-
+  const noPlan = person ? isNoPlanDay(person, view.menu) : false
   const logs = confirmations.filter(sameDay(date)).flatMap((confirmation) => {
     const log = confirmation.logs.find((item) => item.userId === userId)
     return log ? [{ meal: confirmation.meal, log }] : []
   })
+  // Un día sin plan sin nada registrado es un día vacío, no incompleto: no falta nada por apuntar (mejora 104).
+  const state: FoodDayState =
+    !person || !hasMeals || (noPlan && logs.length === 0) ? 'empty' : complete.has(date) ? 'complete' : 'incomplete'
+  const empty: FoodDay = { date, state, eaten: null, target: null, plannedProtein: null, mealProtein: {}, away: [], free: [], training: null }
+  if (!person || state === 'empty') return empty
   const mealProtein: Partial<Record<MealType, number>> = {}
   for (const { meal, log } of logs) mealProtein[meal] = (mealProtein[meal] ?? 0) + (log.macros?.protein ?? 0)
-  // Las libres sin registro valen «normal» (como en `eatenOn`).
-  const freeMeals = view.menu.filter((entry) => entry.isFree).map((entry) => entry.meal)
+  // Las libres sin registro valen «normal» (como en `eatenOn`); en un día sin plan no se deriva nada.
+  const freeMeals = noPlan ? [] : view.menu.filter((entry) => entry.isFree).map((entry) => entry.meal)
   for (const meal of freeMeals) {
     if (logs.some((item) => item.meal === meal)) continue
     const planned = plannedMealMacros(person, meal, view.menu)
@@ -112,7 +114,7 @@ function buildDay(
     state,
     eaten: eatenOn(view, confirmations.filter(sameDay(date)), date, now, userId),
     target: person.status.status === 'ready' ? person.status.target : null,
-    plannedProtein: person.portions ? projectedDay(view, person, [], date).protein : null,
+    plannedProtein: person.portions && !noPlan ? projectedDay(view, person, [], date).protein : null,
     mealProtein,
     away,
     free,

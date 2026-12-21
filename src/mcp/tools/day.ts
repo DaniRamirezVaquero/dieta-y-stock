@@ -2,7 +2,7 @@ import { isoWeekday } from '@/lib/dates'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines, targetMacros } from '@/lib/dayPortions'
 import { projectedDay } from '@/lib/dayProjection'
-import { buildDayView, type DayPerson, type DayView } from '@/lib/dayView'
+import { buildDayView, isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
 import { MEAL_LABEL, WEEKDAY_LABEL } from '@/lib/dietLabels'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { additionsOf, shakeGramsIn } from '@/lib/mealAdditionsView'
@@ -44,12 +44,28 @@ function foodsOf(view: DayView, person: DayPerson, entry: MenuEntry) {
 
 // Un día del dueño, con las mismas cuentas que «Hoy». De la otra persona de la casa salen solo los gramos de
 // ingredientes de cocina (`cocina_de_la_casa`); macros, objetivo y medidas no.
+type DayMealOut = {
+  comida: string
+  hora: string
+  libre?: boolean
+  plan?: string
+  sin_plan?: boolean
+  fuera_segun_el_plan?: boolean
+  alimentos?: ReturnType<typeof foodsOf>
+  cocina_de_la_casa?: ReturnType<typeof kitchenOut>
+  macros_planificados: ReturnType<typeof macrosOut>
+  registro: string | ReturnType<typeof logOut>
+}
+
 export function dayOut(data: DayData, date: string, owner: Owner, now: Date) {
   const view = buildDayView(data, date)
   const person = ownerIn(view, owner)
   const confirmations = withAutoAway(view, date, now)
   const { status } = person
   const ready = status.status === 'ready'
+  // Día sin plan (mejora 104): como en «Hoy», sin plato ni macros planificados y sin registro derivado;
+  // solo cuenta lo registrado. Si al final comió lo del plan, ese registro sí nombra el plato.
+  const noPlan = isNoPlanDay(person, view.menu)
   const planned = person.menu.reduce(
     (sum, entry) => addMacros(sum, plannedMealMacros(person, entry.meal, person.menu) ?? ZERO_MACROS),
     ZERO_MACROS,
@@ -59,12 +75,24 @@ export function dayOut(data: DayData, date: string, owner: Owner, now: Date) {
     dia: WEEKDAY_LABEL[isoWeekday(date)],
     dieta: view.dietLabel ?? 'Ninguna dieta cubre este día',
     objetivo: ready ? macrosOut(targetMacros(status.target)) : MISSING_TARGET[status.status],
-    planificado: ready ? macrosOut(planned) : null,
+    ...(noPlan ? { dia_sin_plan: true } : {}),
+    planificado: ready ? macrosOut(noPlan ? ZERO_MACROS : planned) : null,
     comido_hasta_ahora: macrosOut(eatenOn(view, confirmations, date, now, owner.userId)),
     prevision_fin_del_dia: ready ? macrosOut(projectedDay(view, person, confirmations, date)) : null,
-    comidas: person.menu.map((entry) => {
+    comidas: person.menu.map((entry): DayMealOut => {
       const away = person.awayMeals.includes(entry.meal)
       const log = logOf(confirmations, date, entry.meal, owner.userId)
+      const atePlan = log?.status === 'eaten' || log?.status === 'adjusted'
+      if (noPlan && !entry.isFree) {
+        return {
+          comida: MEAL_LABEL[entry.meal],
+          hora: mealTimeOf(person.mealTimes, entry.meal, date),
+          sin_plan: true,
+          ...(atePlan ? { plan: entry.option?.name ?? 'Sin opción' } : {}),
+          macros_planificados: null,
+          registro: log ? logOut(log, view.catalog) : 'sin confirmar',
+        }
+      }
       return {
         comida: MEAL_LABEL[entry.meal],
         hora: mealTimeOf(person.mealTimes, entry.meal, date),

@@ -1,4 +1,4 @@
-import type { DayPerson, DayView } from '@/lib/dayView'
+import { isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
 import { extraDayMacros } from '@/lib/extraMeals'
 import { unmarkedShake } from '@/lib/mealAdditionsView'
 import { plannedMealMacros } from '@/lib/mealIntake'
@@ -19,8 +19,9 @@ function wholeDayPlan(person: DayPerson, menu: DayView['menu']): Macros {
 // Hasta dónde llegará el día si se come lo que queda del plan: el plan entero, cambiando cada comida con registro
 // (real o derivado) por lo que se registró (sin macros, como «sin registrar», no cuenta nada), más el batido apuntado
 // sin marcar, y las comidas puntuales del día (fase 48: confirmadas con lo real, pendientes con su macro guardado).
-// Las libres y las de fuera sin registro cuentan como «normales», hayan llegado o no. No recalcula ninguna comida:
-// lo no comido a mediodía no se traslada a la cena. Es la cifra de la barra y la de la previsión de los avisos.
+// Las libres y las de fuera sin registro cuentan como «normales», hayan llegado o no. En un día sin plan no hay
+// previsión del plan (mejora 104): solo lo registrado, las puntuales y el batido sin marcar. No recalcula ninguna
+// comida: lo no comido a mediodía no se traslada a la cena. Es la cifra de la barra y la de la previsión de los avisos.
 export function projectedDay(
   view: Pick<DayView, 'menu' | 'catalog' | 'extraMeals'>,
   person: DayPerson,
@@ -34,10 +35,12 @@ export function projectedDay(
       const log = confirmation.logs.find((item) => item.userId === userId)
       return log ? [{ meal: confirmation.meal, eaten: log.macros ?? ZERO_MACROS }] : []
     })
-  const projected = logged.reduce(
-    (sum, { meal, eaten }) => addMacros(sum, subtractMacros(eaten, plannedMealMacros(person, meal, view.menu) ?? ZERO_MACROS)),
-    wholeDayPlan(person, view.menu),
-  )
+  const projected = isNoPlanDay(person, view.menu)
+    ? logged.reduce((sum, { eaten }) => addMacros(sum, eaten), ZERO_MACROS)
+    : logged.reduce(
+        (sum, { meal, eaten }) => addMacros(sum, subtractMacros(eaten, plannedMealMacros(person, meal, view.menu) ?? ZERO_MACROS)),
+        wholeDayPlan(person, view.menu),
+      )
   const extras = extraDayMacros(view.extraMeals, date, userId)
   const withExtras = extras ? addMacros(projected, extras) : projected
   const shake = unmarkedShake(person, confirmations, date)

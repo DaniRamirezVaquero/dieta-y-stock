@@ -125,6 +125,14 @@ describe('confirmar una comida del plan por el MCP (fase 26 A6)', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
+  it('en un día sin plan «comida» sí vale: es «al final comí lo del plan» y descuenta stock', async () => {
+    const away = (['breakfast', 'lunch', 'snack', 'dinner'] as const).map((meal) => ({ date: DAY, meal, userId: 'u1' }))
+    const data = dayData({ plan: { choices: [], personChoices: [], away, batches: [] } })
+    const out = await run({ comida: 'lunch', estado: 'comida', personas: [{ quien: 'yo' }] }, data)
+    expect(out).toMatchObject({ hecho: true, detalle: { estado: 'comido según el plan' } })
+    expect(rpc.mock.calls[0][1].lines.length).toBeGreaterThan(0)
+  })
+
   it('ya confirmada no se pisa', async () => {
     const data = dayData({
       confirmations: [

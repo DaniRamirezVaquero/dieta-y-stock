@@ -1,4 +1,4 @@
-import type { DayView } from '@/lib/dayView'
+import { isNoPlanDay, type DayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import { intakeFor, plannedMealMacros } from '@/lib/mealIntake'
 import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
@@ -8,11 +8,12 @@ type View = Pick<DayView, 'menu' | 'people' | 'confirmations'>
 
 // Los registros que se dan por hechos solos en una comida: quien la hace fuera según el plan y no tiene registro real
 // (que siempre manda). Salen como «Fuera» con estimación normal, igual que «Fuera» en rangeMeals, así que dayIntake
-// los cuenta.
+// los cuenta. En un día sin plan no se deriva nada (mejora 104): sin registro, la comida queda vacía.
 function autoLogs(view: View, date: string, meal: MealType, now: Date): MealLog[] {
   return view.people
     .filter(
       (person) =>
+        !isNoPlanDay(person, view.menu) &&
         person.awayMeals.includes(meal) &&
         confirmStarted(date, meal, now, person.mealTimes) &&
         !hasLog(view.confirmations, date, meal, person.member.userId),

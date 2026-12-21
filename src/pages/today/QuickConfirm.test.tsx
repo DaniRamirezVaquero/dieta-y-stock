@@ -123,6 +123,57 @@ describe('Confirmar desde la tarjeta de «Hoy»', () => {
 
 })
 
+describe('día sin plan (mejora 104)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-04T10:00:00'))
+    const away = (['breakfast', 'lunch', 'snack', 'dinner'] as const).map((meal) => ({ date: DAY, meal, userId: 'u1' }))
+    mocks.fetchDayData.mockResolvedValue({
+      data: dayData({ plan: { choices: [], personChoices: [], away, batches: [] } }),
+      error: null,
+    })
+    return () => vi.useRealTimers()
+  })
+
+  it('«Me la salté» apunta saltada, no fuera, sin salidas del stock', async () => {
+    setup()
+    const card = await openLunch()
+
+    await userEvent.click(card.getByRole('button', { name: 'Me la salté' }))
+
+    await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalledTimes(1))
+    expect(sentTo(0).logs.map((log) => [log.userId, log.status])).toEqual([['u1', 'skipped']])
+    expect(sentTo(0).lines).toEqual([])
+    expect(await screen.findByText('Apuntado que te has saltado el almuerzo.')).toBeInTheDocument()
+  })
+
+  it('«Comí otra cosa» abre el formulario en «Otra cosa», sin apuntar nada al abrir', async () => {
+    const { router } = setup()
+    const card = await openLunch()
+
+    await userEvent.click(card.getByRole('link', { name: 'Comí otra cosa' }))
+
+    expect(router.state.location.pathname + router.state.location.search).toBe(`/comida/${DAY}/lunch?como=otra&para=yo`)
+    expect(await screen.findByRole('button', { name: 'Otra cosa' })).toHaveAttribute('aria-pressed', 'true')
+    expect(mocks.confirmMeal).not.toHaveBeenCalled()
+  })
+
+  it('«Al final comí lo del plan» abre el formulario en «Comí» y confirma lo del plan descontando stock', async () => {
+    const { router } = setup()
+    const card = await openLunch()
+
+    await userEvent.click(card.getByRole('link', { name: 'Al final comí lo del plan' }))
+
+    expect(router.state.location.pathname + router.state.location.search).toBe(`/comida/${DAY}/lunch?como=plan&para=yo`)
+    expect(await screen.findByRole('button', { name: 'Comí' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalledTimes(1))
+    expect(sentTo(0).logs.map((log) => [log.userId, log.status])).toEqual([['u1', 'eaten']])
+    expect(sentTo(0).logs[0].macros?.kcal).toBeGreaterThan(0)
+    expect(sentTo(0).lines.length).toBeGreaterThan(0)
+  })
+})
+
 describe('«Mi día / Casa» entre aperturas', () => {
   it('recuerda la última elección aunque se abra la app de nuevo', async () => {
     const first = setup('/')

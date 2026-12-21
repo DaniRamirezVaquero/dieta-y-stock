@@ -98,6 +98,26 @@ describe('plan_del_dia', () => {
     expect(dinner).not.toHaveProperty('alimentos')
   })
 
+  it('en un día sin plan no hay plato, macros planificados ni registro derivado', () => {
+    const away = (['breakfast', 'lunch', 'snack', 'dinner'] as const).map((meal) => ({ date: DAY, meal, userId: 'u1' }))
+    const out = dayOut(
+      dayData({ plan: { choices: [], personChoices: [], away, batches: [] } }),
+      DAY,
+      OWNER,
+      new Date(`${DAY}T23:00:00`),
+    )
+    expect(out).toMatchObject({ dia_sin_plan: true, planificado: { kcal: 0 } })
+    expect(out.comido_hasta_ahora).toMatchObject({ kcal: 0 })
+    expect(out.prevision_fin_del_dia).toMatchObject({ kcal: 0 })
+    for (const meal of out.comidas) {
+      expect(meal).toMatchObject({ sin_plan: true, macros_planificados: null, registro: 'sin confirmar' })
+      expect(meal).not.toHaveProperty('plan')
+      expect(meal).not.toHaveProperty('fuera_segun_el_plan')
+      expect(meal).not.toHaveProperty('alimentos')
+    }
+    expect(JSON.stringify(out)).not.toMatch(/Lentejas|Derivado/)
+  })
+
   it('sin medida dice qué falta en vez de inventar un objetivo', () => {
     const out = dayOut(dayData({ measurements: [] }), DAY, OWNER, NOW)
     expect(out.objetivo).toContain('falta una medida')

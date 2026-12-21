@@ -1,6 +1,6 @@
 import { SHORTFALL_SHOW_G, type DayPortions, type ShortfallReason } from '@/lib/dayPortions'
 import type { MealType } from '@/lib/dietLabels'
-import type { DayPerson, DayView } from '@/lib/dayView'
+import { isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { belowProteinTarget } from '@/lib/targetTolerance'
 import { expectedProtein, proteinLow } from '@/lib/proteinForecast'
@@ -47,9 +47,16 @@ function shakeOf({ member, portions }: DayPerson): DayWarning[] {
 }
 
 // Los avisos de la dieta del día: la proteína que no llega a cubrirse y el batido que no se ha podido añadir, por persona.
-// Con `expectedOf` (hoy) la proteína se mide con lo ya comido; sin él, solo con el plan.
-export function dayWarnings(people: DayPerson[], expectedOf?: (userId: string) => number | null): DayWarning[] {
-  return people.flatMap((person) => [...shortfallOf(person, expectedOf?.(person.member.userId) ?? null), ...shakeOf(person)])
+// Con `expectedOf` (hoy) la proteína se mide con lo ya comido; sin él, solo con el plan. En un día sin plan no se
+// pide nada del plan (mejora 104): con `menu`, quien lo tiene así no avisa.
+export function dayWarnings(
+  people: DayPerson[],
+  expectedOf?: (userId: string) => number | null,
+  menu?: DayView['menu'],
+): DayWarning[] {
+  return people
+    .filter((person) => !menu || !isNoPlanDay(person, menu))
+    .flatMap((person) => [...shortfallOf(person, expectedOf?.(person.member.userId) ?? null), ...shakeOf(person)])
 }
 
 // Los avisos del mismo día (solo hoy): quien va a quedarse por debajo de su objetivo de proteína con lo que ya ha comido.
@@ -89,7 +96,7 @@ export function warningsFragment(warnings: DayWarning[]): string | null {
 export function todayWarnings(view: DayView, confirmations: MealConfirmation[], date: string, now: Date): DayWarning[] {
   const lows = proteinLowWarnings(view, confirmations, date, now)
   const lowUsers = new Set(lows.map((warning) => warning.userId))
-  const base = dayWarnings(view.people, (userId) => expectedProtein(view, confirmations, date, userId)).filter(
+  const base = dayWarnings(view.people, (userId) => expectedProtein(view, confirmations, date, userId), view.menu).filter(
     (warning) => !(warning.kind === 'shortfall' && lowUsers.has(warning.userId)),
   )
   return [...base, ...lows]

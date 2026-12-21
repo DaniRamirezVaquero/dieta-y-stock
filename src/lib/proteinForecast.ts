@@ -1,6 +1,6 @@
 import { SHORTFALL_SHOW_G } from '@/lib/dayPortions'
 import { projectedDay } from '@/lib/dayProjection'
-import type { DayPerson, DayView } from '@/lib/dayView'
+import { isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { shakeAdditionOf, shakeGramsIn, shakeLogged, unmarkedShake } from '@/lib/mealAdditionsView'
@@ -60,7 +60,8 @@ export function proteinForecast(
 ): ProteinForecast | null {
   const person = view.people.find((item) => item.member.userId === userId)
   const forecastG = expectedProtein(view, confirmations, date, userId)
-  if (!person || forecastG === null) return null
+  // En un día sin plan no se avisa de proteína baja: no hay plan que corregir (mejora 104).
+  if (!person || forecastG === null || isNoPlanDay(person, view.menu)) return null
   // Un día futuro (mejora 82) no tiene nada comido: la previsión es el plan entero.
   const eaten = date > todayISO(now) ? ZERO_MACROS : eatenOn(view, confirmations, date, now, userId)
   const pending = MEAL_ORDER.filter((meal) => isPending(person, meal, confirmations, date))

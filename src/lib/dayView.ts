@@ -59,6 +59,15 @@ export type DayView = {
   extraMeals?: ExtraMeal[]
 }
 
+// «Día sin plan» (mejora 104): la persona tiene fuera en el plan todas las comidas del día que piden
+// confirmación. No es comer fuera por defecto: en «Hoy» esas comidas van vacías y solo cuentan si se registra
+// algo (otra cosa en casa, fuera, saltada o, al final, lo del plan). Una sola comida fuera no es un día sin
+// plan y sigue resolviéndose sola como «Fuera». La comida que crea el batido no decide: es de quien lo necesita.
+export function isNoPlanDay(person: Pick<DayPerson, 'awayMeals'>, menu: MenuEntry[]): boolean {
+  const planned = menu.filter((entry) => !entry.isFree && entry.option !== null && !entry.shakeCreated)
+  return planned.length > 0 && planned.every((entry) => person.awayMeals.includes(entry.meal))
+}
+
 // Mediodía para que el cambio de hora no mueva la fecha al construir la fecha local.
 const localNoon = (date: string) => new Date(`${date}T12:00:00`)
 

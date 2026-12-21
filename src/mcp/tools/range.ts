@@ -1,5 +1,6 @@
 import { addDays, isoWeekday } from '@/lib/dates'
 import { MEAL_LABEL, WEEKDAY_LABEL } from '@/lib/dietLabels'
+import { isNoPlanDay } from '@/lib/dayView'
 import { plannedMealMacros } from '@/lib/mealIntake'
 import { loadRange, type RangeLoad } from '@/lib/mealRangeLoad'
 import { dataOf, macrosOut, ownerIn, type Owner } from '../shared'
@@ -14,12 +15,18 @@ const datesFrom = (from: string, days: number) => Array.from({ length: days }, (
 export function planOut(range: RangeLoad, owner: Owner) {
   return range.views.map(({ date, view }) => {
     const person = ownerIn(view, owner)
+    // Día sin plan (mejora 104): sin plato ni macros planificados, como en «Hoy».
+    const noPlan = isNoPlanDay(person, view.menu)
     return {
       fecha: date,
       dia: WEEKDAY_LABEL[isoWeekday(date)],
       dieta: view.dietLabel,
+      ...(noPlan ? { dia_sin_plan: true } : {}),
       comidas: view.menu.map((entry) => {
         const mine = person.menu.find((item) => item.meal === entry.meal)
+        if (noPlan && !entry.isFree) {
+          return { comida: MEAL_LABEL[entry.meal], sin_plan: true, mis_macros: null }
+        }
         return {
           comida: MEAL_LABEL[entry.meal],
           ...(entry.isFree ? { libre: true } : { plan_de_la_casa: entry.option?.name ?? 'Sin opción' }),
@@ -43,14 +50,17 @@ function cookedOn(view: RangeLoad['views'][number]['view'], date: string) {
 
 // Lo confirmado por el dueño, de lo más reciente a lo más antiguo.
 export function confirmationsOut(range: RangeLoad, owner: Owner) {
-  return [...range.views].reverse().flatMap(({ date, view }) =>
-    ownerIn(view, owner).menu.flatMap((entry) => {
+  return [...range.views].reverse().flatMap(({ date, view }) => {
+    const person = ownerIn(view, owner)
+    const noPlan = isNoPlanDay(person, view.menu)
+    return person.menu.flatMap((entry) => {
       const log = logOf(range.confirmations, date, entry.meal, owner.userId)
       if (!log) return []
-      const plan = entry.isFree ? 'Comida libre' : (entry.option?.name ?? 'Sin opción')
+      const atePlan = log.status === 'eaten' || log.status === 'adjusted'
+      const plan = entry.isFree ? 'Comida libre' : noPlan && !atePlan ? 'Sin plan' : (entry.option?.name ?? 'Sin opción')
       return [{ fecha: date, comida: MEAL_LABEL[entry.meal], plan, ...logOut(log, view.catalog) }]
-    }),
-  )
+    })
+  })
 }
 
 export const readPlan = async (owner: Owner, from: string, days: number, now: Date) => ({

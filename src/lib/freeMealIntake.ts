@@ -1,4 +1,4 @@
-import type { DayView } from '@/lib/dayView'
+import { isNoPlanDay, type DayView } from '@/lib/dayView'
 import { extraIntakeOn } from '@/lib/extraMeals'
 import { dayIntake, plannedMealMacros } from '@/lib/mealIntake'
 import type { MealConfirmation } from '@/lib/mealLogs'
@@ -15,7 +15,8 @@ export function freeMealIntake(
   userId: string,
 ): Macros | null {
   const person = view.people.find((item) => item.member.userId === userId)
-  if (!person) return null
+  // En un día sin plan tampoco se deriva la libre: sin registro no cuenta nada (mejora 104).
+  if (!person || isNoPlanDay(person, view.menu)) return null
   const parts = view.menu.flatMap((entry) => {
     if (!entry.isFree || !confirmStarted(date, entry.meal, now, person.mealTimes)) return []
     // Con registro ya lo cuenta dayIntake.

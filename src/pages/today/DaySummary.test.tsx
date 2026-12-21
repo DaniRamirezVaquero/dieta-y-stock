@@ -55,6 +55,19 @@ describe('DaySummary', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('en un día sin plan la barra empieza vacía y sin cebreada; en «Casa» mixto la otra conserva el plan', async () => {
+    const away = (['breakfast', 'lunch', 'snack', 'dinner'] as const).map((meal) => ({ date: DAY, meal, userId: 'u1' }))
+    const view = buildDayView(dayData({ plan: { choices: [], personChoices: [], away, batches: [] } }), DAY)
+    setup(true, view.people, [], view)
+
+    expect(screen.getAllByText(/comido 0 \//)).toHaveLength(2)
+    expect(screen.getByText('día sin plan')).toBeInTheDocument()
+    expect(screen.getAllByText(/^plan [\d.]+ kcal$/)).toHaveLength(1)
+    // Solo la persona con plan lleva tramo cebreado en la barra de kcal.
+    expect(document.querySelectorAll('[data-bar="plan"]')).toHaveLength(1)
+    expect(screen.getAllByText(/comido 0 \/ [\d.]+ kcal/)).toHaveLength(2)
+  })
+
   it('en otro día, una línea compacta contraída con el resumen de los avisos', () => {
     setup(false, people(PROTEIN_SHORT))
 

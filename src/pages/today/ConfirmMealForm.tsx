@@ -20,7 +20,7 @@ import { GENERIC_FOODS, GENERIC_UNITS, groupOf } from '@/lib/genericFoods'
 import { allocationText, stockPerLine } from '@/lib/mealAllocation'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines } from '@/lib/dayPortions'
-import { eatingAtHome, shownEntry } from '@/lib/dayView'
+import { eatingAtHome, isNoPlanDay, shownEntry } from '@/lib/dayView'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import type { BatchContext } from '@/lib/mealBatch'
 import { confirmationConsumption } from '@/lib/mealConfirm'
@@ -93,9 +93,10 @@ const CHOICE_OF_STATUS: Record<MealStatus, Choice> = {
   unrecorded: 'skipped',
 }
 
-// Con qué se abre la pantalla: «Fuera» o «Otra cosa» desde la tarjeta, lo guardado al editar. Quien está fuera según
-// el plan sigue en «Fuera».
-export type StartAs = 'away' | 'other' | 'skipped' | null
+// Con qué se abre la pantalla: «Fuera», «Otra cosa» o lo del plan («al final comí lo del plan», mejora 104) desde
+// la tarjeta, lo guardado al editar. Quien está fuera según el plan en esa comida sigue en «Fuera»; en un día sin
+// plan manda lo elegido en la tarjeta, sin pre-marcar fuera.
+export type StartAs = 'away' | 'other' | 'skipped' | 'eaten' | null
 
 // Cómo empieza el batido al editar: contado si se pide («Lo he tomado»), quitado si la comida se apuntó sin él.
 // Sin batido en esta comida, o si ya constaba tomado, manda lo guardado.
@@ -109,6 +110,7 @@ function shakeStart(day: DayView, meal: MenuEntry['meal'], editing: MealLog | un
 function initialStates(
   people: DayPerson[],
   entry: MenuEntry,
+  menu: MenuEntry[],
   date: string,
   startAs: StartAs,
   editing: MealLog | undefined,
@@ -123,13 +125,25 @@ function initialStates(
         const estimate = stored ?? draftFromLog(own)
         return [userId, { choice: stored ? 'away' : CHOICE_OF_STATUS[own.status], size: own.awaySize ?? 'normal', estimate }]
       }
-      // «Saltada» desde la tarjeta: quien está fuera según el plan sigue fuera.
+      const noPlan = isNoPlanDay(item, menu)
+      // Fuera en esta comida, sin ser un día sin plan: se resuelve como fuera y no se pisa desde la tarjeta.
+      const planAway = item.awayMeals.includes(entry.meal) && !noPlan
+      // «Saltada» desde la tarjeta: quien está fuera según el plan sigue fuera; en un día sin plan, saltada.
       if (startAs === 'skipped') {
-        const choice: Choice = item.awayMeals.includes(entry.meal) ? 'away' : 'skipped'
+        const choice: Choice = planAway ? 'away' : 'skipped'
         return [userId, { choice, size: 'normal', estimate: EMPTY_DRAFT }]
       }
-      const planAway = startAs === 'away' || item.awayMeals.includes(entry.meal) || stored !== null
-      const choice: Choice = planAway ? 'away' : startAs === 'other' ? 'other' : 'eaten'
+      // Sin elección en la tarjeta, un día sin plan abre en «Otra cosa» sin rellenar: no se puede guardar sin
+      // decir qué fue, así que nada queda pre-marcado como fuera, saltada o lo del plan.
+      const choice: Choice = planAway
+        ? 'away'
+        : startAs !== null
+          ? startAs
+          : stored !== null
+            ? 'away'
+            : noPlan
+              ? 'other'
+              : 'eaten'
       return [userId, { choice, size: 'normal', estimate: stored ?? EMPTY_DRAFT }]
     }),
   )
@@ -196,7 +210,7 @@ export function ConfirmMealForm(props: FormProps) {
   const started = confirmed.some((log) => log.fromPot)
   const [editedShake] = useState(() => shakeStart(day, meal, editing, takeShake))
   const [start] = useState(() => editStart(editing, editedShake))
-  const [states, setStates] = useState(() => initialStates(asked, entry, date, startAs, editing))
+  const [states, setStates] = useState(() => initialStates(asked, entry, day.menu, date, startAs, editing))
   const [edits, setEdits] = useState<Record<string, string>>({})
   // Lo guardado al confirmar (gramos): hasta que se escribe algo, el campo lo enseña en su unidad.
   const [savedLines, setSavedLines] = useState<Record<string, number>>(start.lines)

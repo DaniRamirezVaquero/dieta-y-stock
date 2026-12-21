@@ -1455,6 +1455,104 @@ describe('TodayPage', () => {
       })
     })
 
+    describe('día sin plan (mejora 104)', () => {
+      const meals = ['breakfast', 'lunch', 'snack', 'dinner'] as const
+      const noPlanData = (userIds: string[]) => ({
+        data: dayData({
+          plan: {
+            personChoices: [],
+            choices: [],
+            away: userIds.flatMap((userId) => meals.map((meal) => ({ date: DAY, meal, userId }))),
+            batches: [],
+          },
+        }),
+        error: null,
+      })
+      const lunch = () => screen.getByText(/Almuerzo · /).closest('article') as HTMLElement
+
+      it('en «Mi día» las tarjetas van vacías, sin plato ni derivado, con las tres opciones y la salida al plan', async () => {
+        mocks.fetchDayData.mockResolvedValue(noPlanData(['u1']))
+        setup(`/?dia=${DAY}`, 'mia')
+        await expandAll()
+
+        expect(screen.getAllByText('Día sin plan').length).toBeGreaterThan(0)
+        const card = within(lunch())
+        expect(card.getByRole('heading', { name: 'Sin plan' })).toBeInTheDocument()
+        expect(card.queryByText('Lentejas con pollo')).not.toBeInTheDocument()
+        expect(card.queryByText(/estaba planificado/)).not.toBeInTheDocument()
+        expect(card.queryByText('Fuera')).not.toBeInTheDocument()
+        expect(card.queryByRole('link', { name: 'He comido esto' })).not.toBeInTheDocument()
+        expect(card.getByRole('link', { name: 'Comí otra cosa' })).toHaveAttribute(
+          'href',
+          `/comida/${DAY}/lunch?como=otra&para=yo`,
+        )
+        expect(card.getByRole('link', { name: 'Comí fuera' })).toHaveAttribute(
+          'href',
+          `/comida/${DAY}/lunch?como=fuera&para=yo`,
+        )
+        expect(card.getByRole('button', { name: 'Me la salté' })).toBeInTheDocument()
+        expect(card.getByRole('link', { name: 'Al final comí lo del plan' })).toHaveAttribute(
+          'href',
+          `/comida/${DAY}/lunch?como=plan&para=yo`,
+        )
+        // Sin registrar no cuenta nada en el resumen.
+        expect(screen.getByText(/comido 0 \//)).toBeInTheDocument()
+      })
+
+      it('en «Casa» mixto quien conserva el plan lo sigue viendo y las opciones van por persona', async () => {
+        mocks.fetchDayData.mockResolvedValue(noPlanData(['u1']))
+        setup()
+        await expandAll()
+
+        expect(screen.getAllByText(/Día sin plan/).some((el) => el.textContent?.includes('Daniel'))).toBe(true)
+        const card = within(lunch())
+        expect(card.getByRole('heading', { name: 'Lentejas con pollo' })).toBeInTheDocument()
+        expect(card.getByText('Día sin plan')).toBeInTheDocument()
+        expect(card.queryByText('Come fuera')).not.toBeInTheDocument()
+        expect(card.queryByRole('link', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
+        expect(card.getByRole('link', { name: 'Confirmar lo de Laura' })).toHaveAttribute(
+          'href',
+          `/comida/${DAY}/lunch?para=u2`,
+        )
+        expect(card.getByRole('link', { name: 'Comió otra cosa · Daniel' })).toHaveAttribute(
+          'href',
+          `/comida/${DAY}/lunch?como=otra&para=u1`,
+        )
+        expect(card.getByRole('link', { name: 'Comió fuera · Daniel' })).toHaveAttribute(
+          'href',
+          `/comida/${DAY}/lunch?como=fuera&para=u1`,
+        )
+        expect(card.getByRole('button', { name: 'Se la saltó · Daniel' })).toBeInTheDocument()
+        expect(card.getByRole('link', { name: 'Al final comió lo del plan · Daniel' })).toHaveAttribute(
+          'href',
+          `/comida/${DAY}/lunch?como=plan&para=u1`,
+        )
+      })
+
+      it('en «Casa» con las dos sin plan las opciones van en plural y no hay plato', async () => {
+        mocks.fetchDayData.mockResolvedValue(noPlanData(['u1', 'u2']))
+        setup()
+        await expandAll()
+
+        const card = within(lunch())
+        expect(card.queryByText('Lentejas con pollo')).not.toBeInTheDocument()
+        expect(card.getByRole('link', { name: 'Comimos otra cosa' })).toHaveAttribute(
+          'href',
+          `/comida/${DAY}/lunch?como=otra`,
+        )
+        expect(card.getByRole('link', { name: 'Comimos fuera' })).toHaveAttribute(
+          'href',
+          `/comida/${DAY}/lunch?como=fuera`,
+        )
+        expect(card.getByRole('button', { name: 'Nos la saltamos' })).toBeInTheDocument()
+        expect(card.getByRole('link', { name: 'Al final comimos lo del plan' })).toHaveAttribute(
+          'href',
+          `/comida/${DAY}/lunch?como=plan`,
+        )
+        expect(screen.getAllByText(/comido 0 \//)).toHaveLength(2)
+      })
+    })
+
     it('la tarjeta confirmada enseña el estado de cada uno y no ofrece confirmar', async () => {
       mocks.fetchDayData.mockResolvedValue(confirmedLunch())
       setup()

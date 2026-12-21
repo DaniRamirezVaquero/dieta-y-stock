@@ -12,7 +12,7 @@ import { missingBadgeText, uneatenMark } from '@/lib/mealConfirmationText'
 import type { MealConfirmation as Confirmation } from '@/lib/mealLogs'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines, shakeFallbackText, type Catalog, type FixedLine, type MainPortion, type ShakePortion } from '@/lib/dayPortions'
-import { optionGroups, shownEntry, type MealGroup } from '@/lib/dayView'
+import { isNoPlanDay, optionGroups, shownEntry, type MealGroup } from '@/lib/dayView'
 import { afterMealNotices, type StockNotice } from '@/lib/stockView'
 import { isByEye } from '@/lib/foods'
 import { additionsOf, eatenAdditions, leftShakeOut, shakeLineKey, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
@@ -142,9 +142,10 @@ function MissingTarget({ member, status }: { member: DayPerson['member']; status
   )
 }
 
-// Marcado «fuera» en el plan: esa comida no tiene cantidades para esta persona.
-function AwayNote() {
-  return <p className="text-body text-muted-foreground">Come fuera</p>
+// Marcado «fuera» en el plan: esa comida no tiene cantidades para esta persona. En un día sin plan no se
+// presupone que coma fuera: la tarjeta va vacía hasta que se registre algo (mejora 104).
+function AwayNote({ noPlan = false }: { noPlan?: boolean }) {
+  return <p className="text-body text-muted-foreground">{noPlan ? 'Día sin plan' : 'Come fuera'}</p>
 }
 
 const isAway = (dayPerson: DayPerson, entry: MenuEntry) => dayPerson.awayMeals.includes(entry.meal)
@@ -249,7 +250,7 @@ function PersonPanel({ entry, dayPerson, fixed, extras }: { entry: MenuEntry; da
     <div className={panelClass(extras.tinted)}>
       <PanelHeader dayPerson={dayPerson} macros={macros} />
       {isAway(dayPerson, entry) ? (
-        <AwayNote />
+        <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} />
       ) : meal && macros ? (
         <>
           {meal.mains.map((main) => (
@@ -382,12 +383,21 @@ export function MealCard({
   const label = `${MEAL_LABEL[entry.meal]} · ${timeText(mealTimeOf(times, entry.meal, date))}`
   // Quienes comen en casa, por opción. Si todos comen la misma, esa es la de la tarjeta aunque no sea la de la casa.
   const present = people.filter((item) => !isAway(item, entry))
+  // Día sin plan (mejora 104): si todas las personas que se ven lo tienen así y nadie registró al final lo del
+  // plan, la tarjeta va vacía: sin plato de la dieta, sin tachado y sin ficha. En «Casa» mixto manda quien
+  // conserva el plan.
+  const allNoPlan = !entry.isFree && people.length > 0 && people.every((item) => isNoPlanDay(item, menu))
+  const atePlan =
+    confirmation?.logs.some(
+      (log) => people.some((item) => item.member.userId === log.userId) && (log.status === 'eaten' || log.status === 'adjusted'),
+    ) ?? false
+  const emptyNoPlan = allNoPlan && !atePlan
   const groups = optionGroups(entry, present)
   const mixed = groups.length > 1
   const shown = shownEntry(entry, present)
   // Una libre dice cómo fue si todos los que se ven la marcaron igual.
   const freeMarks = entry.isFree ? people.map((item) => freeMarkOf(confirmation, item.member.userId)) : []
-  const dish = entry.isFree ? freeMealTitle(freeMarks) : (shown.option?.name ?? 'Comida libre')
+  const dish = emptyNoPlan ? 'Sin plan' : entry.isFree ? freeMealTitle(freeMarks) : (shown.option?.name ?? 'Comida libre')
   const dishes = mixed
     ? groups.flatMap((group) =>
         group.people.map(({ member, person }) => ({
@@ -400,7 +410,7 @@ export function MealCard({
     : undefined
   const lines = fixedLines(shown, catalog)
   const scalable = people.some((item) => (item.portions?.meals[entry.meal]?.mains.length ?? 0) > 0)
-  const hasDish = [shown, ...groups.map((group) => group.entry)].some(
+  const hasDish = !emptyNoPlan && [shown, ...groups.map((group) => group.entry)].some(
     (eaten) => eaten.option?.items.some((item) => item.dishId !== null) ?? false,
   )
   const columns = people.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
@@ -428,6 +438,7 @@ export function MealCard({
   // Sin registro real de quien se ve: confirmada, ya no se cambia. En «Casa» no se ofrece si todos comen una opción
   // propia: cambiar la de la casa no se vería.
   const canSwitch =
+    !allNoPlan &&
     rotates(entry.slot) &&
     !entry.isFree &&
     !mixed &&
@@ -461,7 +472,7 @@ export function MealCard({
   // Confirmada sin comer el plato del plan (otra cosa o fuera con registro): el plato va tachado, solo donde nadie lo comió.
   const notPlanned = (userId: string): boolean =>
     shownLogs.some((log) => log.userId === userId && (log.status === 'other' || log.status === 'away'))
-  const struckDish = stamped && !entry.isFree && people.every((item) => notPlanned(item.member.userId))
+  const struckDish = !emptyNoPlan && stamped && !entry.isFree && people.every((item) => notPlanned(item.member.userId))
 
   const cardClass = cn(
     'flex scroll-mt-[calc(76px+max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)))] flex-col gap-2.5 rounded-card p-3.5',
@@ -526,7 +537,7 @@ export function MealCard({
       {open && (
         <div id={bodyId} className="flex flex-col gap-2.5">
           {shakers.length > 0 && <div className="flex flex-wrap gap-1.5">{shakeBadges}</div>}
-          {!finished && <h2 className="text-title text-balance">{entry.isFree ? dish : (shown.option?.name ?? 'Comida libre')}</h2>}
+          {!finished && <h2 className="text-title text-balance">{emptyNoPlan || entry.isFree ? dish : (shown.option?.name ?? 'Comida libre')}</h2>}
           {unmarkedInBody && unmarked}
           {rotation && shown.option && canSwitch && (
             <MealSwitch
@@ -593,9 +604,9 @@ export function MealCard({
                   ))}
                 </div>
               ) : (
-                <FixedMeal entry={entry} lines={lines} people={people} columns={columns} extras={extras} />
+                <FixedMeal entry={entry} lines={emptyNoPlan ? [] : lines} people={people} columns={columns} extras={extras} />
               )}
-              {scalable && !mixed && <FixedSummary lines={lines} />}
+              {scalable && !mixed && !emptyNoPlan && <FixedSummary lines={lines} />}
             </>
           )}
           {hasDish && (
@@ -613,6 +624,7 @@ export function MealCard({
               // «Sin registrar» y «saltada» no tienen más que contar; «fuera» sí (el tamaño, o que estaba planificado).
               showSummary={!stamped && uneaten?.kind !== 'unrecorded' && uneaten?.kind !== 'skipped'}
               entry={entry}
+              menu={menu}
               quick={{ householdId, view, onNotice, onChanged }}
               people={entry.isFree ? otherPeople : people}
               mine={mine}
@@ -662,7 +674,7 @@ function FixedPanel({ entry, dayPerson, extras }: { entry: MenuEntry; dayPerson:
     <div className={panelClass(extras.tinted)}>
       <PanelHeader dayPerson={dayPerson} macros={macros} />
       {isAway(dayPerson, entry) ? (
-        <AwayNote />
+        <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} />
       ) : meal && macros ? (
         <>
           {shakeRow}

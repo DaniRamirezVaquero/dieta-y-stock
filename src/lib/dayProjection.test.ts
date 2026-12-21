@@ -33,6 +33,22 @@ describe('projectedDay', () => {
     expect(projected.protein).toBeCloseTo(person.portions!.planned.protein + lunchPlanned.protein, 5)
   })
 
+  it('en un día sin plan la proyección es solo lo registrado, sin parte del objetivo', () => {
+    const away = (['breakfast', 'lunch', 'snack', 'dinner'] as const).map((meal) => ({ date: DAY, meal, userId: 'u1' }))
+    const noPlanView = buildDayView(
+      dayData({ profiles: [DANIEL_PROFILE, LAURA_PROFILE], plan: { choices: [], personChoices: [], away, batches: [] } }),
+      DAY,
+    )
+    const noPlanPerson = noPlanView.people[0]
+    expect(projectedDay(noPlanView, noPlanPerson, [], DAY)).toEqual({ kcal: 0, protein: 0, carbs: 0, fat: 0 })
+    expect(projectedDay(noPlanView, noPlanPerson, [lunchLog(500, 30)], DAY)).toEqual({
+      kcal: 500,
+      protein: 30,
+      carbs: 0,
+      fat: 0,
+    })
+  })
+
   it('lo que se añade a una comida sin confirmar sube la proyección al momento', () => {
     const added = { kcal: 25, protein: 5, carbs: 0, fat: 0 }
     const withAddition = { ...person, addedMacros: { snack: added } }

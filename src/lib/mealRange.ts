@@ -1,5 +1,5 @@
 import { addDays, daysBetween, isValidISODate, todayISO } from '@/lib/dates'
-import type { DayView } from '@/lib/dayView'
+import { isNoPlanDay, type DayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import { intakeFor, plannedMealMacros } from '@/lib/mealIntake'
 import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
@@ -38,7 +38,8 @@ export function rangeDates(from: string, to: string, limit: { max?: string; min?
 
 // Lo que se marcaría: de cada día, las comidas que piden confirmación, con un registro por cada persona elegida que
 // aún no tiene el suyo (real o automático). Una persona que no está en la casa se ignora. `already` cuenta las
-// comidas en las que todas las elegidas ya lo tenían.
+// comidas en las que todas las elegidas ya lo tenían. Un día sin plan no se resuelve en rango (mejora 104): sin
+// registro queda vacío, sin efecto.
 export function rangeMeals(
   views: Array<{ date: string; view: DayView }>,
   confirmations: MealConfirmation[],
@@ -54,6 +55,7 @@ export function rangeMeals(
       if (!needsConfirmation(entry)) continue
       const missing = people.filter(
         (person) =>
+          !isNoPlanDay(person, view.menu) &&
           // En la comida creada por el batido solo falta quien tiene el batido ahí.
           (!entry.shakeCreated || person.portions?.shake?.meal === entry.meal) &&
           !hasLog(confirmations, date, entry.meal, person.member.userId),
@@ -80,14 +82,18 @@ export function rangeMeals(
 // la que le falte alguna de `userIds` (mejora 91): las de hoy se confirman solas o desde su tarjeta, y ofrecer
 // resolver el día por una sola comida de hoy solo mete ruido.
 export function hasResolvableMeal(
-  view: { menu: DayView['menu']; confirmations: MealConfirmation[] },
+  view: { menu: DayView['menu']; people: DayView['people']; confirmations: MealConfirmation[] },
   date: string,
   now: Date,
   userIds: string[],
 ): boolean {
   if (date >= todayISO(now)) return false
+  const resolvable = view.people.filter(
+    (person) => userIds.includes(person.member.userId) && !isNoPlanDay(person, view.menu),
+  )
   return view.menu.some(
     (entry) =>
-      needsConfirmation(entry) && userIds.some((userId) => !hasLog(view.confirmations, date, entry.meal, userId)),
+      needsConfirmation(entry) &&
+      resolvable.some((person) => !hasLog(view.confirmations, date, entry.meal, person.member.userId)),
   )
 }

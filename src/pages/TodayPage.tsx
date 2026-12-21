@@ -21,6 +21,7 @@ import { stockNotices } from '@/lib/stockView'
 import { DAY_LOAD_FAILED } from '@/lib/today'
 import { DAY_PARAM, MEAL_PARAM, ROUTES, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
 import { todayWarnings } from '@/lib/dayWarnings'
+import { isNoPlanDay } from '@/lib/dayView'
 import { DaySummary } from './today/DaySummary'
 import { ExtraMealButton } from './today/ExtraMealButton'
 import { ExtraMealCard } from './today/ExtraMealCard'
@@ -150,6 +151,8 @@ export function TodayPage() {
   const [scope, setScope] = useDayScope()
   const { choosable, mine, shown } = scopedPeople(day.status === 'ready' ? day.people : [], scope, userId)
   const shownIds = shown.map((person) => person.member.userId)
+  // Día sin plan (mejora 104): marcado fuera todo el día en Plan, Hoy lo dice y las tarjetas van vacías.
+  const noPlanShown = day.status === 'ready' ? shown.filter((person) => isNoPlanDay(person, day.menu)) : []
   const todayLink = todayPath(today, today, undefined, scope)
   // Las reales más lo que se resuelve solo: lo de quien lo tenía «fuera» en el plan.
   const confirmations = day.status === 'ready' ? withAutoAway(day, date, now) : []
@@ -244,6 +247,17 @@ export function TodayPage() {
               userId={mine ? userId : null}
             />
           )}
+          {noPlanShown.length > 0 && (
+            <p className="text-body font-[650]">
+              Día sin plan
+              {noPlanShown.length < shown.length && (
+                <span className="font-normal text-muted-foreground">
+                  {' · '}
+                  {noPlanShown.map((person) => person.member.displayName).join(', ')}
+                </span>
+              )}
+            </p>
+          )}
           <DaySummary
             view={day}
             people={shown}
@@ -254,7 +268,7 @@ export function TodayPage() {
             now={now}
             isToday={isToday}
           />
-          {hasResolvableMeal({ menu: day.menu, confirmations }, date, now, shownIds) && (
+          {hasResolvableMeal({ menu: day.menu, people: day.people, confirmations }, date, now, shownIds) && (
             <Button asChild variant="outline" className="min-h-11 w-full">
               <Link to={resolveRangePath(scope, { from: date, to: date })}>
                 <CalendarCheck aria-hidden />

@@ -111,7 +111,8 @@ export const FOR_ME = 'yo'
 export const EDIT_PARAM = 'editar'
 // ?batido=1: al editar, el batido que se quedó sin marcar entra ya contado («Lo he tomado»).
 export const SHAKE_PARAM = 'batido'
-type ConfirmOptions = { mode?: 'fuera' | 'otra'; person?: string; edit?: boolean; shake?: boolean }
+// `como=plan`: en un día sin plan, la salida discreta «al final comí lo del plan» (mejora 104).
+type ConfirmOptions = { mode?: 'fuera' | 'otra' | 'plan'; person?: string; edit?: boolean; shake?: boolean }
 export function confirmMealPath(date: string, meal: MealType, options: ConfirmOptions = {}): string {
   const params = new URLSearchParams()
   if (options.mode) params.set('como', options.mode)

@@ -86,6 +86,12 @@ function todayIso(): string {
 }
 
 test('presupuesto de toques: ningún flujo de la app cuesta más toques de los presupuestados', async ({ page }, testInfo) => {
+  // Lo caliente no se presupuesta por encima de 2 ni subiendo la tabla: si un flujo diario necesita más,
+  // es un incumplimiento a corregir, no una cifra a retocar.
+  for (const flow of ['cambiarComidaHoy', 'confirmarTalCual', 'saltada', 'verFicha', 'fueraDeCasa', 'marcarComprado'] as const) {
+    expect(BUDGET[flow], `el presupuesto caliente «${flow}» pasa de 2`).toBeLessThanOrEqual(2)
+  }
+
   const stamp = `${testInfo.project.name}-${Date.now()}`
   // Hora fija (las 20:00 de hoy): desayuno, media mañana y almuerzo ya han empezado y «Ahora» es la primera
   // pendiente, así que el recorrido no depende de cuándo corra el test.

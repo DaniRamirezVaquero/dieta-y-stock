@@ -95,10 +95,11 @@ test('el presupuesto de lo caliente no pasa de dos toques', () => {
 })
 
 // Preparación común (no cuenta): casa, catálogo, perfil con medida y la dieta de ejemplo desde el lunes,
-// a hora fija (las 20:00 de hoy) para que «Ahora» y las comidas empezadas no dependan de cuándo corra el test.
+// a hora fija (las 08:30 de hoy, con el desayuno de «Ahora») para no depender de cuándo corra el test.
+// El recorrido de Hoy adelanta esa hora para que cada comida sea la de «Ahora» en su flujo.
 async function setup(page: Page, testInfo: { project: { name: string } }, prefix: string) {
   const stamp = `${testInfo.project.name}-${Date.now()}`
-  await page.clock.setFixedTime(new Date(`${todayIso()}T20:00:00`))
+  await page.clock.setFixedTime(new Date(`${todayIso()}T08:30:00`))
   // En Compra, todas las tiendas abiertas de partida, como quedan tras desplegarlas una vez (se recuerda).
   await page.addInitScript(() => {
     if (sessionStorage.getItem('app:shopping:foldedStores') === null) sessionStorage.setItem('app:shopping:foldedStores', '[]')
@@ -153,7 +154,8 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   taps.within('confirmarTalCual')
 
   flow = 'Hoy · Saltarse la siguiente comida pendiente (la media mañana pasa a ser «Ahora» al reabrir Hoy).'
-  // Hoy · Saltarse la siguiente comida pendiente (la media mañana pasa a ser «Ahora» al reabrir Hoy).
+  // Hoy · Saltarse la siguiente comida pendiente (a las 11:30 la media mañana es la de «Ahora»).
+  await page.clock.setFixedTime(new Date(`${todayIso()}T11:30:00`))
   await page.goto('/')
   const midMorning = mealCard(page, 'Media mañana')
   await expect(midMorning.getByRole('button', { name: 'Saltada', exact: true })).toBeVisible()
@@ -163,7 +165,8 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   taps.within('saltada')
 
   flow = 'Hoy · Ver la ficha de cocina de la comida de «Ahora» (el almuerzo).'
-  // Hoy · Ver la ficha de cocina de la comida de «Ahora» (el almuerzo).
+  // Hoy · Ver la ficha de cocina de la comida de «Ahora» (a las 15:00, el almuerzo).
+  await page.clock.setFixedTime(new Date(`${todayIso()}T15:00:00`))
   await page.goto('/')
   const lunch = mealCard(page, 'Almuerzo')
   await expect(lunch.getByRole('link', { name: 'Ver ficha' })).toBeVisible()

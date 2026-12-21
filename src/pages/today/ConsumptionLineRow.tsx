@@ -79,8 +79,8 @@ export function LineRow(props: LineRowProps) {
   const word = unit ? unitLabel(unit, quantity === null ? 0 : quantity / unit.grams) : quantityLabel(line, shownLine.quantity)
   return (
     <li className="flex min-h-[52px] flex-wrap items-start gap-x-2 gap-y-1 py-1.5">
-      {/* Base mínima: si el nombre no cabe en 7rem junto a la cantidad, esta baja de línea en vez de partirlo. */}
-      <div className="flex min-w-0 flex-[1_1_7rem] flex-col justify-center self-center">
+      {/* Base mínima: si el nombre no cabe en 5rem junto a la cantidad, esta baja de línea en vez de partirlo. */}
+      <div className="flex min-w-0 flex-[1_1_5rem] flex-col justify-center self-center">
         <span className="text-[14.5px] font-[650] break-words">{line.name}</span>
         <span id={infoId} className="text-label font-normal text-muted-foreground">
           {forWhom ? `${forWhom.charAt(0).toUpperCase()}${forWhom.slice(1)} · ` : ''}

@@ -22,12 +22,12 @@ const line: ProposalLine = {
 
 describe('LineRow', () => {
   // En «Sale del stock» conviven filas con «⋯» y sin él: sin `edit` se reserva su hueco para alinear cantidades,
-  // y la cantidad baja de línea antes que partir el nombre (base mínima de 7rem en su columna).
+  // y la cantidad baja de línea antes que partir el nombre (base mínima de 5rem en su columna).
   it('sin edit reserva el hueco de edición y puede bajar la cantidad de línea', () => {
     const { container } = render(<LineRow line={line} text="100" onChange={vi.fn()} stock={[]} invalid={false} />)
     const row = screen.getByText(LONG_NAME).closest('li')
     expect(row).toHaveClass('flex-wrap')
-    expect(screen.getByText(LONG_NAME).parentElement).toHaveClass('flex-[1_1_7rem]')
+    expect(screen.getByText(LONG_NAME).parentElement).toHaveClass('flex-[1_1_5rem]')
     expect(container.querySelector('.w-11')).not.toBeNull()
   })
 
@@ -66,7 +66,7 @@ describe('LineRow', () => {
     )
     const row = screen.getByText(LONG_NAME).closest('li')
     expect(row).toHaveClass('flex-wrap')
-    expect(screen.getByText(LONG_NAME).parentElement).toHaveClass('flex-[1_1_7rem]')
+    expect(screen.getByText(LONG_NAME).parentElement).toHaveClass('flex-[1_1_5rem]')
     expect(container.querySelector('.w-11')).toBeNull()
   })
 })

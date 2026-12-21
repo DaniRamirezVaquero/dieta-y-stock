@@ -9,7 +9,8 @@ import type { DayView } from '@/lib/dayView'
 import { extraIntakeOn, type ExtraMeal } from '@/lib/extraMeals'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { projectedDay } from '@/lib/dayProjection'
-import { dayIntake } from '@/lib/mealIntake'
+import { dayIntake, plannedMealMacros } from '@/lib/mealIntake'
+import { PROTEIN_MEALS, proteinMealDots } from '@/lib/proteinMeals'
 import { planKcalGap } from '@/lib/planCoverage'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { formatDecimal, formatSigned } from '@/lib/decimal'
@@ -127,6 +128,56 @@ type RowProps = {
   isToday: boolean
 }
 
+
+// Mejora 100: «Proteína por comida» con 4 puntos (desayuno, almuerzo, merienda, cena) bajo los macros.
+// Confirmada cuenta con lo registrado; sin confirmar, con lo previsto. Sin peso no sale la línea.
+function ProteinMealsLine({ entry, confirmations, date }: { entry: DayPerson; confirmations: MealConfirmation[]; date: string }) {
+  const weightKg = entry.status.status === 'ready' ? entry.status.target.weightKg : undefined
+  const proteinByMeal = Object.fromEntries(
+    PROTEIN_MEALS.map((meal) => {
+      const log = confirmations
+        .find((item) => item.date === date && item.meal === meal)
+        ?.logs.find((item) => item.userId === entry.member.userId)
+      const protein = log ? (log.macros?.protein ?? null) : (plannedMealMacros(entry, meal, entry.menu)?.protein ?? null)
+      return [meal, protein]
+    }),
+  )
+  const dots = proteinMealDots(proteinByMeal, weightKg)
+  if (!dots) return null
+  const full = dots.filter((dot) => dot === 1).length
+  const half = dots.filter((dot) => dot === 0.5).length
+  const count = full + half / 2
+  const countLabel = Number.isInteger(count) ? String(count) : count.toFixed(1).replace('.', ',')
+  return (
+    <span className={MACRO_LINE}>
+      <span className="sr-only">
+        {full} de 4 comidas con proteína suficiente{half > 0 ? ` y ${half} a medias` : ''}
+      </span>
+      <span aria-hidden className="flex items-center gap-2">
+        Proteína por comida
+        <span className="flex items-center gap-1.5">
+          {dots.map((dot, index) => (
+            <span
+              key={index}
+              data-protein-dot={dot === 1 ? 'filled' : dot === 0.5 ? 'half' : 'empty'}
+              className={cn(
+                'relative size-2.5 overflow-hidden rounded-full border',
+                dot === 1 ? 'border-transparent bg-person-1' : 'border-muted-foreground/50 bg-transparent',
+                dot === 1 && entry.person === 2 && 'bg-person-2',
+              )}
+            >
+              {dot === 0.5 && (
+                <span className={cn('absolute inset-y-0 left-0 w-1/2 bg-person-1', entry.person === 2 && 'bg-person-2')} />
+              )}
+            </span>
+          ))}
+        </span>
+        <span className="tabular-nums">{countLabel}/4</span>
+      </span>
+    </span>
+  )
+}
+
 // Plegada: kcal y la proteína frente a su objetivo. Un toque abre las tres barras de macros (el estado se recuerda).
 function TargetRow({ view, entry, portions, menu, people, confirmations, date, now, isToday }: RowProps) {
   const { member, person } = entry
@@ -172,6 +223,7 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
           <MacroParts intake={eaten ?? ZERO_MACROS} target={target} />{' '}
           <span className="whitespace-nowrap">plan {formatDecimal(planned.kcal, 0)} kcal</span>
         </span>
+        <ProteinMealsLine entry={entry} confirmations={confirmations} date={date} />
         {period && <span className={cn(MACRO_LINE, 'truncate')}>Etapa: {period.name}</span>}
       </button>
       <div id={panelId} hidden={!open} className={cn(open && 'flex flex-col gap-3')}>

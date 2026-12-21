@@ -75,6 +75,8 @@ export type DailyTarget = {
   carbsG: number
   method: 'katch_mcardle' | 'mifflin_st_jeor'
   leanMassKg: number | null
+  // Peso con el que se calculó (tendencia o última medida); lo usa el contador de proteína por comida (mejora 100).
+  weightKg?: number
   bmrKcal: number
   tdeeKcal: number
   carbsClamped: boolean
@@ -117,6 +119,7 @@ export function computeDailyTarget(input: TargetInput, on: Date): DailyTarget {
     carbsG: Math.round(Math.max(rawCarbs, 0)),
     method: leanMassKg === null ? 'mifflin_st_jeor' : 'katch_mcardle',
     leanMassKg,
+    weightKg,
     bmrKcal: Math.round(bmr),
     tdeeKcal: Math.round(tdee),
     carbsClamped: rawCarbs < 0,

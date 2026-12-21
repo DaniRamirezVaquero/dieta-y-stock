@@ -1452,6 +1452,9 @@ isOneToOne: false
 "load_starter_catalog":
 { Args: { "hid": string }; Returns: number
                            },
+"missing_shopping":
+{ Args: { "hid": string,"on_date": string,"person"?: string | null }; Returns: Json
+                           },
 "move_stock":
 { Args: { "hid": string,"item": string,"to_location": Database["public"]['Enums']["storage_location"] }; Returns: undefined
                            },

@@ -2,20 +2,31 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DayWarning } from '@/lib/dayWarnings'
+import type { MissingItem, MissingShopping } from '@/lib/missingShopping'
 import type { PendingMeal } from '@/lib/pendingMeals'
 import type { ThawReminder } from '@/lib/thawReminders'
 import { PendingSummary } from './PendingSummary'
 
-const mocks = vi.hoisted(() => ({ fetchPendingMeals: vi.fn() }))
+const mocks = vi.hoisted(() => ({ fetchPendingMeals: vi.fn(), fetchMissingShopping: vi.fn() }))
 vi.mock('@/lib/pendingMeals', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/pendingMeals')>()),
   fetchPendingMeals: mocks.fetchPendingMeals,
+}))
+vi.mock('@/lib/missingShopping', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/missingShopping')>()),
+  fetchMissingShopping: mocks.fetchMissingShopping,
 }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 const meal = (date: string, ...userIds: string[]): PendingMeal => ({ date, meal: 'lunch', userIds })
 const thawOf = (...names: string[]): ThawReminder[] =>
   names.map((name) => ({ kind: 'dish', id: name, name, date: '2026-11-13', meal: 'lunch', freezerItems: [], missingGrams: null, pack: null, cuts: [], packs: [] }))
+
+const missingItem = (name: string): MissingItem => ({ name, meal: 'lunch', mode: 'weighed', haveGrams: 0, needGrams: 500 })
+const missingOf = (today: string[], tomorrow: string[]): MissingShopping => ({
+  today: today.map(missingItem),
+  tomorrow: tomorrow.map(missingItem),
+})
 
 const shortfall = (name: string): DayWarning => ({
   key: `${name}-protein`, userId: name, name, kind: 'shortfall', grams: 41, reason: 'at_max', hasShake: false,
@@ -28,8 +39,10 @@ function setup(
   reloadKey = 0,
   warnings: DayWarning[] = [],
   who: { scope: 'mine' | 'house'; userId: string | null } = { scope: 'mine', userId: null },
+  missing: MissingShopping = missingOf([], []),
 ) {
   mocks.fetchPendingMeals.mockResolvedValue(pending ? { data: pending, error: null } : { data: null, error: { message: 'x' } })
+  mocks.fetchMissingShopping.mockResolvedValue({ data: missing, error: null })
   const ui = (key: number) => (
     <MemoryRouter>
       <PendingSummary householdId="h1" today="2026-11-13" thaw={thaw} warnings={warnings} reloadKey={key} {...who} />
@@ -40,7 +53,10 @@ function setup(
 }
 
 describe('PendingSummary', () => {
-  beforeEach(() => mocks.fetchPendingMeals.mockReset())
+  beforeEach(() => {
+    mocks.fetchPendingMeals.mockReset()
+    mocks.fetchMissingShopping.mockReset()
+  })
 
   const split = [meal('2026-11-11', 'u1'), meal('2026-11-12', 'u2')]
 
@@ -170,6 +186,53 @@ describe('PendingSummary', () => {
     it('con avisos y sin comidas ni descongelar sigue saliendo', async () => {
       setup([], [], 0, [shortfall('Dani')])
       expect(await screen.findByRole('link')).toHaveAttribute('href', '/pendientes')
+    })
+  })
+  describe('lo que falta comprar', () => {
+    it('solo falta para mañana: línea corta con el número, sin nombres, en calabaza', async () => {
+      setup([], [], 0, [], { scope: 'mine', userId: 'u1' }, missingOf([], ['Pechuga', 'Huevos', 'Leche']))
+      const link = await screen.findByRole('link', { name: 'Faltan 3 cosas para mañana · Ver pendientes' })
+      expect(link).toHaveAttribute('href', '/pendientes')
+      expect(link).toHaveClass('bg-warning-soft', 'text-warning-foreground')
+      expect(link).not.toHaveTextContent(/Pechuga|Huevos|Leche/)
+      expect(mocks.fetchMissingShopping).toHaveBeenCalledWith('h1', '2026-11-13', 'u1')
+    })
+
+    it('singular y hoy antes que mañana', async () => {
+      setup([], [], 0, [], { scope: 'mine', userId: 'u1' }, missingOf(['Pechuga'], ['Huevos', 'Leche']))
+      expect(
+        await screen.findByRole('link', { name: 'Falta 1 cosa para hoy · faltan 2 cosas para mañana · Ver pendientes' }),
+      ).toBeInTheDocument()
+    })
+
+    it('en «Casa» cuenta lo de la casa (sin persona) y lleva a «Pendientes» en «Casa»', async () => {
+      setup([], [], 0, [], { scope: 'house', userId: null }, missingOf([], ['Pechuga']))
+      const link = await screen.findByRole('link', { name: 'Falta 1 cosa para mañana · Ver pendientes' })
+      expect(link).toHaveAttribute('href', '/pendientes?vista=casa')
+      expect(mocks.fetchMissingShopping).toHaveBeenCalledWith('h1', '2026-11-13', null)
+    })
+
+    it('convive con descongelar y comidas: descongelar primero, luego la compra y las comidas', async () => {
+      setup([meal('2026-11-12')], thawOf('Salmón'), 0, [], { scope: 'mine', userId: null }, missingOf([], ['Pechuga', 'Huevos']))
+      expect(
+        await screen.findByRole('link', {
+          name: 'Descongela salmón · faltan 2 cosas para mañana · 1 comida por confirmar · Ver pendientes',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('al marcarlo comprado (entra en stock y se recuenta) el aviso desaparece', async () => {
+      const { rerender } = setup([], [], 0, [], { scope: 'mine', userId: 'u1' }, missingOf([], ['Pechuga']))
+      await screen.findByRole('link', { name: /Falta 1 cosa para mañana/ })
+      mocks.fetchMissingShopping.mockResolvedValue({ data: missingOf([], []), error: null })
+      rerender(1)
+      await vi.waitFor(() => expect(screen.queryByRole('link')).not.toBeInTheDocument())
+    })
+
+    it('si no se puede cargar lo que falta, la fila se queda con lo demás', async () => {
+      setup([meal('2026-11-12')], [])
+      mocks.fetchMissingShopping.mockResolvedValue({ data: null, error: { message: 'x' } })
+      expect(await screen.findByRole('link', { name: '1 comida por confirmar · Ver pendientes' })).toBeInTheDocument()
     })
   })
 })

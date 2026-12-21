@@ -86,6 +86,8 @@ function todayIso(): string {
 }
 
 test('presupuesto de toques: ningún flujo de la app cuesta más toques de los presupuestados', async ({ page }, testInfo) => {
+  // Un solo recorrido por toda la app sobre una misma casa: más largo que el límite por defecto.
+  test.setTimeout(120_000)
   // Lo caliente no se presupuesta por encima de 2 ni subiendo la tabla: si un flujo diario necesita más,
   // es un incumplimiento a corregir, no una cifra a retocar.
   for (const flow of ['cambiarComidaHoy', 'confirmarTalCual', 'saltada', 'verFicha', 'fueraDeCasa', 'marcarComprado'] as const) {

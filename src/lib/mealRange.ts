@@ -52,7 +52,12 @@ export function rangeMeals(
     if (people.length === 0) continue
     for (const entry of view.menu) {
       if (!needsConfirmation(entry)) continue
-      const missing = people.filter((person) => !hasLog(confirmations, date, entry.meal, person.member.userId))
+      const missing = people.filter(
+        (person) =>
+          // En la comida creada por el batido solo falta quien tiene el batido ahí.
+          (!entry.shakeCreated || person.portions?.shake?.meal === entry.meal) &&
+          !hasLog(confirmations, date, entry.meal, person.member.userId),
+      )
       if (missing.length === 0) {
         already += 1
         continue

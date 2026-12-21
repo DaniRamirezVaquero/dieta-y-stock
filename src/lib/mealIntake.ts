@@ -8,7 +8,8 @@ import { addMacros, macrosOfGrams, scaleMacros, ZERO_MACROS, type Macros } from 
 // Cuánto cuenta una comida hecha fuera de casa según lo que se estime (PRD).
 export const AWAY_FACTOR: Record<AwaySize, number> = { light: 0.75, normal: 1, heavy: 1.5 }
 
-const hasContent = (entry: MenuEntry) => entry.isFree || entry.option !== null
+// La comida creada por el batido no es parte del plan: no pesa en la parte del objetivo de una comida fuera.
+const hasContent = (entry: MenuEntry) => !entry.shakeCreated && (entry.isFree || entry.option !== null)
 
 // Lo planificado de esa persona en esa comida: sus cantidades (con el batido y lo añadido a mano) o, si la hace fuera en el plan,
 // su parte del objetivo del día. Sin objetivo (perfil o medida sin completar) no se sabe: null.

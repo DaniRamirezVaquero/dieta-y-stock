@@ -47,6 +47,50 @@ describe('buildDayView', () => {
   })
 })
 
+describe('buildDayView: el batido crea su comida (mejora 103)', () => {
+  const shakeProfiles = [DANIEL_PROFILE, LAURA_PROFILE].map((profile) => ({
+    ...profile,
+    proteinGPerKg: 4,
+    shakeEnabled: true,
+    shakeMeal: 'mid_morning' as const,
+    shakeFoodId: FOODS.whey.id,
+  }))
+
+  it('la dieta tipo no trae media mañana: aparece una sola, solo con el batido de cada uno', () => {
+    const view = buildDayView(dayData({ profiles: shakeProfiles }), DAY)
+    const created = view.menu.filter((entry) => entry.meal === 'mid_morning')
+    expect(created).toHaveLength(1)
+    expect(created[0]).toMatchObject({ shakeCreated: true, isFree: false })
+    expect(created[0].option?.name).toBe('Batido')
+    // En su sitio del día, entre desayuno y almuerzo.
+    expect(view.menu.map((entry) => entry.meal)).toEqual(['breakfast', 'mid_morning', 'lunch', 'snack', 'dinner'])
+    for (const person of view.people) {
+      expect(person.portions?.shake?.meal).toBe('mid_morning')
+      expect(person.portions?.meals.mid_morning?.macros.protein).toBeGreaterThan(0)
+      expect(person.menu.some((entry) => entry.meal === 'mid_morning')).toBe(true)
+    }
+  })
+
+  it('con la media mañana marcada fuera no se crea ni se pide el batido', () => {
+    const base = dayData({ profiles: shakeProfiles })
+    const view = buildDayView(
+      dayData({
+        profiles: shakeProfiles,
+        plan: {
+          ...base.plan,
+          away: [
+            { date: DAY, meal: 'mid_morning', userId: 'u1' },
+            { date: DAY, meal: 'mid_morning', userId: 'u2' },
+          ],
+        },
+      }),
+      DAY,
+    )
+    expect(view.menu.some((entry) => entry.meal === 'mid_morning')).toBe(false)
+    expect(view.people.every((person) => person.portions?.shake == null)).toBe(true)
+  })
+})
+
 describe('buildDayView: las dos sustituyen la comida por el batido (fase 36 H)', () => {
   it('van en un solo grupo aunque tuvieran opciones distintas', () => {
     const base = dayData()

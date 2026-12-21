@@ -10,6 +10,8 @@ export type MenuEntry = {
   slot: DietSlot
   option: DietOption | null
   isFree: boolean
+  // Mejora 103: la dieta no traía esta comida y la ha creado el batido de alguien; no es un bloque de la dieta.
+  shakeCreated?: boolean
 }
 // Qué opción del bloque se come ese día.
 export type PickOption = (slot: DietSlot, diet: DietSummary) => DietOption | null

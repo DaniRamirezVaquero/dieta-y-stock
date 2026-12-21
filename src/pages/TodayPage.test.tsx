@@ -820,15 +820,18 @@ describe('TodayPage', () => {
     expect(await screen.findByText(/y ya cuenta el batido/)).toBeInTheDocument()
   })
 
-  it('mejora 78: sin la comida del batido del perfil, el comodín sale en la otra y lo dice', async () => {
+  it('mejora 103: sin la comida del batido del perfil, el batido la crea y se puede confirmar', async () => {
     const hungry = { ...DANIEL_PROFILE, proteinGPerKg: 4, shakeEnabled: true, shakeFoodId: FOODS.whey.id, shakeMeal: 'mid_morning' as const }
     mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: [hungry, dayData().profiles[1]] }), error: null })
     setup()
 
     await expandAll()
+    const midMorning = (await screen.findByRole('heading', { name: 'Batido' })).closest('article') as HTMLElement
+    expect(midMorning).toHaveTextContent(/Media mañana/)
+    expect(midMorning).toHaveTextContent(/Batido\s*\d+ g/)
+    expect(midMorning).not.toHaveTextContent('Batido en la merienda')
     const snack = (await screen.findByRole('heading', { name: 'Yogur' })).closest('article') as HTMLElement
-    expect(snack).toHaveTextContent(/\+ Batido/)
-    expect(snack).toHaveTextContent('Batido en la merienda: hoy no hay media mañana')
+    expect(snack).not.toHaveTextContent(/Batido/)
   })
 
   it('el batido muestra su dosis en gramos, no en cacitos, y no pasa de 40 g de proteína', async () => {

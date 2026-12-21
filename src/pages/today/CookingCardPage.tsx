@@ -6,6 +6,7 @@ import { Field } from '@/components/Field'
 import { Loading } from '@/components/Loading'
 import { PageHeader } from '@/components/PageHeader'
 import { PersonDot } from '@/components/PersonDot'
+import { ShownQuantityText } from '@/components/ShownQuantityText'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { buildCookingCard, potGrams, type CookingCard } from '@/lib/cookingCard'
@@ -106,7 +107,7 @@ function RecipeCards({ recipe }: { recipe: Recipe }) {
                   {line.name}
                 </Link>
                 <span className="text-body font-[650] tabular-nums">
-                  {line.total}
+                  <ShownQuantityText quantity={line.total} />
                   {line.note === 'batch' && <small className="text-label font-normal text-muted-foreground"> (para varios días)</small>}
                 </span>
               </p>
@@ -116,7 +117,8 @@ function RecipeCards({ recipe }: { recipe: Recipe }) {
                     const { member, person } = cooks.find((cook) => cook.member.userId === item.userId) as DayPerson
                     return (
                       <span key={item.userId} className="inline-flex items-center gap-1.5">
-                        <PersonDot name={member.displayName} person={person} /> {item.text}
+                        <PersonDot name={member.displayName} person={person} />{' '}
+                        {item.quantity ? <ShownQuantityText quantity={item.quantity} align="start" /> : '–'}
                       </span>
                     )
                   })}

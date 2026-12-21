@@ -662,7 +662,7 @@ describe('ConfirmMealPage', () => {
     expect(within(card.getByRole('list', { name: 'Laura' })).getByRole('textbox', { name: 'Zanahoria · Laura' })).toBeInTheDocument()
     expect(within(card.getByRole('list', { name: 'Daniel' })).getByText(/nevera/)).toBeInTheDocument()
     expect(card.queryByText(/para los dos/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Zanahoria · Daniel' })).toHaveAccessibleDescription(/^No hay en casa\s*$/)
+    expect(screen.getByRole('textbox', { name: 'Zanahoria · Daniel' })).toHaveAccessibleDescription(/^No hay en casa · 1 ud\s*$/)
   })
 
   it('con una persona fuera no dice «para los dos»', async () => {
@@ -679,7 +679,7 @@ describe('ConfirmMealPage', () => {
     setup(`/comida/${DAY}/lunch`)
 
     const field = await findCarrotField()
-    expect(field).toHaveAccessibleDescription(/^No hay en casa\s*$/)
+    expect(field).toHaveAccessibleDescription(/^No hay en casa · 1 ud\s*$/)
     await user.clear(field)
     await user.type(field, 'abc')
     expect(field).toHaveAccessibleDescription(/De 0 a 100.000 g./)

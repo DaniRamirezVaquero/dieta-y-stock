@@ -64,3 +64,18 @@ export function pluralizeUnit(count: number, unit: string): string {
   const word = name.length <= SHORT_UNIT_MAX_LENGTH ? name : pluralizeName(name)
   return `${shown} ${word}`
 }
+
+// Una cantidad tal como se enseña, con sus gramos equivalentes aparte (mejora 129, revisada el
+// 21-12-2026): se ve solo la unidad casera («1½ puñados») y los gramos («45 g») quedan ocultos hasta
+// tocarla, para no enseñar las dos cifras a la vez. Sin unidad, el texto ya va en gramos y no hay
+// equivalencia que consultar; sin gramos definidos tampoco (nada inventado).
+export type ShownQuantity = { text: string; gramsText: string | null }
+
+export function shownQuantity(amount: number, unitName: string | null, grams: number | null): ShownQuantity {
+  const name = unitName?.trim().toLocaleLowerCase('es')
+  if (!name || name === 'g' || name === 'gramos') return { text: `${formatNumber(grams ?? amount)} g`, gramsText: null }
+  return {
+    text: pluralizeUnit(amount, unitName as string),
+    gramsText: grams === null ? null : `${formatNumber(grams)} g`,
+  }
+}

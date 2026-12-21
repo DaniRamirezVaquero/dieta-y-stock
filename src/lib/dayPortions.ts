@@ -55,6 +55,9 @@ export type FixedLine = {
   alwaysAtHome: boolean
   amount: number | null
   unitName: string | null
+  // Gramos de una unidad casera; null si la cantidad ya va en gramos o la unidad no los tiene definidos
+  // (sin ellos no se enseña equivalencia: `grams` valdría lo mismo que `amount`, mejora 129).
+  unitGrams: number | null
   grams: number | null
   basis: 'serving' | 'batch' | null
   counts: boolean
@@ -156,6 +159,7 @@ function entryLines(entry: MenuEntry, catalog: Catalog, includeLoose: boolean): 
         alwaysAtHome: food.isStaple,
         amount: item.amount,
         unitName: item.unitName,
+        unitGrams: item.unitGrams,
         grams: item.amount === null ? null : gramsOf(item.amount, item.unitGrams),
         basis: 'serving',
         counts: item.amount !== null,
@@ -182,6 +186,7 @@ function dishLines(dish: Dish, catalog: Catalog): FixedLine[] {
           alwaysAtHome: food.isStaple,
           amount: ingredient.amount,
           unitName: ingredient.unitName,
+          unitGrams: ingredient.unitGrams,
           grams: ingredient.amount === null ? null : gramsOf(ingredient.amount, ingredient.unitGrams),
           basis: ingredient.basis,
           counts: ingredient.countsKcal && ingredient.amount !== null,

@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { Loading } from '@/components/Loading'
 import { PageHeader } from '@/components/PageHeader'
+import { ShownQuantityText } from '@/components/ShownQuantityText'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
@@ -86,7 +87,7 @@ export function DishDetailPage() {
                     {line.name}
                     {line.prep && <span className="text-muted-foreground"> · {line.prep}</span>}
                   </span>
-                  <span className="text-body font-[650] whitespace-nowrap tabular-nums">{line.quantity}</span>
+                  <ShownQuantityText quantity={line.quantity} className="text-body font-[650] whitespace-nowrap tabular-nums" />
                 </p>
                 <p className="text-label font-normal text-muted-foreground">{line.detail}</p>
               </li>

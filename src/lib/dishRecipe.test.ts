@@ -43,11 +43,26 @@ describe('dishRecipeLines', () => {
         ],
       }),
     )
-    expect(lines.map((line) => [line.name, line.quantity, line.detail])).toEqual([
-      ['Zanahoria', '1 ud (80 g)', 'Periférico · por persona'],
+    expect(lines.map((line) => [line.name, line.quantity.text, line.detail])).toEqual([
+      ['Zanahoria', '1 ud', 'Periférico · por persona'],
       ['Patata', '100 g', 'Periférico · por persona'],
-      ['Cebolla', '1 ud (120 g)', 'Periférico · por tanda'],
+      ['Cebolla', '1 ud', 'Periférico · por tanda'],
       ['Sal', 'a gusto', 'Básico de despensa'],
+    ])
+  })
+
+  it('un periférico en puñados enseña solo puñados, con los gramos ocultos; sin gramos definidos, sin equivalencia', () => {
+    const lines = dishRecipeLines(
+      dish({
+        ingredients: [
+          ingredient({ foodName: 'Queso rallado', amount: 1.5, unitName: 'puñado', unitGrams: 30, basis: 'serving' }),
+          ingredient({ foodName: 'Frutos secos', amount: 2, unitName: 'puñado', unitGrams: null, basis: 'serving' }),
+        ],
+      }),
+    )
+    expect(lines.map((line) => line.quantity)).toEqual([
+      { text: '1½ puñados', gramsText: '45 g' },
+      { text: '2 puñados', gramsText: null },
     ])
   })
 
@@ -61,14 +76,14 @@ describe('dishRecipeLines', () => {
         ],
       }),
     )
-    expect(lines[0]).toMatchObject({ quantity: '60–90 g', detail: 'Hidrato principal · 50 % · rango por ración' })
-    expect(lines[1]).toMatchObject({ quantity: 'hasta 250 g', detail: 'Proteína principal · rango por ración' })
-    expect(lines[2]).toMatchObject({ quantity: 'desde 40 g' })
+    expect(lines[0]).toMatchObject({ quantity: { text: '60–90 g', gramsText: null }, detail: 'Hidrato principal · 50 % · rango por ración' })
+    expect(lines[1]).toMatchObject({ quantity: { text: 'hasta 250 g', gramsText: null }, detail: 'Proteína principal · rango por ración' })
+    expect(lines[2]).toMatchObject({ quantity: { text: 'desde 40 g', gramsText: null } })
   })
 
   it('principal sin rango: ninguna cantidad inventada', () => {
     const [line] = dishRecipeLines(dish({ ingredients: [ingredient({ foodName: 'Pollo', role: 'main_protein' })] }))
-    expect(line.quantity).toBe('—')
+    expect(line.quantity).toEqual({ text: '—', gramsText: null })
     expect(line.detail).toContain('sin cantidad fija')
   })
 
@@ -78,7 +93,7 @@ describe('dishRecipeLines', () => {
       ingredients: [ingredient({ foodName: 'Calabacín', role: 'main_carb', minAmount: 100, maxAmount: 200 })],
     })
     expect(dishRecipeLines(fixed)[0]).toMatchObject({
-      quantity: '300 g',
+      quantity: { text: '300 g', gramsText: null },
       detail: 'Hidrato principal · gramos de referencia de la receta',
     })
     expect(dishTotalServingText(fixed)).toBe('350–450 g por persona')

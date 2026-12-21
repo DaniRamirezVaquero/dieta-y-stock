@@ -68,13 +68,18 @@ test('importa una dieta, resuelve un nombre, la ve vigente y reimporta reutiliza
   await page.getByRole('link', { name: 'Dietas' }).first().click()
   await expect(page.getByText(/Vigente|Próxima/)).toBeVisible()
 
-  // El plato nuevo trae sus pasos y se pueden ver y editar en la biblioteca
+  // El plato nuevo trae sus pasos: se ven en su ficha y se editan desde ella en la biblioteca
   await page.goto('/mas/platos')
   await page.getByRole('link', { name: /Pollo al curry con arroz/ }).click()
+  await expect(page.getByRole('heading', { name: 'Pollo al curry con arroz' })).toBeVisible()
+  await expect(page.getByText('Sirve sobre el arroz basmati cocido.')).toBeVisible()
+  await page.getByRole('link', { name: 'Editar plato' }).click()
   await expect(page.getByRole('textbox', { name: 'Paso 4' })).toHaveValue('Sirve sobre el arroz basmati cocido.')
   await page.getByRole('button', { name: 'Quitar paso 4' }).click()
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Platos' })).toBeVisible()
+  // Al guardar un plato ya guardado se vuelve a su ficha, ya sin el paso quitado.
+  await expect(page.getByRole('heading', { name: 'Pollo al curry con arroz' })).toBeVisible()
+  await expect(page.getByText('Sirve sobre el arroz basmati cocido.')).toHaveCount(0)
   await page.goto('/mas/dietas')
 
   // Reimportación: nada que revisar, el plato sale de la biblioteca

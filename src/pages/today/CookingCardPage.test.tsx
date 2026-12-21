@@ -57,7 +57,7 @@ describe('CookingCardPage', () => {
     expect(screen.getByText('Almuerzo · martes 3 nov · para los 2')).toBeInTheDocument()
     const ingredients = screen.getByRole('heading', { name: 'Ingredientes' }).closest('div') as HTMLElement
     expect(within(ingredients).getByText('Pechuga de pollo')).toBeInTheDocument()
-    expect(within(ingredients).getByText('2 ud')).toBeInTheDocument()
+    expect(within(ingredients).getByText('2 ud · 160 g')).toBeInTheDocument()
     expect(within(ingredients).getByText('AOVE')).toBeInTheDocument()
     expect(screen.getByText('Sofríe la cebolla.')).toBeInTheDocument()
     expect(screen.getByText('Es una orientación: manda la pauta de tu nutricionista.')).toBeInTheDocument()

@@ -1,7 +1,7 @@
 import { ROLE_LABEL } from '@/lib/catalogLabels'
 import type { Dish, DishIngredient } from '@/lib/dishes'
 import { formatNumber, gramsOf } from '@/lib/nutrition'
-import { pluralizeUnit } from '@/lib/text'
+import { quantityWithGramsText } from '@/lib/text'
 
 // Ficha suelta de un plato guardado (mejora 130): la receta base tal como está guardada, por persona y
 // sin escalar a ningún objetivo. El escalado solo ocurre al añadir el plato a una comida del día.
@@ -10,7 +10,7 @@ export type DishRecipeLine = {
   name: string
   // Corte o preparación guardado («en filetes»); null si no hay.
   prep: string | null
-  // Cantidad base escrita para cocinar («100 g», «1 ud (80 g)», «60–90 g»); nunca una cantidad inventada.
+  // Cantidad base escrita para cocinar («100 g», «1 ud · 80 g», «60–90 g»); nunca una cantidad inventada.
   quantity: string
   // Qué es esa cantidad («Periférico · por tanda», «Proteína principal · rango por ración»).
   detail: string
@@ -18,12 +18,12 @@ export type DishRecipeLine = {
 
 const gramsText = (grams: number): string => `${formatNumber(grams)} g`
 
-// «100 g», «1 ud (80 g)»: la unidad casera lleva sus gramos al lado, como en el resto de la app.
+// «100 g», «1½ puñados · 45 g»: la unidad casera lleva los gramos que descuenta (mejora 129).
 function amountText(ingredient: DishIngredient): string | null {
   if (ingredient.amount === null) return null
   if (ingredient.unitName === null) return gramsText(ingredient.amount)
-  const unit = pluralizeUnit(ingredient.amount, ingredient.unitName)
-  return ingredient.unitGrams === null ? unit : `${unit} (${gramsText(gramsOf(ingredient.amount, ingredient.unitGrams))})`
+  const grams = ingredient.unitGrams === null ? null : gramsOf(ingredient.amount, ingredient.unitGrams)
+  return quantityWithGramsText(ingredient.amount, ingredient.unitName, grams)
 }
 
 // La principal no guarda cantidad fija: la dimensiona el motor. En la ficha va su rango por ración si lo

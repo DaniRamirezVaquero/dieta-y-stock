@@ -91,6 +91,17 @@ describe('consumptionProposal', () => {
     expect(batch).toBeNull()
   })
 
+  it('un fijo en unidad casera lleva su unidad junto a los gramos que descuenta', () => {
+    const { lines } = consumptionProposal({ meal: 'lunch', view, eaters: BOTH, stock: [], batch: null, date: DAY, started: false })
+    // La zanahoria va en «ud» (80 g) y no es unidad de ración ni de compra: el campo va en gramos
+    // y la pista enseña la unidad, para contrastar lo echado con lo descontado (mejora 129).
+    const carrot = lines.find((line) => line.key === `fixed:${FOODS.zanahoria.id}:u1`)
+    expect(carrot).toMatchObject({ quantity: 80, fieldUnit: null, householdUnit: { name: 'ud', grams: 80 } })
+    // Lo que ya va en gramos no gana una unidad inventada.
+    const chicken = lines.find((line) => line.key === `main:${FOODS.pollo.id}:u1`)
+    expect(chicken?.householdUnit).toBeNull()
+  })
+
   it('cada línea de una persona cubre solo a esa persona', () => {
     const prepared = item({ id: 'p1', foodId: null, dishId: LENTEJAS_CON_POLLO.id, quantity: 3 })
     for (const stock of [[], [prepared]]) {

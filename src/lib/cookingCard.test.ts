@@ -80,7 +80,7 @@ describe('buildCookingCard', () => {
     const { catalog, menu, daniel, laura } = setup(diet, new Map([[dish.id, dish]]))
     const lines = buildCookingCard(entryOf(menu, 'lunch'), [daniel, laura], catalog).lines
     const byName = (name: string) => lines.find((line) => line.name === name)!
-    expect(byName('Zanahoria')).toMatchObject({ total: '2 ud', note: null, perPerson: null })
+    expect(byName('Zanahoria')).toMatchObject({ total: '2 ud · 160 g', note: null, perPerson: null })
     expect(byName('Yogur natural')).toMatchObject({ total: '100 g', note: 'batch' })
     expect(byName('AOVE')).toMatchObject({ total: 'a gusto', note: 'to_taste' })
     expect(byName('Pavo')).toMatchObject({ total: '40 g', note: null })
@@ -93,10 +93,10 @@ describe('buildCookingCard', () => {
     const diet = makeDiet('dx', '2026-10-26', [slot('lunch', [option('Huevos', [dishItem(dish)])])])
     const { catalog, menu } = setup(diet, new Map([[dish.id, dish]]))
     const card = buildCookingCard(entryOf(menu, 'lunch'), [dayOf('a', 'lunch', [eggs]), dayOf('b', 'lunch', [lessEggs])], catalog)
-    expect(card.lines[0]).toMatchObject({ total: '3 ud' })
+    expect(card.lines[0]).toMatchObject({ total: '3 ud · 180 g' })
     expect(card.lines[0].perPerson).toEqual([
-      { userId: 'a', text: '2 ud' },
-      { userId: 'b', text: '1 ud' },
+      { userId: 'a', text: '2 ud · 120 g' },
+      { userId: 'b', text: '1 ud · 60 g' },
     ])
   })
 
@@ -165,7 +165,7 @@ describe('buildCookingCard', () => {
       { userId: 'b', text: '50 g' },
     ])
     const eggs = [portion(FOODS.huevo.id, 120, { ingredientId: 'x', units: 2, unitName: 'ud' }), portion(FOODS.huevo.id, 60, { ingredientId: 'y', units: 1, unitName: 'ud' })]
-    expect(buildCookingCard(entryOf(menu, 'lunch'), [dayOf('a', 'lunch', eggs)], catalog).lines[0].total).toBe('3 ud')
+    expect(buildCookingCard(entryOf(menu, 'lunch'), [dayOf('a', 'lunch', eggs)], catalog).lines[0].total).toBe('3 ud · 180 g')
   })
 
   it('funde las líneas fijas del mismo alimento y da claves únicas', () => {
@@ -188,7 +188,7 @@ describe('buildCookingCard', () => {
     const lines = buildCookingCard(entryOf(menu, 'lunch'), [daniel, laura], catalog).lines
     const named = (name: string) => lines.filter((line) => line.name === name)
     expect(named('Zanahoria')).toHaveLength(1)
-    expect(named('Zanahoria')[0].total).toBe('4 ud')
+    expect(named('Zanahoria')[0].total).toBe('4 ud · 320 g')
     expect(named('Yogur natural')[0]).toMatchObject({ total: '200 g', note: 'batch' })
     expect(named('AOVE')).toHaveLength(1)
     expect(named('Pavo')).toHaveLength(2)
@@ -207,10 +207,24 @@ describe('buildCookingCard', () => {
     expect(shares([dishItem(dish), loose])).toEqual(shares([dishItem(dish)]))
   })
 
+  it('un periférico en puñados enseña puñados y gramos; sin gramos definidos, solo la unidad', () => {
+    const dish = makeDish('d-q', 'Con queso', [
+      main(FOODS.pollo, 'main_protein'),
+      ingredient(FOODS.yogur, { id: 'i-queso', role: 'peripheral', amount: 1.5, unitName: 'puñado', unitGrams: 30, basis: 'serving' }),
+      ingredient(FOODS.pavo, { id: 'i-sin-gramos', role: 'peripheral', amount: 2, unitName: 'puñado', unitGrams: null, basis: 'serving' }),
+    ])
+    const diet = makeDiet('dx', '2026-10-26', [slot('lunch', [option('Con queso', [dishItem(dish)])])])
+    const { catalog, menu, daniel, laura } = setup(diet, new Map([[dish.id, dish]]))
+    const lines = buildCookingCard(entryOf(menu, 'lunch'), [daniel, laura], catalog).lines
+    // Por ración 1½ puñados · 45 g; para los dos, el doble de ambas cifras.
+    expect(lines.find((line) => line.name === 'Yogur natural')?.total).toBe('3 puñados · 90 g')
+    expect(lines.find((line) => line.name === 'Pavo')?.total).toBe('4 puñados')
+  })
+
   it('un elemento de la opción que es un alimento fijo cuenta ×comensales', () => {
     const diet = makeDiet('dx', '2026-10-26', [slot('breakfast', [option('Tostadas', [foodItem(FOODS.pan, 2, { name: 'tostada', grams: 30 })])])])
     const { catalog, menu, daniel, laura } = setup(diet)
-    expect(buildCookingCard(entryOf(menu, 'breakfast'), [daniel, laura], catalog).lines[0].total).toBe('4 tostadas')
+    expect(buildCookingCard(entryOf(menu, 'breakfast'), [daniel, laura], catalog).lines[0].total).toBe('4 tostadas · 120 g')
   })
 })
 

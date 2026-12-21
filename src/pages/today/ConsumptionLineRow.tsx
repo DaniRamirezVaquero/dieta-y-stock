@@ -5,7 +5,9 @@ import { formatDecimal } from '@/lib/decimal'
 import { forWhomText } from '@/lib/mealConfirmationText'
 import { allocationText } from '@/lib/mealAllocation'
 import { MAX_GRAMS, MAX_SERVINGS, quantityLabel, type ProposalLine } from '@/lib/mealConsumption'
+import { roundToQuarter } from '@/lib/fractions'
 import { lineAmount, unitLabel } from '@/lib/mealUnits'
+import { pluralizeUnit } from '@/lib/text'
 import { cn } from '@/lib/utils'
 import { AmountField } from './AmountField'
 import { RemovedNote, RowButtons, useRestoreFocus, type RowEdit } from './RowActions'
@@ -77,6 +79,14 @@ export function LineRow(props: LineRowProps) {
     )
   }
   const word = unit ? unitLabel(unit, quantity === null ? 0 : quantity / unit.grams) : quantityLabel(line, shownLine.quantity)
+  // La unidad casera de la receta junto a los gramos del campo («45 g · 1½ puñados» en la nota),
+  // recalculada con lo escrito: si se cambia la cantidad, los puñados cambian con ella (mejora 129).
+  const household = !unit && quantity !== null && quantity > 0 ? (line.householdUnit ?? null) : null
+  const householdQuarters = household ? roundToQuarter((quantity as number) / household.grams) : 0
+  const householdText =
+    household && householdQuarters >= 0.25 && Math.abs((quantity as number) - householdQuarters * household.grams) <= 0.06
+      ? pluralizeUnit(householdQuarters, household.name)
+      : null
   return (
     <li className="flex min-h-[52px] flex-wrap items-start gap-x-2 gap-y-1 py-1.5">
       {/* Base mínima: si el nombre no cabe en 5rem junto a la cantidad, esta baja de línea en vez de partirlo. */}
@@ -87,7 +97,7 @@ export function LineRow(props: LineRowProps) {
           {allocation.short > 0 && allocation.text !== 'No hay en casa'
             ? `${allocation.text} · faltan ${formatDecimal(allocation.short)} ${quantityLabel(line, allocation.short)}`
             : allocation.text}
-          {line.hint && !unit && allocation.short === 0 && !culillo?.used ? ` · ${line.hint}` : ''}
+          {householdText ? ` · ${householdText}` : line.hint && !unit && allocation.short === 0 && !culillo?.used ? ` · ${line.hint}` : ''}
           {culilloText && <span className="tabular-nums"> · {culilloText}</span>}
         </span>
         {culillo && (culillo.used || asProposed) && (
@@ -104,11 +114,19 @@ export function LineRow(props: LineRowProps) {
       {edit ? <RowButtons name={label} edit={edit} /> : reserveEditSlot ? <span aria-hidden className="w-11 shrink-0" /> : null}
       <div className="ml-auto flex shrink-0 flex-col items-end gap-0.5">
         {readOnly ? (
-          // El mismo hueco que el campo, para que las cifras queden alineadas.
-          <span className="flex min-h-11 w-[150px] items-center justify-end gap-1 pr-3 tabular-nums">
-            <span className="text-base font-[650]">{text === '' ? '—' : text}</span>
-            <span id={unitId} className="text-label font-normal text-muted-foreground">{word}</span>
-          </span>
+          <>
+            {/* El mismo hueco que el campo, para que las cifras queden alineadas. */}
+            <span className="flex min-h-11 w-[150px] items-center justify-end gap-1 pr-3 tabular-nums">
+              <span className="text-base font-[650]">{text === '' ? '—' : text}</span>
+              <span id={unitId} className="text-label font-normal text-muted-foreground">{word}</span>
+            </span>
+            {/* En unidad casera, los gramos que se descuentan, como bajo el campo editable (mejora 129). */}
+            {unit && quantity !== null && (
+              <span className="pr-1 text-label font-normal tabular-nums text-muted-foreground">
+                = {formatDecimal(quantity, 2)} g
+              </span>
+            )}
+          </>
         ) : (
           <AmountField
             ref={inputRef}

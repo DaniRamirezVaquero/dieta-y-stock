@@ -7,8 +7,7 @@ import {
   type FixedLine,
   type MainPortion,
 } from '@/lib/dayPortions'
-import { formatNumber } from '@/lib/nutrition'
-import { pluralizeUnit } from '@/lib/text'
+import { quantityWithGramsText } from '@/lib/text'
 
 export type CardLine = {
   // Único dentro de la ficha: el mismo alimento puede salir como principal y como fijo.
@@ -32,12 +31,13 @@ const PERCENT_TOTAL = 100
 const EXACT_SCALE = 1e6
 const TO_TASTE_TEXT = 'a gusto'
 
-// «275 g», «2 ud», «3 cucharadas»; sin unidad, gramos.
-const quantityText = (amount: number, unitName: string | null): string =>
-  unitName === null ? `${formatNumber(amount)} g` : pluralizeUnit(amount, unitName)
+// «275 g», «2 ud · 160 g», «1½ puñados · 45 g»: la unidad casera lleva los gramos que descuenta (mejora 129).
+const quantityText = quantityWithGramsText
 
 const portionText = (portion: MainPortion): string =>
-  portion.units === null ? quantityText(portion.grams, null) : quantityText(portion.units, portion.unitName)
+  portion.units === null
+    ? quantityText(portion.grams, null, portion.grams)
+    : quantityText(portion.units, portion.unitName, portion.grams)
 
 // Reparte 100 en enteros proporcionales a los pesos (mayor resto); sin pesos, a partes iguales.
 function percentages(weights: number[]): number[] {
@@ -80,7 +80,7 @@ function mainLines(entry: MenuEntry, portions: DayPortions[]): CardLine[] {
       key: `${first.foodId}-main`,
       foodId: first.foodId,
       name: first.foodName,
-      total: first.units === null ? quantityText(grams, null) : quantityText(units, first.unitName),
+      total: first.units === null ? quantityText(grams, null, grams) : quantityText(units, first.unitName, grams),
       perPerson: eaten.map((item) => ({ userId: item.userId, text: item.portion ? portionText(item.portion) : '–' })),
       note: null,
     }
@@ -89,18 +89,30 @@ function mainLines(entry: MenuEntry, portions: DayPortions[]): CardLine[] {
 
 // Lo fijo se fusiona por alimento y base: lo de cada ración suma entre sí, igual que lo de la tanda.
 function fixedCardLines(fixed: FixedLine[], diners: number): CardLine[] {
-  const merged = new Map<string, { line: FixedLine; amount: number | null }>()
+  const merged = new Map<string, { line: FixedLine; amount: number | null; grams: number | null }>()
   for (const line of fixed) {
     const kind = line.amount === null ? 'to_taste' : line.basis === 'batch' ? 'batch' : 'serving'
-    const key = kind === 'to_taste' ? `${line.foodId}-to_taste` : `${line.foodId}-${kind}-${line.unitName ?? 'g'}`
+    // La equivalencia forma parte de la clave: el mismo nombre con otros gramos por unidad no se funde.
+    const key =
+      kind === 'to_taste' ? `${line.foodId}-to_taste` : `${line.foodId}-${kind}-${line.unitName ?? 'g'}-${line.unitGrams ?? ''}`
     const previous = merged.get(key)
-    merged.set(key, { line, amount: line.amount === null ? null : (previous?.amount ?? 0) + line.amount })
+    merged.set(key, {
+      line,
+      amount: line.amount === null ? null : (previous?.amount ?? 0) + line.amount,
+      grams: line.grams === null ? null : (previous?.grams ?? 0) + line.grams,
+    })
   }
-  return [...merged.entries()].map(([key, { line, amount }]): CardLine => {
+  return [...merged.entries()].map(([key, { line, amount, grams }]): CardLine => {
     const base = { key, foodId: line.foodId, name: line.foodName, perPerson: null }
     if (amount === null) return { ...base, total: TO_TASTE_TEXT, note: 'to_taste' }
-    if (line.basis === 'batch') return { ...base, total: quantityText(amount, line.unitName), note: 'batch' }
-    return { ...base, total: quantityText(amount * diners, line.unitName), note: null }
+    // Sin gramos definidos para la unidad no hay equivalencia que enseñar (mejora 129).
+    const equivalence = line.unitName !== null && line.unitGrams === null ? null : grams
+    if (line.basis === 'batch') return { ...base, total: quantityText(amount, line.unitName, equivalence), note: 'batch' }
+    return {
+      ...base,
+      total: quantityText(amount * diners, line.unitName, equivalence === null ? null : equivalence * diners),
+      note: null,
+    }
   })
 }
 

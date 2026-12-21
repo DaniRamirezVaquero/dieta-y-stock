@@ -44,11 +44,23 @@ describe('dishRecipeLines', () => {
       }),
     )
     expect(lines.map((line) => [line.name, line.quantity, line.detail])).toEqual([
-      ['Zanahoria', '1 ud (80 g)', 'Periférico · por persona'],
+      ['Zanahoria', '1 ud · 80 g', 'Periférico · por persona'],
       ['Patata', '100 g', 'Periférico · por persona'],
-      ['Cebolla', '1 ud (120 g)', 'Periférico · por tanda'],
+      ['Cebolla', '1 ud · 120 g', 'Periférico · por tanda'],
       ['Sal', 'a gusto', 'Básico de despensa'],
     ])
+  })
+
+  it('un periférico en puñados enseña los gramos; sin gramos definidos, solo la unidad', () => {
+    const lines = dishRecipeLines(
+      dish({
+        ingredients: [
+          ingredient({ foodName: 'Queso rallado', amount: 1.5, unitName: 'puñado', unitGrams: 30, basis: 'serving' }),
+          ingredient({ foodName: 'Frutos secos', amount: 2, unitName: 'puñado', unitGrams: null, basis: 'serving' }),
+        ],
+      }),
+    )
+    expect(lines.map((line) => line.quantity)).toEqual(['1½ puñados · 45 g', '2 puñados'])
   })
 
   it('la principal enseña su rango por ración, entero o de un solo lado', () => {

@@ -64,3 +64,12 @@ export function pluralizeUnit(count: number, unit: string): string {
   const word = name.length <= SHORT_UNIT_MAX_LENGTH ? name : pluralizeName(name)
   return `${shown} ${word}`
 }
+
+// «1½ puñados · 45 g»: la unidad casera con los gramos que descuenta, para contrastar lo echado con lo
+// descontado (mejora 129). Sin unidad, solo gramos; sin gramos definidos, solo la unidad (nada inventado).
+export function quantityWithGramsText(amount: number, unitName: string | null, grams: number | null): string {
+  const name = unitName?.trim().toLocaleLowerCase('es')
+  if (!name || name === 'g' || name === 'gramos') return `${formatNumber(grams ?? amount)} g`
+  const unit = pluralizeUnit(amount, unitName as string)
+  return grams === null ? unit : `${unit} · ${formatNumber(grams)} g`
+}

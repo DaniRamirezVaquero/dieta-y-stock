@@ -21,6 +21,38 @@ const line: ProposalLine = {
 }
 
 describe('LineRow', () => {
+  // Mejora 129: en unidad casera se ven también los gramos que se descuentan, en solo lectura
+  // (lo principal) igual que bajo el campo editable.
+  it('de solo lectura en puñados enseña los gramos que salen del stock', () => {
+    const handful: ProposalLine = {
+      ...line,
+      name: 'Queso rallado',
+      quantity: 45,
+      fieldUnit: { name: 'puñado', grams: 30 },
+    }
+    render(<LineRow line={handful} text="1½" onChange={vi.fn()} stock={[]} invalid={false} readOnly />)
+    expect(screen.getByText('1½')).toBeInTheDocument()
+    expect(screen.getByText('puñados')).toBeInTheDocument()
+    expect(screen.getByText('= 45 g')).toBeInTheDocument()
+  })
+
+  it('con el campo en gramos, la pista enseña los puñados de la receta', () => {
+    const handful: ProposalLine = {
+      ...line,
+      name: 'Queso rallado',
+      quantity: 45,
+      fieldUnit: null,
+      householdUnit: { name: 'puñado', grams: 30 },
+    }
+    const { rerender } = render(<LineRow line={handful} text="45" onChange={vi.fn()} stock={[]} invalid={false} />)
+    expect(screen.getByText(/1½ puñados/)).toBeInTheDocument()
+    expect(screen.getByDisplayValue('45')).toBeInTheDocument()
+    // Al cambiar los gramos escritos, los puñados se recalculan: no queda la cifra de la receta.
+    rerender(<LineRow line={handful} text="60" onChange={vi.fn()} stock={[]} invalid={false} />)
+    expect(screen.getByText(/2 puñados/)).toBeInTheDocument()
+    expect(screen.queryByText(/1½ puñados/)).not.toBeInTheDocument()
+  })
+
   // En «Sale del stock» conviven filas con «⋯» y sin él: sin `edit` se reserva su hueco para alinear cantidades,
   // y la cantidad baja de línea antes que partir el nombre (base mínima de 5rem en su columna).
   it('sin edit reserva el hueco de edición y puede bajar la cantidad de línea', () => {

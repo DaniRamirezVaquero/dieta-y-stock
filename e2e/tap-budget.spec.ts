@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp } from './helpers.js'
 
@@ -318,8 +319,10 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   await expect(page.getByRole('heading', { name: 'Avisos', level: 1 })).toBeVisible()
   taps.within('llegarAAvisos')
   } catch (error) {
-    // Diagnóstico temporal: la anotación se ve en la página pública de la corrida de CI.
-    console.log(`::error title=tap-budget::${currentFlow}: ${String(error).split('\n')[0]}`)
+    // Diagnóstico temporal: el resumen del paso se ve en la página pública de la corrida de CI.
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n## tap-budget falló en: ${currentFlow}\n\n\`\`\`\n${String(error).slice(0, 3000)}\n\`\`\`\n`)
+    }
     throw error
   }
 })

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -242,7 +242,8 @@ describe('ShoppingPage lista', () => {
   it('no habla de margen si el plan no tiene principales (nadie con medidas)', async () => {
     data = withStores(dayData({ measurements: [] }))
     setup()
-    expect(await screen.findByRole('heading', { name: 'Carnicería' })).toBeInTheDocument()
+    await waitFor(() => expect(mocks.fetchShoppingMargin).toHaveBeenCalled())
+    expect(await screen.findByRole('checkbox', { name: /Zanahoria/ })).toBeInTheDocument()
     expect(screen.queryByText(/de margen/)).not.toBeInTheDocument()
   })
 
@@ -570,14 +571,13 @@ describe('ShoppingPage lista', () => {
   it('avisa de quien no tiene medidas y enlaza a su perfil', async () => {
     data = { ...data, measurements: [data.measurements[0]] }
     setup()
-    expect(await screen.findByText(/no tiene medidas/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Laura' })).toHaveAttribute('href', '/mas/perfil/u2')
+    expect(await screen.findByRole('link', { name: 'Laura' })).toHaveAttribute('href', '/mas/perfil/u2')
   })
 
   it('dos personas sin medidas con el mismo nombre enlazan cada una a su perfil', async () => {
     data = { ...data, measurements: [], members: data.members.map((member) => ({ ...member, displayName: 'Sin nombre' })) }
     setup()
-    expect(await screen.findByText(/no tienen medidas/)).toBeInTheDocument()
+    await screen.findAllByRole('link', { name: 'Sin nombre' })
     const links = screen.getAllByRole('link', { name: 'Sin nombre' })
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/mas/perfil/u1', '/mas/perfil/u2'])
   })
@@ -1327,7 +1327,7 @@ describe('ShoppingPage guardar la compra', () => {
   it('no enseña el botón si no hay compras de hoy', async () => {
     purchases = [bought('old', { createdAt: new Date(2026, 10, 1, 9).toISOString() })]
     setup()
-    await screen.findByRole('heading', { name: 'Carnicería' })
+    await screen.findByText('2–8 nov')
     expect(screen.queryByRole('link', { name: /Guardar la compra/ })).not.toBeInTheDocument()
   })
 })

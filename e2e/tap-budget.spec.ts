@@ -119,13 +119,17 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   await expect(breakfast.getByRole('button', { name: 'Cambiar desayuno' })).toBeVisible()
   let taps = new Taps()
   await taps.tap(breakfast.getByRole('button', { name: 'Cambiar desayuno' }))
-  await taps.tap(breakfast.getByRole('group', { name: 'Desayuno de hoy' }).locator('button[aria-pressed="false"]').first())
-  await expect(breakfast.getByRole('button', { name: 'Cambiar desayuno' })).toHaveAttribute('aria-expanded', 'false')
+  const chosen = breakfast.getByRole('group', { name: 'Desayuno de hoy' }).locator('button[aria-pressed="false"]').first()
+  await taps.tap(chosen)
+  // Al guardar se cierra la lista de opciones (y el día se recarga: la tarjeta puede plegarse con ella).
+  await expect(breakfast.getByRole('group', { name: 'Desayuno de hoy' })).toHaveCount(0)
   taps.within('cambiarComidaHoy')
 
-  // Hoy · Confirmar tal cual la comida de «Ahora».
+  // Hoy · Confirmar tal cual la comida de «Ahora» (al reabrir Hoy vuelve a nacer desplegada).
+  await page.goto('/')
+  await expect(mealCard(page, 'Desayuno').getByRole('link', { name: 'He comido esto' })).toBeVisible()
   taps = new Taps()
-  await taps.tap(breakfast.getByRole('link', { name: 'He comido esto' }))
+  await taps.tap(mealCard(page, 'Desayuno').getByRole('link', { name: 'He comido esto' }))
   await taps.tap(page.getByRole('button', { name: /^(Confirmar|Guardar)$/ }))
   await expect(page).toHaveURL(/\/(\?dia=[\d-]+)?$/)
   await expect(mealCard(page, 'Desayuno').getByRole('link', { name: 'He comido esto' })).toHaveCount(0)
@@ -154,7 +158,7 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   await page.goto('/')
   taps = new Taps()
   await taps.tap(mealCard(page, 'Almuerzo').getByRole('link', { name: 'Fuera', exact: true }))
-  await taps.tap(page.getByRole('button', { name: 'Guardar', exact: true }))
+  await taps.tap(page.getByRole('button', { name: /^(Confirmar|Guardar)$/ }))
   await expect(page).toHaveURL(/\/(\?dia=[\d-]+)?$/)
   taps.within('fueraDeCasa')
 
@@ -189,7 +193,9 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   // Compra · Desmarcar lo comprado (el grupo «Comprado» nace plegado al cargar).
   await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
   taps = new Taps()
-  await taps.tap(page.getByRole('button', { name: 'Comprado (1)' }))
+  // El grupo nace plegado al cargar; si la visita anterior lo dejó abierto, ese toque se ahorra.
+  const boughtToggle = page.getByRole('button', { name: 'Comprado (1)' })
+  if ((await boughtToggle.getAttribute('aria-expanded')) === 'false') await taps.tap(boughtToggle)
   const boughtGroup = page.locator('section').filter({ has: page.getByRole('heading', { name: /^Comprado \(\d+\)$/ }) })
   await taps.tap(boughtGroup.getByRole('checkbox').first())
   await expect(page.getByRole('button', { name: /^Comprado \(\d+\)$/ })).toHaveCount(0)

@@ -102,8 +102,6 @@ type ShoppingRowProps = {
   // El panel que esta fila tiene abierto (null = ninguno) y cómo abrir o cerrar uno. Abrir otro en cualquier fila reemplaza al abierto.
   panel: RowPanel | null
   onPanel: (panel: RowPanel | null) => void
-  // Alguien ha descubierto las acciones deslizando.
-  onSwiped: () => void
   onDismissError: () => void
   onToggle: () => void
   // Quitar de la lista un producto de la casa que aún no se ha comprado (lo borra del catálogo de la casa).
@@ -122,7 +120,7 @@ type ShoppingRowProps = {
   onSetWanted?: (quantity: number | null) => Promise<string | null>
 }
 
-export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onSwiped, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onCreateFood }: ShoppingRowProps) {
+export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onCreateFood }: ShoppingRowProps) {
   const editorId = useId()
   const errorId = useId()
   const usesId = useId()
@@ -331,7 +329,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
       )}
     >
       <div className={cn('flex min-h-12 min-w-0 flex-col', leaving && 'min-h-0 overflow-hidden')}>
-        <SwipeRow actions={actions} onSwiped={onSwiped}>
+        <SwipeRow actions={actions}>
           {/* La línea separadora va con la fila y no llega a los bordes de la tarjeta. */}
           <div className="px-3.5">
             {/* Una línea por producto, como en cualquier lista de la compra. */}

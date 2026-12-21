@@ -62,6 +62,8 @@ describe('esqueletos de carga (mejora 89)', () => {
     const today = render(<TodaySkeleton scope="house" />)
     act(() => vi.advanceTimersByTime(200))
     expect(today.container.querySelectorAll('[data-skeleton-protein-meals]').length).toBe(2)
+    // Cuatro puntos por persona, como la línea real.
+    expect(today.container.querySelectorAll('[data-skeleton-protein-meals] .rounded-full').length).toBe(8)
     expect(today.container.querySelectorAll('[data-skeleton-trend]').length).toBe(2)
     today.unmount()
 

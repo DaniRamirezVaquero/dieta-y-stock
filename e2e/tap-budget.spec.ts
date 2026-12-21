@@ -1,4 +1,3 @@
-import { appendFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp } from './helpers.js'
 
@@ -86,28 +85,25 @@ function todayIso(): string {
   return `${date.getFullYear()}-${month}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-test('presupuesto de toques: ningún flujo de la app cuesta más toques de los presupuestados', async ({ page }, testInfo) => {
-  // Un solo recorrido por toda la app sobre una misma casa: más largo que el límite por defecto.
-  test.setTimeout(120_000)
-  // Lo caliente no se presupuesta por encima de 2 ni subiendo la tabla: si un flujo diario necesita más,
-  // es un incumplimiento a corregir, no una cifra a retocar.
+// Lo caliente no se presupuesta por encima de 2 ni subiendo la tabla: si un flujo diario necesita más,
+// es un incumplimiento a corregir, no una cifra a retocar.
+test('el presupuesto de lo caliente no pasa de dos toques', () => {
   for (const flow of ['cambiarComidaHoy', 'confirmarTalCual', 'saltada', 'verFicha', 'fueraDeCasa', 'marcarComprado'] as const) {
     expect(BUDGET[flow], `el presupuesto caliente «${flow}» pasa de 2`).toBeLessThanOrEqual(2)
   }
+})
 
+// Preparación común (no cuenta): casa, catálogo, perfil con medida y la dieta de ejemplo desde el lunes,
+// a hora fija (las 20:00 de hoy) para que «Ahora» y las comidas empezadas no dependan de cuándo corra el test.
+async function setup(page: Page, testInfo: { project: { name: string } }, prefix: string) {
   const stamp = `${testInfo.project.name}-${Date.now()}`
-  // Hora fija (las 20:00 de hoy): desayuno, media mañana y almuerzo ya han empezado y «Ahora» es la primera
-  // pendiente, así que el recorrido no depende de cuándo corra el test.
   await page.clock.setFixedTime(new Date(`${todayIso()}T20:00:00`))
   // En Compra, todas las tiendas abiertas de partida, como quedan tras desplegarlas una vez (se recuerda).
   await page.addInitScript(() => {
     if (sessionStorage.getItem('app:shopping:foldedStores') === null) sessionStorage.setItem('app:shopping:foldedStores', '[]')
   })
-
-  let currentFlow = 'preparación'
-  try {
   // Preparación (no cuenta): casa, catálogo, perfil con medida y la dieta de ejemplo desde el lunes.
-  await signUp(page, `toques+${stamp}@test.local`)
+  await signUp(page, `${prefix}+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
   await page.getByRole('link', { name: 'Más' }).click()
   await page.getByRole('link', { name: 'Alimentos' }).click()
@@ -124,12 +120,16 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   await addMeasurementFromProfile(page, '83', '22')
   await importDietStartingToday(page, currentMonday())
 
+}
+
+test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
+  await setup(page, testInfo, 'toques-hoy')
+  let taps = new Taps()
   // Hoy · Cambiar la comida de «Ahora» (el desayuno, desplegado) por otra de las marcadas.
-  currentFlow = 'Hoy · Cambiar la comida de «Ahora» (el desayuno, desplegado) por otra de las marcadas.'
   await page.goto('/')
   const breakfast = mealCard(page, 'Desayuno')
   await expect(breakfast.getByRole('button', { name: 'Cambiar desayuno' })).toBeVisible()
-  let taps = new Taps()
   await taps.tap(breakfast.getByRole('button', { name: 'Cambiar desayuno' }))
   const chosen = breakfast.getByRole('group', { name: 'Desayuno de hoy' }).locator('button[aria-pressed="false"]').first()
   await taps.tap(chosen)
@@ -138,7 +138,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('cambiarComidaHoy')
 
   // Hoy · Confirmar tal cual la comida de «Ahora» (al reabrir Hoy vuelve a nacer desplegada).
-  currentFlow = 'Hoy · Confirmar tal cual la comida de «Ahora» (al reabrir Hoy vuelve a nacer desplegada).'
   await page.goto('/')
   await expect(mealCard(page, 'Desayuno').getByRole('link', { name: 'He comido esto' })).toBeVisible()
   taps = new Taps()
@@ -149,7 +148,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('confirmarTalCual')
 
   // Hoy · Saltarse la siguiente comida pendiente (la media mañana pasa a ser «Ahora» al reabrir Hoy).
-  currentFlow = 'Hoy · Saltarse la siguiente comida pendiente (la media mañana pasa a ser «Ahora» al reabrir Hoy).'
   await page.goto('/')
   const midMorning = mealCard(page, 'Media mañana')
   await expect(midMorning.getByRole('button', { name: 'Saltada', exact: true })).toBeVisible()
@@ -159,7 +157,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('saltada')
 
   // Hoy · Ver la ficha de cocina de la comida de «Ahora» (el almuerzo).
-  currentFlow = 'Hoy · Ver la ficha de cocina de la comida de «Ahora» (el almuerzo).'
   await page.goto('/')
   const lunch = mealCard(page, 'Almuerzo')
   await expect(lunch.getByRole('link', { name: 'Ver ficha' })).toBeVisible()
@@ -170,7 +167,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('verFicha')
 
   // Hoy · Marcar fuera de casa la comida de «Ahora».
-  currentFlow = 'Hoy · Marcar fuera de casa la comida de «Ahora».'
   await page.goto('/')
   taps = new Taps()
   await taps.tap(mealCard(page, 'Almuerzo').getByRole('link', { name: 'Fuera', exact: true }))
@@ -179,7 +175,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('fueraDeCasa')
 
   // Plan · Cambiar la opción de un día.
-  currentFlow = 'Plan · Cambiar la opción de un día.'
   await page.goto('/plan')
   taps = new Taps()
   await taps.tap(page.getByRole('button', { name: /^Lunes/ }))
@@ -189,7 +184,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('cambiarOpcionPlan')
 
   // Plan · Marcar a una persona fuera en una comida de otro día.
-  currentFlow = 'Plan · Marcar a una persona fuera en una comida de otro día.'
   taps = new Taps()
   await taps.tap(page.getByRole('button', { name: /^Miércoles/ }))
   const wednesdayDinner = page
@@ -200,8 +194,13 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   await expect(wednesdayDinner.getByRole('button', { name: /(en casa|fuera)$/i })).toHaveText('Daniel fuera')
   taps.within('marcarFueraPlan')
 
+})
+
+test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
+  await setup(page, testInfo, 'toques-compra')
+  let taps = new Taps()
   // Compra · Marcar comprado.
-  currentFlow = 'Compra · Marcar comprado.'
   await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
   await expect(page.getByRole('heading', { name: 'Carnicería', exact: true })).toBeVisible()
   taps = new Taps()
@@ -210,7 +209,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('marcarComprado')
 
   // Compra · Desmarcar lo comprado (el grupo «Comprado» nace plegado al cargar).
-  currentFlow = 'Compra · Desmarcar lo comprado (el grupo «Comprado» nace plegado al cargar).'
   await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
   taps = new Taps()
   // El grupo nace plegado al cargar; si la visita anterior lo dejó abierto, ese toque se ahorra.
@@ -222,7 +220,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('desmarcarComprado')
 
   // Compra · Añadir un extra a mano.
-  currentFlow = 'Compra · Añadir un extra a mano.'
   await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
   taps = new Taps()
   await taps.tap(page.getByRole('button', { name: 'Añadir a la lista', exact: true }))
@@ -236,7 +233,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('anadirExtraCompra')
 
   // Stock · Añadir un alimento a mano.
-  currentFlow = 'Stock · Añadir un alimento a mano.'
   await page.goto('/stock')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: 'Añadir al stock' }))
@@ -251,7 +247,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('anadirAlStock')
 
   // Stock · Usar una cantidad de un alimento.
-  currentFlow = 'Stock · Usar una cantidad de un alimento.'
   await page.goto('/stock')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: /Pechuga de pollo/ }).first())
@@ -261,7 +256,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('usarDelStock')
 
   // Stock · Repasar el stock y guardar un ajuste.
-  currentFlow = 'Stock · Repasar el stock y guardar un ajuste.'
   await page.goto('/stock')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: 'Repasar el stock' }))
@@ -271,8 +265,13 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   await expect(page.getByText('Guardado.')).toBeVisible()
   taps.within('repasarStock')
 
+})
+
+test('presupuesto de toques en Más', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
+  await setup(page, testInfo, 'toques-mas')
+  let taps = new Taps()
   // Más · Apuntar el peso de hoy.
-  currentFlow = 'Más · Apuntar el peso de hoy.'
   await page.goto('/mas')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: 'Progreso de Daniel' }))
@@ -283,7 +282,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('apuntarPeso')
 
   // Más · Guardar el perfil.
-  currentFlow = 'Más · Guardar el perfil.'
   await page.goto('/mas')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: 'Perfil de Daniel' }))
@@ -292,7 +290,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('guardarPerfil')
 
   // Más · Editar un alimento del catálogo y guardar.
-  currentFlow = 'Más · Editar un alimento del catálogo y guardar.'
   await page.goto('/mas')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: 'Alimentos' }))
@@ -303,7 +300,6 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('editarAlimento')
 
   // Más · Llegar a Dietas.
-  currentFlow = 'Más · Llegar a Dietas.'
   await page.goto('/mas')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: 'Dietas' }))
@@ -311,18 +307,11 @@ test('presupuesto de toques: ningún flujo de la app cuesta más toques de los p
   taps.within('llegarADietas')
 
   // Más · Llegar a Avisos (tras el desplegable «Ajustes»).
-  currentFlow = 'Más · Llegar a Avisos (tras el desplegable «Ajustes»).'
   await page.goto('/mas')
   taps = new Taps()
   await taps.tap(page.getByText('Ajustes'))
   await taps.tap(page.getByRole('link', { name: 'Avisos' }))
   await expect(page.getByRole('heading', { name: 'Avisos', level: 1 })).toBeVisible()
   taps.within('llegarAAvisos')
-  } catch (error) {
-    // Diagnóstico temporal: el resumen del paso se ve en la página pública de la corrida de CI.
-    if (process.env.GITHUB_STEP_SUMMARY) {
-      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n## tap-budget falló en: ${currentFlow}\n\n\`\`\`\n${String(error).slice(0, 3000)}\n\`\`\`\n`)
-    }
-    throw error
-  }
 })
+

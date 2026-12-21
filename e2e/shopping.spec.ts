@@ -52,9 +52,11 @@ async function swipeLeft(page: Page, name: string) {
   await cdp.detach()
 }
 
-// Filas de toda la lista (pendientes, comprado y recuento global): salen de la página, no de números fijos.
-const total = async (page: Page) => (await page.getByRole('checkbox').count()).toString()
-const progress = (page: Page, done: number, all: string) => expect(page.getByText(`Llevas ${done} de ${all}`)).toBeVisible()
+// Lo marcado se cuenta en el grupo «Comprado (N)»; sin nada marcado, el grupo no sale.
+const progress = async (page: Page, done: number) => {
+  if (done === 0) await expect(page.getByRole('button', { name: /^Comprado \(\d+\)$/ })).toHaveCount(0)
+  else await expect(page.getByRole('button', { name: `Comprado (${done})` })).toBeVisible()
+}
 
 // Las filas marcadas viven en el grupo «Comprado», plegado al cargar.
 const boughtGroup = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: /^Comprado \(\d+\)$/ }) })
@@ -107,14 +109,12 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await page.getByRole('navigation').getByRole('link', { name: 'Compra', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Carnicería', exact: true })).toBeVisible()
   await expect(page.getByText(/no tiene medidas/)).toHaveCount(0)
-  const all = await total(page)
-  await progress(page, 0, all)
-  await expect(page.getByText('Pide un 5 % de más en lo que depende de vuestro objetivo, por si sube.')).toBeVisible()
+  await progress(page, 0)
   await takeShots(page, 'compra-lista', scheme)
   const bought = await firstRowName(page, 'Carnicería')
   expect(bought).not.toBe('')
 
-  // 3. Marcar una fila: «Llevas 1 de N» y sigue marcada (en «Comprado») tras recargar
+  // 3. Marcar una fila: pasa a «Comprado (1)» y sigue marcada (en «Comprado») tras recargar
   // La cantidad abre su editor; el resto de la fila marca, también tocando el nombre.
   const amount = store(page, 'Carnicería').getByRole('button', { name: /^Cambiar la cantidad de/ }).first()
   await amount.click()
@@ -122,9 +122,9 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await page.keyboard.press('Escape')
   await expect(amount).toHaveAttribute('aria-expanded', 'false')
   await store(page, 'Carnicería').locator('[data-row-tap] span[title]').first().click()
-  await progress(page, 1, all)
+  await progress(page, 1)
   await page.reload()
-  await progress(page, 1, all)
+  await progress(page, 1)
   await openBought(page)
   await expect(boughtGroup(page).getByRole('checkbox').first()).toBeChecked()
   await takeShots(page, 'compra-marcada', scheme)
@@ -137,14 +137,14 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await page.getByRole('navigation').getByRole('link', { name: 'Compra', exact: true }).click()
   await openBought(page)
   await boughtGroup(page).getByRole('checkbox').first().click()
-  await progress(page, 0, all)
+  await progress(page, 0)
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(page.getByText('No hay nada en la nevera.')).toBeVisible()
 
   // 6. Si la compra se ha tocado en Stock, desmarcar avisa y no borra nada
   await page.getByRole('navigation').getByRole('link', { name: 'Compra', exact: true }).click()
   await store(page, 'Carnicería').getByRole('checkbox').first().click()
-  await progress(page, 1, all)
+  await progress(page, 1)
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await page.getByRole('link', { name: new RegExp(bought) }).first().click()
   // Stock agrupa por alimento (fase 35): de la ficha del alimento se entra al envase.
@@ -170,10 +170,8 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   const mercadona = (await store(page, 'Mercadona').count()) > 0 ? 'Mercadona' : 'Frutería'
   const other = await firstRowName(page, mercadona)
   const pendingInStore = await store(page, mercadona).getByRole('checkbox').count()
-  // Deslizar descubre las acciones, no marca nada y la pista deja de salir.
-  await expect(page.getByText('Desliza una fila para ver sus acciones')).toBeVisible()
+  // Deslizar descubre las acciones y no marca nada.
   await swipeLeft(page, other)
-  await expect(page.getByText('Desliza una fila para ver sus acciones')).toHaveCount(0)
   await expect(page.getByRole('checkbox', { name: new RegExp(other) })).not.toBeChecked()
   await takeShots(page, 'compra-deslizada', scheme)
   // Un solo toque basta (el navegador se comía el primero tras deslizar).
@@ -182,7 +180,7 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await takeShots(page, 'compra-editor', scheme)
   await page.getByRole('button', { name: 'Congelador' }).click()
   await page.getByRole('button', { name: 'Comprado', exact: true }).click()
-  await progress(page, 2, all)
+  await progress(page, 2)
   // La fila queda marcada en «Comprado» y la tienda baja su recuento (o desaparece si era la última).
   await openBought(page)
   await expect(boughtGroup(page).getByRole('listitem').filter({ hasText: other }).getByRole('checkbox')).toBeChecked()
@@ -241,12 +239,11 @@ test('compra de toda la dieta: lo que se compra en su semana sale aparte y se ma
   await takeShots(page, 'compra-dieta', scheme)
 
   // Marcar la manzana de la semana 2 la lleva a «Comprado» y deja el grupo principal con la suya.
-  const all = await total(page)
   await week2.getByRole('checkbox', { name: /Manzana/ }).click()
-  await progress(page, 1, all)
+  await progress(page, 1)
   await expect(page.getByRole('heading', { name: 'Compra de la semana 2' })).toHaveCount(0)
   await page.reload()
-  await progress(page, 1, all)
+  await progress(page, 1)
   await openBought(page)
   await expect(boughtGroup(page).getByRole('checkbox', { name: /Manzana/ })).toBeChecked()
 

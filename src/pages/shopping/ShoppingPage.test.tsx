@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -215,27 +215,22 @@ describe('ShoppingPage lista', () => {
     expect(screen.getByRole('heading', { name: 'Frutería' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Mercadona' })).toBeInTheDocument()
     expect(screen.getAllByText(/^faltan \d+$/).length).toBeGreaterThanOrEqual(3)
-    expect(screen.getByText(/^Llevas 0 de \d+$/)).toBeInTheDocument()
-    expect(screen.getByText('2–8 nov · ya descontado el stock')).toBeInTheDocument()
+    expect(screen.getByText('2–8 nov')).toBeInTheDocument()
     expect(rowOf('Pechuga de pollo')).not.toBeChecked()
   })
 
-  it('explica el margen bajo «Llevas X de Y» cuando hay principales', async () => {
-    setup()
-    expect(await screen.findByText('Pide un 15 % de más en lo que depende de vuestro objetivo, por si sube.')).toBeInTheDocument()
-  })
 
-  it('usa el margen de la casa en la cabecera y en la nota de la fila', async () => {
+  it('usa el margen de la casa en la nota de la fila', async () => {
     mocks.fetchShoppingMargin.mockResolvedValue(ok(8))
     const { views } = staticOf(MONDAY, '2026-11-02')
     const needs = computeNeeds({ days: views, batches: [], prepared: new Map(), today: '2026-11-02' })
     stock = [item({ quantity: needs.needs.get(FOODS.pollo.id)!.grams })]
     setup()
-    expect(await screen.findByText('Pide un 8 % de más en lo que depende de vuestro objetivo, por si sube.')).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Carnicería' })
     expect(detailsOf('Pechuga de pollo')).toContain('Nota: Lo de casa cubre el plan; margen 8 %')
   })
 
-  it('con margen 0 no hay cabecera ni nota de margen', async () => {
+  it('con margen 0 no hay nota de margen', async () => {
     mocks.fetchShoppingMargin.mockResolvedValue(ok(0))
     setup()
     await screen.findByRole('heading', { name: 'Carnicería' })
@@ -247,7 +242,8 @@ describe('ShoppingPage lista', () => {
   it('no habla de margen si el plan no tiene principales (nadie con medidas)', async () => {
     data = withStores(dayData({ measurements: [] }))
     setup()
-    expect(await screen.findByText(/^Llevas 0 de \d+$/)).toBeInTheDocument()
+    await waitFor(() => expect(mocks.fetchShoppingMargin).toHaveBeenCalled())
+    expect(await screen.findByRole('checkbox', { name: /Zanahoria/ })).toBeInTheDocument()
     expect(screen.queryByText(/de margen/)).not.toBeInTheDocument()
   })
 
@@ -443,21 +439,6 @@ describe('ShoppingPage lista', () => {
       expect(screen.getByLabelText('Cantidad')).toBeInTheDocument()
     })
 
-    it('la pista del gesto desaparece para siempre tras el primer deslizamiento', async () => {
-      localStorage.removeItem('app:shopping:swipeHintSeen')
-      await ready()
-      expect(screen.getByText('Desliza una fila para ver sus acciones')).toBeInTheDocument()
-
-      drag('Pechuga de pollo', -30)
-      expect(screen.getByText('Desliza una fila para ver sus acciones')).toBeInTheDocument()
-      drag('Pechuga de pollo', -90)
-      expect(screen.queryByText('Desliza una fila para ver sus acciones')).not.toBeInTheDocument()
-      expect(localStorage.getItem('app:shopping:swipeHintSeen')).toBe('1')
-      cleanup()
-
-      await ready()
-      expect(screen.queryByText('Desliza una fila para ver sus acciones')).not.toBeInTheDocument()
-    })
   })
 
   it('plegar el editor se lleva el aviso de cantidad no válida', async () => {
@@ -590,14 +571,13 @@ describe('ShoppingPage lista', () => {
   it('avisa de quien no tiene medidas y enlaza a su perfil', async () => {
     data = { ...data, measurements: [data.measurements[0]] }
     setup()
-    expect(await screen.findByText(/no tiene medidas/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Laura' })).toHaveAttribute('href', '/mas/perfil/u2')
+    expect(await screen.findByRole('link', { name: 'Laura' })).toHaveAttribute('href', '/mas/perfil/u2')
   })
 
   it('dos personas sin medidas con el mismo nombre enlazan cada una a su perfil', async () => {
     data = { ...data, measurements: [], members: data.members.map((member) => ({ ...member, displayName: 'Sin nombre' })) }
     setup()
-    expect(await screen.findByText(/no tienen medidas/)).toBeInTheDocument()
+    await screen.findAllByRole('link', { name: 'Sin nombre' })
     const links = screen.getAllByRole('link', { name: 'Sin nombre' })
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/mas/perfil/u1', '/mas/perfil/u2'])
   })
@@ -1189,7 +1169,7 @@ describe('ShoppingPage hasta el final de la dieta', () => {
     setup(`/compra?semana=${WEEK1}`)
     expect(await screen.findByRole('heading', { name: 'Compra de la semana 2' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Toda la dieta' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('26 oct – 8 nov · ya descontado el stock')).toBeInTheDocument()
+    expect(screen.getByText('26 oct – 8 nov')).toBeInTheDocument()
     expect(within(weekGroup()).getByRole('checkbox', { name: /Zanahoria/ })).toBeInTheDocument()
     expect(within(weekGroup()).queryByRole('checkbox', { name: /Pechuga de pollo/ })).not.toBeInTheDocument()
     // Lo que se congela va entero al grupo principal.
@@ -1254,7 +1234,7 @@ describe('ShoppingPage hasta el final de la dieta', () => {
     expect(await screen.findByRole('heading', { name: 'Carnicería' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Compra de la semana/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Esta semana' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('26 oct – 1 nov · ya descontado el stock')).toBeInTheDocument()
+    expect(screen.getByText('26 oct – 1 nov')).toBeInTheDocument()
     expect(mocks.loadShoppingStatic).toHaveBeenCalledWith('h1', WEEK1, '2026-10-28', 'week')
   })
 
@@ -1347,7 +1327,7 @@ describe('ShoppingPage guardar la compra', () => {
   it('no enseña el botón si no hay compras de hoy', async () => {
     purchases = [bought('old', { createdAt: new Date(2026, 10, 1, 9).toISOString() })]
     setup()
-    await screen.findByText(/^Llevas \d+ de \d+$/)
+    await screen.findByText('2–8 nov')
     expect(screen.queryByRole('link', { name: /Guardar la compra/ })).not.toBeInTheDocument()
   })
 })
@@ -2013,18 +1993,6 @@ describe('ShoppingPage «Esta vez no» (fase 42)', () => {
     expect(mocks.addStock).not.toHaveBeenCalled()
   })
 
-  it('lo saltado no cuenta en «Llevas X de Y»', async () => {
-    skips = [skipPollo]
-    setup()
-    await screen.findByText(/^Llevas \d+ de \d+$/)
-    const withSkip = screen.getByText(/^Llevas \d+ de \d+$/).textContent
-    skips = []
-    cleanup()
-    setup()
-    await screen.findByText(/^Llevas \d+ de \d+$/)
-    const total = (text: string | null) => Number(text?.match(/de (\d+)/)?.[1])
-    expect(total(withSkip)).toBe(total(screen.getByText(/^Llevas \d+ de \d+$/).textContent) - 1)
-  })
 
   it('«Deshacer» en la sección borra el salto y la fila vuelve', async () => {
     skips = [skipPollo]

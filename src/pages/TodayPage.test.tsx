@@ -1165,6 +1165,46 @@ describe('TodayPage', () => {
     expect(scroll).not.toHaveBeenCalled()
   })
 
+  it('en carga lenta el esqueleto nace desplazado a la comida estimada y al llegar corrige', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    // 13:00: por hora toca el almuerzo (índice 2), también sin datos del día.
+    vi.setSystemTime(new Date(2026, 10, 3, 13, 0))
+    let resolveDay: (value: unknown) => void = () => {}
+    mocks.fetchDayData.mockReturnValue(new Promise((resolve) => (resolveDay = resolve)))
+    setup('/')
+
+    await act(async () => vi.advanceTimersByTime(200))
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect((scroll.mock.contexts[0] as HTMLElement).dataset.skeletonMeal).toBe('2')
+
+    await act(async () => resolveDay({ data: dayData(), error: null }))
+    vi.useRealTimers()
+    await screen.findByText('Desayuno · 8:00')
+    expect(scroll).toHaveBeenCalledTimes(2)
+    expect(scroll.mock.contexts[1]).toHaveTextContent('Almuerzo')
+  })
+
+  it('si la persona toca o hace scroll durante la carga, no se la arrastra', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date(2026, 10, 3, 13, 0))
+    let resolveDay: (value: unknown) => void = () => {}
+    mocks.fetchDayData.mockReturnValue(new Promise((resolve) => (resolveDay = resolve)))
+    setup('/')
+
+    act(() => window.dispatchEvent(new Event('wheel')))
+    await act(async () => vi.advanceTimersByTime(200))
+    expect(scroll).not.toHaveBeenCalled()
+
+    await act(async () => resolveDay({ data: dayData(), error: null }))
+    vi.useRealTimers()
+    await screen.findByText('Desayuno · 8:00')
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
   it('si el cálculo del día lanza, muestra el error en vez de quedarse cargando', async () => {
     mocks.fetchDayData.mockRejectedValueOnce(new Error('red'))
     setup()

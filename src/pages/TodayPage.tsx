@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { InviteCode } from '@/components/InviteCode'
 import { FloatingNotice } from '@/components/FloatingNotice'
-import { Loading } from '@/components/Loading'
+import { TodaySkeleton, TodaySubtitleSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
@@ -181,7 +181,12 @@ export function TodayPage() {
   // Con una comida pedida en la dirección (desde «Pendientes») se va a ella, también en días pasados; si no, a «Ahora».
   const scrollMeal: MealType | null = requestedMeal ?? nowMeal
   const canScroll = day.status === 'ready' && (requestedMeal !== null || (mealTimesLoaded && isToday))
-  useScrollToMeal(nowCard, canScroll, `${date}|${requestedMeal ?? ''}`)
+  const skeletonCardRef = useScrollToMeal(nowCard, canScroll, `${date}|${requestedMeal ?? ''}`)
+  // «Ahora» estimada sin datos del día, para que el esqueleto nazca ya desplazado a su tarjeta: la pedida
+  // en la dirección o, hoy, la que toca por hora y horario propio (con el de por defecto mientras llega).
+  // Puede fallar si las confirmaciones cambian la real; el scroll final corrige unos píxeles.
+  const estimatedMeal = requestedMeal ?? (isToday ? currentMeal(MEAL_ORDER, now, mealTimes) : null)
+  const estimatedIndex = estimatedMeal ? MEAL_ORDER.indexOf(estimatedMeal) : null
   const thaw = useThawReminders({
     householdId,
     userId,
@@ -195,7 +200,7 @@ export function TodayPage() {
     <>
       <PageHeader
         title={formatToday(new Date(`${date}T12:00:00`))}
-        subtitle={dietLabel ?? undefined}
+        subtitle={dietLabel ?? (day.status === 'loading' ? <TodaySubtitleSkeleton /> : undefined)}
         action={<DayNav date={date} today={today} scope={scope} />}
       />
       {inviteCode && (
@@ -205,7 +210,7 @@ export function TodayPage() {
           <InviteCode code={inviteCode} />
         </Card>
       )}
-      {day.status === 'loading' && <Loading />}
+      {day.status === 'loading' && <TodaySkeleton scope={scope} nowIndex={estimatedIndex} nowCardRef={skeletonCardRef} />}
       {day.status === 'failed' && (
         <Card>
           <p role="alert" className="text-body text-destructive">

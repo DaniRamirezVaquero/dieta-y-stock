@@ -32,14 +32,12 @@ type Drag = { id: number; x: number; y: number; from: number; horizontal: boolea
 
 type SwipeRowProps = {
   actions: readonly SwipeAction[]
-  // Se ha abierto deslizando (para dejar de explicar el gesto).
-  onSwiped: () => void
   children: ReactNode
 }
 
 // Deslizar a la izquierda descubre las acciones, como en Mail. Los botones están siempre en el DOM, tapados por la fila:
 // con el teclado o un lector de pantalla se llega igual, y al recibir el foco la fila se abre sola.
-export function SwipeRow({ actions, onSwiped, children }: SwipeRowProps) {
+export function SwipeRow({ actions, children }: SwipeRowProps) {
   const width = actions.length * ACTION_WIDTH
   const [open, setOpen] = useState(false)
   // Lo desplazada que va la fila mientras se arrastra; sin arrastre, manda `open`.
@@ -122,7 +120,6 @@ export function SwipeRow({ actions, onSwiped, children }: SwipeRowProps) {
     swallowClick.current = current.from > 0 || Math.abs(dx) > TAP_SLOP
     const next = current.from === 0 ? -dx >= THRESHOLD : dx < THRESHOLD
     setOpen(next)
-    if (next && current.from === 0) onSwiped()
   }
 
   function cancel() {

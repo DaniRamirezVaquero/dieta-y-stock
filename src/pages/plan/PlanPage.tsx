@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
-import { Loading } from '@/components/Loading'
+import { PlanSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { Button } from '@/components/ui/button'
@@ -153,7 +153,7 @@ export function PlanPage() {
     return (
       <>
         {header}
-        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <Loading />}
+        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <PlanSkeleton />}
       </>
     )
   }

@@ -15,7 +15,7 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { FoldSection } from '@/components/FoldSection'
-import { Loading } from '@/components/Loading'
+import { ShoppingSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { StickySaveBar } from '@/components/StickySaveBar'
 import { Segmented } from '@/components/Segmented'
@@ -28,7 +28,6 @@ import { STORE_ICON } from '@/lib/storeIcons'
 import { deleteFood, fetchFoods, quickFoodDraft, setFoodStore, type Food } from '@/lib/foods'
 import { fetchShoppingMargin } from '@/lib/household'
 import { fetchMercadonaAisles, type MercadonaAisle } from '@/lib/mercadona'
-import { formatNumber } from '@/lib/nutrition'
 import { purchaseAmountText, roundPurchase } from '@/lib/purchaseRounding'
 import { rowKey, SHOPPING_MARGIN_DEFAULT, splitBought, splitFreshWeeks, STORE_ORDER, type ShoppingRow as Row } from '@/lib/shoppingList'
 import { shoppingListFor, shoppingNeedsFor } from '@/lib/shoppingAssemble'
@@ -51,7 +50,6 @@ import { AddSheet, type AddStart } from './add/AddSheet'
 import { ShoppingRow, type RowError, type RowPanel } from './ShoppingRow'
 import { useDeferredRemoval } from './useDeferredRemoval'
 import { useShoppingNewFood } from './useShoppingNewFood'
-import { useSwipeHint } from './useSwipeHint'
 
 const ALL_STORES = Object.keys(STORE_LABEL) as StoreKind[]
 
@@ -147,7 +145,6 @@ export function ShoppingPage() {
   const [foldedWeeks, setFoldedWeeks] = usePersistedState<string[]>('shopping:foldedWeeks', [], { parse: listOf(isString) })
   const [skippedOpen, setSkippedOpen] = usePersistedState('shopping:skippedOpen', false, { parse: asBoolean })
   const [coveredOpen, setCoveredOpen] = usePersistedState('shopping:coveredOpen', false, { parse: asBoolean })
-  const { showHint, dismissHint } = useSwipeHint()
   // Panel para apuntar cosas de la casa que no vienen de la dieta.
   // La hoja del «+»: cada apertura lleva una clave nueva para que arranque limpia.
   const [addSheet, setAddSheet] = useState<{ key: number; start: AddStart } | null>(null)
@@ -318,7 +315,7 @@ export function ShoppingPage() {
         title="Compra"
         subtitle={
           <span className="block tabular-nums">
-            {ready && statics ? formatDateRange(monday, statics.range.end) : formatWeekRange(monday)} · ya descontado el stock
+            {ready && statics ? formatDateRange(monday, statics.range.end) : formatWeekRange(monday)}
           </span>
         }
         action={
@@ -373,7 +370,7 @@ export function ShoppingPage() {
     return (
       <>
         {header}
-        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <Loading />}
+        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <ShoppingSkeleton />}
       </>
     )
   }
@@ -731,7 +728,6 @@ export function ShoppingPage() {
         scope={scope}
         panel={openPanel?.key === key ? openPanel.panel : null}
         onPanel={(panel) => setOpenPanel((now) => (panel === null ? (now?.key === key ? null : now) : { key, panel }))}
-        onSwiped={dismissHint}
         onDismissError={() => setRowError(key, null)}
         onToggle={() => void toggle(row, isChecked(row))}
         onRemove={row.household ? () => removeHousehold(row) : row.notes.includes('extra') ? () => void removeExtras(row) : undefined}
@@ -835,19 +831,6 @@ export function ShoppingPage() {
         </Card>
       ) : (
         <div ref={listRef} className="flex flex-col gap-3">
-          {total > 0 && (
-            <p className="px-1 text-label tabular-nums text-muted-foreground">
-              Llevas {done.length} de {total}
-            </p>
-          )}
-          {list.hasMargin && (
-            <p className="px-1 text-label font-normal text-muted-foreground">
-              Pide un {formatNumber(shownMargin, 0)} % de más en lo que depende de vuestro objetivo, por si sube.
-            </p>
-          )}
-          {total > 0 && !nothingPending && showHint && (
-            <p className="px-1 text-center text-xs text-muted-foreground">Desliza una fila para ver sus acciones</p>
-          )}
           {withoutTarget.length > 0 && (
             <div role="status" className="flex gap-2 rounded-card bg-warning-soft p-3 text-[13.5px] text-warning-foreground">
               <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />

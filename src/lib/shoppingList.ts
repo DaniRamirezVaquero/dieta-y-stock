@@ -68,7 +68,7 @@ export type ShoppingList = {
   stores: ShoppingStore[]
   freshWeeks: FreshWeek[]
   covered: CoveredFood[]
-  // Filas que esta vez no se compran («Esta vez no»): salen de las pendientes y no cuentan en «Llevas X de Y».
+  // Filas que esta vez no se compran («Esta vez no»): salen de las pendientes y no cuentan como pendientes.
   skipped: ShoppingRow[]
   // Alguna fila de la lista lleva principales, y por tanto margen.
   hasMargin: boolean

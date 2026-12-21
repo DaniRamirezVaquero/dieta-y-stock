@@ -391,6 +391,8 @@ test('fuera con estimación: escribir, «Calcular», confirmar y «Hoy» enseña
 
   await expect(page).toHaveURL(/\/$/)
   await expand(page, 'Lentejas con verduras y pollo')
-  await expect(page.getByText('370 kcal estimadas')).toBeVisible()
+  await expect(page.getByText('370 kcal estimadas', { exact: true })).toBeVisible()
+  // Issue #112: el resumen marca la parte estimada del total.
+  await expect(page.getByText('~370 kcal estimadas')).toBeVisible()
   await expect(page.getByText('Menú del día con lentejas y flan')).toBeVisible()
 })

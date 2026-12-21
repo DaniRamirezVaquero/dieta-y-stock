@@ -200,7 +200,8 @@ describe('DaySummary', () => {
       ])
 
       expect(screen.getByText(/comido 900 \//)).toBeInTheDocument()
-      expect(screen.getByText(/comido 0 \//)).toBeInTheDocument()
+      // La «Sin registrar» no suma y el total se dice como mínimo (issue #112).
+      expect(screen.getByText(/comido al menos 0 \//)).toBeInTheDocument()
     })
 
     it('una comida libre suma su parte del objetivo desde su hora', () => {
@@ -495,5 +496,43 @@ describe('DaySummary: contador de proteína por comida (mejora 100)', () => {
     )
     setup(true, list)
     expect(screen.queryByText('Proteína por comida')).not.toBeInTheDocument()
+  })
+})
+
+describe('totales honestos (issue #112)', () => {
+  const macros = { kcal: 400, protein: 20, carbs: 40, fat: 10 }
+  const done = (meal: MealConfirmation['meal'], logs: MealConfirmation['logs']): MealConfirmation => ({
+    date: DAY,
+    meal,
+    missing: [],
+    logs,
+  })
+
+  it('con una fuera estimada y otra sin registrar: «≥» y la parte estimada, solo en esa persona', () => {
+    const list = people()
+    const [first, second] = list.map((person) => person.member.userId)
+    setup(true, list, [
+      done('lunch', [{ userId: first, status: 'away', awaySize: 'normal', macros }]),
+      done('dinner', [
+        { userId: first, status: 'unrecorded', awaySize: null, macros: null },
+        { userId: second, status: 'eaten', awaySize: null, macros },
+      ]),
+    ])
+
+    expect(screen.getByText(/comido al menos 400 \//)).toBeInTheDocument()
+    expect(screen.getByText('~400 kcal estimadas')).toBeInTheDocument()
+    expect(screen.getAllByText(/kcal estimadas/)).toHaveLength(1)
+    const figures = [...document.querySelectorAll('[data-kcal]')].map((node) => node.textContent)
+    expect(figures[0]).toMatch(/^≥ 400 \//)
+    expect(figures[1]).toMatch(/^400 \//)
+  })
+
+  it('día exacto y registrado: sin marcas', () => {
+    const list = people()
+    setup(true, list, [done('lunch', [{ userId: list[0].member.userId, status: 'eaten', awaySize: null, macros }])])
+
+    expect(screen.queryByText(/kcal estimadas/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/≥/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/al menos/)).not.toBeInTheDocument()
   })
 })

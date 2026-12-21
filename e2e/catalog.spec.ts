@@ -18,11 +18,16 @@ test('carga el catálogo, busca, abre un plato, crea y borra alimentos', async (
   await expect(page.getByText('Plátano')).toBeVisible()
   await expect(page.getByText('Pechuga de pollo')).toHaveCount(0)
 
-  // Platos: lentejas con su badge y sus ingredientes
+  // Platos: lentejas con su badge; al tocarlas se abre la ficha de lectura con la receta base por persona
   await page.goto('/mas/platos')
   const lentils = page.getByRole('link', { name: /Lentejas con verduras y pollo/ })
   await expect(lentils).toContainText('Tanda')
   await lentils.click()
+  await expect(page.getByRole('heading', { name: 'Lentejas con verduras y pollo' })).toBeVisible()
+  await expect(page.getByText('Receta base por persona')).toBeVisible()
+  await expect(page.getByText('100 g')).toBeVisible()
+  // Editar sigue a un toque desde la ficha.
+  await page.getByRole('link', { name: 'Editar plato' }).click()
   await expect(page.getByRole('heading', { name: 'Editar plato' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Alimento Zanahoria' })).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Alimento Patata' })).not.toHaveCount(0)
@@ -88,8 +93,10 @@ test('crea un alimento a mitad del plato y escribe el rango en huevos', async ({
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Platos' })).toBeVisible()
 
-  // Reabrir: sigue 2–3 huevos (en la base, 120–180 g).
+  // Reabrir: la ficha enseña el rango por ración guardado (120–180 g) y editar sigue 2–3 huevos.
   await page.getByRole('link', { name: /Tortilla E2E/ }).click()
+  await expect(page.getByText('120–180 g')).toBeVisible()
+  await page.getByRole('link', { name: 'Editar plato' }).click()
   await expect(page.getByLabel('mín. (huevo)')).toHaveValue('2')
   await expect(page.getByLabel('máx. (huevo)')).toHaveValue('3')
 })

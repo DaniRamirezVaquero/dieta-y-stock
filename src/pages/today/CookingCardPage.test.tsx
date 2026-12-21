@@ -165,7 +165,7 @@ describe('CookingCardPage', () => {
     setup(`/ficha/${DAY}/dinner`)
 
     expect(await screen.findByText(/Este plato no tiene pasos./)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Añadir pasos al plato' })).toHaveAttribute('href', '/mas/platos/d-salmon')
+    expect(screen.getByRole('link', { name: 'Añadir pasos al plato' })).toHaveAttribute('href', '/mas/platos/d-salmon/editar')
   })
 
   it.each([

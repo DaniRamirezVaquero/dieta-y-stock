@@ -71,7 +71,9 @@ export const DAY_PHOTO_PARAM = 'fecha'
 export const photosPath = (options: { day?: string } = {}) => `${ROUTES.progressPhotos}${options.day ? `?${DAY_PHOTO_PARAM}=${options.day}` : ''}`
 export const foodPath = (id: string) => `${ROUTES.foods}/${id}`
 export const ownOptionPath = (id: string) => `${ROUTES.ownOptions}/${id}`
+// La ficha de lectura del plato; editar va en su subruta.
 export const dishPath = (id: string) => `${ROUTES.dishes}/${id}`
+export const editDishPath = (id: string) => `${dishPath(id)}/editar`
 export const dietPath = (id: string) => `${ROUTES.diets}/${id}`
 export const dietChoicesPath = (id: string) => `${dietPath(id)}/opciones`
 // «Plan» en una semana y, con `dishId`, la revisión de la tanda de ese plato.

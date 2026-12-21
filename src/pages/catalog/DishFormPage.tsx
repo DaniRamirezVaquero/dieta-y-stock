@@ -8,7 +8,7 @@ import { deleteDish, dishToDraft, emptyDishDraft, fetchDish, saveDish, validateD
 import { fetchFoods, type Food } from '@/lib/foods'
 import { focusInvalid } from '@/lib/forms'
 import type { FailureDetail } from '@/lib/result'
-import { ROUTES } from '@/routes/paths'
+import { ROUTES, dishPath } from '@/routes/paths'
 import { ConfirmDelete } from './ConfirmDelete'
 import { DishEditor } from './DishEditor'
 
@@ -75,7 +75,7 @@ export function DishFormPage() {
       setError(failure)
       return
     }
-    navigate(ROUTES.dishes)
+    navigate(draft.id ? dishPath(draft.id) : ROUTES.dishes)
   }
 
   async function handleDelete() {
@@ -106,7 +106,7 @@ export function DishFormPage() {
       setDraft={(update) => setDraft((current) => current && update(current))}
       top={
         <>
-          <BackLink to={ROUTES.dishes} label="Platos" />
+          <BackLink to={draft.id ? dishPath(draft.id) : ROUTES.dishes} label={draft.id ? draft.name : 'Platos'} />
           <PageHeader title={draft.id ? 'Editar plato' : 'Nuevo plato'} />
         </>
       }

@@ -116,9 +116,12 @@ export function OtherMealCard(props: Props) {
     addTrigger()?.focus()
   }
 
+  // El «Quitar» va fuera de la fila (y en un plato el `pr-12` ya alinea): sin hueco de edición dentro, o el
+  // nombre se queda sin sitio entre las dos reservas y el campo de cantidad.
   const row = (line: ProposalLine) => (
     <LineRow
       key={line.key}
+      reserveEditSlot={false}
       line={line}
       food={'foodId' in line.target ? catalog.foods.get(line.target.foodId) : undefined}
       text={texts[line.key] ?? formatNumber(line.quantity)}

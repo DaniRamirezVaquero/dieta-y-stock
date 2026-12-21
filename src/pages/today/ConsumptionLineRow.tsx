@@ -36,13 +36,16 @@ type LineRowProps = {
   readOnly?: boolean
   // Quitarla, cambiarla por otro alimento o deshacerlo (solo las líneas con dueño).
   edit?: RowEdit
+  // Sin `edit` se reserva su hueco (44 px) para alinear la cantidad con las filas que sí lo llevan; quien ya pone
+  // ese hueco fuera de la fila (el «Quitar» de «Otra cosa») lo apaga para no reservarlo dos veces.
+  reserveEditSlot?: boolean
 }
 
 // Una línea de lo que sale del stock: su nombre, de dónde saldría y la cantidad editable.
 // En pantallas estrechas la cantidad baja de línea antes que partir las palabras del nombre.
 export function LineRow(props: LineRowProps) {
   const { line, label = line.name, text, onChange, stock, invalid, byEye = false, culillo = null } = props
-  const { onToggleCulillo, readOnly = false, edit, food } = props
+  const { onToggleCulillo, readOnly = false, edit, food, reserveEditSlot = true } = props
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   useRestoreFocus(edit?.removed ?? false, inputRef)
@@ -75,8 +78,9 @@ export function LineRow(props: LineRowProps) {
   }
   const word = unit ? unitLabel(unit, quantity === null ? 0 : quantity / unit.grams) : quantityLabel(line, shownLine.quantity)
   return (
-    <li className="flex min-h-[52px] items-start gap-2 py-1.5">
-      <div className="flex min-w-0 flex-1 flex-col justify-center self-center">
+    <li className="flex min-h-[52px] flex-wrap items-start gap-x-2 gap-y-1 py-1.5">
+      {/* Base mínima: si el nombre no cabe en 5rem junto a la cantidad, esta baja de línea en vez de partirlo. */}
+      <div className="flex min-w-0 flex-[1_1_5rem] flex-col justify-center self-center">
         <span className="text-[14.5px] font-[650] break-words">{line.name}</span>
         <span id={infoId} className="text-label font-normal text-muted-foreground">
           {forWhom ? `${forWhom.charAt(0).toUpperCase()}${forWhom.slice(1)} · ` : ''}
@@ -97,8 +101,8 @@ export function LineRow(props: LineRowProps) {
           </span>
         )}
       </div>
-      {edit ? <RowButtons name={label} edit={edit} /> : <span aria-hidden className="w-11 shrink-0" />}
-      <div className="flex shrink-0 flex-col items-end gap-0.5">
+      {edit ? <RowButtons name={label} edit={edit} /> : reserveEditSlot ? <span aria-hidden className="w-11 shrink-0" /> : null}
+      <div className="ml-auto flex shrink-0 flex-col items-end gap-0.5">
         {readOnly ? (
           // El mismo hueco que el campo, para que las cifras queden alineadas.
           <span className="flex min-h-11 w-[150px] items-center justify-end gap-1 pr-3 tabular-nums">

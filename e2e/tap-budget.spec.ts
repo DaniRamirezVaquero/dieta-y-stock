@@ -92,6 +92,9 @@ test('el presupuesto de lo caliente no pasa de dos toques', () => {
   for (const flow of ['cambiarComidaHoy', 'confirmarTalCual', 'saltada', 'verFicha', 'fueraDeCasa', 'marcarComprado'] as const) {
     expect(BUDGET[flow], `el presupuesto caliente «${flow}» pasa de 2`).toBeLessThanOrEqual(2)
   }
+  for (const [flow, taps] of Object.entries(BUDGET)) {
+    expect(Number.isInteger(taps) && taps >= 1, `el presupuesto «${flow}» no es un entero positivo`).toBe(true)
+  }
 })
 
 // Preparación común (no cuenta): casa, catálogo, perfil con medida y la dieta de ejemplo desde el lunes,

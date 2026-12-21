@@ -25,7 +25,14 @@ export type ShortfallReason = 'no_main' | 'at_max' | 'rounds' | 'capped'
 // Batido añadido a mano (o subido de dosis). Al motor solo le dice que esa comida ya lleva batido: sus gramos no entran
 // en el reparto (si entrasen, bajarían las principales y añadirlo no subiría la proteína).
 export type ShakeAddition = { meal: MealType; foodId: string; grams: number }
-export type PersonInput = { userId: string; target: DailyTarget; profile: Profile; shakeAddition?: ShakeAddition | null }
+export type PersonInput = {
+  userId: string
+  target: DailyTarget
+  profile: Profile
+  shakeAddition?: ShakeAddition | null
+  // Comidas que esta persona hace fuera ese día: ahí no se crea la comida del batido ni se avisa de que falta.
+  awayMeals?: MealType[]
+}
 export type MainPortion = {
   ingredientId: string
   foodId: string
@@ -69,9 +76,11 @@ export type DayPortions = {
   shortfallReason: { protein: ShortfallReason | null; carbs: ShortfallReason | null }
   // Batido que hacía falta y no se ha podido añadir: la comida elegida no existe hoy o es libre.
   shakeSkipped: { meal: MealType; reason: 'missing' | 'free' } | null
-  // Mejora 78: la comida del batido del perfil no existe (o es libre) hoy y el comodín ha caído a la otra comida de
+  // Mejora 78: la comida del batido del perfil es libre hoy y el comodín ha caído a la otra comida de
   // batido: `from` es la del perfil, `reason` por qué no valía y `shake.meal` donde ha caído.
   shakeFallback?: { from: MealType; reason: 'missing' | 'free' } | null
+  // Mejora 103: la comida del batido no la traía la dieta y la ha creado el batido; `shake.meal` es esa comida.
+  shakeCreatedMeal?: MealType | null
   // Mejora 81: con un batido añadido a mano, el comodín que pondría el motor si se quitara (null = ninguno). Sin batido
   // añadido no existe. Sirve para nombrar bien la acción de quitar.
   shakeWithoutAddition?: ShakePortion | null
@@ -96,7 +105,7 @@ type Pair = { protein: number; carbs: number }
 // `followers`: en un plato de proporción fija, los periféricos que se escalan con esta principal; su `food` ya trae
 // los macros de la ración entera (fase 53 C).
 type MainSpec = Omit<MainInput, 'food'> & { food: Food; ingredientId: string; followers?: Follower[]; referenceG?: number; dishId: string }
-type Composed = { meal: MealType; mains: MainSpec[]; fixed: Macros; free: boolean; replaced?: boolean }
+type Composed = { meal: MealType; mains: MainSpec[]; fixed: Macros; free: boolean; replaced?: boolean; created?: boolean }
 type ShakePlan = ShakePortion & { macros: Macros }
 type Capped = { protein: boolean; carbs: boolean }
 type Plan = { solved: Map<MealType, SolveResult>; shortfall: Pair; capped: Capped }
@@ -460,14 +469,15 @@ function shakeFor(profile: Profile, shakeMeal: MealType, composed: Composed[], c
 // La otra comida de batido (merienda si el perfil dice media mañana, y al revés).
 const otherShakeMeal = (meal: MealType): ShakeMeal | null => (meal === 'mid_morning' ? 'snack' : meal === 'snack' ? 'mid_morning' : null)
 
-// Mejora 78: si la comida del batido del perfil no existe o es libre ese día y no hay un batido añadido a mano, el
-// comodín cae a la otra comida de batido, si esa existe y no es libre.
+// Mejora 78: si la comida del batido del perfil es libre ese día y no hay un batido añadido a mano, el
+// comodín cae a la otra comida de batido, si esa existe y no es libre. Si la del perfil no existe, no cae:
+// la crea el propio batido (mejora 103).
 function fallbackShakeMeal(profile: Profile, composed: Composed[]): { meal: ShakeMeal; reason: 'missing' | 'free' } | null {
   const own = composed.find((candidate) => candidate.meal === profile.shakeMeal)
-  if (own && !own.free) return null
+  if (!own || !own.free) return null
   const other = otherShakeMeal(profile.shakeMeal)
   const candidate = other && composed.find((meal) => meal.meal === other)
-  return other && candidate && !candidate.free ? { meal: other, reason: own ? 'free' : 'missing' } : null
+  return other && candidate && !candidate.free ? { meal: other, reason: 'free' } : null
 }
 
 // La comida del batido, si se ha añadido uno a mano en ella (y existe y no es libre).
@@ -569,9 +579,28 @@ export function computeDayPortions(
   // del perfil no existe o es libre, lo añadido va encima y no entra en el reparto: si no, el motor pondría un
   // comodín en la comida añadida y recortaría las principales (bug 77).
   const profileMeal = composed.find((candidate) => candidate.meal === person.profile.shakeMeal)
-  const fallback = person.shakeAddition ? null : fallbackShakeMeal(person.profile, composed)
+  const awayFromShake = person.awayMeals?.includes(person.profile.shakeMeal) ?? false
+  // Mejora 103: si el batido hace falta y la dieta no trae su comida, el batido la crea como comida propia en vez de
+  // perderse o caer a la otra. No se crea si la persona hace esa comida fuera, si hay un batido añadido a mano (ese
+  // manda, bug 77) o si el día no tiene ninguna comida de la dieta donde apoyarse.
+  const shakeFood = person.profile.shakeFoodId === null ? undefined : catalog.foods.get(person.profile.shakeFoodId)
+  const createsMeal =
+    needsShake &&
+    !person.shakeAddition &&
+    person.profile.shakeEnabled &&
+    shakeFood !== undefined &&
+    shakeFood.protein > 0 &&
+    profileMeal === undefined &&
+    !awayFromShake &&
+    composed.some((meal) => !meal.free)
+      ? person.profile.shakeMeal
+      : null
+  const dayComposed: Composed[] = createsMeal
+    ? [...composed, { meal: createsMeal, mains: [], fixed: ZERO_MACROS, free: false, created: true }]
+    : composed
+  const fallback = person.shakeAddition ? null : fallbackShakeMeal(person.profile, dayComposed)
   const shakeMeal = profileMeal && !profileMeal.free ? shakeMealOf(person.profile, person.shakeAddition) : (fallback?.meal ?? person.profile.shakeMeal)
-  const { doses, food, skipped } = shakeFor(person.profile, shakeMeal, composed, catalog)
+  const { doses, food, skipped } = shakeFor(person.profile, shakeMeal, dayComposed, catalog)
   // Un almuerzo o una cena no se sustituyen nunca: ahí el batido solo llega como remedio a la proteína baja.
   const replaces = person.profile.shakeEnabled && person.profile.shakeReplacesMeal && isShakeMeal(shakeMeal)
   // La sustitución de la comida de un batido añadido a mano sí vale aunque no mueva el comodín.
@@ -579,9 +608,10 @@ export function computeDayPortions(
   const replacesAdded = person.profile.shakeEnabled && person.profile.shakeReplacesMeal && addedMeal !== undefined && isShakeMeal(addedMeal)
   const addedAt = replacesAdded ? mealWithAddedShake(person, addedMeal, composed, catalog) : null
   const evaluate = (shake: ShakePlan | null) => {
-    // Cada candidato se evalúa ya con la comida sustituida: al quitarla cambia la proteína que falta.
-    const replaced = shake && replaces ? shake.meal : addedAt
-    const day = replaced ? replacedBy(composed, replaced) : composed
+    // Cada candidato se evalúa ya con la comida sustituida: al quitarla cambia la proteína que falta. La comida
+    // creada por el batido es solo el batido, así que cuenta como sustituida aunque el ajuste no esté activado.
+    const replaced = shake && (replaces || shake.meal === createsMeal) ? shake.meal : addedAt
+    const day = replaced ? replacedBy(dayComposed, replaced) : dayComposed
     const nonFree = day.filter((meal) => !meal.free)
     const plan = shake || replaced ? planDay(day, dayTarget, shake?.macros ?? ZERO_MACROS, lunchShare) : plain
     const portions = nonFree.map((meal) => roundMeal(meal, plan, shake))
@@ -606,8 +636,10 @@ export function computeDayPortions(
     target: dayTarget,
     shortfall,
     shortfallReason: { protein: reasonFor(plan, 'protein', shortfall.protein), carbs: reasonFor(plan, 'carbs', shortfall.carbs) },
-    shakeSkipped: needsShake ? skipped : null,
+    // Fuera en la comida del batido no se pide ni se avisa de que no cupo.
+    shakeSkipped: needsShake && !awayFromShake ? skipped : null,
     shakeFallback: needsShake && fallback && shake ? { from: person.profile.shakeMeal, reason: fallback.reason } : null,
+    shakeCreatedMeal: shake && shake.meal === createsMeal ? createsMeal : null,
     ...withoutAddition,
   }
 }

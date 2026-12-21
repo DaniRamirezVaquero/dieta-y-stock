@@ -1,6 +1,6 @@
-import { buildDayMenu, personMenu, plannedOption, type MenuEntry } from '@/lib/dayMenu'
+import { buildDayMenu, dietForMeal, personMenu, plannedOption, type MenuEntry } from '@/lib/dayMenu'
 import { computeDayPortions, type Catalog, type DayPortions } from '@/lib/dayPortions'
-import type { MealType } from '@/lib/dietLabels'
+import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { DEFAULT_MEAL_TIMES, type MealTimes } from '@/lib/mealSchedule'
 import type { ShakeMeal } from '@/lib/profiles'
 import { rotationWeekOn } from '@/lib/diets'
@@ -105,7 +105,7 @@ export function homePortions(view: DayView, person: DayPerson, meal: MealType, m
   const menuOf = (item: DayPerson) => (item.member.userId === userId && isFromSlot(optionOf(menu, meal)) ? menu : item.planMenu)
   return computeDayPortions(
     menuFor(menu, away),
-    { userId, target: person.status.target, profile: person.profile, shakeAddition: shakeAdditionOf(person) },
+    { userId, target: person.status.target, profile: person.profile, shakeAddition: shakeAdditionOf(person), awayMeals: away },
     view.catalog,
     dinersOf(menu, person.planMenu, ready.map(menuOf)),
   )
@@ -135,7 +135,7 @@ export function shakeDoseAt(view: DayView, person: DayPerson, to: ShakeMeal): { 
   const ready = view.people.filter((item) => item.portions !== null || item.member.userId === userId)
   const portions = computeDayPortions(
     menuFor(person.planMenu, person.awayMeals),
-    { userId, target: person.status.target, profile, shakeAddition: { meal: to, foodId, grams: 0 } },
+    { userId, target: person.status.target, profile, shakeAddition: { meal: to, foodId, grams: 0 }, awayMeals: person.awayMeals },
     view.catalog,
     dinersOf(person.planMenu, person.planMenu, ready.map((item) => item.planMenu)),
     { forceShake: true },
@@ -194,9 +194,18 @@ function withoutReplaced(menu: MenuEntry[], portions: DayPortions | null): MenuE
   })
 }
 
+// La comida que crea el batido (mejora 103): no es un bloque de la dieta, es solo el batido de quien lo necesite.
+function shakeCreatedEntry(data: DayData, menu: MenuEntry[], date: string, meal: MealType): MenuEntry | null {
+  const diet = dietForMeal(data.diets, date, meal) ?? menu[0]?.diet
+  if (!diet) return null
+  const option = { id: 'shake-created', name: 'Batido', description: null, selected: true, own: false, itemGroups: [], items: [] }
+  const slot = { id: `shake-created-${meal}`, meal, week: null, weekday: null, isFree: false, options: [option], allOptions: [option] }
+  return { meal, diet, slot, option, isFree: false, shakeCreated: true }
+}
+
 // El día de la casa: menú vigente y cantidades de cada persona que tenga perfil y medida.
 export function buildDayView(data: DayData, date: string): DayView {
-  const menu = buildDayMenu(data.dietsById, data.diets, date, plannedOption(data.plan.choices, date))
+  const dietMenu = buildDayMenu(data.dietsById, data.diets, date, plannedOption(data.plan.choices, date))
   const catalog: Catalog = {
     foods: new Map(data.foods.map((food) => [food.id, food])),
     dishes: new Map(data.dishes.map((dish) => [dish.id, dish])),
@@ -206,22 +215,37 @@ export function buildDayView(data: DayData, date: string): DayView {
     const measurements = data.measurements.filter((item) => item.userId === member.userId)
     return { member, profile, status: targetFor(profile, measurements, localNoon(date), data.activity, data.periods) }
   })
-  const menuOf = (userId: string) => personMenu(menu, data.plan.personChoices, date, userId)
-  const readyMenus = statuses.filter((item) => item.status.status === 'ready').map((item) => menuOf(item.member.userId))
+  const menuOf = (houseMenu: MenuEntry[], userId: string) => personMenu(houseMenu, data.plan.personChoices, date, userId)
+  const readyMenus = statuses.filter((item) => item.status.status === 'ready').map((item) => menuOf(dietMenu, item.member.userId))
 
-  const people = statuses.map(({ member, profile, status }): DayPerson => {
+  // Primero las cantidades sobre el menú de la dieta: de ahí sale si el batido de alguien crea su comida (mejora 103).
+  const computed = statuses.map(({ member, profile, status }) => {
     const awayMeals = awayMealsOf(data, member.userId, date)
-    const own = menuOf(member.userId)
+    const own = menuOf(dietMenu, member.userId)
     const additions = (data.additions ?? []).filter((item) => item.userId === member.userId && item.date === date)
     const portions =
       status.status === 'ready' && profile
         ? computeDayPortions(
             menuFor(own, awayMeals),
-            { userId: member.userId, target: status.target, profile, shakeAddition: shakeAdditionOf({ additions }) },
+            { userId: member.userId, target: status.target, profile, shakeAddition: shakeAdditionOf({ additions }), awayMeals },
             catalog,
             dinersOf(own, own, readyMenus),
           )
         : null
+    return { member, profile, status, awayMeals, additions, portions }
+  })
+  // Una sola comida creada aunque la necesiten dos personas, en su sitio del día.
+  const createdMeals = [...new Set(computed.flatMap((item) => item.portions?.shakeCreatedMeal ?? []))]
+  const menu = MEAL_ORDER.flatMap((meal): MenuEntry[] => {
+    const entry = dietMenu.find((candidate) => candidate.meal === meal)
+    if (entry) return [entry]
+    if (!createdMeals.includes(meal)) return []
+    const created = shakeCreatedEntry(data, dietMenu, date, meal)
+    return created ? [created] : []
+  })
+
+  const people = computed.map(({ member, profile, status, awayMeals, additions, portions }): DayPerson => {
+    const own = menuOf(menu, member.userId)
     return {
       member,
       profile,

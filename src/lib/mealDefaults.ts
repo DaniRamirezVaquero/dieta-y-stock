@@ -34,10 +34,12 @@ function withoutShake(view: DayView, person: DayPerson, meal: MealType, planned:
   }
 }
 
-// Si el batido es toda la comida y aún no consta tomado, no hay nada que apuntar solo: queda pendiente.
+// Si el batido es toda la comida y aún no consta tomado, no hay nada que apuntar solo: queda pendiente. Vale para la
+// comida sustituida por el batido y para la creada por él (mejora 103), que también es solo el batido.
 function waitsForShake(view: DayView, person: DayPerson, meal: MealType, date: string): boolean {
   const { profile } = person
-  if (!profile?.shakeEnabled || !profile.shakeReplacesMeal || !shakeGramsIn(person, meal)) return false
+  const onlyShake = profile?.shakeReplacesMeal || person.portions?.meals[meal]?.replacedByShake
+  if (!profile?.shakeEnabled || !onlyShake || !shakeGramsIn(person, meal)) return false
   return !shakeLogged(person, view.confirmations.filter((confirmation) => confirmation.date === date))
 }
 
@@ -60,6 +62,8 @@ export function mealDefaults({
       .filter((log) => !log.auto)
     const logged = new Set(real.map((log) => log.userId))
     const eaters = view.people
+      // En la comida creada por el batido solo come quien tiene el batido ahí; la otra persona no tiene esa comida.
+      .filter((person) => !entry.shakeCreated || person.portions?.shake?.meal === meal)
       .filter((person) => !logged.has(person.member.userId) && !person.awayMeals.includes(meal))
       .filter((person) => !waitsForShake(view, person, meal, date))
       .map((person) => person.member.userId)

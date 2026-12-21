@@ -1,4 +1,3 @@
-import { writeSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp } from './helpers.js'
 
@@ -124,16 +123,12 @@ async function setup(page: Page, testInfo: { project: { name: string } }, prefix
   await expect(page.getByText('Perfil guardado.')).toBeVisible()
   await addMeasurementFromProfile(page, '83', '22')
   await importDietStartingToday(page, currentMonday())
-
 }
 
 test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   test.setTimeout(90_000)
-  let flow = 'preparación'
-  try {
   await setup(page, testInfo, 'toques-hoy')
   let taps = new Taps()
-  flow = 'Hoy · Cambiar la comida de «Ahora» (el desayuno, desplegado) por otra de las marcadas.'
   // Hoy · Cambiar la comida de «Ahora» (el desayuno, desplegado) por otra de las marcadas.
   await page.goto('/')
   const breakfast = mealCard(page, 'Desayuno')
@@ -145,7 +140,6 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   await expect(breakfast.getByRole('group', { name: 'Desayuno de hoy' })).toHaveCount(0)
   taps.within('cambiarComidaHoy')
 
-  flow = 'Hoy · Confirmar tal cual la comida de «Ahora» (al reabrir Hoy vuelve a nacer desplegada).'
   // Hoy · Confirmar tal cual la comida de «Ahora» (al reabrir Hoy vuelve a nacer desplegada).
   await page.goto('/')
   await expect(mealCard(page, 'Desayuno').getByRole('link', { name: /^H(e|emos) comido esto$/ })).toBeVisible()
@@ -156,7 +150,6 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   await expect(mealCard(page, 'Desayuno').getByRole('link', { name: /^H(e|emos) comido esto$/ })).toHaveCount(0)
   taps.within('confirmarTalCual')
 
-  flow = 'Hoy · Saltarse la siguiente comida pendiente (la media mañana pasa a ser «Ahora» al reabrir Hoy).'
   // Hoy · Saltarse la siguiente comida pendiente (a las 11:30 la media mañana es la de «Ahora»).
   await page.clock.setFixedTime(new Date(`${todayIso()}T11:30:00`))
   await page.goto('/')
@@ -167,7 +160,6 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   await expect(page.getByText(/Apuntado que (te has|os habéis) saltado/)).toBeVisible()
   taps.within('saltada')
 
-  flow = 'Hoy · Ver la ficha de cocina de la comida de «Ahora» (el almuerzo).'
   // Hoy · Ver la ficha de cocina de la comida de «Ahora» (a las 15:00, el almuerzo).
   await page.clock.setFixedTime(new Date(`${todayIso()}T15:00:00`))
   await page.goto('/')
@@ -179,7 +171,6 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   taps.within('verFicha')
 
-  flow = 'Hoy · Marcar fuera de casa la comida de «Ahora».'
   // Hoy · Marcar fuera de casa la comida de «Ahora».
   await page.goto('/')
   taps = new Taps()
@@ -188,7 +179,6 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   await expect(page).toHaveURL(/\/(\?dia=[\d-]+)?$/)
   taps.within('fueraDeCasa')
 
-  flow = 'Plan · Cambiar la opción de un día.'
   // Plan · Cambiar la opción de un día.
   await page.goto('/plan')
   taps = new Taps()
@@ -198,7 +188,6 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   await expect(mondayLunch).toBeChecked()
   taps.within('cambiarOpcionPlan')
 
-  flow = 'Plan · Marcar a una persona fuera en una comida de otro día.'
   // Plan · Marcar a una persona fuera en una comida de otro día.
   taps = new Taps()
   await taps.tap(page.getByRole('button', { name: /^Miércoles/ }))
@@ -210,20 +199,12 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   await expect(wednesdayDinner.getByRole('button', { name: /(en casa|fuera)$/i })).toHaveText('Daniel fuera')
   taps.within('marcarFueraPlan')
 
-  } catch (error) {
-    // Diagnóstico temporal: anotación visible en la página pública de la corrida de CI.
-    writeSync(1, `\n::error title=tap-budget::${flow} :: ${String(error).split('\n').slice(0, 3).join(' | ')}\n`)
-    throw error
-  }
 })
 
 test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   test.setTimeout(90_000)
-  let flow = 'preparación'
-  try {
   await setup(page, testInfo, 'toques-compra')
   let taps = new Taps()
-  flow = 'Compra · Marcar comprado.'
   // Compra · Marcar comprado.
   await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
   await expect(page.getByRole('heading', { name: 'Carnicería', exact: true })).toBeVisible()
@@ -232,7 +213,6 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await expect(page.getByRole('button', { name: 'Comprado (1)' })).toBeVisible()
   taps.within('marcarComprado')
 
-  flow = 'Compra · Desmarcar lo comprado (el grupo «Comprado» nace plegado al cargar).'
   // Compra · Desmarcar lo comprado (el grupo «Comprado» nace plegado al cargar).
   await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
   taps = new Taps()
@@ -244,7 +224,6 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await expect(page.getByRole('button', { name: /^Comprado \(\d+\)$/ })).toHaveCount(0)
   taps.within('desmarcarComprado')
 
-  flow = 'Compra · Añadir un extra a mano.'
   // Compra · Añadir un extra a mano.
   await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
   taps = new Taps()
@@ -258,7 +237,6 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await expect(page.getByRole('checkbox', { name: /Naranja/ })).toBeVisible()
   taps.within('anadirExtraCompra')
 
-  flow = 'Stock · Añadir un alimento a mano.'
   // Stock · Añadir un alimento a mano.
   await page.goto('/stock')
   taps = new Taps()
@@ -273,7 +251,6 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await expect(page.getByRole('link', { name: /Pechuga de pollo/ }).getByText('500 g')).toBeVisible()
   taps.within('anadirAlStock')
 
-  flow = 'Stock · Usar una cantidad de un alimento.'
   // Stock · Usar una cantidad de un alimento.
   await page.goto('/stock')
   taps = new Taps()
@@ -283,7 +260,6 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await expect(page.getByText('Usados 50 g de pechuga de pollo.')).toBeVisible()
   taps.within('usarDelStock')
 
-  flow = 'Stock · Repasar el stock y guardar un ajuste.'
   // Stock · Repasar el stock y guardar un ajuste.
   await page.goto('/stock')
   taps = new Taps()
@@ -294,20 +270,12 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await expect(page.getByText('Guardado.')).toBeVisible()
   taps.within('repasarStock')
 
-  } catch (error) {
-    // Diagnóstico temporal: anotación visible en la página pública de la corrida de CI.
-    writeSync(1, `\n::error title=tap-budget::${flow} :: ${String(error).split('\n').slice(0, 3).join(' | ')}\n`)
-    throw error
-  }
 })
 
 test('presupuesto de toques en Más', async ({ page }, testInfo) => {
   test.setTimeout(90_000)
-  let flow = 'preparación'
-  try {
   await setup(page, testInfo, 'toques-mas')
   let taps = new Taps()
-  flow = 'Más · Apuntar el peso de hoy.'
   // Más · Apuntar el peso de hoy.
   await page.goto('/mas')
   taps = new Taps()
@@ -318,7 +286,6 @@ test('presupuesto de toques en Más', async ({ page }, testInfo) => {
   await expect(page.getByRole('button', { name: 'Apuntar peso de hoy' })).toBeVisible()
   taps.within('apuntarPeso')
 
-  flow = 'Más · Guardar el perfil.'
   // Más · Guardar el perfil.
   await page.goto('/mas')
   taps = new Taps()
@@ -327,7 +294,6 @@ test('presupuesto de toques en Más', async ({ page }, testInfo) => {
   await expect(page.getByText('Perfil guardado.')).toBeVisible()
   taps.within('guardarPerfil')
 
-  flow = 'Más · Editar un alimento del catálogo y guardar.'
   // Más · Editar un alimento del catálogo y guardar.
   await page.goto('/mas')
   taps = new Taps()
@@ -338,7 +304,6 @@ test('presupuesto de toques en Más', async ({ page }, testInfo) => {
   await expect(page.getByRole('heading', { name: 'Alimentos' })).toBeVisible()
   taps.within('editarAlimento')
 
-  flow = 'Más · Llegar a Dietas.'
   // Más · Llegar a Dietas.
   await page.goto('/mas')
   taps = new Taps()
@@ -346,7 +311,6 @@ test('presupuesto de toques en Más', async ({ page }, testInfo) => {
   await expect(page.getByRole('heading', { name: 'Dietas', level: 1 })).toBeVisible()
   taps.within('llegarADietas')
 
-  flow = 'Más · Llegar a Avisos (tras el desplegable «Ajustes»).'
   // Más · Llegar a Avisos (tras el desplegable «Ajustes»).
   await page.goto('/mas')
   taps = new Taps()
@@ -354,8 +318,4 @@ test('presupuesto de toques en Más', async ({ page }, testInfo) => {
   await taps.tap(page.getByRole('link', { name: 'Avisos' }))
   await expect(page.getByRole('heading', { name: 'Avisos', level: 1 })).toBeVisible()
   taps.within('llegarAAvisos')
-  } catch (error) {
-    writeSync(1, `\n::error title=tap-budget::${flow} :: ${String(error).split('\n').slice(0, 3).join(' | ')}\n`)
-    throw error
-  }
 })

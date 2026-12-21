@@ -25,4 +25,9 @@ describe('proteinMealDots (mejora 100: contador con umbral por comida)', () => {
     expect(proteinMealDots({ lunch: 100 }, undefined)).toBeNull()
     expect(proteinMealDots({ lunch: 100 }, 0)).toBeNull()
   })
+
+  it('un día típico bien repartido llena los cuatro puntos', () => {
+    // 77 kg → ligeras 19,25 g, principales 30,8 g.
+    expect(proteinMealDots({ breakfast: 20, lunch: 55, snack: 20, dinner: 55 }, 77)).toEqual([1, 1, 1, 1])
+  })
 })

@@ -7,16 +7,18 @@ import {
   type FixedLine,
   type MainPortion,
 } from '@/lib/dayPortions'
-import { quantityWithGramsText } from '@/lib/text'
+import { shownQuantity, type ShownQuantity } from '@/lib/text'
 
 export type CardLine = {
   // Único dentro de la ficha: el mismo alimento puede salir como principal y como fijo.
   key: string
   foodId: string
   name: string
-  total: string
+  // La cantidad visible, con los gramos ocultos tras tocarla si va en unidad casera (mejora 129).
+  total: ShownQuantity
   // Lo que se lleva cada persona (solo las principales, que cambian de una a otra); null si es igual para todos.
-  perPerson: Array<{ userId: string; text: string }> | null
+  // Sin ración para esa persona, la cantidad es null y se enseña un guion.
+  perPerson: Array<{ userId: string; quantity: ShownQuantity | null }> | null
   note: 'batch' | 'to_taste' | null
 }
 export type PotShare = Array<{ userId: string; pct: number }>
@@ -31,10 +33,10 @@ const PERCENT_TOTAL = 100
 const EXACT_SCALE = 1e6
 const TO_TASTE_TEXT = 'a gusto'
 
-// «275 g», «2 ud · 160 g», «1½ puñados · 45 g»: la unidad casera lleva los gramos que descuenta (mejora 129).
-const quantityText = quantityWithGramsText
+// «275 g» o «1½ puñados» con los 45 g ocultos tras tocar la unidad (mejora 129).
+const quantityText = shownQuantity
 
-const portionText = (portion: MainPortion): string =>
+const portionText = (portion: MainPortion): ShownQuantity =>
   portion.units === null
     ? quantityText(portion.grams, null, portion.grams)
     : quantityText(portion.units, portion.unitName, portion.grams)
@@ -81,7 +83,7 @@ function mainLines(entry: MenuEntry, portions: DayPortions[]): CardLine[] {
       foodId: first.foodId,
       name: first.foodName,
       total: first.units === null ? quantityText(grams, null, grams) : quantityText(units, first.unitName, grams),
-      perPerson: eaten.map((item) => ({ userId: item.userId, text: item.portion ? portionText(item.portion) : '–' })),
+      perPerson: eaten.map((item) => ({ userId: item.userId, quantity: item.portion ? portionText(item.portion) : null })),
       note: null,
     }
   })
@@ -104,7 +106,7 @@ function fixedCardLines(fixed: FixedLine[], diners: number): CardLine[] {
   }
   return [...merged.entries()].map(([key, { line, amount, grams }]): CardLine => {
     const base = { key, foodId: line.foodId, name: line.foodName, perPerson: null }
-    if (amount === null) return { ...base, total: TO_TASTE_TEXT, note: 'to_taste' }
+    if (amount === null) return { ...base, total: { text: TO_TASTE_TEXT, gramsText: null }, note: 'to_taste' }
     // Sin gramos definidos para la unidad no hay equivalencia que enseñar (mejora 129).
     const equivalence = line.unitName !== null && line.unitGrams === null ? null : grams
     if (line.basis === 'batch') return { ...base, total: quantityText(amount, line.unitName, equivalence), note: 'batch' }

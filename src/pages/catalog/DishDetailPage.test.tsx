@@ -81,7 +81,10 @@ describe('DishDetailPage', () => {
     // Principal con rango, principal sin cantidad fija (nada inventado) y periféricos con su cantidad.
     expect(screen.getByText('60–90 g')).toBeInTheDocument()
     expect(screen.getByText(/sin cantidad fija/)).toBeInTheDocument()
-    expect(screen.getByText('1 ud · 80 g')).toBeInTheDocument()
+    // Mejora 129 revisada: la unidad se ve sola y los gramos salen al tocarla.
+    expect(screen.queryByText(/80 g/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver gramos equivalentes: 1 ud' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('1 ud = 80 g')
     expect(screen.getByText('100 g')).toBeInTheDocument()
     expect(screen.getByText(/en dados/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Pasos' })).toBeInTheDocument()

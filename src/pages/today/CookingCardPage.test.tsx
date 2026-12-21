@@ -57,7 +57,10 @@ describe('CookingCardPage', () => {
     expect(screen.getByText('Almuerzo · martes 3 nov · para los 2')).toBeInTheDocument()
     const ingredients = screen.getByRole('heading', { name: 'Ingredientes' }).closest('div') as HTMLElement
     expect(within(ingredients).getByText('Pechuga de pollo')).toBeInTheDocument()
-    expect(within(ingredients).getByText('2 ud · 160 g')).toBeInTheDocument()
+    // Mejora 129 revisada: se ve solo la unidad; los gramos salen al tocarla, no junto a ella.
+    expect(within(ingredients).queryByText(/160 g/)).not.toBeInTheDocument()
+    await userEvent.click(within(ingredients).getByRole('button', { name: 'Ver gramos equivalentes: 2 ud' }))
+    expect(within(ingredients).getByRole('tooltip')).toHaveTextContent('2 ud = 160 g')
     expect(within(ingredients).getByText('AOVE')).toBeInTheDocument()
     expect(screen.getByText('Sofríe la cebolla.')).toBeInTheDocument()
     expect(screen.getByText('Es una orientación: manda la pauta de tu nutricionista.')).toBeInTheDocument()

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ProposalLine } from '@/lib/mealConsumption'
 import type { OtherItem } from '@/lib/mealOther'
@@ -21,9 +22,9 @@ const line: ProposalLine = {
 }
 
 describe('LineRow', () => {
-  // Mejora 129: en unidad casera se ven también los gramos que se descuentan, en solo lectura
-  // (lo principal) igual que bajo el campo editable.
-  it('de solo lectura en puñados enseña los gramos que salen del stock', () => {
+  // Mejora 129 revisada: en solo lectura se ve solo la unidad casera y los gramos que salen del
+  // stock aparecen al tocarla, no siempre visibles junto a ella.
+  it('de solo lectura en puñados oculta los gramos hasta tocar la unidad', async () => {
     const handful: ProposalLine = {
       ...line,
       name: 'Queso rallado',
@@ -33,7 +34,9 @@ describe('LineRow', () => {
     render(<LineRow line={handful} text="1½" onChange={vi.fn()} stock={[]} invalid={false} readOnly />)
     expect(screen.getByText('1½')).toBeInTheDocument()
     expect(screen.getByText('puñados')).toBeInTheDocument()
-    expect(screen.getByText('= 45 g')).toBeInTheDocument()
+    expect(screen.queryByText(/45 g/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver gramos equivalentes: 1½ puñados' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('1½ puñados = 45 g')
   })
 
   it('con el campo en gramos, la pista enseña los puñados de la receta', () => {

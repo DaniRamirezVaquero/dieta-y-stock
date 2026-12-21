@@ -1,4 +1,5 @@
 import { useId, useRef } from 'react'
+import { ShownQuantityText } from '@/components/ShownQuantityText'
 import { Button } from '@/components/ui/button'
 import type { Food } from '@/lib/foods'
 import { formatDecimal } from '@/lib/decimal'
@@ -79,8 +80,10 @@ export function LineRow(props: LineRowProps) {
     )
   }
   const word = unit ? unitLabel(unit, quantity === null ? 0 : quantity / unit.grams) : quantityLabel(line, shownLine.quantity)
-  // La unidad casera de la receta junto a los gramos del campo («45 g · 1½ puñados» en la nota),
-  // recalculada con lo escrito: si se cambia la cantidad, los puñados cambian con ella (mejora 129).
+  // La unidad casera de la receta en la nota cuando el campo va en gramos («No hay en casa · 1½ puñados»
+  // junto al campo de 45 g), recalculada con lo escrito. Es la única duplicación que queda a propósito:
+  // al editar en gramos hace falta ver a cuántos puñados equivale lo tecleado, y la cifra que manda es
+  // la del campo (mejora 129 revisada el 21-12-2026; en solo lectura los gramos van tras el popover).
   const household = !unit && quantity !== null && quantity > 0 ? (line.householdUnit ?? null) : null
   const householdQuarters = household ? roundToQuarter((quantity as number) / household.grams) : 0
   const householdText =
@@ -114,19 +117,20 @@ export function LineRow(props: LineRowProps) {
       {edit ? <RowButtons name={label} edit={edit} /> : reserveEditSlot ? <span aria-hidden className="w-11 shrink-0" /> : null}
       <div className="ml-auto flex shrink-0 flex-col items-end gap-0.5">
         {readOnly ? (
-          <>
-            {/* El mismo hueco que el campo, para que las cifras queden alineadas. */}
-            <span className="flex min-h-11 w-[150px] items-center justify-end gap-1 pr-3 tabular-nums">
+          /* El mismo hueco que el campo, para que las cifras queden alineadas. En unidad casera los
+             gramos van ocultos tras tocarla (mejora 129 revisada): nada de «= 45 g» siempre visible. */
+          <span className="flex min-h-11 w-[150px] items-center justify-end pr-3 tabular-nums">
+            <ShownQuantityText
+              quantity={{
+                text: text === '' ? '—' : `${text} ${word}`,
+                gramsText: unit && quantity !== null && text !== '' ? `${formatDecimal(quantity, 2)} g` : null,
+              }}
+              className="inline-flex items-center gap-1"
+            >
               <span className="text-base font-[650]">{text === '' ? '—' : text}</span>
               <span id={unitId} className="text-label font-normal text-muted-foreground">{word}</span>
-            </span>
-            {/* En unidad casera, los gramos que se descuentan, como bajo el campo editable (mejora 129). */}
-            {unit && quantity !== null && (
-              <span className="pr-1 text-label font-normal tabular-nums text-muted-foreground">
-                = {formatDecimal(quantity, 2)} g
-              </span>
-            )}
-          </>
+            </ShownQuantityText>
+          </span>
         ) : (
           <AmountField
             ref={inputRef}

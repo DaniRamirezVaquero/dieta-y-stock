@@ -107,7 +107,7 @@ describe('plan_del_dia', () => {
       new Date(`${DAY}T23:00:00`),
     )
     expect(out).toMatchObject({ dia_sin_plan: true, planificado: { kcal: 0 } })
-    expect(out.comido_hasta_ahora).toMatchObject({ kcal: 0 })
+    expect(out.comido_hasta_ahora).toBeNull()
     expect(out.prevision_fin_del_dia).toMatchObject({ kcal: 0 })
     for (const meal of out.comidas) {
       expect(meal).toMatchObject({ sin_plan: true, macros_planificados: null, registro: 'sin confirmar' })

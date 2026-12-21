@@ -17,7 +17,7 @@ import type { MenuEntry } from '@/lib/dayMenu'
 import type { DayPortions } from '@/lib/dayPortions'
 import { mealGroups } from '@/lib/dayView'
 import { stockNotices } from '@/lib/stockView'
-import { dishPath, foodPath, ROUTES, DAY_PARAM, scopeFrom, withScope } from '@/routes/paths'
+import { editDishPath, foodPath, ROUTES, DAY_PARAM, scopeFrom, withScope } from '@/routes/paths'
 import { StockNotices } from './StockNotices'
 import type { DayPerson, DayState } from './useDayPortions'
 import { useDayPortions } from './useDayPortions'
@@ -140,7 +140,7 @@ function RecipeCards({ recipe }: { recipe: Recipe }) {
             ) : (
               <p className="text-body text-muted-foreground">
                 Este plato no tiene pasos.{' '}
-                <Link to={dishPath(group.dishId)} className="inline-flex min-h-11 items-center underline">
+                <Link to={editDishPath(group.dishId)} className="inline-flex min-h-11 items-center underline">
                   Añadir pasos al plato
                 </Link>
               </p>

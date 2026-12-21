@@ -29,11 +29,12 @@ export function useOtherMeal(day: DayView, entry: MenuEntry, initial: Record<str
   // Al tocar algo de una persona, su aviso deja de valer.
   const touch = (userId: string) => setError((current) => (current?.userId === userId ? null : current))
 
-  const add = (person: DayPerson, value: string) => {
+  // `withView`: la vista con un alimento recién creado ya en el catálogo, que la de partida aún no trae.
+  const add = (person: DayPerson, value: string, withView: DayView = day) => {
     const choice = parseOtherChoice(value)
     if (!choice) return
     nextKey.current += 1
-    const added = newOtherItem(choice, `o${nextKey.current}`, day, person, entry, appliedOf(person))
+    const added = newOtherItem(choice, `o${nextKey.current}`, withView, person, entry, appliedOf(person))
     if (!added) return
     const userId = person.member.userId
     touch(userId)

@@ -304,10 +304,27 @@ export function hasOtherContent(items: OtherItem[]): boolean {
 
 const COLLATOR = new Intl.Collator('es')
 const byLabel = (a: SearchOption<string>, b: SearchOption<string>) => COLLATOR.compare(a.label, b.label)
+const byName = (a: Food, b: Food) => COLLATOR.compare(a.name, b.name)
 
-// Lo que se puede añadir: sobras en casa, alimentos en casa, básicos con calorías, lo «hay / no hay» (no tiene gramos:
-// se ofrece siempre, solo cuenta en los macros) y platos de la biblioteca.
-export function otherOptions(view: DayView): SearchOption<string>[] {
+// El grupo de un alimento en «Otra cosa»: básicos con calorías, lo «hay / no hay» o lo que hay en casa.
+export function otherFoodGroup(food: Food): string {
+  if (isCalorieStaple(food)) return 'Básicos'
+  if (food.stockMode === 'presence') return 'A ojo'
+  return 'Alimentos en casa'
+}
+
+export type OtherChoices = {
+  // Alimentos propios que se ofrecen, en orden de grupo (casa, básicos, a ojo).
+  foods: Food[]
+  // Sobras y platos, con su prefijo (`leftover:`, `dish:`): van como opciones extra del buscador.
+  extraOptions: SearchOption<string>[]
+}
+
+// Lo que se puede añadir en «Otra cosa», para el buscador generalizado: alimentos en casa, básicos con calorías
+// (no tienen stock que mirar: siempre se ofrecen y nunca salen del stock al confirmar), lo «hay / no hay» (no
+// tiene gramos: se ofrece siempre, solo cuenta en los macros), sobras y platos de la biblioteca. `also` son los
+// alimentos creados desde el propio buscador: aún no tienen stock, pero ya se pueden apuntar.
+export function otherChoices(view: DayView, also: readonly Food[] = []): OtherChoices {
   const prepared = preparedByDish(view.stock)
   const available = availableByFood(view.stock)
   const leftovers = [...view.catalog.dishes.values()]
@@ -317,22 +334,33 @@ export function otherOptions(view: DayView): SearchOption<string>[] {
       label: `${dish.name} · ${pluralizeUnit(prepared.get(dish.id) ?? 0, 'ración')}`,
       group: 'Sobras en casa',
     }))
-  const choices = (group: string, wanted: (food: Food) => boolean) =>
-    [...view.catalog.foods.values()]
-      .filter(wanted)
-      .map((food): SearchOption<string> => ({ value: `food:${food.id}`, label: food.name, group }))
-      .sort(byLabel)
-  const foods = choices(
-    'Alimentos en casa',
-    (food) => food.stockMode !== 'presence' && !isCalorieStaple(food) && (available.get(food.id) ?? 0) > 0,
-  )
-  // Los básicos con calorías no tienen stock que mirar: siempre se ofrecen, y nunca salen del stock al confirmar.
-  const staples = choices('Básicos', isCalorieStaple)
-  const byEye = choices('A ojo', (food) => food.stockMode === 'presence' && !food.isStaple)
-  const dishes = [...view.catalog.dishes.values()].map(
-    (dish): SearchOption<string> => ({ value: `dish:${dish.id}`, label: dish.name, group: 'Platos cocinados ahora' }),
-  )
-  return [...leftovers.sort(byLabel), ...foods, ...staples, ...byEye, ...dishes.sort(byLabel)]
+    .sort(byLabel)
+  const dishes = [...view.catalog.dishes.values()]
+    .map((dish): SearchOption<string> => ({ value: `dish:${dish.id}`, label: dish.name, group: 'Platos cocinados ahora' }))
+    .sort(byLabel)
+  const all = [...view.catalog.foods.values()]
+  const picked = (wanted: (food: Food) => boolean) => all.filter(wanted).sort(byName)
+  const foods = [
+    ...picked((food) => food.stockMode !== 'presence' && !isCalorieStaple(food) && (available.get(food.id) ?? 0) > 0),
+    ...picked(isCalorieStaple),
+    ...picked((food) => food.stockMode === 'presence' && !food.isStaple),
+  ]
+  const offered = new Set(foods.map((food) => food.id))
+  for (const food of also) if (!offered.has(food.id)) foods.push(food)
+  return { foods, extraOptions: [...leftovers, ...dishes] }
+}
+
+// Lo mismo como opciones sueltas con prefijo, para quien no usa el buscador generalizado (cambiar una línea).
+export function otherOptions(view: DayView): SearchOption<string>[] {
+  const { foods, extraOptions } = otherChoices(view)
+  const leftovers = extraOptions.filter((option) => option.value.startsWith('leftover:'))
+  const dishes = extraOptions.filter((option) => option.value.startsWith('dish:'))
+  const foodOptions = foods.map((food): SearchOption<string> => ({
+    value: `food:${food.id}`,
+    label: food.name,
+    group: otherFoodGroup(food),
+  }))
+  return [...leftovers, ...foodOptions, ...dishes]
 }
 
 // El nombre de la primera cantidad que el servidor no aceptaría, para decir cuál hay que revisar.

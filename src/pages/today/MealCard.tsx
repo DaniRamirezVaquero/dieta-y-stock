@@ -144,8 +144,9 @@ function MissingTarget({ member, status }: { member: DayPerson['member']; status
 
 // Marcado «fuera» en el plan: esa comida no tiene cantidades para esta persona. En un día sin plan no se
 // presupone que coma fuera: la tarjeta va vacía hasta que se registre algo (mejora 104).
-function AwayNote({ noPlan = false }: { noPlan?: boolean }) {
-  return <p className="text-body text-muted-foreground">{noPlan ? 'Día sin plan' : 'Come fuera'}</p>
+// Terminada, que estaba fuera ya lo dice su fila: el panel solo dice lo que supone.
+function AwayNote({ noPlan = false, finished = false }: { noPlan?: boolean; finished?: boolean }) {
+  return <p className="text-body text-muted-foreground">{finished ? NOT_EATEN_NOTE.away : noPlan ? 'Día sin plan' : 'Come fuera'}</p>
 }
 
 // Quien ya no comió el plato (en una tarjeta donde otro sí): en vez de su plan, qué supone. Lo que hizo ya lo dice su fila.
@@ -277,7 +278,7 @@ function PersonPanel({ entry, dayPerson, fixed, extras }: { entry: MenuEntry; da
     <div className={panelClass(extras.tinted)}>
       <PanelHeader dayPerson={dayPerson} macros={macros} />
       {isAway(dayPerson, entry) ? (
-        <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} />
+        <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} finished={extras.tinted} />
       ) : meal && macros ? (
         <>
           {meal.mains.map((main) => (
@@ -713,7 +714,7 @@ function FixedPanel({ entry, dayPerson, extras }: { entry: MenuEntry; dayPerson:
     <div className={panelClass(extras.tinted)}>
       <PanelHeader dayPerson={dayPerson} macros={macros} />
       {isAway(dayPerson, entry) ? (
-        <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} />
+        <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} finished={extras.tinted} />
       ) : meal && macros ? (
         <>
           {shakeRow}

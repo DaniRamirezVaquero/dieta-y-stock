@@ -1630,6 +1630,22 @@ describe('TodayPage', () => {
       expect(within(lunchCard()).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
     })
 
+    it('confirmada, quien estaba fuera según el plan no repite «Come fuera» en su panel', async () => {
+      const user = userEvent.setup()
+      const data = dayData({
+        plan: { personChoices: [], choices: [], away: [{ date: DAY, meal: 'lunch', userId: 'u2' }], batches: [] },
+        confirmations: [{ date: DAY, meal: 'lunch', missing: [], logs: [lunchLogs[0]] }],
+      })
+      mocks.fetchDayData.mockResolvedValue({ data, error: null })
+      setup()
+      await screen.findByText('Desayuno · 8:00')
+
+      await expandLunch(user)
+      const card = within(lunchCard())
+      expect(card.queryByText('Come fuera')).not.toBeInTheDocument()
+      expect(card.getByText('No sale del stock')).toBeInTheDocument()
+    })
+
     it('en «Casa», si solo uno comió fuera, su panel cuenta lo ocurrido y no el plan', async () => {
       const user = userEvent.setup()
       mocks.fetchDayData.mockResolvedValue(confirmedLunch())

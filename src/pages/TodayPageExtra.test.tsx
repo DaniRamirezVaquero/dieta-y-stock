@@ -233,7 +233,8 @@ describe('TodayPage · comida puntual', () => {
     setup()
     await screen.findByText('Almuerzo · 14:30')
     const one = within(card('e1'))
-    expect(one.getByText(/fuera/)).toHaveTextContent('Daniel · fuera · 640 kcal estimadas')
+    expect(one.getByText('Fuera')).toBeInTheDocument()
+    expect(one.getByText(/640 kcal estimadas/)).toBeInTheDocument()
     expect(one.getByText('Un cruasán a la plancha y un café con leche grande')).toBeInTheDocument()
   })
 

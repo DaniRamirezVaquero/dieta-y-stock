@@ -36,6 +36,8 @@ type Props = {
   // Lo ya confirmado (líneas y «⋯»), si la tarjeta no lo enseña ya en su cabecera.
   actions: ConfirmedActions
   showSummary: boolean
+  // La cabecera ya nombra a quiénes afecta (terminada sin comer): el resumen no los repite.
+  namedAbove?: boolean
   quick: QuickConfirmContext
 }
 
@@ -117,7 +119,7 @@ export function MealConfirmation(props: Props) {
       {showSummary && confirmation && logs.length > 0 && (
         <div className="flex flex-col gap-2 rounded-inner bg-secondary p-2.5">
           <div className="flex items-start justify-between gap-2">
-            <ConfirmedLines people={people} logs={logs} />
+            <ConfirmedLines people={people} logs={logs} named={!props.namedAbove} />
             <ConfirmedMenu actions={actions} />
           </div>
           {actions.undo}

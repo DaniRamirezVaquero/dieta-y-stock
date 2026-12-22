@@ -1,3 +1,4 @@
+import type { MealLog } from '@/lib/mealLogs'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -1102,7 +1103,8 @@ describe('TodayPage', () => {
     setup('/')
 
     await screen.findByText('Desayuno · 8:00', undefined, { timeout: 3000 })
-    expect(scroll).toHaveBeenCalledTimes(1)
+    // El desplazamiento va en un efecto tras cargar el día: hay que esperarlo, no darlo por hecho al pintar.
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
     expect(scroll.mock.contexts[0]).toHaveTextContent('Almuerzo')
     expect(scroll.mock.calls[0][0]).toMatchObject({ block: 'start' })
   })
@@ -1122,7 +1124,7 @@ describe('TodayPage', () => {
     expect(scroll).not.toHaveBeenCalled()
 
     await act(async () => resolveTimes({ data: { workday: late, weekend: late }, error: null }))
-    expect(scroll).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
     expect(scroll.mock.contexts[0]).toHaveTextContent('Almuerzo')
 
     act(() => {
@@ -1138,7 +1140,7 @@ describe('TodayPage', () => {
     const router = setup(`/?dia=${DAY}&comida=snack`)
 
     await screen.findByText('Desayuno · 8:00')
-    expect(scroll).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
     expect(scroll.mock.contexts[0]).toHaveTextContent('Merienda')
 
     await act(async () => {
@@ -1438,7 +1440,9 @@ describe('TodayPage', () => {
         await expandAll()
 
         expect(within(lunchCard()).getByText(/estaba planificado/)).toBeInTheDocument()
-        expect(within(lunchCard()).queryByRole('button', { name: /^Más acciones de/ })).not.toBeInTheDocument()
+        // Solo queda «Ver ficha» en el «⋯»: ni «Cambiar» ni «Deshacer».
+        await openMenu(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }))
+        expect(within(lunchCard()).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Ver ficha'])
       })
 
       it('una confirmación real manda sobre la derivada', async () => {
@@ -1614,14 +1618,57 @@ describe('TodayPage', () => {
       // «Sin registrar» ya lo dice la cabecera: no se repite en el cuerpo.
       if (status === 'unrecorded') expect(within(lunchCard()).getAllByText(/sin registrar/i)).toHaveLength(1)
       expect(within(lunchCard()).getAllByRole('button', { name: /^Más acciones de/ })).toHaveLength(1)
+      // La cabecera ya nombra a quiénes afecta: el resumen de abajo no los repite.
+      expect(within(lunchCard()).getAllByText(/Daniel/)).toHaveLength(1)
+      // Sin comer el plato no se enseña el plan (gramos, «Por persona…», avisos de stock) ni «Ver ficha» suelto.
+      expect(lunchCard().querySelector('.text-quantity')).toBeNull()
+      expect(within(lunchCard()).queryByRole('link', { name: 'Ver ficha' })).not.toBeInTheDocument()
+      expect(within(lunchCard()).queryByRole('status')).not.toBeInTheDocument()
       await openMenu(user)
+      expect(within(lunchCard()).getByRole('menuitem', { name: 'Ver ficha' })).toHaveAttribute('href', `/ficha/${DAY}/lunch?vista=casa`)
       await user.click(within(lunchCard()).getByRole('menuitem', { name: 'Deshacer lo de Daniel' }))
       expect(within(lunchCard()).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
     })
 
-    it('una libre que consta como «fuera» también lo dice plegada', async () => {
+    it('confirmada, quien estaba fuera según el plan no repite «Come fuera» en su panel', async () => {
+      const user = userEvent.setup()
+      const data = dayData({
+        plan: { personChoices: [], choices: [], away: [{ date: DAY, meal: 'lunch', userId: 'u2' }], batches: [] },
+        confirmations: [{ date: DAY, meal: 'lunch', missing: [], logs: [lunchLogs[0]] }],
+      })
+      mocks.fetchDayData.mockResolvedValue({ data, error: null })
+      setup()
+      await screen.findByText('Desayuno · 8:00')
+
+      await expandLunch(user)
+      const card = within(lunchCard())
+      expect(card.queryByText('Come fuera')).not.toBeInTheDocument()
+      expect(card.getByText('No sale del stock')).toBeInTheDocument()
+    })
+
+    it('en «Casa», si solo uno comió fuera, su panel cuenta lo ocurrido y no el plan', async () => {
+      const user = userEvent.setup()
+      mocks.fetchDayData.mockResolvedValue(confirmedLunch())
+      setup()
+      await screen.findByText('Desayuno · 8:00')
+
+      await expandLunch(user)
+      const card = within(lunchCard())
+      // Qué hizo lo dice su fila; el panel, solo lo que supone.
+      expect(card.getByText('No sale del stock')).toBeInTheDocument()
+      expect(card.queryByText(/Comió fuera ·/)).not.toBeInTheDocument()
+      // Solo quien comió conserva sus gramos (Pechuga y Lentejas de Daniel).
+      expect(lunchCard().querySelectorAll('.text-quantity')).toHaveLength(2)
+    })
+
+    it.each([
+      // Apuntado a mano: lo dice la fila de cada persona, sin etiqueta que lo repita.
+      ['apuntada', false, 0],
+      // Resuelta sola por el plan: no hay filas y lo dice la etiqueta.
+      ['resuelta sola', true, 1],
+    ])('una libre fuera %s lo dice una sola vez plegada', async (_case, auto, badges) => {
       const diet = makeDiet('d1', '2026-10-26', [slot('lunch', [], { isFree: true })])
-      const logs = lunchLogs.map((log) => ({ ...log, status: 'away' as const, awaySize: 'normal' as const }))
+      const logs = lunchLogs.map((log) => ({ ...log, status: 'away' as const, auto, awaySize: auto ? null : ('normal' as const) })) as MealLog[]
       mocks.fetchDayData.mockResolvedValue({
         data: dayData({ diets: [diet], dietsById: new Map([['d1', diet]]), confirmations: [{ date: DAY, meal: 'lunch', missing: [], logs }] }),
         error: null,
@@ -1629,7 +1676,8 @@ describe('TodayPage', () => {
       setup()
 
       const card = (await screen.findByText('Comida libre')).closest('article') as HTMLElement
-      expect(within(card).getByText('Fuera')).toBeInTheDocument()
+      expect(within(card).queryAllByText('Fuera')).toHaveLength(badges)
+      expect(within(card).queryAllByText(/fuera de casa/).length > 0).toBe(!auto)
     })
 
     it('tocarla la despliega y otra vez la pliega; el menú sigue a mano', async () => {

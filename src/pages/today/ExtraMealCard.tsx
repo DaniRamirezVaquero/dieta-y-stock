@@ -10,9 +10,12 @@ import { confirmExtraMeal, deleteExtraMeal, undoExtraMeal } from '@/lib/extraMea
 import type { Catalog } from '@/lib/dayPortions'
 import type { Macros } from '@/lib/nutrition'
 import { cn } from '@/lib/utils'
+import { namesText } from '@/lib/mealConfirmationText'
 import { extraMealPath, type DayScope } from '@/routes/paths'
 import { extraCardTitle, timeText } from './extraMealView'
+import { MacroParts } from './MacroParts'
 import { Quantity } from './Quantity'
+import { UneatenLine, UneatenSeal } from './Uneaten'
 import type { DayPerson } from './useDayPortions'
 
 type Props = {
@@ -133,6 +136,8 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
   const expanded = !finished && open
   // En «Casa», una puntual de una sola persona lo dice.
   const soloLabel = people.length > 1 && extra.people.length === 1 ? byId.get(extra.people[0].userId) : undefined
+  // Fuera y ya apuntada: terminada como una comida del plan comida fuera (mismo sello, misma línea, mismo resumen).
+  const awayDone = extra.away && finished && confirmed.length > 0
   const editable = extra.people.every((person) => person.confirmedAt === null)
 
   const run = async (action: () => Promise<{ error: { message: string } | null }>, after?: () => void) => {
@@ -181,7 +186,7 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
   const tag = (className?: string) => (
     <>
       <Badge className={className}>{EXTRA_TAG}</Badge>
-      {extra.away && (
+      {extra.away && !awayDone && (
         <Badge className={className}>
           <MapPin strokeWidth={1.9} aria-hidden />
           {EXTRA_AWAY_TAG}
@@ -210,6 +215,14 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
       >
         {title}
       </span>
+      {awayDone && (
+        <UneatenLine
+          kind="away"
+          text={`${namesText(confirmed.map((person) => names.get(person.userId) ?? ''))} · ${
+            confirmed.every((person) => person.source === 'estimate') ? 'no sale del stock' : 'sale del stock'
+          }`}
+        />
+      )}
       {future && !expanded && (
         <small className="text-label font-normal text-muted-foreground">
           {shown.map((person) => names.get(person.userId)).join(' y ')} · se apunta ese día
@@ -235,7 +248,10 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
     >
       <div className="flex items-start gap-1">
         {finished ? (
-          <div className="flex min-h-11 min-w-0 flex-1 items-center">{heading}</div>
+          <div className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
+            {awayDone && <UneatenSeal kind="away" />}
+            {heading}
+          </div>
         ) : (
           <button
             type="button"
@@ -273,6 +289,36 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
             </Button>
           </div>
         </div>
+      ) : awayDone ? (
+        <ul className="flex flex-col gap-1">
+          {confirmed.map((person) => {
+            const dayPerson = byId.get(person.userId)
+            if (!dayPerson) return null
+            const estimated = person.source === 'estimate'
+            const kcal = kcalText(person.macros, estimated)
+            const text = estimated && !fromText ? person.estimate?.text : null
+            return (
+              <li key={person.userId} className="flex flex-col">
+                <span className="flex flex-wrap items-center gap-x-1.5 text-body tabular-nums text-muted-foreground">
+                  {confirmed.length > 1 && (
+                    <>
+                      <PersonDot name={dayPerson.member.displayName} person={dayPerson.person} />
+                      <span aria-hidden>·</span>
+                    </>
+                  )}
+                  {kcal && <span className={cn('whitespace-nowrap', estimated && 'font-bold text-foreground')}>{kcal}</span>}
+                  {estimated && person.macros && (
+                    <>
+                      {' '}
+                      <MacroParts macros={person.macros} />
+                    </>
+                  )}
+                </span>
+                {text && <span className="text-label font-normal break-words text-muted-foreground">{text}</span>}
+              </li>
+            )
+          })}
+        </ul>
       ) : (
         confirmed.length > 0 && (
           <div>
@@ -298,11 +344,17 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
                         {kcal && (
                           <>
                             {'\u00a0· '}
-                            <span className={estimated ? 'font-bold text-foreground' : undefined}>{kcal}</span>
+                            <span className={cn('whitespace-nowrap', estimated && 'font-bold text-foreground')}>{kcal}</span>
+                            {estimated && person.macros && (
+                              <>
+                                {'\u2002'}
+                                <MacroParts macros={person.macros} />
+                              </>
+                            )}
                           </>
                         )}
                       </span>
-                      {text && <span className="line-clamp-2 text-label font-normal break-words text-muted-foreground">{text}</span>}
+                      {text && <span className="text-label font-normal break-words text-muted-foreground">{text}</span>}
                     </span>
                   </li>
                 )

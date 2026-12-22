@@ -122,10 +122,21 @@ describe('ExtraMealCard', () => {
     expect(screen.queryByRole('button', { name: /He comido|Hemos comido/ })).not.toBeInTheDocument()
   })
 
-  it('confirmada fuera: «fuera» y la etiqueta «Fuera»', () => {
-    renderCard(extra([estimate('u1', DONE)], { away: true }))
-    expect(screen.getByRole('listitem')).toHaveTextContent('Daniel · fuera · 480 kcal estimadas')
-    expect(screen.getByText('Fuera')).toBeInTheDocument()
+  it('confirmada fuera: sello, «Fuera» una sola vez sin icono, y las kcal estimadas con su desglose', () => {
+    const { container } = renderCard(extra([estimate('u1', DONE)], { away: true }))
+    expect(container.querySelector('[data-seal="away"]')).not.toBeNull()
+    // La palabra va una vez y sin otro pin: el icono es el del sello.
+    expect(screen.getAllByText('Fuera')).toHaveLength(1)
+    expect(screen.getByText('Fuera').querySelector('svg')).toBeNull()
+    expect(screen.getByText('Daniel · no sale del stock')).toBeInTheDocument()
+    const summary = screen.getByRole('listitem')
+    expect(summary).toHaveTextContent('480 kcal estimadas P 8 · H 50 · G 26')
+  })
+
+  it('pendiente y fuera: la etiqueta «Fuera» lleva su pin (es la única señal) y no hay sello', () => {
+    const { container } = renderCard(extra([foods('u1')], { away: true }))
+    expect(screen.getByText('Fuera').querySelector('svg')).not.toBeNull()
+    expect(container.querySelector('[data-seal]')).toBeNull()
   })
 
   it('sin nombre, el título es lo escrito y no se repite en la fila', () => {

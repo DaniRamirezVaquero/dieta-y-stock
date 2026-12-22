@@ -9,6 +9,7 @@ import type { MealLog } from '@/lib/mealLogs'
 import { cn } from '@/lib/utils'
 import { confirmMealPath, FOR_ME } from '@/routes/paths'
 import { STATUS_ICON } from './choiceIcons'
+import { MacroParts } from './MacroParts'
 import { UndoMeal } from './UndoMeal'
 import type { DayPerson } from './useDayPortions'
 
@@ -79,35 +80,56 @@ export function useConfirmedActions({ householdId, date, meal, people, logs, all
 }
 
 // «● Leo y ● Ana · lo del plan · 253 kcal cada uno»; una línea por grupo.
-export function ConfirmedLines({ people, logs }: { people: DayPerson[]; logs: MealLog[] }) {
+// `named: false` cuando la cabecera ya dice a quiénes afecta (terminada sin comer): la línea no repite sus nombres.
+export function ConfirmedLines({ people, logs, named = true }: { people: DayPerson[]; logs: MealLog[]; named?: boolean }) {
   const groups = confirmedGroups(logs, people)
+  // Con varias líneas distintas hace falta saber de quién es cada una, aunque la cabecera ya nombre a todos.
+  const showNames = named || groups.length > 1
   return (
     <div className="flex flex-col gap-1">
-      {groups.map((group) => (
+      {groups.map((group) => {
+        const text = named ? group.text : withoutAway(group.text)
+        return (
         <div key={`${group.text}|${group.kcal}|${group.note}`} className="flex flex-col">
         <p className="flex flex-wrap items-center gap-x-1.5 text-body">
-          {group.people.map((item, index) => (
-            <Fragment key={item.member.userId}>
-              {index > 0 && <span className="text-muted-foreground">{index === group.people.length - 1 ? 'y' : ','}</span>}
-              <PersonDot name={item.member.displayName} person={item.person} />
-            </Fragment>
-          ))}
-          <span aria-hidden className="text-muted-foreground">·</span>
+          {showNames && (
+            <>
+              {group.people.map((item, index) => (
+                <Fragment key={item.member.userId}>
+                  {index > 0 && <span className="text-muted-foreground">{index === group.people.length - 1 ? 'y' : ','}</span>}
+                  <PersonDot name={item.member.displayName} person={item.person} />
+                </Fragment>
+              ))}
+              <span aria-hidden className="text-muted-foreground">·</span>
+            </>
+          )}
           {/* El punto va pegado a lo que le precede: si la línea se parte, no empieza por «·». */}
-          <span className="text-muted-foreground">
-            <span>{group.text}</span>
-            {group.kcal !== null && <span aria-hidden>{' ·'}</span>}
-          </span>
+          {text && (
+            <span className="text-muted-foreground">
+              <span>{text}</span>
+              {group.kcal !== null && <span aria-hidden>{' ·'}</span>}
+            </span>
+          )}
           {group.kcal !== null && (
-            <span className={cn('tabular-nums', group.estimated ? 'font-bold text-foreground' : 'text-muted-foreground')}>{`${formatDecimal(group.kcal, 0)} kcal${group.estimated ? ' estimadas' : ''}${group.people.length > 1 ? ' cada uno' : ''}`}</span>
+            <span className={cn('whitespace-nowrap tabular-nums', group.estimated ? 'font-bold text-foreground' : 'text-muted-foreground')}>{`${formatDecimal(group.kcal, 0)} kcal${group.estimated ? ' estimadas' : ''}${group.people.length > 1 ? ' cada uno' : ''}`}</span>
+          )}
+          {group.macros && (
+            <span className="tabular-nums text-muted-foreground">
+              {' '}
+              <MacroParts macros={group.macros} />
+            </span>
           )}
         </p>
-        {group.note && <p className="line-clamp-2 text-label font-normal break-words text-muted-foreground">{group.note}</p>}
+        {group.note && <p className="text-label font-normal break-words text-muted-foreground">{group.note}</p>}
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
+
+// Con la cabecera diciendo «Fuera», repetir «fuera de casa» no aporta nada; el tamaño o «estaba planificado», sí.
+const withoutAway = (text: string): string => text.replace(/^fuera de casa($| · )/, '')
 
 export type ConfirmedActions = ReturnType<typeof useConfirmedActions>
 
@@ -141,7 +163,7 @@ export function ConfirmedRows({ people, logs, dishes, expanded }: RowsProps) {
           if (!log) return null
           const Icon = STATUS_ICON[log.status]
           const dish = dishes?.get(userId)
-          const { text, kcal, estimated, note } = ownConfirmation(log)
+          const { text, kcal, macros, estimated, note } = ownConfirmation(log)
           return (
             <li key={userId} className="flex items-center gap-2">
               <span data-choice={log.status} className={cn('flex size-7 shrink-0 items-center justify-center rounded-full', SOFT_COLOR[item.person])}>
@@ -157,9 +179,15 @@ export function ConfirmedRows({ people, logs, dishes, expanded }: RowsProps) {
                   {kcal !== null && (
                     <>
                       {'\u00a0· '}
-                      <span className={estimated ? 'font-bold text-foreground' : undefined}>
+                      <span className={cn('whitespace-nowrap', estimated && 'font-bold text-foreground')}>
                         {`${formatDecimal(kcal, 0)} kcal${estimated ? ' estimadas' : ''}`}
                       </span>
+                    </>
+                  )}
+                  {macros && (
+                    <>
+                      {'\u2002'}
+                      <MacroParts macros={macros} />
                     </>
                   )}
                 </span>

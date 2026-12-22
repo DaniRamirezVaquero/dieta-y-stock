@@ -27,7 +27,7 @@ import { pendingShake } from '@/lib/shakeMove'
 import type { CookingBatch } from '@/lib/planResolve'
 import { cookingCardPath, profilePath, type DayScope } from '@/routes/paths'
 import { AddedRows, AddShakeButton, LoggedAddedRows } from './AddedRows'
-import { ConfirmedMenu, ConfirmedRows, useConfirmedActions } from './ConfirmedMeal'
+import { ConfirmedMenu, ConfirmedRows, useConfirmedActions, type ConfirmedActions } from './ConfirmedMeal'
 import { FreeMealSizes } from './FreeMealSizes'
 import { MealConfirmation } from './MealConfirmation'
 import { MealSwitch } from './MealSwitch'
@@ -144,9 +144,36 @@ function MissingTarget({ member, status }: { member: DayPerson['member']; status
 
 // Marcado «fuera» en el plan: esa comida no tiene cantidades para esta persona. En un día sin plan no se
 // presupone que coma fuera: la tarjeta va vacía hasta que se registre algo (mejora 104).
-function AwayNote({ noPlan = false }: { noPlan?: boolean }) {
-  return <p className="text-body text-muted-foreground">{noPlan ? 'Día sin plan' : 'Come fuera'}</p>
+// Terminada, que estaba fuera ya lo dice su fila: el panel solo dice lo que supone.
+function AwayNote({ noPlan = false, finished = false }: { noPlan?: boolean; finished?: boolean }) {
+  return <p className="text-body text-muted-foreground">{finished ? NOT_EATEN_NOTE.away : noPlan ? 'Día sin plan' : 'Come fuera'}</p>
 }
+
+// Quien ya no comió el plato (en una tarjeta donde otro sí): en vez de su plan, qué supone. Lo que hizo ya lo dice su fila.
+const NOT_EATEN_NOTE = {
+  away: 'No sale del stock',
+  unrecorded: 'No cuenta en el día',
+  skipped: 'No sale del stock',
+  other: 'No sale del plan',
+} as const
+
+type NotEaten = keyof typeof NOT_EATEN_NOTE
+
+function NotEatenPanel({ dayPerson, status, extras }: { dayPerson: DayPerson; status: NotEaten; extras: Extras }) {
+  return (
+    <div className={panelClass(extras.tinted)}>
+      <PanelHeader dayPerson={dayPerson} macros={null} />
+      <p className="text-body text-muted-foreground">{NOT_EATEN_NOTE[status]}</p>
+    </div>
+  )
+}
+
+// Lo que hizo quien ya no comió el plato, si lo registró así.
+function notEatenOf(dayPerson: DayPerson, entry: MenuEntry, extras: Extras): NotEaten | null {
+  const status = ownLog(dayPerson, entry.meal, extras)?.status
+  return status === 'away' || status === 'unrecorded' || status === 'skipped' || status === 'other' ? status : null
+}
+
 
 const isAway = (dayPerson: DayPerson, entry: MenuEntry) => dayPerson.awayMeals.includes(entry.meal)
 
@@ -245,12 +272,13 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: Extras) {
 function PersonPanel({ entry, dayPerson, fixed, extras }: { entry: MenuEntry; dayPerson: DayPerson; fixed?: FixedLine[]; extras: Extras }) {
   const { member, status } = dayPerson
   const { meal, macros, shakeRow, rows, eaten } = addedBits(entry, dayPerson, extras)
-
+  const notEaten = notEatenOf(dayPerson, entry, extras)
+  if (notEaten) return <NotEatenPanel dayPerson={dayPerson} status={notEaten} extras={extras} />
   return (
     <div className={panelClass(extras.tinted)}>
       <PanelHeader dayPerson={dayPerson} macros={macros} />
       {isAway(dayPerson, entry) ? (
-        <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} />
+        <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} finished={extras.tinted} />
       ) : meal && macros ? (
         <>
           {meal.mains.map((main) => (
@@ -472,6 +500,13 @@ export function MealCard({
   // Confirmada sin comer el plato del plan (otra cosa o fuera con registro): el plato va tachado, solo donde nadie lo comió.
   const notPlanned = (userId: string): boolean =>
     shownLogs.some((log) => log.userId === userId && (log.status === 'other' || log.status === 'away'))
+  // Sin comer el plato, el plan no se enseña: «Ver ficha» pasa al «⋯» de la cabecera.
+  const headerActions: ConfirmedActions =
+    uneaten && hasDish
+      ? { ...actions, items: [...actions.items, { label: 'Ver ficha', srName: '', to: cookingCardPath(date, entry.meal, scope) }] }
+      : actions
+  // Nadie de quienes se ven comió el plato (incluida «otra cosa»): las filas de arriba ya lo cuentan, sin paneles.
+  const nobodyAtePlan = people.length > 0 && people.every((item) => notEatenOf(item, entry, extras) !== null)
   const struckDish = !emptyNoPlan && stamped && !entry.isFree && people.every((item) => notPlanned(item.member.userId))
 
   const cardClass = cn(
@@ -513,13 +548,14 @@ export function MealCard({
         dish={dish}
         dishes={entry.isFree ? undefined : dishes?.map((item) => ({ ...item, struck: stamped && notPlanned(item.userId) }))}
         uneaten={uneaten}
-        skipped={entry.isFree ? skipped?.kind : undefined}
+        // Con filas, ellas ya dicen «fuera de casa»: la etiqueta solo cuando no las hay.
+        skipped={entry.isFree && !stamped ? skipped?.kind : undefined}
         struck={struckDish}
         missingBadge={confirmation ? missingBadgeText(confirmation.missing, catalog) : null}
         controls={bodyId}
         onToggle={onToggle}
         confirmed={stamped}
-        menu={finished && actions.items.length > 0 ? <ConfirmedMenu actions={actions} /> : undefined}
+        menu={finished && headerActions.items.length > 0 ? <ConfirmedMenu actions={headerActions} /> : undefined}
       />
       {uneaten && actions.undo}
       {stamped && (
@@ -552,7 +588,8 @@ export function MealCard({
           )}
           {/* Confirmada, quién comió qué ya se lee en las filas. */}
           {mixed && !finished && <WhoEatsWhat groups={groups} />}
-          <StockNotices notices={complete ? afterMealNotices(notices) : notices} finish={finishPack} />
+          {/* Sin comer no se gasta nada: los avisos de stock son de la casa y viven en «Pendientes». */}
+          {!uneaten && <StockNotices notices={complete ? afterMealNotices(notices) : notices} finish={finishPack} />}
           {date >= todayISO(now) &&
             people.map((item) => (
               <ProteinLowCard
@@ -585,7 +622,7 @@ export function MealCard({
                 summaryShown={stamped}
               />
             </>
-          ) : resolvedAway ? null : (
+          ) : resolvedAway || uneaten || nobodyAtePlan ? null : (
             <>
               {scalable || mixed ? (
                 <div className={cn('grid gap-2', columns)}>
@@ -609,7 +646,7 @@ export function MealCard({
               {scalable && !mixed && !emptyNoPlan && <FixedSummary lines={lines} />}
             </>
           )}
-          {hasDish && (
+          {hasDish && !uneaten && (
             <Button asChild variant="outline" className="w-full">
               <Link to={cookingCardPath(date, entry.meal, scope)}>
                 <CookingPot strokeWidth={1.9} aria-hidden />
@@ -622,6 +659,7 @@ export function MealCard({
               // Sin comer, el «⋯» y la pregunta de deshacer ya van en la cabecera.
               actions={uneaten ? { ...actions, items: [], undo: null } : actions}
               // «Sin registrar» y «saltada» no tienen más que contar; «fuera» sí (el tamaño, o que estaba planificado).
+              namedAbove={uneaten !== null}
               showSummary={!stamped && uneaten?.kind !== 'unrecorded' && uneaten?.kind !== 'skipped'}
               entry={entry}
               menu={menu}
@@ -670,11 +708,13 @@ function FixedMeal({
 function FixedPanel({ entry, dayPerson, extras }: { entry: MenuEntry; dayPerson: DayPerson; extras: Extras }) {
   const { member, status } = dayPerson
   const { meal, macros, shakeRow, rows } = addedBits(entry, dayPerson, extras)
+  const notEaten = notEatenOf(dayPerson, entry, extras)
+  if (notEaten) return <NotEatenPanel dayPerson={dayPerson} status={notEaten} extras={extras} />
   return (
     <div className={panelClass(extras.tinted)}>
       <PanelHeader dayPerson={dayPerson} macros={macros} />
       {isAway(dayPerson, entry) ? (
-        <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} />
+        <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} finished={extras.tinted} />
       ) : meal && macros ? (
         <>
           {shakeRow}

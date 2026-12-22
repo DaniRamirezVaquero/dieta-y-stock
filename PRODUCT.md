@@ -53,7 +53,7 @@ Parte de una dieta pautada por un profesional, no de recetas propias ni de un re
 ## Brand Commitments
 
 - **Voz:** tuteo cercano y breve, como una nota en la nevera. Los controles nombran la acción («Hemos comido esto», «Descongela esta noche la merluza»). Los errores dicen qué ha pasado y cómo arreglarlo. Todos los textos van en español.
-- **Dirección visual elegida por el usuario (31-10-2026):** propuesta **«Táper»** con la paleta **«Huerta»**. Referencia: `.claude/PRPs/design/propuestas-estilo.html` (las demás propuestas y paletas de ese archivo quedan descartadas). Es una decisión vinculante; los detalles visuales se fijarán en DESIGN.md.
+- **Dirección visual elegida por el usuario (31-10-2026):** propuesta **«Táper»** con la paleta **«Huerta»**. Referencia: `docs/diseno/propuestas-estilo.html` (las demás propuestas y paletas de ese archivo quedan descartadas). Es una decisión vinculante; los detalles visuales se fijarán en DESIGN.md.
 - Cada persona tiene un color propio, siempre acompañado de su nombre.
 
 ## Evidence on Hand

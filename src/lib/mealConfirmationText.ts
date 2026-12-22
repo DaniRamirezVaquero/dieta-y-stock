@@ -1,4 +1,5 @@
 import type { Catalog } from '@/lib/dayPortions'
+import type { Macros } from '@/lib/nutrition'
 import type { AwaySize, MealConfirmation, MealLog, MissingLine } from '@/lib/mealLogs'
 
 export const SIZE_TEXT: Record<AwaySize, string> = { light: 'ligera', normal: 'normal', heavy: 'copiosa' }
@@ -95,7 +96,15 @@ export function missingBadgeText(missing: MissingLine[], catalog: Catalog): stri
 }
 
 // `estimated`: las kcal son una estimación («850 kcal estimadas»); `note`: lo que escribió la persona.
-export type ConfirmedGroup<T> = { people: T[]; text: string; kcal: number | null; estimated: boolean; note: string | null }
+export type ConfirmedGroup<T> = {
+  people: T[]
+  text: string
+  kcal: number | null
+  // Solo con estimación: el desglose de esas kcal (P, H, G), para escribirlo a su lado.
+  macros: Macros | null
+  estimated: boolean
+  note: string | null
+}
 
 const noteOf = (log: MealLog): string | null => (log.estimate?.text ? log.estimate.text : null)
 
@@ -118,9 +127,10 @@ const shownKcal = (log: MealLog): number | null => (log.macros && !log.auto ? Ma
 // La fila de una sola persona en la tarjeta confirmada: «comió», con su nombre delante y sin agrupar.
 export const ownConfirmation = (
   log: MealLog,
-): { text: string; kcal: number | null; estimated: boolean; note: string | null } => ({
+): { text: string; kcal: number | null; macros: Macros | null; estimated: boolean; note: string | null } => ({
   text: confirmedText(log, 'comió'),
   kcal: shownKcal(log),
+  macros: isEstimated(log) && log.macros ? log.macros : null,
   estimated: isEstimated(log),
   note: noteOf(log),
 })
@@ -134,10 +144,11 @@ export function confirmedGroups<T extends Person>(logs: MealLog[], people: T[]):
     const kcal = shownKcal(log)
     const text = confirmedText(log)
     const note = noteOf(log)
-    const key = `${text}|${kcal}|${note}`
+    const macros = isEstimated(log) && log.macros ? log.macros : null
+    const key = `${text}|${kcal}|${note}|${macros ? [macros.protein, macros.carbs, macros.fat].map(Math.round).join('/') : ''}`
     const group = groups.get(key)
     if (group) group.people.push(person)
-    else groups.set(key, { people: [person], text, kcal, estimated: isEstimated(log), note })
+    else groups.set(key, { people: [person], text, kcal, macros, estimated: isEstimated(log), note })
   }
   return [...groups.values()]
 }
@@ -147,7 +158,7 @@ export type UneatenMark = { kind: 'away' | 'unrecorded' | 'skipped'; text: strin
 const UNEATEN_EFFECT = { away: 'no sale del stock', unrecorded: 'no cuenta en el día', skipped: 'no sale del stock' } as const
 
 // «Ana, Laura y Leo».
-const namesText = (names: string[]): string =>
+export const namesText = (names: string[]): string =>
   names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : (names[0] ?? '')
 
 // Una comida que nadie de quienes se ven comió: todos fuera, sin registrar o saltada. `text` nombra a quiénes.

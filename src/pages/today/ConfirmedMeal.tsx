@@ -9,6 +9,7 @@ import type { MealLog } from '@/lib/mealLogs'
 import { cn } from '@/lib/utils'
 import { confirmMealPath, FOR_ME } from '@/routes/paths'
 import { STATUS_ICON } from './choiceIcons'
+import { MacroParts } from './MacroParts'
 import { UndoMeal } from './UndoMeal'
 import type { DayPerson } from './useDayPortions'
 
@@ -109,6 +110,11 @@ export function ConfirmedLines({ people, logs, named = true }: { people: DayPers
           {group.kcal !== null && (
             <span className={cn('tabular-nums', group.estimated ? 'font-bold text-foreground' : 'text-muted-foreground')}>{`${formatDecimal(group.kcal, 0)} kcal${group.estimated ? ' estimadas' : ''}${group.people.length > 1 ? ' cada uno' : ''}`}</span>
           )}
+          {group.macros && (
+            <span className="tabular-nums text-muted-foreground">
+              <MacroParts macros={group.macros} />
+            </span>
+          )}
         </p>
         {group.note && <p className="text-label font-normal break-words text-muted-foreground">{group.note}</p>}
         </div>
@@ -149,7 +155,7 @@ export function ConfirmedRows({ people, logs, dishes, expanded }: RowsProps) {
           if (!log) return null
           const Icon = STATUS_ICON[log.status]
           const dish = dishes?.get(userId)
-          const { text, kcal, estimated, note } = ownConfirmation(log)
+          const { text, kcal, macros, estimated, note } = ownConfirmation(log)
           return (
             <li key={userId} className="flex items-center gap-2">
               <span data-choice={log.status} className={cn('flex size-7 shrink-0 items-center justify-center rounded-full', SOFT_COLOR[item.person])}>
@@ -170,6 +176,7 @@ export function ConfirmedRows({ people, logs, dishes, expanded }: RowsProps) {
                       </span>
                     </>
                   )}
+                  {macros && <MacroParts macros={macros} />}
                 </span>
                 {note && <span className={cn('text-label font-normal break-words text-muted-foreground', !expanded && 'line-clamp-2')}>{note}</span>}
               </span>

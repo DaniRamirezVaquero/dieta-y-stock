@@ -136,7 +136,7 @@ describe('confirmedGroups', () => {
       { userId: 'u1', status: 'eaten' as const, awaySize: null, macros: macros(253.2) },
       { userId: 'u2', status: 'eaten' as const, awaySize: null, macros: macros(253) },
     ]
-    expect(confirmedGroups(logs, people)).toEqual([{ people, text: 'lo del plan', kcal: 253, estimated: false, note: null }])
+    expect(confirmedGroups(logs, people)).toEqual([{ people, text: 'lo del plan', kcal: 253, macros: null, estimated: false, note: null }])
   })
 
   it('separa a quien difiere en kcal', () => {
@@ -151,7 +151,7 @@ describe('confirmedGroups', () => {
     const logs = [
       { userId: 'u1', status: 'free' as const, awaySize: 'heavy' as const, macros: macros(900) },
     ]
-    expect(confirmedGroups(logs, people)).toEqual([{ people: [people[0]], text: 'libre (copiosa)', kcal: 900, estimated: false, note: null }])
+    expect(confirmedGroups(logs, people)).toEqual([{ people: [people[0]], text: 'libre (copiosa)', kcal: 900, macros: null, estimated: false, note: null }])
   })
 })
 
@@ -215,7 +215,7 @@ describe('con estimación escrita', () => {
   })
 
   it('la fila propia dice «estimadas» y lleva lo escrito', () => {
-    expect(ownConfirmation(estimated('away', 'google'))).toEqual({ text: 'fuera de casa', kcal: 850, estimated: true, note: 'Pizza' })
+    expect(ownConfirmation(estimated('away', 'google'))).toMatchObject({ text: 'fuera de casa', kcal: 850, estimated: true, note: 'Pizza', macros: expect.objectContaining({ kcal: 850 }) })
     expect(ownConfirmation(estimated('free', 'manual', null))).toMatchObject({ text: 'libre', estimated: true, note: null })
   })
 

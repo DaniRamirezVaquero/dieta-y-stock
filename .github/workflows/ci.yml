@@ -134,7 +134,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: needs.changes.outputs.codigo == 'true'
         with:
-          version: latest
+          # Fija a propósito: con «latest» la acción consulta la API de GitHub y falla si hay límite de peticiones.
+          version: 3.7.0
 
       - name: Arrancar Supabase local
         if: needs.changes.outputs.codigo == 'true'

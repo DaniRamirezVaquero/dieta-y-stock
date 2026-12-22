@@ -1,0 +1,42 @@
+---
+paths:
+  - "src/lib/plan*"
+  - "src/lib/{diets,dietOptions,dietChoices,dietChoicesConfirmed,dietProposedChoices,dietWeekImpact,dates,today,dayView,dayMenu,fridgeSheet,ownOption,mealSwitch}*"
+  - "src/pages/plan/**"
+  - "src/pages/ownOptions/**"
+  - "src/pages/diets/choices/**"
+  - "supabase/migrations/*{diet_week,plan_away,diet_choices,diet_drink,own_options,plan_person}*.sql"
+  - "supabase/tests/{diet_week,plan_away,own_options}*"
+  - "supabase/migrations/*{_diets,meal_plan}.sql"
+---
+
+# Plan, rotación, ausencias y opciones
+
+## Qué se come (se resuelve solo al leer: no crear un segundo camino)
+
+- Cada dieta marca lo elegido en sus filas (`diet_options.selected`; los «o» en `diet_option_items.alt_group`/`selected`, uno por grupo). `toDiet` → `dietOptions.ts`: `slot.options` = marcadas (`allOptions` = todas), `option.items` = lo que se come. Plan, Hoy, compra, avisos, pendientes y confirmación lo heredan.
+- **Semana de rotación**: `rotationWeekOn` (`diets.ts`) es el único cálculo (manda el último `diet_week_shifts` empezado; si no, `starts_on`). Si se calcula en SQL, aplicar también los cambios. `set_diet_week` nunca reescribe semanas pasadas.
+- **Turno de desayunos y meriendas**: `planRotation.ts` es el único cálculo (comidas ligeras con ≥ 2 marcadas; días desde `startsOn` mod n). Almuerzo y cena, la primera. **La opción que toca por turno se guarda como `null`** (`choiceIdFor`).
+- **Café con leche**: no se materializa; `drinkItems` lo añade a cada desayuno. `breakfast_drink_chosen` separa «sin elegir» de «sin café/leche».
+- **Elección por persona** (`plan_person_choices`, RPC `set_person_choices`; `null` = la de la casa). `view.menu` es el de la casa; lo que dependa de **qué se come** va por `mealGroups`/`optionGroups`. Quien elige una opción sin el plato sale de la tanda (`batchOptOuts`). «Para toda la semana», «Copiar semana» y «Añadir opción» solo tocan la de la casa.
+- Plan, Hoy, Pendientes, compra, avisos y ficha usan `diets`/`planResolve`: `DIET_COLUMNS` trae los cambios de semana embebidos.
+
+## Ausencias («Fuera»)
+
+- `plan_away` (manual) ∪ `plan_away_rules` (recurrentes) − `plan_away_skips`. La regla **no se materializa**: `effectiveAway` la resuelve en `fetchPlanRange`/`fetchBatchPlan`. `ruleCovers` (TS) y `private.away_rule_covers` (SQL) deben coincidir.
+- El interruptor escribe por `set_plan_away`; `setAwayRange` escribe `plan_away` directo y «Quitar ausencias» no anula reglas. Una regla la toca la propia persona o el admin; quitarla no reescribe el pasado.
+
+## Opciones propias (de la casa)
+
+- Fuente: `own_options` + `own_option_items`, únicas por casa+comida+nombre normalizado (`ownNameKey` = misma normalización que SQL). Cada dieta las lleva **materializadas** en `diet_options` (`own_option_id`, `is_own`). Un `is_own` sin `own_option_id` es archivada: la UI no la ofrece.
+- RPC `create_own_option` / `update_own_option` (solo dietas vivas; las terminadas conservan lo comido) / `delete_own_option` (borra lo futuro, archiva lo ya elegido en el pasado). `import_diet` las añade a la dieta nueva (`attach_own_options`).
+- **Si `diet_options` o `diet_option_items` ganan una columna, añádela a `materialize_own_option`, `sync_own_option` y `copy_diet_days`.**
+- Los alimentos sueltos son cantidad fija por persona; los platos se ajustan. Un duplicado solo ofrece usar, editar o renombrar (no hay «crear de todos modos»).
+
+## Pantallas
+
+- Sin elegir en «Elige tus opciones» = bloque con varias marcadas; en almuerzo y cena las propias van aparte y no desplazan a la elegida.
+- «Para toda la semana» no toca días pasados. Las herramientas de semana viven en `/plan/semana` (`WeekToolsPage`); la cabecera de Plan no lleva subtítulo ni resumen (decisión).
+- Cantidades y stock por opción (`planOptionInfo.ts`) salen de construir el día como si la casa comiera esa opción. En tests de `PlanPage`, mockear `@/lib/today` y dejar `@/lib/dishes` parcial.
+- «Para la nevera» (`/plan/imprimir`, `fridgeSheet.ts`): solo lo que dice la dieta (nunca elecciones ni ausencias), almuerzo y cena. CSS de impresión en `index.css` (`@media print` después de la paleta oscura). `printPage` en `src/platform/print.ts`.
+- El seed no trae cambios de semana (dieta de 1 semana): para probar, importar `src/test/fixtures/dieta-ejemplo.json`.

@@ -78,7 +78,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.plan.outputs.functions != ''
         with:
-          version: latest
+          # Fija a propósito: con «latest» la acción consulta la API de GitHub y falla si hay límite de peticiones.
+          version: 3.7.0
 
       - uses: actions/setup-node@v4
         if: contains(steps.plan.outputs.functions, 'mcp')

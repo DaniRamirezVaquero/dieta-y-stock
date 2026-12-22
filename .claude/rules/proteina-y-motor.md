@@ -1,0 +1,37 @@
+---
+paths:
+  - "src/lib/{dayPortions,dayView,dayMenu,dayWarnings,dayProjection,targetTolerance,freeMealIntake,optionSearch}*"
+  - "src/lib/{protein,shake,mealAdditions}*"
+  - "src/lib/{dishSolver,dishProportion,mainKinds,portionRounding,portionUnitFit}*"
+  - "src/pages/today/{DaySummary,EatenBar,MacroBars,ProteinLowCard,ProteinSuggestions,AddedRows,ShakeActions,useAdditions,useDayPortions,DayWarnings}*"
+  - "src/pages/profile/**"
+  - "supabase/migrations/*{portions,peripherals,protein_min,meal_additions,shake_replaces,food_main_kind,dish_fixed}*.sql"
+---
+
+# Motor de cantidades, proteína, barras y batido
+
+## Motor
+
+- Redistribución: una comida recibe de las demás como mucho `MAX_RECEIVED_SHARE` (0,25) de su parte base por macro; lo recortado queda como `shortfall` (`capped`). Los fixtures «sin avisos» necesitan una comida fuerte.
+- Periféricos con cantidad cuentan kcal (`countsKcal`); básicos no.
+- Topes por tipo de alimento en `mainKinds.ts` (solo cliente). `portionRange`: `max` = el menor entre plato y alimento (`max_serving_g` sustituye al tope del tipo); `min` = el menor entre plato y tipo. Con unidad mayor que el tope se sirve una entera.
+- Proporción fija (`dishes.fixed_proportion`, exactamente una principal): `proportionPlan` hace del plato una unidad. Límite conocido: en la confirmación, editar el líder no reescala seguidores.
+- `dayWarnings` no avisa de hidratos que faltan (son margen): `shortfall` es solo de proteína.
+
+## Barras de «Hoy»
+
+- Escala fija (125 % del objetivo) con `zone`, `plan` rayado y `eaten`. La zona va por encima (usuario 1 quiere ese aspecto). **Sin raya de objetivo ni marca de mínimo, y sin escala variable** (descartadas).
+- Zona = objetivo ± `TARGET_TOLERANCE_PCT` (5 %). La de proteína empieza en −`PROTEIN_BELOW_TARGET_PCT` (8 %) y pasarse cuenta como dentro. El porcentaje se compara redondeado.
+- El tramo rayado y «plan N kcal» son `projectedDay` (`dayProjection.ts`): el plan con lo registrado en su sitio. **No recalcula las comidas que quedan.** `expectedProtein` y `proteinForecast.forecastG` son `projectedDay(...).protein`: no calcular la previsión aparte.
+- El mínimo de proteína (`proteinMinG`) solo se ve en el perfil; en «Hoy» manda el objetivo.
+
+## Proteína y batido
+
+- Un solo disparador, `proteinLow` (previsión bajo el objetivo −8 %): propone batido y, si no sirve, alimentos de casa (`proteinSuggestions`).
+- Dosis (`shakeDose.ts`): de 5 en 5 g de polvo entre 20 y 40 g de proteína; con < 10 g por cubrir no se propone. Siempre en gramos. No hay dosis en el perfil (`shake_dose_g` sin usar).
+- **Lo añadido (`meal_additions`) es plan de la persona y NO entra en `computeDayPortions`** (si entrase, bajaría las principales). Viaja en `DayPerson.additions`/`addedMacros`. Toda escritura llama a `markPlanChanged()`. Un batido por persona y día.
+- «El batido sustituye a la comida» (`shakeReplacesMeal`, solo media mañana o merienda): el menú queda sin la opción; `DayPerson.planMenu` es el menú **sin** sustituir y es el que hay que dar al motor al recalcular (no `menu`). Para un plato que sí se come ahí, `withoutShakeSwap`.
+- La comida del batido es `shakeMealOf(perfil, añadido)`; como decide qué se sustituye, compra y `meal_needs` también cargan `meal_additions`. Se puede mover entre media mañana y merienda, con «Deshacer».
+- **El batido solo cuenta si se marca**: la automática no lo apunta; `detail.lines['shake:<alimento>:<persona>']` se guarda siempre (0 = no tomado); «sin marcar» (`unmarkedShake`) se suma a la previsión y se enseña aparte. Los avisos repiten `shakeLogged` en SQL (ver `notificaciones.md`).
+- `proposed` marca los batidos nacidos de una propuesta; solo esos ofrecen «Recalcular», nunca en silencio. Si la comida del batido es libre, cae a la otra o se crea como comida propia del día (`shakeCreatedMeal`).
+- Media de 7 días (`proteinWeek.ts`): solo días completos.

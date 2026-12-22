@@ -1,0 +1,39 @@
+---
+paths:
+  - "src/lib/{foods,foodNames,foodMacros,foodSearch,foodDefaults,foodProducts,foodData,lookalikeFoods,productDraft,unitNames,genericFoods}*"
+  - "src/lib/{dishes,dishRange,dishRecipe,dishSteps,dishPrep,mainKinds}*"
+  - "src/pages/catalog/**"
+  - "src/components/{FoodSearchSelect,SearchSelect,LeaveGuard}*"
+  - "src/pages/stock/AddStockPage*"
+  - "supabase/functions/food-search/**"
+  - "supabase/functions/_shared/usdaFoods*"
+  - "supabase/migrations/*{catalog,capitalize_unit,dish_prep,food_main_kind}*.sql"
+  - "supabase/tests/{catalog,starter}*"
+  - "src/lib/{foodAppearances,foodNameSearch,foodSettingsSummary}*"
+---
+
+# Alimentos, ficha, búsqueda y platos
+
+## Datos
+
+- Las unidades se guardan con mayúscula por trigger: **comparar siempre sin distinguir mayúsculas**.
+- `save_food`: una clave ausente = no tocar; vacía = quitar. Tipo de ración (`main_kind`) y sus topes en `mainKinds.ts`.
+- `dish_ingredients.prep`: corte de la pareja plato+alimento (≤ 40); la IA solo lo pone si la dieta lo dice.
+- El rango por ración se escribe en la unidad del alimento y se guarda en gramos; solo pasa a unidades si cabe exacto.
+- Fusionar platos a mano en producción: repuntar `diet_option_items`, `cooking_batches`, `stock_items` y `meal_needs.dish_ids` antes de borrar.
+
+## Crear sin salir del flujo
+
+- `QuickFoodForm` es una sub-vista por estado, no ruta: el borrador (plato, ticket, stock, compra) se conserva; al volver se restaura foco y se anuncia. `createFood` devuelve `savedId` para no duplicar al reintentar. En el ticket no re-emparejar al añadir.
+- `FoodSearchSelect` es el buscador de alimentos (propios + Mercadona + crear); `SearchSelect` para listas cerradas (con opciones que dependen de lo escrito, dar `selectedLabel`).
+
+## Ficha
+
+- Alimento nuevo: `nameSearch` es el paso de búsqueda (su presencia marca «nuevo»). Orden: nombre → parecidos → Mercadona → tipo → macros → compra/guardado → «Más ajustes» (montado con `hidden`: en tests pulsarlo antes de buscar sus campos).
+- **Nada propuesto pisa lo escrito**: macros automáticos (USDA vía `food-search`, luego Open Food Facts; solo el nombre viaja), tipo, nevera, conservación y producto. Los candidatos OFF que no cuadran en kcal se descartan (los de USDA no). Gemini, solo si nada se aplicó.
+- `food-search` y `mercadona-product` deben responder `OPTIONS`. Secreto `USDA_API_KEY`; `USDA_FAKE=1` solo local.
+- Salir con cambios pide confirmación (`LeaveGuard`).
+
+## Tests
+
+- Las pantallas que montan estos hooks deben mockear `@/lib/foodSearch`, `@/lib/dietFoodSearch` y `@/lib/mercadona` (`searchMercadonaProducts`, y `fetchProductEan`/`fetchOffMacros`/`lookupByProductName` al crear desde producto). Ayudante `openManualFood`.

@@ -7,7 +7,7 @@
         "rule": "design-system-font",
         "value": "*",
         "files": [
-          ".claude/PRPs/design/propuestas-estilo.html"
+          "docs/diseno/propuestas-estilo.html"
         ],
         "createdAt": "2026-10-31T20:02:05.691Z",
         "reason": "Claude: mockup comparativo que muestra a propósito las propuestas descartadas (Ficha/Báscula) con sus fuentes; no es UI de la app"

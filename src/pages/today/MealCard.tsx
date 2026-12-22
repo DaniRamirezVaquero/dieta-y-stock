@@ -156,6 +156,24 @@ const NOT_EATEN_NOTE = {
   other: 'Comió otra cosa · no sale del plan',
 } as const
 
+type NotEaten = keyof typeof NOT_EATEN_NOTE
+
+function NotEatenPanel({ dayPerson, status, extras }: { dayPerson: DayPerson; status: NotEaten; extras: Extras }) {
+  return (
+    <div className={panelClass(extras.tinted)}>
+      <PanelHeader dayPerson={dayPerson} macros={null} />
+      <p className="text-body text-muted-foreground">{NOT_EATEN_NOTE[status]}</p>
+    </div>
+  )
+}
+
+// Lo que hizo quien ya no comió el plato, si lo registró así.
+function notEatenOf(dayPerson: DayPerson, entry: MenuEntry, extras: Extras): NotEaten | null {
+  const status = ownLog(dayPerson, entry.meal, extras)?.status
+  return status === 'away' || status === 'unrecorded' || status === 'skipped' || status === 'other' ? status : null
+}
+
+
 const isAway = (dayPerson: DayPerson, entry: MenuEntry) => dayPerson.awayMeals.includes(entry.meal)
 
 // Lo que hace falta para añadir cosas a la comida de una persona (fase 36 C).
@@ -253,17 +271,8 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: Extras) {
 function PersonPanel({ entry, dayPerson, fixed, extras }: { entry: MenuEntry; dayPerson: DayPerson; fixed?: FixedLine[]; extras: Extras }) {
   const { member, status } = dayPerson
   const { meal, macros, shakeRow, rows, eaten } = addedBits(entry, dayPerson, extras)
-  const logStatus = ownLog(dayPerson, entry.meal, extras)?.status
-  const notEaten = logStatus === 'away' || logStatus === 'unrecorded' || logStatus === 'skipped' || logStatus === 'other' ? logStatus : null
-
-  if (notEaten) {
-    return (
-      <div className={panelClass(extras.tinted)}>
-        <PanelHeader dayPerson={dayPerson} macros={null} />
-        <p className="text-body text-muted-foreground">{NOT_EATEN_NOTE[notEaten]}</p>
-      </div>
-    )
-  }
+  const notEaten = notEatenOf(dayPerson, entry, extras)
+  if (notEaten) return <NotEatenPanel dayPerson={dayPerson} status={notEaten} extras={extras} />
   return (
     <div className={panelClass(extras.tinted)}>
       <PanelHeader dayPerson={dayPerson} macros={macros} />
@@ -695,6 +704,8 @@ function FixedMeal({
 function FixedPanel({ entry, dayPerson, extras }: { entry: MenuEntry; dayPerson: DayPerson; extras: Extras }) {
   const { member, status } = dayPerson
   const { meal, macros, shakeRow, rows } = addedBits(entry, dayPerson, extras)
+  const notEaten = notEatenOf(dayPerson, entry, extras)
+  if (notEaten) return <NotEatenPanel dayPerson={dayPerson} status={notEaten} extras={extras} />
   return (
     <div className={panelClass(extras.tinted)}>
       <PanelHeader dayPerson={dayPerson} macros={macros} />

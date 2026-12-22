@@ -83,12 +83,14 @@ export function useConfirmedActions({ householdId, date, meal, people, logs, all
 // `named: false` cuando la cabecera ya dice a quiénes afecta (terminada sin comer): la línea no repite sus nombres.
 export function ConfirmedLines({ people, logs, named = true }: { people: DayPerson[]; logs: MealLog[]; named?: boolean }) {
   const groups = confirmedGroups(logs, people)
+  // Con varias líneas distintas hace falta saber de quién es cada una, aunque la cabecera ya nombre a todos.
+  const showNames = named || groups.length > 1
   return (
     <div className="flex flex-col gap-1">
       {groups.map((group) => (
         <div key={`${group.text}|${group.kcal}|${group.note}`} className="flex flex-col">
         <p className="flex flex-wrap items-center gap-x-1.5 text-body">
-          {named && (
+          {showNames && (
             <>
               {group.people.map((item, index) => (
                 <Fragment key={item.member.userId}>
@@ -108,7 +110,7 @@ export function ConfirmedLines({ people, logs, named = true }: { people: DayPers
             </span>
           )}
           {group.kcal !== null && (
-            <span className={cn('tabular-nums', group.estimated ? 'font-bold text-foreground' : 'text-muted-foreground')}>{`${formatDecimal(group.kcal, 0)} kcal${group.estimated ? ' estimadas' : ''}${group.people.length > 1 ? ' cada uno' : ''}`}</span>
+            <span className={cn('whitespace-nowrap tabular-nums', group.estimated ? 'font-bold text-foreground' : 'text-muted-foreground')}>{`${formatDecimal(group.kcal, 0)} kcal${group.estimated ? ' estimadas' : ''}${group.people.length > 1 ? ' cada uno' : ''}`}</span>
           )}
           {group.macros && (
             <span className="tabular-nums text-muted-foreground">
@@ -171,7 +173,7 @@ export function ConfirmedRows({ people, logs, dishes, expanded }: RowsProps) {
                   {kcal !== null && (
                     <>
                       {'\u00a0· '}
-                      <span className={estimated ? 'font-bold text-foreground' : undefined}>
+                      <span className={cn('whitespace-nowrap', estimated && 'font-bold text-foreground')}>
                         {`${formatDecimal(kcal, 0)} kcal${estimated ? ' estimadas' : ''}`}
                       </span>
                     </>

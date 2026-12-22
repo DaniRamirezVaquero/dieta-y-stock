@@ -33,4 +33,18 @@ describe('ConfirmedLines', () => {
     rerender(<ConfirmedLines people={[DANI]} logs={[sized]} named={false} />)
     expect(screen.getByText(/fuera de casa \(/)).toBeInTheDocument()
   })
+
+  it('con `named: false` pero líneas distintas, sí nombra a cada uno para saber de quién es cada cifra', () => {
+    const ANA = { member: { userId: 'u2', displayName: 'Ana' }, person: 2 } as unknown as DayPerson
+    const mk = (userId: string, kcal: number) => ({ userId, status: 'away', awaySize: null, macros: { kcal, protein: 40, carbs: 50, fat: 20 }, estimate: { text: `Menú ${kcal}` } }) as unknown as MealLog
+    render(<ConfirmedLines people={[DANI, ANA]} logs={[mk('u1', 1300), mk('u2', 900)]} named={false} />)
+    expect(screen.getByText('Dani')).toBeInTheDocument()
+    expect(screen.getByText('Ana')).toBeInTheDocument()
+  })
+
+  it('el desglose P/H/G va junto a las kcal estimadas', () => {
+    const log = { userId: 'u1', status: 'away', awaySize: null, macros: { kcal: 1300, protein: 60, carbs: 95, fat: 75 }, estimate: { text: NOTE } } as unknown as MealLog
+    render(<ConfirmedLines people={[DANI]} logs={[log]} />)
+    expect(screen.getByText(/P 60/).closest('p')).toHaveTextContent('1.300 kcal estimadas · P 60 · H 95 · G 75')
+  })
 })

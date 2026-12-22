@@ -11,10 +11,12 @@ type UnitsEditorProps = {
   onChange: (units: Units) => void
   // id del mensaje de error si lo que falla son las unidades: marca el campo concreto para llevar allí el foco.
   errorId?: string
+  // Las que de verdad se validan al guardar.
+  checked?: Units
 }
 
-export function UnitsEditor({ units, onChange, errorId }: UnitsEditorProps) {
-  const problem = errorId ? unitProblem(units) : null
+export function UnitsEditor({ units, onChange, errorId, checked = units }: UnitsEditorProps) {
+  const problem = errorId ? unitProblem(checked) : null
   const errorFor = (key: string, part: 'name' | 'grams') => (problem?.key === key && problem.part === part ? errorId : undefined)
   const update = (index: number, patch: Partial<Units[number]>) =>
     onChange(units.map((unit, i) => (i === index ? { ...unit, ...patch } : unit)))

@@ -35,7 +35,7 @@ paths:
 - Salir con cambios pide confirmación (`LeaveGuard`).
 - «Cómo se gasta» (#138, `StockModeSection`): el «envase» de «Por envases» es la unidad de compra, sin dato propio (`foodEnvase.ts`; las unidades escritas allí llevan `envase: true`, no una key especial: la key acaba siendo el id). Obligatorio solo si `draft.id === undefined`.
 - Propuestas (`withStockProposal`, `stockProposalNote`): «Básico» sale por nombre (`isStapleName`); el reparto de kcal solo propone hidrato a partir de 15 g.
-- La barra «Guardar» llega a `FoodFields` como `footer` y no se pinta mientras se busca (salvo error del nombre). «Crear a mano» del desplegable pone `skipNameSearch` vía `FoodPrefill.manual`.
+- La barra «Guardar» llega a `FoodFields` como `footer` y no se pinta mientras se busca (salvo error del nombre). «Crear a mano» del desplegable pone `skipNameSearch` vía `FoodPrefill.manual` (solo si ya buscó en Mercadona).
 
 ## Tests
 

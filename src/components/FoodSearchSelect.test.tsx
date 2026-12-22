@@ -150,6 +150,14 @@ describe('FoodSearchSelect', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('sin haber buscado en Mercadona, la ficha todavía tiene que hacerlo', async () => {
+    const { user, onCreate } = setup({ mercadona: false })
+    const sheet = await open(user, 'pan de la abuela')
+    await user.click(within(sheet).getByRole('button', { name: 'Crear «Pan de la abuela» a mano' }))
+
+    expect(onCreate).toHaveBeenCalledWith({ name: 'Pan de la abuela' })
+  })
+
   it('sin nada en ningún sitio lo dice', async () => {
     const { user } = setup()
     const sheet = await open(user, 'tofu')

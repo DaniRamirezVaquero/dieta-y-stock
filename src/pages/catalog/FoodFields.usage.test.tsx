@@ -85,6 +85,14 @@ describe('FoodFields: cómo se gasta', () => {
     await vi.waitFor(() => expect(screen.getByLabelText('Hidratos en gramos')).toHaveFocus())
   })
 
+  it('el envase a medias que ya no se ve no roba el foco a la unidad que falla', async () => {
+    const units = [{ key: 'p', name: 'bote', grams: '', envase: true }, { key: 'b', name: 'taza', grams: '' }]
+    render(<Harness initial={{ ...FILLED, units, purchaseUnit: 'bote' }} />)
+    await save()
+    const row = screen.getByRole('group', { name: 'Unidad 2: taza' })
+    await vi.waitFor(() => expect(within(row).getByLabelText('Gramos')).toHaveFocus())
+  })
+
   it('un error en las unidades caseras lleva el foco al campo que falla', async () => {
     render(<Harness initial={{ ...FILLED, units: [{ key: 'a', name: 'vaso', grams: '200' }, { key: 'b', name: 'taza', grams: '' }] }} />)
     await save()

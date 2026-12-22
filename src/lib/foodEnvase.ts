@@ -50,9 +50,22 @@ export function envaseChange(draft: FoodDraft, patch: { name?: string; grams?: s
   }
 }
 
+// Un envase completo es por lo que se compra, aunque después se pidiera «al peso» o «en gramos» en «Más ajustes». Si
+// ya había una unidad igual (mismo nombre y gramos), se usa esa en vez de duplicarla.
+function adopt(draft: FoodDraft, unit: Unit): Result<FoodDraft> {
+  const twin = draft.units.find((other) => other !== unit && same(other.name, unit.name))
+  if (!twin) return { data: { ...draft, purchaseUnit: unit.name.trim(), purchaseStepG: '' }, error: null }
+  if (parseDecimal(twin.grams) !== parseDecimal(unit.grams)) {
+    return failure(`Ya tienes una unidad «${twin.name.trim()}» de ${twin.grams} g: cambia el nombre o los gramos.`, 'packName')
+  }
+  const units = draft.units.filter((other) => other !== unit)
+  return { data: { ...draft, units, purchaseUnit: twin.name.trim(), purchaseStepG: '' }, error: null }
+}
+
 // Revisa el envase antes de guardar y devuelve el borrador a validar. Obligatorio solo en un alimento nuevo «Por
-// envases»; con otro modo (o básico) los campos no se ven y lo que quedara a medias se descarta.
-export function checkEnvase(draft: FoodDraft): Result<FoodDraft> {
+// envases» (salvo al importar una dieta, `optional`); con otro modo (o básico) los campos no se ven y lo que quedara a
+// medias se descarta.
+export function checkEnvase(draft: FoodDraft, { optional = false } = {}): Result<FoodDraft> {
   const unit = envaseUnit(draft)
   const name = unit?.name.trim() ?? ''
   const gramsText = unit?.grams.trim() ?? ''
@@ -63,15 +76,12 @@ export function checkEnvase(draft: FoodDraft): Result<FoodDraft> {
     return { data: { ...draft, purchaseUnit, units: draft.units.filter((other) => other !== unit) }, error: null }
   }
   if (name === '' && gramsText === '') {
-    return draft.id === undefined ? failure('Falta cómo se llama el envase.', 'packName') : { data: draft, error: null }
+    return draft.id === undefined && !optional ? failure('Falta cómo se llama el envase.', 'packName') : { data: draft, error: null }
   }
   if (name === '') return failure('Falta cómo se llama el envase.', 'packName')
   if (gramsText === '') return failure('Falta cuántos gramos trae el envase.', 'packGrams')
   if (validGrams(gramsText) === null) {
     return failure(`Revisa cuántos gramos trae el envase: entre 0 y ${UNIT_GRAMS_MAX}.`, 'packGrams')
   }
-  if (draft.units.some((other) => other !== unit && same(other.name, name))) {
-    return failure(`Ya tienes una unidad «${name}»: cambia el nombre del envase.`, 'packName')
-  }
-  return { data: draft, error: null }
+  return adopt(draft, unit as Unit)
 }

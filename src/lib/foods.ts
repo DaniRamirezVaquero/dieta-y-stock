@@ -421,7 +421,7 @@ function validateOpenUnit(draft: FoodDraft, units: UnitInput[], purchaseUnit: st
   return { data: unit.name, error: null }
 }
 
-export function validateFoodDraft(draft: FoodDraft): Result<SaveFoodInput> {
+export function validateFoodDraft(draft: FoodDraft, options: { envaseOptional?: boolean } = {}): Result<SaveFoodInput> {
   const name = draft.name.trim()
   if (name.length === 0) return failure('Escribe el nombre del alimento.', 'name')
   if (name.length > FOOD_NAME_MAX) return failure(`El nombre admite hasta ${FOOD_NAME_MAX} caracteres.`, 'name')
@@ -458,7 +458,7 @@ export function validateFoodDraft(draft: FoodDraft): Result<SaveFoodInput> {
   const thawYield = validateThawYield(draft)
   if (thawYield.error) return thawYield
 
-  const envase = checkEnvase(draft)
+  const envase = checkEnvase(draft, { optional: options.envaseOptional })
   if (envase.error) return envase
   const checked = envase.data
 

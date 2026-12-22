@@ -35,7 +35,7 @@ type ReceiptLineRowProps = {
   onIgnore: () => void
   onEdit: () => void
   // Abre la sub-vista para crear un alimento sin salir del ticket; `name` es lo buscado, si se buscó algo.
-  onCreateFood: (name: string, manual?: boolean) => void
+  onCreateFood: (name: string) => void
 }
 
 const CARD = 'flex flex-col rounded-card bg-card p-3 shadow-recipiente dark:ring-1 dark:ring-border'
@@ -135,7 +135,7 @@ export function ReceiptLineRow({
         mercadona={false}
         value={draft.action === 'stock' ? draft.foodId : NOT_CHOSEN}
         onChange={onChooseFood}
-        onCreate={(prefill) => onCreateFood(prefill.name, prefill.manual)}
+        onCreate={(prefill) => onCreateFood(prefill.name)}
       />
       {draft.action === 'stock' && !weighed && (
         <Field

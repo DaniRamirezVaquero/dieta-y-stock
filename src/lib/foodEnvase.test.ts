@@ -44,9 +44,23 @@ describe('envase de un alimento «Por envases»', () => {
     }
   })
 
-  it('no deja repetir el nombre de otra unidad', () => {
-    const draft = milk({ units: [{ key: 'a', name: 'Brick', grams: '200' }] })
-    expect(errorOf(write(write(draft, { name: 'brick' }), { grams: '1000' }))).toMatchObject({ field: 'packName' })
+  it('adopta una unidad que ya existe con los mismos gramos, y avisa si no coinciden', () => {
+    const existing = milk({ units: [{ key: 'a', id: 'a', name: 'Brick', grams: '1000' }] })
+    const same = write(write(existing, { name: 'brick' }), { grams: '1000' })
+    expect(savedFood(same)).toMatchObject({ purchase_unit: 'Brick' })
+    expect(validateFoodDraft(same).data?.units).toEqual([{ id: 'a', name: 'Brick', grams: 1000 }])
+    expect(errorOf(write(write(existing, { name: 'brick' }), { grams: '500' }))).toMatchObject({ field: 'packName' })
+  })
+
+  it('el envase escrito manda aunque luego se pida en gramos o al peso', () => {
+    const typed = write(write(milk(), { name: 'brick' }), { grams: '1000' })
+    for (const change of [{ purchaseUnit: '' }, { purchaseUnit: '', purchaseStepG: '100' }]) {
+      expect(savedFood({ ...typed, ...change })).toMatchObject({ purchase_unit: 'brick', purchase_step_g: null })
+    }
+  })
+
+  it('al importar una dieta es opcional', () => {
+    expect(validateFoodDraft(milk(), { envaseOptional: true }).error).toBeNull()
   })
 
   it('mientras se escribe sigue siendo el mismo campo, y renombrarlo arrastra la ración', () => {

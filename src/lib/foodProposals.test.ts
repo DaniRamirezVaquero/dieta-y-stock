@@ -36,8 +36,8 @@ describe('propuestas para un alimento nuevo', () => {
   })
 
   it('reconoce los básicos sin confundirlos con otros nombres', () => {
-    for (const name of ['Sal', 'sal marina', 'Aceite', 'Pimentón dulce']) expect(isStapleName(name)).toBe(true)
-    for (const name of ['Salsa de soja', 'Salmón', 'Aceitunas', 'Pimiento rojo', 'Atún en aceite']) expect(isStapleName(name)).toBe(false)
+    for (const name of ['Sal', 'sal marina', 'Aceite', 'Pimentón dulce', 'Canela en rama', 'Ajo en polvo', 'Curry']) expect(isStapleName(name)).toBe(true)
+    for (const name of ['Salsa de soja', 'Salmón', 'Aceitunas', 'Pimiento rojo', 'Atún en aceite', 'Curry de pollo', 'Curry verde con verduras', 'Ajo', 'Cebolla seca de guiso']) expect(isStapleName(name)).toBe(false)
   })
 
   it('no pisa lo que la persona ha tocado ni cambia un alimento que ya existe', () => {

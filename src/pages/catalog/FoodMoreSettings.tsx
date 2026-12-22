@@ -4,6 +4,7 @@ import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { SelectField } from '@/components/SelectField'
 import { KEEPING_LABEL, LOCATION_LABEL, options } from '@/lib/catalogLabels'
+import { checkEnvase } from '@/lib/foodEnvase'
 import type { FoodDraft, FoodField } from '@/lib/foods'
 import { foodSettingsSummary } from '@/lib/foodSettingsSummary'
 import { mainKindOptionLabel, mainKindsFor, type MainKind } from '@/lib/mainKinds'
@@ -41,6 +42,8 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
   const panelId = useId()
   const hasError = FOLDED_FIELDS.some((field) => invalid(field) !== undefined)
   const fitWarning = portionUnitFitWarning(draft)
+  // Las mismas unidades que se validan: sin el envase a medias que se descarta, para marcar la fila que de verdad falla.
+  const checkedUnits = checkEnvase(draft).data?.units ?? draft.units
   const expanded = open || hasError || fitWarning !== null
 
   function addUnit(unit: { name: string; grams: string }, target: 'portionUnit' | 'purchaseUnit' | 'openUnit') {
@@ -141,6 +144,7 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
           <UnitsEditor
             units={draft.units}
             errorId={invalid('units')}
+            checked={checkedUnits}
             onChange={(units) =>
               onChange({
                 units,

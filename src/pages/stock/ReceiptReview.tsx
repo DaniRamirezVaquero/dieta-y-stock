@@ -92,6 +92,7 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
   const [creatingFor, setCreatingFor] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [typedName, setTypedName] = useState('')
+  const [typedByHand, setTypedByHand] = useState(false)
   const [createError, setCreateError] = useState<FailureDetail | null>(null)
   // Alimento ya guardado cuya lectura falló (ligado a su línea y a lo guardado): reintentar no lo vuelve a crear.
   const pendingFood = useRef<PendingFood | null>(null)
@@ -144,8 +145,9 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
   }
 
   // Al abrir la sub-vista para otra línea no queda nada pendiente de la anterior.
-  function startCreate(key: string, name: string) {
+  function startCreate(key: string, name: string, manual = false) {
     setTypedName(name)
+    setTypedByHand(manual)
     pendingFood.current = null
     openCreate(key)
   }
@@ -260,7 +262,7 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
       onGrams={(gramsText) => update(entry.key, { gramsText })}
       onIgnore={() => ignore(entry)}
       onEdit={() => reopen(entry)}
-      onCreateFood={(name) => startCreate(entry.key, name)}
+      onCreateFood={(name, manual) => startCreate(entry.key, name, manual)}
     />
   )
 
@@ -281,6 +283,7 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
               name: sentenceCase(creatingEntry.line.description),
               store: 'mercadona',
               mercadonaProduct: productOf(creatingEntry),
+              skipNameSearch: typedByHand,
             }),
             // Lo que se buscó en el desplegable manda sobre el nombre de la línea y el del producto.
             ...(typedName ? { name: typedName } : {}),

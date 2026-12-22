@@ -146,7 +146,7 @@ describe('FoodSearchSelect', () => {
     const sheet = await open(user, 'pan de la abuela')
     await user.click(within(sheet).getByRole('button', { name: 'Crear «Pan de la abuela» a mano' }))
 
-    expect(onCreate).toHaveBeenCalledWith({ name: 'Pan de la abuela' })
+    expect(onCreate).toHaveBeenCalledWith({ name: 'Pan de la abuela', manual: true })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 

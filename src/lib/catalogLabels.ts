@@ -36,13 +36,13 @@ export const KEEPING_LABEL: Record<FoodKeeping, string> = {
 }
 export const STOCK_MODE_LABEL: Record<FoodStockMode, string> = {
   weighed: 'Se pesa',
-  by_pack: 'A ojo, por envase',
-  presence: 'A ojo, hay o no hay',
+  by_pack: 'Por envases',
+  presence: 'Hay o no hay',
 }
-export const STOCK_MODE_HINT: Record<FoodStockMode, string> = {
-  weighed: 'Al confirmar una comida se resta del stock lo que habéis comido.',
-  by_pack: 'Cuenta en los macros y en la compra, pero no resta al confirmar: el envase baja con «Se acabó» en Stock.',
-  presence: 'Cuenta en los macros y en la compra, sin cantidad en casa: solo hay o no hay. Si tienes envases, queda apuntado que hay.',
+export const STOCK_MODE_DETAIL: Record<FoodStockMode, string> = {
+  weighed: 'Pollo, arroz. Los gramos se restan solos al confirmar la comida.',
+  by_pack: 'Leche, salsas. Contamos los que quedan: «Quedan 2 bricks». Baja uno cuando dices que se ha acabado uno.',
+  presence: 'Tomates, fruta. Sin cuenta: solo dices si queda o no queda.',
 }
 export const BASIS_LABEL: Record<QuantityBasis, string> = { serving: 'Por ración', batch: 'Por tanda' }
 

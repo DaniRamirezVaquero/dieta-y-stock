@@ -34,6 +34,22 @@ function isPackName(name: string): boolean {
   return normalizedName === 'pan' || normalizedName.startsWith('pan ') || PACK_NAME_TERMS.some((term) => normalizedName.includes(term))
 }
 
+// Básicos de despensa que se reconocen por el nombre: aceite, sal y especias.
+const STAPLE_TERMS = [
+  'aceite', 'sal', 'especias', 'pimienta', 'pimenton', 'oregano', 'comino', 'canela', 'curcuma', 'curry',
+  'nuez moscada', 'azafran', 'tomillo', 'romero', 'laurel', 'ajo en polvo', 'cebolla en polvo',
+]
+
+export function isStapleName(name: string): boolean {
+  const normalized = normalizeSearch(name)
+  return STAPLE_TERMS.some((term) => normalized === term || normalized.startsWith(`${term} `))
+}
+
+// Lo de la frutería queda fuera: unas hierbas frescas sí se compran cada vez.
+export function proposeStaple(input: StockDefaultsInput): boolean {
+  return !input.household && input.store !== 'greengrocer' && isStapleName(input.name)
+}
+
 export function proposeStockMode(input: StockDefaultsInput): FoodStockMode {
   if (input.household) return 'presence'
   if (input.product?.approx) return 'by_pack'

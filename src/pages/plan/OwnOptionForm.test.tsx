@@ -120,7 +120,7 @@ beforeEach(() => {
 async function openNewFood(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
   await pickOption(screen.getByRole('button', { name: /^Alimento 1 / }), 'Crear alimento nuevo…')
-  await screen.findByRole('button', { name: 'Guardar y usar' })
+  await screen.findByRole('heading', { name: 'Nuevo alimento' })
 }
 
 async function fillNewFood(user: ReturnType<typeof userEvent.setup>) {
@@ -205,7 +205,7 @@ describe('OwnOptionForm: salir mientras se guarda el alimento', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar y usar' }))
     await user.click(screen.getByRole('button', { name: 'Volver a la opción nueva' }))
     await openNewFood(user)
-    await user.type(screen.getByRole('textbox', { name: 'Nombre' }), 'Otro')
+    await openManualFood('Otro')
 
     await act(async () => finish({ food: created, savedId: created.id, error: null }))
 

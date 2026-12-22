@@ -151,17 +151,19 @@ export function FoodFormPage() {
           invalid={invalid}
           nameNotice={<SimilarFoodsNotice name={draft.name} foods={householdFoods} excludeId={draft.id} linkTo={foodPath} />}
           nameSearch={draft.id ? undefined : { foods: householdFoods, linkTo: foodPath }}
+          footer={
+            <StickySaveBar>
+              {error && (
+                <p id={errorId} role="alert" className="px-1 text-body text-destructive">
+                  {error.message}
+                </p>
+              )}
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Guardando…' : 'Guardar'}
+              </Button>
+            </StickySaveBar>
+          }
         />
-        <StickySaveBar>
-          {error && (
-            <p id={errorId} role="alert" className="px-1 text-body text-destructive">
-              {error.message}
-            </p>
-          )}
-          <Button type="submit" disabled={saving}>
-            {saving ? 'Guardando…' : 'Guardar'}
-          </Button>
-        </StickySaveBar>
         {draft.id && (
           <ConfirmDelete label="Borrar alimento" name={draft.name} busy={deleting} onConfirm={() => void handleDelete()} />
         )}

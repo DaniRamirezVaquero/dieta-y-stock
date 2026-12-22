@@ -773,6 +773,7 @@ export function ShoppingPage() {
           initial={quickFoodDraft({
             name: newFood.prefill.name,
             mercadonaProduct: newFood.prefill.product ?? null,
+            skipNameSearch: newFood.prefill.manual,
             store: readLastStore(ALL_STORES, quickFoodDraft().store),
           })}
           backLabel="Volver a la compra"

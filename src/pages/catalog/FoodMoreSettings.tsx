@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { SelectField } from '@/components/SelectField'
-import { KEEPING_LABEL, LOCATION_LABEL, STOCK_MODE_HINT, STOCK_MODE_LABEL, options } from '@/lib/catalogLabels'
+import { KEEPING_LABEL, LOCATION_LABEL, options } from '@/lib/catalogLabels'
 import type { FoodDraft, FoodField } from '@/lib/foods'
 import { foodSettingsSummary } from '@/lib/foodSettingsSummary'
 import { mainKindOptionLabel, mainKindsFor, type MainKind } from '@/lib/mainKinds'
@@ -14,7 +14,6 @@ import { UnitSelect } from './UnitSelect'
 import { UnitsEditor } from './UnitsEditor'
 
 const KEEPING_OPTIONS = options(KEEPING_LABEL)
-const STOCK_MODE_OPTIONS = options(STOCK_MODE_LABEL)
 const NO_PORTION_UNIT = { value: '', label: 'Ninguna' } as const
 const STAYS_PUT = { value: '', label: 'Se queda donde está' } as const
 const OPENED_LOCATION_OPTIONS = [STAYS_PUT, ...options(LOCATION_LABEL)]
@@ -65,24 +64,12 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
       </button>
       <div id={panelId} hidden={!expanded} className="flex flex-col gap-5">
         <h2 className="text-section">En casa</h2>
-        <CheckboxRow
-          label="Básico de despensa (no entra en la compra)"
-          checked={draft.isStaple}
-          onChange={(isStaple) => onChange({ isStaple })}
-        />
         <SelectField
           label="Conservación"
           hint="Lo que se compra en su semana sale aparte en la lista de toda la dieta."
           options={KEEPING_OPTIONS}
           value={draft.keeping}
           onChange={(keeping) => onChange({ keeping })}
-        />
-        <SelectField
-          label="Cómo se gasta"
-          hint={STOCK_MODE_HINT[draft.stockMode]}
-          options={STOCK_MODE_OPTIONS}
-          value={draft.stockMode}
-          onChange={(stockMode) => onChange({ stockMode, stockModeTouched: true })}
         />
         {draft.stockMode !== 'presence' && (
           <CheckboxRow
@@ -153,6 +140,7 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
           )}
           <UnitsEditor
             units={draft.units}
+            errorId={invalid('units')}
             onChange={(units) =>
               onChange({
                 units,

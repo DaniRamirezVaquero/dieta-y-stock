@@ -96,9 +96,9 @@ function setup(path: string, role: 'admin' | 'viewer' = 'viewer') {
 async function fillNewFood() {
   await openManualFood('Tofu')
   await userEvent.type(screen.getByLabelText('Kcal'), '76')
-  await userEvent.type(screen.getByLabelText('Proteína (g)'), '8')
-  await userEvent.type(screen.getByLabelText('Hidratos (g)'), '1,9')
-  await userEvent.type(screen.getByLabelText('Grasa (g)'), '4,8')
+  await userEvent.type(screen.getByLabelText('Proteína en gramos'), '8')
+  await userEvent.type(screen.getByLabelText('Hidratos en gramos'), '1,9')
+  await userEvent.type(screen.getByLabelText('Grasa en gramos'), '4,8')
 }
 
 describe('FoodFormPage', () => {
@@ -112,7 +112,7 @@ describe('FoodFormPage', () => {
   it('valida y muestra el mensaje sin llamar a guardar', async () => {
     setup('/mas/alimentos/nuevo')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await userEvent.type(screen.getByLabelText('Nombre'), '{Enter}')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Escribe el nombre del alimento.')
     expect(mocks.saveFood).not.toHaveBeenCalled()
@@ -192,7 +192,7 @@ describe('FoodFormPage', () => {
     expect(await screen.findByText(/Macros por 100 g de la base de alimentos crudos de USDA/, undefined, { timeout: 3000 })).toBeInTheDocument()
     expect(mocks.lookupFoodMacros).toHaveBeenCalledWith('Manzana')
     expect(screen.getByLabelText('Kcal')).toHaveValue('52')
-    expect(screen.getByLabelText('Hidratos (g)')).toHaveValue('13,8')
+    expect(screen.getByLabelText('Hidratos en gramos')).toHaveValue('13,8')
   })
 
   it('«Deshacer» quita lo propuesto y deja los campos como estaban', async () => {
@@ -250,9 +250,9 @@ describe('FoodFormPage', () => {
     setup('/mas/alimentos/nuevo')
     await openManualFood('Tofu')
     await userEvent.type(screen.getByLabelText('Kcal'), '500')
-    await userEvent.type(screen.getByLabelText('Proteína (g)'), '10')
-    await userEvent.type(screen.getByLabelText('Hidratos (g)'), '10')
-    await userEvent.type(screen.getByLabelText('Grasa (g)'), '10')
+    await userEvent.type(screen.getByLabelText('Proteína en gramos'), '10')
+    await userEvent.type(screen.getByLabelText('Hidratos en gramos'), '10')
+    await userEvent.type(screen.getByLabelText('Grasa en gramos'), '10')
 
     expect(screen.getByRole('status')).toHaveTextContent('Las kcal no cuadran')
 
@@ -335,12 +335,12 @@ describe('FoodFormPage', () => {
     expect(screen.getByText('Los límites de la ración que calcula la app.')).toBeInTheDocument()
   })
 
-  it('elegir «A ojo, por envase» y guardar manda stock_mode: by_pack', async () => {
+  it('elegir «Por envases» y guardar manda stock_mode: by_pack', async () => {
     mocks.saveFood.mockResolvedValue({ data: 'f1', error: null })
     setup('/mas/alimentos/f1')
     await screen.findByDisplayValue('Atún al natural')
 
-    await userEvent.selectOptions(screen.getByLabelText('Cómo se gasta'), 'A ojo, por envase')
+    await userEvent.click(screen.getByRole('radio', { name: 'Por envases' }))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(mocks.saveFood).toHaveBeenCalledWith(
@@ -355,7 +355,7 @@ describe('FoodFormPage', () => {
     setup('/mas/alimentos/f1')
     await screen.findByDisplayValue('Atún al natural')
 
-    await userEvent.selectOptions(screen.getByLabelText('Cómo se gasta'), 'A ojo, hay o no hay')
+    await userEvent.click(screen.getByRole('radio', { name: 'Hay o no hay' }))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(await screen.findByText('Lista de alimentos')).toBeInTheDocument()
@@ -369,7 +369,7 @@ describe('FoodFormPage', () => {
       .mockResolvedValue({ data: null, error: null })
     setup('/mas/alimentos/f1')
     await screen.findByDisplayValue('Atún al natural')
-    await userEvent.selectOptions(screen.getByLabelText('Cómo se gasta'), 'A ojo, hay o no hay')
+    await userEvent.click(screen.getByRole('radio', { name: 'Hay o no hay' }))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('no hemos podido apuntar que hay')
 
@@ -391,17 +391,12 @@ describe('FoodFormPage', () => {
     expect(mocks.markPresentIfStocked).not.toHaveBeenCalled()
   })
 
-  it('«Cómo se gasta» explica lo que hace la opción elegida', async () => {
+  it('cada modo de «Cómo se gasta» está a la vista con su explicación', async () => {
     setup('/mas/alimentos/f1')
     await screen.findByDisplayValue('Atún al natural')
-    const field = screen.getByLabelText('Cómo se gasta')
-    expect(field).toHaveAccessibleDescription(/se resta del stock/)
-
-    await userEvent.selectOptions(field, 'A ojo, por envase')
-    expect(field).toHaveAccessibleDescription(/el envase baja con «Se acabó»/)
-    await userEvent.selectOptions(field, 'A ojo, hay o no hay')
-    expect(field).toHaveAccessibleDescription(/queda apuntado que hay/)
-    expect(field).toHaveAccessibleDescription(/Cuenta en los macros y en la compra/)
+    expect(screen.getByRole('radio', { name: 'Se pesa' })).toHaveAccessibleDescription(/se restan solos/)
+    expect(screen.getByRole('radio', { name: 'Por envases' })).toHaveAccessibleDescription(/Contamos los que quedan/)
+    expect(screen.getByRole('radio', { name: 'Hay o no hay' })).toHaveAccessibleDescription(/solo dices si queda/)
   })
 
   it('elegir una unidad de ración deshabilita el paso en gramos y quitarla la deselecciona', async () => {
@@ -533,10 +528,9 @@ describe('FoodFormPage', () => {
 
   it('marca el campo que falla y no el nombre', async () => {
     setup('/mas/alimentos/nuevo')
-    await userEvent.type(screen.getByLabelText('Nombre'), 'Tofu')
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Tofu{Enter}')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Revisa las kcal')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Faltan las kcal.')
     expect(screen.getByLabelText('Kcal')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Nombre')).not.toHaveAttribute('aria-invalid')
   })
@@ -567,9 +561,9 @@ describe('FoodFormPage', () => {
       await userEvent.click(await screen.findByRole('button', { name: /Yogur natural/ }, { timeout: 3000 }))
       expect(screen.getByText('Pack 6 × 125 g · 750 g')).toBeInTheDocument()
       await userEvent.type(screen.getByLabelText('Kcal'), '60')
-      await userEvent.type(screen.getByLabelText('Proteína (g)'), '4')
-      await userEvent.type(screen.getByLabelText('Hidratos (g)'), '5')
-      await userEvent.type(screen.getByLabelText('Grasa (g)'), '3')
+      await userEvent.type(screen.getByLabelText('Proteína en gramos'), '4')
+      await userEvent.type(screen.getByLabelText('Hidratos en gramos'), '5')
+      await userEvent.type(screen.getByLabelText('Grasa en gramos'), '3')
 
       await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
       expect(mocks.saveFood).toHaveBeenCalledWith('h1', savedFood({ mercadona_product_id: '20221' }))
@@ -584,8 +578,7 @@ describe('FoodFormPage', () => {
 
     it('«Guardar» en el paso de búsqueda abre la ficha y marca las kcal', async () => {
       setup('/mas/alimentos/nuevo')
-      await userEvent.type(screen.getByLabelText('Nombre'), 'Tofu')
-      await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+      await userEvent.type(screen.getByLabelText('Nombre'), 'Tofu{Enter}')
       expect(await screen.findByLabelText('Kcal')).toHaveAttribute('aria-invalid', 'true')
     })
 
@@ -645,7 +638,7 @@ describe('FoodFormPage', () => {
       expect(mocks.fetchProductEan).toHaveBeenCalledWith('2787')
       expect(mocks.fetchOffMacros).toHaveBeenCalledWith('8480000123456')
       expect(screen.getByLabelText('Kcal')).toHaveValue('63')
-      expect(screen.getByLabelText('Proteína (g)')).toHaveValue('4,3')
+      expect(screen.getByLabelText('Proteína en gramos')).toHaveValue('4,3')
       expect(mocks.saveFood).not.toHaveBeenCalled()
     })
 

@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { BackButton } from '@/components/BackLink'
 import { KindCards } from '@/components/KindCards'
 import { PageHeader } from '@/components/PageHeader'
+import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
 import { validateFoodDraft, withStockProposal, type FoodDraft, type FoodField, type SaveFoodInput } from '@/lib/foods'
 import { focusInvalid } from '@/lib/forms'
@@ -81,15 +82,19 @@ export function QuickFoodForm({
           nameNotice={<SimilarFoodsNotice name={draft.name} foods={householdFoods} />}
           nameSearch={{ foods: householdFoods }}
           macrosFromProduct
+          footer={
+            <StickySaveBar>
+              {shown && (
+                <p id={errorId} role="alert" className="px-1 text-body text-destructive">
+                  {shown.message}
+                </p>
+              )}
+              <Button type="submit" disabled={busy}>
+                {busy ? 'Guardando…' : submitLabel}
+              </Button>
+            </StickySaveBar>
+          }
         />
-        {shown && (
-          <p id={errorId} role="alert" className="text-body text-destructive">
-            {shown.message}
-          </p>
-        )}
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Guardando…' : submitLabel}
-        </Button>
       </form>
     </>
   )

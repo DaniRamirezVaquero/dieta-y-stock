@@ -150,7 +150,7 @@ export function ExtraMealForm({ householdId, day, date, editing, userId, times, 
   if (newFood.creating) {
     return (
       <QuickFoodForm
-        initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null })}
+        initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null, skipNameSearch: newFood.prefill.manual })}
         backLabel="Volver a la comida"
         context="Para la comida puntual"
         busy={newFood.busy}

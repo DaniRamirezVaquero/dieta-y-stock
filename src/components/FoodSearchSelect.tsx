@@ -146,7 +146,7 @@ export function FoodSearchSelect({
                 <button
                   type="button"
                   onClick={() => {
-                    onCreate?.({ name: manualName })
+                    onCreate?.({ name: manualName, manual: true })
                     close()
                   }}
                   className="flex min-h-12 w-full items-center gap-3 rounded-inner px-2 text-left text-body font-[650] text-primary outline-offset-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"

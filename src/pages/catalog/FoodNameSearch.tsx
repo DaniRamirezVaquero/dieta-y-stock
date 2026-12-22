@@ -26,14 +26,14 @@ const ROW =
 function OwnFood({ food, linkTo, exact }: { food: NamedFood; linkTo?: (id: string) => string; exact: boolean }) {
   const label = exact ? `Ya tienes «${food.name}»` : food.name
   const text = linkTo ? (
-    <Link to={linkTo(food.id)} aria-label={`Abrir «${food.name}»`} className="font-semibold underline underline-offset-2">
+    <Link to={linkTo(food.id)} aria-label={`Abrir «${food.name}»`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">
       {label}
     </Link>
   ) : (
     <span className="font-semibold">{label}</span>
   )
   if (exact) return <li className="rounded-card bg-warning-soft p-3 text-body text-warning-foreground">{text}</li>
-  return <li className={`${ROW} text-body`}>{text}</li>
+  return <li className={`${ROW} text-body ${linkTo ? 'py-0.5' : ''}`}>{text}</li>
 }
 
 // Resultados bajo el campo «Nombre» de un alimento nuevo, con la intención de crear: el duplicado exacto avisa arriba,

@@ -241,9 +241,9 @@ describe('FoodFields: una sola cadena para los macros', () => {
 describe('FoodFields: valores deducidos de los macros', () => {
   const typeMacros = async (kcal: string, protein: string, carbs: string, fat: string) => {
     await userEvent.type(screen.getByLabelText('Kcal'), kcal)
-    await userEvent.type(screen.getByLabelText('Proteína (g)'), protein)
-    await userEvent.type(screen.getByLabelText('Hidratos (g)'), carbs)
-    await userEvent.type(screen.getByLabelText('Grasa (g)'), fat)
+    await userEvent.type(screen.getByLabelText('Proteína en gramos'), protein)
+    await userEvent.type(screen.getByLabelText('Hidratos en gramos'), carbs)
+    await userEvent.type(screen.getByLabelText('Grasa en gramos'), fat)
   }
 
   it('proteína: propone tipo y Nevera y lo dice', async () => {
@@ -307,7 +307,7 @@ describe('FoodFields: valores deducidos de los macros', () => {
 
   it('si los macros ya venían rellenos, no se deduce nada', async () => {
     render(<Harness initial={{ name: 'Pollo', kcal: '110', protein: '23', carbs: '0', fat: '1,5' }} />)
-    await userEvent.type(screen.getByLabelText('Grasa (g)'), '1')
+    await userEvent.type(screen.getByLabelText('Grasa en gramos'), '1')
     expect(current.category).toBe('other')
   })
 
@@ -332,7 +332,7 @@ describe('FoodFields: más ajustes', () => {
   it('empieza plegado, con resumen, y aria-expanded/aria-controls', () => {
     render(<Harness />)
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle()).toHaveTextContent('Se congela · Se pesa · redondeo 10 g · se compra por gramos')
+    expect(toggle()).toHaveTextContent('Se congela · redondeo 10 g · se compra por gramos')
     const panel = document.getElementById(toggle().getAttribute('aria-controls') ?? '')
     expect(panel).toHaveAttribute('hidden')
     expect(screen.queryByRole('button', { name: 'Añadir unidad' })).toBeNull()
@@ -359,7 +359,7 @@ describe('FoodFields: más ajustes', () => {
     await userEvent.click(toggle())
     await userEvent.type(screen.getByLabelText('Abierto dura (días)'), '5')
     expect(current).toMatchObject({ openDays: '5', openDaysTouched: true })
-    await userEvent.selectOptions(screen.getByLabelText('Cómo se gasta'), 'presence')
+    await userEvent.click(screen.getByRole('radio', { name: 'Hay o no hay' }))
     expect(current.stockModeTouched).toBe(true)
     expect(screen.queryByLabelText('Abierto dura (días)')).toBeNull()
   })
@@ -372,7 +372,7 @@ describe('FoodFields: más ajustes', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Se usa sin descongelar/ }))
     expect(screen.queryByLabelText('Rinde al descongelar (%)')).toBeNull()
     await userEvent.click(screen.getByRole('checkbox', { name: /Se usa sin descongelar/ }))
-    await userEvent.selectOptions(screen.getByLabelText('Cómo se gasta'), 'presence')
+    await userEvent.click(screen.getByRole('radio', { name: 'Hay o no hay' }))
     expect(screen.queryByLabelText('Rinde al descongelar (%)')).toBeNull()
   })
 
@@ -383,7 +383,7 @@ describe('FoodFields: más ajustes', () => {
     await userEvent.click(toggle())
     await userEvent.selectOptions(screen.getByLabelText('Abierto, va a'), '')
     expect(current).toMatchObject({ openedLocation: '', openedLocationTouched: true })
-    await userEvent.selectOptions(screen.getByLabelText('Cómo se gasta'), 'presence')
+    await userEvent.click(screen.getByRole('radio', { name: 'Hay o no hay' }))
     expect(screen.queryByLabelText('Abierto, va a')).toBeNull()
   })
 
@@ -396,7 +396,7 @@ describe('FoodFields: más ajustes', () => {
     expect(current.stockModeTouched).toBeUndefined()
 
     await userEvent.click(toggle())
-    await userEvent.selectOptions(screen.getByLabelText('Cómo se gasta'), 'weighed')
+    await userEvent.click(screen.getByRole('radio', { name: 'Se pesa' }))
     await userEvent.click(screen.getByRole('button', { name: 'Despensa' }))
     expect(current).toMatchObject({ stockMode: 'weighed', openDays: '' })
   })
@@ -409,7 +409,7 @@ describe('FoodFields: más ajustes', () => {
 
   it('lo esencial está visible sin desplegar', () => {
     render(<Harness />)
-    for (const label of ['Nombre', 'Kcal', 'Proteína (g)', 'Hidratos (g)', 'Grasa (g)']) expect(screen.getByLabelText(label)).toBeVisible()
+    for (const label of ['Nombre', 'Kcal', 'Proteína en gramos', 'Hidratos en gramos', 'Grasa en gramos']) expect(screen.getByLabelText(label)).toBeVisible()
     for (const name of ['Dónde se compra', 'Dónde se guarda', 'Tipo']) expect(screen.getByText(name)).toBeVisible()
   })
 
@@ -536,12 +536,12 @@ describe('FoodFields: propuestas a la vista', () => {
   it('debajo de los macros dice qué se ha propuesto', async () => {
     render(<Harness />)
     await userEvent.type(screen.getByLabelText('Kcal'), '105')
-    await userEvent.type(screen.getByLabelText('Proteína (g)'), '22')
-    await userEvent.type(screen.getByLabelText('Hidratos (g)'), '1')
-    await userEvent.type(screen.getByLabelText('Grasa (g)'), '1')
+    await userEvent.type(screen.getByLabelText('Proteína en gramos'), '22')
+    await userEvent.type(screen.getByLabelText('Hidratos en gramos'), '1')
+    await userEvent.type(screen.getByLabelText('Grasa en gramos'), '1')
     const summary = screen.getByText('Propuesto por sus macros: Proteína · Nevera.')
     expect(summary).toHaveAttribute('aria-live', 'polite')
-    expect(follows(screen.getByLabelText('Grasa (g)'), summary)).toBe(true)
+    expect(follows(screen.getByLabelText('Grasa en gramos'), summary)).toBe(true)
   })
 
   it('la frutería propone «Se compra en su semana» y volver a Mercadona lo deshace', async () => {

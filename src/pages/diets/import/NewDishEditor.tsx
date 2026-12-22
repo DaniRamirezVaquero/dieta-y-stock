@@ -171,7 +171,7 @@ export function NewDishEditor({ dish, foods, catalogDishes, newDishes, onDone, o
       <>
         {live}
         <QuickFoodForm
-          initial={quickFoodDraft({ name: creatingPrefill.name, mercadonaProduct: creatingPrefill.product ?? null, category: categoryForRole(creatingIngredient.role) })}
+          initial={quickFoodDraft({ name: creatingPrefill.name, mercadonaProduct: creatingPrefill.product ?? null, skipNameSearch: creatingPrefill.manual, category: categoryForRole(creatingIngredient.role) })}
           backLabel="Volver al plato"
           submitLabel="Usar en el plato"
           context={draft.name.trim() ? `Para «${draft.name.trim()}»` : 'Para el plato nuevo'}

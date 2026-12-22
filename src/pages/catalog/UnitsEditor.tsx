@@ -2,12 +2,20 @@ import { Trash2 } from 'lucide-react'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import type { FoodDraft } from '@/lib/foods'
+import { unitProblem } from '@/lib/unitProblems'
 
 type Units = FoodDraft['units']
 
-type UnitsEditorProps = { units: Units; onChange: (units: Units) => void }
+type UnitsEditorProps = {
+  units: Units
+  onChange: (units: Units) => void
+  // id del mensaje de error si lo que falla son las unidades: marca el campo concreto para llevar allí el foco.
+  errorId?: string
+}
 
-export function UnitsEditor({ units, onChange }: UnitsEditorProps) {
+export function UnitsEditor({ units, onChange, errorId }: UnitsEditorProps) {
+  const problem = errorId ? unitProblem(units) : null
+  const errorFor = (key: string, part: 'name' | 'grams') => (problem?.key === key && problem.part === part ? errorId : undefined)
   const update = (index: number, patch: Partial<Units[number]>) =>
     onChange(units.map((unit, i) => (i === index ? { ...unit, ...patch } : unit)))
 
@@ -18,13 +26,14 @@ export function UnitsEditor({ units, onChange }: UnitsEditorProps) {
         Ejemplo: 1 tostada = 30 g. Se usa para las cantidades caseras de la dieta.
       </p>
       {units.map((unit, index) => (
-        <div key={unit.key} className="flex items-end gap-2">
+        <div key={unit.key} role="group" aria-label={`Unidad ${index + 1}${unit.name.trim() ? `: ${unit.name.trim()}` : ''}`} className="flex items-end gap-2">
           <div className="flex-1">
             <Field
               label="Unidad"
               placeholder="tostada"
               maxLength={30}
               autoComplete="off"
+              errorId={errorFor(unit.key, 'name')}
               value={unit.name}
               onChange={(event) => update(index, { name: event.target.value })}
             />
@@ -35,6 +44,7 @@ export function UnitsEditor({ units, onChange }: UnitsEditorProps) {
               inputMode="decimal"
               autoComplete="off"
               className="tabular-nums"
+              errorId={errorFor(unit.key, 'grams')}
               value={unit.grams}
               onChange={(event) => update(index, { grams: event.target.value })}
             />

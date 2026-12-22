@@ -199,6 +199,7 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de ambos 
 
 | Decision | Choice | Alternatives | Rationale |
 |----------|--------|--------------|-----------|
+| Cómo se gasta, a la vista (#138, 22-12-2026) | Los tres modos («Se pesa», «Por envases», «Hay o no hay») siempre visibles en la ficha, con «Básico de despensa» encima; el envase se pide al elegir «Por envases» y es obligatorio en los alimentos nuevos; al importar una dieta es opcional y se guarda, igual que el producto de Mercadona | Dejarlo en «Más ajustes»; un cuarto modo «a ojo»; pedir el envase también como obligatorio al importar | Escondido no se veía; sin envase no hay contador; obligarlo en cada leche o salsa frenaría la importación |
 | Rumbo tras el feedback de uso (01-12-2026) | Bajar el rigor donde no aporta (desayunos, meriendas, stock suelto, producto concreto) y mantenerlo en comidas y cenas: fases 30–35 antes que 28, 29 y 26 | Seguir con 28, 29 y 26; solo pulir la interfaz | La app daba más trabajo del que ahorraba; el problema es el modelo, no el alcance |
 | Rotación de habituales (33, 04-12-2026) | Alternar día a día (A, B, A, B…; con tres, A, B, C…) | Por día de la semana; por semanas | Lo más simple y variado, sin configurar nada; la compra pide la media |
 | Elecciones ya hechas (33, 04-12-2026) | Lo elegido a mano para un día gana a la rotación, que solo rellena los días sin elegir | Borrarlas y seguir solo la rotación | No se pierde nada; cambiar en el día sigue a un toque |

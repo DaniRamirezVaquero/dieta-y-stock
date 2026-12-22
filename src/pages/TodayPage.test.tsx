@@ -1,3 +1,4 @@
+import type { MealLog } from '@/lib/mealLogs'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -1637,14 +1638,21 @@ describe('TodayPage', () => {
 
       await expandLunch(user)
       const card = within(lunchCard())
-      expect(card.getByText('Comió fuera · no sale del stock')).toBeInTheDocument()
+      // Qué hizo lo dice su fila; el panel, solo lo que supone.
+      expect(card.getByText('No sale del stock')).toBeInTheDocument()
+      expect(card.queryByText(/Comió fuera ·/)).not.toBeInTheDocument()
       // Solo quien comió conserva sus gramos (Pechuga y Lentejas de Daniel).
       expect(lunchCard().querySelectorAll('.text-quantity')).toHaveLength(2)
     })
 
-    it('una libre que consta como «fuera» también lo dice plegada', async () => {
+    it.each([
+      // Apuntado a mano: lo dice la fila de cada persona, sin etiqueta que lo repita.
+      ['apuntada', false, 0],
+      // Resuelta sola por el plan: no hay filas y lo dice la etiqueta.
+      ['resuelta sola', true, 1],
+    ])('una libre fuera %s lo dice una sola vez plegada', async (_case, auto, badges) => {
       const diet = makeDiet('d1', '2026-10-26', [slot('lunch', [], { isFree: true })])
-      const logs = lunchLogs.map((log) => ({ ...log, status: 'away' as const, awaySize: 'normal' as const }))
+      const logs = lunchLogs.map((log) => ({ ...log, status: 'away' as const, auto, awaySize: auto ? null : ('normal' as const) })) as MealLog[]
       mocks.fetchDayData.mockResolvedValue({
         data: dayData({ diets: [diet], dietsById: new Map([['d1', diet]]), confirmations: [{ date: DAY, meal: 'lunch', missing: [], logs }] }),
         error: null,
@@ -1652,7 +1660,8 @@ describe('TodayPage', () => {
       setup()
 
       const card = (await screen.findByText('Comida libre')).closest('article') as HTMLElement
-      expect(within(card).getByText('Fuera')).toBeInTheDocument()
+      expect(within(card).queryAllByText('Fuera')).toHaveLength(badges)
+      expect(within(card).queryAllByText(/fuera de casa/).length > 0).toBe(!auto)
     })
 
     it('tocarla la despliega y otra vez la pliega; el menú sigue a mano', async () => {

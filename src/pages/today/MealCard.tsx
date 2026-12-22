@@ -148,12 +148,12 @@ function AwayNote({ noPlan = false }: { noPlan?: boolean }) {
   return <p className="text-body text-muted-foreground">{noPlan ? 'Día sin plan' : 'Come fuera'}</p>
 }
 
-// Quien ya no comió el plato (en una tarjeta donde otro sí): lo suyo no es el plan sino lo que ocurrió.
+// Quien ya no comió el plato (en una tarjeta donde otro sí): en vez de su plan, qué supone. Lo que hizo ya lo dice su fila.
 const NOT_EATEN_NOTE = {
-  away: 'Comió fuera · no sale del stock',
-  unrecorded: 'Sin registrar · no cuenta en el día',
-  skipped: 'Se la saltó · no sale del stock',
-  other: 'Comió otra cosa · no sale del plan',
+  away: 'No sale del stock',
+  unrecorded: 'No cuenta en el día',
+  skipped: 'No sale del stock',
+  other: 'No sale del plan',
 } as const
 
 type NotEaten = keyof typeof NOT_EATEN_NOTE
@@ -504,6 +504,8 @@ export function MealCard({
     uneaten && hasDish
       ? { ...actions, items: [...actions.items, { label: 'Ver ficha', srName: '', to: cookingCardPath(date, entry.meal, scope) }] }
       : actions
+  // Nadie de quienes se ven comió el plato (incluida «otra cosa»): las filas de arriba ya lo cuentan, sin paneles.
+  const nobodyAtePlan = people.length > 0 && people.every((item) => notEatenOf(item, entry, extras) !== null)
   const struckDish = !emptyNoPlan && stamped && !entry.isFree && people.every((item) => notPlanned(item.member.userId))
 
   const cardClass = cn(
@@ -545,7 +547,8 @@ export function MealCard({
         dish={dish}
         dishes={entry.isFree ? undefined : dishes?.map((item) => ({ ...item, struck: stamped && notPlanned(item.userId) }))}
         uneaten={uneaten}
-        skipped={entry.isFree ? skipped?.kind : undefined}
+        // Con filas, ellas ya dicen «fuera de casa»: la etiqueta solo cuando no las hay.
+        skipped={entry.isFree && !stamped ? skipped?.kind : undefined}
         struck={struckDish}
         missingBadge={confirmation ? missingBadgeText(confirmation.missing, catalog) : null}
         controls={bodyId}
@@ -618,7 +621,7 @@ export function MealCard({
                 summaryShown={stamped}
               />
             </>
-          ) : resolvedAway || uneaten ? null : (
+          ) : resolvedAway || uneaten || nobodyAtePlan ? null : (
             <>
               {scalable || mixed ? (
                 <div className={cn('grid gap-2', columns)}>

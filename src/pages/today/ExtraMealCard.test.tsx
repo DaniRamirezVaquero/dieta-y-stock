@@ -130,7 +130,7 @@ describe('ExtraMealCard', () => {
     expect(screen.getByText('Fuera').querySelector('svg')).toBeNull()
     expect(screen.getByText('Daniel · no sale del stock')).toBeInTheDocument()
     const summary = screen.getByRole('listitem')
-    expect(summary).toHaveTextContent('480 kcal estimadas · P 8 · H 50 · G 26')
+    expect(summary).toHaveTextContent('480 kcal estimadas P 8 · H 50 · G 26')
   })
 
   it('pendiente y fuera: la etiqueta «Fuera» lleva su pin (es la única señal) y no hay sello', () => {

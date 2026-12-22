@@ -307,7 +307,12 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
                     </>
                   )}
                   {kcal && <span className={cn('whitespace-nowrap', estimated && 'font-bold text-foreground')}>{kcal}</span>}
-                  {estimated && person.macros && <MacroParts macros={person.macros} />}
+                  {estimated && person.macros && (
+                    <>
+                      {' '}
+                      <MacroParts macros={person.macros} />
+                    </>
+                  )}
                 </span>
                 {text && <span className="text-label font-normal break-words text-muted-foreground">{text}</span>}
               </li>
@@ -340,7 +345,12 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
                           <>
                             {'\u00a0· '}
                             <span className={cn('whitespace-nowrap', estimated && 'font-bold text-foreground')}>{kcal}</span>
-                            {estimated && person.macros && <MacroParts macros={person.macros} />}
+                            {estimated && person.macros && (
+                              <>
+                                {'\u2002'}
+                                <MacroParts macros={person.macros} />
+                              </>
+                            )}
                           </>
                         )}
                       </span>

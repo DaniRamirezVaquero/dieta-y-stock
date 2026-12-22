@@ -87,7 +87,9 @@ export function ConfirmedLines({ people, logs, named = true }: { people: DayPers
   const showNames = named || groups.length > 1
   return (
     <div className="flex flex-col gap-1">
-      {groups.map((group) => (
+      {groups.map((group) => {
+        const text = named ? group.text : withoutAway(group.text)
+        return (
         <div key={`${group.text}|${group.kcal}|${group.note}`} className="flex flex-col">
         <p className="flex flex-wrap items-center gap-x-1.5 text-body">
           {showNames && (
@@ -102,10 +104,9 @@ export function ConfirmedLines({ people, logs, named = true }: { people: DayPers
             </>
           )}
           {/* El punto va pegado a lo que le precede: si la línea se parte, no empieza por «·». */}
-          {/* Con la cabecera diciendo «Fuera», «fuera de casa» a secas no aporta nada; con tamaño sí. */}
-          {(named || group.text !== 'fuera de casa') && (
+          {text && (
             <span className="text-muted-foreground">
-              <span>{group.text}</span>
+              <span>{text}</span>
               {group.kcal !== null && <span aria-hidden>{' ·'}</span>}
             </span>
           )}
@@ -114,16 +115,21 @@ export function ConfirmedLines({ people, logs, named = true }: { people: DayPers
           )}
           {group.macros && (
             <span className="tabular-nums text-muted-foreground">
+              {' '}
               <MacroParts macros={group.macros} />
             </span>
           )}
         </p>
         {group.note && <p className="text-label font-normal break-words text-muted-foreground">{group.note}</p>}
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
+
+// Con la cabecera diciendo «Fuera», repetir «fuera de casa» no aporta nada; el tamaño o «estaba planificado», sí.
+const withoutAway = (text: string): string => text.replace(/^fuera de casa($| · )/, '')
 
 export type ConfirmedActions = ReturnType<typeof useConfirmedActions>
 
@@ -178,7 +184,12 @@ export function ConfirmedRows({ people, logs, dishes, expanded }: RowsProps) {
                       </span>
                     </>
                   )}
-                  {macros && <MacroParts macros={macros} />}
+                  {macros && (
+                    <>
+                      {'\u2002'}
+                      <MacroParts macros={macros} />
+                    </>
+                  )}
                 </span>
                 {note && <span className={cn('text-label font-normal break-words text-muted-foreground', !expanded && 'line-clamp-2')}>{note}</span>}
               </span>

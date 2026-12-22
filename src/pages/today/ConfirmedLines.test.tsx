@@ -45,6 +45,14 @@ describe('ConfirmedLines', () => {
   it('el desglose P/H/G va junto a las kcal estimadas', () => {
     const log = { userId: 'u1', status: 'away', awaySize: null, macros: { kcal: 1300, protein: 60, carbs: 95, fat: 75 }, estimate: { text: NOTE } } as unknown as MealLog
     render(<ConfirmedLines people={[DANI]} logs={[log]} />)
-    expect(screen.getByText(/P 60/).closest('p')).toHaveTextContent('1.300 kcal estimadas · P 60 · H 95 · G 75')
+    expect(screen.getByText(/P 60/).closest('p')).toHaveTextContent('1.300 kcal estimadas P 60 · H 95 · G 75')
+    expect(screen.getByText(/P 60/).closest('p')).not.toHaveTextContent('estimadas ·')
+  })
+
+  it('con `named: false`, lo que estaba planificado no repite «fuera de casa»', () => {
+    const log = { userId: 'u1', status: 'away', auto: true, awaySize: null, macros: null } as unknown as MealLog
+    render(<ConfirmedLines people={[DANI]} logs={[log]} named={false} />)
+    expect(screen.getByText('estaba planificado')).toBeInTheDocument()
+    expect(screen.queryByText(/fuera de casa/i)).not.toBeInTheDocument()
   })
 })

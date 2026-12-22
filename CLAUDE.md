@@ -56,11 +56,15 @@ npm run db:types       # regenera src/types/database.ts (tras cambiar el esquema
 
 El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus ficheros (`paths`). Al planificar una issue o tocar un área sin haber abierto aún sus ficheros, lee antes su regla. Las notas de una issue nueva van a la regla de su área (o a una nueva con sus `paths`), no a este fichero.
 
-- [`importacion-y-catalogo.md`](.claude/rules/importacion-y-catalogo.md): Importación de dietas, alimentos y platos (fases 14–17, macros por nombre).
-- [`stock-y-compra.md`](.claude/rules/stock-y-compra.md): Stock, lista de la compra y ticket de Mercadona (fases 7, 8 y compra con margen).
+- [`importacion-y-catalogo.md`](.claude/rules/importacion-y-catalogo.md): Importación de dietas (Gemini, revisión, genéricos).
+- [`alimentos-y-platos.md`](.claude/rules/alimentos-y-platos.md): Ficha de alimento, búsqueda de macros, crear sin salir y platos.
+- [`stock-y-compra.md`](.claude/rules/stock-y-compra.md): Stock, envases, congelador y paquetes de carnicería.
+- [`lista-de-la-compra.md`](.claude/rules/lista-de-la-compra.md): Lista de la compra, productos de casa y ticket de Mercadona.
 - [`notificaciones.md`](.claude/rules/notificaciones.md): Notificaciones: Web Push y push nativo (fases 10 y 12b).
 - [`android-y-salud.md`](.claude/rules/android-y-salud.md): APK de Android y Health Connect (fase 12a).
-- [`consumo-y-plan.md`](.claude/rules/consumo-y-plan.md): Consumo, plan y salirse del plan (fase 9, retomar la dieta, varios días).
+- [`consumo-y-plan.md`](.claude/rules/consumo-y-plan.md): Confirmar comidas, consumo, autoconfirmación, comida puntual y estimación.
+- [`plan-y-rotacion.md`](.claude/rules/plan-y-rotacion.md): Plan, rotación, ausencias y opciones propias.
+- [`proteina-y-motor.md`](.claude/rules/proteina-y-motor.md): Motor de cantidades, barras de «Hoy», proteína y batido.
 - [`mercadona.md`](.claude/rules/mercadona.md): Surtido de Mercadona y Open Food Facts (fase 11).
 - [`mcp.md`](.claude/rules/mcp.md): MCP de solo lectura para Claude y Muse (fase 26, ruta B).
 - [`etapas-objetivo.md`](.claude/rules/etapas-objetivo.md): Etapas del objetivo por fechas (fase 62).
@@ -70,7 +74,7 @@ El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus 
 - `PRODUCT.md` (producto, voz) y `DESIGN.md` (tokens y reglas visuales, estilo «Táper» + paleta «Huerta») son la fuente de verdad del diseño. `.impeccable/design.json` es su anexo legible por máquina.
 - Todo plan (`/prp-plan`) que toque UI incluye `DESIGN.md` y `PRODUCT.md` como lectura obligatoria P0 y rellena su sección «UX Design» con los componentes y tokens de `DESIGN.md`.
 - Boceto previo (aprobado por el usuario) solo para cambios de UI **grandes**: una pantalla nueva, rediseñar una tarjeta o cambiar el patrón de un grupo de controles (p. ej. enlaces → botones). Un botón o texto suelto que encaja a todas luces no lo necesita. Esto prevalece sobre la autonomía.
-- Cómo se hace el boceto: lo diseña un subagente con `model: opus` (mejor diseño) y, una vez aprobado, la implementación la hacen subagentes con `model: sonnet`. Desde el 18-12-2026 el boceto se construye como **artefacto de Claude** (no como HTML adjunto), para que usuario 1 pueda señalar un elemento y mencionarlo en el chat; se enlaza en el mensaje. Los HTML antiguos de `/mnt/project-files/bocetos/` se quedan como están. Nunca como enlace a un fichero de GitHub (ahí solo se ve el código).
+- Cómo se hace el boceto: lo diseña un subagente con `model: opus` (mejor diseño), a 390 px, en claro y oscuro, con los tokens de `src/index.css`, datos demo y los estados que importen (vacío, con datos, error) y, una vez aprobado, la implementación la hacen subagentes con `model: sonnet`. Desde el 18-12-2026 el boceto se construye como **artefacto de Claude** (no como HTML adjunto), para que usuario 1 pueda señalar un elemento y mencionarlo en el chat; se enlaza en el mensaje. Los HTML antiguos de `/mnt/project-files/bocetos/` se quedan como están. Nunca como enlace a un fichero de GitHub (ahí solo se ve el código).
 - Colores solo vía tokens semánticos de `src/index.css` (variables shadcn + `--warning*`, `--person-1/2`), nunca hex sueltos en componentes. Modo oscuro solo por `prefers-color-scheme` (variante `dark:` = media query, sin clase `.dark`). Usar las utilidades `rounded-card/inner/control/sheet/check` y `shadow-recipiente/ahora/flotante/elegido`.
 - Fuente única Figtree; cantidades con `tabular-nums`; zonas táctiles ≥ 44 px; iconos Lucide.
 - Al cerrar una tarea de UI: pasar `/impeccable critique` o `/impeccable audit` sobre ella (sobre el código y `DESIGN.md`) y, si cambia el sistema visual, actualizar `DESIGN.md` con `/impeccable document`. Los agentes **no abren la app ni hacen capturas**: la revisión visual la hace usuario 1 en la preview de Vercel de la PR.
@@ -78,7 +82,7 @@ El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus 
 
 ## Backlog y coordinación
 
-- El backlog vive en **GitHub Issues**: etiquetas de tipo (`fase` capacidad nueva o cambio de producto, `mejora` pulido sin funcionalidad nueva, `bug` algo que hoy funciona mal, `suelto` tarea menor), de carril (`interfaz`, `mcp-servidor`, `motor-datos`) y `bloqueado` cuando aplica. No hay ficheros de estado en el repo: nada de listas de pendientes ni diarios de avance en markdown. `docs/producto.md` guarda solo producto y decisiones.
+- El backlog vive en **GitHub Issues**: etiquetas de tipo (`fase` capacidad nueva o cambio de producto, `mejora` pulido sin funcionalidad nueva, `bug` algo que hoy funciona mal, `suelto` tarea menor), de carril (`interfaz`, `mcp-servidor`, `motor-datos`) y `bloqueado` cuando aplica. En issues, PR y docs, las personas son «usuario 1» / «usuario 2» y «el nutricionista». Si un tema ya tenía número histórico, se conserva en el título («Mejora 89: …»). No hay ficheros de estado en el repo: nada de listas de pendientes ni diarios de avance en markdown. `docs/producto.md` guarda solo producto y decisiones.
 - Se trabaja desde una issue: el hilo lee la issue y la regla de su área, y la PR la referencia con `Closes #N` para cerrarla al fusionar. Lo que quede a medias o aparezca por el camino se apunta como issue nueva o comentario en la misma, no en un fichero.
 - Coordinador: propone la siguiente issue desde el backlog abierto y abre un hilo trabajador por issue. No reanalices todo el backlog en cada «¿cómo seguimos?». Puede abrir un hilo por carril a la vez (interfaz, MCP y servidor, motor y datos) si no comparten ficheros, ni migración, ni dependen una de otra; dos issues del mismo carril van en serie.
 - Una decisión de producto nueva se anota en `docs/producto.md` (Decisions Log, con fecha y motivo) en el mismo cambio que la aplica; las notas técnicas, a la regla de su área.

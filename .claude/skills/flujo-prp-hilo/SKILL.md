@@ -8,57 +8,44 @@ argument-hint: "[issue N]"
 
 Un hilo implementa **una issue** y se para en la PR. Producción, fusión y bocetos los gestiona quien coordina; la revisión visual la hace el usuario en la preview de Vercel.
 
+El hilo corre en la nube: **no tiene las skills globales** (`/prp-*`, `/nueva-feature`…), solo las de este repo. Todo lo necesario está aquí y en el `CLAUDE.md`.
+
 ## 1. Arranque
 
-1. Lee la issue de GitHub (cuerpo y comentarios), la regla del área en `.claude/rules/` y, si toca UI, `DESIGN.md`, `PRODUCT.md` y `docs/producto.md` si la issue toca una decisión de producto.
+1. Lee la issue (cuerpo y comentarios), la regla del área en `.claude/rules/` y, si toca UI o producto, `DESIGN.md`, `PRODUCT.md` y `docs/producto.md`.
 2. Elige nivel y dilo en una línea:
-   - **N1**: UI o lógica pura, sin migración ni RPC. Sin fichero de plan.
-   - **N2**: migración, RPC o RLS acotadas. `/prp-plan` y se sigue sin parar.
+   - **N1**: UI o lógica pura, sin migración ni RPC.
+   - **N2**: migración, RPC o RLS acotadas.
    - **N3**: varias áreas o bloques independientes. Se implementa solo la parte pedida y se avisa de las siguientes.
-3. Si la issue ni `docs/producto.md` resuelven una decisión de producto, junta todas las dudas en **una sola** pregunta con tu recomendación primero; si no, no preguntes.
+3. Si ni la issue ni `docs/producto.md` resuelven una decisión de producto, junta todas las dudas en **una sola** pregunta con tu recomendación primero; si no, no preguntes.
 
-## 2. Implementación
+## 2. Plan
 
-- `/prp-implement <plan>` (N2/N3) o `/nueva-feature` (N1). Tests en todo lo nuevo; un bug se arregla con un test de regresión.
-- Rama desde `origin/master`. Commits convencionales, sin atribuciones. Nada de secretos.
-- Tablas nuevas: plantilla RLS del `CLAUDE.md`, test pgTAP y ampliar `supabase/seed.sql`.
+En N2 y N3, antes de tocar código, escribe un plan corto como comentario de la issue (nunca como fichero del repo): ficheros afectados, patrón existente que se imita, SQL y firmas nuevas, tests esperados y criterio de «hecho». Se sigue sin esperar aprobación. Si el comentario ya trae un plan, úsalo.
+
+## 3. Implementación
+
+- Rama desde `origin/master` (`feat/`, `fix/`, `docs/`, `chore/`). Commits convencionales, sin atribuciones. Nada de secretos.
+- Test primero: debe fallar por el motivo correcto antes de implementar. Un bug se arregla con un test de regresión.
+- Pasos pequeños, comprobando los tests tras cada uno. Reutiliza lo que ya exista.
+- Migraciones compatibles hacia atrás (se aplican solas al fusionar; ver «Notas» del `CLAUDE.md`). Tablas nuevas: plantilla RLS, test pgTAP y ampliar `supabase/seed.sql`.
 - Todo lo hace este hilo; no se delega en otras herramientas.
 
-## 3. Validación
+## 4. Validación
 
-Local, rápida y solo de lo tocado: `npm run typecheck`, `npm run lint` y `npx vitest run <ficheros afectados>` (no la suite entera). `npm run build` si cambia algo de build o de rutas. La suite completa con cobertura, `db:test` (pgTAP) y el E2E los ejecuta el CI de la PR (`.github/workflows/ci.yml`): espera a que esté en verde y, si falla, arregla solo lo que falló. Lo que no se pueda ejecutar se dice tal cual, no se da por bueno.
-
-Luego `/code-review high` y se aplica lo que se sostenga, con un test por cada arreglo de lógica.
-
-## 4. Cerrar la issue (en el mismo cambio)
-
-- La PR lleva `Closes #N`: la issue se cierra al fusionar, no a mano antes. Lo que quede a medias o aparezca por el camino, como comentario en la issue o issue nueva con sus etiquetas; nada de ficheros de estado.
-- Una decisión de producto nueva, al Decisions Log de `docs/producto.md` con fecha y motivo.
-- Notas técnicas a la regla de su área en `.claude/rules/`, nunca a `CLAUDE.md`.
+Local y solo de lo tocado, como dice la sección «CI» del `CLAUDE.md`. La suite completa, pgTAP y E2E los ejecuta el CI de la PR: espera a que esté en verde y arregla solo lo que falle. Lo que no se pueda ejecutar se dice tal cual, no se da por bueno. Después, `/code-review high` y se aplica lo que se sostenga, con un test por cada arreglo de lógica.
 
 ## 5. PR y mensaje final
 
-Push y PR en borrador con `Closes #N`. El mensaje final lleva: qué se hizo, enlace de la PR, resultado de las comprobaciones locales y del CI, y una lista **«Pendiente para quien coordina»** con, si aplica:
-
-- migraciones nuevas por aplicar con `apply_migration` (nombre del fichero, sin fecha) **antes** de fusionar;
-- secretos o pasos manuales;
-- si hay UI: **«Ya puedes revisar la preview»** con el enlace de Vercel de la PR y los pasos de la sección siguiente.
-
-## Revisión visual de la PR (si cambia la UI)
-
-No abras la app ni hagas capturas. Cuando la PR exista:
-
-1. Saca la URL de preview: espera a que `vercel[bot]` comente la PR y lee el enlace `[Preview](…)` con `gh api repos/daniramirezvaquero/dieta-y-stock/issues/<n>/comments`. Si tarda, el MCP de Vercel (`list_deployments` / `get_deployment`) la da igual.
-2. Dile al usuario «Ya puedes revisar la preview» con ese enlace y pasos concretos: a qué pantalla entrar y con qué usuario o datos, qué mirar (a 390 px, en claro y oscuro, textos largos o plurales que no desborden ni se monten) y qué ha cambiado respecto a antes.
-3. No dejes el hilo parado esperando: sigue con el CI y el resto del flujo. Si el usuario ve algo, se corrige en otra PR.
+- En el mismo cambio: decisión de producto nueva al Decisions Log de `docs/producto.md`; notas técnicas a la regla de su área en `.claude/rules/`, nunca a `CLAUDE.md`. Lo que quede a medias, como comentario o issue nueva; nada de ficheros de estado.
+- Commit, push y PR **en borrador** con `Closes #N` (autorizado).
+- El mensaje final lleva: qué se hizo, enlace de la PR, resultado de las comprobaciones locales y del CI, y **«Pendiente para quien coordina»** si aplica: secretos o pasos manuales, y las migraciones que el cliente nuevo **necesite antes** de que termine el despliegue (solo esas se aplican a mano con `apply_migration`; el resto se aplican solas al fusionar).
+- Si cambia la UI, sigue «Revisión visual por preview» del `CLAUDE.md` («Ya puedes revisar la preview», enlace y pasos) sin abrir la app ni hacer capturas, y sin parar el hilo a esperar.
 
 ## Límites
 
 - No fusiona, no aplica migraciones en producción, no despliega funciones a mano, no toca `.env*`.
 - Una issue por hilo; no encadena la siguiente.
-- Pantalla nueva o rediseñada (o tarjeta que cambia, o controles que cambian de patrón): no la inventa. Si no hay boceto aprobado por el usuario, lo prepara así y para:
-  1. Un subagente con `model: opus` diseña el boceto (lee antes `DESIGN.md` y `PRODUCT.md`).
-  2. Lo construye como **artefacto de Claude** (desde el 18-12-2026; no HTML adjunto) y enlaza el artefacto en el mensaje, para que el usuario pueda señalar elementos y mencionarlos en el chat. Los HTML antiguos se quedan. Nunca un enlace a GitHub, donde solo se ve el código.
-  3. Una vez aprobado, la implementación la hacen subagentes con `model: sonnet`.
-- El repo es público: en issues, PR, commits y docs, sin nombres propios de personas ni datos sensibles («usuario 1» / «usuario 2», «el nutricionista»); nunca tokens ni claves.
+- UI grande sin boceto aprobado: no la inventes. Prepara el boceto como dice «Diseño» en el `CLAUDE.md` y para hasta el visto bueno.
+- El repo es público: sin nombres propios ni datos sensibles; nunca tokens ni claves.
 - Habla en español.

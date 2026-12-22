@@ -1,0 +1,40 @@
+---
+paths:
+  - "src/lib/{shopping,householdItems,householdUnits,quantityQuery,lastStore,replaceFood,purchaseRounding,needUses,missingShopping,usePersistedState}*"
+  - "src/lib/receipt/**"
+  - "src/pages/shopping/**"
+  - "src/pages/stock/Receipt*"
+  - "public/share-target.js"
+  - "supabase/migrations/*{receipts,shopping,household_items,household_manual,replace_diet_food,set_food_store,mercadona_aisles}*.sql"
+  - "supabase/tests/{receipts,household_items,household_manual,replace_diet_food}*"
+---
+
+# Lista de la compra y ticket
+
+## Cálculo
+
+- La lista **no se guarda**: `computeNeeds` + `buildShoppingList` (puras) sobre `buildDayView`. «Comprado» = `add_stock` (`purchase`, `list_week`); desmarcar = `undo_purchase`. Marcar solo recarga stock y compras.
+- Alcance «Semana» o «Toda la dieta» (`dietListEnd`: fin de la vuelta de rotación). `list_week` = lunes de la semana de compra. `computeNeeds` va en **una sola pasada** (una por semana duplicaría preparados y tandas). Solo lo `weekly` se reparte por semana. El estado de la pantalla va por `rowKey` (`listWeek|foodId`).
+- Margen: `households.shopping_margin_pct` (0–20, def. 5) solo sobre las principales (`scalableGrams`). Histéresis: con algo comprado, solo se vuelve a pedir si no cubre la necesidad real.
+- Lo ya registrado no se compra (ni la olla de quien tiene `fromPot`). `syncMealNeeds` manda `[]` a propósito: el servidor ya lo descuenta.
+- Un alimento «al peso» = `purchaseStepG` sin unidad de compra. Sin formato propio, se compra por el envase de Mercadona.
+- Varios productos por alimento: `foods.mercadona_product_id` es el preferido y `food_products` los que también sirven. **El embebido del preferido necesita la pista `mercadona_products!foods_mercadona_product_id_fkey`.**
+
+## Lo añadido y lo saltado
+
+- **Productos de la casa**: son `foods` con `is_household` y `presence`; en la lista mientras no «haya». `fetchFoods` los excluye salvo `{ withHousehold: true }`. La cantidad vive en `food_presence.want_qty` (se conserva al comprar). RPC `create_household_item`, `add_household_item`, `set_household_quantity`; marcar «No hay» en Stock los mete en la lista (no usar `shopping_extras`, cuya RLS los rechaza). Quitar de la lista borra el alimento, aplazado (`useDeferredRemoval`).
+- **Comida a mano** (`shopping_extras`, sin FK directa a `households`): `list_week` = desde qué semana; **se arrastra hasta comprarse o quitarse**. La borran triggers al comprar, no el cliente. No entra en avisos ni lleva margen.
+- **«Esta vez no»** (`shopping_skips`): oculta la fila de esa semana, también lo añadido a mano; `private.missing_items` calla los avisos de esa semana.
+
+## Ticket de Mercadona
+
+- `src/lib/receipt/` es puro; escribe solo `import_receipt` (atómica, evita duplicados por código de factura; alias en `receipt_aliases`). **Nada de la sección de pago sale del parser.** El PDF real no se commitea (el fixture está anonimizado).
+- Web Share Target: `public/share-target.js` importado por el SW; solo en build y con la PWA instalada.
+
+## Pantallas
+
+- Fila: una línea (casilla, foto, nombre, cantidad) **sin subtítulo** (decisión de usuario 1); solo la casilla y la cantidad son táctiles; acciones al deslizar (`SwipeRow`: el `touchmove` no pasivo con `preventDefault` es imprescindible en Chrome, y con ratón el fallo no se reproduce). Al marcar, la fila espera antes de bajar (`shoppingSettle.ts`, mockear en tests).
+- Estado de pantalla con `usePersistedState` (solo UI, nunca datos personales); por defecto solo Mercadona abierta. E2E: `openAllStores`.
+- Mercadona agrupa por categoría raíz (`shoppingAisles.ts`), y va plana si fallan los pasillos.
+- Cambiar el alimento de una fila (`replace_diet_food`) cambia dieta, platos y café/leche, todo o nada (`food_in_dish`); no toca stock, alias ni el alimento del batido.
+- «Dónde guardar» (`shoppingStore.ts`): propone ubicación a lo comprado hoy y mueve en serie; solo lista las excepciones.

@@ -530,24 +530,49 @@ describe('computeDayPortions: lo que falta y por qué', () => {
 describe('computeDayPortions: batido omitido', () => {
   const shakeOn = { shakeEnabled: true, shakeFoodId: FOODS.whey.id }
 
-  it('avisa si la comida del batido no existe hoy y la otra tampoco', () => {
+  it('mejora 103: sin media mañana ni merienda, el batido crea la media mañana', () => {
     const base = standardDiet()
     const noSnack = makeDiet('dx', '2026-10-26', base.slots.filter((s) => s.meal !== 'snack'))
     const result = computeDayPortions(dayWith(noSnack), person(SHORT_PROTEIN, { ...shakeOn, shakeMeal: 'mid_morning' }), CATALOG, 2)
-    expect(result.shake).toBeNull()
-    expect(result.shakeSkipped).toEqual({ meal: 'mid_morning', reason: 'missing' })
+    expect(result.shake).toMatchObject({ meal: 'mid_morning', foodId: FOODS.whey.id })
+    expect(result.shakeCreatedMeal).toBe('mid_morning')
+    expect(result.shakeSkipped).toBeNull()
     expect(result.shakeFallback).toBeNull()
+    // La comida creada es solo el batido y sus macros cuentan en el día.
+    expect(result.meals.mid_morning).toMatchObject({ mains: [], replacedByShake: true })
+    expect(result.meals.mid_morning!.macros).toEqual(macrosOfGrams(FOODS.whey, result.shake!.grams))
+    expect(result.planned.protein).toBeGreaterThan(result.meals.lunch!.macros.protein)
   })
 
-  it('mejora 78: sin media mañana el comodín cae a la merienda, con su dosis', () => {
+  it('mejora 103: sin media mañana el batido la crea, no cae a la merienda', () => {
     const result = computeDayPortions(menuOf(), person(SHORT_PROTEIN, { ...shakeOn, shakeMeal: 'mid_morning' }), CATALOG, 2)
     const onSnack = computeDayPortions(menuOf(), person(SHORT_PROTEIN, { ...shakeOn, shakeMeal: 'snack' }), CATALOG, 2)
-    expect(result.shake).toMatchObject({ meal: 'snack', foodId: FOODS.whey.id })
-    expect(result.shake).toEqual(onSnack.shake)
+    expect(result.shake).toMatchObject({ meal: 'mid_morning', foodId: FOODS.whey.id })
+    expect(result.shakeCreatedMeal).toBe('mid_morning')
     expect(result.shakeSkipped).toBeNull()
-    expect(result.shakeFallback).toEqual({ from: 'mid_morning', reason: 'missing' })
+    expect(result.shakeFallback).toBeNull()
+    expect(onSnack.shakeCreatedMeal).toBeNull()
     expect(onSnack.shakeFallback).toBeNull()
-    expect(shakeFallbackText(result.shakeFallback!, 'snack')).toBe('Batido en la merienda: hoy no hay media mañana')
+  })
+
+  it('mejora 103: fuera en la comida del batido no se crea ni se avisa', () => {
+    const result = computeDayPortions(
+      menuOf(),
+      { ...person(SHORT_PROTEIN, { ...shakeOn, shakeMeal: 'mid_morning' }), awayMeals: ['mid_morning'] },
+      CATALOG,
+      2,
+    )
+    expect(result.shake).toBeNull()
+    expect(result.shakeCreatedMeal).toBeNull()
+    expect(result.meals.mid_morning).toBeUndefined()
+    expect(result.shakeSkipped).toBeNull()
+  })
+
+  it('mejora 103: si el batido no hace falta no se crea la comida', () => {
+    const result = computeDayPortions(menuOf(), person(100, { ...shakeOn, shakeMeal: 'mid_morning' }), CATALOG, 2)
+    expect(result.shake).toBeNull()
+    expect(result.shakeCreatedMeal).toBeNull()
+    expect(result.meals.mid_morning).toBeUndefined()
   })
 
   it('mejora 81: con un batido añadido, shakeWithoutAddition dice qué pondría el motor al quitarlo', () => {
@@ -556,24 +581,26 @@ describe('computeDayPortions: batido omitido', () => {
     const without = computeDayPortions(menuOf(), person(SHORT_PROTEIN, { ...shakeOn, shakeMeal: 'snack' }), CATALOG, 2)
     expect(withAdded.shakeWithoutAddition).toEqual(without.shake)
     expect(without.shakeWithoutAddition).toBeUndefined()
-    // Sin media mañana: al quitarlo, el comodín cae a la merienda (mejora 78).
+    // Sin media mañana: al quitarlo, el comodín crea la media mañana (mejora 103).
     const fell = computeDayPortions(menuOf(), { ...person(SHORT_PROTEIN, { ...shakeOn, shakeMeal: 'mid_morning' }), shakeAddition: added }, CATALOG, 2)
-    expect(fell.shakeWithoutAddition).toMatchObject({ meal: 'snack' })
+    expect(fell.shakeWithoutAddition).toMatchObject({ meal: 'mid_morning' })
   })
 
-  it('mejora 78: si la media mañana es libre también cae a la merienda; y al revés', () => {
+  it('mejora 78: si la media mañana es libre cae a la merienda; si la merienda no existe, la crea', () => {
     const base = standardDiet()
     const freeMid = makeDiet('dx', '2026-10-26', [...base.slots, slot('mid_morning', [], { isFree: true })])
     const free = computeDayPortions(dayWith(freeMid), person(260, { ...shakeOn, shakeMeal: 'mid_morning' }), CATALOG, 2)
     expect(free.shake).toMatchObject({ meal: 'snack' })
     expect(free.shakeFallback).toEqual({ from: 'mid_morning', reason: 'free' })
+    expect(shakeFallbackText(free.shakeFallback!, 'snack')).toBe('Batido en la merienda: hoy la media mañana es libre')
     const withMid = makeDiet('dx', '2026-10-26', [
       ...base.slots.filter((s) => s.meal !== 'snack'),
       slot('mid_morning', [option('Fruta', [foodItem(FOODS.yogur, 125)])]),
     ])
     const back = computeDayPortions(dayWith(withMid), person(SHORT_PROTEIN, { ...shakeOn, shakeMeal: 'snack' }), CATALOG, 2)
-    expect(back.shake).toMatchObject({ meal: 'mid_morning' })
-    expect(back.shakeFallback).toEqual({ from: 'snack', reason: 'missing' })
+    expect(back.shake).toMatchObject({ meal: 'snack' })
+    expect(back.shakeCreatedMeal).toBe('snack')
+    expect(back.shakeFallback).toBeNull()
   })
 
   it('avisa si la comida del batido es libre', () => {

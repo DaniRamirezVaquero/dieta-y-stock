@@ -152,4 +152,10 @@ test('resolver varios días: un rango atrás cierra las comidas sin stock, se sa
   await page.getByLabel('Hasta').fill(forwardIso)
   await page.getByRole('button', { name: 'Marcar fuera' }).click()
   await expect(page.getByRole('status').filter({ hasText: /^Del .* al .*, Daniel come fuera\.$/ })).toBeVisible()
+
+  // Ese día es un «día sin plan» en Hoy (mejora 104): tarjetas vacías, sin plato ni confirmar lo planificado.
+  await page.goto(`/?dia=${forwardIso}`)
+  await expect(page.getByText('Día sin plan', { exact: true })).toBeVisible()
+  await expect(page.getByText('Sin plan', { exact: true })).toHaveCount(MEALS_PER_DAY)
+  await expect(page.getByRole('link', { name: 'He comido esto' })).toHaveCount(0)
 })

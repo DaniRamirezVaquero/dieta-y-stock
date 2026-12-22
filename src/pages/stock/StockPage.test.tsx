@@ -81,7 +81,7 @@ describe('StockPage', () => {
     setup()
 
     expect(await screen.findByText('Yogur natural')).toBeInTheDocument()
-    expect(screen.getByText('6 productos en casa · 1 abierto')).toBeInTheDocument()
+    expect(screen.queryByText(/productos en casa/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Nevera' })).toHaveAttribute('aria-pressed', 'true')
     const yogur = screen.getByRole('link', { name: /Yogur natural/ })
     expect(within(yogur).getByText('nevera · 1 abierto')).toBeInTheDocument()
@@ -175,11 +175,12 @@ describe('StockPage', () => {
     expect(screen.getByRole('link', { name: 'Leer ticket de Mercadona' })).toHaveAttribute('href', '/stock/ticket')
   })
 
-  it('sin nada en casa lo dice en el subtítulo', async () => {
+  it('sin nada en casa no hay subtítulo de resumen', async () => {
     mocks.fetchStock.mockResolvedValue(ok([]))
     setup()
 
-    expect(await screen.findByText('Nada en casa todavía')).toBeInTheDocument()
+    expect(await screen.findByText('No hay nada en la nevera.')).toBeInTheDocument()
+    expect(screen.queryByText('Nada en casa todavía')).not.toBeInTheDocument()
   })
 
   it('si falla la carga ofrece reintentar', async () => {
@@ -235,11 +236,12 @@ describe('StockPage: lo que se usa a ojo', () => {
     expect(screen.queryByRole('button', { name: 'Se acabó: Nueces' })).not.toBeInTheDocument()
   })
 
-  it('sin envases pero con cosas que hay, el subtítulo no dice que no hay nada', async () => {
+  it('sin envases pero con cosas que hay, tampoco hay subtítulo de resumen', async () => {
     mocks.fetchStock.mockResolvedValue(ok([]))
     setup()
 
-    expect(await screen.findByText('Sin envases en casa')).toBeInTheDocument()
+    expect(await screen.findByText('Fruta')).toBeInTheDocument()
+    expect(screen.queryByText('Sin envases en casa')).not.toBeInTheDocument()
   })
 
   it('lo de «hay / no hay» sale en su sección y «Se acabó» apunta que no queda', async () => {

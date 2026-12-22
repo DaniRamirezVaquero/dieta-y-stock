@@ -25,6 +25,9 @@ export type ProposalLine = {
   unit: 'g' | 'servings'
   // «2 ud» si son unidades exactas de la unidad de ración o de compra del alimento.
   hint: string | null
+  // La unidad casera de la que viene la cantidad («puñado», 30 g), si toda la línea viene en ella:
+  // la fila la enseña junto a los gramos que descuenta, recalculada con lo escrito (mejora 129).
+  householdUnit?: FieldUnit | null
   // La unidad en que va el campo («¼ aguacate», «2 yogures»); null = en gramos.
   fieldUnit?: FieldUnit | null
   // Cuántas de las personas que comen ahora entran en la cantidad (las raciones guardadas de una tanda no cuentan).
@@ -45,6 +48,8 @@ export type Proposal = {
 const COLLATOR = new Intl.Collator('es')
 const DECIMALS_FACTOR = 10
 const WHOLE_UNIT_TOLERANCE = 0.005
+// Por debajo de esta diferencia (g) los gramos son los de la unidad casera mostrada.
+const SAME_GRAMS = 0.06
 
 export { MAX_GRAMS, MAX_SERVINGS }
 
@@ -61,6 +66,15 @@ function unitHint(grams: number, catalog: Catalog, foodId: string): string | nul
   const count = grams / unit.grams
   return Math.abs(count - Math.round(count)) < WHOLE_UNIT_TOLERANCE ? pluralizeUnit(Math.round(count), unit.name) : null
 }
+
+// La unidad casera de la que viene una cantidad («puñado», 30 g): solo si toda la línea viene en ella.
+type HouseholdUnit = { name: string; grams: number }
+
+const householdOf = (unitName: string | null, unitGrams: number | null): HouseholdUnit | null =>
+  unitName !== null && unitGrams !== null && unitGrams > 0 ? { name: unitName, grams: unitGrams } : null
+
+const mainHousehold = (main: { grams: number; units?: number | null; unitName?: string | null }): HouseholdUnit | null =>
+  main.units != null && main.units > 0 && main.unitName ? householdOf(main.unitName, main.grams / main.units) : null
 
 const dishIdsOf = (entry: MenuEntry): string[] => [
   ...new Set((entry.option?.items ?? []).flatMap((item) => (item.dishId === null ? [] : [item.dishId]))),
@@ -99,7 +113,17 @@ type Total = {
   quantity: number
   covers: Set<string>
   ingredientIds: string[]
+  // La unidad casera común a todo lo sumado; null si viene en gramos o mezclado (mejora 129).
+  household: HouseholdUnit | null
 }
+
+const sameHousehold = (a: HouseholdUnit | null, b: HouseholdUnit | null): HouseholdUnit | null =>
+  a !== null &&
+  b !== null &&
+  a.name.toLocaleLowerCase('es') === b.name.toLocaleLowerCase('es') &&
+  Math.abs(a.grams - b.grams) <= SAME_GRAMS
+    ? a
+    : null
 
 // Lo que sale, sumado por papel, alimento (o plato) y dueño, y quién de los que comen entra en cada cantidad.
 class Totals {
@@ -107,24 +131,41 @@ class Totals {
   // Plato → opción que ya ha puesto lo de su olla.
   private readonly pots = new Map<string, string>()
 
-  add(role: LineRole, id: string, owner: string | null, quantity: number, who: string[]) {
+  add(role: LineRole, id: string, owner: string | null, quantity: number, who: string[], household: HouseholdUnit | null = null) {
     const key = `${role}:${id}:${owner ?? 'meal'}`
-    const total = this.lines.get(key) ?? { role, id, owner, quantity: 0, covers: new Set<string>(), ingredientIds: [] }
-    const next = { ...total, quantity: total.quantity + quantity, covers: new Set([...total.covers, ...who]) }
+    const existing = this.lines.get(key)
+    const total =
+      existing ?? { role, id, owner, quantity: 0, covers: new Set<string>(), ingredientIds: [], household }
+    const next = {
+      ...total,
+      quantity: total.quantity + quantity,
+      covers: new Set([...total.covers, ...who]),
+      household: existing ? sameHousehold(total.household, household) : household,
+    }
     this.lines.set(key, next)
     return { key, next }
   }
 
-  addMain(main: { ingredientId: string; foodId: string; grams: number }, userId: string) {
-    const { key, next } = this.add('main', main.foodId, userId, main.grams, [userId])
+  addMain(
+    main: { ingredientId: string; foodId: string; grams: number; units?: number | null; unitName?: string | null },
+    userId: string,
+  ) {
+    const { key, next } = this.add('main', main.foodId, userId, main.grams, [userId], mainHousehold(main))
     this.lines.set(key, { ...next, ingredientIds: [...next.ingredientIds, main.ingredientId] })
   }
 
   // Lo de una olla sale una sola vez: si dos opciones llevan el mismo plato, solo cuenta la primera.
-  addPot(role: LineRole, pot: { dishId: string; optionId: string }, foodId: string, grams: number, who: string[]) {
+  addPot(
+    role: LineRole,
+    pot: { dishId: string; optionId: string },
+    foodId: string,
+    grams: number,
+    who: string[],
+    household: HouseholdUnit | null = null,
+  ) {
     const first = this.pots.get(pot.dishId) ?? pot.optionId
     this.pots.set(pot.dishId, first)
-    this.add(role, foodId, null, first === pot.optionId ? grams : 0, who)
+    this.add(role, foodId, null, first === pot.optionId ? grams : 0, who, household)
   }
 }
 
@@ -162,7 +203,7 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
       if (dishId !== null && covered.has(dishId)) continue
       if (dishId !== null && dishId === batchDishId) {
         const servings = cooking?.plan.servingsOf.get(userId) ?? 0
-        totals.add('cook', main.foodId, null, main.grams * servings, [userId])
+        totals.add('cook', main.foodId, null, main.grams * servings, [userId], mainHousehold(main))
       } else totals.addMain(main, userId)
     }
     // Un batido añadido en la comida del comodín sustituye su dosis; en otra comida es el único (mealAdditionsView.ts).
@@ -177,12 +218,13 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
   for (const line of fixedLines(entry, catalog)) {
     const { dishId, foodId, grams } = line
     if (line.isStaple || grams === null || (dishId !== null && covered.has(dishId))) continue
+    const household = householdOf(line.unitName, line.unitGrams)
     // Solo las líneas de un plato van «para varios días» (la olla, de la primera persona) o a la tanda.
     if (dishId !== null && line.basis === 'batch') {
-      if (!started) totals.addPot('fixed', { dishId, optionId }, foodId, grams, ids)
+      if (!started) totals.addPot('fixed', { dishId, optionId }, foodId, grams, ids, household)
     } else if (cooking && dishId !== null && dishId === batchDishId) {
-      totals.addPot('cook', { dishId, optionId }, foodId, grams * cooking.plan.cook.servings, ids)
-    } else for (const userId of ids) totals.add('fixed', foodId, userId, grams, [userId])
+      totals.addPot('cook', { dishId, optionId }, foodId, grams * cooking.plan.cook.servings, ids, household)
+    } else for (const userId of ids) totals.add('fixed', foodId, userId, grams, [userId], household)
   }
 }
 
@@ -203,7 +245,7 @@ function addSaved(totals: Totals, input: ProposalInput, cooking: Cooking) {
     const dishOfIngredient = dishOfIngredients(entry, view.catalog)
     for (const main of homePortions(view, withoutShakeSwap(person), meal, menu)?.meals[meal]?.mains ?? []) {
       if (dishOfIngredient.get(main.ingredientId) === dishId) {
-        totals.add('cook', main.foodId, null, main.grams * servings, [])
+        totals.add('cook', main.foodId, null, main.grams * servings, [], mainHousehold(main))
       }
     }
   }
@@ -225,9 +267,20 @@ function toLine(key: string, total: Total, catalog: Catalog): ProposalLine | nul
   if (!food || quantity < 0 || (quantity === 0 && role !== 'main') || isByEye(food)) return null
   // El batido se escribe siempre en gramos, sin cacitos.
   const inGrams = role === 'shake'
+  const field = inGrams ? null : fieldUnit(food, quantity)
   const hint = inGrams ? null : unitHint(quantity, catalog, id)
   const ingredients = role === 'main' ? { ingredientIds: total.ingredientIds } : {}
-  return { ...common, ...ingredients, target: { foodId: id }, name: food.name, quantity, unit: 'g', hint, fieldUnit: inGrams ? null : fieldUnit(food, quantity) }
+  return {
+    ...common,
+    ...ingredients,
+    target: { foodId: id },
+    name: food.name,
+    quantity,
+    unit: 'g',
+    hint,
+    fieldUnit: field,
+    householdUnit: inGrams ? null : total.household,
+  }
 }
 
 // Primero lo de cada persona (en su orden) y al final lo de la comida; dentro, los platos antes que los alimentos.

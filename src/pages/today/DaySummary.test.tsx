@@ -55,6 +55,19 @@ describe('DaySummary', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('en un día sin plan la barra empieza vacía y sin cebreada; en «Casa» mixto la otra conserva el plan', async () => {
+    const away = (['breakfast', 'lunch', 'snack', 'dinner'] as const).map((meal) => ({ date: DAY, meal, userId: 'u1' }))
+    const view = buildDayView(dayData({ plan: { choices: [], personChoices: [], away, batches: [] } }), DAY)
+    setup(true, view.people, [], view)
+
+    expect(screen.getAllByText(/comido 0 \//)).toHaveLength(2)
+    expect(screen.getByText('día sin plan')).toBeInTheDocument()
+    expect(screen.getAllByText(/^plan [\d.]+ kcal$/)).toHaveLength(1)
+    // Solo la persona con plan lleva tramo cebreado en la barra de kcal.
+    expect(document.querySelectorAll('[data-bar="plan"]')).toHaveLength(1)
+    expect(screen.getAllByText(/comido 0 \/ [\d.]+ kcal/)).toHaveLength(2)
+  })
+
   it('en otro día, una línea compacta contraída con el resumen de los avisos', () => {
     setup(false, people(PROTEIN_SHORT))
 
@@ -200,7 +213,8 @@ describe('DaySummary', () => {
       ])
 
       expect(screen.getByText(/comido 900 \//)).toBeInTheDocument()
-      expect(screen.getByText(/comido 0 \//)).toBeInTheDocument()
+      // La «Sin registrar» no suma y el total se dice como mínimo (issue #112).
+      expect(screen.getByText(/comido al menos 0 \//)).toBeInTheDocument()
     })
 
     it('una comida libre suma su parte del objetivo desde su hora', () => {
@@ -446,5 +460,92 @@ describe('DaySummary: línea de tendencia (fase 43)', () => {
   it('en otro día no sale', () => {
     setup(false, people().map((person) => ({ ...person, trend })))
     expect(screen.queryByRole('link', { name: /Ver progreso/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('DaySummary: contador de proteína por comida (mejora 100)', () => {
+  it('en Casa, una fila por persona con 4 puntos y texto accesible', () => {
+    setup(true, people())
+    expect(screen.getAllByText(/de 4 comidas con proteína suficiente/)).toHaveLength(2)
+    expect(document.querySelectorAll('[data-protein-dot]')).toHaveLength(8)
+    expect(screen.getAllByText('Proteína por comida')).toHaveLength(2)
+  })
+
+  it('confirmar una comida con proteína suficiente rellena su punto', () => {
+    const list = people()
+    const confirmed: MealConfirmation = {
+      date: DAY,
+      meal: 'lunch',
+      missing: [],
+      logs: [{ userId: list[0].member.userId, status: 'eaten', awaySize: null, macros: { kcal: 600, protein: 200, carbs: 0, fat: 0 } }],
+    }
+    setup(true, [list[0]], [confirmed])
+    const dots = [...document.querySelectorAll('[data-protein-dot]')]
+    expect(dots).toHaveLength(4)
+    expect(dots[1]).toHaveAttribute('data-protein-dot', 'filled')
+  })
+
+  it('una comida a la mitad de su umbral deja media pelotita y el texto accesible lo distingue', () => {
+    const list = people()
+    const weightKg = list[0].status.status === 'ready' ? (list[0].status.target.weightKg ?? 80) : 80
+    const confirmed: MealConfirmation = {
+      date: DAY,
+      meal: 'lunch',
+      missing: [],
+      // Almuerzo: umbral 0,4 g/kg; justo la mitad.
+      logs: [{ userId: list[0].member.userId, status: 'eaten', awaySize: null, macros: { kcal: 300, protein: 0.2 * weightKg, carbs: 0, fat: 0 } }],
+    }
+    setup(true, [list[0]], [confirmed])
+    const dots = [...document.querySelectorAll('[data-protein-dot]')]
+    expect(dots[1]).toHaveAttribute('data-protein-dot', 'half')
+    expect(screen.getByText(/a medias/)).toBeInTheDocument()
+  })
+
+  it('sin peso en el objetivo no sale la línea', () => {
+    const list = people().map((person) =>
+      person.status.status === 'ready'
+        ? { ...person, status: { ...person.status, target: { ...person.status.target, weightKg: undefined } } }
+        : person,
+    )
+    setup(true, list)
+    expect(screen.queryByText('Proteína por comida')).not.toBeInTheDocument()
+  })
+})
+
+describe('totales honestos (issue #112)', () => {
+  const macros = { kcal: 400, protein: 20, carbs: 40, fat: 10 }
+  const done = (meal: MealConfirmation['meal'], logs: MealConfirmation['logs']): MealConfirmation => ({
+    date: DAY,
+    meal,
+    missing: [],
+    logs,
+  })
+
+  it('con una fuera estimada y otra sin registrar: «≥» y la parte estimada, solo en esa persona', () => {
+    const list = people()
+    const [first, second] = list.map((person) => person.member.userId)
+    setup(true, list, [
+      done('lunch', [{ userId: first, status: 'away', awaySize: 'normal', macros }]),
+      done('dinner', [
+        { userId: first, status: 'unrecorded', awaySize: null, macros: null },
+        { userId: second, status: 'eaten', awaySize: null, macros },
+      ]),
+    ])
+
+    expect(screen.getByText(/comido al menos 400 \//)).toBeInTheDocument()
+    expect(screen.getByText('~400 kcal estimadas')).toBeInTheDocument()
+    expect(screen.getAllByText(/kcal estimadas/)).toHaveLength(1)
+    const figures = [...document.querySelectorAll('[data-kcal]')].map((node) => node.textContent)
+    expect(figures[0]).toMatch(/^≥ 400 \//)
+    expect(figures[1]).toMatch(/^400 \//)
+  })
+
+  it('día exacto y registrado: sin marcas', () => {
+    const list = people()
+    setup(true, list, [done('lunch', [{ userId: list[0].member.userId, status: 'eaten', awaySize: null, macros }])])
+
+    expect(screen.queryByText(/kcal estimadas/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/≥/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/al menos/)).not.toBeInTheDocument()
   })
 })

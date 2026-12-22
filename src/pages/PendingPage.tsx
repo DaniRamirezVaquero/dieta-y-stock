@@ -8,19 +8,21 @@ import { PageHeader } from '@/components/PageHeader'
 import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { addDays, formatDayLong, todayISO } from '@/lib/dates'
+import { addDays, formatDayLong, mondayOf, todayISO } from '@/lib/dates'
 import { todayWarnings } from '@/lib/dayWarnings'
 import { withAutoAway } from '@/lib/mealAutoAway'
 import { MEAL_LABEL, MEAL_ORDER } from '@/lib/dietLabels'
+import { missingDetail, type MissingItem } from '@/lib/missingShopping'
 import { pendingOf, type PendingMeal } from '@/lib/pendingMeals'
 import { DAY_LOAD_FAILED } from '@/lib/today'
-import { resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
+import { resolveRangePath, shoppingPath, todayPath, type DayScope } from '@/routes/paths'
 import { DayWarnings } from './today/DayWarnings'
 import { ScopeSwitch } from './today/ScopeSwitch'
 import { ThawNotice } from './today/ThawNotice'
 import { useDayPortions, type DayPerson } from './today/useDayPortions'
 import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useMealTimes } from './today/useMealTimes'
+import { useMissingShopping } from './today/useMissingShopping'
 import { useNow } from './today/useNow'
 import { usePendingMeals, type PendingMealsState } from './today/usePendingMeals'
 import { useThawReminders } from './today/useThawReminders'
@@ -130,6 +132,42 @@ function MealsSection({ state, userId, sayWhenDone, ...row }: SectionProps) {
   )
 }
 
+// El detalle de lo que falta comprar (en «Hoy» solo va el número): qué es, para qué comida y cuánto hay, con las
+// mismas palabras que la notificación. Debajo, la lista de la compra para marcarlo comprado.
+function MissingSection({ todayItems, tomorrowItems, date }: { todayItems: MissingItem[]; tomorrowItems: MissingItem[]; date: string }) {
+  const group = (label: string, items: MissingItem[]) =>
+    items.length === 0 ? null : (
+      <div className="flex flex-col gap-1.5">
+        <h3 className="text-label text-muted-foreground">{label}</h3>
+        <Card className="gap-0 py-1">
+          <ul className="flex flex-col">
+            {items.map((item) => (
+              <li
+                key={`${label}-${item.name}-${item.meal}`}
+                className="flex min-h-12 items-center justify-between gap-2 border-t border-border py-1.5 text-body first:border-t-0"
+              >
+                <span className="min-w-0">{missingDetail(item)}</span>
+                <span className="shrink-0 text-label text-muted-foreground">{MEAL_LABEL[item.meal]}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    )
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="pending-missing">
+      <h2 id="pending-missing" className="text-section">
+        Falta comprar
+      </h2>
+      {group('Para hoy', todayItems)}
+      {group('Para mañana', tomorrowItems)}
+      <Button asChild variant="outline">
+        <Link to={shoppingPath(mondayOf(date), 'diet')}>Ver la lista de la compra</Link>
+      </Button>
+    </section>
+  )
+}
+
 export function PendingPage() {
   const auth = useAuth()
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
@@ -168,11 +206,24 @@ export function PendingPage() {
   const [scope, setScope] = useDayScope()
   const { choosable, mine, shown } = scopedPeople(day.status === 'ready' ? day.people : [], scope, userId)
   const onlyUserId = mine ? userId : null
+  // Lo que falta comprar, con el mismo cálculo que la notificación; se recuenta al confirmar (cambia el stock).
+  const { missing, loaded: missingLoaded } = useMissingShopping(
+    householdId,
+    today,
+    onlyUserId,
+    day.status === 'ready' ? day.confirmations.reduce((count, item) => count + item.logs.length, 0) : 0,
+  )
+  const missingCount = missing.today.length + missing.tomorrow.length
   // «Casa» en una casa de varios: se dice a quién le falta cada comida.
   const wholeHouse = choosable && !mine
   // Nada que descongelar ni revisar, y nada por confirmar en la vista.
   const upToDate =
-    thaw.length === 0 && warnings.length === 0 && meals.status === 'ready' && pendingOf(meals.meals, onlyUserId).length === 0
+    thaw.length === 0 &&
+    warnings.length === 0 &&
+    missingLoaded &&
+    missingCount === 0 &&
+    meals.status === 'ready' &&
+    pendingOf(meals.meals, onlyUserId).length === 0
 
   return (
     <>
@@ -207,11 +258,12 @@ export function PendingPage() {
               <ThawNotice reminders={thaw} today={today} householdId={householdId} onMoved={handleMoved} />
             </section>
           )}
+          {missingCount > 0 && <MissingSection todayItems={missing.today} tomorrowItems={missing.tomorrow} date={today} />}
           {/* Antes que los avisos: es lo que cambia con «Mi día · Casa» y tiene que verse al cambiar. */}
           <MealsSection
             state={meals}
             userId={onlyUserId}
-            sayWhenDone={thaw.length > 0 || warnings.length > 0}
+            sayWhenDone={thaw.length > 0 || warnings.length > 0 || missingCount > 0}
             today={today}
             scope={scope}
             people={wholeHouse ? shown : []}
@@ -239,7 +291,7 @@ export function PendingPage() {
               <CircleCheck className="size-8 text-muted-foreground" strokeWidth={1.9} aria-hidden />
               <p className="text-section">Todo al día</p>
               <p className="text-body text-muted-foreground">
-                {wholeHouse ? 'No tenéis' : 'No tienes'} nada que descongelar, revisar ni confirmar.
+                {wholeHouse ? 'No tenéis' : 'No tienes'} nada que descongelar, comprar, revisar ni confirmar.
               </p>
             </Card>
           )}

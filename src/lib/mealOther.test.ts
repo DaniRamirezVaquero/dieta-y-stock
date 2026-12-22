@@ -14,6 +14,8 @@ import {
   otherConsumption,
   otherIntake,
   defaultAddedGrams,
+  otherChoices,
+  otherFoodGroup,
   otherOptions,
   parseOtherChoice,
   STAPLE_KCAL_MIN,
@@ -275,6 +277,28 @@ describe('otherOptions', () => {
     expect(parseOtherChoice(options[0].value)).toEqual({ kind: 'leftover', id: LENTEJAS_CON_POLLO.id })
     expect(parseOtherChoice('nada')).toBeNull()
     expect(parseOtherChoice('food:')).toBeNull()
+  })
+
+  it('para el buscador: alimentos por grupo, sobras y platos como extras, y el creado sin stock también', () => {
+    const base = dayData({
+      stock: [stockItem(), stockItem({ id: 's2', foodId: null, dishId: LENTEJAS_CON_POLLO.id, quantity: 3 })],
+    })
+    const day = buildDayView(
+      { ...base, foods: base.foods.map((food) => (food.id === FOODS.zanahoria.id ? { ...food, stockMode: 'presence' as const } : food)) },
+      DAY,
+    )
+    const created = makeFood('f-tortitas', 'Tortitas', 300, 10, 40, 10, { category: 'carb' })
+    const { foods, extraOptions } = otherChoices(day, [created])
+
+    expect(foods.map((food) => [food.name, otherFoodGroup(food)])).toEqual([
+      [FOODS.pollo.name, 'Alimentos en casa'],
+      [FOODS.aove.name, 'Básicos'],
+      [FOODS.zanahoria.name, 'A ojo'],
+      [created.name, 'Alimentos en casa'],
+    ])
+    expect(extraOptions[0]).toMatchObject({ value: `leftover:${LENTEJAS_CON_POLLO.id}`, group: 'Sobras en casa' })
+    expect(extraOptions.filter((option) => option.group === 'Platos cocinados ahora')).toHaveLength(DISHES.size)
+    expect(extraOptions.every((option) => parseOtherChoice(option.value) !== null)).toBe(true)
   })
 })
 

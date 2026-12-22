@@ -8,6 +8,7 @@ import { DietChoicesPage } from '@/pages/diets/DietChoicesPage'
 import { DietDetailPage } from '@/pages/diets/DietDetailPage'
 import { DietsPage } from '@/pages/diets/DietsPage'
 import { ImportDietPage } from '@/pages/diets/ImportDietPage'
+import { DishDetailPage } from '@/pages/catalog/DishDetailPage'
 import { DishesPage } from '@/pages/catalog/DishesPage'
 import { DishFormPage } from '@/pages/catalog/DishFormPage'
 import { FoodFormPage } from '@/pages/catalog/FoodFormPage'
@@ -97,7 +98,8 @@ export const routes: RouteObject[] = [
               { path: 'mas/opciones-propias/:ownId', element: <OwnOptionEditPage /> },
               { path: 'mas/platos', element: <DishesPage /> },
               { path: 'mas/platos/nuevo', element: <DishFormPage /> },
-              { path: 'mas/platos/:dishId', element: <DishFormPage /> },
+              { path: 'mas/platos/:dishId', element: <DishDetailPage /> },
+              { path: 'mas/platos/:dishId/editar', element: <DishFormPage /> },
             ],
           },
         ],

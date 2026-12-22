@@ -20,7 +20,7 @@ import { GENERIC_FOODS, GENERIC_UNITS, groupOf } from '@/lib/genericFoods'
 import { allocationText, stockPerLine } from '@/lib/mealAllocation'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines } from '@/lib/dayPortions'
-import { eatingAtHome, shownEntry } from '@/lib/dayView'
+import { eatingAtHome, isNoPlanDay, shownEntry } from '@/lib/dayView'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import type { BatchContext } from '@/lib/mealBatch'
 import { confirmationConsumption } from '@/lib/mealConfirm'
@@ -39,8 +39,10 @@ import { leftShakeOut, shakeGramsIn, shakeLineKey, shakeLogged, shakeTakenElsewh
 import { swapOptions } from '@/lib/mealSwapOptions'
 import type { SearchOption } from '@/lib/optionSearch'
 import { shakeDoseFor } from '@/lib/shakeDose'
-import { defaultAddedGrams, otherConsumption, otherIntake, otherOptions } from '@/lib/mealOther'
-import type { Food } from '@/lib/foods'
+import { defaultAddedGrams, otherChoices, otherConsumption, otherIntake } from '@/lib/mealOther'
+import { quickFoodDraft, type Food } from '@/lib/foods'
+import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
+import { useNewFood } from '@/pages/catalog/useNewFood'
 import { moveStock } from '@/lib/stock'
 import { ByEyeList } from './ByEyeList'
 import type { FruitChoices } from './FruitChips'
@@ -93,9 +95,10 @@ const CHOICE_OF_STATUS: Record<MealStatus, Choice> = {
   unrecorded: 'skipped',
 }
 
-// Con qué se abre la pantalla: «Fuera» o «Otra cosa» desde la tarjeta, lo guardado al editar. Quien está fuera según
-// el plan sigue en «Fuera».
-export type StartAs = 'away' | 'other' | 'skipped' | null
+// Con qué se abre la pantalla: «Fuera», «Otra cosa» o lo del plan («al final comí lo del plan», mejora 104) desde
+// la tarjeta, lo guardado al editar. Quien está fuera según el plan en esa comida sigue en «Fuera»; en un día sin
+// plan manda lo elegido en la tarjeta, sin pre-marcar fuera.
+export type StartAs = 'away' | 'other' | 'skipped' | 'eaten' | null
 
 // Cómo empieza el batido al editar: contado si se pide («Lo he tomado»), quitado si la comida se apuntó sin él.
 // Sin batido en esta comida, o si ya constaba tomado, manda lo guardado.
@@ -109,6 +112,7 @@ function shakeStart(day: DayView, meal: MenuEntry['meal'], editing: MealLog | un
 function initialStates(
   people: DayPerson[],
   entry: MenuEntry,
+  menu: MenuEntry[],
   date: string,
   startAs: StartAs,
   editing: MealLog | undefined,
@@ -123,13 +127,25 @@ function initialStates(
         const estimate = stored ?? draftFromLog(own)
         return [userId, { choice: stored ? 'away' : CHOICE_OF_STATUS[own.status], size: own.awaySize ?? 'normal', estimate }]
       }
-      // «Saltada» desde la tarjeta: quien está fuera según el plan sigue fuera.
+      const noPlan = isNoPlanDay(item, menu)
+      // Fuera en esta comida, sin ser un día sin plan: se resuelve como fuera y no se pisa desde la tarjeta.
+      const planAway = item.awayMeals.includes(entry.meal) && !noPlan
+      // «Saltada» desde la tarjeta: quien está fuera según el plan sigue fuera; en un día sin plan, saltada.
       if (startAs === 'skipped') {
-        const choice: Choice = item.awayMeals.includes(entry.meal) ? 'away' : 'skipped'
+        const choice: Choice = planAway ? 'away' : 'skipped'
         return [userId, { choice, size: 'normal', estimate: EMPTY_DRAFT }]
       }
-      const planAway = startAs === 'away' || item.awayMeals.includes(entry.meal) || stored !== null
-      const choice: Choice = planAway ? 'away' : startAs === 'other' ? 'other' : 'eaten'
+      // Sin elección en la tarjeta, un día sin plan abre en «Otra cosa» sin rellenar: no se puede guardar sin
+      // decir qué fue, así que nada queda pre-marcado como fuera, saltada o lo del plan.
+      const choice: Choice = planAway
+        ? 'away'
+        : startAs !== null
+          ? startAs
+          : stored !== null
+            ? 'away'
+            : noPlan
+              ? 'other'
+              : 'eaten'
       return [userId, { choice, size: 'normal', estimate: stored ?? EMPTY_DRAFT }]
     }),
   )
@@ -196,7 +212,7 @@ export function ConfirmMealForm(props: FormProps) {
   const started = confirmed.some((log) => log.fromPot)
   const [editedShake] = useState(() => shakeStart(day, meal, editing, takeShake))
   const [start] = useState(() => editStart(editing, editedShake))
-  const [states, setStates] = useState(() => initialStates(asked, entry, date, startAs, editing))
+  const [states, setStates] = useState(() => initialStates(asked, entry, day.menu, date, startAs, editing))
   const [edits, setEdits] = useState<Record<string, string>>({})
   // Lo guardado al confirmar (gramos): hasta que se escribe algo, el campo lo enseña en su unidad.
   const [savedLines, setSavedLines] = useState<Record<string, number>>(start.lines)
@@ -211,7 +227,29 @@ export function ConfirmMealForm(props: FormProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [planError, setPlanError] = useState<PlanError | null>(null)
-  const other = useOtherMeal(day, entry, start.other)
+  // Alimentos creados desde «Otra cosa» sin salir de la comida: aún no están en el día cargado, así que se
+  // suman a su catálogo para que cuenten en los macros y se puedan apuntar aunque no tengan stock.
+  const [createdFoods, setCreatedFoods] = useState<Food[]>([])
+  const view = useMemo<DayView>(() => {
+    if (createdFoods.length === 0) return day
+    const foods = new Map(day.catalog.foods)
+    for (const food of createdFoods) foods.set(food.id, food)
+    return { ...day, catalog: { ...day.catalog, foods } }
+  }, [day, createdFoods])
+  const other = useOtherMeal(view, entry, start.other)
+  const addCreatedFood = (food: Food) =>
+    setCreatedFoods((current) => (current.some((item) => item.id === food.id) ? current : [...current, food]))
+  const newFood = useNewFood(householdId, {
+    onFood: addCreatedFood,
+    // La clave es la persona desde cuya tarjeta se creó; su catálogo aún no trae el alimento, se le suma al añadir.
+    onCreated: (userId, food) => {
+      const person = day.people.find((item) => item.member.userId === userId)
+      if (!person) return
+      const foods = new Map(view.catalog.foods).set(food.id, food)
+      other.add(person, `food:${food.id}`, { ...view, catalog: { ...view.catalog, foods } })
+    },
+    onClose: () => undefined,
+  })
   // Si confirmar fue bien pero congelar falló, al reintentar no se vuelve a confirmar ni a mover lo ya movido.
   const confirmedRef = useRef(false)
   const movedRef = useRef<Set<string>>(new Set())
@@ -240,9 +278,13 @@ export function ConfirmMealForm(props: FormProps) {
   const consumers = eaters.length + otherPeople.length
   // Venimos de «Lo he tomado»: se dice que el batido ya va dentro y que falta guardar.
   const takingShake = Boolean(editedShake?.taken && editing && eaters.includes(editing.userId))
-  const options = useMemo(() => otherOptions(day), [day])
+  const choices = useMemo(() => otherChoices(view, createdFoods), [view, createdFoods])
+  const alsoLinked = useMemo(() => {
+    const offered = new Set(choices.foods.map((food) => food.id))
+    return [...view.catalog.foods.values()].filter((food) => !offered.has(food.id))
+  }, [view, choices])
   // Un básico con calorías (el aceite) suma a los macros pero nunca sale del stock.
-  const leavesStock = (line: ConsumptionLine) => !('foodId' in line && day.catalog.foods.get(line.foodId)?.isStaple)
+  const leavesStock = (line: ConsumptionLine) => !('foodId' in line && view.catalog.foods.get(line.foodId)?.isStaple)
   const otherLines = otherPeople
     .flatMap((item) =>
       otherConsumption([other.appliedOf(item)]).map((line): ConsumptionLine => ({ ...line, userId: item.member.userId })),
@@ -740,13 +782,15 @@ export function ConfirmMealForm(props: FormProps) {
         items={other.itemsOf(userId)}
         applied={other.appliedOf(item)}
         texts={other.texts}
-        kcal={otherIntake(other.appliedOf(item), day, item, entry).kcal}
+        kcal={otherIntake(other.appliedOf(item), view, item, entry).kcal}
         error={other.error?.userId === userId ? other.error : null}
         removed={other.removed?.userId === userId ? other.removed : null}
-        options={options}
+        choices={choices}
+        alsoLinked={alsoLinked}
         stock={day.stock}
-        catalog={day.catalog}
+        catalog={view.catalog}
         onAdd={(value) => other.add(item, value)}
+        onCreateFood={(prefill) => newFood.start(userId, prefill)}
         onRemove={(key) => other.remove(userId, key)}
         onUndo={other.undo}
         onText={(key, text) => other.setText(userId, key, text)}
@@ -805,7 +849,7 @@ export function ConfirmMealForm(props: FormProps) {
       const ended = userId === eaters[0] ? finishedIds : []
       const detail = detailOf(item, fromPot.has(userId), ended)
       if (state.choice === 'other') {
-        const macros = otherIntake(other.appliedOf(item), day, item, entry)
+        const macros = otherIntake(other.appliedOf(item), view, item, entry)
         return { userId, status: 'other', awaySize: null, macros, fromPot: false, ...(detail ? { detail } : {}) }
       }
       const eats = state.choice === 'eaten'
@@ -856,7 +900,7 @@ export function ConfirmMealForm(props: FormProps) {
         proposal,
         plan: eaters.length > 0 ? parsed : [],
         others: stockOthers,
-        catalog: day.catalog,
+        catalog: view.catalog,
         place: cookedPlace,
         started,
       })
@@ -922,6 +966,20 @@ export function ConfirmMealForm(props: FormProps) {
   const title = shownEntry(entry, planEaters).option?.name ?? 'Comida'
   const cook = proposal.batch
   if (direct) return null
+  // Crear un alimento desde «Otra cosa» sustituye la pantalla sin perder lo apuntado, como en la comida extra.
+  if (newFood.creating) {
+    return (
+      <QuickFoodForm
+        initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null })}
+        backLabel="Volver a la comida"
+        context="Para «Comí otra cosa»"
+        busy={newFood.busy}
+        error={newFood.error}
+        onSubmit={(_, input) => void newFood.save(input)}
+        onCancel={newFood.cancel}
+      />
+    )
+  }
   return (
     <>
       <BackLink to={back} label="Hoy" />

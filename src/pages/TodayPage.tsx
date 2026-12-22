@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { InviteCode } from '@/components/InviteCode'
 import { FloatingNotice } from '@/components/FloatingNotice'
-import { Loading } from '@/components/Loading'
+import { TodaySkeleton, TodaySubtitleSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
@@ -21,6 +21,7 @@ import { stockNotices } from '@/lib/stockView'
 import { DAY_LOAD_FAILED } from '@/lib/today'
 import { DAY_PARAM, MEAL_PARAM, ROUTES, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
 import { todayWarnings } from '@/lib/dayWarnings'
+import { isNoPlanDay } from '@/lib/dayView'
 import { DaySummary } from './today/DaySummary'
 import { ExtraMealButton } from './today/ExtraMealButton'
 import { ExtraMealCard } from './today/ExtraMealCard'
@@ -38,12 +39,15 @@ import { useOpenMeals } from './today/useOpenMeals'
 import { useScrollToMeal } from './today/useScrollToMeal'
 import { useThawReminders } from './today/useThawReminders'
 
-const DAY_FORMAT = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat('es-ES', { weekday: 'short' })
 const HOUSEHOLD_SIZE = 2
 
+// «Sáb. 19/12»: día abreviado y fecha numérica corta, sin año.
 export function formatToday(date: Date): string {
-  const text = DAY_FORMAT.format(date).replace(',', '')
-  return `${text[0].toUpperCase()}${text.slice(1)}`
+  const weekday = WEEKDAY_FORMAT.format(date).replace('.', '')
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  return `${weekday[0].toUpperCase()}${weekday.slice(1)}. ${day}/${month}`
 }
 
 // Código de invitación mientras el hogar no esté completo; null en cuanto se une la pareja.
@@ -147,6 +151,8 @@ export function TodayPage() {
   const [scope, setScope] = useDayScope()
   const { choosable, mine, shown } = scopedPeople(day.status === 'ready' ? day.people : [], scope, userId)
   const shownIds = shown.map((person) => person.member.userId)
+  // Día sin plan (mejora 104): marcado fuera todo el día en Plan, Hoy lo dice y las tarjetas van vacías.
+  const noPlanShown = day.status === 'ready' ? shown.filter((person) => isNoPlanDay(person, day.menu)) : []
   const todayLink = todayPath(today, today, undefined, scope)
   // Las reales más lo que se resuelve solo: lo de quien lo tenía «fuera» en el plan.
   const confirmations = day.status === 'ready' ? withAutoAway(day, date, now) : []
@@ -178,7 +184,12 @@ export function TodayPage() {
   // Con una comida pedida en la dirección (desde «Pendientes») se va a ella, también en días pasados; si no, a «Ahora».
   const scrollMeal: MealType | null = requestedMeal ?? nowMeal
   const canScroll = day.status === 'ready' && (requestedMeal !== null || (mealTimesLoaded && isToday))
-  useScrollToMeal(nowCard, canScroll, `${date}|${requestedMeal ?? ''}`)
+  const skeletonCardRef = useScrollToMeal(nowCard, canScroll, `${date}|${requestedMeal ?? ''}`)
+  // «Ahora» estimada sin datos del día, para que el esqueleto nazca ya desplazado a su tarjeta: la pedida
+  // en la dirección o, hoy, la que toca por hora y horario propio (con el de por defecto mientras llega).
+  // Puede fallar si las confirmaciones cambian la real; el scroll final corrige unos píxeles.
+  const estimatedMeal = requestedMeal ?? (isToday ? currentMeal(MEAL_ORDER, now, mealTimes) : null)
+  const estimatedIndex = estimatedMeal ? MEAL_ORDER.indexOf(estimatedMeal) : null
   const thaw = useThawReminders({
     householdId,
     userId,
@@ -192,7 +203,7 @@ export function TodayPage() {
     <>
       <PageHeader
         title={formatToday(new Date(`${date}T12:00:00`))}
-        subtitle={dietLabel ?? undefined}
+        subtitle={dietLabel ?? (day.status === 'loading' ? <TodaySubtitleSkeleton /> : undefined)}
         action={<DayNav date={date} today={today} scope={scope} />}
       />
       {inviteCode && (
@@ -202,7 +213,7 @@ export function TodayPage() {
           <InviteCode code={inviteCode} />
         </Card>
       )}
-      {day.status === 'loading' && <Loading />}
+      {day.status === 'loading' && <TodaySkeleton scope={scope} nowIndex={estimatedIndex} nowCardRef={skeletonCardRef} />}
       {day.status === 'failed' && (
         <Card>
           <p role="alert" className="text-body text-destructive">
@@ -236,6 +247,17 @@ export function TodayPage() {
               userId={mine ? userId : null}
             />
           )}
+          {noPlanShown.length > 0 && (
+            <p className="text-body font-[650]">
+              Día sin plan
+              {noPlanShown.length < shown.length && (
+                <span className="font-normal text-muted-foreground">
+                  {' · '}
+                  {noPlanShown.map((person) => person.member.displayName).join(', ')}
+                </span>
+              )}
+            </p>
+          )}
           <DaySummary
             view={day}
             people={shown}
@@ -246,7 +268,7 @@ export function TodayPage() {
             now={now}
             isToday={isToday}
           />
-          {hasResolvableMeal({ menu: day.menu, confirmations }, date, now, shownIds) && (
+          {hasResolvableMeal({ menu: day.menu, people: day.people, confirmations }, date, now, shownIds) && (
             <Button asChild variant="outline" className="min-h-11 w-full">
               <Link to={resolveRangePath(scope, { from: date, to: date })}>
                 <CalendarCheck aria-hidden />

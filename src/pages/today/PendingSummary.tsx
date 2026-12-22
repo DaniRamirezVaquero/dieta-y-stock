@@ -1,10 +1,12 @@
 import { ChevronRight, ListTodo, Snowflake, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import { warningsFragment, type DayWarning } from '@/lib/dayWarnings'
+import { missingFragments } from '@/lib/missingShopping'
 import { pendingOf } from '@/lib/pendingMeals'
 import { thawHeadline, type ThawReminder } from '@/lib/thawReminders'
 import { cn } from '@/lib/utils'
 import { pendingPath, type DayScope } from '@/routes/paths'
+import { useMissingShopping } from './useMissingShopping'
 import { usePendingMeals } from './usePendingMeals'
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -26,24 +28,29 @@ type Props = {
 }
 
 // Una sola fila hacia «Pendientes», flotante encima de la lista (sticky) para que no se pase por alto: lo que hay que
-// descongelar y las comidas por confirmar. Sin nada, no sale.
+// descongelar, lo que falta comprar y las comidas por confirmar. Sin nada, no sale.
 export function PendingSummary({ householdId, today, thaw, warnings, reloadKey, scope, userId }: Props) {
   const state = usePendingMeals(householdId, today, reloadKey)
+  // Lo que falta comprar para hoy y mañana, con el mismo cálculo que la notificación: si se descarta, aquí sigue.
+  const { missing } = useMissingShopping(householdId, today, userId, reloadKey)
+  const missingTexts = missingFragments(missing)
   // Si no se pueden cargar las comidas, la fila se queda con lo que ya se sabe (o no sale).
   const mealCount = state.status === 'ready' ? pendingOf(state.meals, userId).length : 0
   const hasThaw = thaw.length > 0
   const warningText = warningsFragment(warnings)
-  if (!hasThaw && !warningText && mealCount === 0) return null
+  if (!hasThaw && !warningText && missingTexts.length === 0 && mealCount === 0) return null
 
-  // Por prioridad: descongelar, avisos de la dieta, comidas. El primero va en negrita y con mayúscula.
+  // Por prioridad: descongelar, lo que falta comprar, avisos de la dieta, comidas. El primero va en negrita y con
+  // mayúscula. Al tocar la fila, «Pendientes» enseña el detalle de lo que falta.
   const fragments = [
     hasThaw ? thawHeadline(thaw) : null,
+    ...missingTexts,
     warningText,
     mealCount > 0 ? `${plural(mealCount, 'comida', 'comidas')} por confirmar` : null,
   ].filter((text): text is string => text !== null)
   const [first, ...rest] = fragments
-  const alert = hasThaw || warningText !== null
-  const Icon = hasThaw ? Snowflake : warningText ? TriangleAlert : ListTodo
+  const alert = hasThaw || warningText !== null || missingTexts.length > 0
+  const Icon = hasThaw ? Snowflake : warningText || missingTexts.length > 0 ? TriangleAlert : ListTodo
   return (
     <Link
       to={pendingPath(scope)}

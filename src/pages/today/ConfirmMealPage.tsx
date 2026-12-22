@@ -123,7 +123,7 @@ function ConfirmMealContent({ householdId, userId, day, date, meal }: ContentPro
         entry={entry}
         date={date}
         batch={batch.batch}
-        startAs={como === 'fuera' ? 'away' : como === 'otra' ? 'other' : null}
+        startAs={como === 'fuera' ? 'away' : como === 'otra' ? 'other' : como === 'plan' ? 'eaten' : null}
         editing={editing}
         takeShake={takeShake}
         confirmed={confirmed}

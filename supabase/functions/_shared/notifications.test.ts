@@ -129,6 +129,52 @@ describe('buildPayload — descongelar', () => {
     )
   })
 
+  it('con paquetes numerados nombra el paquete y los gramos congelados a sacar', () => {
+    const items: NotificationItem[] = [
+      {
+        type: 'food',
+        name: 'Pechuga de pollo',
+        quantity: 720,
+        meal: 'lunch',
+        grams: 360,
+        thaw_yield: 0.72,
+        packs: [{ no: 3, grams: 360, meal: 'lunch', cut: 'en filetes' }],
+      },
+      {
+        type: 'food',
+        name: 'Merluza',
+        quantity: 800,
+        meal: 'dinner',
+        grams: 800,
+        packs: [
+          { no: 5, grams: 400, meal: 'dinner', cut: null },
+          { no: 4, grams: 400, meal: 'dinner', cut: null },
+        ],
+      },
+    ]
+    expect(buildPayload(due({ items })).body).toBe(
+      'Pasa a la nevera:\n• pechuga de pollo (en filetes, paquete nº 3, 500 g congelados, almuerzo)\n• merluza (paquetes nº 4 y 5, 800 g, cena)',
+    )
+  })
+
+  it('sin paquetes numerados, el rendimiento añade los gramos congelados junto a los útiles', () => {
+    const items: NotificationItem[] = [
+      { type: 'food', name: 'Gambas peladas', quantity: 1080, meal: 'lunch', grams: 450, pack_grams: 360, pack_name: 'Paquete', thaw_yield: 0.72 },
+      {
+        type: 'food',
+        name: 'Pechuga de pollo',
+        quantity: 600,
+        meal: 'lunch',
+        grams: 600,
+        thaw_yield: 0.8,
+        cuts: [{ prep: 'en filetes', grams: 400, meal: 'lunch' }],
+      },
+    ]
+    expect(buildPayload(due({ items })).body).toBe(
+      'Pasa a la nevera:\n• gambas peladas (1 paquete + 90 g, 625 g congelados, almuerzo)\n• pechuga de pollo (en filetes, 400 g, 500 g congelados, almuerzo)',
+    )
+  })
+
   it('sin grams (cliente viejo o sin perfil) sale como antes', () => {
     const items: NotificationItem[] = [
       { type: 'food', name: 'Merluza', quantity: 600, meal: 'snack', grams: null, pack_grams: 400, pack_name: 'Paquete' },

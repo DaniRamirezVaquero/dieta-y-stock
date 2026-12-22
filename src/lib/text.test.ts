@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchesQuery, normalizeSearch, pluralizeUnit, sentenceCase } from './text'
+import { matchesQuery, normalizeSearch, pluralizeUnit, shownQuantity, sentenceCase } from './text'
 
 describe('normalizeSearch', () => {
   it('quita acentos y mayúsculas', () => {
@@ -59,6 +59,18 @@ describe('pluralizeUnit', () => {
     [23, 'Pack-3', '23 Pack-3'],
   ])('%d %s → %s', (count, unit, expected) => {
     expect(pluralizeUnit(count, unit)).toBe(expected)
+  })
+})
+
+describe('shownQuantity', () => {
+  // Mejora 129 revisada: se ve solo la unidad casera; los gramos van aparte, ocultos tras tocarla.
+  it('la unidad casera se ve sola y los gramos quedan como equivalencia oculta, también con fracciones', () => {
+    expect(shownQuantity(1.5, 'puñado', 45)).toEqual({ text: '1½ puñados', gramsText: '45 g' })
+    expect(shownQuantity(0.5, 'cucharada', 7.5)).toEqual({ text: '½ cucharada', gramsText: '7,5 g' })
+  })
+  it('en gramos se ve como antes y sin gramos definidos no se inventa equivalencia', () => {
+    expect(shownQuantity(100, null, 100)).toEqual({ text: '100 g', gramsText: null })
+    expect(shownQuantity(2, 'puñado', null)).toEqual({ text: '2 puñados', gramsText: null })
   })
 })
 

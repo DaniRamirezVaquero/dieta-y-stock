@@ -15,10 +15,12 @@ type Props = {
   eaten: Macros | null
   planned: Macros
   target: Macros
+  // Día sin plan (mejora 104): sin cebreada ni «Plan: …» para el lector de pantalla.
+  hidePlan?: boolean
 }
 
 // Los tres macros del día con la misma barra que las kcal. Solo informan: ningún color de aviso, ni al pasarse.
-export function MacroBars({ person, eaten, planned, target }: Props) {
+export function MacroBars({ person, eaten, planned, target, hidePlan = false }: Props) {
   return (
     <div className="flex flex-col gap-3 pt-1">
       {GRAM_MACROS.map((macro) => {
@@ -34,14 +36,16 @@ export function MacroBars({ person, eaten, planned, target }: Props) {
             <EatenBar
               person={person}
               eaten={eatenG}
-              planned={planned[macro]}
+              planned={hidePlan ? 0 : planned[macro]}
               target={target[macro]}
               isProtein={macro === 'protein'}
             />
             {/* La barra no se lee: sin leyenda a la vista, lo que dibuja se dice aquí. */}
-            <p className="sr-only">
-              Plan: {formatDecimal(planned[macro], 0)} g.
-            </p>
+            {!hidePlan && (
+              <p className="sr-only">
+                Plan: {formatDecimal(planned[macro], 0)} g.
+              </p>
+            )}
           </div>
         )
       })}

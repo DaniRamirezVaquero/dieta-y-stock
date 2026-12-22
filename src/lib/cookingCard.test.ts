@@ -60,10 +60,10 @@ describe('buildCookingCard', () => {
     const card = buildCookingCard(entryOf(menu, 'dinner'), [daniel, laura], catalog)
     const salmon = card.lines.find((line) => line.foodId === FOODS.salmon.id)!
     const total = daniel.meals.dinner!.mains[0].grams + laura.meals.dinner!.mains[0].grams
-    expect(salmon.total).toBe(`${total} g`)
+    expect(salmon.total).toEqual({ text: `${total} g`, gramsText: null })
     expect(salmon.perPerson).toEqual([
-      { userId: 'dani', text: `${daniel.meals.dinner!.mains[0].grams} g` },
-      { userId: 'laura', text: `${laura.meals.dinner!.mains[0].grams} g` },
+      { userId: 'dani', quantity: { text: `${daniel.meals.dinner!.mains[0].grams} g`, gramsText: null } },
+      { userId: 'laura', quantity: { text: `${laura.meals.dinner!.mains[0].grams} g`, gramsText: null } },
     ])
     expect(card.title).toBe('Salmón con patata')
   })
@@ -80,10 +80,10 @@ describe('buildCookingCard', () => {
     const { catalog, menu, daniel, laura } = setup(diet, new Map([[dish.id, dish]]))
     const lines = buildCookingCard(entryOf(menu, 'lunch'), [daniel, laura], catalog).lines
     const byName = (name: string) => lines.find((line) => line.name === name)!
-    expect(byName('Zanahoria')).toMatchObject({ total: '2 ud', note: null, perPerson: null })
-    expect(byName('Yogur natural')).toMatchObject({ total: '100 g', note: 'batch' })
-    expect(byName('AOVE')).toMatchObject({ total: 'a gusto', note: 'to_taste' })
-    expect(byName('Pavo')).toMatchObject({ total: '40 g', note: null })
+    expect(byName('Zanahoria')).toMatchObject({ total: { text: '2 ud', gramsText: '160 g' }, note: null, perPerson: null })
+    expect(byName('Yogur natural')).toMatchObject({ total: { text: '100 g', gramsText: null }, note: 'batch' })
+    expect(byName('AOVE')).toMatchObject({ total: { text: 'a gusto', gramsText: null }, note: 'to_taste' })
+    expect(byName('Pavo')).toMatchObject({ total: { text: '40 g', gramsText: null }, note: null })
   })
 
   it('las principales en unidades suman unidades', () => {
@@ -93,10 +93,10 @@ describe('buildCookingCard', () => {
     const diet = makeDiet('dx', '2026-10-26', [slot('lunch', [option('Huevos', [dishItem(dish)])])])
     const { catalog, menu } = setup(diet, new Map([[dish.id, dish]]))
     const card = buildCookingCard(entryOf(menu, 'lunch'), [dayOf('a', 'lunch', [eggs]), dayOf('b', 'lunch', [lessEggs])], catalog)
-    expect(card.lines[0]).toMatchObject({ total: '3 ud' })
+    expect(card.lines[0]).toMatchObject({ total: { text: '3 ud', gramsText: '180 g' } })
     expect(card.lines[0].perPerson).toEqual([
-      { userId: 'a', text: '2 ud' },
-      { userId: 'b', text: '1 ud' },
+      { userId: 'a', quantity: { text: '2 ud', gramsText: '120 g' } },
+      { userId: 'b', quantity: { text: '1 ud', gramsText: '60 g' } },
     ])
   })
 
@@ -106,8 +106,8 @@ describe('buildCookingCard', () => {
     const onlyA = dayOf('a', 'dinner', [portion(FOODS.salmon.id, 200)])
     const none = dayOf('b', 'lunch', [])
     const card = buildCookingCard(entry, [onlyA, none], catalog)
-    expect(card.lines[0]).toMatchObject({ total: '200 g' })
-    expect(card.lines[0].perPerson?.[1]).toEqual({ userId: 'b', text: '–' })
+    expect(card.lines[0]).toMatchObject({ total: { text: '200 g', gramsText: null } })
+    expect(card.lines[0].perPerson?.[1]).toEqual({ userId: 'b', quantity: null })
   })
 
   it('el reparto de la olla suma 100 con los redondeos (57,5 / 42,5 → 58 / 42)', () => {
@@ -159,13 +159,13 @@ describe('buildCookingCard', () => {
     const { catalog, menu } = setup()
     const twice = [portion(FOODS.pollo.id, 100, { ingredientId: 'x' }), portion(FOODS.pollo.id, 80, { ingredientId: 'y' })]
     const card = buildCookingCard(entryOf(menu, 'lunch'), [dayOf('a', 'lunch', twice), dayOf('b', 'lunch', [portion(FOODS.pollo.id, 50)])], catalog)
-    expect(card.lines[0]).toMatchObject({ total: '230 g' })
+    expect(card.lines[0]).toMatchObject({ total: { text: '230 g', gramsText: null } })
     expect(card.lines[0].perPerson).toEqual([
-      { userId: 'a', text: '180 g' },
-      { userId: 'b', text: '50 g' },
+      { userId: 'a', quantity: { text: '180 g', gramsText: null } },
+      { userId: 'b', quantity: { text: '50 g', gramsText: null } },
     ])
     const eggs = [portion(FOODS.huevo.id, 120, { ingredientId: 'x', units: 2, unitName: 'ud' }), portion(FOODS.huevo.id, 60, { ingredientId: 'y', units: 1, unitName: 'ud' })]
-    expect(buildCookingCard(entryOf(menu, 'lunch'), [dayOf('a', 'lunch', eggs)], catalog).lines[0].total).toBe('3 ud')
+    expect(buildCookingCard(entryOf(menu, 'lunch'), [dayOf('a', 'lunch', eggs)], catalog).lines[0].total).toEqual({ text: '3 ud', gramsText: '180 g' })
   })
 
   it('funde las líneas fijas del mismo alimento y da claves únicas', () => {
@@ -188,8 +188,8 @@ describe('buildCookingCard', () => {
     const lines = buildCookingCard(entryOf(menu, 'lunch'), [daniel, laura], catalog).lines
     const named = (name: string) => lines.filter((line) => line.name === name)
     expect(named('Zanahoria')).toHaveLength(1)
-    expect(named('Zanahoria')[0].total).toBe('4 ud')
-    expect(named('Yogur natural')[0]).toMatchObject({ total: '200 g', note: 'batch' })
+    expect(named('Zanahoria')[0].total).toEqual({ text: '4 ud', gramsText: '320 g' })
+    expect(named('Yogur natural')[0]).toMatchObject({ total: { text: '200 g', gramsText: null }, note: 'batch' })
     expect(named('AOVE')).toHaveLength(1)
     expect(named('Pavo')).toHaveLength(2)
     expect(new Set(lines.map((line) => line.key)).size).toBe(lines.length)
@@ -207,10 +207,35 @@ describe('buildCookingCard', () => {
     expect(shares([dishItem(dish), loose])).toEqual(shares([dishItem(dish)]))
   })
 
+  it('un periférico en puñados enseña solo puñados, con los gramos ocultos; sin gramos definidos, sin equivalencia', () => {
+    const dish = makeDish('d-q', 'Con queso', [
+      main(FOODS.pollo, 'main_protein'),
+      ingredient(FOODS.yogur, { id: 'i-queso', role: 'peripheral', amount: 1.5, unitName: 'puñado', unitGrams: 30, basis: 'serving' }),
+      ingredient(FOODS.pavo, { id: 'i-sin-gramos', role: 'peripheral', amount: 2, unitName: 'puñado', unitGrams: null, basis: 'serving' }),
+    ])
+    const diet = makeDiet('dx', '2026-10-26', [slot('lunch', [option('Con queso', [dishItem(dish)])])])
+    const { catalog, menu, daniel, laura } = setup(diet, new Map([[dish.id, dish]]))
+    const lines = buildCookingCard(entryOf(menu, 'lunch'), [daniel, laura], catalog).lines
+    // Por ración 1½ puñados (45 g ocultos); para los dos, el doble de ambas cifras.
+    expect(lines.find((line) => line.name === 'Yogur natural')?.total).toEqual({ text: '3 puñados', gramsText: '90 g' })
+    expect(lines.find((line) => line.name === 'Pavo')?.total).toEqual({ text: '4 puñados', gramsText: null })
+  })
+
+  it('un periférico de tanda en unidades enseña los gramos de la tanda, sin multiplicar por comensales', () => {
+    const dish = makeDish('d-t', 'Tanda', [
+      main(FOODS.pollo, 'main_protein'),
+      ingredient(FOODS.zanahoria, { role: 'peripheral', amount: 2, unitName: 'ud', unitGrams: 80, basis: 'batch' }),
+    ])
+    const diet = makeDiet('dx', '2026-10-26', [slot('lunch', [option('Tanda', [dishItem(dish)])])])
+    const { catalog, menu, daniel, laura } = setup(diet, new Map([[dish.id, dish]]))
+    const lines = buildCookingCard(entryOf(menu, 'lunch'), [daniel, laura], catalog).lines
+    expect(lines.find((line) => line.name === 'Zanahoria')).toMatchObject({ total: { text: '2 ud', gramsText: '160 g' }, note: 'batch' })
+  })
+
   it('un elemento de la opción que es un alimento fijo cuenta ×comensales', () => {
     const diet = makeDiet('dx', '2026-10-26', [slot('breakfast', [option('Tostadas', [foodItem(FOODS.pan, 2, { name: 'tostada', grams: 30 })])])])
     const { catalog, menu, daniel, laura } = setup(diet)
-    expect(buildCookingCard(entryOf(menu, 'breakfast'), [daniel, laura], catalog).lines[0].total).toBe('4 tostadas')
+    expect(buildCookingCard(entryOf(menu, 'breakfast'), [daniel, laura], catalog).lines[0].total).toEqual({ text: '4 tostadas', gramsText: '120 g' })
   })
 })
 

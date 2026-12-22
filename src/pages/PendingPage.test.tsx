@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   fetchDayData: vi.fn(),
   fetchPendingMeals: vi.fn(),
+  fetchMissingShopping: vi.fn(),
   fetchMealNeeds: vi.fn(),
   fetchNotificationSettings: vi.fn(),
   fetchMealTimes: vi.fn(),
@@ -40,6 +41,10 @@ vi.mock('@/lib/profiles', async (importOriginal) => ({
 vi.mock('@/lib/stock', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/stock')>()),
   moveStock: mocks.moveStock,
+}))
+vi.mock('@/lib/missingShopping', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/missingShopping')>()),
+  fetchMissingShopping: mocks.fetchMissingShopping,
 }))
 vi.mock('@/lib/pendingMeals', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/pendingMeals')>()),
@@ -99,6 +104,7 @@ describe('PendingPage', () => {
     })
     mocks.fetchDayData.mockResolvedValue({ data: calmDay(), error: null })
     mocks.fetchPendingMeals.mockResolvedValue({ data: [], error: null })
+    mocks.fetchMissingShopping.mockResolvedValue({ data: { today: [], tomorrow: [] }, error: null })
     mocks.fetchMealNeeds.mockResolvedValue({ data: [], error: null })
     mocks.fetchNotificationSettings.mockResolvedValue({ data: DEFAULT_NOTIFICATION_SETTINGS, error: null })
     mocks.moveStock.mockResolvedValue({ data: null, error: null })
@@ -193,7 +199,7 @@ describe('PendingPage', () => {
       mocks.fetchPendingMeals.mockResolvedValue({ data: [], error: null })
       setup({ notice: '3 comidas marcadas como fuera.' }, '?vista=casa')
 
-      expect(await screen.findByText('No tenéis nada que descongelar, revisar ni confirmar.')).toBeInTheDocument()
+      expect(await screen.findByText('No tenéis nada que descongelar, comprar, revisar ni confirmar.')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Casa' })).toHaveAttribute('aria-pressed', 'true')
     })
 
@@ -294,7 +300,7 @@ describe('PendingPage', () => {
   it('sin avisos no sale «Avisos de la dieta» y el vacío usa el texto nuevo', async () => {
     setup()
 
-    expect(await screen.findByText('No tienes nada que descongelar, revisar ni confirmar.')).toBeInTheDocument()
+    expect(await screen.findByText('No tienes nada que descongelar, comprar, revisar ni confirmar.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Avisos de la dieta' })).not.toBeInTheDocument()
   })
 
@@ -387,5 +393,27 @@ describe('PendingPage', () => {
     expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(await screen.findByText('Todo al día')).toBeInTheDocument()
+  })
+  it('«Falta comprar» enseña el detalle de hoy y mañana y lleva a la lista de la compra', async () => {
+    mocks.fetchMissingShopping.mockResolvedValue({
+      data: {
+        today: [{ name: 'Pechuga', meal: 'lunch', mode: 'weighed', haveGrams: 300, needGrams: 500 }],
+        tomorrow: [{ name: 'Leche', meal: 'breakfast', mode: 'presence', haveGrams: 0, needGrams: null }],
+      },
+      error: null,
+    })
+    setup()
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Falta comprar' })).toBeInTheDocument()
+    expect(screen.getByText('falta pechuga (hay 300 g de 500 g)')).toBeInTheDocument()
+    expect(screen.getByText('no hay leche')).toBeInTheDocument()
+    expect(screen.getByText('Almuerzo')).toBeInTheDocument()
+    expect(screen.getByText('Desayuno')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver la lista de la compra' })).toHaveAttribute(
+      'href',
+      '/compra?semana=2026-11-02&alcance=dieta',
+    )
+    expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+    expect(mocks.fetchMissingShopping).toHaveBeenCalledWith('h1', '2026-11-03', 'u1')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDayView } from '@/lib/dayView'
+import { buildDayView, isNoPlanDay } from '@/lib/dayView'
 import { plannedMealMacros } from '@/lib/mealIntake'
 import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
 import { DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
@@ -9,6 +9,9 @@ import { DANIEL_PROFILE, DAY, dayData } from '@/test/dayData'
 import { withAutoAway } from './mealAutoAway'
 
 const away = (userId: string): PlanAway => ({ date: DAY, meal: 'lunch', userId })
+// Día sin plan (mejora 104): fuera en todas las comidas que piden confirmación.
+const allDay = (userId: string): PlanAway[] =>
+  (['breakfast', 'lunch', 'snack', 'dinner'] as const).map((meal) => ({ date: DAY, meal, userId }))
 const BOTH = [away('u1'), away('u2')]
 const view = (entries: PlanAway[], extra: Partial<DayData> = {}) =>
   buildDayView(dayData({ plan: { personChoices: [], choices: [], away: entries, batches: [] }, ...extra }), DAY)
@@ -93,6 +96,25 @@ describe('withAutoAway', () => {
     const day = view(BOTH)
     const menu = day.menu.map((entry) => ({ ...entry, isFree: true }))
     expect(withAutoAway({ ...day, menu }, DAY, NEXT_DAY)).toEqual([])
+  })
+
+  it('en un día sin plan no se deriva nada, ni antes ni después de la hora', () => {
+    const day = view([...allDay('u1'), ...allDay('u2')])
+    expect(day.people.every((person) => isNoPlanDay(person, day.menu))).toBe(true)
+    expect(withAutoAway(day, DAY, new Date(`${DAY}T13:59:00`))).toEqual([])
+    expect(withAutoAway(day, DAY, NEXT_DAY)).toEqual([])
+  })
+
+  it('en «Casa» mixto solo se deriva la comida suelta fuera de quien conserva el plan', () => {
+    const day = view([...allDay('u1'), away('u2')])
+    const result = withAutoAway(day, DAY, NEXT_DAY)
+    expect(result).toHaveLength(1)
+    expect(result[0].logs.map((log) => [log.userId, log.status, log.auto])).toEqual([['u2', 'away', true]])
+  })
+
+  it('una sola comida fuera no es un día sin plan', () => {
+    const day = view(BOTH)
+    expect(day.people.some((person) => isNoPlanDay(person, day.menu))).toBe(false)
   })
 
   it('quien no tiene objetivo queda sin macros', () => {

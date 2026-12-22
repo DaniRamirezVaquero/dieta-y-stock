@@ -1,6 +1,6 @@
 import { addDays, todayISO } from '@/lib/dates'
 import { MEAL_LABEL, mealWithArticle, type MealType } from '@/lib/dietLabels'
-import { buildDayView, eatingAtHome, type DayPerson, type DayView } from '@/lib/dayView'
+import { buildDayView, eatingAtHome, isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
 import { confirmationConsumption } from '@/lib/mealConfirm'
 import { consumptionProposal } from '@/lib/mealConsumption'
 import { buildMealDetail } from '@/lib/mealDetail'
@@ -132,8 +132,12 @@ async function mealWrite(
     const logged = new Set(existing.flatMap((confirmation) => confirmation.logs.filter((log) => !log.auto).map((log) => log.userId)))
     if (resolved.some(({ person }) => !logged.has(person!.member.userId))) return fail(REASONS.not_confirmed)
   }
-  // Quien según el plan come fuera no tiene cantidades en casa: «comida» no puede descontar su parte.
-  if (input.estado === 'comida' && resolved.some(({ person }) => person!.awayMeals.includes(meal))) {
+  // Quien según el plan come fuera en esa comida no tiene cantidades en casa: «comida» no puede descontar su
+  // parte. En un día sin plan sí: es «al final comí lo del plan» (mejora 104) y descuenta stock como en la app.
+  if (
+    input.estado === 'comida' &&
+    resolved.some(({ person }) => person!.awayMeals.includes(meal) && !isNoPlanDay(person!, view.menu))
+  ) {
     return fail(`Según el plan, ${label} es fuera de casa para esa persona: márcala «fuera» o corrige el plan en la app.`)
   }
 

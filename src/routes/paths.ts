@@ -71,7 +71,9 @@ export const DAY_PHOTO_PARAM = 'fecha'
 export const photosPath = (options: { day?: string } = {}) => `${ROUTES.progressPhotos}${options.day ? `?${DAY_PHOTO_PARAM}=${options.day}` : ''}`
 export const foodPath = (id: string) => `${ROUTES.foods}/${id}`
 export const ownOptionPath = (id: string) => `${ROUTES.ownOptions}/${id}`
+// La ficha de lectura del plato; editar va en su subruta.
 export const dishPath = (id: string) => `${ROUTES.dishes}/${id}`
+export const editDishPath = (id: string) => `${dishPath(id)}/editar`
 export const dietPath = (id: string) => `${ROUTES.diets}/${id}`
 export const dietChoicesPath = (id: string) => `${dietPath(id)}/opciones`
 // «Plan» en una semana y, con `dishId`, la revisión de la tanda de ese plato.
@@ -111,7 +113,8 @@ export const FOR_ME = 'yo'
 export const EDIT_PARAM = 'editar'
 // ?batido=1: al editar, el batido que se quedó sin marcar entra ya contado («Lo he tomado»).
 export const SHAKE_PARAM = 'batido'
-type ConfirmOptions = { mode?: 'fuera' | 'otra'; person?: string; edit?: boolean; shake?: boolean }
+// `como=plan`: en un día sin plan, la salida discreta «al final comí lo del plan» (mejora 104).
+type ConfirmOptions = { mode?: 'fuera' | 'otra' | 'plan'; person?: string; edit?: boolean; shake?: boolean }
 export function confirmMealPath(date: string, meal: MealType, options: ConfirmOptions = {}): string {
   const params = new URLSearchParams()
   if (options.mode) params.set('como', options.mode)

@@ -1,15 +1,16 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
-import { SEARCH_SELECT_TRIGGER, SearchSelect } from '@/components/SearchSelect'
+import { FoodSearchSelect } from '@/components/FoodSearchSelect'
+import { SEARCH_SELECT_TRIGGER } from '@/components/SearchSelect'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { formatDecimal } from '@/lib/decimal'
-import { isByEye } from '@/lib/foods'
+import { isByEye, type Food } from '@/lib/foods'
 import { allocationText } from '@/lib/mealAllocation'
 import type { ProposalLine } from '@/lib/mealConsumption'
-import { invalidOtherKeys, type OtherItem } from '@/lib/mealOther'
+import { invalidOtherKeys, otherFoodGroup, type OtherChoices, type OtherItem } from '@/lib/mealOther'
 import { formatNumber } from '@/lib/nutrition'
-import type { SearchOption } from '@/lib/optionSearch'
+import type { FoodPrefill } from '@/lib/productDraft'
 import { cn } from '@/lib/utils'
 import { LineRow } from './ConsumptionLineRow'
 import { ShortNotice } from './ShortNotice'
@@ -29,10 +30,15 @@ type Props = {
   kcal: number
   error: OtherError | null
   removed: Removed | null
-  options: SearchOption<string>[]
+  // Lo que ofrece el buscador: alimentos por grupo y, como extras, sobras y platos.
+  choices: OtherChoices
+  // Alimentos propios que aquí no se ofrecen: sus productos de Mercadona tampoco salen como nuevos.
+  alsoLinked: readonly Food[]
   stock: DayView['stock']
   catalog: DayView['catalog']
   onAdd: (value: string) => void
+  // Crear un alimento nuevo (a mano o desde Mercadona) sin salir de la comida.
+  onCreateFood: (prefill: FoodPrefill) => void
   onRemove: (key: string) => void
   onUndo: () => void
   onText: (key: string, text: string) => void
@@ -80,7 +86,7 @@ function RemoveButton({ name, onClick }: RemoveProps) {
 
 // Lo que una persona comió en casa en lugar de lo del plan: sobras, alimentos del stock o un plato cocinado ahora.
 export function OtherMealCard(props: Props) {
-  const { inline = false, person, single, items, applied, texts, kcal, error, removed, options, stock, catalog } = props
+  const { inline = false, person, single, items, applied, texts, kcal, error, removed, choices, alsoLinked, stock, catalog } = props
   const name = person.member.displayName
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
@@ -116,9 +122,12 @@ export function OtherMealCard(props: Props) {
     addTrigger()?.focus()
   }
 
+  // El «Quitar» va fuera de la fila (y en un plato el `pr-12` ya alinea): sin hueco de edición dentro, o el
+  // nombre se queda sin sitio entre las dos reservas y el campo de cantidad.
   const row = (line: ProposalLine) => (
     <LineRow
       key={line.key}
+      reserveEditSlot={false}
       line={line}
       food={'foodId' in line.target ? catalog.foods.get(line.target.foodId) : undefined}
       text={texts[line.key] ?? formatNumber(line.quantity)}
@@ -194,13 +203,19 @@ export function OtherMealCard(props: Props) {
           {error.message}
         </p>
       )}
-      <SearchSelect
+      <FoodSearchSelect
         label={single ? 'Añadir plato, sobras o alimento' : `Añadir plato, sobras o alimento de ${name}`}
         searchLabel="Buscar"
         placeholder="Elige qué añadir"
-        options={options}
+        foods={choices.foods}
+        groupBy={otherFoodGroup}
+        extraOptions={choices.extraOptions}
+        alsoLinked={alsoLinked}
         value=""
-        onChange={props.onAdd}
+        onChange={(value) =>
+          props.onAdd(value.startsWith('leftover:') || value.startsWith('dish:') ? value : `food:${value}`)
+        }
+        onCreate={props.onCreateFood}
         emptyText="No hay nada que añadir."
       />
     </Card>

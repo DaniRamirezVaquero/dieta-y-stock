@@ -5,11 +5,13 @@ import { PersonDot } from '@/components/PersonDot'
 import { MISSING_TEXT } from '@/components/TargetSummary'
 import { Card } from '@/components/ui/card'
 import { dayWarnings, warningsFragment, type DayWarning } from '@/lib/dayWarnings'
-import type { DayView } from '@/lib/dayView'
-import { extraIntakeOn, type ExtraMeal } from '@/lib/extraMeals'
+import { isNoPlanDay, type DayView } from '@/lib/dayView'
+import { extraIntakeOn } from '@/lib/extraMeals'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { projectedDay } from '@/lib/dayProjection'
-import { dayIntake } from '@/lib/mealIntake'
+import { estimatedEatenOn, unrecordedCount } from '@/lib/honestTotals'
+import { dayIntake, plannedMealMacros } from '@/lib/mealIntake'
+import { PROTEIN_MEALS, proteinMealDots } from '@/lib/proteinMeals'
 import { planKcalGap } from '@/lib/planCoverage'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { formatDecimal, formatSigned } from '@/lib/decimal'
@@ -46,21 +48,26 @@ function MacroParts({ intake, target }: { intake: Macros; target?: Macros }) {
 const MACRO_LINE = 'flex flex-wrap gap-x-3 text-label font-normal tabular-nums text-muted-foreground'
 
 // Quien no tiene objetivo no tiene barra: solo lo que haya apuntado.
-function IntakeLine({ confirmations, extraMeals, date, userId }: { confirmations: MealConfirmation[]; extraMeals: ExtraMeal[] | undefined; date: string; userId: string }) {
-  const parts = [dayIntake(confirmations, userId), extraIntakeOn(extraMeals, date, userId)].filter((part): part is Macros => part !== null)
+function IntakeLine({ view, confirmations, date, now, userId }: { view: DayView; confirmations: MealConfirmation[]; date: string; now: Date; userId: string }) {
+  const parts = [dayIntake(confirmations, userId), extraIntakeOn(view.extraMeals, date, userId)].filter((part): part is Macros => part !== null)
   if (parts.length === 0) return null
   const intake = parts.reduce(addMacros, ZERO_MACROS)
+  const estimated = estimatedEatenOn(view, confirmations, date, now, userId)
+  const minimum = unrecordedCount(confirmations, userId) > 0
   return (
     <p className={MACRO_LINE}>
-      Comido {formatDecimal(intake.kcal, 0)} kcal
+      Comido {minimum ? '≥ ' : ''}{formatDecimal(intake.kcal, 0)} kcal
       <MacroParts intake={intake} />
+      {estimated && estimated.kcal > 0 && (
+        <span className="whitespace-nowrap">~{formatDecimal(estimated.kcal, 0)} kcal estimadas</span>
+      )}
     </p>
   )
 }
 
 // Las comidas del día que esta persona cerró sin registrar: no suman en «Comido».
 function UnrecordedNote({ confirmations, userId }: { confirmations: MealConfirmation[]; userId: string }) {
-  const count = confirmations.filter((item) => item.logs.some((log) => log.userId === userId && log.status === 'unrecorded')).length
+  const count = unrecordedCount(confirmations, userId)
   if (count === 0) return null
   return (
     <p className="text-label font-normal text-muted-foreground">
@@ -127,6 +134,58 @@ type RowProps = {
   isToday: boolean
 }
 
+
+// Mejora 100: «Proteína por comida» con 4 puntos (desayuno, almuerzo, merienda, cena) bajo los macros.
+// Confirmada cuenta con lo registrado; sin confirmar, con lo previsto. Sin peso no sale la línea.
+function ProteinMealsLine({ entry, menu, confirmations, date }: { entry: DayPerson; menu: DayView['menu']; confirmations: MealConfirmation[]; date: string }) {
+  // En un día sin plan los puntos solo salen de lo registrado (mejora 104).
+  const noPlan = isNoPlanDay(entry, menu)
+  const weightKg = entry.status.status === 'ready' ? entry.status.target.weightKg : undefined
+  const proteinByMeal = Object.fromEntries(
+    PROTEIN_MEALS.map((meal) => {
+      const log = confirmations
+        .find((item) => item.date === date && item.meal === meal)
+        ?.logs.find((item) => item.userId === entry.member.userId)
+      const protein = log ? (log.macros?.protein ?? null) : noPlan ? null : (plannedMealMacros(entry, meal, entry.menu)?.protein ?? null)
+      return [meal, protein]
+    }),
+  )
+  const dots = proteinMealDots(proteinByMeal, weightKg)
+  if (!dots) return null
+  const full = dots.filter((dot) => dot === 1).length
+  const half = dots.filter((dot) => dot === 0.5).length
+  const count = full + half / 2
+  const countLabel = Number.isInteger(count) ? String(count) : count.toFixed(1).replace('.', ',')
+  return (
+    <span className={MACRO_LINE}>
+      <span className="sr-only">
+        {full} de 4 comidas con proteína suficiente{half > 0 ? ` y ${half} a medias` : ''}
+      </span>
+      <span aria-hidden className="flex items-center gap-2">
+        Proteína por comida
+        <span className="flex items-center gap-1.5">
+          {dots.map((dot, index) => (
+            <span
+              key={index}
+              data-protein-dot={dot === 1 ? 'filled' : dot === 0.5 ? 'half' : 'empty'}
+              className={cn(
+                'relative size-2.5 overflow-hidden rounded-full border',
+                dot === 1 ? 'border-transparent bg-person-1' : 'border-muted-foreground/50 bg-transparent',
+                dot === 1 && entry.person === 2 && 'bg-person-2',
+              )}
+            >
+              {dot === 0.5 && (
+                <span className={cn('absolute inset-y-0 left-0 w-1/2 bg-person-1', entry.person === 2 && 'bg-person-2')} />
+              )}
+            </span>
+          ))}
+        </span>
+        <span className="tabular-nums">{countLabel}/4</span>
+      </span>
+    </span>
+  )
+}
+
 // Plegada: kcal y la proteína frente a su objetivo. Un toque abre las tres barras de macros (el estado se recuerda).
 function TargetRow({ view, entry, portions, menu, people, confirmations, date, now, isToday }: RowProps) {
   const { member, person } = entry
@@ -139,7 +198,11 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
   const { target } = portions
   // Hasta dónde llegará el día si se come lo que queda del plan (lo añadido a mano cuenta como plan, fase 36 C).
   const planned = projectedDay(view, entry, confirmations, date)
-  const kcalGap = planKcalGap(planned, target)
+  // Día sin plan (mejora 104): la barra empieza vacía, sin cebreada del plan; el objetivo sigue de referencia.
+  const noPlan = isNoPlanDay(entry, menu)
+  const kcalGap = noPlan ? null : planKcalGap(planned, target)
+  const estimated = estimatedEatenOn(view, confirmations, date, now, member.userId)
+  const minimum = unrecordedCount(confirmations, member.userId) > 0
   return (
     <>
       <button
@@ -154,10 +217,10 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
           <span className="flex items-center gap-1 tabular-nums">
             {/* A la vista, solo las cifras (lo comido manda); el lector de pantalla oye la frase entera. */}
             <span className="sr-only">
-              comido {formatDecimal(eatenKcal, 0)} / {formatDecimal(target.kcal, 0)} kcal
+              comido {minimum ? 'al menos ' : ''}{formatDecimal(eatenKcal, 0)} / {formatDecimal(target.kcal, 0)} kcal
             </span>
             <span aria-hidden data-kcal className="text-section whitespace-nowrap">
-              {formatDecimal(eatenKcal, 0)}{' '}
+              {minimum ? '≥ ' : ''}{formatDecimal(eatenKcal, 0)}{' '}
               <span className="text-label text-muted-foreground">/ {formatDecimal(target.kcal, 0)} kcal</span>
             </span>
             <ChevronDown
@@ -167,21 +230,24 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
             />
           </span>
         </span>
-        <EatenBar person={person} eaten={eatenKcal} planned={planned.kcal} target={target.kcal} />
+        <EatenBar person={person} eaten={eatenKcal} planned={noPlan ? 0 : planned.kcal} target={target.kcal} />
         <span className={MACRO_LINE}>
           <MacroParts intake={eaten ?? ZERO_MACROS} target={target} />{' '}
-          <span className="whitespace-nowrap">plan {formatDecimal(planned.kcal, 0)} kcal</span>
+          {noPlan ? (
+            <span className="whitespace-nowrap">día sin plan</span>
+          ) : (
+            <span className="whitespace-nowrap">plan {formatDecimal(planned.kcal, 0)} kcal</span>
+          )}
+          {estimated && estimated.kcal > 0 && (
+            <span className="whitespace-nowrap">~{formatDecimal(estimated.kcal, 0)} kcal estimadas</span>
+          )}
         </span>
+        <ProteinMealsLine entry={entry} menu={menu} confirmations={confirmations} date={date} />
         {period && <span className={cn(MACRO_LINE, 'truncate')}>Etapa: {period.name}</span>}
       </button>
       <div id={panelId} hidden={!open} className={cn(open && 'flex flex-col gap-3')}>
         {open && (
-          <MacroBars
-            person={person}
-            eaten={eaten}
-            planned={planned}
-            target={target}
-          />
+          <MacroBars person={person} eaten={eaten} planned={planned} target={target} hidePlan={noPlan} />
         )}
         {open && kcalGap !== null && (
           <p className="text-label font-normal tabular-nums text-muted-foreground">
@@ -209,7 +275,7 @@ type Props = {
 
 export function DaySummary({ view, people, warningPeople = people, menu, confirmations, date, now, isToday }: Props) {
   // Hoy los avisos van a la fila flotante y a «Pendientes»; en otros días, dentro de la tarjeta.
-  const warnings = isToday ? [] : dayWarnings(warningPeople)
+  const warnings = isToday ? [] : dayWarnings(warningPeople, undefined, menu)
 
   return (
     <Card>
@@ -240,7 +306,7 @@ export function DaySummary({ view, people, warningPeople = people, menu, confirm
                       </Link>
                     )}
                   </div>
-                  <IntakeLine confirmations={confirmations} extraMeals={view.extraMeals} date={date} userId={member.userId} />
+                  <IntakeLine view={view} confirmations={confirmations} date={date} now={now} userId={member.userId} />
                 </>
               )}
               <UnrecordedNote confirmations={confirmations} userId={member.userId} />

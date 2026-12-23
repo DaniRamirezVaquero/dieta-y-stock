@@ -316,6 +316,9 @@ begin
   insert into public.meal_times (household_id, user_id, day_kind, meal, at)
   values (hid, dani_id, 'workday', 'lunch', '14:00');
 
+  -- Mejora 102: el día de Dani empieza a las 05:00 (quien no tiene fila, a las 04:00).
+  insert into public.day_cutoffs (household_id, user_id, starts_at) values (hid, dani_id, '05:00');
+
   -- Health Connect (fase 12a): los 7 últimos días completos de actividad de Dani (kcal activas 300-600). El perfil
   -- queda con use_health_activity = false: el E2E lo activa.
   insert into public.daily_activity (household_id, user_id, day, active_kcal, total_kcal, steps)

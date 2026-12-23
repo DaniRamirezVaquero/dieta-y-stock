@@ -26,6 +26,21 @@ export function todayInMadrid(now: Date = new Date()): string {
   return MADRID_DAY.format(now)
 }
 
+// Hasta esta hora el día sigue siendo el anterior (mejora 102); cada persona puede cambiarla (day_cutoffs).
+export const DEFAULT_DAY_CUTOFF = '04:00'
+export const MAX_DAY_CUTOFF = '06:00'
+
+// VITE_DAY_CUTOFF solo lo ponen las pruebas (00:00), para que no dependan de la hora a la que se ejecutan.
+export const defaultDayCutoff = (): string => (import.meta.env?.VITE_DAY_CUTOFF as string | undefined) ?? DEFAULT_DAY_CUTOFF
+
+// El «ahora» con el que se decide qué es hoy. Antes del corte devuelve el último instante del día anterior: para la app
+// ese día aún no ha terminado, todas sus comidas han llegado a su hora y nada del nuevo ha empezado.
+export function dayClock(now: Date, cutoff: string = DEFAULT_DAY_CUTOFF): Date {
+  const [hours, minutes] = cutoff.split(':').map(Number)
+  if (now.getHours() * 60 + now.getMinutes() >= hours * 60 + minutes) return now
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59, 59)
+}
+
 const MS_PER_DAY = 86_400_000
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 

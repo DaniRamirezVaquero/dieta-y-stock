@@ -10,12 +10,13 @@ type DayStripProps = {
   selected: string
   onSelect: (date: string) => void
   people?: Array<{ userId: string; name: string }>
+  // El día de hoy de quien mira, que de madrugada puede ser aún el anterior.
+  today?: string
 }
 
 // Siete botones de al menos 44 px (también a 360 px); el elegido usa el mismo estilo que el control segmentado
 // y va en negrita. Un solo icono por día (sin dieta › fuera › libre). Hoy lleva un punto bajo el número y aria-current.
-export function DayStrip({ days, selected, onSelect, people = [] }: DayStripProps) {
-  const today = todayISO()
+export function DayStrip({ days, selected, onSelect, people = [], today = todayISO() }: DayStripProps) {
   return (
     <div role="group" aria-label="Día de la semana" className="flex gap-0.5 rounded-control bg-secondary p-0.5 dark:bg-card">
       {days.map((day) => {

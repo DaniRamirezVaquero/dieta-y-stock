@@ -5,6 +5,10 @@ vi.mock('@/lib/supabase', () => ({ supabase: { from, rpc } }))
 
 import { DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
 import {
+  DAY_CUTOFF_INVALID,
+  DAY_CUTOFF_SAVE_FAILED,
+  fetchDayCutoff,
+  saveDayCutoff,
   fetchHouseholdMealTimes,
   fetchMealTimes,
   MEAL_TIMES_INVALID,
@@ -15,7 +19,7 @@ import {
 
 function queryChain(result: unknown) {
   const chain: Record<string, unknown> = {}
-  for (const method of ['select', 'eq']) chain[method] = vi.fn(() => chain)
+  for (const method of ['select', 'eq', 'maybeSingle']) chain[method] = vi.fn(() => chain)
   chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve)
   return chain
 }
@@ -90,5 +94,25 @@ describe('saveMealTimes', () => {
   it('avisa si falla', async () => {
     rpc.mockResolvedValue({ error: { message: 'boom' } })
     expect((await saveMealTimes('h1', 'u1', DEFAULT_MEAL_TIMES)).error?.message).toBe(MEAL_TIMES_SAVE_FAILED)
+  })
+})
+
+describe('inicio del día', () => {
+  it('lee la hora guardada y, sin fila, la de por defecto', async () => {
+    from.mockReturnValueOnce(queryChain({ data: { starts_at: '03:30:00' }, error: null }))
+    expect((await fetchDayCutoff('h1', 'u1')).data).toBe('03:30')
+    expect(from).toHaveBeenCalledWith('day_cutoffs')
+    from.mockReturnValueOnce(queryChain({ data: null, error: null }))
+    // En las pruebas el corte por defecto es 00:00 (vitest.config.ts).
+    expect((await fetchDayCutoff('h1', 'u1')).data).toBe('00:00')
+  })
+
+  it('guarda con la RPC y no admite pasar de las 06:00', async () => {
+    rpc.mockResolvedValue({ error: null })
+    expect((await saveDayCutoff('h1', 'u1', '05:00')).data).toBe('05:00')
+    expect(rpc).toHaveBeenCalledWith('save_day_cutoff', { hid: 'h1', uid: 'u1', starts: '05:00' })
+    for (const late of ['06:30', '12:00', '']) expect((await saveDayCutoff('h1', 'u1', late)).error?.message).toBe(DAY_CUTOFF_INVALID)
+    rpc.mockResolvedValue({ error: { message: 'x' } })
+    expect((await saveDayCutoff('h1', 'u1', '05:00')).error?.message).toBe(DAY_CUTOFF_SAVE_FAILED)
   })
 })

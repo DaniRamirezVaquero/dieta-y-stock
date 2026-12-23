@@ -28,6 +28,7 @@ import { mealKey, usePlanActions } from './usePlanActions'
 import { mealParam, useOwnOption } from './useOwnOption'
 import { usePlanOptionInfo } from './usePlanOptionInfo'
 import { WeekNav } from './WeekNav'
+import { useAppNow } from '../today/useAppNow'
 
 export function PlanPage() {
   const auth = useAuth()
@@ -39,10 +40,11 @@ export function PlanPage() {
   // «Revisar tanda» es una ruta (?tanda=<plato>): el atrás del móvil vuelve al plan y un refresco la conserva.
   const batchDishId = params.get('tanda')
 
+  const today = todayISO(useAppNow())
   const [week, setWeek] = useState<PlanWeek | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   // Al entrar directo en «Nueva opción» (recarga), se vuelve al día de esa comida.
-  const [selectedDate, setSelectedDate] = useState(() => params.get('opcion')?.split('.')[0] ?? todayISO())
+  const [selectedDate, setSelectedDate] = useState(() => params.get('opcion')?.split('.')[0] ?? today)
   const [reloads, setReloads] = useState(0)
 
   const dayHeading = useRef<HTMLHeadingElement>(null)
@@ -92,7 +94,7 @@ export function PlanPage() {
   const own = useOwnOption({ householdId, monday, announce: (message) => actions.setNotice({ text: message.text }), messageKey: mealKey, reload: reloadAndWait })
   // El día que se ve: el elegido, hoy si cae en la semana o, si no, el lunes.
   const dates = weekDates(monday)
-  const activeDate = dates.includes(selectedDate) ? selectedDate : dates.includes(todayISO()) ? todayISO() : monday
+  const activeDate = dates.includes(selectedDate) ? selectedDate : dates.includes(today) ? today : monday
   const goToWeek = (target: string) => {
     // Cambiar de semana conserva el día de la semana que se estaba mirando.
     setSelectedDate(addDays(target, dates.indexOf(activeDate)))
@@ -103,7 +105,7 @@ export function PlanPage() {
 
   const optionInfo = usePlanOptionInfo(householdId, current, activeDate, reloads)
   if (!householdId) return null
-  const thisMonday = mondayOf(todayISO())
+  const thisMonday = mondayOf(today)
 
   const tools: RowMenuItem[] = [
     { label: 'Fuera varios días', to: planWeekPath(monday, 'fuera') },
@@ -143,7 +145,7 @@ export function PlanPage() {
         }
         onThisWeek={() => {
           goToWeek(thisMonday)
-          setSelectedDate(todayISO())
+          setSelectedDate(today)
         }}
       />
     </>
@@ -238,12 +240,12 @@ export function PlanPage() {
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
-          <DayStrip days={current.days} selected={activeDate} onSelect={setSelectedDate} people={current.people} />
+          <DayStrip days={current.days} selected={activeDate} onSelect={setSelectedDate} people={current.people} today={today} />
           <div className="flex items-baseline gap-2 pt-2">
             <h2 ref={dayHeading} data-day-heading tabIndex={-1} className="text-section outline-none">
               {formatDayLong(activeDate)}
             </h2>
-            {activeDate === todayISO() && <span className="text-label text-muted-foreground">hoy</span>}
+            {activeDate === today && <span className="text-label text-muted-foreground">hoy</span>}
           </div>
           {day && day.meals.length > 0 ? (
             day.meals.map((meal) => (
@@ -264,7 +266,7 @@ export function PlanPage() {
                   actions.clearMessages()
                   own.open(target)
                 }}
-                wholeWeekReach={meal.option ? wholeWeekReach(current.days, meal.meal, meal.option, todayISO()) : 0}
+                wholeWeekReach={meal.option ? wholeWeekReach(current.days, meal.meal, meal.option, today) : 0}
                 onWholeWeek={actions.wholeWeek}
                 onAway={actions.away}
                 ruleUserIds={current.records.ruleAway

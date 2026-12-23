@@ -6,6 +6,8 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'happy-dom',
+      // Sin corte de madrugada: los tests que usan la hora real no cambian de resultado según cuándo corran.
+      env: { VITE_DAY_CUTOFF: '00:00' },
       setupFiles: ['./src/test/setup.ts'],
       include: ['src/**/*.test.{ts,tsx}', 'supabase/functions/_shared/**/*.test.ts'],
       coverage: {

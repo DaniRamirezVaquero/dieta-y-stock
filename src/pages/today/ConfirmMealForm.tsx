@@ -29,6 +29,7 @@ import { MEAL_ORDER } from '@/lib/dietLabels'
 import { consumptionProposal, MAX_GRAMS, MAX_SERVINGS, mealUsage, type ProposalLine } from '@/lib/mealConsumption'
 import { adjustMacros, byEyeRows } from '@/lib/mealByEye'
 import { buildMealDetail } from '@/lib/mealDetail'
+import { packCount } from '@/lib/mealFinish'
 import { byEyeKey, editStart, EYE_ROW_PREFIX, eyeRowKey, lineKey, mainKey, type ShakeStart } from '@/lib/mealEditState'
 import { ateAtHome, intakeFor, plannedMealMacros, type MealExtra } from '@/lib/mealIntake'
 import { confirmMeal, replaceMealConfirmation, type ConsumptionLine, type MealLog, type MealStatus } from '@/lib/mealLogs'
@@ -444,7 +445,17 @@ export function ConfirmMealForm(props: FormProps) {
     })
   const finishRows = eyeRows
     .filter((row) => row.canFinish || finished.has(row.foodId))
-    .map((row) => ({ foodId: row.foodId, name: row.name, finished: finished.has(row.foodId) }))
+    .map((row) => {
+      const packs = row.stockMode === 'by_pack' ? packCount(day.stock, foods.get(row.foodId)) : null
+      return {
+        foodId: row.foodId,
+        name: row.name,
+        finished: finished.has(row.foodId),
+        mode: row.stockMode,
+        // Al editar, lo que esta comida ya gastó no está en el stock: se suma para enseñar lo que había.
+        packs: packs && { ...packs, count: packs.count + (start.finished.includes(row.foodId) ? 1 : 0) },
+      }
+    })
   const finishedIds = finishRows.filter((row) => row.finished).map((row) => row.foodId)
   const toggleFinished = (foodId: string) =>
     setFinished((current) => {

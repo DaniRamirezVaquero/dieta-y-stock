@@ -11,7 +11,8 @@ import {
   isGoneStatus,
   routeSend,
   isValidCronSecret,
-  MAX_BODY_CHARS,
+  MAX_BODY_BYTES,
+  KIND_ICON,
   THAW_TTL_S,
   ttlFor,
   type DeliveryResult,
@@ -35,7 +36,7 @@ const due = (overrides: Partial<DueNotification>): DueNotification => ({
 
 describe('buildPayload — pesarse (fase 43 D)', () => {
   it('abre «Progreso» con ?pesar=1 de quien lo recibe, por el canal de avisos', () => {
-    expect(buildPayload(due({ kind: 'weigh' }))).toEqual({
+    expect(buildPayload(due({ kind: 'weigh' }))).toMatchObject({
       title: '⚖️ Toca pesarte',
       body: 'Apunta tu peso de hoy: la tendencia sigue al día.',
       url: '/mas/progreso?persona=u1&pesar=1',
@@ -56,7 +57,7 @@ describe('buildPayload — descongelar', () => {
       { type: 'food', name: 'Pechuga de pollo', quantity: 500, meal: 'lunch' },
       { type: 'dish', name: 'Lentejas', quantity: 2, meal: 'dinner' },
     ]
-    expect(buildPayload(due({ items }))).toEqual({
+    expect(buildPayload(due({ items }))).toMatchObject({
       title: '❄️ Descongela esta noche',
       body: 'Pasa a la nevera:\n• pechuga de pollo (almuerzo)\n• lentejas, 2 rac. (cena)',
       url: '/pendientes',
@@ -184,14 +185,14 @@ describe('buildPayload — descongelar', () => {
   })
 
   it('recorta un cuerpo largo quitando líneas enteras y diciendo cuántas faltan', () => {
-    const items: NotificationItem[] = Array.from({ length: 10 }, (_, index) => ({
+    const items: NotificationItem[] = Array.from({ length: 40 }, (_, index) => ({
       type: 'food' as const,
       name: `Alimento con nombre bastante largo número ${index}`,
       quantity: 100,
       meal: 'lunch' as const,
     }))
     const { body } = buildPayload(due({ items }))
-    expect(body.length).toBeLessThanOrEqual(MAX_BODY_CHARS)
+    expect(body.length).toBeLessThanOrEqual(MAX_BODY_BYTES)
     expect(body).toMatch(/\n… y \d+ más$/)
     expect(body.split('\n').slice(0, -1).every((line) => line === 'Pasa a la nevera:' || line.endsWith(')'))).toBe(true)
   })
@@ -295,7 +296,7 @@ describe('buildPayload — avisos de registro y batido', () => {
   ] as const
 
   it('construye el aviso de auto-confirmación', () => {
-    expect(buildPayload(due({ kind: 'auto_confirmed', meal: 'lunch', items: [{ type: 'auto_confirmed', meal: 'lunch', kcal: 650 }] }))).toEqual({
+    expect(buildPayload(due({ kind: 'auto_confirmed', meal: 'lunch', items: [{ type: 'auto_confirmed', meal: 'lunch', kcal: 650 }] }))).toMatchObject({
       title: '✅ Almuerzo apuntado solo',
       body: 'Lo del plan · 650 kcal. Tócalo si fue distinto.',
       url: '/comida/2026-11-17/lunch?para=u1&editar=1',
@@ -317,7 +318,7 @@ describe('buildPayload — avisos de registro y batido', () => {
   })
 
   it('construye el aviso del batido y añade editar si ya hay registro', () => {
-    expect(buildPayload(due({ kind: 'shake', meal: 'mid_morning', items: [{ type: 'shake', meal: 'mid_morning', logged: false }] }))).toEqual({
+    expect(buildPayload(due({ kind: 'shake', meal: 'mid_morning', items: [{ type: 'shake', meal: 'mid_morning', logged: false }] }))).toMatchObject({
       title: '🥤 Toca el batido',
       body: 'Es el de la media mañana. Márcalo al tomarlo.',
       url: '/comida/2026-11-17/mid_morning?para=u1&batido=1',
@@ -332,7 +333,7 @@ describe('buildPayload — avisos de registro y batido', () => {
   })
 
   it('construye el aviso tardío con el mismo tag', () => {
-    expect(buildPayload(due({ kind: 'shake_late', meal: 'mid_morning', items: [{ type: 'shake', meal: 'mid_morning', logged: false }] }))).toEqual({
+    expect(buildPayload(due({ kind: 'shake_late', meal: 'mid_morning', items: [{ type: 'shake', meal: 'mid_morning', logged: false }] }))).toMatchObject({
       title: '🥤 ¿Te tomaste el batido?',
       body: 'El de la media mañana sigue sin marcar.',
       url: '/comida/2026-11-17/mid_morning?para=u1&batido=1',
@@ -353,7 +354,7 @@ describe('buildPayload — falta para mañana', () => {
       { type: 'missing', name: 'Huevos', meal: 'breakfast', mode: 'by_pack', have_grams: 0, need_grams: null },
       { type: 'missing', name: 'Pechuga', meal: 'lunch', mode: 'weighed', have_grams: 300, need_grams: 500 },
     ]
-    expect(buildPayload(due({ kind: 'missing', meal_date: '2026-11-17', items }))).toEqual({
+    expect(buildPayload(due({ kind: 'missing', meal_date: '2026-11-17', items }))).toMatchObject({
       title: '🛒 Falta para mañana',
       body: 'Para mañana:\n• no hay huevos\n• falta pechuga (hay 300 g de 500 g)',
       url: '/compra',
@@ -373,7 +374,7 @@ describe('buildPayload — falta para mañana', () => {
   })
 
   it('recorta el cuerpo largo por líneas enteras', () => {
-    const items: NotificationItem[] = Array.from({ length: 10 }, (_, index) => ({
+    const items: NotificationItem[] = Array.from({ length: 40 }, (_, index) => ({
       type: 'missing' as const,
       name: `Alimento con nombre bastante largo número ${index}`,
       meal: 'lunch' as const,
@@ -382,7 +383,7 @@ describe('buildPayload — falta para mañana', () => {
       need_grams: null,
     }))
     const body = buildPayload(due({ kind: 'missing', items })).body
-    expect(body.length).toBeLessThanOrEqual(MAX_BODY_CHARS)
+    expect(body.length).toBeLessThanOrEqual(MAX_BODY_BYTES)
     expect(body).toMatch(/\n… y \d+ más$/)
   })
 })
@@ -393,7 +394,7 @@ describe('buildPayload — falta para hoy', () => {
   ]
 
   it('construye el aviso de hoy', () => {
-    expect(buildPayload(due({ kind: 'missing_today', meal_date: '2026-11-17', items }))).toEqual({
+    expect(buildPayload(due({ kind: 'missing_today', meal_date: '2026-11-17', items }))).toMatchObject({
       title: '🛒 Falta para hoy',
       body: 'Para hoy:\n• falta pechuga (hay 300 g de 500 g)',
       url: '/compra',
@@ -405,7 +406,7 @@ describe('buildPayload — falta para hoy', () => {
   })
 
   it('construye el aviso de comida y usa la cena cuando corresponde', () => {
-    expect(buildPayload(due({ kind: 'missing_meal', meal: 'lunch', meal_date: '2026-11-17', items }))).toEqual({
+    expect(buildPayload(due({ kind: 'missing_meal', meal: 'lunch', meal_date: '2026-11-17', items }))).toMatchObject({
       title: '🛒 Almuerzo en 1 h',
       body: '• Falta pechuga (hay 300 g de 500 g)',
       url: '/compra',
@@ -420,7 +421,7 @@ describe('buildPayload — falta para hoy', () => {
   })
 
   it('recorta los cuerpos nuevos por líneas enteras', () => {
-    const longItems: NotificationItem[] = Array.from({ length: 10 }, (_, index) => ({
+    const longItems: NotificationItem[] = Array.from({ length: 40 }, (_, index) => ({
       type: 'missing' as const,
       name: `Alimento con nombre bastante largo número ${index}`,
       meal: 'lunch' as const,
@@ -430,9 +431,48 @@ describe('buildPayload — falta para hoy', () => {
     }))
     for (const kind of ['missing_today', 'missing_meal'] as const) {
       const body = buildPayload(due({ kind, items: longItems })).body
-      expect(body.length).toBeLessThanOrEqual(MAX_BODY_CHARS)
+      expect(body.length).toBeLessThanOrEqual(MAX_BODY_BYTES)
       expect(body).toMatch(/\n… y \d+ más$/)
     }
+  })
+})
+
+describe('buildPayload — datos estructurados (#73)', () => {
+  const kinds = Object.keys(KIND_ICON) as DueNotification['kind'][]
+
+  it.each(kinds)('%s lleva tipo, líneas, icono y distintivo propios, y el cuerpo son las líneas', (kind) => {
+    const payload = buildPayload(due({ kind }))
+    expect(payload.kind).toBe(kind)
+    expect(payload.body).toBe(payload.lines.join('\n'))
+    expect(payload.icon).toBe(`/notifications/${KIND_ICON[kind]}.png`)
+    expect(payload.badge).toBe(`/notifications/${KIND_ICON[kind]}-badge.png`)
+  })
+
+  it('solo descongelar se queda hasta que se toca', () => {
+    expect(kinds.filter((kind) => buildPayload(due({ kind })).requireInteraction)).toEqual(['thaw'])
+  })
+
+  it('el apuntado solo ofrece «Está bien» (solo retira) y «Revisar»', () => {
+    expect(buildPayload(due({ kind: 'auto_confirmed' })).actions).toEqual([
+      { action: 'dismiss', title: 'Está bien' },
+      { action: 'open', title: 'Revisar' },
+    ])
+  })
+
+  it('una lista normal no se recorta y una enorme cabe en un mensaje push', () => {
+    const items = (length: number): NotificationItem[] =>
+      Array.from({ length }, (_, index) => ({
+        type: 'missing' as const,
+        name: `Alimento número ${index}`,
+        meal: 'lunch' as const,
+        mode: 'presence' as const,
+        have_grams: 0,
+        need_grams: null,
+      }))
+    expect(buildPayload(due({ kind: 'missing', items: items(20) })).lines).toHaveLength(21)
+    const huge = buildPayload(due({ kind: 'missing', items: items(500) }))
+    expect(new TextEncoder().encode(JSON.stringify(huge)).length).toBeLessThan(3900)
+    expect(huge.lines.at(-1)).toMatch(/^… y \d+ más$/)
   })
 })
 

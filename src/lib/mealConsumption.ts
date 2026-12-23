@@ -10,7 +10,7 @@ import type { ConsumptionLine } from '@/lib/mealLogs'
 import { fieldUnit, type FieldUnit } from '@/lib/mealUnits'
 import { optionHasDish } from '@/lib/planResolve'
 import type { StockItem } from '@/lib/stock'
-import { displayUnit, preparedByDish } from '@/lib/stockView'
+import { availableByFood, displayUnit, preparedByDish } from '@/lib/stockView'
 import { pluralizeUnit } from '@/lib/text'
 
 // main: principal propia · fixed: fijo (propio, o de la olla) · shake: batido · added: alimento añadido a mano a la comida
@@ -291,6 +291,25 @@ function sortLines(lines: ProposalLine[], view: DayView): ProposalLine[] {
   return lines.sort((a, b) => rank(a) - rank(b) || kind(a) - kind(b) || COLLATOR.compare(a.name, b.name))
 }
 
+// Lo aceptado como equivalente sale de él mientras quede; lo que no alcance, de lo que pide la dieta.
+function swapped(lines: ProposalLine[], view: DayView, stock: StockItem[]): ProposalLine[] {
+  if (!view.swaps?.size) return lines
+  const left = availableByFood(stock)
+  return lines.flatMap((line) => {
+    if (!('foodId' in line.target) || line.unit !== 'g') return [line]
+    const useId = view.swaps?.get(line.target.foodId)
+    const use = useId === undefined ? undefined : view.catalog.foods.get(useId)
+    const taken = use ? Math.min(left.get(use.id) ?? 0, line.quantity) : 0
+    if (!use || taken <= 0) return [line]
+    left.set(use.id, (left.get(use.id) ?? 0) - taken)
+    // En gramos: las unidades caseras de la dieta son del otro alimento.
+    const plain = { hint: null, fieldUnit: null, householdUnit: null }
+    const rest = round1(line.quantity - taken)
+    const swap = { ...line, ...plain, target: { foodId: use.id }, name: use.name, quantity: round1(taken) }
+    return rest > 0 ? [{ ...swap, key: `${line.key}:swap` }, { ...line, ...plain, quantity: rest }] : [swap]
+  })
+}
+
 type ProposalInput = {
   meal: MealType
   view: DayView
@@ -324,7 +343,11 @@ export function consumptionProposal(input: ProposalInput): Proposal {
   groups.forEach((group, index) => addGroup(totals, { group, covered: covered[index], cooking, started }, catalog))
   if (cooking) addSaved(totals, input, cooking)
 
-  const lines = [...totals.lines].flatMap(([key, total]) => toLine(key, total, catalog) ?? [])
+  const lines = swapped(
+    [...totals.lines].flatMap(([key, total]) => toLine(key, total, catalog) ?? []),
+    view,
+    stock,
+  )
   // Con la olla ya empezada, come de ella quien tiene una opción que la lleva; si no, quien entra en lo que sale ahora.
   const sharers = started
     ? groups.filter((group) => hasPot(group.entry, batch, catalog)).flatMap(idsOf)

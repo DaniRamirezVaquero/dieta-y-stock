@@ -78,6 +78,14 @@ begin
   update public.foods set stock_mode = 'by_pack' where id = v_milk;
   update public.foods set stock_mode = 'presence' where household_id = hid and name = 'Plátano';
 
+  -- Mejora 87: la misma base en otra forma, ya confirmada como grupo.
+  insert into public.foods (household_id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g,
+    default_store, default_location, keeping, equivalence_group)
+  values (hid, 'Espárragos trigueros congelados', 'other', 22, 2.2, 2, 0.1, 'mercadona', 'freezer', 'freezes',
+    '00000000-0000-4000-8000-000000000087');
+  update public.foods set equivalence_group = '00000000-0000-4000-8000-000000000087'
+  where household_id = hid and name = 'Espárragos trigueros';
+
   perform set_config('request.jwt.claims', json_build_object('sub', ana_id, 'role', 'authenticated')::text, false);
   perform public.join_household(code, 'Ana');
 

@@ -1,3 +1,4 @@
+import { acceptedSwaps } from '@/lib/foodEquivalence'
 import { buildDayMenu, dietForMeal, personMenu, plannedOption, type MenuEntry } from '@/lib/dayMenu'
 import { computeDayPortions, type Catalog, type DayPortions } from '@/lib/dayPortions'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
@@ -45,6 +46,8 @@ export type DayView = {
   hasDiets: boolean
   people: DayPerson[]
   catalog: Catalog
+  // Alimento pedido → el equivalente de casa que se ha aceptado usar (mejora 87).
+  swaps?: ReadonlyMap<string, string>
   // «Semana 2 · Dieta de noviembre» de la dieta de la primera comida del día.
   dietLabel: string | null
   // Envases con cantidad: de ahí salen los avisos de cada comida.
@@ -273,5 +276,5 @@ export function buildDayView(data: DayData, date: string): DayView {
       ),
     }
   })
-  return { menu, hasDiets: data.diets.length > 0, people, catalog, dietLabel: dietLabelOf(menu, date), stock: data.stock, presence: data.presence, confirmations: data.confirmations, batches: data.plan.batches, extraMeals: sortExtraMeals((data.extraMeals ?? []).filter((extra) => extra.date === date)) }
+  return { menu, hasDiets: data.diets.length > 0, people, catalog, swaps: acceptedSwaps(data.swaps ?? [], catalog.foods), dietLabel: dietLabelOf(menu, date), stock: data.stock, presence: data.presence, confirmations: data.confirmations, batches: data.plan.batches, extraMeals: sortExtraMeals((data.extraMeals ?? []).filter((extra) => extra.date === date)) }
 }

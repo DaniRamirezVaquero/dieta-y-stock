@@ -15,6 +15,7 @@ import { pendingItems, pendingTotal } from '@/lib/dietReviewSummary'
 import type { DietSummary } from '@/lib/diets'
 import { startDateError } from '@/lib/dietValidity'
 import type { FailureDetail } from '@/lib/result'
+import { EquivalentsReview } from './EquivalentsReview'
 import { MenuPreview } from './MenuPreview'
 import { NEW_DISHES_SECTION_ID, NewDishesSection } from './NewDishesSection'
 import { NEW_FOODS_SECTION_ID, NewFoodsSection } from './NewFoodsSection'
@@ -175,6 +176,8 @@ export function ReviewStep({
         <NewUnitsReview draft={draft} catalog={catalog} onChange={onChange} errorId={errorFor('newUnits')} />
 
         <NewDishesSection draft={draft} catalog={catalog} onEditDish={onEditDish} onChange={onChange} onFocusRow={focusRow} focusId={focusId} />
+
+        <EquivalentsReview draft={draft} catalog={catalog} />
 
         <RepeatGapsReview draft={draft} onChange={onChange} />
 

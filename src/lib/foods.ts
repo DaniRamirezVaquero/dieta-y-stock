@@ -62,6 +62,8 @@ export type Food = {
   // Fase 34 C: otros productos que también sirven (el vinculado de arriba es el preferido). Opcional: lo pueblan las
   // lecturas de `foods`; sin él (datos de prueba, alimentos nuevos) son ninguno.
   extraProducts?: MercadonaProduct[]
+  // Mejora 87: los alimentos con el mismo grupo son la misma base en otra forma (lo confirma una persona).
+  equivalenceGroup?: string | null
 }
 
 // Borrador del formulario: los números como texto tal cual se escriben.
@@ -132,7 +134,7 @@ export { UNIT_GRAMS_MAX }
 const GONE_MESSAGE = 'Ya no existe. Vuelve a la lista y recarga.'
 
 const FOOD_COLUMNS =
-  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, thaw_yield, opened_location, is_household, household_unit, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
+  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, thaw_yield, opened_location, is_household, household_unit, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, equivalence_group, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
 
 type FoodRow = {
   id: string
@@ -160,6 +162,7 @@ type FoodRow = {
   purchase_step_g: number | null
   purchase_unit_id: string | null
   open_unit_id?: string | null
+  equivalence_group?: string | null
   food_units: FoodUnit[]
   mercadona_products: ProductRowInput | null
   // Fase 34 C: otros productos que también sirven (embebidos desde `food_products`).
@@ -193,6 +196,7 @@ function toFood(row: FoodRow): Food {
     purchaseStepG: row.purchase_step_g,
     purchaseUnitId: row.purchase_unit_id,
     openUnitId: row.open_unit_id ?? null,
+    equivalenceGroup: row.equivalence_group ?? null,
     units: [...row.food_units].sort((a, b) => a.grams - b.grams),
     mercadonaProduct: row.mercadona_products ? toMercadonaProduct(row.mercadona_products) : null,
     extraProducts: (row.food_products ?? []).flatMap((link) => (link.mercadona_products ? [toMercadonaProduct(link.mercadona_products)] : [])),

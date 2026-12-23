@@ -30,6 +30,7 @@ import { fetchShoppingMargin } from '@/lib/household'
 import { fetchMercadonaAisles, type MercadonaAisle } from '@/lib/mercadona'
 import { purchaseAmountText, roundPurchase } from '@/lib/purchaseRounding'
 import { rowKey, SHOPPING_MARGIN_DEFAULT, splitBought, splitFreshWeeks, STORE_ORDER, type ShoppingRow as Row } from '@/lib/shoppingList'
+import { saveFoodSwap } from '@/lib/foodSwaps'
 import { shoppingListFor, shoppingNeedsFor } from '@/lib/shoppingAssemble'
 import { addShoppingExtra, removeShoppingExtras } from '@/lib/shoppingExtrasData'
 import { addShoppingSkip, removeShoppingSkip } from '@/lib/shoppingSkips'
@@ -722,6 +723,16 @@ export function ShoppingPage() {
     return null
   }
 
+  // Aceptar o quitar el equivalente de casa (mejora 87): la lista se recalcula sin recargar.
+  async function setEquivalent(foodId: string, swap: NonNullable<Row['swap']>, use: boolean, key: string) {
+    if (!householdId) return
+    const { error } = await saveFoodSwap(householdId, foodId, swap.foodId, use, swap.available)
+    if (error) return setRowErrors((now) => ({ ...now, [key]: { message: error.message, stockLink: false } }))
+    const next = { foodId, useFoodId: swap.foodId, accepted: use, rejectedGrams: use ? 0 : swap.available }
+    setStatics((now) => now && { ...now, data: { ...now.data, swaps: [...(now.data.swaps ?? []).filter((item) => item.foodId !== foodId), next] } })
+    setNotice(use ? `Se usará ${swap.name} de casa.` : `No se usará ${swap.name}.`)
+  }
+
   const isChecked = (row: Row) => optimistic[rowKey(row)] ?? row.checked
   const isBought = (row: Row) => (settling.includes(rowKey(row)) ? false : heldRows.includes(rowKey(row)) ? row.checked : isChecked(row))
   const { pending, done: doneStores } = splitBought(list.stores, isBought)
@@ -759,6 +770,7 @@ export function ShoppingPage() {
         onChangeStore={(store) => changeStore(row, store)}
         onSetWanted={row.household ? (quantity) => setWanted(row, quantity) : undefined}
         onCreateFood={createFromRow}
+        onUseEquivalent={row.swap ? (use) => void setEquivalent(row.foodId, row.swap!, use, key) : undefined}
         onBuy={(grams, location) => buyFromEditor(row, grams, location)}
       />
     ) : null
@@ -1039,7 +1051,21 @@ export function ShoppingPage() {
               <ul className="flex flex-col pt-1">
                 {list.covered.map((item) => (
                   <li key={item.foodId} className="flex min-h-11 items-center justify-between gap-2 text-body">
-                    <span>{item.name}</span>
+                    <span className="min-w-0 break-words">
+                      {item.name}
+                      {item.via && <span className="text-muted-foreground"> · con {item.via.name}</span>}
+                    </span>
+                    {item.via && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="shrink-0 text-primary"
+                        aria-label={`No usar ${item.via.name} por ${item.name}`}
+                        onClick={() => void setEquivalent(item.foodId, item.via!, false, item.foodId)}
+                      >
+                        No usar
+                      </Button>
+                    )}
                     <span className="tabular-nums text-muted-foreground">
                       {item.present ? 'Hay' : purchaseAmountText({ grams: item.inStock, units: null, unitName: null })}
                     </span>

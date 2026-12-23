@@ -17,11 +17,13 @@ import {
   type FoodDraft,
   type FoodField,
 } from '@/lib/foods'
+import { saveGroupChange, type GroupChange } from '@/lib/foodSwaps'
 import { markPresentIfStocked } from '@/lib/foodPresence'
 import { focusInvalid } from '@/lib/forms'
 import type { FailureDetail } from '@/lib/result'
 import { ROUTES, foodPath } from '@/routes/paths'
 import { ConfirmDelete } from './ConfirmDelete'
+import { FoodEquivalents } from './FoodEquivalents'
 import { FoodFields } from './FoodFields'
 import type { FoodNotice } from './foodNotice'
 import { SimilarFoodsNotice } from './SimilarFoodsNotice'
@@ -54,6 +56,7 @@ export function FoodFormPage() {
   // «Cómo se gasta» con el que se cargó: pasar a «hay / no hay» apunta lo que ya hubiera.
   const loadedMode = useRef<FoodDraft['stockMode'] | null>(null)
   const householdFoods = useHouseholdFoods()
+  const [groupChange, setGroupChange] = useState<GroupChange>(null)
 
   useEffect(() => {
     if (!householdId || !foodId) return
@@ -110,7 +113,14 @@ export function FoodFormPage() {
     }
     const toPresence = draft.id && draft.stockMode === 'presence' && loadedMode.current !== 'presence'
     const presence = toPresence ? await markPresentIfStocked(householdId, draft.id as string) : null
+    const grouped = await saveGroupChange(householdId, draft.id ?? (savedId as string), groupChange)
     setSaving(false)
+    if (grouped?.error) {
+      // El alimento ya está guardado: volver a tocar «Guardar» no debe crear otro.
+      setDraft({ ...draft, id: draft.id ?? (savedId as string) })
+      setError(grouped.error)
+      return
+    }
     if (presence?.error) {
       setError({ message: PRESENCE_FAILED })
       return
@@ -137,7 +147,7 @@ export function FoodFormPage() {
 
   // El error se enlaza al campo que lo causa; sin campo, solo se anuncia junto a «Guardar».
   const invalid = (field: FoodField) => (error?.field === field ? errorId : undefined)
-  const dirty = JSON.stringify(draft) !== initial
+  const dirty = JSON.stringify(draft) !== initial || groupChange !== null
 
   return (
     <>
@@ -164,6 +174,7 @@ export function FoodFormPage() {
             </StickySaveBar>
           }
         />
+        <FoodEquivalents foodId={draft.id} name={draft.name} change={groupChange} onChange={setGroupChange} />
         {draft.id && (
           <ConfirmDelete label="Borrar alimento" name={draft.name} busy={deleting} onConfirm={() => void handleDelete()} />
         )}

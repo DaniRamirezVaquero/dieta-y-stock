@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { BackButton } from '@/components/BackLink'
 import { KindCards } from '@/components/KindCards'
 import { PageHeader } from '@/components/PageHeader'
@@ -26,6 +26,8 @@ type QuickFoodFormProps = {
   onSwitchToHome?: (name: string) => void
   // Al importar una dieta, el envase de «Por envases» no frena el alta.
   envaseOptional?: boolean
+  // Campos de más de quien pide el alimento, encima de «Guardar» (la cantidad para la compra).
+  extra?: (draft: FoodDraft) => ReactNode
 }
 
 // Sub-vista de alimento nuevo para crearlo sin salir de lo que se está haciendo: estado, no ruta.
@@ -41,6 +43,7 @@ export function QuickFoodForm({
   onCancel,
   onSwitchToHome,
   envaseOptional,
+  extra,
 }: QuickFoodFormProps) {
   const errorId = useId()
   // Lo que ya se sabe del alimento (nombre, tienda…) también propone «Cómo se gasta» y «Abierto dura».
@@ -86,7 +89,9 @@ export function QuickFoodForm({
           nameSearch={{ foods: householdFoods }}
           macrosFromProduct
           footer={
-            <StickySaveBar>
+            <>
+              {extra?.(draft)}
+              <StickySaveBar>
               {shown && (
                 <p id={errorId} role="alert" className="px-1 text-body text-destructive">
                   {shown.message}
@@ -95,7 +100,8 @@ export function QuickFoodForm({
               <Button type="submit" disabled={busy}>
                 {busy ? 'Guardando…' : submitLabel}
               </Button>
-            </StickySaveBar>
+              </StickySaveBar>
+            </>
           }
         />
       </form>

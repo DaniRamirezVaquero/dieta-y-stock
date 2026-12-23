@@ -31,7 +31,7 @@ import { fetchMercadonaAisles, type MercadonaAisle } from '@/lib/mercadona'
 import { purchaseAmountText, roundPurchase } from '@/lib/purchaseRounding'
 import { rowKey, SHOPPING_MARGIN_DEFAULT, splitBought, splitFreshWeeks, STORE_ORDER, type ShoppingRow as Row } from '@/lib/shoppingList'
 import { shoppingListFor, shoppingNeedsFor } from '@/lib/shoppingAssemble'
-import { removeShoppingExtras } from '@/lib/shoppingExtrasData'
+import { addShoppingExtra, removeShoppingExtras } from '@/lib/shoppingExtrasData'
 import { addShoppingSkip, removeShoppingSkip } from '@/lib/shoppingSkips'
 import type { ListScope } from '@/lib/shoppingRange'
 import { pendingStoreLines, storeLines } from '@/lib/shoppingStore'
@@ -47,9 +47,11 @@ import { readLastStore, rememberStore } from '@/lib/lastStore'
 import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { AddSheet, type AddStart } from './add/AddSheet'
+import { EMPTY_AMOUNT, newFoodGrams, type NewFoodAmount } from './newFoodAmount'
+import { NewFoodAmountField } from './NewFoodAmountField'
 import { ShoppingRow, type RowError, type RowPanel } from './ShoppingRow'
 import { useDeferredRemoval } from './useDeferredRemoval'
-import { useShoppingNewFood } from './useShoppingNewFood'
+import { useShoppingNewFood, type OnCreateFood } from './useShoppingNewFood'
 
 const ALL_STORES = Object.keys(STORE_LABEL) as StoreKind[]
 
@@ -248,6 +250,10 @@ export function ShoppingPage() {
       return { ...now, data: { ...now.data, foods } }
     }),
   )
+  // El alta desde el «+» (#147) pide la cantidad en la misma ficha; desde las filas, no.
+  const [newAmount, setNewAmount] = useState<NewFoodAmount | null>(null)
+  const [amountError, setAmountError] = useState<string | null>(null)
+  const toAdd = useRef<{ grams: number | null; label: string } | null>(null)
   // Cada recarga de los productos de casa lleva un número: con dos toques seguidos solo vale la última.
   const householdLoadRef = useRef(0)
   const removalNoticeRef = useRef<HTMLDivElement>(null)
@@ -390,6 +396,22 @@ export function ShoppingPage() {
 
   // Solo recarga el stock y las compras: las dietas no cambian al marcar. Una respuesta que ya no es la
   // última se descarta; un fallo sale como aviso general. Devuelve false si falló.
+  const createFromRow: OnCreateFood = (prefill, done) => {
+    setNewAmount(null)
+    newFood.create(prefill, done)
+  }
+
+  // El alimento recién creado desde el «+» entra en la lista. Si eso falla, ya existe: la hoja lo deja elegido.
+  async function addCreated(food: Food) {
+    const pending = toAdd.current
+    toAdd.current = null
+    if (!householdId || !statics || !pending) return openAdd({ kind: 'food', foodId: food.id })
+    const { error } = await addShoppingExtra(householdId, food.id, statics.range.mondays[0], pending.grams)
+    if (error) return openAdd({ kind: 'food', foodId: food.id, error: error.message })
+    void refreshStock()
+    openAdd({ kind: 'search', notice: `«${food.name} · ${pending.label}» está en la lista.` })
+  }
+
   async function refreshStock(): Promise<boolean> {
     if (!householdId || !statics) return true
     const load = ++stockLoadRef.current
@@ -736,7 +758,7 @@ export function ShoppingPage() {
         onSwap={row.household ? undefined : (to) => swapFood(row, to)}
         onChangeStore={(store) => changeStore(row, store)}
         onSetWanted={row.household ? (quantity) => setWanted(row, quantity) : undefined}
-        onCreateFood={newFood.create}
+        onCreateFood={createFromRow}
         onBuy={(grams, location) => buyFromEditor(row, grams, location)}
       />
     ) : null
@@ -780,7 +802,28 @@ export function ShoppingPage() {
           context="Para la lista de la compra"
           busy={newFood.busy}
           error={newFood.error}
+          submitLabel={newAmount ? 'Guardar y añadir' : undefined}
+          extra={
+            newAmount
+              ? (draft) => (
+                  <NewFoodAmountField
+                    draft={draft}
+                    amount={newAmount}
+                    onChange={(amount) => {
+                      setAmountError(null)
+                      setNewAmount(amount)
+                    }}
+                    error={amountError}
+                  />
+                )
+              : undefined
+          }
           onSubmit={(draft, input) => {
+            if (newAmount) {
+              const { grams, label } = newFoodGrams(draft, newAmount)
+              if (grams === 'invalid') return setAmountError('Escribe una cantidad mayor que 0.')
+              toAdd.current = { grams, label }
+            }
             rememberStore(draft.store)
             void newFood.save(input)
           }}
@@ -808,9 +851,12 @@ export function ShoppingPage() {
             if (removal.pending?.foodId === foodId) removal.undo()
             await refreshHousehold()
           }}
-          onCreateFood={(prefill) =>
-            newFood.create(prefill, (food) => openAdd({ kind: 'food', foodId: food.id }))
-          }
+          onCreateFood={(prefill) => {
+            setNewAmount(EMPTY_AMOUNT)
+            setAmountError(null)
+            toAdd.current = null
+            newFood.create(prefill, (food) => void addCreated(food))
+          }}
           onClose={() => setAddSheet(null)}
         />
       )}

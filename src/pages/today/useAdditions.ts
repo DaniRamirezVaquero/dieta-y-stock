@@ -4,8 +4,8 @@ import { addMealAddition, moveMealAddition, removeMealAddition, setAdditionGrams
 import { success, type Result } from '@/lib/result'
 import type { ShakeMove } from '@/lib/shakeMove'
 
-// Lo que «Hoy» enseña tras añadir o quitar algo de una comida: el mensaje y cómo deshacerlo.
-export type AdditionNotice = { message: string; undo: () => Promise<Result<unknown>> }
+// Lo que «Hoy» enseña tras añadir o quitar algo de una comida (o deshacerla): el mensaje y, si se puede, cómo deshacerlo.
+export type AdditionNotice = { message: string; undo?: () => Promise<Result<unknown>> }
 
 type Options = { householdId: string; onChanged: () => void; onNotice: (notice: AdditionNotice) => void }
 type Who = { name: string; meal: MealType }

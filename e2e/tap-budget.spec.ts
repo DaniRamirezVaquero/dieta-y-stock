@@ -14,8 +14,8 @@ import { addMeasurementFromProfile, createHousehold, currentMonday, importDietSt
 // Si un flujo baja de toques, se baja su cifra aquí en el mismo cambio.
 //
 // La revisión completa de la app que pide la issue encontró tres flujos que hoy pasan de su presupuesto:
-// confirmar o cambiar una comida que no es la de «Ahora» en Hoy (#124), deshacer una confirmación (#125) y
-// trasladar o abrir un envase en Stock (#126). No se fijan aquí como suelo: salen como issues nuevas para
+// confirmar o cambiar una comida que no es la de «Ahora» en Hoy (#124), deshacer una confirmación (#125, ya
+// corregido y en la tabla) y trasladar o abrir un envase en Stock (#126). No se fijan aquí como suelo: salen como issues nuevas para
 // corregirlos y, al corregirlos, entran en esta tabla.
 const BUDGET = {
   // Hoy: lo diario, en la comida de «Ahora» (la que nace desplegada).
@@ -23,6 +23,7 @@ const BUDGET = {
   confirmarTalCual: 2, // «He/Hemos comido esto» + «Confirmar»
   saltada: 1, // «Saltada», con «Deshacer» en el aviso
   verFicha: 1, // «Ver ficha»
+  deshacer: 2, // «⋯» de la comida confirmada + «Deshacer», sin pregunta
   fueraDeCasa: 2, // «Fuera» + «Guardar»
   // Plan: lo semanal.
   cambiarOpcionPlan: 2, // el día + la opción
@@ -88,7 +89,7 @@ function todayIso(): string {
 // Lo caliente no se presupuesta por encima de 2 ni subiendo la tabla: si un flujo diario necesita más,
 // es un incumplimiento a corregir, no una cifra a retocar.
 test('el presupuesto de lo caliente no pasa de dos toques', () => {
-  for (const flow of ['cambiarComidaHoy', 'confirmarTalCual', 'saltada', 'verFicha', 'fueraDeCasa', 'marcarComprado'] as const) {
+  for (const flow of ['cambiarComidaHoy', 'confirmarTalCual', 'saltada', 'verFicha', 'deshacer', 'fueraDeCasa', 'marcarComprado'] as const) {
     expect(BUDGET[flow], `el presupuesto caliente «${flow}» pasa de 2`).toBeLessThanOrEqual(2)
   }
   for (const [flow, taps] of Object.entries(BUDGET)) {
@@ -149,6 +150,13 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   await expect(page).toHaveURL(/\/(\?dia=[\d-]+)?$/)
   await expect(mealCard(page, 'Desayuno').getByRole('link', { name: /^H(e|emos) comido esto$/ })).toHaveCount(0)
   taps.within('confirmarTalCual')
+
+  // Hoy · Deshacer lo recién confirmado, y volver a dejarlo como estaba para el resto del recorrido.
+  taps = new Taps()
+  await taps.tap(mealCard(page, 'Desayuno').getByRole('button', { name: 'Más acciones de esta comida' }))
+  await taps.tap(page.getByRole('menuitem', { name: 'Deshacer' }))
+  await expect(page.getByText(/^Confirmación deshecha\./)).toBeVisible()
+  taps.within('deshacer')
 
   // Hoy · Saltarse la siguiente comida pendiente (a las 11:30 la media mañana es la de «Ahora»).
   await page.clock.setFixedTime(new Date(`${todayIso()}T11:30:00`))

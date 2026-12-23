@@ -41,7 +41,7 @@ describe('useAdditions', () => {
     await act(() => result.current.add(who, input, 'Batido'))
     expect(onChanged).toHaveBeenCalledOnce()
     expect(notices[0].message).toBe('Batido añadido en el desayuno de Daniel.')
-    await notices[0].undo()
+    await notices[0].undo!()
     expect(removeMealAddition).toHaveBeenCalledWith('h1', 'a1')
   })
 
@@ -61,7 +61,7 @@ describe('useAdditions', () => {
     await act(() => result.current.raiseShake(who, { ...input, grams: 45 }, stored, '45 g'))
     expect(setAdditionGrams).toHaveBeenCalledWith('h1', 'a1', 45)
     expect(notices[0].message).toBe('Batido subido a 45 g en el desayuno de Daniel.')
-    await notices[0].undo()
+    await notices[0].undo!()
     expect(setAdditionGrams).toHaveBeenLastCalledWith('h1', 'a1', 30)
   })
 
@@ -71,7 +71,7 @@ describe('useAdditions', () => {
     const { result, notices } = setup()
     await act(() => result.current.raiseShake(who, input, null, '50 g'))
     expect(addMealAddition).toHaveBeenCalledWith('h1', input)
-    await notices[0].undo()
+    await notices[0].undo!()
     expect(removeMealAddition).toHaveBeenCalledWith('h1', 'a1')
   })
 
@@ -81,7 +81,7 @@ describe('useAdditions', () => {
     const { result, notices } = setup()
     await act(() => result.current.remove(who, stored, 'Batido'))
     expect(notices[0].message).toBe('Batido quitado del desayuno de Daniel.')
-    await notices[0].undo()
+    await notices[0].undo!()
     expect(addMealAddition).toHaveBeenCalledWith('h1', input)
   })
 
@@ -93,7 +93,7 @@ describe('useAdditions', () => {
     await act(() => result.current.move(who, move, input.date, 'u1'))
     expect(moveMealAddition).toHaveBeenCalledWith('h1', 'a1', 'snack')
     expect(setAdditionGrams).toHaveBeenCalledWith('h1', 'a1', 45)
-    await notices[0].undo()
+    await notices[0].undo!()
     expect(moveMealAddition).toHaveBeenLastCalledWith('h1', 'a1', 'mid_morning')
     expect(setAdditionGrams).toHaveBeenLastCalledWith('h1', 'a1', 30)
   })
@@ -117,7 +117,7 @@ describe('useAdditions', () => {
     expect(moveMealAddition).toHaveBeenCalledWith('h1', 'a1', 'snack')
     expect(onChanged).toHaveBeenCalledOnce()
     expect(notices[0].message).toBe('Batido de Daniel pasado a la merienda.')
-    await notices[0].undo()
+    await notices[0].undo!()
     expect(moveMealAddition).toHaveBeenLastCalledWith('h1', 'a1', 'mid_morning')
   })
 
@@ -128,7 +128,7 @@ describe('useAdditions', () => {
     const move = { from: 'mid_morning' as const, to: 'snack' as const, grams: 30, foodId: 'f1', addition: null }
     await act(() => result.current.move({ name: 'Daniel', meal: 'snack' }, move, input.date, 'u1'))
     expect(addMealAddition).toHaveBeenCalledWith('h1', { ...input, meal: 'snack' })
-    await notices[0].undo()
+    await notices[0].undo!()
     expect(removeMealAddition).toHaveBeenCalledWith('h1', 'a1')
   })
 })

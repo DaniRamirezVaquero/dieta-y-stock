@@ -1300,7 +1300,7 @@ describe('TodayPage', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       await openMenu(user)
       await user.click(card.getByRole('menuitem', { name: 'Deshacer lo de Daniel' }))
-      expect(card.getByText('¿Deshacer la confirmación? Lo que salió vuelve al stock.')).toBeInTheDocument()
+      expect(await screen.findByText('Confirmación deshecha. Lo que salió vuelve al stock.')).toBeInTheDocument()
     })
 
     it('en una casa de una persona no ofrece deshacer un registro que no es suyo', async () => {
@@ -1342,7 +1342,7 @@ describe('TodayPage', () => {
       await user.click(within(lunchCard()).getByRole('menuitem', { name: 'Deshacer lo de Laura' }))
 
       expect(
-        within(lunchCard()).getByText('¿Deshacer lo de Laura? Vuelve al stock lo que salió solo por su parte; lo compartido sigue fuera.'),
+        await screen.findByText('Deshecho lo de Laura. Vuelve al stock lo que salió solo por su parte; lo compartido sigue fuera.'),
       ).toBeInTheDocument()
     })
 
@@ -1627,7 +1627,7 @@ describe('TodayPage', () => {
       await openMenu(user)
       expect(within(lunchCard()).getByRole('menuitem', { name: 'Ver ficha' })).toHaveAttribute('href', `/ficha/${DAY}/lunch?vista=casa`)
       await user.click(within(lunchCard()).getByRole('menuitem', { name: 'Deshacer lo de Daniel' }))
-      expect(within(lunchCard()).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
+      expect(mocks.undoMealConfirmation).toHaveBeenCalledWith('h1', DAY, 'lunch', 'u1')
     })
 
     it('confirmada, quien estaba fuera según el plan no repite «Come fuera» en su panel', async () => {
@@ -1774,7 +1774,7 @@ describe('TodayPage', () => {
       expect(lunchCard()).toHaveTextContent('fuera de casa (ligera)')
     })
 
-    it('Deshacer pide confirmación, llama al wrapper y recarga el día', async () => {
+    it('Deshacer no pregunta: llama al wrapper, avisa y recarga el día', async () => {
       const user = userEvent.setup()
       mocks.fetchDayData.mockResolvedValue(confirmedLunch())
       setup()
@@ -1784,23 +1784,11 @@ describe('TodayPage', () => {
 
       await openMenu(user)
       await user.click(within(lunchCard()).getByRole('menuitem', { name: 'Deshacer lo de Laura' }))
-      expect(within(lunchCard()).getByText('¿Deshacer lo de Laura? Lo suyo vuelve al stock.')).toBeInTheDocument()
-      await user.click(within(lunchCard()).getByRole('button', { name: 'Deshacer lo de Laura' }))
 
-      await vi.waitFor(() => expect(mocks.undoMealConfirmation).toHaveBeenCalledWith('h1', DAY, 'lunch', 'u2'))
+      expect(mocks.undoMealConfirmation).toHaveBeenCalledWith('h1', DAY, 'lunch', 'u2')
+      // Laura comió fuera: nada salió del stock.
+      expect(await screen.findByText('Deshecho lo de Laura.')).toBeInTheDocument()
       await vi.waitFor(() => expect(mocks.fetchDayData.mock.calls.length).toBeGreaterThan(calls))
-    })
-
-    it('Cancelar cierra la confirmación sin deshacer', async () => {
-      const user = userEvent.setup()
-      mocks.fetchDayData.mockResolvedValue(confirmedLunch())
-      setup()
-      await screen.findByText('Desayuno · 8:00')
-      await expandLunch(user)
-      await openMenu(user)
-      await user.click(within(lunchCard()).getByRole('menuitem', { name: 'Deshacer lo de Daniel' }))
-      await user.click(within(lunchCard()).getByRole('button', { name: 'Cancelar' }))
-      expect(mocks.undoMealConfirmation).not.toHaveBeenCalled()
     })
 
     it('si deshacer falla, enseña el error', async () => {
@@ -1815,7 +1803,6 @@ describe('TodayPage', () => {
       await expandLunch(user)
       await openMenu(user)
       await user.click(within(lunchCard()).getByRole('menuitem', { name: 'Deshacer lo de Daniel' }))
-      await user.click(within(lunchCard()).getByRole('button', { name: 'Deshacer lo de Daniel' }))
       expect(await within(lunchCard()).findByRole('alert')).toHaveTextContent(/ya ha cambiado en el stock/)
     })
 

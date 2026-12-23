@@ -15,13 +15,13 @@ begin
     -- esa fila después. Las entradas antiguas (sin 'touched') solo vuelven si la fila sigue en 0.
     if e ? 'item_id' then
       item := (e->>'item_id')::uuid;
-      if case
+      if (case
         when e ? 'touched' then (
           select count(*) from public.stock_movements m
           where m.household_id = hid and m.item_id = item and m.kind in ('adjust', 'discard') and m.user_id is not null
         ) = (e->>'touched')::bigint
         else private.stock_quantity(hid, item) = 0
-      end then
+      end) then
         insert into public.stock_movements (household_id, item_id, kind, delta, user_id)
         values (hid, item, 'adjust', (e->>'quantity')::numeric, null);
       end if;

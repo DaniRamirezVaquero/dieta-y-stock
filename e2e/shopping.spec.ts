@@ -389,12 +389,10 @@ test('compra: se busca un producto de Mercadona que no tienes, se guarda la fich
   // La ficha llega rellena con el producto y sus macros; hasta guardar no se crea nada.
   await expect(page.getByRole('heading', { name: 'Nuevo alimento' })).toBeVisible()
   await expect(page.getByLabel('Kcal')).toHaveValue('110')
-  await page.getByRole('button', { name: 'Guardar y usar' }).click()
+  // La cantidad se pide en la misma ficha (#147) y al guardar queda apuntado.
+  await expect(page.getByText('Cantidad para la compra')).toBeVisible()
+  await page.getByRole('button', { name: 'Guardar y añadir' }).click()
 
-  // La hoja vuelve en el paso del alimento, ya con él elegido.
-  await expect(page.getByRole('button', { name: /^Alimento Filetes pechuga de pollo/ })).toBeVisible()
-  await expect(page.getByText('Alimento «Filetes pechuga de pollo» creado y elegido.')).toBeAttached()
-  await page.getByRole('dialog').getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
   await expect(page.getByText(/«Filetes pechuga de pollo · .+» está en la lista\./)).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
   await expect(page.getByRole('checkbox', { name: /Filetes pechuga de pollo/ })).toBeVisible()

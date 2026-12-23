@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -369,9 +369,13 @@ describe('NotificationsPage', () => {
     })
 
     it('al volver a la app (focus) se refresca sola', async () => {
+      const listen = vi.spyOn(window, 'addEventListener')
       const platform = fakePlatform('denied')
       setup(platform)
       await screen.findByText(PUSH_DENIED)
+      // El texto puede verse antes de que corra el efecto que escucha «focus»: sin esperar, el evento se pierde (#150).
+      await waitFor(() => expect(listen).toHaveBeenCalledWith('focus', expect.any(Function)))
+      listen.mockRestore()
       platform.state.mockResolvedValue('prompt')
 
       fireEvent.focus(window)

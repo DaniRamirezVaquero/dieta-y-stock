@@ -366,6 +366,7 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de ambos 
 
 | Falta comprar, también en Hoy (92, 21-12-2026) | La fila de avisos de Hoy enseña el número («faltan 3 cosas para mañana», y «para hoy» si falta para el almuerzo o la cena de hoy) con el mismo cálculo y alcance que la notificación (hoy almuerzo/cena sin apuntar y mañana todas las comidas); al tocarla, «Pendientes» enseña el detalle con las palabras de la notificación y el enlace a la lista de la compra. Sin tarjeta nueva | Solo mañana; listar los nombres en Hoy; llevar directo a Compra sin detalle propio | Una notificación se descarta y se olvida: dentro de la app debe seguir avisando, pero sin cargar Hoy con nombres; el detalle exacto (qué y cuánto hay) vive en Pendientes, junto al resto de avisos |
 | Pregunta de agotamiento según el modo (#143, boceto A aprobado el 22-12-2026) | «¿Queda algo?» para hay o no hay; por envases, el contador antes de responder («Quedan 3 bricks») y «Se acabó un brick», que gasta un solo envase | El contador solo tras marcar | Con la misma pregunta, por envases se usaba como hay o no hay |
+| Deshacer una confirmación (#125, 23-12-2026) | Se deshace desde el «⋯» de la comida sin pregunta; un aviso dice qué vuelve al stock y la comida queda pendiente para volver a confirmarla | Mantener la pregunta previa; un «Deshacer» del deshacer en el aviso | Es reversible y la pregunta costaba un tercer toque; volver a confirmar ya es la vuelta atrás |
 
 ---
 

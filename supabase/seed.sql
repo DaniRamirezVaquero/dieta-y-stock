@@ -326,3 +326,7 @@ select vault.create_secret('local-cron-secret', 'notifications_cron_secret');
 -- Mercadona (fase 11): URL de la Edge Function del sync (usa el mismo notifications_cron_secret). SOLO local; en la
 -- nube se crea a mano (ver CLAUDE.md).
 select vault.create_secret('http://kong:8000/functions/v1/mercadona-sync', 'mercadona_sync_url');
+
+-- El cron `auto-confirm-meals` usa la hora real del servidor: en local apuntaba comidas solas a mitad de un E2E, que
+-- fija la hora solo en el navegador (#148). Con `since` en el infinito no apunta nada; el pgTAP fija el suyo.
+update private.auto_confirm_config set since = 'infinity';

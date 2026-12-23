@@ -1,4 +1,5 @@
 import type { Catalog } from '@/lib/dayPortions'
+import { ateAtHome } from '@/lib/mealIntake'
 import type { Macros } from '@/lib/nutrition'
 import type { AwaySize, MealConfirmation, MealLog, MissingLine } from '@/lib/mealLogs'
 
@@ -67,19 +68,18 @@ export function confirmationSummary(confirmation: MealConfirmation, people: Pers
   return states.join(' · ')
 }
 
-const ONLY_ONE = '¿Deshacer la confirmación? Lo que salió vuelve al stock.'
-
-// Qué se pregunta antes de deshacer lo de `log` (`name` null = lo de quien mira). Lo compartido (la olla, o todo en
-// las confirmaciones antiguas) vuelve con la última persona que comió de ello. Lo que se resolvió solo no cuenta.
-export function undoQuestion(name: string | null, log: MealLog, others: MealLog[]): string {
+// Qué se avisa tras deshacer lo de `log` (`name` null = lo de quien mira). Lo compartido (la olla, o todo en las
+// confirmaciones antiguas) vuelve con la última persona que comió de ello. Lo que se resolvió solo no cuenta.
+export function undoneText(name: string | null, log: MealLog, others: MealLog[]): string {
   const real = others.filter((other) => !other.auto)
-  if (real.length === 0) return ONLY_ONE
-  const shared = log.fromPot && real.some((other) => other.fromPot)
-  const who = name === null ? 'lo tuyo' : `lo de ${name}`
-  const own = name === null ? 'Lo tuyo vuelve al stock.' : 'Lo suyo vuelve al stock.'
-  const part = name === null ? 'tu parte' : 'su parte'
-  const back = shared ? `Vuelve al stock lo que salió solo por ${part}; lo compartido sigue fuera.` : own
-  return `¿Deshacer ${who}? ${back}`
+  const done = real.length === 0 ? 'Confirmación deshecha.' : `Deshecho ${name === null ? 'lo tuyo' : `lo de ${name}`}.`
+  // Lo que no se comió en casa no sacó nada del stock.
+  if (!ateAtHome(log.status)) return done
+  if (real.length === 0) return `${done} Lo que salió vuelve al stock.`
+  if (log.fromPot && real.some((other) => other.fromPot)) {
+    return `${done} Vuelve al stock lo que salió solo por ${name === null ? 'tu' : 'su'} parte; lo compartido sigue fuera.`
+  }
+  return `${done} ${name === null ? 'Lo tuyo' : 'Lo suyo'} vuelve al stock.`
 }
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1)

@@ -201,5 +201,6 @@ jobs:
     needs: [migrate]
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/deploy-functions.yml
     secrets: inherit

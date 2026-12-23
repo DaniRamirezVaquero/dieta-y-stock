@@ -18,6 +18,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read # para buscar el último CI correcto de master
 
 env:
   PROJECT_REF: uweuyuntaatindibplzs
@@ -34,7 +35,7 @@ jobs:
       - name: Decidir qué desplegar
         id: plan
         env:
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
           INPUT_FUNCTIONS: ${{ inputs.functions }}
         run: |
           set -euo pipefail
@@ -42,11 +43,19 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             if [ -n "$INPUT_FUNCTIONS" ]; then list="$INPUT_FUNCTIONS"; else list="$all"; fi
           else
-            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-              echo "Sin commit anterior fiable: no se despliega nada (usa «Run workflow» para forzarlo)."
-              list=""
+            # Se compara con el último master cuyo CI pasó entero (y por tanto desplegó), no con el commit anterior:
+            # si un CI falla o se cancela, lo que traía se despliega con el siguiente que pase (#162).
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=master&event=push&status=success&per_page=30" --jq '.workflow_runs[].head_sha')
+            base=""
+            for sha in $runs; do
+              if git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2>/dev/null; then base="$sha"; break; fi
+            done
+            if [ -z "$base" ]; then
+              echo "Sin un CI correcto anterior con el que comparar: se despliegan todas."
+              list="$all"
             else
-              changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+              echo "Cambios desde $base"
+              changed=$(git diff --name-only "$base" "$GITHUB_SHA")
               list=""
               if echo "$changed" | grep -qE '^supabase/(functions/_shared/|config\.toml)'; then
                 list="$all"   # código compartido o ajustes: se redespliegan todas

@@ -4,13 +4,12 @@ import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import type { MealType } from '@/lib/dietLabels'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import { formatDecimal } from '@/lib/decimal'
-import { confirmedGroups, ownConfirmation, undoQuestion } from '@/lib/mealConfirmationText'
-import type { MealLog } from '@/lib/mealLogs'
+import { confirmedGroups, ownConfirmation, undoneText } from '@/lib/mealConfirmationText'
+import { undoMealConfirmation, type MealLog } from '@/lib/mealLogs'
 import { cn } from '@/lib/utils'
 import { confirmMealPath, FOR_ME } from '@/routes/paths'
 import { STATUS_ICON } from './choiceIcons'
 import { MacroParts } from './MacroParts'
-import { UndoMeal } from './UndoMeal'
 import type { DayPerson } from './useDayPortions'
 
 type Props = {
@@ -23,12 +22,15 @@ type Props = {
   allLogs: MealLog[]
   mine: boolean
   confirmable: boolean
-  onUndone: () => void
+  // Con lo que se avisa tras deshacer.
+  onUndone: (message: string) => void
 }
 
-// Lo que se puede hacer con lo ya confirmado: una sola puerta («⋯») para Cambiar y Deshacer, y la pregunta de deshacer.
+// Lo que se puede hacer con lo ya confirmado: una sola puerta («⋯») para Cambiar y Deshacer. Deshacer es reversible (se
+// vuelve a confirmar), así que no pregunta; `undo` es su fallo, si lo hay.
 export function useConfirmedActions({ householdId, date, meal, people, logs, allLogs, mine, confirmable, onUndone }: Props) {
-  const [undoing, setUndoing] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const allAuto = logs.length === people.length && logs.every((log) => log.auto)
   // Con todo resuelto solo hay un único «Cambiar»: no hace falta nombrar a nadie.
   const several = people.length > 1 && !allAuto
@@ -42,6 +44,18 @@ export function useConfirmedActions({ householdId, date, meal, people, logs, all
       : confirmMealPath(date, meal, { person, edit: true })
     items.push({ label: several ? `Cambiar lo de ${name}` : 'Cambiar', srName: several ? '' : undefined, to: path })
   }
+  const undoFor = async (log: MealLog, name: string) => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    const result = await undoMealConfirmation(householdId, date, meal, log.userId)
+    setBusy(false)
+    if (result.error) {
+      setError(result.error.message)
+      return
+    }
+    onUndone(undoneText(mine && !several ? null : name, log, allLogs.filter((other) => other !== log)))
+  }
   for (const item of people) {
     const log = logs.find((candidate) => candidate.userId === item.member.userId)
     if (!log) continue
@@ -52,30 +66,17 @@ export function useConfirmedActions({ householdId, date, meal, people, logs, all
         label: several ? `Deshacer lo de ${name}` : 'Deshacer',
         srName: several ? '' : undefined,
         destructive: true,
-        onSelect: () => setUndoing(log.userId),
+        onSelect: () => void undoFor(log, name),
       })
     }
     // Todo lo que se ve se resolvió solo: un único «Cambiar» basta.
     if (allAuto) break
   }
-  const target = undoing === null ? undefined : people.find((item) => item.member.userId === undoing)
-  const log = target ? logs.find((candidate) => candidate.userId === undoing) : undefined
-  const undo: ReactNode =
-    target && log ? (
-      <UndoMeal
-        householdId={householdId}
-        date={date}
-        meal={meal}
-        userId={target.member.userId}
-        question={undoQuestion(mine && !several ? null : target.member.displayName, log, allLogs.filter((other) => other !== log))}
-        whose={several ? target.member.displayName : undefined}
-        onUndone={() => {
-          setUndoing(null)
-          onUndone()
-        }}
-        onCancel={() => setUndoing(null)}
-      />
-    ) : null
+  const undo: ReactNode = error ? (
+    <p role="alert" className="w-full text-body text-destructive">
+      {error}
+    </p>
+  ) : null
   return { items, undo, name: `cómo fue: ${MEAL_LABEL[meal].toLowerCase()}` }
 }
 

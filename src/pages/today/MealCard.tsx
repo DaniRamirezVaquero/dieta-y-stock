@@ -486,7 +486,11 @@ export function MealCard({
     allLogs: confirmation?.logs ?? [],
     mine,
     confirmable,
-    onUndone: onChanged,
+    // El aviso sale sin «Deshacer»: la comida vuelve a quedar pendiente, con «He comido esto».
+    onUndone: (message) => {
+      onNotice({ message })
+      onChanged()
+    },
   })
 
   // Una libre solo enseña aquí lo de quien tiene otro registro (la comida dejó de ser libre tras confirmarla): lo

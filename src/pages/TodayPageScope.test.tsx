@@ -159,7 +159,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
     expect(card.queryByText(/Laura/)).not.toBeInTheDocument()
   })
 
-  it('deshago lo mío y la pregunta me habla a mí', async () => {
+  it('deshago lo mío y el aviso me habla a mí', async () => {
     withDay(lunchConfirmed(log('u1', { fromPot: true }), log('u2', { fromPot: true })))
     setup()
     const card = await openLunch()
@@ -167,11 +167,10 @@ describe('TodayPage · «Mi día · Casa»', () => {
     expect(card.getByText(/comió/)).toBeInTheDocument()
     await openMenu(card)
     await click(card.getByRole('menuitem', { name: /^Deshacer/ }))
-    expect(
-      card.getByText('¿Deshacer lo tuyo? Vuelve al stock lo que salió solo por tu parte; lo compartido sigue fuera.'),
-    ).toBeInTheDocument()
-    await click(card.getByRole('button', { name: /^Deshacer/ }))
     expect(mocks.undoMealConfirmation).toHaveBeenCalledWith('h1', DAY, 'lunch', 'u1')
+    expect(
+      await screen.findByText('Deshecho lo tuyo. Vuelve al stock lo que salió solo por tu parte; lo compartido sigue fuera.'),
+    ).toBeInTheDocument()
   })
 
   it('«Ahora» salta lo que yo ya confirmé, aunque a la otra persona le falte', async () => {
@@ -310,7 +309,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
 
       await openMenu(card)
       await click(card.getByRole('menuitem', { name: 'Deshacer lo de Daniel' }))
-      expect(card.getByText('¿Deshacer la confirmación? Lo que salió vuelve al stock.')).toBeInTheDocument()
+      expect(await screen.findByText('Confirmación deshecha. Lo que salió vuelve al stock.')).toBeInTheDocument()
     })
   })
 })

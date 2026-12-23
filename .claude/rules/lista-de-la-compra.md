@@ -1,6 +1,8 @@
 ---
 paths:
   - "src/lib/{shopping,householdItems,householdUnits,quantityQuery,lastStore,replaceFood,purchaseRounding,needUses,missingShopping,usePersistedState}*"
+  - "src/lib/food{Equivalence,Swaps}*"
+  - "supabase/migrations/*food_equivalences*.sql"
   - "src/lib/receipt/**"
   - "src/pages/shopping/**"
   - "src/pages/stock/Receipt*"
@@ -19,6 +21,13 @@ paths:
 - Lo ya registrado no se compra (ni la olla de quien tiene `fromPot`). `syncMealNeeds` manda `[]` a propósito: el servidor ya lo descuenta.
 - Un alimento «al peso» = `purchaseStepG` sin unidad de compra. Sin formato propio, se compra por el envase de Mercadona.
 - Varios productos por alimento: `foods.mercadona_product_id` es el preferido y `food_products` los que también sirven. **El embebido del preferido necesita la pista `mercadona_products!foods_mercadona_product_id_fkey`.**
+
+## Equivalentes en casa (mejora 87)
+
+- `foods.equivalence_group` junta la misma base en otra forma; solo lo confirma una persona (ficha del alimento, `join_food_group`/`leave_food_group`). `suggestEquivalent` solo sugiere. Sin grupo no se propone nada.
+- `food_swaps` (una fila por alimento pedido): aceptado, o rechazado con los gramos que había (no se repite hasta que haya más). Se escribe con `set_food_swap` desde la lista y la revisión de importación.
+- La lista cubre por comidas enteras en orden de fecha (`wholeMealsCovered`); sin llegar a una, enseña lo que hay y, si se acepta, descuenta eso. Lo que el equivalente pide para sí va primero.
+- Al confirmar, `consumptionProposal` saca del equivalente lo que alcance y el resto de lo pedido. Las macros no cambian. Los avisos de `meal_needs` siguen mirando el alimento de la dieta.
 
 ## Lo añadido y lo saltado
 

@@ -291,18 +291,22 @@ function sortLines(lines: ProposalLine[], view: DayView): ProposalLine[] {
   return lines.sort((a, b) => rank(a) - rank(b) || kind(a) - kind(b) || COLLATOR.compare(a.name, b.name))
 }
 
-// Lo aceptado como equivalente sale de él mientras haya para la línea entera; si no, de lo que pide la dieta.
+// Lo aceptado como equivalente sale de él mientras quede; lo que no alcance, de lo que pide la dieta.
 function swapped(lines: ProposalLine[], view: DayView, stock: StockItem[]): ProposalLine[] {
   if (!view.swaps?.size) return lines
   const left = availableByFood(stock)
-  return lines.map((line) => {
-    if (!('foodId' in line.target) || line.unit !== 'g') return line
+  return lines.flatMap((line) => {
+    if (!('foodId' in line.target) || line.unit !== 'g') return [line]
     const useId = view.swaps?.get(line.target.foodId)
     const use = useId === undefined ? undefined : view.catalog.foods.get(useId)
-    if (!use || (left.get(use.id) ?? 0) + 0.01 < line.quantity) return line
-    left.set(use.id, (left.get(use.id) ?? 0) - line.quantity)
+    const taken = use ? Math.min(left.get(use.id) ?? 0, line.quantity) : 0
+    if (!use || taken <= 0) return [line]
+    left.set(use.id, (left.get(use.id) ?? 0) - taken)
     // En gramos: las unidades caseras de la dieta son del otro alimento.
-    return { ...line, target: { foodId: use.id }, name: use.name, hint: null, fieldUnit: null, householdUnit: null }
+    const plain = { hint: null, fieldUnit: null, householdUnit: null }
+    const rest = round1(line.quantity - taken)
+    const swap = { ...line, ...plain, target: { foodId: use.id }, name: use.name, quantity: round1(taken) }
+    return rest > 0 ? [{ ...swap, key: `${line.key}:swap` }, { ...line, ...plain, quantity: rest }] : [swap]
   })
 }
 

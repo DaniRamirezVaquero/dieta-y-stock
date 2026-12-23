@@ -1,4 +1,5 @@
 import type { StoreKind } from '@/lib/catalogLabels'
+import { equivalentsOf, wholeMealsCovered, type FoodSwap } from '@/lib/foodEquivalence'
 import type { FoodPresence } from '@/lib/foodPresence'
 import type { Food } from '@/lib/foods'
 import { wantedQuantity, type WantedQuantity } from '@/lib/householdUnits'
@@ -56,14 +57,18 @@ export type ShoppingRow = {
   household: boolean
   // Cantidad a comprar de un producto de casa («2 packs»), recordada de la última vez; null/ausente = sin cantidad.
   wanted?: WantedQuantity | null
+  // Mejora 87: un equivalente que hay en casa y puede cubrir (o ya cubre) parte de la fila.
+  swap?: RowSwap
 }
+// `grams`: lo que cubre en comidas enteras (0 = no llega ni para una); `available`: lo que queda de él en casa.
+export type RowSwap = { foodId: string; name: string; grams: number; available: number; frozen: boolean; accepted: boolean }
 // `aisles`: solo en Mercadona y si se conocen los pasillos; `rows` va entonces en el orden de las secciones.
 export type ShoppingStore = { store: StoreKind; rows: ShoppingRow[]; checked: number; aisles?: ShoppingAisle<ShoppingRow>[] }
 export type PendingStore = { store: StoreKind; rows: ShoppingRow[]; aisles?: ShoppingAisle<ShoppingRow>[] }
 // Lo que no se congela y se compra en su semana: un grupo por semana de compra posterior a la primera.
 export type FreshWeek = { monday: string; week: RotationWeek | null; rows: ShoppingRow[]; checked: number }
 // `present`: hay en casa un alimento «hay / no hay», sin gramos que enseñar.
-export type CoveredFood = { foodId: string; name: string; inStock: number; present?: boolean }
+export type CoveredFood = { foodId: string; name: string; inStock: number; present?: boolean; via?: RowSwap }
 export type ShoppingList = {
   stores: ShoppingStore[]
   freshWeeks: FreshWeek[]
@@ -92,6 +97,8 @@ export type ShoppingListInput = {
   // `rowKey` de las filas que esta vez no se compran. Una fila ya comprada se queda en «Comprado»; un producto de la
   // casa tiene su propia X y no se salta.
   skips?: ReadonlySet<string>
+  // Equivalentes aceptados o rechazados por la casa (mejora 87).
+  swaps?: readonly FoodSwap[]
 }
 
 // Clave de una fila: el mismo alimento puede estar en el grupo principal y en «Compra de la semana N».
@@ -215,11 +222,56 @@ function countedStock(
   return grams
 }
 
+// Lo que queda libre de cada alimento de un grupo, una vez cubierto lo que él mismo pide en la lista.
+function spareEquivalents(needs: NeedsResult, foods: Map<string, Food>, inStockOf: Map<string, number>): Map<string, number> {
+  const spare = new Map<string, number>()
+  for (const food of foods.values()) {
+    if (!food.equivalenceGroup || food.stockMode === 'presence') continue
+    const left = settle((inStockOf.get(food.id) ?? 0) - (needs.needs.get(food.id)?.grams ?? 0))
+    if (left > 0) spare.set(food.id, left)
+  }
+  return spare
+}
+
+type Coverage = { need: FoodNeed; swap?: RowSwap }
+
+// El equivalente para lo que falta de una necesidad: el aceptado o, sin decisión, el que más haya en casa. Aceptado,
+// descuenta de la necesidad (y del equivalente libre); sin comidas enteras, lo que haya.
+function coverWithEquivalent(
+  need: FoodNeed,
+  food: Food,
+  own: number,
+  foods: Map<string, Food>,
+  spare: Map<string, number>,
+  swaps: readonly FoodSwap[],
+  frozen: ReadonlySet<string>,
+): Coverage {
+  const missing = settle(need.grams - own)
+  if (missing === 0) return { need }
+  const decision = swaps.find((swap) => swap.foodId === food.id)
+  const candidates = equivalentsOf(food, foods.values()).filter((other) => (spare.get(other.id) ?? 0) > 0)
+  const chosen = decision?.accepted
+    ? candidates.find((other) => other.id === decision.useFoodId)
+    : candidates.sort((a, b) => (spare.get(b.id) ?? 0) - (spare.get(a.id) ?? 0))[0]
+  if (!chosen) return { need }
+  const available = spare.get(chosen.id) ?? 0
+  const accepted = decision?.accepted === true
+  if (!accepted && decision && decision.useFoodId === chosen.id && available <= decision.rejectedGrams + GRAMS_TOLERANCE) return { need }
+  const whole = wholeMealsCovered(need.uses, need.grams, own, available)
+  const swap: RowSwap = { foodId: chosen.id, name: chosen.name, grams: whole, available, frozen: frozen.has(chosen.id), accepted }
+  if (!accepted) return { need, swap }
+  const covered = whole > 0 ? whole : Math.min(available, missing)
+  spare.set(chosen.id, settle(available - covered))
+  // Cubierto del todo, tampoco hay margen que comprar.
+  const scalableGrams = covered + GRAMS_TOLERANCE >= missing ? 0 : Math.min(need.scalableGrams, need.grams - covered)
+  return { need: { ...need, grams: round2(need.grams - covered), scalableGrams }, swap: { ...swap, grams: covered } }
+}
+
 // Necesidad del plan (con el margen de la casa en las principales) − stock en casa − lo comprado para cada semana
 // de compra que aún queda en casa, redondeado al formato de compra. Lo «Se compra en su semana» se reparte por
 // semana (el stock cubre primero el grupo principal y su sobrante pasa a la semana siguiente); lo demás va
 // entero al grupo principal.
-export function buildShoppingList({ needs, foods, stock, purchases, mondays, weekOf, presence, aisles, today, skips, marginPct = SHOPPING_MARGIN_DEFAULT }: ShoppingListInput): ShoppingList {
+export function buildShoppingList({ needs, foods, stock, purchases, mondays, weekOf, presence, aisles, today, skips, swaps = [], marginPct = SHOPPING_MARGIN_DEFAULT }: ShoppingListInput): ShoppingList {
   const inStockOf = countedStock(stock, foods, new Set(mondays), today)
   const boughtOf = new Map<string, number>()
   for (const purchase of purchases) {
@@ -227,6 +279,8 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
     boughtOf.set(key, (boughtOf.get(key) ?? 0) + purchase.grams)
   }
 
+  const spare = spareEquivalents(needs, foods, inStockOf)
+  const frozen = new Set(stock.flatMap((item) => (item.foodId !== null && item.location === 'freezer' ? [item.foodId] : [])))
   const mainRows: ShoppingRow[] = []
   const freshRows = new Map<string, ShoppingRow[]>()
   const covered: CoveredFood[] = []
@@ -250,12 +304,16 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
     let leftover = inStockOf.get(food.id) ?? 0
     let produced = false
     let mainCovered: CoveredFood | undefined
+    let via: RowSwap | undefined
     for (const [index, { monday, need }] of groups.entries()) {
       if (!need) continue
       // El grupo principal también cuenta lo comprado para semanas del rango que ningún otro grupo pide.
       const weeks = index === 0 ? mondays.filter((week) => !claimed.has(week)) : [monday]
       const boughtGrams = weeks.reduce((sum, week) => sum + (boughtOf.get(rowKey({ listWeek: week, foodId: food.id })) ?? 0), 0)
-      const result = rowFor(need, food, leftover, boughtGrams, monday, weeks, marginPct)
+      const coverage = coverWithEquivalent(need, food, leftover + boughtGrams, foods, spare, swaps, frozen)
+      if (coverage.swap?.accepted) via = coverage.swap
+      const result = rowFor(coverage.need, food, leftover, boughtGrams, monday, weeks, marginPct)
+      if (result.row && !result.row.checked && coverage.swap) result.row.swap = coverage.swap
       leftover = result.leftover
       if (result.row) {
         produced = true
@@ -268,7 +326,8 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
     if (!produced) {
       const inStock = inStockOf.get(food.id) ?? 0
       const entry = mainCovered ?? (groups[0].need ? undefined : inStock > 0 ? { foodId: food.id, name: food.name, inStock } : undefined)
-      if (entry) covered.push(entry)
+      if (via) covered.push({ foodId: food.id, name: food.name, inStock, via })
+      else if (entry) covered.push(entry)
     }
   }
 

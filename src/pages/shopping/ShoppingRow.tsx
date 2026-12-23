@@ -66,6 +66,13 @@ const noteLines = (row: Row): string[] => row.notes.map((note) => NOTE_TEXT[note
 
 const gramsText = (grams: number) => purchaseAmountText({ grams, units: null, unitName: null })
 
+// Mejora 87: lo que hay en casa en otra forma.
+function swapText(swap: NonNullable<Row['swap']>): string {
+  const where = swap.frozen ? ' (congelado)' : ''
+  if (swap.accepted) return keepUnits(`Contando ${gramsText(swap.grams)} de ${swap.name}${where} de casa`)
+  return keepUnits(`En casa hay ${gramsText(swap.available)} de ${swap.name}${where}`)
+}
+
 // «Bandeja · ≈520 g» → «Bandeja ≈520 g»: en la línea de datos, el punto separa un dato de otro.
 const packageText = (format: string) => format.replace(/^([^·\d]+) · /, '$1 ')
 
@@ -118,9 +125,11 @@ type ShoppingRowProps = {
   onChangeStore?: (store: StoreKind) => Promise<string | null>
   // Cambiar o quitar cuánto comprar de un producto de casa (devuelve el error).
   onSetWanted?: (quantity: number | null) => Promise<string | null>
+  // Usar (o dejar de usar) el equivalente de casa que propone la fila.
+  onUseEquivalent?: (use: boolean) => void
 }
 
-export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onCreateFood }: ShoppingRowProps) {
+export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onCreateFood, onUseEquivalent }: ShoppingRowProps) {
   const editorId = useId()
   const errorId = useId()
   const usesId = useId()
@@ -411,6 +420,21 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
           </div>
         </SwipeRow>
         <div className="px-3.5 empty:hidden">
+        {row.swap && !checked && onUseEquivalent && (
+          <div className="flex items-center justify-between gap-2 pb-1">
+            <p className="min-w-0 break-words text-label font-normal tabular-nums text-muted-foreground">{swapText(row.swap)}</p>
+            <Button
+              type="button"
+              variant="ghost"
+              className="shrink-0 text-primary"
+              disabled={busy}
+              aria-label={row.swap.accepted ? `No usar ${row.swap.name} por ${row.name}` : `Usar ${row.swap.name} por ${row.name}`}
+              onClick={() => onUseEquivalent(!row.swap?.accepted)}
+            >
+              {row.swap.accepted ? 'No usar' : 'Usar'}
+            </Button>
+          </div>
+        )}
         {facts.length > 0 && showDetails && (
           <RowDetails ref={detailsBoxRef} id={detailsId} name={row.name} facts={facts} />
         )}

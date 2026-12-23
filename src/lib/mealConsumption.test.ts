@@ -529,3 +529,23 @@ describe('subir el batido con la comida sustituida (fase 36 H)', () => {
     expect(protein(after)).toBeGreaterThan(protein(before))
   })
 })
+
+describe('equivalente aceptado (mejora 87)', () => {
+  const chicken2 = { ...FOODS.pollo, id: 'pollo-congelado', name: 'Pollo congelado' }
+  const swapView = {
+    ...view,
+    catalog: { ...view.catalog, foods: new Map([...view.catalog.foods, [chicken2.id, chicken2]]) },
+    swaps: new Map([[FOODS.pollo.id, chicken2.id]]),
+  }
+  const propose = (quantity: number) =>
+    consumptionProposal({ meal: 'lunch', view: swapView, eaters: ['u1'], stock: [item({ foodId: chicken2.id, quantity })], batch: null, date: DAY, started: false }).lines
+  const wanted = Math.round(mainsOf('u1', FOODS.pollo.id) * 10) / 10
+
+  it('sale del equivalente lo que alcanza y el resto de lo que pide la dieta', () => {
+    expect(amount(propose(1000), chicken2.id)).toBeCloseTo(wanted, 0)
+    expect(amount(propose(1000), FOODS.pollo.id)).toBeUndefined()
+    expect(amount(propose(10), chicken2.id)).toBe(10)
+    expect(amount(propose(10), FOODS.pollo.id)).toBeCloseTo(wanted - 10, 0)
+    expect(amount(propose(0), chicken2.id)).toBeUndefined()
+  })
+})

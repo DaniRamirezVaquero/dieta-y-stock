@@ -31,3 +31,11 @@ export const joinFoodGroup = (householdId: string, foodId: string, otherId: stri
 
 export const leaveFoodGroup = (householdId: string, foodId: string) =>
   write(() => supabase.rpc('leave_food_group', { hid: householdId, food: foodId }))
+
+// Qué hacer con el grupo al guardar la ficha: juntarlo con otro alimento (id), sacarlo o nada.
+export type GroupChange = { join: string } | { leave: true } | null
+
+export function saveGroupChange(householdId: string, foodId: string, change: GroupChange) {
+  if (!change) return null
+  return 'leave' in change ? leaveFoodGroup(householdId, foodId) : joinFoodGroup(householdId, foodId, change.join)
+}

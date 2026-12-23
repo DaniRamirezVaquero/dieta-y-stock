@@ -40,5 +40,6 @@ export function shoppingListFor(input: {
     aisles,
     today,
     marginPct,
+    swaps: statics.data.swaps,
   })
 }

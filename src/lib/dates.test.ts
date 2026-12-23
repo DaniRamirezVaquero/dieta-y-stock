@@ -13,6 +13,7 @@ import {
   isValidISODate,
   mondayOf,
   todayInMadrid,
+  dayClock,
   todayISO,
 } from './dates'
 
@@ -106,5 +107,26 @@ describe('formatDateRange', () => {
     expect(formatDateRange('2026-11-04', '2026-11-15')).toBe('4–15 nov')
     expect(formatDateRange('2026-10-28', '2026-11-08')).toBe('28 oct – 8 nov')
     expect(formatDateRange('2026-12-30', '2027-01-10')).toBe('30 dic 2026 – 10 ene 2027')
+  })
+})
+
+describe('dayClock', () => {
+  const at = (time: string) => new Date(`2026-11-21T${time}:00`)
+
+  it('antes del corte sigue siendo el final del día anterior', () => {
+    const clock = dayClock(at('01:00'), '04:00')
+    expect(todayISO(clock)).toBe('2026-11-20')
+    expect([clock.getHours(), clock.getMinutes()]).toEqual([23, 59])
+    expect(todayISO(dayClock(at('03:59')))).toBe('2026-11-20')
+  })
+
+  it('desde el corte es el día nuevo, con su hora', () => {
+    expect(dayClock(at('04:00'), '04:00')).toEqual(at('04:00'))
+    expect(dayClock(at('01:00'), '00:00')).toEqual(at('01:00'))
+  })
+
+  it('la noche del cambio de hora no pierde ni repite el día', () => {
+    expect(todayISO(dayClock(new Date('2026-10-25T02:30:00'), '04:00'))).toBe('2026-10-24')
+    expect(todayISO(dayClock(new Date('2027-03-28T03:00:00'), '04:00'))).toBe('2027-03-27')
   })
 })

@@ -159,6 +159,19 @@ function withReplacedSnack() {
 }
 
 describe('TodayPage', () => {
+  it('de madrugada, antes de la hora a la que empieza el día, sigue en el anterior', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(new Date(`${DAY}T01:00:00`).getTime() + 24 * 60 * 60 * 1000))
+    // La copia del móvil del usuario conectado en estas pruebas.
+    localStorage.setItem('day-cutoff:u1', '04:00')
+    mocks.fetchDayData.mockResolvedValue({ data: dayData(), error: null })
+    setup('/')
+
+    await screen.findAllByRole('article')
+    expect(mocks.fetchDayData).toHaveBeenCalledWith('h1', DAY)
+    expect(screen.queryByRole('link', { name: 'Volver a hoy' })).not.toBeInTheDocument()
+  })
+
   it('con el batido sin marcar, la comida apuntada no lo repite ni lo cuenta en su panel', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(`${DAY}T22:00:00`))

@@ -34,7 +34,7 @@ import { useDayPortions } from './today/useDayPortions'
 import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useFinishPack } from './today/useFinishPack'
 import { useMealTimes } from './today/useMealTimes'
-import { useNow } from './today/useNow'
+import { useAppNow } from './today/useAppNow'
 import { useOpenMeals } from './today/useOpenMeals'
 import { useScrollToMeal } from './today/useScrollToMeal'
 import { useThawReminders } from './today/useThawReminders'
@@ -121,7 +121,7 @@ export function TodayPage() {
   const householdId = membership?.householdId ?? null
   const inviteCode = usePendingInviteCode(householdId, membership?.role === 'admin')
   const [params] = useSearchParams()
-  const now = useNow()
+  const now = useAppNow()
   const today = todayISO(now)
   const requested = params.get(DAY_PARAM) ?? ''
   const date = isValidISODate(requested) ? requested : today

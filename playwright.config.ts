@@ -19,6 +19,8 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && npm run preview',
     url: 'http://localhost:4173',
+    // Sin corte de madrugada: los E2E calculan «hoy» con el calendario y no pueden depender de la hora de CI.
+    env: { VITE_DAY_CUTOFF: '00:00' },
     reuseExistingServer: !process.env.CI,
   },
 })

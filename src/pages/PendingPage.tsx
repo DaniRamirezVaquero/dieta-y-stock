@@ -23,7 +23,7 @@ import { useDayPortions, type DayPerson } from './today/useDayPortions'
 import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useMealTimes } from './today/useMealTimes'
 import { useMissingShopping } from './today/useMissingShopping'
-import { useNow } from './today/useNow'
+import { useAppNow } from './today/useAppNow'
 import { usePendingMeals, type PendingMealsState } from './today/usePendingMeals'
 import { useThawReminders } from './today/useThawReminders'
 
@@ -172,7 +172,7 @@ export function PendingPage() {
   const auth = useAuth()
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
-  const now = useNow()
+  const now = useAppNow()
   const today = todayISO(now)
   const day = useDayPortions(householdId, today)
   const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)

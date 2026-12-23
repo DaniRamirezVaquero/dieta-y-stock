@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { projectedDay } from '@/lib/dayProjection'
 import type { DayPerson } from '@/lib/dayView'
-import { todayInMadrid } from '@/lib/dates'
+import { dayClock, todayInMadrid } from '@/lib/dates'
 import { parseDecimal } from '@/lib/decimal'
 import {
   EXTRA_SIZES,
@@ -26,6 +26,7 @@ import { draftMacros, EMPTY_DRAFT, isEmptyDraft } from '@/lib/mealEstimateDraft'
 import { clearDraft, loadDraft, saveDraft } from '@/lib/mealEstimateStore'
 import type { MealTimes } from '@/lib/mealSchedule'
 import { addMacros, formatNumber, ZERO_MACROS, type Macros } from '@/lib/nutrition'
+import { useDayCutoff } from './useAppNow'
 import type { DayState } from './useDayPortions'
 
 export type ReadyDay = Extract<DayState, { status: 'ready' }>
@@ -111,7 +112,8 @@ function personMacros(draft: ExtraPersonDraft, away: boolean, target: Macros | n
 export type DayPreviewRow = { person: DayPerson; eaten: Macros; planned: Macros; target: Macros }
 
 export function useExtraMealForm({ householdId, day, date: loadedDate, editing, userId, times }: Params) {
-  const [now] = useState(() => new Date())
+  const cutoff = useDayCutoff()
+  const [now] = useState(() => dayClock(new Date(), cutoff))
   const today = todayInMadrid(now)
   const [created, setCreated] = useState<Food[]>([])
   const [state, setState] = useState(() => initialState(day, loadedDate, editing, userId, today, now))

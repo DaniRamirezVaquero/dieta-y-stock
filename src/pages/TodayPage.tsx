@@ -138,6 +138,7 @@ export function TodayPage() {
   // Lo que se acaba de añadir a una comida o quitar de ella, con su «Deshacer» (fase 36 C).
   const [added, setAdded] = useState<AdditionNotice | null>(null)
   const addedNotice = useRef<HTMLDivElement>(null)
+  const undoAdded = added?.undo
   const stock = day.status === 'ready' ? day.stock : null
   // El aviso del envase desaparece con su botón enfocado: el foco pasa al mensaje en lugar de perderse.
   useEffect(() => {
@@ -338,13 +339,12 @@ export function TodayPage() {
         message={added?.message ?? null}
         onDismiss={() => setAdded(null)}
         onUndo={
-          added
+          undoAdded
             ? () => {
                 setAdded(null)
-                const { undo } = added
-                undo().then((result) => {
+                undoAdded().then((result) => {
                   // Si deshacer falla se dice y se puede reintentar, en vez de dejar la comida como no estaba.
-                  if (result.error) setAdded({ message: result.error.message, undo })
+                  if (result.error) setAdded({ message: result.error.message, undo: undoAdded })
                   else if (day.status !== 'loading') day.reload()
                 })
               }

@@ -16,8 +16,8 @@ import { SearchStep } from './SearchStep'
 
 // Desde dónde se abre la hoja: el buscador, un alimento ya creado (vuelve de la pantalla de macros) o «Crear a mano».
 export type AddStart =
-  | { kind: 'search' }
-  | { kind: 'food'; foodId: string }
+  | { kind: 'search'; notice?: string }
+  | { kind: 'food'; foodId: string; error?: string }
   | { kind: 'manual'; name: string; choice: ItemKind | null }
 
 type Step =
@@ -49,7 +49,7 @@ type AddSheetProps = {
 export function AddSheet({ householdId, open, start, foods, listWeek, onFoodAdded, onHouseholdAdded, onCreateFood, onClose }: AddSheetProps) {
   const [step, setStep] = useState<Step>(() => (start.kind === 'manual' ? { ...start, query: null } : start))
   const [text, setText] = useState('')
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(start.kind === 'search' ? (start.notice ?? null) : null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const keyboard = useKeyboardViewport(open && step.kind === 'search')
@@ -161,6 +161,7 @@ export function AddSheet({ householdId, open, start, foods, listWeek, onFoodAdde
                 foods={foods.filter((food) => !food.household)}
                 listWeek={listWeek}
                 initialFoodId={step.foodId}
+                initialError={start.kind === 'food' && start.foodId === step.foodId ? start.error : undefined}
                 onAdded={onFoodAdded}
                 onCreateFood={(prefill) => onCreateFood(prefill)}
               />

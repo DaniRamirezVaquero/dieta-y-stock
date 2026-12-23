@@ -16,6 +16,8 @@ type AddFoodToListProps = {
   listWeek: string
   // Alimento con el que arranca (el elegido en el buscador o el recién creado).
   initialFoodId?: string
+  // Falló apuntarlo al crearlo: el alimento ya existe y solo queda añadirlo.
+  initialError?: string
   // Se llama con el alimento ya guardado: la lista recarga lo añadido a mano.
   onAdded: () => Promise<void>
   onCreateFood: OnCreateFood
@@ -27,13 +29,13 @@ const AMOUNT_ERROR_ID = 'add-food-amount-error'
 
 // Añade un alimento del catálogo a la lista con cantidad o «a ojo», sin pasar por la dieta. Se queda abierto
 // para añadir varios seguidos.
-export function AddFoodToList({ householdId, foods, listWeek, initialFoodId = '', onAdded, onCreateFood }: AddFoodToListProps) {
+export function AddFoodToList({ householdId, foods, listWeek, initialFoodId = '', initialError, onAdded, onCreateFood }: AddFoodToListProps) {
   const [foodId, setFoodId] = useState(initialFoodId)
   const [amountText, setAmountText] = useState('1')
   const [unitKey, setUnitKey] = useState('')
   const [amountError, setAmountError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [outcome, setOutcome] = useState<Outcome | null>(initialError ? { kind: 'error', message: initialError } : null)
 
   const sorted = useMemo(() => [...foods].sort((a, b) => a.name.localeCompare(b.name, 'es')), [foods])
   const food = foods.find((candidate) => candidate.id === foodId) ?? null

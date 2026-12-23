@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => ({
   setFoodStore: vi.fn(),
   removeShoppingExtras: vi.fn(),
   addShoppingSkip: vi.fn(),
+  addShoppingExtra: vi.fn(),
   removeShoppingSkip: vi.fn(),
 }))
 
@@ -72,7 +73,7 @@ vi.mock('@/lib/mercadona', () => ({
   fetchMercadonaAisles: mocks.fetchMercadonaAisles,
 }))
 vi.mock('@/lib/stock', () => ({ addStock: mocks.addStock, undoPurchase: mocks.undoPurchase }))
-vi.mock('@/lib/shoppingExtrasData', () => ({ removeShoppingExtras: mocks.removeShoppingExtras, addShoppingExtra: vi.fn() }))
+vi.mock('@/lib/shoppingExtrasData', () => ({ removeShoppingExtras: mocks.removeShoppingExtras, addShoppingExtra: mocks.addShoppingExtra }))
 vi.mock('@/lib/shoppingSkips', () => ({ addShoppingSkip: mocks.addShoppingSkip, removeShoppingSkip: mocks.removeShoppingSkip }))
 vi.mock('@/lib/foodPresence', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/foodPresence')>()),
@@ -1917,11 +1918,27 @@ describe('ShoppingPage crear un alimento sin salir de la lista', () => {
   }
 
   beforeEach(() => {
+    mocks.addShoppingExtra.mockReset().mockResolvedValue({ data: null, error: null })
     mocks.searchMercadonaProducts.mockResolvedValue(ok([]))
     mocks.createFood.mockResolvedValue({ food: tofu, savedId: tofu.id, error: null })
   })
 
-  it('desde «Añadir a la lista» vuelve con el alimento elegido en la hoja', async () => {
+  async function fillAndSave(user: User, quantity?: string) {
+    await openManualFood()
+    await user.type(screen.getByLabelText(/^kcal/i), '76')
+    await user.type(screen.getByLabelText(/^proteína/i), '8')
+    await user.type(screen.getByLabelText(/^hidratos/i), '2')
+    await user.type(screen.getByLabelText(/^grasa/i), '4')
+    if (quantity !== undefined) {
+      await user.click(screen.getByRole('button', { name: /A ojo/ }))
+      await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: /Gramos/ }))
+      await user.clear(screen.getByRole('textbox', { name: /^Cantidad para la compra/ }))
+      await user.type(screen.getByRole('textbox', { name: /^Cantidad para la compra/ }), quantity)
+    }
+    await user.click(screen.getByRole('button', { name: 'Guardar y añadir' }))
+  }
+
+  it('desde «Añadir a la lista» pide la cantidad en la ficha y lo apunta al guardar', async () => {
     const { user } = setup()
     await openAddToList(user)
     await openCreate(user, 'Tofu')
@@ -1930,11 +1947,35 @@ describe('ShoppingPage crear un alimento sin salir de la lista', () => {
     // Con las tarjetas arriba para poder cambiar a «Otra cosa de casa».
     expect(screen.getByRole('button', { name: /^Un alimento/ })).toHaveAttribute('aria-pressed', 'true')
 
-    await save(user)
+    await fillAndSave(user, '400')
 
-    expect(await screen.findByRole('button', { name: /^Alimento Tofu/ })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Añadir un alimento' })).toBeInTheDocument()
+    expect(await screen.findByText('«Tofu · 400 g» está en la lista.')).toBeInTheDocument()
+    expect(mocks.addShoppingExtra).toHaveBeenCalledWith('h1', 'f-tofu', MONDAY, 400)
     expect(screen.queryByRole('heading', { name: 'Nuevo alimento' })).not.toBeInTheDocument()
+  })
+
+  it('sin unidades propias se apunta «a ojo» sin escribir nada', async () => {
+    const { user } = setup()
+    await openAddToList(user)
+    await openCreate(user, 'Tofu')
+
+    await fillAndSave(user)
+
+    expect(await screen.findByText('«Tofu · a ojo» está en la lista.')).toBeInTheDocument()
+    expect(mocks.addShoppingExtra).toHaveBeenCalledWith('h1', 'f-tofu', MONDAY, null)
+  })
+
+  it('si apuntarlo falla, deja el alimento elegido sin volver a crearlo', async () => {
+    mocks.addShoppingExtra.mockResolvedValue({ data: null, error: { message: 'No se pudo añadir.' } })
+    const { user } = setup()
+    await openAddToList(user)
+    await openCreate(user, 'Tofu')
+
+    await fillAndSave(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo añadir.')
+    expect(screen.getByRole('button', { name: /^Alimento Tofu/ })).toBeInTheDocument()
+    expect(mocks.createFood).toHaveBeenCalledTimes(1)
   })
 
   it('cancelar la pantalla de macros devuelve a la hoja con lo escrito', async () => {

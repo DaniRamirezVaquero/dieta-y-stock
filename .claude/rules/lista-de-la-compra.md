@@ -22,6 +22,7 @@ paths:
 
 ## Lo añadido y lo saltado
 
+- **Alimento nuevo desde el «+»** (#147): la ficha pide la cantidad (`NewFoodAmountField`, `newFoodAmount.ts`) y al guardar se apunta; si apuntarlo falla, la hoja lo deja elegido sin recrearlo. Desde las filas («Cambiar por») no se pide.
 - **Productos de la casa**: son `foods` con `is_household` y `presence`; en la lista mientras no «haya». `fetchFoods` los excluye salvo `{ withHousehold: true }`. La cantidad vive en `food_presence.want_qty` (se conserva al comprar). RPC `create_household_item`, `add_household_item`, `set_household_quantity`; marcar «No hay» en Stock los mete en la lista (no usar `shopping_extras`, cuya RLS los rechaza). Quitar de la lista borra el alimento, aplazado (`useDeferredRemoval`).
 - **Comida a mano** (`shopping_extras`, sin FK directa a `households`): `list_week` = desde qué semana; **se arrastra hasta comprarse o quitarse**. La borran triggers al comprar, no el cliente. No entra en avisos ni lleva margen.
 - **«Esta vez no»** (`shopping_skips`): oculta la fila de esa semana, también lo añadido a mano; `private.missing_items` calla los avisos de esa semana.

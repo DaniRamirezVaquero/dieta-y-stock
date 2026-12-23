@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   fetchStock: vi.fn(),
   setStockQuantity: vi.fn(),
+  moveStock: vi.fn(),
+  openStock: vi.fn(),
   spendFoodStock: vi.fn(),
   fetchFoods: vi.fn(),
   fetchDishes: vi.fn(),
@@ -24,6 +26,8 @@ vi.mock('@/lib/stock', () => ({
   fetchStock: mocks.fetchStock,
   setStockQuantity: mocks.setStockQuantity,
   spendFoodStock: mocks.spendFoodStock,
+  moveStock: mocks.moveStock,
+  openStock: mocks.openStock,
 }))
 vi.mock('@/lib/foods', () => ({ fetchFoods: mocks.fetchFoods }))
 vi.mock('@/lib/foodPresence', async (importOriginal) => ({
@@ -143,6 +147,30 @@ describe('StockFoodPage', () => {
     const section = (await screen.findByRole('heading', { name: 'Envases' })).closest('section') as HTMLElement
     const rows = within(section).getAllByRole('link')
     expect(rows.map((row) => row.textContent)).toEqual([expect.stringMatching(/^Abierto hoy450/), expect.stringMatching(/^Cerrado300/)])
+  })
+
+  it('con un solo envase se traslada y se abre desde la ficha, y el traslado se deshace', async () => {
+    mocks.fetchStock.mockResolvedValue(ok([item({ id: 'a', quantity: 500 })]))
+    mocks.moveStock.mockResolvedValue(ok(null))
+    mocks.openStock.mockResolvedValue(ok('a'))
+    setup(FOODS.pollo.id)
+    await screen.findByRole('heading', { name: 'Envases' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Congelador' }))
+    expect(mocks.moveStock).toHaveBeenCalledWith('h1', 'a', 'freezer')
+    expect(await screen.findByText(`${FOODS.pollo.name}: ahora en congelador.`)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(mocks.moveStock).toHaveBeenCalledWith('h1', 'a', 'fridge')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Marcar abierto' }))
+    expect(mocks.openStock).toHaveBeenCalledWith('h1', 'a')
+  })
+
+  it('con varios envases no ofrece trasladar ni abrir: no se sabría cuál', async () => {
+    setup(FOODS.pollo.id)
+    await screen.findByRole('heading', { name: 'Envases' })
+    expect(screen.queryByRole('group', { name: 'Mover a' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marcar abierto' })).not.toBeInTheDocument()
   })
 
   it('el nombre va en una línea y un toque lo despliega entero', async () => {

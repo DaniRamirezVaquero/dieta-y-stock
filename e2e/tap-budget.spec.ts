@@ -155,7 +155,7 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   taps = new Taps()
   await taps.tap(mealCard(page, 'Desayuno').getByRole('button', { name: 'Más acciones de esta comida' }))
   await taps.tap(page.getByRole('menuitem', { name: 'Deshacer' }))
-  await expect(mealCard(page, 'Desayuno').getByRole('link', { name: /^H(e|emos) comido esto$/ })).toBeVisible()
+  await expect(page.getByText(/^Confirmación deshecha\./)).toBeVisible()
   taps.within('deshacer')
 
   // Hoy · Saltarse la siguiente comida pendiente (a las 11:30 la media mañana es la de «Ahora»).

@@ -296,8 +296,8 @@ test('consumo: «Se acabó» de lo «a ojo» al confirmar lo quita de Stock y de
   const reviewStock = page.getByRole('button', { name: /^Revisar stock/ })
   if ((await reviewStock.getAttribute('aria-expanded')) === 'false') await reviewStock.click()
   const byEye = page.getByRole('group', { name: 'A ojo' })
-  await byEye.getByRole('button', { name: 'Se acabó Espinacas frescas' }).click()
-  await expect(byEye.getByRole('button', { name: 'Deshacer Espinacas frescas' })).toBeVisible()
+  await byEye.getByRole('button', { name: 'No queda: Espinacas frescas' }).click()
+  await expect(byEye.getByRole('button', { name: 'Deshacer: No queda Espinacas frescas' })).toBeVisible()
   await page.getByRole('button', { name: 'Confirmar' }).click()
   const lunch = mealCard(page, 'Lentejas con verduras y pollo')
   await expand(page, 'Lentejas con verduras y pollo')
@@ -312,7 +312,7 @@ test('consumo: «Se acabó» de lo «a ojo» al confirmar lo quita de Stock y de
   await expand(page, 'Lentejas con verduras y pollo')
   await lunch.getByRole('button', { name: 'Más acciones de esta comida' }).click()
   await lunch.getByRole('menuitem', { name: /^Cambiar/ }).click()
-  await expect(page.getByRole('button', { name: 'Deshacer Espinacas frescas' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Deshacer: No queda Espinacas frescas' })).toBeVisible()
 
   // Deshacer la comida las devuelve a «hay».
   await page.goto('/')

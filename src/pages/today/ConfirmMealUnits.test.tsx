@@ -190,9 +190,9 @@ describe('ConfirmMealPage · unidades caseras y «Se acabó»', () => {
     expect(screen.getByRole('textbox', { name: 'Espinacas frescas · Daniel' })).toBeInTheDocument()
     expect(card.getByText(/Espinacas frescas/)).toBeInTheDocument()
     // Una sola fila por alimento aunque coman dos.
-    expect(card.getAllByRole('button', { name: /Se acabó Espinacas frescas/ })).toHaveLength(1)
-    await user.click(card.getByRole('button', { name: 'Se acabó Espinacas frescas' }))
-    expect(card.getByRole('button', { name: 'Deshacer Espinacas frescas' })).toBeInTheDocument()
+    expect(card.getAllByRole('button', { name: /: Espinacas frescas$/ })).toHaveLength(1)
+    await user.click(card.getByRole('button', { name: 'No queda: Espinacas frescas' }))
+    expect(card.getByRole('button', { name: 'Deshacer: No queda Espinacas frescas' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
     await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalled())
@@ -205,8 +205,8 @@ describe('ConfirmMealPage · unidades caseras y «Se acabó»', () => {
   it('«Deshacer» quita la marca y no manda nada', async () => {
     const user = userEvent.setup()
     setup(`/comida/${DAY}/lunch`)
-    await user.click(await screen.findByRole('button', { name: 'Se acabó Espinacas frescas' }))
-    await user.click(screen.getByRole('button', { name: 'Deshacer Espinacas frescas' }))
+    await user.click(await screen.findByRole('button', { name: 'No queda: Espinacas frescas' }))
+    await user.click(screen.getByRole('button', { name: 'Deshacer: No queda Espinacas frescas' }))
     await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
     await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalled())
     expect(sentInput().finished).toEqual([])
@@ -250,7 +250,7 @@ describe('ConfirmMealPage · unidades caseras y «Se acabó»', () => {
     setup(`/comida/${DAY}/lunch?para=u1&editar=1`)
 
     const card = within(await screen.findByRole('group', { name: 'A ojo' }))
-    await user.click(card.getByRole('button', { name: 'Deshacer Espinacas frescas' }))
+    await user.click(card.getByRole('button', { name: 'Deshacer: No queda Espinacas frescas' }))
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(() => expect(mocks.replaceMealConfirmation).toHaveBeenCalled())
     expect(mocks.replaceMealConfirmation.mock.calls[0][1].finished).toEqual([])

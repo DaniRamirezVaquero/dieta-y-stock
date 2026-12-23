@@ -1,7 +1,7 @@
 -- Fase 35b (C): «Se acabó» de un alimento por envase al confirmar, y su deshacer.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(26);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -128,6 +128,27 @@ select throws_ok(pg_temp.sql_conf(-5, 'lunch', jsonb_build_array(pg_temp.t('ajen
   '7: un alimento de otra casa no vale');
 reset role;
 select is(pg_temp.qty(pg_temp.t('ajeno_item')), 300::numeric, '7: su envase no se toca');
+
+
+-- 8. #143: varios envases cerrados en una fila; «Se acabó» gasta uno solo
+select pg_temp.login(pg_temp.a());
+select set_config('test.leche', public.save_food(pg_temp.hid(), jsonb_build_object('name', 'Leche', 'category', 'other',
+  'kcal_100g', 46, 'protein_100g', 3, 'carbs_100g', 5, 'fat_100g', 1.6, 'default_store', 'mercadona',
+  'default_location', 'pantry', 'is_pantry_staple', false, 'stock_mode', 'by_pack', 'purchase_unit', 'brick'),
+  '[{"name": "brick", "grams": 1000}]')::text, true);
+select set_config('test.bricks', pg_temp.pack(pg_temp.t('leche'), 3000, false)::text, true);
+select lives_ok(pg_temp.sql_conf(-6, 'lunch', jsonb_build_array(pg_temp.t('leche'))), '8: confirma');
+select is(pg_temp.qty(pg_temp.t('bricks')), 2000::numeric, '8: baja un solo envase');
+select lives_ok(pg_temp.sql_conf(-6, 'dinner', jsonb_build_array(pg_temp.t('leche'))), '8: y otro en otra comida');
+select pg_temp.undo(-6, 'lunch');
+select is(pg_temp.qty(pg_temp.t('bricks')), 2000::numeric, '8: deshacer la primera devuelve su envase, no el de la otra');
+select pg_temp.undo(-6, 'dinner');
+select is(pg_temp.qty(pg_temp.t('bricks')), 3000::numeric, '8: y la segunda el suyo');
+select pg_temp.conf(-6, 'lunch', jsonb_build_array(pg_temp.t('leche')));
+select public.set_stock_quantity(pg_temp.hid(), pg_temp.t('bricks'), 1000, 'adjust');
+select is(pg_temp.qty(pg_temp.t('bricks')), 1000::numeric, '8: recontado a mano');
+select pg_temp.undo(-6, 'lunch');
+select is(pg_temp.qty(pg_temp.t('bricks')), 1000::numeric, '8: tras un recuento deshacer no lo toca');
 
 select * from finish();
 rollback;

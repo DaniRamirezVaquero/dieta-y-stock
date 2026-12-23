@@ -45,6 +45,8 @@ test('admin crea la casa y la pareja se une como consulta', async ({ page }, tes
 
 test('el foco de teclado es visible', async ({ page }) => {
   await page.goto('/entrar')
+  // Sin formulario pintado el tabulador no tiene a dónde ir y no hay nada enfocado.
+  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
 
   await page.keyboard.press('Tab')
 

@@ -305,7 +305,7 @@ export function OwnOptionForm({
   if (newFood.creating) {
     return (
       <QuickFoodForm
-        initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null })}
+        initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null, skipNameSearch: newFood.prefill.manual })}
         backLabel="Volver a la opción nueva"
         context="Para la opción nueva"
         busy={newFood.busy}

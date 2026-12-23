@@ -357,7 +357,7 @@ export function AddStockPage() {
       <>
         {live}
         <QuickFoodForm
-          initial={quickFoodDraft({ name: creatingPrefill.name, mercadonaProduct: creatingPrefill.product ?? null, location })}
+          initial={quickFoodDraft({ name: creatingPrefill.name, mercadonaProduct: creatingPrefill.product ?? null, skipNameSearch: creatingPrefill.manual, location })}
           backLabel="Volver a añadir al stock"
           context="Para añadir al stock"
           busy={creatingBusy}

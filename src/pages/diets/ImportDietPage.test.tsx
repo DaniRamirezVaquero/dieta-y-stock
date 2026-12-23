@@ -872,9 +872,9 @@ describe('ImportDietPage', () => {
       await userEvent.click(await screen.findByRole('button', { name: /^Kéfir/ }))
       await openManualFood()
       await userEvent.type(await screen.findByLabelText('Kcal'), '61')
-      await userEvent.type(screen.getByLabelText('Proteína (g)'), '3')
-      await userEvent.type(screen.getByLabelText('Hidratos (g)'), '4')
-      await userEvent.type(screen.getByLabelText('Grasa (g)'), '3')
+      await userEvent.type(screen.getByLabelText('Proteína en gramos'), '3')
+      await userEvent.type(screen.getByLabelText('Hidratos en gramos'), '4')
+      await userEvent.type(screen.getByLabelText('Grasa en gramos'), '3')
       await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
       await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
 

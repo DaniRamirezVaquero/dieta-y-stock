@@ -25,7 +25,9 @@ export function useFoodNameStep(
   fichaInvalid: boolean,
 ) {
   // Solo cuenta cómo llega el borrador: quitar luego el producto o vaciar los macros no devuelve al paso.
-  const [opened, setOpened] = useState(() => config === undefined || draft.mercadonaProduct !== null || !isBlankMacros(draft))
+  const [opened, setOpened] = useState(
+    () => config === undefined || draft.skipNameSearch === true || draft.mercadonaProduct !== null || !isBlankMacros(draft),
+  )
   const active = !opened
   const search = useFoodNameSearch(draft.name, config?.foods ?? NO_FOODS, { enabled: active })
   // Resto de la ficha (llega al abrirla) y a qué parte lleva el foco entonces (sin foco si se abre sola: se sigue escribiendo el nombre).

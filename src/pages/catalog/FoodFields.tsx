@@ -8,8 +8,10 @@ import { withStockProposal, type FoodDraft, type FoodField } from '@/lib/foods'
 import { kcalFromMacros, kcalMismatch, parseDecimal } from '@/lib/nutrition'
 import { FoodMoreSettings } from './FoodMoreSettings'
 import { FoodNameSearch } from './FoodNameSearch'
+import { MacroFields } from './MacroFields'
 import { MercadonaSection } from './MercadonaSection'
 import { MacroLookupNotice } from './MacroLookupNotice'
+import { StockModeSection } from './StockModeSection'
 import { SuggestDataButton } from './SuggestDataButton'
 import { useFoodDefaults } from './useFoodDefaults'
 import { useFoodMacroLookup } from './useFoodMacroLookup'
@@ -21,7 +23,8 @@ const STORE_OPTIONS = options(STORE_LABEL)
 const LOCATION_OPTIONS = options(LOCATION_LABEL)
 const CATEGORY_PROPOSED = 'Propuesto por sus macros'
 const LOCATION_PROPOSED = 'Propuesto por su tipo y tienda'
-const MACRO_FIELDS = ['kcal', 'protein', 'carbs', 'fat'] as const
+// Campos de la ficha que, si fallan al guardar, obligan a abrirla desde el paso de búsqueda.
+const FICHA_FIELDS = ['kcal', 'protein', 'carbs', 'fat', 'packName', 'packGrams'] as const
 const SEARCH_HINT = 'Lo buscamos en tus alimentos y en Mercadona.'
 
 // Aviso (no bloqueo) si las kcal no cuadran con las macros escritas.
@@ -39,7 +42,6 @@ type FoodFieldsProps = {
   onChange: (change: Partial<FoodDraft>) => void
   // id del mensaje de error si ese campo es el que falla.
   invalid: (field: FoodField) => string | undefined
-  // false al importar una dieta: import_diet no guarda «Cómo se gasta» y la elección se perdería.
   // Se pinta justo debajo del nombre (p. ej. un aviso de alimentos parecidos).
   nameNotice?: ReactNode
   // Alimento nuevo: el nombre es un buscador (tus alimentos y Mercadona) y la ficha se abre al elegir, crear a mano o sin resultados.
@@ -48,6 +50,8 @@ type FoodFieldsProps = {
   macrosFromProduct?: boolean
   // Casa del alimento: con ella, la ficha de un alimento guardado deja añadir más productos que sirvan (fase 34 C).
   householdId?: string
+  // La barra de «Guardar»: no se pinta mientras se busca por nombre, para no tapar «Crear a mano».
+  footer?: ReactNode
 }
 
 // Zona de aviso siempre montada que no ocupa hueco vacía. Las de junto a cada control no se anuncian: ya lo hace el
@@ -76,6 +80,7 @@ export function FoodFields({
   nameSearch,
   macrosFromProduct = false,
   householdId,
+  footer,
 }: FoodFieldsProps) {
   // Un alimento nuevo propone «Cómo se gasta» y «Abierto dura» mientras la persona no los toque.
   const defaults = useFoodDefaults(draft, (patch) => onChange(withStockProposal(draft, patch)))
@@ -89,7 +94,7 @@ export function FoodFields({
     macrosAsked.current = true
     if (draft.mercadonaProduct && isBlankMacros(draft)) void mercadona.bringMacros(draft.mercadonaProduct)
   }, [macrosFromProduct, draft, mercadona])
-  const { active: searching, search, linkTo, setRest, open } = useFoodNameStep(draft, nameSearch, MACRO_FIELDS.some((field) => invalid(field) !== undefined))
+  const { active: searching, search, linkTo, setRest, open } = useFoodNameStep(draft, nameSearch, FICHA_FIELDS.some((field) => invalid(field) !== undefined))
   const lookup = useFoodMacroLookup(draft, change, !searching)
   return (
     <>
@@ -135,44 +140,8 @@ export function FoodFields({
                 onUndo={lookup.undo}
                 onDismiss={lookup.dismiss}
               />
-              <div className="grid grid-cols-2 gap-2">
-                <Field
-                  label="Kcal"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  className="tabular-nums"
-                  errorId={invalid('kcal')}
-                  value={draft.kcal}
-                  onChange={(event) => change({ kcal: event.target.value })}
-                />
-                <Field
-                  label="Proteína (g)"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  className="tabular-nums"
-                  errorId={invalid('protein')}
-                  value={draft.protein}
-                  onChange={(event) => change({ protein: event.target.value })}
-                />
-                <Field
-                  label="Hidratos (g)"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  className="tabular-nums"
-                  errorId={invalid('carbs')}
-                  value={draft.carbs}
-                  onChange={(event) => change({ carbs: event.target.value })}
-                />
-                <Field
-                  label="Grasa (g)"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  className="tabular-nums"
-                  errorId={invalid('fat')}
-                  value={draft.fat}
-                  onChange={(event) => change({ fat: event.target.value })}
-                />
-              </div>
+              <p className="text-label font-normal text-muted-foreground">Los cuatro son obligatorios. En gramos, salvo las kcal.</p>
+              <MacroFields draft={draft} onChange={change} invalid={invalid} />
               <Proposed show live>
                 {macrosProposal(draft, defaults.categoryProposed, defaults.locationProposed)}
               </Proposed>
@@ -212,10 +181,13 @@ export function FoodFields({
               />
               <Proposed show={defaults.locationProposed}>{LOCATION_PROPOSED}</Proposed>
             </div>
+            <StockModeSection draft={draft} onChange={change} invalid={invalid} />
             <FoodMoreSettings draft={draft} onChange={change} invalid={invalid} />
           </div>
         </>
       )}
+      {/* Mientras se busca solo sale si hay un error que enseñar (Intro con el nombre vacío). */}
+      {(!searching || invalid('name') !== undefined) && footer}
     </>
   )
 }

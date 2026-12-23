@@ -140,7 +140,7 @@ describe('foods', () => {
     it('valida cada macro', () => {
       expect(messageOf(validDraft({ kcal: '950' }))).toBe('Revisa las kcal: entre 0 y 900.')
       expect(messageOf(validDraft({ protein: 'x' }))).toBe('Revisa la proteína: entre 0 y 100 g.')
-      expect(messageOf(validDraft({ carbs: '' }))).toBe('Revisa los hidratos: entre 0 y 100 g.')
+      expect(messageOf(validDraft({ carbs: '-1' }))).toBe('Revisa los hidratos: entre 0 y 100 g.')
       expect(messageOf(validDraft({ fat: '101' }))).toBe('Revisa la grasa: entre 0 y 100 g.')
     })
 

@@ -183,9 +183,9 @@ test('añadir al stock: crear el alimento sin salir conserva lo escrito', async 
   await expect(page.getByRole('heading', { name: 'Nuevo alimento' })).toBeVisible()
   await openManualFood(page, 'Requesón E2E')
   await page.getByLabel('Kcal').fill('98')
-  await page.getByLabel('Proteína (g)').fill('11')
-  await page.getByLabel('Hidratos (g)').fill('3,4')
-  await page.getByLabel('Grasa (g)').fill('4,3')
+  await page.getByLabel('Proteína en gramos').fill('11')
+  await page.getByLabel('Hidratos en gramos').fill('3,4')
+  await page.getByLabel('Grasa en gramos').fill('4,3')
   await page.getByRole('button', { name: 'Guardar y usar' }).click()
 
   await expect(page.getByRole('heading', { name: 'Añadir al stock' })).toBeVisible()

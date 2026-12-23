@@ -26,13 +26,14 @@ function setup(props: Partial<React.ComponentProps<typeof QuickFoodForm>> = {}) 
 describe('QuickFoodForm', () => {
   it('sin nombre no envía y muestra el error', async () => {
     const { onSubmit, user } = setup()
+    await user.type(screen.getByLabelText('Nombre'), '{Enter}')
     await user.click(screen.getByRole('button', { name: 'Guardar y usar' }))
     expect(onSubmit).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent('Escribe el nombre del alimento.')
   })
 
   it('con datos válidos envía el borrador y la entrada validada', async () => {
-    const { onSubmit, user } = setup({ initial: quickFoodDraft({ name: 'Pan' }) })
+    const { onSubmit, user } = setup({ initial: quickFoodDraft({ name: 'Arroz' }) })
     await openManualFood()
     await user.type(screen.getByLabelText(/^kcal/i), '240')
     await user.type(screen.getByLabelText(/^proteína/i), '9')
@@ -40,7 +41,7 @@ describe('QuickFoodForm', () => {
     await user.type(screen.getByLabelText(/^grasa/i), '2')
     await user.click(screen.getByRole('button', { name: 'Guardar y usar' }))
     expect(onSubmit).toHaveBeenCalledTimes(1)
-    expect(onSubmit.mock.calls[0][1].food).toMatchObject({ name: 'Pan', kcal_100g: 240 })
+    expect(onSubmit.mock.calls[0][1].food).toMatchObject({ name: 'Arroz', kcal_100g: 240 })
   })
 
   it('un alimento que llega con tienda y sitio ya sale con su propuesta de «Cómo se gasta»', async () => {
@@ -58,14 +59,17 @@ describe('QuickFoodForm', () => {
   })
 
   it('«Volver…» cancela y se muestra el error del padre', async () => {
-    const { onCancel, user } = setup({ error: { message: 'Ya tienes un alimento con ese nombre.' } })
+    const { onCancel, user } = setup({
+      initial: quickFoodDraft({ skipNameSearch: true }),
+      error: { message: 'Ya tienes un alimento con ese nombre.' },
+    })
     expect(screen.getByRole('alert')).toHaveTextContent('Ya tienes un alimento')
     await user.click(screen.getByRole('button', { name: 'Volver al plato' }))
     expect(onCancel).toHaveBeenCalled()
   })
 
   it('ocupado: el botón se bloquea', () => {
-    setup({ busy: true })
+    setup({ initial: quickFoodDraft({ skipNameSearch: true }), busy: true })
     expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled()
   })
 })
@@ -98,5 +102,19 @@ describe('QuickFoodForm con un producto ya elegido', () => {
     expect(screen.getByLabelText(/^kcal/i)).toHaveValue('')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar y usar' }))
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(1)
+  })
+})
+
+describe('QuickFoodForm tras «Crear a mano»', () => {
+  it('abre la ficha directamente, con «Guardar», sin volver a buscar', () => {
+    setup({ initial: quickFoodDraft({ name: 'Tortitas', skipNameSearch: true }) })
+    expect(screen.getByText('Tipo')).toBeInTheDocument()
+    expect(screen.queryByText('Lo buscamos en tus alimentos y en Mercadona.')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Guardar y usar' })).toBeInTheDocument()
+  })
+
+  it('mientras busca no sale «Guardar», para no tapar «Crear a mano»', () => {
+    setup({ initial: quickFoodDraft({ name: 'Tortitas' }) })
+    expect(screen.queryByRole('button', { name: 'Guardar y usar' })).toBeNull()
   })
 })

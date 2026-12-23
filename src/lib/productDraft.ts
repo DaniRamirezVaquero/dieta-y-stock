@@ -5,7 +5,8 @@ import { formatNumber } from '@/lib/nutrition'
 import { DEFAULT_PURCHASE_STEP_G } from '@/lib/purchaseRounding'
 
 // Con qué arranca la ficha de un alimento nuevo pedido desde un desplegable.
-export type FoodPrefill = { name: string; product?: MercadonaProduct }
+// manual: se pidió «Crear a mano» tras buscar, así que la ficha no vuelve a buscar.
+export type FoodPrefill = { name: string; product?: MercadonaProduct; manual?: boolean }
 
 const NO_WEIGHT_HINT = 'Este producto no indica su peso.'
 const TOO_HEAVY_HINT = `El envase pesa más de ${formatNumber(UNIT_GRAMS_MAX / 1000)} kg.`

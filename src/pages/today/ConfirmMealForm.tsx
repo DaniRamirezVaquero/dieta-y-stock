@@ -970,7 +970,7 @@ export function ConfirmMealForm(props: FormProps) {
   if (newFood.creating) {
     return (
       <QuickFoodForm
-        initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null })}
+        initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null, skipNameSearch: newFood.prefill.manual })}
         backLabel="Volver a la comida"
         context="Para «Comí otra cosa»"
         busy={newFood.busy}

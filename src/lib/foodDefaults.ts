@@ -6,6 +6,8 @@ const PROTEIN_MIN_G = 15
 const PROTEIN_MIN_SHARE = 0.4
 const CARBS_MIN_G = 40
 const CARBS_MIN_SHARE = 0.5
+// Con menos hidratos que esto, el reparto de kcal no basta: un tomate (3,5 g) no es un hidrato; una patata (17 g), sí.
+const CARBS_SHARE_MIN_G = 15
 // Calorías por gramo de proteína y de hidrato.
 const KCAL_PER_G = 4
 
@@ -21,7 +23,7 @@ export function suggestCategory({ kcal, protein, carbs, fat }: Macros): FoodCate
   const total = kcal > 0 ? kcal : kcalFromMacros({ protein, carbs, fat })
   if (total <= 0) return null
   if (protein >= PROTEIN_MIN_G && (protein * KCAL_PER_G) / total >= PROTEIN_MIN_SHARE) return 'protein'
-  if (carbs >= CARBS_MIN_G || (carbs * KCAL_PER_G) / total >= CARBS_MIN_SHARE) return 'carb'
+  if (carbs >= CARBS_MIN_G || (carbs >= CARBS_SHARE_MIN_G && (carbs * KCAL_PER_G) / total >= CARBS_MIN_SHARE)) return 'carb'
   return null
 }
 

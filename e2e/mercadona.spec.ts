@@ -84,7 +84,7 @@ test('Mercadona: vincular en la ficha, macros, lista con el producto y ticket co
   await page.getByRole('button', { name: 'Sustituir' }).click()
   await expect(page.getByText(/Macros por 100 g de Open Food Facts: 63 kcal/)).toBeVisible()
   await expect(page.getByLabel('Kcal')).toHaveValue('63')
-  await expect(page.getByLabel('Proteína (g)')).toHaveValue('4,3')
+  await expect(page.getByLabel('Proteína en gramos')).toHaveValue('4,3')
   await saveFood(page)
   await openFood(page, 'yogur natural', /^Yogur natural(?! 0)/)
   await expect(page.getByText('Pack 6 × 125 g · 750 g')).toBeVisible()

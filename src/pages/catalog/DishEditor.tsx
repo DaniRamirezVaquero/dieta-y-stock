@@ -143,6 +143,7 @@ export function DishEditor({
           initial={quickFoodDraft({
             name: creatingPrefill.name,
             mercadonaProduct: creatingPrefill.product ?? null,
+            skipNameSearch: creatingPrefill.manual,
             category: categoryForRole(creatingIngredient.role),
           })}
           backLabel="Volver al plato"

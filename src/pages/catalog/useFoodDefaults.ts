@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { FoodCategory, FoodKeeping, StorageLocation } from '@/lib/catalogLabels'
 import { draftMacros, suggestCategory, suggestKeeping, suggestLocation } from '@/lib/foodDefaults'
 import type { FoodDraft } from '@/lib/foods'
+import { isStapleName } from '@/lib/stockDefaults'
 
 type Change = Partial<FoodDraft>
 type Proposed = { category: FoodCategory | null; location: StorageLocation | null; keeping: FoodKeeping | null }
@@ -53,7 +54,8 @@ export function useFoodDefaults(draft: FoodDraft, onChange: (change: Change) => 
       return onChange({ ...patch, ...extra })
     }
 
-    const category = suggestCategory(macros)
+    // Las especias tienen muchos hidratos, pero no son el hidrato de ninguna comida.
+    const category = isStapleName(merged.name) ? null : suggestCategory(macros)
     const categoryFree = !touched.current.category && (merged.category === initialCategory.current || merged.category === before.category)
     if (category !== null && categoryFree && category !== merged.category) {
       extra.category = category

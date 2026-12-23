@@ -33,7 +33,7 @@ Alimentos, ficha y platos en `alimentos-y-platos.md`.
 - Lo que queda vacío se completa solo en **macros** (los cuatro, si están los cuatro vacíos) y **gramos de unidades existentes**; nunca se pisa lo escrito. `useFoodDataJob` reutiliza `diet_import_jobs`.
 - `alternativas` → `altGroup`, la primera marcada. La bebida del desayuno se propone, no la fija el prompt. `repite` → `expandRepeats` (lo que no lleva a nada se descarta sin error).
 - `copy_diet_days`: nunca pisa un bloque; copia `selected`, `is_own`, `alt_group` (**y cualquier columna nueva**).
-- `import_diet` no guarda `mercadona_product_id`.
+- `import_diet` guarda `mercadona_product_id` y `purchase_unit` (#138); sigue sin guardar paso de ración, unidad de ración ni «Abierto, va a».
 
 ## Genéricos
 

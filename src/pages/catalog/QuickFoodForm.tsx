@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { BackButton } from '@/components/BackLink'
 import { KindCards } from '@/components/KindCards'
 import { PageHeader } from '@/components/PageHeader'
+import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
 import { validateFoodDraft, withStockProposal, type FoodDraft, type FoodField, type SaveFoodInput } from '@/lib/foods'
 import { focusInvalid } from '@/lib/forms'
@@ -23,6 +24,8 @@ type QuickFoodFormProps = {
   onCancel: () => void
   // Con él, arriba salen las tarjetas «¿Qué es?» (un alimento, ya elegida) para cambiar a «Otra cosa de casa».
   onSwitchToHome?: (name: string) => void
+  // Al importar una dieta, el envase de «Por envases» no frena el alta.
+  envaseOptional?: boolean
 }
 
 // Sub-vista de alimento nuevo para crearlo sin salir de lo que se está haciendo: estado, no ruta.
@@ -37,6 +40,7 @@ export function QuickFoodForm({
   onSubmit,
   onCancel,
   onSwitchToHome,
+  envaseOptional,
 }: QuickFoodFormProps) {
   const errorId = useId()
   // Lo que ya se sabe del alimento (nombre, tienda…) también propone «Cómo se gasta» y «Abierto dura».
@@ -53,7 +57,7 @@ export function QuickFoodForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const input = validateFoodDraft(draft)
+    const input = validateFoodDraft(draft, { envaseOptional })
     if (input.error) {
       setValidation(input.error)
       focusInvalid(event.currentTarget)
@@ -81,15 +85,19 @@ export function QuickFoodForm({
           nameNotice={<SimilarFoodsNotice name={draft.name} foods={householdFoods} />}
           nameSearch={{ foods: householdFoods }}
           macrosFromProduct
+          footer={
+            <StickySaveBar>
+              {shown && (
+                <p id={errorId} role="alert" className="px-1 text-body text-destructive">
+                  {shown.message}
+                </p>
+              )}
+              <Button type="submit" disabled={busy}>
+                {busy ? 'Guardando…' : submitLabel}
+              </Button>
+            </StickySaveBar>
+          }
         />
-        {shown && (
-          <p id={errorId} role="alert" className="text-body text-destructive">
-            {shown.message}
-          </p>
-        )}
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Guardando…' : submitLabel}
-        </Button>
       </form>
     </>
   )

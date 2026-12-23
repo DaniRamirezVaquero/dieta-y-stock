@@ -1,4 +1,4 @@
-import { KEEPING_LABEL, LOCATION_LABEL, STOCK_MODE_LABEL } from '@/lib/catalogLabels'
+import { KEEPING_LABEL, LOCATION_LABEL } from '@/lib/catalogLabels'
 import type { FoodDraft } from '@/lib/foods'
 import { formatNumber, parseDecimal } from '@/lib/nutrition'
 import { DEFAULT_STEP_G } from '@/lib/portionRounding'
@@ -33,13 +33,11 @@ function unitsPart(units: FoodDraft['units']): string | null {
   return `unidades: ${named.map((unit) => [unit.name.trim(), grams(unit.grams)].filter(Boolean).join(' ')).join(', ')}`
 }
 
-// Una línea con lo que hay en «Más ajustes», para no tener que desplegarlo: «Se congela · Se pesa · redondeo 10 g · …».
+// Una línea con lo que hay en «Más ajustes», para no tener que desplegarlo: «Se congela · redondeo 10 g · …».
 export function foodSettingsSummary(draft: FoodDraft): string {
   const maxServing = draft.category === 'protein' ? grams(draft.maxServingG) : null
   const parts = [
-    draft.isStaple ? 'Básico de despensa' : null,
     KEEPING_LABEL[draft.keeping],
-    STOCK_MODE_LABEL[draft.stockMode],
     openDaysPart(draft),
     openedLocationPart(draft),
     draft.thawNeeded || draft.stockMode === 'presence' ? null : 'se usa sin descongelar',

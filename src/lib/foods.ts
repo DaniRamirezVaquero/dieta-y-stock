@@ -4,17 +4,19 @@ import { DELETE_FAILED, LOAD_FAILED, catalogErrorMessage } from '@/lib/catalogEr
 import { type MainKind } from '@/lib/mainKinds'
 import { PRODUCT_COLUMNS, toMercadonaProduct, type MercadonaProduct, type ProductRowInput } from '@/lib/mercadonaFormat'
 import { formatNumber, parseDecimal } from '@/lib/nutrition'
+import { checkEnvase } from '@/lib/foodEnvase'
 import { productChange } from '@/lib/productDraft'
 import { failure, type FailureDetail, type Result } from '@/lib/result'
 import { supabase } from '@/lib/supabase'
 import type { Json } from '@/types/database'
 import { markPlanChanged } from '@/lib/scheduleSignal'
-import { proposeOpenDays, proposeOpenedLocation, proposeStockMode } from '@/lib/stockDefaults'
+import { proposeOpenDays, proposeOpenedLocation, proposeStaple, proposeStockMode } from '@/lib/stockDefaults'
+import { unitProblem } from '@/lib/unitProblems'
 
 export type FoodUnit = { id: string; name: string; grams: number }
 
 // Campos del formulario a los que puede apuntar un error de validación.
-export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'units' | 'openDays' | 'openUnit' | 'thawYield'
+export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'units' | 'openDays' | 'openUnit' | 'thawYield' | 'packName' | 'packGrams'
 
 export type Food = {
   id: string
@@ -88,6 +90,9 @@ export type FoodDraft = {
   stockModeTouched?: boolean
   openDaysTouched?: boolean
   openedLocationTouched?: boolean
+  isStapleTouched?: boolean
+  // Alimento nuevo al que se llega con «Crear a mano»: la ficha se abre sin volver a buscar por nombre.
+  skipNameSearch?: boolean
   maxServingG: string
   // Tipo de ración ('' = sin tipo).
   mainKind: MainKind | ''
@@ -108,7 +113,8 @@ export type FoodDraft = {
   // para no pisar el que un ticket haya puesto mientras la ficha estaba abierta.
   mercadonaTouched?: boolean
   // key: identidad estable de la fila en la pantalla (el id si ya existe).
-  units: Array<{ key: string; id?: string; name: string; grams: string }>
+  // envase: se escribe desde los campos de «Por envases» (ver `foodEnvase`).
+  units: Array<{ key: string; id?: string; name: string; grams: string; envase?: boolean }>
 }
 
 export type SaveFoodInput = {
@@ -117,7 +123,6 @@ export type SaveFoodInput = {
 }
 
 const FOOD_NAME_MAX = 80
-const UNIT_NAME_MAX = 30
 const KCAL_MAX = 900
 const MACRO_TOTAL_MAX = 100
 const MAX_SERVING_LIMIT_G = 2000
@@ -246,7 +251,7 @@ export function emptyFoodDraft(): FoodDraft {
 
 // Borrador de un alimento nuevo creado desde otro flujo (plato, ticket, stock), con lo que ya se sabe de él.
 export function quickFoodDraft(
-  prefill: Partial<Pick<FoodDraft, 'name' | 'category' | 'store' | 'location' | 'mercadonaProduct'>> = {},
+  prefill: Partial<Pick<FoodDraft, 'name' | 'category' | 'store' | 'location' | 'mercadonaProduct' | 'skipNameSearch'>> = {},
 ): FoodDraft {
   const draft = { ...emptyFoodDraft(), ...prefill }
   const product = prefill.mercadonaProduct
@@ -298,24 +303,14 @@ function numberInRange(text: string, min: number, max: number, message: string, 
 type UnitInput = { id?: string; name: string; grams: number }
 
 function validateUnits(units: FoodDraft['units']): Result<UnitInput[]> {
+  const problem = unitProblem(units)
+  if (problem) return failure(problem.message, 'units')
   const clean: UnitInput[] = []
-  const seen = new Set<string>()
 
   for (const unit of units) {
     const name = unit.name.trim()
-    if (name === '' && unit.grams.trim() === '') continue
-    if (name === '') return failure('Pon el nombre de cada unidad.', 'units')
-    if (name.length > UNIT_NAME_MAX) {
-      return failure(`El nombre de la unidad admite hasta ${UNIT_NAME_MAX} caracteres.`, 'units')
-    }
-    const parsed = parseDecimal(unit.grams)
-    const grams = parsed === null ? null : roundToTenth(parsed)
-    if (grams === null || grams <= 0 || grams > UNIT_GRAMS_MAX) {
-      return failure(`Revisa los gramos de «${name}»: entre 0 y ${UNIT_GRAMS_MAX}.`, 'units')
-    }
-    const key = name.toLowerCase()
-    if (seen.has(key)) return failure('Hay dos unidades con el mismo nombre.', 'units')
-    seen.add(key)
+    if (name === '') continue
+    const grams = roundToTenth(parseDecimal(unit.grams) as number)
     clean.push(unit.id ? { id: unit.id, name, grams } : { name, grams })
   }
 
@@ -348,7 +343,7 @@ function validateOpenDays(draft: FoodDraft): Result<number | null> {
   return { data: days, error: null }
 }
 
-// Lo que se propone para un alimento nuevo mientras la persona no haya elegido «Cómo se gasta» ni «Abierto dura»:
+// Lo que se propone para un alimento nuevo mientras la persona no haya elegido «Básico», «Cómo se gasta» ni «Abierto dura»:
 // devuelve el cambio con la propuesta añadida. Un alimento que ya existe no cambia solo.
 export function withStockProposal(draft: FoodDraft, change: Partial<FoodDraft>): Partial<FoodDraft> {
   if (draft.id !== undefined) return change
@@ -361,6 +356,10 @@ export function withStockProposal(draft: FoodDraft, change: Partial<FoodDraft>):
     product: merged.mercadonaProduct,
   }
   const proposal: Partial<FoodDraft> = {}
+  if (!merged.isStapleTouched) {
+    const staple = proposeStaple(input)
+    if (staple !== merged.isStaple) proposal.isStaple = staple
+  }
   if (!merged.stockModeTouched) {
     const mode = proposeStockMode(input)
     if (mode !== merged.stockMode) proposal.stockMode = mode
@@ -422,10 +421,14 @@ function validateOpenUnit(draft: FoodDraft, units: UnitInput[], purchaseUnit: st
   return { data: unit.name, error: null }
 }
 
-export function validateFoodDraft(draft: FoodDraft): Result<SaveFoodInput> {
+export function validateFoodDraft(draft: FoodDraft, options: { envaseOptional?: boolean } = {}): Result<SaveFoodInput> {
   const name = draft.name.trim()
   if (name.length === 0) return failure('Escribe el nombre del alimento.', 'name')
   if (name.length > FOOD_NAME_MAX) return failure(`El nombre admite hasta ${FOOD_NAME_MAX} caracteres.`, 'name')
+
+  const blank = ([['kcal', 'Faltan las kcal.'], ['protein', 'Falta la proteína.'], ['carbs', 'Faltan los hidratos.'], ['fat', 'Falta la grasa.']] as const)
+    .find(([field]) => draft[field].trim() === '')
+  if (blank) return failure(blank[1], blank[0])
 
   const kcal = numberInRange(draft.kcal, 0, KCAL_MAX, `Revisa las kcal: entre 0 y ${KCAL_MAX}.`, 'kcal')
   if (kcal.error) return kcal
@@ -455,15 +458,19 @@ export function validateFoodDraft(draft: FoodDraft): Result<SaveFoodInput> {
   const thawYield = validateThawYield(draft)
   if (thawYield.error) return thawYield
 
-  const units = validateUnits(draft.units)
+  const envase = checkEnvase(draft, { optional: options.envaseOptional })
+  if (envase.error) return envase
+  const checked = envase.data
+
+  const units = validateUnits(checked.units)
   if (units.error) return units
 
-  const portion = validatePortion(draft, units.data)
+  const portion = validatePortion(checked, units.data)
   if (portion.error) return portion
 
-  const purchase = validatePurchase(draft, units.data)
+  const purchase = validatePurchase(checked, units.data)
   if (purchase.error) return purchase
-  const openUnit = validateOpenUnit(draft, units.data, purchase.data.unit)
+  const openUnit = validateOpenUnit(checked, units.data, purchase.data.unit)
   if (openUnit.error) return openUnit
 
   return {

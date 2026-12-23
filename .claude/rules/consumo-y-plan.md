@@ -38,7 +38,7 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 
 ## Se apunta sola
 
-- El cliente calcula (`mealDefaults.ts`, puro) hoy y mañana y lo sube con `sync_meal_defaults`; el cron `auto-confirm-meals` (cada 15 min) lo aplica 2 h después de la hora de cada persona. Una foto con `basis` obsoleta se salta. La olla y la tanda salen una sola vez.
+- El cliente calcula (`mealDefaults.ts`, puro) hoy y mañana y lo sube con `sync_meal_defaults`; el cron `auto-confirm-meals` (cada 15 min) lo aplica 2 h después de la hora de cada persona. Una foto con `basis` obsoleta se salta. La olla y la tanda salen una sola vez. En local el seed deja `private.auto_confirm_config.since` en `infinity` para que el cron no cambie los E2E a mitad (#148): para probar la auto-confirmación a mano, `update private.auto_confirm_config set since = current_date - 1`.
 - **Deshacer = pendiente para siempre** (`private.auto_confirm_skips`); solo confirmar o editar la vuelve a apuntar.
 - No apunta el batido (ver `proteina-y-motor.md`).
 

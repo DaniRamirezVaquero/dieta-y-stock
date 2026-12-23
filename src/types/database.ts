@@ -567,15 +567,30 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"food_swaps": {
+                  Row: {
+                    "accepted": boolean,"food_id": string,"household_id": string,"id": string,"rejected_grams": number,"use_food_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted": boolean,"food_id": string,"household_id": string,"id"?: string,"rejected_grams"?: number,"use_food_id": string
+                  }
+                  Update: {
+                    "accepted"?: boolean,"food_id"?: string,"household_id"?: string,"id"?: string,"rejected_grams"?: number,"use_food_id"?: string
+                  }
+                  Relationships: []
                 },"foods": {
                   Row: {
+                    "equivalence_group": string | null,
                     "carbs_100g": number,"category": Database["public"]['Enums']["food_category"],"created_at": string,"default_location": Database["public"]['Enums']["storage_location"],"default_store": Database["public"]['Enums']["store_kind"],"fat_100g": number,"household_id": string,"id": string,"household_unit": string | null,"is_household": boolean,"is_pantry_staple": boolean,"kcal_100g": number,"keeping": Database["public"]['Enums']["food_keeping"],"main_kind": Database["public"]['Enums']["main_kind"] | null,"max_serving_g": number | null,"mercadona_product_id": string | null,"name": string,"open_days": number | null,"open_unit_id": string | null,"opened_location": Database["public"]['Enums']["storage_location"] | null,"portion_step_g": number | null,"portion_unit_id": string | null,"protein_100g": number,"purchase_step_g": number | null,"purchase_unit_id": string | null,"stock_mode": Database["public"]['Enums']["food_stock_mode"],"thaw_needed": boolean,"thaw_yield": number | null
                   }
                   ComputedFields: never
                   Insert: {
+                    "equivalence_group"?: string | null,
                     "carbs_100g": number,"category": Database["public"]['Enums']["food_category"],"created_at"?: string,"default_location": Database["public"]['Enums']["storage_location"],"default_store": Database["public"]['Enums']["store_kind"],"fat_100g": number,"household_id": string,"id"?: string,"household_unit"?: string | null,"is_household"?: boolean,"is_pantry_staple"?: boolean,"kcal_100g": number,"keeping"?: Database["public"]['Enums']["food_keeping"],"main_kind"?: Database["public"]['Enums']["main_kind"] | null,"max_serving_g"?: number | null,"mercadona_product_id"?: string | null,"name": string,"open_days"?: number | null,"open_unit_id"?: string | null,"opened_location"?: Database["public"]['Enums']["storage_location"] | null,"portion_step_g"?: number | null,"portion_unit_id"?: string | null,"protein_100g": number,"purchase_step_g"?: number | null,"purchase_unit_id"?: string | null,"stock_mode"?: Database["public"]['Enums']["food_stock_mode"],"thaw_needed"?: boolean,"thaw_yield"?: number | null
                   }
                   Update: {
+                    "equivalence_group"?: string | null,
                     "carbs_100g"?: number,"category"?: Database["public"]['Enums']["food_category"],"created_at"?: string,"default_location"?: Database["public"]['Enums']["storage_location"],"default_store"?: Database["public"]['Enums']["store_kind"],"fat_100g"?: number,"household_id"?: string,"id"?: string,"household_unit"?: string | null,"is_household"?: boolean,"is_pantry_staple"?: boolean,"kcal_100g"?: number,"keeping"?: Database["public"]['Enums']["food_keeping"],"main_kind"?: Database["public"]['Enums']["main_kind"] | null,"max_serving_g"?: number | null,"mercadona_product_id"?: string | null,"name"?: string,"open_days"?: number | null,"open_unit_id"?: string | null,"opened_location"?: Database["public"]['Enums']["storage_location"] | null,"portion_step_g"?: number | null,"portion_unit_id"?: string | null,"protein_100g"?: number,"purchase_step_g"?: number | null,"purchase_unit_id"?: string | null,"stock_mode"?: Database["public"]['Enums']["food_stock_mode"],"thaw_needed"?: boolean,"thaw_yield"?: number | null
                   }
                   Relationships: [
@@ -1484,6 +1499,15 @@ isOneToOne: false
                            },
 "save_food":
 { Args: { "food": Json,"hid": string,"units": Json }; Returns: string
+                           },
+"join_food_group":
+{ Args: { "food": string,"hid": string,"other": string }; Returns: undefined
+                           },
+"leave_food_group":
+{ Args: { "food": string,"hid": string }; Returns: undefined
+                           },
+"set_food_swap":
+{ Args: { "accept": boolean,"food": string,"grams": number,"hid": string,"use_food": string }; Returns: undefined
                            },
 "save_meal_times":
 { Args: { "hid": string,"times": Json,"uid": string }; Returns: undefined

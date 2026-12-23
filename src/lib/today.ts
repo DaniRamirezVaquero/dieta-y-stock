@@ -10,6 +10,8 @@ import { fetchMealAdditions, type MealAddition } from '@/lib/mealAdditions'
 import { fetchMealConfirmations, type MealConfirmation } from '@/lib/mealLogs'
 import { fetchPlanRecords } from '@/lib/plan'
 import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
+import type { FoodSwap } from '@/lib/foodEquivalence'
+import { fetchFoodSwaps } from '@/lib/foodSwaps'
 import { fetchStock, type StockItem } from '@/lib/stock'
 import type { PlanRecords } from '@/lib/planResolve'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
@@ -47,11 +49,12 @@ export type DayData = {
   extraMeals?: ExtraMeal[]
   // El horario de cada persona: de él sale cuándo cuenta lo suyo. Sin él (o sin su fila), las horas por defecto.
   mealTimes?: ReadonlyMap<string, MealTimes>
+  swaps?: FoodSwap[]
 }
 
 // Todo lo que hace falta para calcular un día: la casa, sus catálogos y el detalle de las dietas vigentes.
 export async function fetchDayData(householdId: string, date: string): Promise<Result<DayData>> {
-  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plan, stock, presence, confirmations, additions, extraMeals, mealTimes] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plan, stock, presence, confirmations, additions, extraMeals, mealTimes, swaps] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
@@ -68,6 +71,7 @@ export async function fetchDayData(householdId: string, date: string): Promise<R
     fetchExtraMeals(householdId, date, date),
     // Si falla, valen las horas por defecto.
     fetchHouseholdMealTimes(householdId),
+    fetchFoodSwaps(householdId),
   ])
   // El stock solo alimenta los avisos, lo añadido solo suma encima del plan y la actividad solo afina el objetivo: si fallan, «Hoy» sigue sin ellos (el objetivo
   // cae al nivel de actividad del perfil).
@@ -98,6 +102,8 @@ export async function fetchDayData(householdId: string, date: string): Promise<R
       additions: additions.data ?? [],
       extraMeals: extraMeals.data ?? [],
       mealTimes: mealTimes.data ?? new Map(),
+      // Sin ellas se descuenta lo que pide la dieta.
+      swaps: swaps.data ?? [],
     },
     error: null,
   }

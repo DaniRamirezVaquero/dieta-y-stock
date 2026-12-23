@@ -5,13 +5,14 @@ import { BackLink } from '@/components/BackLink'
 import { PageHeader } from '@/components/PageHeader'
 import { Loading } from '@/components/Loading'
 import { Button } from '@/components/ui/button'
-import { formatDayInline, isValidISODate, todayISO } from '@/lib/dates'
+import { dayClock, formatDayInline, isValidISODate, todayISO } from '@/lib/dates'
 import { MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { shakeLogged } from '@/lib/mealAdditionsView'
 import type { MealTimes } from '@/lib/mealSchedule'
 import { CONFIRM_MAX_DAYS_BACK, confirmFromTime, isConfirmable, needsConfirmation } from '@/lib/pendingMeals'
 import { EDIT_PARAM, FOR_ME, FOR_PARAM, ROUTES, SHAKE_PARAM, todayPath, type DayScope } from '@/routes/paths'
 import { ConfirmMealForm } from './ConfirmMealForm'
+import { useAppNow, useDayCutoff } from './useAppNow'
 import { useBatch } from './useBatch'
 import { useDayPortions, type DayState } from './useDayPortions'
 import { useMealTimes } from './useMealTimes'
@@ -40,7 +41,8 @@ function ConfirmMealContent({ householdId, userId, day, date, meal }: ContentPro
   const [attempt, setAttempt] = useState(0)
   // El aviso de «alguien confirmó antes»: vive aquí porque el formulario empieza de nuevo con lo que ha llegado.
   const [stale, setStale] = useState<string | null>(null)
-  const [now] = useState(() => new Date())
+  const cutoff = useDayCutoff()
+  const [now] = useState(() => dayClock(new Date(), cutoff))
   const batch = useBatch(householdId, day, date, meal, attempt)
   // Confirma quien tiene el móvil: se abre a su hora, la que «Hoy» le pinta.
   const { times, loaded: timesLoaded } = useMealTimes(householdId, userId)
@@ -50,7 +52,7 @@ function ConfirmMealContent({ householdId, userId, day, date, meal }: ContentPro
   const mine = target !== undefined && target.member.userId === userId
   // Se vuelve a «Hoy» con la vista desde la que se vino: con ?para=yo, «Mi día».
   const scope: DayScope = para === FOR_ME || day.people.length < 2 ? 'mine' : 'house'
-  const back = todayPath(date, todayISO(), undefined, scope)
+  const back = todayPath(date, todayISO(now), undefined, scope)
   const entry = day.menu.find((candidate) => candidate.meal === meal)
 
   const allLogs = day.confirmations.find((item) => item.date === date && item.meal === meal)?.logs ?? []
@@ -144,6 +146,7 @@ export function ConfirmMealPage() {
   const { date = '', meal = '' } = useParams()
   const valid = isValidISODate(date) && MEAL_ORDER.some((candidate) => candidate === meal)
   const day = useDayPortions(valid ? householdId : null, date)
+  const today = todayISO(useAppNow())
 
   if (!valid) return <Navigate to={ROUTES.today} replace />
   if (day.status === 'loading' || !householdId) return <Loading />
@@ -152,7 +155,7 @@ export function ConfirmMealPage() {
       <>
         {/* Sin el día no se sabe cuántos son: la vista sale solo de ?para=. */}
         <BackLink
-          to={todayPath(date, todayISO(), undefined, params.get(FOR_PARAM) === FOR_ME ? 'mine' : 'house')}
+          to={todayPath(date, today, undefined, params.get(FOR_PARAM) === FOR_ME ? 'mine' : 'house')}
           label="Hoy"
         />
         <p role="alert" className="text-body text-destructive">

@@ -1,3 +1,4 @@
+import { defaultDayCutoff, MAX_DAY_CUTOFF } from '@/lib/dates'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { DAY_KINDS, DEFAULT_MEAL_TIMES, type DayKind, type MealTimes } from '@/lib/mealSchedule'
 import { supabase } from '@/lib/supabase'
@@ -443,4 +444,27 @@ export async function saveMealTimes(householdId: string, userId: string, times: 
   if (rows.some((row) => !MEAL_TIME_PATTERN.test(row.at))) return failure(MEAL_TIMES_INVALID)
   const { error } = await supabase.rpc('save_meal_times', { hid: householdId, uid: userId, times: rows })
   return error ? failure(MEAL_TIMES_SAVE_FAILED) : success(times)
+}
+
+const CUTOFF_PATTERN = /^0[0-6]:[0-5]\d$/
+export const DAY_CUTOFF_INVALID = 'El día puede empezar como muy tarde a las 06:00.'
+export const DAY_CUTOFF_LOAD_FAILED = 'No se ha podido cargar a qué hora empieza tu día.'
+export const DAY_CUTOFF_SAVE_FAILED = 'No se ha podido guardar. Inténtalo de nuevo.'
+
+// A qué hora empieza el día de una persona; sin fila, la de por defecto.
+export async function fetchDayCutoff(householdId: string, userId: string): Promise<Result<string>> {
+  const { data, error } = await supabase
+    .from('day_cutoffs')
+    .select('starts_at')
+    .eq('household_id', householdId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) return failure(DAY_CUTOFF_LOAD_FAILED)
+  return success(data ? data.starts_at.slice(0, 5) : defaultDayCutoff())
+}
+
+export async function saveDayCutoff(householdId: string, userId: string, cutoff: string): Promise<Result<string>> {
+  if (!CUTOFF_PATTERN.test(cutoff) || cutoff > MAX_DAY_CUTOFF) return failure(DAY_CUTOFF_INVALID)
+  const { error } = await supabase.rpc('save_day_cutoff', { hid: householdId, uid: userId, starts: cutoff })
+  return error ? failure(DAY_CUTOFF_SAVE_FAILED) : success(cutoff)
 }

@@ -42,6 +42,7 @@ vi.mock('@/lib/profiles', async (original) => {
   return {
     ...real,
     fetchMealTimes: async () => success(DEFAULT_MEAL_TIMES),
+    fetchDayCutoff: vi.fn(async () => success('04:00')),
     fetchProfiles: async () => success([LAURA_PROFILE, DANIEL_PROFILE]),
     fetchMeasurements: async () => success([measurement('u1', 83, 22)]),
   }
@@ -189,6 +190,18 @@ describe('servidor MCP', () => {
     // Las medidas del fixture son de u1: con el token de u2 no sale ninguna.
     const measures = JSON.parse((await callTool('mis_medidas', {}, TOKEN_2)).content[0].text)
     expect(JSON.stringify(measures)).not.toContain('83')
+  })
+
+  it('de madrugada, «hoy» sin fecha es todavía el día anterior', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 01:00 en Madrid del 21-11.
+    vi.setSystemTime(new Date('2026-11-21T00:00:00Z'))
+    const dayOf = async (args: object = {}) => JSON.parse((await callTool('plan_del_dia', args)).content[0].text).fecha
+    expect(await dayOf()).toBe('2026-11-20')
+    expect(await dayOf({ fecha: '2026-11-21' })).toBe('2026-11-21')
+    vi.setSystemTime(new Date('2026-11-21T03:00:00Z'))
+    expect(await dayOf()).toBe('2026-11-21')
+    vi.useRealTimers()
   })
 
   it('un fallo de la base no enseña el motivo', async () => {

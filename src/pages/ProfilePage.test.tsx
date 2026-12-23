@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   fetchDailyActivity: vi.fn(),
   fetchMealTimes: vi.fn(),
   saveMealTimes: vi.fn(),
+  fetchDayCutoff: vi.fn(),
+  saveDayCutoff: vi.fn(),
   fetchFoods: vi.fn(),
   saveProfile: vi.fn(),
 }))
@@ -44,6 +46,8 @@ vi.mock('@/lib/profiles', async (importOriginal) => ({
   fetchMeasurements: mocks.fetchMeasurements,
   fetchMealTimes: mocks.fetchMealTimes,
   saveMealTimes: mocks.saveMealTimes,
+  fetchDayCutoff: mocks.fetchDayCutoff,
+  saveDayCutoff: mocks.saveDayCutoff,
   saveProfile: mocks.saveProfile,
 }))
 
@@ -129,6 +133,7 @@ describe('ProfilePage', () => {
     mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
     mocks.fetchFoods.mockResolvedValue({ data: FOODS, error: null })
     mocks.fetchMealTimes.mockResolvedValue({ data: DEFAULT_MEAL_TIMES, error: null })
+    mocks.fetchDayCutoff.mockResolvedValue({ data: '04:00', error: null })
   })
 
   it('guarda el horario de comidas de laborable y fin de semana', async () => {
@@ -168,6 +173,20 @@ describe('ProfilePage', () => {
         weekend: expect.objectContaining({ lunch: '15:00' }),
       }),
     )
+  })
+
+  it('guarda a qué hora empieza el día al salir del campo y lo recuerda en el móvil', async () => {
+    mocks.saveDayCutoff.mockResolvedValue({ data: '05:00', error: null })
+    setup('u1', 'u1')
+
+    const start = await screen.findByLabelText('El día empieza a las')
+    expect(start).toHaveValue('04:00')
+    fireEvent.change(start, { target: { value: '05:00' } })
+    fireEvent.blur(start)
+
+    expect(mocks.saveDayCutoff).toHaveBeenCalledWith('h1', 'u1', '05:00')
+    expect(await screen.findByText('Guardado.')).toBeInTheDocument()
+    expect(localStorage.getItem('day-cutoff:u1')).toBe('05:00')
   })
 
   it('no vuelve a guardar si salir del campo no cambia nada', async () => {

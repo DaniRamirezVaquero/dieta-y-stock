@@ -12,6 +12,7 @@ import { addDays, formatDayInline, formatDayRecent, isValidISODate, todayInMadri
 import { resolveMeals } from '@/lib/mealLogs'
 import { RANGE_ERROR_TEXT, rangeDates, rangeMeals, type RangeStatus } from '@/lib/mealRange'
 import { loadRange, type RangeLoad } from '@/lib/mealRangeLoad'
+import { useAppNow } from './today/useAppNow'
 import {
   FOR_ME,
   pendingPath,
@@ -66,7 +67,7 @@ export function ResolveRangePage() {
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const today = todayInMadrid()
+  const today = todayInMadrid(useAppNow())
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
   const back = pendingPath(scopeFrom(params))
   // Desde «Mi día» se empieza marcando solo lo de quien mira.

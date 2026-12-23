@@ -2,8 +2,9 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
 import type { StorageLocation, StoreKind } from '@/lib/catalogLabels'
 import type { MealType } from '@/lib/dietLabels'
-import { isValidISODate, mondayOf, todayISO } from '@/lib/dates'
+import { dayClock, defaultDayCutoff, isValidISODate, mondayOf, todayISO } from '@/lib/dates'
 import { fetchMyMembership } from '@/lib/household'
+import { fetchDayCutoff } from '@/lib/profiles'
 import { MIN_TOKEN_LENGTH, tokenFrom, userIdForToken, type TokenOwner } from './auth'
 import { madridNow } from './clock'
 import { dataOf, NO_DATA, type Owner } from './shared'
@@ -63,6 +64,13 @@ async function ownerOf(userId: string): Promise<Owner> {
 }
 
 type Moment = { now: Date; today: string }
+// El «hoy» de las comidas: antes de la hora a la que empieza su día, el dueño del token sigue en el anterior.
+async function mealDay(owner: Owner, now: Date): Promise<Moment> {
+  const cutoff = (await fetchDayCutoff(owner.householdId, owner.userId)).data ?? defaultDayCutoff()
+  const clock = dayClock(now, cutoff)
+  return { now: clock, today: todayISO(clock) }
+}
+
 type Read = (owner: Owner, moment: Moment) => Promise<unknown>
 
 function reader(userId: string) {
@@ -112,7 +120,10 @@ function registerPersonTools(server: McpServer, answer: ReturnType<typeof reader
       annotations: READ_ONLY,
     },
     ({ hasta, dias }) =>
-      answer('mis_confirmaciones', (owner, { now, today }) => readConfirmations(owner, hasta ?? today, dias, now)),
+      answer('mis_confirmaciones', async (owner, moment) => {
+        const day = await mealDay(owner, moment.now)
+        return readConfirmations(owner, hasta ?? day.today, dias, day.now)
+      }),
   )
 }
 
@@ -126,7 +137,11 @@ function registerPlanTools(server: McpServer, answer: ReturnType<typeof reader>)
       inputSchema: z.object({ fecha: date('Día; por defecto, hoy') }),
       annotations: READ_ONLY,
     },
-    ({ fecha }) => answer('plan_del_dia', (owner, { now, today }) => readDay(owner, fecha ?? today, now)),
+    ({ fecha }) =>
+      answer('plan_del_dia', async (owner, moment) => {
+        const day = await mealDay(owner, moment.now)
+        return readDay(owner, fecha ?? day.today, day.now)
+      }),
   )
   server.registerTool(
     'plan_de_varios_dias',
@@ -138,7 +153,10 @@ function registerPlanTools(server: McpServer, answer: ReturnType<typeof reader>)
       annotations: READ_ONLY,
     },
     ({ desde, dias }) =>
-      answer('plan_de_varios_dias', (owner, { now, today }) => readPlan(owner, desde ?? mondayOf(today), dias, now)),
+      answer('plan_de_varios_dias', async (owner, moment) => {
+        const day = await mealDay(owner, moment.now)
+        return readPlan(owner, desde ?? mondayOf(day.today), dias, day.now)
+      }),
   )
 }
 
@@ -280,9 +298,13 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
       annotations: WRITE,
     },
     ({ titulo, texto, fecha, hora, fuera, personas }) =>
-      answer('anadir_comida_puntual', (owner, { now }) =>
-        addExtraMeal(owner, { titulo, texto, fecha, hora, fuera, personas }, now),
-      ),
+      answer('anadir_comida_puntual', async (owner, { now }) => {
+        const day = await mealDay(owner, now)
+        // De madrugada y sin decir cuándo, es lo último del día anterior.
+        const late = fecha === undefined && day.today !== todayISO(now)
+        const when = { fecha: fecha ?? day.today, hora: hora ?? (late ? '23:59' : undefined) }
+        return addExtraMeal(owner, { titulo, texto, ...when, fuera, personas }, now)
+      }),
   )
   const mealSchema = z
   .object({
@@ -349,9 +371,10 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
       annotations: WRITE,
     },
     ({ comida, fecha, estado, texto, personas }) =>
-      answer('confirmar_comida', (owner, { now }) =>
-        confirmMealWrite(owner, { comida: MEALS[comida], fecha, estado, texto, personas }, now),
-      ),
+      answer('confirmar_comida', async (owner, { now }) => {
+        const day = await mealDay(owner, now)
+        return confirmMealWrite(owner, { comida: MEALS[comida], fecha: fecha ?? day.today, estado, texto, personas }, now)
+      }),
   )
   server.registerTool(
     'corregir_comida',
@@ -363,9 +386,10 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
       annotations: WRITE,
     },
     ({ comida, fecha, estado, texto, personas }) =>
-      answer('corregir_comida', (owner, { now }) =>
-        replaceMealWrite(owner, { comida: MEALS[comida], fecha, estado, texto, personas }, now),
-      ),
+      answer('corregir_comida', async (owner, { now }) => {
+        const day = await mealDay(owner, now)
+        return replaceMealWrite(owner, { comida: MEALS[comida], fecha: fecha ?? day.today, estado, texto, personas }, now)
+      }),
   )
   server.registerTool(
     'importar_dieta',

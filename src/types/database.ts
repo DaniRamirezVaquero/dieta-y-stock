@@ -353,6 +353,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"day_cutoffs": {
+                  Row: {
+                    "household_id": string,"id": string,"starts_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "household_id": string,"id"?: string,"starts_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "household_id"?: string,"id"?: string,"starts_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "day_cutoffs_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "day_cutoffs_household_id_user_id_fkey"
+      columns: ["household_id","user_id"]
+isOneToOne: false
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
+    }
+                  ]
                 },"dish_ingredients": {
                   Row: {
                     "amount": number | null,"basis": Database["public"]['Enums']["quantity_basis"] | null,"counts_kcal": boolean,"dish_id": string,"food_id": string,"household_id": string,"id": string,"max_amount": number | null,"min_amount": number | null,"position": number,"role": Database["public"]['Enums']["ingredient_role"],"share_pct": number,"unit_id": string | null
@@ -1484,6 +1510,9 @@ isOneToOne: false
                            },
 "save_food":
 { Args: { "food": Json,"hid": string,"units": Json }; Returns: string
+                           },
+"save_day_cutoff":
+{ Args: { "hid": string,"starts": string,"uid": string }; Returns: undefined
                            },
 "save_meal_times":
 { Args: { "hid": string,"times": Json,"uid": string }; Returns: undefined

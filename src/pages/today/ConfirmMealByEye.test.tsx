@@ -114,7 +114,7 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
     mocks.fetchDayData.mockResolvedValue({ data: withByEye(true), error: null })
     setup(`/comida/${DAY}/breakfast`)
     const list = await card()
-    expect(list.getAllByRole('button', { name: `Se acabó ${LECHE.name}` })).toHaveLength(1)
+    expect(list.getAllByRole('button', { name: new RegExp(`: ${LECHE.name}$`) })).toHaveLength(1)
     expect(screen.getByRole('textbox', { name: 'Leche Puleva Omega 3 · Daniel' })).toHaveValue('150')
   })
 
@@ -129,7 +129,7 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
     setup(`/comida/${DAY}/breakfast`)
     const list = await card()
     for (const food of [PAN, JAMON, AGUACATE]) {
-      expect(list.getAllByRole('button', { name: `Se acabó ${food.name}` })).toHaveLength(1)
+      expect(list.getAllByRole('button', { name: new RegExp(`^(No queda|Se acabó[^:]*): ${food.name}$`) })).toHaveLength(1)
     }
     expect(screen.getByRole('textbox', { name: 'Pan integral · Daniel' })).toHaveValue('2')
     expect(screen.getByRole('textbox', { name: 'Jamón serrano · Laura' })).toHaveValue('20')
@@ -171,7 +171,7 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
   it('«Se acabó» del jamón (por envase) va en finished', async () => {
     const user = userEvent.setup()
     setup(`/comida/${DAY}/breakfast`)
-    await user.click((await card()).getByRole('button', { name: 'Se acabó Jamón serrano' }))
+    await user.click((await card()).getByRole('button', { name: /^Se acabó[^:]*: Jamón serrano$/ }))
     await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
     await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalled())
     expect(sentInput().finished).toEqual([JAMON.id])
@@ -181,7 +181,7 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
     mocks.fetchDayData.mockResolvedValue({ data: { ...withByEye(), stock: [] }, error: null })
     setup(`/comida/${DAY}/breakfast`)
     const list = await card()
-    expect(list.queryByRole('button', { name: 'Se acabó Jamón serrano' })).not.toBeInTheDocument()
+    expect(list.queryByRole('button', { name: /^Se acabó[^:]*: Jamón serrano$/ })).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Jamón serrano · Daniel' })).toBeInTheDocument()
   })
 
@@ -208,7 +208,7 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
     setup(`/comida/${DAY}/breakfast?para=u1&editar=1`)
     const list = await card()
     expect(screen.getByRole('textbox', { name: 'Pan integral · Daniel' })).toHaveValue('3')
-    expect(list.getByRole('button', { name: 'Deshacer Jamón serrano' })).toBeInTheDocument()
+    expect(list.getByRole('button', { name: /^Deshacer: .* Jamón serrano$/ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(() => expect(mocks.replaceMealConfirmation).toHaveBeenCalled())
     const sent = mocks.replaceMealConfirmation.mock.calls[0][1]

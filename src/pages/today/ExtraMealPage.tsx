@@ -9,6 +9,7 @@ import { EXTRA_DATE_PARAM, EXTRA_EDIT_PARAM, scopeFrom, todayPath } from '@/rout
 import { ExtraMealForm } from './ExtraMealForm'
 import { useDayPortions } from './useDayPortions'
 import { useMealTimes } from './useMealTimes'
+import { useAppNow } from './useAppNow'
 
 const NOT_FOUND = 'Esa comida ya no está. Puede que la hayan borrado desde otro móvil.'
 const LOCKED = 'Alguien ya la ha confirmado. Deshazla desde «Hoy» antes de cambiarla.'
@@ -20,7 +21,7 @@ export function ExtraMealPage() {
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
   const [params] = useSearchParams()
-  const today = todayInMadrid()
+  const today = todayInMadrid(useAppNow())
   const requested = params.get(EXTRA_DATE_PARAM) ?? ''
   const date = isValidISODate(requested) ? requested : today
   const editId = params.get(EXTRA_EDIT_PARAM)

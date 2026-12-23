@@ -36,6 +36,12 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 - **Comida libre** (`free`): ligera/copiosa = `confirm_meal`, cambiar = `replace_meal_confirmation`, «Normal» = deshacer; «normal» nunca se guarda. Sin registro cuenta como normal, derivada al leer (`freeMealIntake.ts`). Ni `resolve_meals` ni el cron la tocan.
 - **Día sin plan** (`isNoPlanDay`: fuera en todas las comidas que piden confirmación): no se deriva ni se autoconfirma nada, sin avisos de proteína, sin resolver en rango. El MCP dice `dia_sin_plan`/`sin_plan`, y su `confirmar_comida` con estado `comida` solo vale en día sin plan.
 
+## Inicio del día (mejora 102)
+
+- `day_cutoffs` (por persona, sin fila 04:00, tope 06:00). `dayClock` (`dates.ts`) convierte el «ahora»: antes del corte es las 23:59 del día anterior, y así el resto de la lógica no cambia. En pantallas, `useAppNow()`; en el MCP, `mealDay`. Una fecha explícita manda siempre.
+- Solo lo de comidas. Stock, compra, progreso, salud y el servidor (auto-confirmación, avisos, plazos) siguen el calendario: nada de eso dispara antes del corte por un cambio de día.
+- Las pruebas ponen `VITE_DAY_CUTOFF=00:00` (vitest y Playwright) para no depender de la hora a la que corren.
+
 ## Se apunta sola
 
 - El cliente calcula (`mealDefaults.ts`, puro) hoy y mañana y lo sube con `sync_meal_defaults`; el cron `auto-confirm-meals` (cada 15 min) lo aplica 2 h después de la hora de cada persona. Una foto con `basis` obsoleta se salta. La olla y la tanda salen una sola vez. En local el seed deja `private.auto_confirm_config.since` en `infinity` para que el cron no cambie los E2E a mitad (#148): para probar la auto-confirmación a mano, `update private.auto_confirm_config set since = current_date - 1`.
@@ -53,7 +59,7 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 - Corregir un principal cambia los macros de esa persona (`actualMealMacros`) y la marca `adjusted`; fijos y batido se cambian en «Sale del stock» y no alteran macros. Un campo sin línea (tanda, ración hecha, «a ojo») solo cuenta en macros.
 - «Cambiar por» / «+ Añadir» (`mealSwap.ts`): gramos por `equivalentGrams`, `compensation` o 100 g. «+ Añadir» ofrece básicos con ≥ `STAPLE_KCAL_MIN` kcal, que **nunca** salen del stock.
 - «Otra cosa» (`mealOther.ts`): sobras en raciones enteras, stock o un plato cocinado; no la admite `resolve_meals`.
-- «A ojo» al confirmar (`byEyeRows`): la cantidad va en la tarjeta de cada persona y ajusta macros, no stock. «Se acabó» vacía **un** envase (`by_pack`) o marca «no hay» (`presence`).
+- «A ojo» al confirmar (`byEyeRows`): la cantidad va en la tarjeta de cada persona y ajusta macros, no stock. «Se acabó» gasta **un** envase (`by_pack`; de un lote cerrado uno solo, lo abierto entero; `packCount` en `mealFinish.ts` es su espejo en la pantalla, que enseña «Quedan N») o marca «no hay» (`presence`). La pregunta cambia según el modo (`finishTexts`).
 - Culillos: se ofrece «Usar todo» si quedaría ≤ `CULILLO_SHARE` (½) de lo usado; sube la salida, no los macros. `leftoverAfter` usa la misma holgura de 0,5 g que `private.consume_food`.
 - La tarjeta confirmada no repite el `h2` (en E2E localizar por texto). Los «⋯» llevan `aria-expanded` (los E2E que despliegan excluyen `[aria-haspopup]`). Helpers de test: `src/test/confirmChoice.ts`.
 

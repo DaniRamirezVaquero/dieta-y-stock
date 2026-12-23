@@ -14,8 +14,8 @@ import { addMeasurementFromProfile, createHousehold, currentMonday, importDietSt
 // Si un flujo baja de toques, se baja su cifra aquí en el mismo cambio.
 //
 // La revisión completa de la app que pide la issue encontró tres flujos que hoy pasan de su presupuesto:
-// confirmar o cambiar una comida que no es la de «Ahora» en Hoy (#124), deshacer una confirmación (#125, ya
-// corregido y en la tabla) y trasladar o abrir un envase en Stock (#126). No se fijan aquí como suelo: salen como issues nuevas para
+// confirmar o cambiar una comida que no es la de «Ahora» en Hoy (#124), deshacer una confirmación (#125) y
+// trasladar o abrir un envase en Stock (#126). Las dos últimas ya están en la tabla; la primera sigue en su issue para
 // corregirlos y, al corregirlos, entran en esta tabla.
 const BUDGET = {
   // Hoy: lo diario, en la comida de «Ahora» (la que nace desplegada).
@@ -37,6 +37,8 @@ const BUDGET = {
   anadirAlStock: 6, // «Añadir al stock» + abrir el selector + buscar + elegir + la cantidad + «Añadir»
   usarDelStock: 3, // el alimento + la cantidad + «Usar»
   repasarStock: 3, // «Repasar el stock» + el ajuste de una fila + «Guardar 1 cambio»
+  trasladarEnvase: 2, // el alimento + el sitio de destino (con un solo envase)
+  abrirEnvase: 2, // el alimento + «Marcar abierto»
   // Más: llegar y guardar, sin confirmaciones redundantes.
   apuntarPeso: 4, // «Progreso» + «Apuntar peso de hoy» + el peso + «Guardar»
   guardarPerfil: 2, // «Perfil» + «Guardar perfil»
@@ -259,6 +261,25 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await expect(page.getByRole('link', { name: /Pechuga de pollo/ }).getByText('500 g')).toBeVisible()
   taps.within('anadirAlStock')
 
+  // Stock · Marcar abierto el único envase de un alimento.
+  await page.goto('/stock')
+  taps = new Taps()
+  await taps.tap(page.getByRole('link', { name: /Pechuga de pollo/ }).first())
+  await taps.tap(page.getByRole('button', { name: 'Marcar abierto' }))
+  await expect(page.getByText('Pechuga de pollo: marcado abierto.')).toBeVisible()
+  taps.within('abrirEnvase')
+
+  // Stock · Trasladarlo a otro sitio.
+  await page.goto('/stock')
+  taps = new Taps()
+  await taps.tap(page.getByRole('link', { name: /Pechuga de pollo/ }).first())
+  await taps.tap(page.getByRole('group', { name: 'Mover a' }).getByRole('button', { name: 'Congelador' }))
+  await expect(page.getByText('Pechuga de pollo: ahora en congelador.')).toBeVisible()
+  taps.within('trasladarEnvase')
+  // Vuelta a la nevera (no cuenta), para que los flujos siguientes partan de lo de siempre.
+  await page.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(page.getByText('Pechuga de pollo: vuelve a nevera.')).toBeVisible()
+
   // Stock · Usar una cantidad de un alimento.
   await page.goto('/stock')
   taps = new Taps()
@@ -277,6 +298,7 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await taps.tap(page.getByRole('button', { name: 'Guardar 1 cambio' }))
   await expect(page.getByText('Guardado.')).toBeVisible()
   taps.within('repasarStock')
+
 
 })
 

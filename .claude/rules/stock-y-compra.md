@@ -42,6 +42,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 
 ## Pantallas
 
+- Con **un solo** envase, la ficha del alimento deja trasladarlo y abrirlo (`SinglePackActions`); con varios, desde la ficha de cada envase.
 - «Stock» agrupa una fila por alimento (`groupByFood`); ficha en `/stock/alimento/:foodId`. «Repasar el stock» edita un borrador y guarda en serie; lo que falla se queda.
 - «Usar» (`use_food_stock`) y «Usar este en lugar de…» (`replace_diet_food`, no toca stock). El nombre de hook `useFoodStock` está vedado por la regla de hooks (`spendFoodStock`).
 - Un envase abierto del congelador no avisa si lo de fuera cubre lo pendiente.

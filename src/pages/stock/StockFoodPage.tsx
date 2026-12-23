@@ -8,6 +8,7 @@ import { ProductThumb } from '@/components/ProductThumb'
 import { Card } from '@/components/ui/card'
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
+import { moveStock, openStock, type StockItem } from '@/lib/stock'
 import { groupByFood, stockQuantityText } from '@/lib/stockView'
 import { packCountText } from '@/lib/stockPacks'
 import { ROUTES, newStockPath, stockLocationPath } from '@/routes/paths'
@@ -16,6 +17,7 @@ import { PlanLoadError } from '../plan/PlanLoadError'
 import { finishItemRequest, lotLeft } from './finishItem'
 import { FoodTotal } from './FoodTotal'
 import { IN_LOCATION, LOCATION_ICON } from './locationView'
+import { SinglePackActions } from './SinglePackActions'
 import { StockRow } from './StockRow'
 import { UseFoodForm } from './UseFoodForm'
 import { UseInsteadOf } from './UseInsteadOf'
@@ -94,6 +96,25 @@ export function StockFoodPage() {
   // «Hay / no hay» no tiene envases: se dice si hay, no que no queda.
   const byPresence = food.stockMode === 'presence'
   const present = data.presence.get(foodId)?.inStock === true
+  const single = rows.length === 1 ? rows[0] : null
+
+  const move = (item: StockItem, to: StorageLocation) => {
+    if (!householdId) return
+    const from = item.location
+    void finish(
+      item.id,
+      `${food.name}: ahora en ${LOCATION_LABEL[to].toLowerCase()}.`,
+      () => moveStock(householdId, item.id, to),
+      () => void finish(item.id, `${food.name}: vuelve a ${LOCATION_LABEL[from].toLowerCase()}.`, () => moveStock(householdId, item.id, from)),
+    )
+  }
+  const open = (item: StockItem) => {
+    if (!householdId) return
+    void finish(item.id, `${food.name}: marcado abierto.`, async () => {
+      const { error } = await openStock(householdId, item.id)
+      return error ? { data: null, error } : { data: null, error: null }
+    })
+  }
 
   return (
     <>
@@ -158,6 +179,9 @@ export function StockFoodPage() {
               ))}
             </ul>
           </section>
+        )}
+        {single && householdId && (
+          <SinglePackActions item={single} busy={busy.has(single.id)} onMove={(to) => move(single, to)} onOpen={() => open(single)} />
         )}
         {!byPresence && (
           <Link

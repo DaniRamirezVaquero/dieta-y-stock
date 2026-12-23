@@ -1,6 +1,8 @@
 import { Check } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { MAX_DAY_CUTOFF } from '@/lib/dates'
 import { MEAL_ORDER } from '@/lib/dietLabels'
 import type { DayKind, MealTimes } from '@/lib/mealSchedule'
 import { MealTimesFields } from '@/pages/profile/MealTimesFields'
@@ -12,6 +14,8 @@ type MealTimesFormProps = {
   // Si la carga falló, el mensaje se muestra y el formulario parte de las horas por defecto.
   loadError?: string | null
   onSubmit: (times: MealTimes) => Promise<string | null>
+  initialDayStart: string
+  onDayStartSubmit: (dayStart: string) => Promise<string | null>
 }
 
 const TIME_PATTERN = /^\d{2}:\d{2}$/
@@ -22,7 +26,7 @@ const allValid = (times: MealTimes): boolean =>
 const sameTimes = (a: MealTimes, b: MealTimes): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 // Guardado automático: cada hora se guarda al salir del campo si todas son válidas y algo ha cambiado.
-export function MealTimesForm({ initial, loadError = null, onSubmit }: MealTimesFormProps) {
+export function MealTimesForm({ initial, loadError = null, onSubmit, initialDayStart, onDayStartSubmit }: MealTimesFormProps) {
   const [times, setTimes] = useState(initial)
   const [dayKind, setDayKind] = useState<DayKind>('workday')
   const [error, setError] = useState<string | null>(null)
@@ -46,6 +50,18 @@ export function MealTimesForm({ initial, loadError = null, onSubmit }: MealTimes
     setSaved(message === null)
   }
 
+  const [dayStart, setDayStart] = useState(initialDayStart)
+  const lastDayStart = useRef(initialDayStart)
+
+  async function commitDayStart() {
+    if (dayStart === lastDayStart.current) return
+    setSaved(false)
+    const message = await onDayStartSubmit(dayStart)
+    if (message === null) lastDayStart.current = dayStart
+    setError(message)
+    setSaved(message === null)
+  }
+
   const shownError = error ?? loadError
 
   return (
@@ -61,6 +77,29 @@ export function MealTimesForm({ initial, loadError = null, onSubmit }: MealTimes
         }}
         onCommit={() => void commit()}
       />
+      <div className="flex flex-col gap-1 border-t border-border pt-2">
+        <div className="flex min-h-12 items-center justify-between gap-3">
+          <label htmlFor="day-start" className="text-body">
+            El día empieza a las
+          </label>
+          <Input
+            id="day-start"
+            type="time"
+            max={MAX_DAY_CUTOFF}
+            className="w-32 tabular-nums"
+            value={dayStart}
+            onChange={(event) => {
+              setSaved(false)
+              setError(null)
+              setDayStart(event.target.value)
+            }}
+            onBlur={() => void commitDayStart()}
+          />
+        </div>
+        <p className="text-label font-normal text-muted-foreground">
+          Antes de esa hora, «Hoy» sigue siendo el día anterior. Como muy tarde, las 06:00.
+        </p>
+      </div>
       {shownError && (
         <p role="alert" className="text-body text-destructive">
           {shownError}

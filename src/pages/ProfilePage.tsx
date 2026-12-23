@@ -7,13 +7,15 @@ import { PageHeader } from '@/components/PageHeader'
 import { TargetBreakdown } from '@/components/TargetSummary'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { addDays, todayISO } from '@/lib/dates'
+import { addDays, defaultDayCutoff, todayISO } from '@/lib/dates'
 import { fetchFoods } from '@/lib/foods'
 import { fetchMembers, type Member, type Membership } from '@/lib/household'
 import {
+  fetchDayCutoff,
   fetchMealTimes,
   fetchMeasurements,
   fetchProfiles,
+  saveDayCutoff,
   saveMealTimes,
   saveProfile,
   type Measurement,
@@ -22,6 +24,7 @@ import {
 import { DEFAULT_MEAL_TIMES, type MealTimes } from '@/lib/mealSchedule'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import { targetFor } from '@/lib/targets'
+import { rememberDayCutoff } from '@/pages/today/useAppNow'
 import { MealTimesForm } from '@/pages/profile/MealTimesForm'
 import { proteinFoodsOf, type ProteinFood } from '@/pages/profile/mealSettings'
 import { ProfileForm, ProfileReadOnly } from '@/pages/profile/ProfileForm'
@@ -45,6 +48,7 @@ type LoadState =
       foodsFailed: boolean
       mealTimes: MealTimes
       mealTimesError: string | null
+      dayStart: string
     }
 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
@@ -71,6 +75,8 @@ type ProfileContentProps = {
   foodsFailed: boolean
   mealTimes: MealTimes
   mealTimesError: string | null
+  dayStart: string
+  meId: string
   onProfileSaved: (profile: Profile) => void
   onPeriodsChange: (update: (current: TargetPeriod[]) => TargetPeriod[]) => void
 }
@@ -87,6 +93,8 @@ function ProfileContent({
   foodsFailed,
   mealTimes,
   mealTimesError,
+  dayStart,
+  meId,
   onProfileSaved,
   onPeriodsChange,
 }: ProfileContentProps) {
@@ -108,6 +116,13 @@ function ProfileContent({
 
   async function handleMealTimesSubmit(next: MealTimes): Promise<string | null> {
     const { error } = await saveMealTimes(membership.householdId, member.userId, next)
+    return error ? error.message : null
+  }
+
+  async function handleDayStartSubmit(next: string): Promise<string | null> {
+    const { error } = await saveDayCutoff(membership.householdId, member.userId, next)
+    // La copia del móvil solo vale para quien lo tiene.
+    if (!error && member.userId === meId) rememberDayCutoff(member.userId, next)
     return error ? error.message : null
   }
 
@@ -180,7 +195,13 @@ function ProfileContent({
 
       {canEdit && (
         <Section title="Horario">
-          <MealTimesForm initial={mealTimes} loadError={mealTimesError} onSubmit={handleMealTimesSubmit} />
+          <MealTimesForm
+            initial={mealTimes}
+            loadError={mealTimesError}
+            onSubmit={handleMealTimesSubmit}
+            initialDayStart={dayStart}
+            onDayStartSubmit={handleDayStartSubmit}
+          />
         </Section>
       )}
 
@@ -213,8 +234,9 @@ export function ProfilePage() {
       fetchMealTimes(householdId, userId),
       fetchDailyActivity(householdId, addDays(todayISO(), -ACTIVITY_LOAD_DAYS)),
       fetchTargetPeriods(householdId),
+      fetchDayCutoff(householdId, userId),
     ]).then(
-      ([members, profiles, measurements, foods, mealTimes, activity, periods]) => {
+      ([members, profiles, measurements, foods, mealTimes, activity, periods, dayStart]) => {
         if (ignore) return
         if (!members.data || !profiles.data || !measurements.data) {
           setState({ status: 'failed' })
@@ -237,6 +259,7 @@ export function ProfilePage() {
           // Si el horario no carga, el formulario parte de las horas por defecto y lo avisa.
           mealTimes: mealTimes.data ?? DEFAULT_MEAL_TIMES,
           mealTimesError: mealTimes.error?.message ?? null,
+          dayStart: dayStart.data ?? defaultDayCutoff(),
         })
       },
     )
@@ -285,6 +308,8 @@ export function ProfilePage() {
           foodsFailed={state.foodsFailed}
           mealTimes={state.mealTimes}
           mealTimesError={state.mealTimesError}
+          dayStart={state.dayStart}
+          meId={auth.session.user.id}
           onProfileSaved={(profile) => setState((current) => (current.status === 'ready' ? { ...current, profile } : current))}
           onPeriodsChange={(update) =>
             setState((current) => (current.status === 'ready' ? { ...current, periods: update(current.periods) } : current))

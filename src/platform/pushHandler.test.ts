@@ -85,6 +85,47 @@ describe('push-handler: destino del aviso', () => {
     ])
   })
 
+  it('pinta una línea por dato, con el icono y distintivo del tipo, y respeta requireInteraction', () => {
+    const { listeners, self } = loadHandler()
+    listeners.push({
+      data: {
+        json: () => ({
+          title: 'T',
+          body: 'resumen',
+          lines: ['Para hoy:', '• no hay huevos'],
+          icon: '/notifications/missing.png',
+          badge: 'https://evil.com/b.png',
+          requireInteraction: true,
+        }),
+      },
+      waitUntil: vi.fn(),
+    })
+    const options = self.registration.showNotification.mock.calls[0] as unknown as [string, Record<string, unknown>]
+    expect(options[1]).toMatchObject({
+      body: 'Para hoy:\n• no hay huevos',
+      icon: '/notifications/missing.png',
+      badge: '/',
+      requireInteraction: true,
+    })
+  })
+
+  it('un payload sin líneas ni iconos usa el cuerpo y el icono de la app', () => {
+    const { listeners, self } = loadHandler()
+    listeners.push({ data: { json: () => ({ title: 'T', body: 'B' }) }, waitUntil: vi.fn() })
+    const options = self.registration.showNotification.mock.calls[0] as unknown as [string, Record<string, unknown>]
+    expect(options[1]).toMatchObject({ body: 'B', icon: '/pwa-192x192.png', badge: '/pwa-64x64.png', requireInteraction: false })
+  })
+
+  it('la acción «dismiss» retira el aviso sin abrir la app', async () => {
+    const { listeners, openWindow } = loadHandler()
+    const close = vi.fn()
+    const waitUntil = vi.fn()
+    listeners.notificationclick({ action: 'dismiss', notification: { close, data: { url: '/compra' } }, waitUntil })
+    expect(close).toHaveBeenCalled()
+    expect(waitUntil).not.toHaveBeenCalled()
+    expect(openWindow).not.toHaveBeenCalled()
+  })
+
   it('sin acciones no pide ninguna', () => {
     const { listeners, self } = loadHandler()
     listeners.push({ data: { json: () => ({ title: 'T' }) }, waitUntil: vi.fn() })

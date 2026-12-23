@@ -63,17 +63,25 @@ export type DueNotification = {
 
 // Canales de notificación de Android (ids = ANDROID_CHANNEL_IDS en fcm.ts y CHANNELS en src/platform/push.ts).
 export type PushChannel = 'avisos' | 'descongelar' | 'cocina' | 'compra' | 'batido'
-export type PushAction = { action: 'open'; title: string }
+// `open` abre la ruta del aviso; `dismiss` solo lo retira, sin escribir nada.
+export type PushAction = { action: 'open' | 'dismiss'; title: string }
 
-// `channel` y `color` solo los usa FCM (APK); `actions` solo la PWA (Chrome en Android; FCM no admite acciones).
+// Datos del aviso, iguales para todos los canales: cada uno decide cómo pintarlos. `lines` es el contenido (un
+// alimento por línea, con su dato) y `body` es `lines` unidas. `channel` y `color` solo los usa FCM (APK);
+// `icon`, `badge`, `actions` y `requireInteraction` solo la PWA.
 export type PushPayload = {
+  kind: DueNotification['kind']
   title: string
+  lines: string[]
   body: string
   url: string
   tag: string
   channel: PushChannel
   color: string
+  icon: string
+  badge: string
   actions?: PushAction[]
+  requireInteraction?: boolean
 }
 
 // Color de acento por canal (#RRGGBB, lo exige FCM).
@@ -86,9 +94,27 @@ export const CHANNEL_COLOR: Record<PushChannel, string> = {
 }
 
 const BUY_ACTIONS: PushAction[] = [{ action: 'open', title: 'Ver la compra' }]
+const AUTO_ACTIONS: PushAction[] = [
+  { action: 'dismiss', title: 'Está bien' },
+  { action: 'open', title: 'Revisar' },
+]
 
-// Cuerpo en líneas: al expandir el aviso se ven todas. Pasado el tope se quitan líneas enteras con «… y N más».
-export const MAX_BODY_CHARS = 400
+// Icono (color) y distintivo (silueta) de cada tipo, en public/notifications/ (scripts/generate-notification-icons.mjs).
+export const KIND_ICON: Record<DueNotification['kind'], string> = {
+  thaw: 'thaw',
+  cooking: 'cooking',
+  missing: 'missing',
+  missing_today: 'missing',
+  missing_meal: 'missing',
+  auto_confirmed: 'auto',
+  shake: 'shake',
+  shake_late: 'shake',
+  weigh: 'weigh',
+}
+
+// No es un límite de contenido sino de transporte: un mensaje de Web Push o de FCM admite ~4 KB en total y el cuerpo
+// va dos veces (`body` y `lines`). Solo si se pasa se quitan líneas enteras con «… y N más».
+export const MAX_BODY_BYTES = 1500
 export const THAW_TTL_S = 4 * 60 * 60
 export const COOKING_TTL_S = 30 * 60
 export const MISSING_MEAL_TTL_S = 60 * 60
@@ -173,22 +199,22 @@ function deadlineText(openedOn: string, openDays: number, today: string): string
   return `gástalo antes del ${SHORT_DAY.format(deadline).replace(/\./g, '')}`
 }
 
-const bullets = (parts: string[]): string => parts.map((part) => `• ${part}`).join('\n')
+const bullets = (parts: string[]): string[] => parts.map((part) => `• ${part}`)
 
-function truncate(text: string): string {
-  if (text.length <= MAX_BODY_CHARS) return text
-  const lines = text.split('\n')
+const byteLength = (text: string): number => new TextEncoder().encode(text).length
+
+function fitLines(lines: string[]): string[] {
+  if (byteLength(lines.join('\n')) <= MAX_BODY_BYTES) return lines
   const kept: string[] = []
-  let length = 0
+  let size = 0
   for (const line of lines) {
-    // Reserva sitio para «\n… y 99 más».
-    if (length + line.length + 1 > MAX_BODY_CHARS - 14) break
+    // Reserva sitio para «\n… y 999 más».
+    if (size + byteLength(line) + 1 > MAX_BODY_BYTES - 20) break
     kept.push(line)
-    length += line.length + 1
+    size += byteLength(line) + 1
   }
-  if (kept.length === 0) return `${text.slice(0, MAX_BODY_CHARS - 1).trimEnd()}…`
   const dropped = lines.slice(kept.length).filter((line) => line.startsWith('• ')).length || lines.length - kept.length
-  return `${kept.join('\n')}\n… y ${dropped} más`
+  return [...kept, `… y ${dropped} más`]
 }
 
 // Copia pequeña de pluralizeName (src/lib/text.ts): la función no puede importar de src/.
@@ -226,7 +252,7 @@ const frozenText = (item: Extract<NotificationItem, { type: 'food' }>, useful: n
   return frozen === null ? '' : `${frozen} g congelados, `
 }
 
-function thawBody(items: NotificationItem[]): string {
+function thawLines(items: NotificationItem[]): string[] {
   const parts = items.flatMap((item) => {
     if (item.type === 'food' && item.packs && item.packs.length > 0) {
       // Paquetes numerados de ese día (fase 54): se nombran por su número, como en el aviso de la app, con los
@@ -254,13 +280,13 @@ function thawBody(items: NotificationItem[]): string {
     if (item.type === 'dish') return [`${lowerFirst(item.name)}, ${servingsText(item.quantity)} (${MEAL_SHORT[item.meal]})`]
     return []
   })
-  return `Pasa a la nevera:\n${bullets(parts)}`
+  return ['Pasa a la nevera:', ...bullets(parts)]
 }
 
 const deadlinePart = (item: Extract<NotificationItem, { type: 'opened' }>, today: string): string[] =>
   typeof item.open_days === 'number' ? [deadlineText(item.opened_on, item.open_days, today)] : []
 
-function cookingBody(items: NotificationItem[], today: string): string {
+function cookingLines(items: NotificationItem[], today: string): string[] {
   const opened = items.flatMap((item) =>
     item.type === 'opened'
       ? [
@@ -276,10 +302,10 @@ function cookingBody(items: NotificationItem[], today: string): string {
       ? [`${lowerFirst(item.name)}, ${servingsText(item.servings)} (${LOCATION_IN[item.location]})`]
       : [],
   )
-  const sections: string[] = []
-  if (opened.length > 0) sections.push(`Abierto:\n${bullets(opened)}`)
-  if (prepared.length > 0) sections.push(`Preparado:\n${bullets(prepared)}`)
-  return sections.join('\n')
+  const lines: string[] = []
+  if (opened.length > 0) lines.push('Abierto:', ...bullets(opened))
+  if (prepared.length > 0) lines.push('Preparado:', ...bullets(prepared))
+  return lines
 }
 
 function missingParts(items: NotificationItem[]): string[] {
@@ -293,44 +319,38 @@ function missingParts(items: NotificationItem[]): string[] {
   })
 }
 
-function missingBody(items: NotificationItem[]): string {
-  const parts = missingParts(items)
-  return `Para mañana:\n${bullets(parts)}`
-}
+type Content = Pick<PushPayload, 'title' | 'lines' | 'url' | 'tag' | 'channel' | 'actions' | 'requireInteraction'>
 
-const style = (channel: PushChannel, actions?: PushAction[]) => ({
-  channel,
-  color: CHANNEL_COLOR[channel],
-  ...(actions ? { actions } : {}),
-})
-
-export function buildPayload(due: DueNotification): PushPayload {
+function contentFor(due: DueNotification): Content {
   if (due.kind === 'thaw') {
     return {
       title: '❄️ Descongela esta noche',
-      body: truncate(thawBody(due.items)),
+      lines: thawLines(due.items),
       url: '/pendientes',
       tag: `thaw-${due.meal_date}`,
-      ...style('descongelar'),
+      channel: 'descongelar',
+      requireInteraction: true,
     }
   }
   if (due.kind === 'missing') {
     return {
       title: '🛒 Falta para mañana',
-      body: truncate(missingBody(due.items)),
+      lines: ['Para mañana:', ...bullets(missingParts(due.items))],
       url: '/compra',
       tag: `missing-${due.meal_date}`,
-      ...style('compra', BUY_ACTIONS),
+      channel: 'compra',
+      actions: BUY_ACTIONS,
     }
   }
   if (due.kind === 'missing_today') {
     const parts = missingParts(due.items)
     return {
       title: '🛒 Falta para hoy',
-      body: truncate(`Para hoy:\n${bullets(parts)}`),
+      lines: ['Para hoy:', ...bullets(parts)],
       url: '/compra',
       tag: `missing-today-${due.meal_date}`,
-      ...style('compra', BUY_ACTIONS),
+      channel: 'compra',
+      actions: BUY_ACTIONS,
     }
   }
   if (due.kind === 'missing_meal') {
@@ -338,20 +358,21 @@ export function buildPayload(due: DueNotification): PushPayload {
     const parts = missingParts(due.items)
     return {
       title: `🛒 ${upperFirst(`${MEAL_SHORT[meal]} en 1 h`)}`,
-      body: truncate(bullets(parts.map(upperFirst))),
+      lines: bullets(parts.map(upperFirst)),
       url: '/compra',
       tag: `missing-meal-${due.meal_date}-${meal}`,
-      ...style('compra', BUY_ACTIONS),
+      channel: 'compra',
+      actions: BUY_ACTIONS,
     }
   }
   // Fase 43 D: recordatorio de pesarse. La url debe coincidir con `weighPath` (src/routes/paths.ts).
   if (due.kind === 'weigh') {
     return {
       title: '⚖️ Toca pesarte',
-      body: 'Apunta tu peso de hoy: la tendencia sigue al día.',
+      lines: ['Apunta tu peso de hoy: la tendencia sigue al día.'],
       url: `/mas/progreso?persona=${due.user_id}&pesar=1`,
       tag: `weigh-${due.meal_date}`,
-      ...style('avisos'),
+      channel: 'avisos',
     }
   }
   const meal = due.meal ?? 'lunch'
@@ -366,12 +387,15 @@ export function buildPayload(due: DueNotification): PushPayload {
     const item = due.items.find((candidate): candidate is Extract<NotificationItem, { type: 'auto_confirmed' }> => candidate.type === 'auto_confirmed')
     return {
       title: `✅ ${titles[meal]}`,
-      body: truncate(item?.kcal === null || item?.kcal === undefined
-        ? 'Lo del plan. Tócalo si fue distinto.'
-        : `Lo del plan · ${Math.round(item.kcal)} kcal. Tócalo si fue distinto.`),
+      lines: [
+        item?.kcal === null || item?.kcal === undefined
+          ? 'Lo del plan. Tócalo si fue distinto.'
+          : `Lo del plan · ${Math.round(item.kcal)} kcal. Tócalo si fue distinto.`,
+      ],
       url: `/comida/${due.meal_date}/${meal}?para=${due.user_id}&editar=1`,
       tag: `auto-${due.meal_date}-${meal}`,
-      ...style('avisos'),
+      channel: 'avisos',
+      actions: AUTO_ACTIONS,
     }
   }
   if (due.kind === 'shake' || due.kind === 'shake_late') {
@@ -389,20 +413,34 @@ export function buildPayload(due: DueNotification): PushPayload {
     const url = `/comida/${due.meal_date}/${meal}?para=${due.user_id}&batido=1${item?.logged ? '&editar=1' : ''}`
     return {
       title: due.kind === 'shake' ? '🥤 Toca el batido' : '🥤 ¿Te tomaste el batido?',
-      body: truncate(body),
+      lines: [body],
       url,
       tag: `shake-${due.meal_date}`,
-      ...style('batido'),
+      channel: 'batido',
     }
   }
   // Con receta, a la ficha de cocina; sin ella (merienda de alimentos sueltos…) o sin el dato, al detalle de la comida.
   const recipe = due.has_recipe === true
   return {
     title: `🍳 ${recipe ? upperFirst(`antes de cocinar ${MEAL_WITH_ARTICLE[meal]}`) : upperFirst(`antes de ${MEAL_WITH_ARTICLE[meal]}`)}`,
-    body: truncate(cookingBody(due.items, due.today)),
+    lines: cookingLines(due.items, due.today),
     url: recipe ? `/ficha/${due.meal_date}/${meal}` : `/comida/${due.meal_date}/${meal}?para=${due.user_id}`,
     tag: `cooking-${due.meal_date}-${meal}`,
-    ...style('cocina'),
+    channel: 'cocina',
+  }
+}
+
+export function buildPayload(due: DueNotification): PushPayload {
+  const content = contentFor(due)
+  const lines = fitLines(content.lines)
+  return {
+    kind: due.kind,
+    ...content,
+    lines,
+    body: lines.join('\n'),
+    color: CHANNEL_COLOR[content.channel],
+    icon: `/notifications/${KIND_ICON[due.kind]}.png`,
+    badge: `/notifications/${KIND_ICON[due.kind]}-badge.png`,
   }
 }
 

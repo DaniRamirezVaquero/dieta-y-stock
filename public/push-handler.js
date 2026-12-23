@@ -1,6 +1,6 @@
 // Lo importa el service worker de Workbox (vite.config.ts → workbox.importScripts).
-// Muestra los avisos push (payload {title, body, url, tag} de la Edge Function send-notifications) y, al tocarlos,
-// abre la ruta del aviso en la app.
+// Muestra los avisos push (PushPayload de la Edge Function send-notifications: title, lines, url, tag, icon,
+// badge, actions) y, al tocarlos, abre la ruta del aviso en la app.
 const DEFAULT_TITLE = 'Táper'
 const ICON = '/pwa-192x192.png'
 const BADGE = '/pwa-64x64.png'
@@ -18,13 +18,20 @@ function safePath(url) {
   }
 }
 
-// Hasta 2 acciones de Chrome en Android; todas abren la ruta del aviso. Solo texto plano y corto.
+// Hasta 2 acciones de Chrome en Android: «dismiss» solo retira el aviso y el resto abre su ruta. Texto plano y corto.
 function safeActions(actions) {
   if (!Array.isArray(actions)) return []
   return actions
     .filter((a) => a && typeof a.action === 'string' && typeof a.title === 'string' && a.title)
     .slice(0, 2)
     .map((a) => ({ action: a.action.slice(0, 20), title: a.title.slice(0, 30) }))
+}
+
+// El cuerpo es una línea por dato; `body` es el respaldo de un payload sin líneas.
+function bodyFrom(data) {
+  if (!Array.isArray(data.lines)) return data.body
+  const lines = data.lines.filter((line) => typeof line === 'string')
+  return lines.length > 0 ? lines.join('\n') : data.body
 }
 
 self.addEventListener('push', (event) => {
@@ -36,13 +43,14 @@ self.addEventListener('push', (event) => {
   }
   event.waitUntil(
     self.registration.showNotification(data.title || DEFAULT_TITLE, {
-      body: data.body,
+      body: bodyFrom(data),
       tag: data.tag,
       // Un aviso que sustituye a otro con el mismo tag (el segundo del batido) también tiene que sonar.
       renotify: Boolean(data.tag),
       data: { url: safePath(data.url) },
-      icon: ICON,
-      badge: BADGE,
+      icon: data.icon ? safePath(data.icon) : ICON,
+      badge: data.badge ? safePath(data.badge) : BADGE,
+      requireInteraction: data.requireInteraction === true,
       lang: 'es',
       actions: safeActions(data.actions),
     }),
@@ -51,6 +59,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  if (event.action === 'dismiss') return
   const target = new URL(safePath(event.notification.data && event.notification.data.url), self.location.origin).href
   event.waitUntil(
     (async () => {

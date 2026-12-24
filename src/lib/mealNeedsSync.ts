@@ -1,22 +1,10 @@
-import { fetchTargetPeriods } from '@/lib/targetPeriods'
-import { ACTIVITY_LOAD_DAYS, fetchDailyActivity } from '@/lib/activity'
-import { fetchCompensations } from '@/lib/compensationData'
 import { withLightDinners, withoutReplaced } from '@/lib/compensationNeeds'
 import { LOAD_FAILED } from '@/lib/catalogErrors'
 import type { Lightening } from '@/lib/compensationApply'
-import { addDays, mondayOf } from '@/lib/dates'
-import { dietIdsForDay } from '@/lib/dayMenu'
 import { buildDayView } from '@/lib/dayView'
-import { fetchDiet, fetchDiets, type Diet } from '@/lib/diets'
-import { fetchDishes } from '@/lib/dishes'
-import { fetchFoods } from '@/lib/foods'
-import { fetchMembers } from '@/lib/household'
-import { fetchMealAdditions } from '@/lib/mealAdditions'
-import { horizonDates, mealNeedsFor, NEEDS_HORIZON_DAYS, withFoodGrams, type MealNeed } from '@/lib/mealNeeds'
+import { loadHorizon } from '@/lib/horizonData'
+import { mealNeedsFor, withFoodGrams, type MealNeed } from '@/lib/mealNeeds'
 import { shakeDosesFor, shakeMealsFor, withShakes } from '@/lib/mealNeedsShake'
-import { fetchPlanRecords } from '@/lib/plan'
-import type { PlanRecords } from '@/lib/planResolve'
-import { fetchMeasurements, fetchProfiles } from '@/lib/profiles'
 import { failure, type Result } from '@/lib/result'
 import { computeNeeds } from '@/lib/shoppingNeeds'
 import { supabase } from '@/lib/supabase'
@@ -53,14 +41,6 @@ export async function fetchMealNeeds(householdId: string, from: string, to: stri
     error: null,
   }
 }
-
-// Une los registros de dos semanas (o una, si hoy y hoy + 7 caen en la misma).
-const mergePlans = (parts: PlanRecords[]): PlanRecords => ({
-  choices: parts.flatMap((part) => part.choices),
-  personChoices: parts.flatMap((part) => part.personChoices),
-  away: parts.flatMap((part) => part.away),
-  batches: [...new Map(parts.flatMap((part) => part.batches).map((batch) => [batch.id, batch])).values()],
-})
 
 // Gramos por alimento de cada comida (el motor de la compra, con todos los que comen). Si algo lanza, sin cantidades.
 function gramsOrEmpty(needs: MealNeed[], data: DayData, dates: string[], today: string): MealNeed[] {
@@ -111,68 +91,45 @@ export function withoutDroppedMeals(needs: MealNeed[], lightenings: Lightening[]
 
 // Calcula qué lleva cada comida de hoy … hoy + 7 y lo sube. El servidor lo cruza con el stock en el momento del envío.
 export async function syncMealNeeds(householdId: string, today: string): Promise<Result<null>> {
-  const dates = horizonDates(today)
-  const mondays = [...new Set([mondayOf(today), mondayOf(addDays(today, NEEDS_HORIZON_DAYS))])]
-  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plans, additions, compensations] = await Promise.all([
-    fetchMembers(householdId),
-    fetchProfiles(householdId),
-    fetchMeasurements(householdId),
-    fetchDailyActivity(householdId, addDays(today, -ACTIVITY_LOAD_DAYS)),
-    fetchTargetPeriods(householdId),
-    fetchDiets(householdId),
-    fetchFoods(householdId),
-    fetchDishes(householdId),
-    Promise.all(mondays.map((monday) => fetchPlanRecords(householdId, monday))),
-    // Un batido movido cambia qué comida sustituye, y con ello las cantidades (fase 46).
-    fetchMealAdditions(householdId, dates[0], dates[dates.length - 1]),
-    fetchCompensations(householdId, dates[0], dates[dates.length - 1]),
-  ])
-  if (!members.data || !diets.data || !foods.data || !dishes.data || !compensations.data) return failure(NEEDS_SYNC_FAILED)
-  const planParts = plans.flatMap((plan) => (plan.data ? [plan.data] : []))
-  if (planParts.length !== plans.length) return failure(NEEDS_SYNC_FAILED)
+  const horizon = await loadHorizon(householdId, today)
+  if (!horizon) return failure(NEEDS_SYNC_FAILED)
+  const { dates, members, profiles, measurements, activity, periods, diets, foods, dishes, plan, dietsById, additions, compensations } = horizon
 
-  const dietIds = [...new Set(dates.flatMap((date) => dietIdsForDay(diets.data, date)))]
-  const details = await Promise.all(dietIds.map((id) => fetchDiet(id)))
-  if (details.some((detail) => detail.error)) return failure(NEEDS_SYNC_FAILED)
-  const loaded = details.flatMap((detail): Diet[] => (detail.data ? [detail.data] : []))
-
-  const plan = mergePlans(planParts)
-  const dietsById = new Map(loaded.map((diet) => [diet.id, diet]))
   const needs = mealNeedsFor({
     dates,
     dietsById,
-    diets: diets.data,
+    diets,
     // Quien cena ligero no pide nada de la cena del plan.
-    plan: withoutReplaced(plan, compensations.data.lightenings),
+    plan: withoutReplaced(plan, compensations.lightenings),
     catalog: {
-      foods: new Map(foods.data.map((food) => [food.id, food])),
-      dishes: new Map(dishes.data.map((dish) => [dish.id, dish])),
+      foods: new Map(foods.map((food) => [food.id, food])),
+      dishes: new Map(dishes.map((dish) => [dish.id, dish])),
     },
-    memberIds: members.data.map((member) => member.userId),
+    memberIds: members.map((member) => member.userId),
   })
 
   // Con perfiles y medidas se calculan los gramos por comida; si falta algo se sube igual, sin cantidades.
   const data: DayData | null =
-    profiles.data && measurements.data
+    profiles && measurements
       ? {
-          members: members.data,
-          profiles: profiles.data,
-          measurements: measurements.data,
-          activity: activity.data,
-          periods: periods.data ?? [],
-          diets: diets.data,
+          members,
+          profiles,
+          measurements,
+          activity,
+          periods,
+          diets,
           dietsById,
-          foods: foods.data,
-          dishes: dishes.data,
+          foods,
+          dishes,
           plan,
           confirmations: [],
-          additions: additions.data ?? [],
+          additions: additions ?? [],
           stock: [],
           presence: new Map(),
-          ...compensations.data,
+          ...compensations,
         }
       : null
-  const eaten = withLightDinners(withoutDroppedMeals(needs, compensations.data.lightenings), compensations.data.lightenings)
+  const eaten = withLightDinners(withoutDroppedMeals(needs, compensations.lightenings), compensations.lightenings)
   const upload = data ? shakesOrNone(gramsOrEmpty(eaten, data, dates, today), data, dates) : eaten
 
   const { error } = await supabase.rpc('sync_meal_needs', {

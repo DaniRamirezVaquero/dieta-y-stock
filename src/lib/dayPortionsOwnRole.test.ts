@@ -4,6 +4,10 @@ import { buildDayMenu } from './dayMenu'
 import { computeDayPortions, fixedLines, type Catalog, type PersonInput } from './dayPortions'
 import type { DietItem } from './diets'
 import { buildCookingCard } from './cookingCard'
+import { formatItem } from './diets'
+import { computeNeeds } from './shoppingNeeds'
+import { buildDayView } from './dayView'
+import { dayData } from '@/test/dayData'
 import { mealFoodIds } from './mealNeeds'
 
 const DATE = '2026-11-03'
@@ -81,5 +85,25 @@ describe('alimento suelto con papel: consumidores', () => {
       },
     }
     expect(buildCookingCard(menu[0], [big, moreBread], CATALOG).potShare).toEqual(withoutBread.potShare)
+  })
+})
+
+describe('formatItem', () => {
+  it('con papel no dice «a gusto»', () => {
+    expect(formatItem(loose(FOODS.pan.id, 'main_carb'))).toBe(FOODS.pan.name)
+  })
+})
+
+describe('lista de la compra sin objetivo', () => {
+  it('un suelto con papel sigue pidiéndose, sin cantidad', () => {
+    const diet = makeDiet('dX', '2026-11-02', [slot('snack', [option('Merienda', [loose(FOODS.pan.id, 'main_carb')])])])
+    const data = dayData({ diets: [diet], dietsById: new Map([[diet.id, diet]]), profiles: [], measurements: [] })
+    const result = computeNeeds({
+      days: [{ date: DATE, view: buildDayView(data, DATE) }],
+      batches: [],
+      prepared: new Map(),
+      today: DATE,
+    })
+    expect(result.needs.has(FOODS.pan.id)).toBe(true)
   })
 })

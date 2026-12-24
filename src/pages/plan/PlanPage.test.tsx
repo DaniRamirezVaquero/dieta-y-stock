@@ -1226,6 +1226,28 @@ describe('PlanPage opciones propias', () => {
       expect(router.state.location.search).toBe('?comida=breakfast&vista=mia')
     })
 
+    it('«Los dos» quita también las propias que coincidían con la de la casa de antes', async () => {
+      created()
+      records = { ...EMPTY, personChoices: [{ date: MONDAY, meal: 'breakfast', userId: 'u2', optionId: 'o-tostada' }] }
+      const { user } = setup()
+
+      await fillFor(user, 'Los dos')
+
+      expect(mocks.setPersonChoices).toHaveBeenCalledWith('h1', [{ date: MONDAY, meal: 'breakfast', userId: 'u2', optionId: null }])
+    })
+
+    it('con una elección de la casa ya guardada no la toca', async () => {
+      created()
+      mocks.createOwnOption.mockImplementation(async () => ok({ id: 'ow1', optionId: 'o-propia' }))
+      records = { ...EMPTY, choices: [{ date: MONDAY, meal: 'breakfast', optionId: 'o-yogur' }] }
+      const { user } = setup()
+
+      await fillFor(user, 'Ana')
+
+      expect(mocks.savePlan).not.toHaveBeenCalled()
+      expect(mocks.setPersonChoices).toHaveBeenCalledWith('h1', [{ date: MONDAY, meal: 'breakfast', userId: 'u2', optionId: 'o-propia' }])
+    })
+
     it.each([
       ['Los dos', 'para los dos'],
       ['Ana', 'para Ana'],

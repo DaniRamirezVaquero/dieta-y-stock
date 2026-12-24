@@ -88,14 +88,14 @@ export function useOwnOption({ householdId, monday, today, viewerId, announce, m
     const at = { date: meal.date, meal: meal.meal }
     if (everyone) {
       const chosen = await savePlan(householdId!, [{ ...at, optionId }], dropped)
-      const overrides = week.people.filter((person) => meal.personOptions[person.userId])
+      // Todas las guardadas, también las que coincidían con la de la casa de antes: taparían la nueva.
+      const overrides = week.records.personChoices.filter((choice) => choice.date === meal.date && choice.meal === meal.meal && choice.optionId)
       if (chosen.error || overrides.length === 0) return chosen
       return setPersonChoices(householdId!, overrides.map(({ userId }) => ({ ...at, userId, optionId: null })))
     }
     // Sin elección guardada, lo que toca sale del turno o de la primera marcada, y una opción más lo cambia: se fija
     // lo que había para quienes siguen la de la casa.
-    const stored = week.records.choices.some((choice) => choice.date === meal.date && choice.meal === meal.meal && choice.optionId)
-    if (!stored && meal.option && (remarked || LIGHT_MEALS.includes(meal.meal))) {
+    if (meal.isDefault && meal.option && (remarked || LIGHT_MEALS.includes(meal.meal))) {
       const pinned = await savePlan(householdId!, [{ ...at, optionId: meal.option.id }], [])
       if (pinned.error) return pinned
     }

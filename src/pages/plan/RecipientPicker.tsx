@@ -8,6 +8,8 @@ import { alsoInNextDietsText, joinNames } from './planText'
 import { EVERYONE } from './recipients'
 
 type RecipientPickerProps = {
+  // Comida ligera: la opción entra además en el turno de los demás días.
+  rotates: boolean
   people: PlanPerson[]
   planned: PlannedMeal
   value: string
@@ -18,7 +20,7 @@ type RecipientPickerProps = {
   alsoNextDiets: boolean
 }
 
-function helpText({ people, planned, value, adjusts }: Omit<RecipientPickerProps, 'onChange' | 'alsoNextDiets'>): string {
+function helpText({ people, planned, value, adjusts, rotates }: Omit<RecipientPickerProps, 'onChange' | 'alsoNextDiets'>): string {
   const day = formatDayInline(planned.date)
   if (value === EVERYONE) {
     const names = joinNames(people.map((person) => person.name))
@@ -31,7 +33,8 @@ function helpText({ people, planned, value, adjusts }: Omit<RecipientPickerProps
     return `${person.name} sigue con «${option?.name ?? ''}»`
   })
   const also = others.length === 1 ? 'pero también podrá elegirla' : 'pero también podrán elegirla'
-  return `${chosen.name} la tendrá elegida el ${day}. ${joinNames(keeps)}, ${also}.`
+  const later = rotates ? ' Otros días puede entrar en el turno de cualquiera.' : ''
+  return `${chosen.name} la tendrá elegida el ${day}. ${joinNames(keeps)}, ${also}.${later}`
 }
 
 export function RecipientPicker(props: RecipientPickerProps) {

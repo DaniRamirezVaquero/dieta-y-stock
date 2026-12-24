@@ -385,7 +385,8 @@ export const weekShiftAt = (diet: Pick<DietSummary, 'weekShifts'>, monday: strin
 
 // «Tomate · a gusto», «Pan integral · 1 tostada», «Pavo · 40 g»; un plato, su nombre.
 export function formatItem(item: DietItem): string {
-  if (item.dishId) return item.name
+  // Con papel, los gramos los calcula la app para cada persona: no es «a gusto».
+  if (item.dishId || item.mainRole) return item.name
   if (item.amount === null) return `${item.name} · a gusto`
   return `${item.name} · ${formatNumber(item.amount)} ${item.unitName ?? 'g'}`
 }

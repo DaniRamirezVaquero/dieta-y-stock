@@ -152,6 +152,8 @@ export function computeNeeds({ days, batches, prepared, today }: NeedsInput): Ne
         if (!withoutTarget.some((other) => other.userId === person.member.userId)) {
           withoutTarget.push({ userId: person.member.userId, name: person.member.displayName })
         }
+        // Sin objetivo no hay gramos, pero un suelto con papel sigue haciendo falta: va sin cantidad.
+        for (const item of entry.option.items) if (item.mainRole && item.foodId) acc.markToTaste(item.foodId, date)
         continue
       }
       for (const main of person.portions.meals[entry.meal]?.mains ?? []) {

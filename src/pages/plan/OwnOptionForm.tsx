@@ -308,6 +308,14 @@ export function OwnOptionForm({
     const id = saved.data
     // El plato guardado entra en el catálogo de la opción; si no se puede leer, basta su nombre.
     const read = await fetchDish(id)
+    // Al editar, sin poder releerlo no se inventa una copia a medias (guardarla pisaría el plato): se recarga el catálogo.
+    if (editing && !read.data) {
+      retry()
+      setNotice(dishEditedNotice(dishDraft.name.trim()))
+      setDishSaving(false)
+      leaveDish()
+      return
+    }
     const created: Dish = read.data ?? {
       id,
       name: dishDraft.name.trim(),
@@ -584,6 +592,7 @@ export function OwnOptionForm({
                     onChangeDish={() => {
                       if (!issue) return
                       focusRow.current = issue.key
+                      setNewDishes((current) => current.filter((key) => key !== issue.key))
                       update({ ...issue.row, target: '', kind: 'dish' })
                     }}
                     error={message(itemField(item.key))}
@@ -649,6 +658,7 @@ export function OwnOptionForm({
               value={chosenRecipient}
               onChange={setRecipient}
               adjusts={adjusts}
+              rotates={!mainsRequired}
               alsoNextDiets={!asksDays}
             />
           )}

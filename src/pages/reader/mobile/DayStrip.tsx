@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { offExtras } from '@/lib/planMargin'
 import { formatSigned } from '@/lib/decimal'
 import { isWeekend, kcalGap, longDate } from '@/lib/readerView'
 import type { ReaderDay } from '@/lib/readerReport'
@@ -17,7 +18,7 @@ const SQUARES = 3
 
 function offSquares(day: ReaderDay): string[] {
   const meals = day.meals.flatMap((meal) => (meal.state === 'free' ? ['bg-field-border'] : meal.state === 'changed' || meal.state === 'out' || meal.state === 'skipped' ? ['bg-warning'] : []))
-  return [...meals, ...day.extras.map(() => 'bg-warning')]
+  return [...meals, ...offExtras(day.extras).map(() => 'bg-warning')]
 }
 
 function Column({ day }: { day: ReaderDay }) {

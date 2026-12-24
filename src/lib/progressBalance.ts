@@ -4,6 +4,7 @@ import { MEAL_LABEL, mealWithArticle, type MealType } from '@/lib/dietLabels'
 import type { DayView } from '@/lib/dayView'
 import type { ExtraMeal } from '@/lib/extraMeals'
 import type { MealConfirmation } from '@/lib/mealLogs'
+import { offExtras } from '@/lib/planMargin'
 import { completeDaysOf } from '@/lib/proteinWeekData'
 import { dayOut } from '@/lib/readerDays'
 import type { ReaderDay, ReaderMeal } from '@/lib/readerReport'
@@ -52,9 +53,9 @@ export function balanceDays(input: {
   return views.flatMap(({ date, view }) => dayOut(date, view, confirmations, userId, now, complete.has(date)) ?? [])
 }
 
-// Fuera del plan: alguna comida cambiada, fuera o saltada, o un extra. La comida libre no cuenta.
+// Fuera del plan: alguna comida cambiada, fuera o saltada, o un extra que pase del margen. La comida libre no cuenta.
 export const isOffPlan = (day: ReaderDay): boolean =>
-  day.extras.length > 0 || day.meals.some((meal) => meal.state === 'changed' || meal.state === 'out' || meal.state === 'skipped')
+  offExtras(day.extras).length > 0 || day.meals.some((meal) => meal.state === 'changed' || meal.state === 'out' || meal.state === 'skipped')
 
 export const planSummary = (days: ReaderDay[]): DaysSummary => daysSummary({ days, target: null })
 

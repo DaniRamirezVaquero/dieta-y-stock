@@ -43,6 +43,9 @@ describe('día fuera del plan', () => {
   it('cambiada, fuera, saltada o un extra; la comida libre no', () => {
     for (const state of ['changed', 'out', 'skipped'] as const) expect(isOffPlan(day(from, { states: { lunch: state } }))).toBe(true)
     expect(isOffPlan(day(from, { extra: true }))).toBe(true)
+    const small = { name: 'Café', time: '18:00', macros: { kcal: 150, protein: 2, carbs: 10, fat: 5 }, approx: true }
+    expect(isOffPlan({ ...day(from), extras: [small] })).toBe(false)
+    expect(isOffPlan({ ...day(from), extras: [{ ...small, macros: { ...small.macros, kcal: 151 } }] })).toBe(true)
     expect(isOffPlan(day(from, { states: { lunch: 'free', dinner: 'unrecorded' } }))).toBe(false)
   })
 

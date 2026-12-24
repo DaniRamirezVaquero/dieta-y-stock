@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { offExtras } from '@/lib/planMargin'
 import { formatSigned } from '@/lib/decimal'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import type { ReaderDay, ReaderReport } from '@/lib/readerReport'
@@ -81,7 +82,7 @@ function KcalCell({ day, config, scale, compact }: { day: ReaderDay; config: Mat
 function Stack({ day }: { day: ReaderDay }) {
   const off = [
     ...day.meals.filter((meal) => meal.state === 'changed' || meal.state === 'out' || meal.state === 'skipped' || meal.state === 'free').map((meal) => meal.state),
-    ...day.extras.map(() => 'extra' as const),
+    ...offExtras(day.extras).map(() => 'extra' as const),
   ]
   const shown = off.length > 3 ? off.slice(0, 2) : off
   return (

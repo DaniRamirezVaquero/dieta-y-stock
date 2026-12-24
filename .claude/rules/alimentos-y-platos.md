@@ -40,3 +40,4 @@ paths:
 ## Tests
 
 - Las pantallas que montan estos hooks deben mockear `@/lib/foodSearch`, `@/lib/dietFoodSearch` y `@/lib/mercadona` (`searchMercadonaProducts`, y `fetchProductEan`/`fetchOffMacros`/`lookupByProductName` al crear desde producto). Ayudante `openManualFood`.
+- Mejora 79: el contramuslo va por gramos; `load_history_catalog` ya no le pone ración por unidades (la unidad «ud» queda para comprar).

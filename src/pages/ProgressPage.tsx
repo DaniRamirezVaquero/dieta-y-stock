@@ -2,7 +2,7 @@ import { ArrowLeft, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
-import { Loading } from '@/components/Loading'
+import { ProgressSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
@@ -225,7 +225,7 @@ export function ProgressPage() {
     return (
       <>
         <PageHeader title="Progreso" />
-        <Loading />
+        <ProgressSkeleton />
       </>
     )
   }
@@ -251,7 +251,7 @@ function ProgressScreen(props: ScreenProps) {
       {state.status === 'loading' && (
         <>
           <PageHeader title="Progreso" />
-          <Loading />
+          <ProgressSkeleton />
         </>
       )}
       {state.status === 'failed' && (

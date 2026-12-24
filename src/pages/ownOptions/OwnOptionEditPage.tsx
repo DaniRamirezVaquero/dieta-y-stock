@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { OwnOptionFormSkeleton } from '@/components/screenSkeletons'
 import { Button } from '@/components/ui/button'
 import { MEAL_LABEL, type MealType } from '@/lib/dietLabels'
 import {
@@ -155,6 +155,13 @@ export function OwnOptionEditPage() {
       </>
     )
   }
-  if (!option || loaded !== ownId || option.id !== ownId) return <Loading />
+  if (!option || loaded !== ownId || option.id !== ownId) {
+    return (
+      <>
+        <BackLink to={ROUTES.ownOptions} label="Opciones propias" />
+        <OwnOptionFormSkeleton />
+      </>
+    )
+  }
   return <Editor key={option.id} householdId={householdId} option={option} />
 }

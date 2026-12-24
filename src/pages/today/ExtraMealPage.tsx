@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { MealFormSkeleton } from '@/components/screenSkeletons'
 import { Button } from '@/components/ui/button'
 import { isValidISODate, todayInMadrid } from '@/lib/dates'
 import { DAY_LOAD_FAILED } from '@/lib/today'
@@ -30,7 +30,14 @@ export function ExtraMealPage() {
   const { times, loaded } = useMealTimes(householdId, userId)
   const back = todayPath(date, today, undefined, scope)
 
-  if (day.status === 'loading' || !householdId || !loaded) return <Loading />
+  if (day.status === 'loading' || !householdId || !loaded) {
+    return (
+      <>
+        <BackLink to={back} label="Hoy" />
+        <MealFormSkeleton />
+      </>
+    )
+  }
   if (day.status === 'failed') {
     return (
       <>

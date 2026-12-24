@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { StoreShoppingSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
@@ -116,7 +116,7 @@ export function StoreShoppingPage() {
     return (
       <>
         {header}
-        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <Loading />}
+        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <StoreShoppingSkeleton />}
       </>
     )
   }

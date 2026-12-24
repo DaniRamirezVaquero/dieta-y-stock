@@ -2,7 +2,7 @@ import { ArrowLeft, Camera } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
-import { Loading } from '@/components/Loading'
+import { MeasureDetailSkeleton } from '@/components/screenSkeletons'
 import { NativeSelect } from '@/components/NativeSelect'
 import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
@@ -245,7 +245,25 @@ export function MeasureDetailPage() {
   const metric = metricById(metricId)
   if (auth.status !== 'signedIn' || !auth.membership) return null
   if (!metric) return <Navigate to={progressPath(userId)} replace />
-  if (state.status === 'loading') return <Loading />
+  if (state.status === 'loading') {
+    return (
+      <>
+        <PageHeader
+          title={metric.title}
+          action={
+            <Link
+              to={progressPath(userId)}
+              aria-label="Volver a Progreso"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+            >
+              <ArrowLeft className="size-5" strokeWidth={1.9} aria-hidden />
+            </Link>
+          }
+        />
+        <MeasureDetailSkeleton />
+      </>
+    )
+  }
   if (state.status === 'failed') {
     return (
       <p role="alert" className="text-body text-destructive">

@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { Field } from '@/components/Field'
-import { Loading } from '@/components/Loading'
+import { PhotosSkeleton } from '@/components/screenSkeletons'
 import { NativeSelect } from '@/components/NativeSelect'
 import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
@@ -363,7 +363,14 @@ export function PhotosPage() {
       </p>
     )
   }
-  if (state.status !== 'ready' || photoState.status !== 'ready') return <Loading />
+  if (state.status !== 'ready' || photoState.status !== 'ready') {
+    return (
+      <>
+        <PageHeader title="Fotos" subtitle="Solo las ves tú, y tu nutricionista si le das acceso" />
+        <PhotosSkeleton />
+      </>
+    )
+  }
   return (
     <PhotosContent
       householdId={auth.membership.householdId}

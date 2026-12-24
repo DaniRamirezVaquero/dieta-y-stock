@@ -4,7 +4,7 @@ import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
-import { Loading } from '@/components/Loading'
+import { AddStockSkeleton } from '@/components/screenSkeletons'
 import { NativeSelect } from '@/components/NativeSelect'
 import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
@@ -347,7 +347,8 @@ export function AddStockPage() {
     return (
       <>
         {back}
-        {loadError ? <PlanLoadError message={loadError} onRetry={() => void reload()} /> : <Loading />}
+        <PageHeader title="Añadir al stock" />
+        {loadError ? <PlanLoadError message={loadError} onRetry={() => void reload()} /> : <AddStockSkeleton />}
       </>
     )
   }

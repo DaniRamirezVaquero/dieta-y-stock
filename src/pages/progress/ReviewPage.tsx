@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { Field } from '@/components/Field'
-import { Loading } from '@/components/Loading'
+import { ReviewSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -328,7 +328,7 @@ export function ReviewPage() {
   if (auth.status !== 'signedIn' || !auth.membership) return null
   // La revisión (y sus fotos) es de la propia persona.
   if ((params.get(PERSON_PARAM) ?? meId) !== meId) return <Navigate to={progressPath(params.get(PERSON_PARAM) ?? undefined)} replace />
-  if (state.status === 'loading') return <Loading />
+  if (state.status === 'loading') return <ReviewSkeleton />
   if (state.status === 'failed') {
     return (
       <p role="alert" className="text-body text-destructive">

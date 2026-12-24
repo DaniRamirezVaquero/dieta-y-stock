@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { FloatingNotice } from '@/components/FloatingNotice'
-import { Loading } from '@/components/Loading'
+import { DietDetailSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { formatDay, todayISO } from '@/lib/dates'
@@ -71,7 +71,14 @@ export function DietDetailPage() {
       </>
     )
   }
-  if (!diet) return <Loading />
+  if (!diet) {
+    return (
+      <>
+        <BackLink to={ROUTES.diets} label="Dietas" />
+        <DietDetailSkeleton />
+      </>
+    )
+  }
 
   async function handleDelete() {
     if (!diet) return

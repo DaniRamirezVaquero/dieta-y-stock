@@ -28,7 +28,7 @@ export function SoftBar({ className }: { className?: string }) {
 }
 
 // Tarjeta con las medidas de Card/MealCard: radio, relleno y sombra del tema.
-function Shell({
+export function Shell({
   className,
   children,
   ref,
@@ -208,7 +208,7 @@ export function TodaySubtitleSkeleton() {
 }
 
 // Tarjeta de comida del Plan (PlanMealCard): título con chip y opciones con su radio.
-function PlanMealSkeleton() {
+export function PlanMealSkeleton() {
   return (
     <Shell>
       <div className="-my-1.5 flex min-h-11 items-center justify-between gap-2">

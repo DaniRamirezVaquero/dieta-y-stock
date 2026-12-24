@@ -1,6 +1,6 @@
 import { Check, ChefHat, CircleDashed, MapPin, RotateCw, Utensils } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Loading } from '@/components/Loading'
+import { FoodProgressSkeleton } from '@/components/screenSkeletons'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -59,7 +59,7 @@ export function FoodTab({ householdId, userId, name, person, today, activity }: 
   return (
     <>
       <Segmented label="Periodo" options={PERIODS} value={period} onChange={setPeriod} />
-      {state.status === 'loading' && <Loading label="Calculando…" />}
+      {state.status === 'loading' && <FoodProgressSkeleton />}
       {state.status === 'failed' && (
         <Card>
           <p role="alert" className="text-body text-destructive">

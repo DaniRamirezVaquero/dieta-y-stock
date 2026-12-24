@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { Field } from '@/components/Field'
-import { Loading } from '@/components/Loading'
+import { DishesSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -68,7 +68,7 @@ export function DishesPage() {
           </Button>
         }
       />
-      {!dishes && !failed && <Loading />}
+      {!dishes && !failed && <DishesSkeleton />}
       {failed && (
         <p role="alert" className="text-body text-destructive">
           No hemos podido cargar los platos. Vuelve a intentarlo en un momento.

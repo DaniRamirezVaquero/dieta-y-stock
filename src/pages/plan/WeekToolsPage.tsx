@@ -5,7 +5,7 @@ import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { FoldSection } from '@/components/FoldSection'
-import { Loading } from '@/components/Loading'
+import { WeekToolsSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { formatWeekRange } from '@/lib/dates'
 import type { RotationWeek } from '@/lib/dietLabels'
@@ -92,7 +92,7 @@ export function WeekToolsPage() {
     return (
       <>
         {header}
-        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <Loading />}
+        {loadError ? <PlanLoadError message={loadError} onRetry={reload} /> : <WeekToolsSkeleton />}
       </>
     )
   }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { ReceiptSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription } from '@/components/ui/card'
@@ -161,7 +161,7 @@ export function ReceiptPage() {
       <>
         {back}
         <PageHeader title="Ticket de Mercadona" />
-        {loadError ? <PlanLoadError message={loadError} onRetry={() => setReloads((count) => count + 1)} /> : <Loading />}
+        {loadError ? <PlanLoadError message={loadError} onRetry={() => setReloads((count) => count + 1)} /> : <ReceiptSkeleton />}
       </>
     )
   }

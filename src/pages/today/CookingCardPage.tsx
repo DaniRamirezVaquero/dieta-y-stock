@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-r
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { Field } from '@/components/Field'
-import { Loading } from '@/components/Loading'
+import { CookingCardSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { PersonDot } from '@/components/PersonDot'
 import { ShownQuantityText } from '@/components/ShownQuantityText'
@@ -241,7 +241,14 @@ export function CookingCardPage() {
   const back = useTodayLink(date)
 
   if (!valid) return <Navigate to={ROUTES.today} replace />
-  if (day.status === 'loading') return <Loading />
+  if (day.status === 'loading') {
+    return (
+      <>
+        <BackLink to={back} label="Hoy" />
+        <CookingCardSkeleton />
+      </>
+    )
+  }
   if (day.status === 'failed') {
     return (
       <>

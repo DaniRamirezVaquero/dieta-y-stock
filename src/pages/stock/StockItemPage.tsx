@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { AmountWithUnit } from '@/components/AmountWithUnit'
-import { Loading } from '@/components/Loading'
+import { StockItemSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
 import { Badge } from '@/components/ui/badge'
@@ -253,7 +253,7 @@ export function StockItemPage() {
     return (
       <>
         <BackLink to={ROUTES.stock} label="Stock" />
-        {loadError ? <PlanLoadError message={loadError} onRetry={retry} /> : <Loading />}
+        {loadError ? <PlanLoadError message={loadError} onRetry={retry} /> : <StockItemSkeleton />}
       </>
     )
   }

@@ -1,3 +1,4 @@
+import { SkeletonFrame, SoftBar } from '@/components/Skeleton'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
@@ -121,7 +122,6 @@ export function ResolveRangePage() {
   const count = summary?.meals.length ?? 0
   let statusText = ''
   if (dates === null) statusText = ''
-  else if (loading) statusText = 'Calculando las comidas…'
   else if (current?.failed) statusText = LOAD_FAILED_TEXT
   else if (summary) statusText = summaryText(count, summary.already, dates, today)
   const noPeople = people.length > 0 && chosen.length === 0
@@ -172,6 +172,11 @@ export function ResolveRangePage() {
         <p role="status" className="text-body tabular-nums">
           {statusText}
         </p>
+        {loading && (
+          <SkeletonFrame variant="resolve-range">
+            <SoftBar className="h-[22px] w-2/3" />
+          </SkeletonFrame>
+        )}
         {current?.failed && (
           <Button type="button" variant="outline" onClick={retry}>
             Reintentar

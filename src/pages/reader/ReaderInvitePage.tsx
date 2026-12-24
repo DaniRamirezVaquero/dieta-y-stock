@@ -1,3 +1,4 @@
+import { ReaderInviteSkeleton } from '@/components/screenSkeletons'
 import { ClockAlert, Link2 } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
@@ -101,7 +102,8 @@ export function ReaderInvitePage() {
     )
   }
   // Mientras se envía no se tapa el formulario, aunque la sesión esté cargando.
-  if (accepted || state.status === 'loading' || (auth.status === 'loading' && !busy)) return <FullScreenSpinner />
+  if (accepted || (auth.status === 'loading' && !busy)) return <FullScreenSpinner />
+  if (state.status === 'loading') return <ReaderInviteSkeleton />
   if (state.status === 'failed') {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col items-start justify-center gap-3 px-4">

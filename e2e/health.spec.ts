@@ -49,6 +49,9 @@ test('con «Usar mi actividad real» el objetivo usa la media de actividad', asy
   await expect(page.getByText('Perfil guardado.')).toBeVisible()
 
   await page.reload()
+  // «Cómo sale» llega plegado cuando hay oferta del Recomendado: la fuente de la actividad está dentro.
+  const how = page.getByRole('button', { name: /Cómo sale/ })
+  if ((await how.getAttribute('aria-expanded')) === 'false') await how.click()
   await expect(page.getByText(/Actividad: mediana de \d+ días?/)).toBeVisible()
   await takeShots(page, 'objetivo-actividad', testInfo.project.name)
 })

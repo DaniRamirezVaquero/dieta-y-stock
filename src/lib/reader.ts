@@ -56,6 +56,20 @@ export async function fetchReaderInvite(token: string): Promise<Result<ReaderInv
   return success(parsed.data)
 }
 
+// Crea la cuenta del lector y entra con ella. No usa `signUp`: el registro público está cerrado en producción, y la función
+// `reader-signup` solo crea cuentas con una invitación abierta.
+export async function createReaderAccount(token: string, email: string, password: string): Promise<Result<null>> {
+  const address = email.trim()
+  const { error } = await supabase.functions.invoke('reader-signup', { body: { token, email: address, password } })
+  if (error) {
+    const response = (error as { context?: unknown }).context
+    const body: unknown = response instanceof Response ? await response.json().catch(() => null) : null
+    return failure(authErrorMessage({ code: (body as { error?: string } | null)?.error }))
+  }
+  const signedIn = await supabase.auth.signInWithPassword({ email: address, password })
+  return signedIn.error ? failure(authErrorMessage(signedIn.error)) : success(null)
+}
+
 export const READER_NAME_MAX = 40
 
 export async function acceptReaderInvite(token: string, name: string): Promise<Result<null>> {

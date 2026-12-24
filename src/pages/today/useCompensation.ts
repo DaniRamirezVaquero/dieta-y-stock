@@ -10,7 +10,10 @@ export type CompensationActions = CompensationState & {
   busy: boolean
   error: string | null
   accept: () => Promise<void>
-  reject: () => Promise<void>
+  // false si no se ha podido guardar.
+  reject: () => Promise<boolean>
+  // Vuelve a ofrecer lo rechazado («Deshacer» de «Hoy no»).
+  undoReject: () => Promise<boolean>
   undoMeal: (meal: MealType) => Promise<void>
   undoAll: () => Promise<void>
 }
@@ -35,12 +38,13 @@ export function useCompensation(day: DayState, householdId: string | null, userI
 
   const save = useCallback(
     async (patch: Patch) => {
-      if (!householdId || !userId) return
+      if (!householdId || !userId) return false
       setBusy(true)
       const result = await saveCompensation(householdId, userId, date, patch)
       setBusy(false)
       setError(result.error?.message ?? null)
       if (!result.error) reload?.()
+      return !result.error
     },
     [householdId, userId, date, reload],
   )
@@ -59,6 +63,7 @@ export function useCompensation(day: DayState, householdId: string | null, userI
       if (state.offer) await save({ choice: 'accepted', compensation: mergeCompensation(state.accepted, state.offer) })
     },
     reject: () => save({ choice: 'rejected' }),
+    undoReject: () => save({ choice: null }),
     undoMeal: (meal) => undo([meal]),
     undoAll: () => undo(state.undoable),
   }

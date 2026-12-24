@@ -28,7 +28,9 @@ import type { CookingBatch } from '@/lib/planResolve'
 import { cookingCardPath, profilePath, type DayScope } from '@/routes/paths'
 import { AddedRows, AddShakeButton, LoggedAddedRows } from './AddedRows'
 import { ConfirmedMenu, ConfirmedRows, useConfirmedActions, type ConfirmedActions } from './ConfirmedMeal'
+import { fromGramsOf, isDropped, lineKeyOf } from './compensationView'
 import { FreeMealSizes } from './FreeMealSizes'
+import { LightenedBar, type Lightened } from './Lightened'
 import { MealConfirmation } from './MealConfirmation'
 import { MealSwitch } from './MealSwitch'
 import { MealToggle } from './MealToggle'
@@ -87,12 +89,15 @@ function MacrosLine({ macros }: { macros: Macros }) {
 
 // Con la comida confirmada, la cantidad que se comió de verdad (`detail.mains`); si difiere del plan, se marca con un
 // lápiz y el plan queda en el título y para lectores de pantalla.
-function MainRow({ main, eaten }: { main: MainPortion; eaten?: number }) {
+// `before`: los gramos de antes de aligerar, solo los de quien mira.
+function MainRow({ main, eaten, before }: { main: MainPortion; eaten?: number; before?: number }) {
   const changed = eaten !== undefined && Math.abs(eaten - main.grams) >= 0.05
   const units = changed && main.units !== null && main.grams > 0 ? (main.units * eaten) / main.grams : main.units
   const grams = changed ? eaten : main.grams
+  const was = before !== undefined && before > main.grams ? before : undefined
+  const wasUnits = was !== undefined && main.units !== null && main.grams > 0 ? (main.units * was) / main.grams : null
   return (
-    <div className="flex items-baseline justify-between gap-1">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-1">
       <span className="min-w-0 text-body break-words">{main.foodName}</span>
       <span className="flex items-baseline gap-1" title={changed ? `Plan: ${formatDecimal(main.grams)} g` : undefined}>
         {changed && (
@@ -103,6 +108,14 @@ function MainRow({ main, eaten }: { main: MainPortion; eaten?: number }) {
         )}
         <Quantity grams={grams} units={units} unitName={main.unitName} />
       </span>
+      {was !== undefined && (
+        <span className="w-full text-right text-label font-normal tabular-nums text-muted-foreground">
+          antes{' '}
+          <s className="decoration-[1.5px]">
+            <Quantity grams={was} units={wasUnits} unitName={main.unitName} plain />
+          </s>
+        </span>
+      )}
     </div>
   )
 }
@@ -186,6 +199,18 @@ type Extras = {
   additions: ReturnType<typeof useAdditions>
   // La tarjeta está terminada (teñida): los paneles van sobre superficie para no fundirse con ella.
   tinted: boolean
+  light?: Lightened
+}
+
+// Los gramos de partida de esta comida, solo si es la de quien mira, sigue aligerada y sin apuntar.
+function beforeOf(entry: MenuEntry, dayPerson: DayPerson, { light, confirmations, date }: Extras) {
+  const { userId } = dayPerson.member
+  if (light?.userId !== userId || !dayPerson.lightened?.includes(entry.meal) || hasLog(confirmations, date, entry.meal, userId)) return null
+  return fromGramsOf(light.actions.accepted, entry.meal)
+}
+
+function DroppedNote() {
+  return <p className="text-body text-muted-foreground">Quitada: hoy no te hace falta</p>
 }
 
 // El batido que el plan pone en esta comida pero no cuenta en ella: sin marcar, o ya tomado en otra.
@@ -274,6 +299,7 @@ function PersonPanel({ entry, dayPerson, fixed, extras }: { entry: MenuEntry; da
   const { meal, macros, shakeRow, rows, eaten } = addedBits(entry, dayPerson, extras)
   const notEaten = notEatenOf(dayPerson, entry, extras)
   if (notEaten) return <NotEatenPanel dayPerson={dayPerson} status={notEaten} extras={extras} />
+  const before = beforeOf(entry, dayPerson, extras)
   return (
     <div className={panelClass(extras.tinted)}>
       <PanelHeader dayPerson={dayPerson} macros={macros} />
@@ -281,8 +307,9 @@ function PersonPanel({ entry, dayPerson, fixed, extras }: { entry: MenuEntry; da
         <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} finished={extras.tinted} />
       ) : meal && macros ? (
         <>
+          {isDropped(dayPerson, entry.meal) && <DroppedNote />}
           {meal.mains.map((main) => (
-            <MainRow key={main.ingredientId} main={main} eaten={eaten?.[main.ingredientId]} />
+            <MainRow key={main.ingredientId} main={main} eaten={eaten?.[main.ingredientId]} before={before?.get(lineKeyOf(main))} />
           ))}
           {shakeRow}
           {fixed && <FixedSummary lines={fixed} />}
@@ -379,6 +406,8 @@ type MealCardProps = {
   dayConfirmations: Confirmation[]
   // Lo añadido o quitado de una comida, o confirmarla: «Hoy» lo enseña con «Deshacer».
   onNotice: (notice: AdditionNotice) => void
+  // Aligerar un exceso (issue 108): de quién es la compensación y cómo deshacerla.
+  light?: Lightened
 }
 
 // Componente de firma «Comida»: la hora, el plato y, lado a lado, lo que le toca a cada persona.
@@ -405,10 +434,11 @@ export function MealCard({
   view,
   dayConfirmations,
   onNotice,
+  light,
 }: MealCardProps) {
   const additions = useAdditions({ householdId, onChanged, onNotice })
   // El estado de la tarjeta (terminada o no) se sabe más abajo; las filas de cada persona lo reciben en `extras`.
-  const dayExtras = { view, confirmations: dayConfirmations, date, now, additions }
+  const dayExtras = { view, confirmations: dayConfirmations, date, now, additions, light }
   const cardId = `meal-${date}-${entry.meal}`
   const bodyId = `${cardId}-body`
   const label = `${MEAL_LABEL[entry.meal]} · ${timeText(mealTimeOf(times, entry.meal, date))}`
@@ -470,6 +500,7 @@ export function MealCard({
   // propia: cambiar la de la casa no se vería.
   const canSwitch =
     !allNoPlan &&
+    !people.some((item) => isDropped(item, entry.meal)) &&
     rotates(entry.slot) &&
     !entry.isFree &&
     !mixed &&
@@ -582,6 +613,12 @@ export function MealCard({
           {shakers.length > 0 && <div className="flex flex-wrap gap-1.5">{shakeBadges}</div>}
           {!finished && <h2 className="text-title text-balance">{emptyNoPlan || entry.isFree ? dish : (shown.option?.name ?? 'Comida libre')}</h2>}
           {unmarkedInBody && unmarked}
+          <LightenedBar
+            people={people.filter((item) => item.lightened?.includes(entry.meal))}
+            named={people.length > 1}
+            meal={entry.meal}
+            light={light}
+          />
           {rotation && shown.option && canSwitch && (
             <MealSwitch
               entry={entry}
@@ -728,6 +765,7 @@ function FixedPanel({ entry, dayPerson, extras }: { entry: MenuEntry; dayPerson:
         <AwayNote noPlan={isNoPlanDay(dayPerson, extras.view.menu)} finished={extras.tinted} />
       ) : meal && macros ? (
         <>
+          {isDropped(dayPerson, entry.meal) && <DroppedNote />}
           {shakeRow}
           {rows}
           <MacrosLine macros={macros} />

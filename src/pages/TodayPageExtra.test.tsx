@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+// Las puntuales de estas pruebas disparan la propuesta de aligerar, que repite las horas: se prueba en TodayPageCompensation.
+vi.mock('./today/useCompensation', () => ({ useCompensation: () => null }))
 vi.mock('@/lib/profiles', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/profiles')>()), fetchMealTimes: mocks.fetchMealTimes }))
 vi.mock('@/lib/today', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/today')>()), fetchDayData: mocks.fetchDayData }))
 vi.mock('@/lib/mealNeedsSync', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/mealNeedsSync')>()), fetchMealNeeds: mocks.fetchMealNeeds }))

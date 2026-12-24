@@ -171,7 +171,7 @@ export function groupDays(days: readonly ReaderDay[]): DayGroup {
 }
 
 // El objetivo del periodo: la media de los de sus días (cambia un poco cada día) o, sin días, el de hoy.
-export function periodTarget(report: ReaderReport): ReaderTarget | null {
+export function periodTarget(report: Pick<ReaderReport, 'days' | 'target'>): ReaderTarget | null {
   const targets = report.days.flatMap((day) => (day.target ? [day.target] : []))
   if (targets.length === 0) return report.target
   const mean = (key: keyof ReaderTarget) => targets.reduce((sum, target) => sum + target[key], 0) / targets.length
@@ -182,7 +182,7 @@ export type MealRow = { meal: MealType; label: string; all: PlanCount; weekdays:
 
 export type DaysSummary = { all: DayGroup; weekdays: DayGroup; weekend: DayGroup; target: ReaderTarget | null; meals: MealRow[] }
 
-export function daysSummary(report: ReaderReport): DaysSummary {
+export function daysSummary(report: Pick<ReaderReport, 'days' | 'target'>): DaysSummary {
   const { days } = report
   const weekdays = days.filter((day) => !isWeekend(day.date))
   const weekend = days.filter((day) => isWeekend(day.date))
@@ -338,7 +338,7 @@ export const followedText = ({ onPlan, meals }: PlanCount): string => `Ha seguid
 const offCount = ({ onPlan, meals }: PlanCount) => meals - onPlan
 
 // La comida que más se sale del plan; null si ninguna destaca (menos de 2 veces, o empate).
-function weakestMeal(rows: readonly MealRow[]): MealRow | null {
+export function weakestMeal(rows: readonly MealRow[]): MealRow | null {
   const sorted = [...rows].sort((a, b) => offCount(b.all) - offCount(a.all))
   const first = sorted[0]
   if (!first || offCount(first.all) < 2 || (sorted[1] && offCount(sorted[1].all) === offCount(first.all))) return null

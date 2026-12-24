@@ -117,9 +117,10 @@ export const readerReport = (extra: Partial<ReaderReport> = {}): ReaderReport =>
     ),
   },
   photoCount: 6,
+  feedback: [],
   ...extra,
 })
 
 // Lo que ve el lector si quien invita acaba de empezar: sin medidas, dieta ni objetivo.
 export const emptyReaderReport = (): ReaderReport =>
-  readerReport({ target: null, period: null, visitFrom: null, days: [], measurements: [], pace: null, diets: [], menu: null, photoCount: 0, person: { name: 'Usuario 1', age: null, heightCm: null, goal: null, goalAdjustmentPct: null } })
+  readerReport({ target: null, period: null, visitFrom: null, days: [], measurements: [], pace: null, diets: [], menu: null, photoCount: 0, feedback: [], person: { name: 'Usuario 1', age: null, heightCm: null, goal: null, goalAdjustmentPct: null } })

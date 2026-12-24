@@ -1,33 +1,27 @@
 import type { DailyActivity } from '@/lib/activity'
 import { addDays, todayISO } from '@/lib/dates'
-import type { Catalog } from '@/lib/dayPortions'
-import { dietForMeal, type MenuEntry } from '@/lib/dayMenu'
-import { isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
+import { dietForMeal } from '@/lib/dayMenu'
+import type { DayView } from '@/lib/dayView'
 import { dietTimeline, rotationWeekOn, type Diet, type DietSummary } from '@/lib/diets'
-import { extraMealIntake, EXTRA_DEFAULT_TITLE, type ExtraMeal } from '@/lib/extraMeals'
-import { eatenOn } from '@/lib/freeMealIntake'
-import { isEstimated, SIZE_TEXT } from '@/lib/mealConfirmationText'
-import { plannedMealMacros } from '@/lib/mealIntake'
-import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
+import type { MealConfirmation } from '@/lib/mealLogs'
 import type { Measurement, Profile } from '@/lib/profiles'
 import { buildProgressView } from '@/lib/progressView'
 import { completeDaysOf } from '@/lib/proteinWeekData'
+import { dayOut, stateOf, targetOut } from '@/lib/readerDays'
+import { isAnswered, type ProgressReview } from '@/lib/progressFeelings'
 import {
   READER_MAX_DAYS,
   READER_MAX_DIETS,
   VISIT_MIN_AGE_DAYS,
   type ReaderDay,
   type ReaderDiet,
-  type ReaderExtra,
-  type ReaderMeal,
   type ReaderMealState,
   type ReaderMenu,
   type ReaderPeriod,
   type ReaderReport,
-  type ReaderTarget,
 } from '@/lib/readerReport'
 import { activePeriodOn, type TargetPeriod } from '@/lib/targetPeriods'
-import { ageOn, targetFor, type DailyTarget } from '@/lib/targets'
+import { ageOn, targetFor } from '@/lib/targets'
 
 // El informe del nutricionista. Los cálculos necesitan a toda la casa (las raciones de una olla), así que entran datos de
 // la otra persona; aquí se elige, campo a campo, lo que sale. Nada de `missing`, del stock ni de la otra persona.
@@ -73,97 +67,6 @@ export const periodDates = (period: ReaderPeriod | null): string[] => {
   const dates: string[] = []
   if (period) for (let day = period.detailFrom; day <= period.to; day = addDays(day, 1)) dates.push(day)
   return dates
-}
-
-const targetOut = (target: DailyTarget): ReaderTarget => ({
-  kcal: target.kcal,
-  protein: target.proteinG,
-  carbs: target.carbsG,
-  fat: target.fatG,
-  proteinMin: target.proteinMinG,
-})
-
-const joinNames = (names: string[]): string | null => {
-  const unique = [...new Set(names)]
-  return unique.length === 0 ? null : unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(', ')} y ${unique[unique.length - 1]}`
-}
-
-// Lo que añadió esa persona a la comida al confirmarla.
-const addedBy = (log: MealLog) => (log.detail?.added ?? []).filter((item) => item.userId === log.userId)
-
-function eatenText(log: MealLog, planned: string | null, catalog: Catalog): string | null {
-  if (log.estimate?.text) return log.estimate.text
-  if (log.status === 'other') {
-    return joinNames((log.detail?.other ?? []).flatMap((item) => (item.kind === 'food' ? catalog.foods.get(item.foodId)?.name : catalog.dishes.get(item.dishId)?.name) ?? []))
-  }
-  if (log.status === 'away') return isEstimated(log) ? 'Fuera de casa' : `Fuera de casa, ración ${SIZE_TEXT[log.awaySize ?? 'normal']}`
-  const added = log.status === 'adjusted' ? joinNames(addedBy(log).flatMap((item) => catalog.foods.get(item.foodId)?.name ?? [])) : null
-  return added === null ? null : `${planned ?? 'Lo del plan'}, con ${added}`
-}
-
-function stateOf(log: MealLog, isFree: boolean): ReaderMealState {
-  switch (log.status) {
-    case 'eaten':
-      return isFree ? 'free' : 'plan'
-    // Cambiar solo los gramos sigue siendo comer lo del plan.
-    case 'adjusted':
-      return isFree ? 'free' : addedBy(log).length > 0 ? 'changed' : 'plan'
-    case 'away':
-      return 'out'
-    case 'other':
-      return 'changed'
-    case 'skipped':
-      return 'skipped'
-    case 'free':
-      return 'free'
-    default:
-      return 'unrecorded'
-  }
-}
-
-function mealOut(entry: MenuEntry, person: DayPerson, view: DayView, log: MealLog | null, noPlan: boolean): ReaderMeal {
-  const planned = noPlan || entry.isFree ? null : (entry.option?.name ?? null)
-  if (!log) {
-    // Una comida libre no pide registro: vale su parte del objetivo, como en «Hoy».
-    const free = entry.isFree && !noPlan
-    const state = noPlan ? 'none' : free ? 'free' : 'unrecorded'
-    return { meal: entry.meal, state, planned, eaten: null, macros: free ? plannedMealMacros(person, entry.meal, view.menu) : null, approx: free }
-  }
-  const state = stateOf(log, entry.isFree)
-  return { meal: entry.meal, state, planned, eaten: eatenText(log, planned, view.catalog), macros: log.macros, approx: state === 'out' || state === 'free' }
-}
-
-function extraOut(extra: ExtraMeal, userId: string, catalog: Catalog): ReaderExtra[] {
-  const mine = extra.people.find((person) => person.userId === userId && person.confirmedAt !== null)
-  if (!mine) return []
-  const foods = joinNames(mine.items.flatMap((item) => catalog.foods.get(item.foodId)?.name ?? []))
-  return [
-    {
-      name: extra.name ?? mine.estimate?.text ?? foods ?? EXTRA_DEFAULT_TITLE,
-      time: extra.time,
-      macros: extraMealIntake(mine),
-      approx: mine.source === 'estimate',
-    },
-  ]
-}
-
-export function dayOut(date: string, view: DayView, confirmations: MealConfirmation[], userId: string, now: Date, complete: boolean): ReaderDay | null {
-  const person = view.people.find((item) => item.member.userId === userId)
-  if (!person) return null
-  const noPlan = isNoPlanDay(person, view.menu)
-  const ofDay = confirmations.filter((item) => item.date === date)
-  const logOf = (entry: MenuEntry) => ofDay.find((item) => item.meal === entry.meal)?.logs.find((log) => log.userId === userId) ?? null
-  const first = person.planMenu.find((entry) => !entry.shakeCreated)
-  return {
-    date,
-    dietId: first?.diet.id ?? null,
-    week: first ? rotationWeekOn(first.diet, date) : null,
-    meals: person.planMenu.map((entry) => mealOut(entry, person, view, logOf(entry), noPlan)),
-    extras: (view.extraMeals ?? []).flatMap((extra) => extraOut(extra, userId, view.catalog)),
-    eaten: eatenOn(view, ofDay, date, now, userId),
-    target: person.status.status === 'ready' ? targetOut(person.status.target) : null,
-    complete,
-  }
 }
 
 const COUNTED: ReadonlySet<ReaderMealState> = new Set(['plan', 'changed', 'out', 'skipped'])
@@ -233,7 +136,16 @@ export type ReportInput = {
   // Los registros de todas las dietas de «Evolución».
   history: MealConfirmation[]
   photoCount: number
+  // Las revisiones «Cómo ha ido» de la persona, de la más reciente a la más antigua.
+  reviews: ProgressReview[]
 }
+
+// La última contestada y la anterior, campo a campo.
+const feedbackOut = (reviews: readonly ProgressReview[]) =>
+  reviews
+    .filter(isAnswered)
+    .slice(0, 2)
+    .map((item) => ({ day: item.reviewedOn, hunger: item.hunger, energy: item.energy, digestion: item.digestion, note: item.note }))
 
 // Las dietas que ya han empezado, de la más antigua a la vigente.
 export function recentDiets(diets: DietSummary[], today: string): ShownDiet[] {
@@ -287,5 +199,6 @@ export function buildReport(input: ReportInput): ReaderReport {
     diets: dietsOut(timeline, input.history, days, userId),
     menu: input.shownDiet ? menuOut(input.shownDiet, today, period?.ended) : null,
     photoCount: input.photoCount,
+    feedback: feedbackOut(input.reviews),
   }
 }

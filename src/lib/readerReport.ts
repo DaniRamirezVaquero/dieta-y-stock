@@ -98,7 +98,11 @@ export type ReaderReport = {
   menu: ReaderMenu | null
   // Cuántas fotos hay, sin las direcciones: se piden aparte al abrir «Fotos» y caducan enseguida.
   photoCount: number
+  // La última revisión «Cómo ha ido» contestada y la anterior; vacía sin ninguna.
+  feedback: ReaderFeedback[]
 }
+// Hambre, energía y digestión: 1 poca, 2 normal, 3 mucha; null = sin contestar.
+export type ReaderFeedback = { day: string; hunger: number | null; energy: number | null; digestion: number | null; note: string | null }
 export type ReaderPhoto = { day: string; pose: Pose; url: string }
 
 export type ReaderRequest = { view: 'report' | 'photos'; linkId?: string; dietId?: string }

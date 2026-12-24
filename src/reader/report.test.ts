@@ -66,6 +66,7 @@ function report(confirmations: MealConfirmation[], extraInput: Partial<ReportInp
     confirmations,
     history: confirmations,
     photoCount: 0,
+    reviews: [],
     ...extraInput,
   })
 }
@@ -105,6 +106,20 @@ describe('readerPeriod', () => {
 })
 
 describe('buildReport', () => {
+  it('manda la última revisión contestada y la anterior, sin las que se cerraron sin contestar', () => {
+    const answers = { hunger: null, energy: null, digestion: null, note: null }
+    const reviews = [
+      { ...answers, reviewedOn: '2026-10-28' },
+      { ...answers, reviewedOn: '2026-10-14', hunger: 2 as const },
+      { ...answers, reviewedOn: '2026-09-30', note: 'Con sueño' },
+      { ...answers, reviewedOn: '2026-09-16', energy: 3 as const },
+    ]
+    expect(report([], { reviews }).feedback).toEqual([
+      { day: '2026-10-14', hunger: 2, energy: null, digestion: null, note: null },
+      { day: '2026-09-30', hunger: null, energy: null, digestion: null, note: 'Con sueño' },
+    ])
+  })
+
   it('no enseña nada de la otra persona ni del stock, ni quién confirmó la comida', () => {
     const result = report([meal('breakfast', eaten({ autoConfirmed: true })), meal('lunch', eaten()), meal('dinner')])
     expect(JSON.stringify(result)).not.toMatch(LEAK)

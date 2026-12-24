@@ -1,6 +1,7 @@
 import { CalendarDays } from 'lucide-react'
 import { bodyChange, bodyHeadline, daysSummary, detailLimitText, noVisitText, periodText, planHeadline } from '@/lib/readerView'
 import type { ReaderReport } from '@/lib/readerReport'
+import { FeedbackCard } from '../shared/FeedbackCard'
 import { BodyCard } from './BodyCard'
 import { DayStrip } from './DayStrip'
 import { WeekendCard } from './WeekendCard'
@@ -24,6 +25,7 @@ export function Resumen({ report, onSeeDays }: { report: ReaderReport; onSeeDays
       {change && <BodyCard change={change} />}
       {report.days.length > 0 && <DayStrip days={report.days} targetKcal={summary.target?.kcal ?? null} onSeeDays={onSeeDays} />}
       <WeekendCard summary={summary} />
+      <FeedbackCard report={report} />
       {limit && <Note>{limit}</Note>}
     </>
   )

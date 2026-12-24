@@ -23,6 +23,7 @@ export const ROUTES = {
   progressMeasure: '/mas/progreso/:metric',
   progressReview: '/mas/progreso/revision',
   progressPhotos: '/mas/progreso/fotos',
+  progressBalance: '/mas/progreso/como-ha-ido',
   foods: '/mas/alimentos',
   newFood: '/mas/alimentos/nuevo',
   dishes: '/mas/platos',
@@ -71,6 +72,7 @@ export const weighPath = (userId: string) => `${ROUTES.progress}?${PERSON_PARAM}
 export const measurePath = (metricId: string, userId: string) => `${ROUTES.progress}/${metricId}?${PERSON_PARAM}=${userId}`
 // El asistente de revisión (Tanita → perímetros → fotos) y las fotos de la propia persona (con un día abierto si se da).
 export const reviewPath = (userId?: string) => `${ROUTES.progressReview}${userId ? `?${PERSON_PARAM}=${userId}` : ''}`
+export const progressBalancePath = (userId?: string) => `${ROUTES.progressBalance}${userId ? `?${PERSON_PARAM}=${userId}` : ''}`
 export const DAY_PHOTO_PARAM = 'fecha'
 export const photosPath = (options: { day?: string } = {}) => `${ROUTES.progressPhotos}${options.day ? `?${DAY_PHOTO_PARAM}=${options.day}` : ''}`
 export const foodPath = (id: string) => `${ROUTES.foods}/${id}`

@@ -12,6 +12,7 @@ import { measureGroups, type ChartPeriod } from '@/lib/measureStats'
 import { buildProgressView } from '@/lib/progressView'
 import { hasWeighInOn, syncHealthForWeigh } from '@/lib/weighReminder'
 import { PERSON_PARAM, ROUTES, TAB_PARAM, WEIGH_PARAM, type ProgressView } from '@/routes/paths'
+import { BalanceEntry } from '@/pages/progress/BalanceEntry'
 import { FoodTab } from '@/pages/progress/FoodTab'
 import { MeasureCards } from '@/pages/progress/MeasureCards'
 import { MeasurementsHistory } from '@/pages/progress/MeasurementsHistory'
@@ -46,6 +47,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
   const [profile, setProfile] = useState(data.profile)
   const [period, setPeriod] = useState<ChartPeriod>('4w')
   const [panel, setPanel] = useState<Panel>(null)
+  const [proposalReady, setProposalReady] = useState(false)
   const [quick, setQuick] = useState(() => props.openWeigh === true && (isAdmin || userId === meId) && !hasWeighInOn(measurements, todayISO()))
   const [nextReviewOn, setNextReviewOn] = useState<string | null>(profile?.nextReviewOn ?? null)
   // Las fotos son privadas: solo las de quien mira (ni el admin ve las de la pareja).
@@ -97,6 +99,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
         ) : (
           <>
           <VerdictCard verdict={progress.verdict} rate={progress.rate} />
+          {userId === meId && <BalanceEntry householdId={householdId} userId={userId} today={today} nextReviewOn={nextReviewOn} proposal={proposalReady} />}
           <KcalProposalCard
             householdId={householdId}
             userId={userId}
@@ -107,6 +110,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
             today={today}
             recomposition={progress.verdict.kind === 'recomposition'}
             canEdit={canEdit}
+            onReady={setProposalReady}
             onProfileChange={(changes) => setProfile((current) => (current ? { ...current, ...changes } : current))}
           />
           <Card>

@@ -5,6 +5,7 @@ import { fetchExtraMeals } from '@/lib/extraMealsApi'
 import { fetchMealConfirmations } from '@/lib/mealLogs'
 import { loadRange } from '@/lib/mealRangeLoad'
 import { fetchMeasurements, fetchProfiles } from '@/lib/profiles'
+import { fetchProgressReviews } from '@/lib/progressReviews'
 import { PHOTO_BUCKET, type Pose } from '@/lib/progressPhotos'
 import { fetchPhotos } from '@/lib/progressPhotosData'
 import type { ReaderPhoto, ReaderReport } from '@/lib/readerReport'
@@ -22,13 +23,14 @@ const PHOTO_URL_SECONDS = 120
 export async function loadReport(link: ReaderLink, now: Date, wantedDietId: string | null = null): Promise<ReaderReport> {
   const { householdId, userId } = link
   const today = todayISO(now)
-  const [profiles, measurements, activity, periods, diets, photos] = await Promise.all([
+  const [profiles, measurements, activity, periods, diets, photos, reviews] = await Promise.all([
     fetchProfiles(householdId),
     fetchMeasurements(householdId, userId),
     fetchDailyActivity(householdId, addDays(today, -ACTIVITY_LOAD_DAYS)),
     fetchTargetPeriods(householdId),
     fetchDiets(householdId),
     fetchPhotos(householdId, userId),
+    fetchProgressReviews(householdId, userId),
   ])
   const mine = dataOf(measurements)
   const allDiets = dataOf(diets)
@@ -60,6 +62,7 @@ export async function loadReport(link: ReaderLink, now: Date, wantedDietId: stri
     confirmations: loaded.confirmations,
     history: history ? dataOf(history) : [],
     photoCount: photos.data?.length ?? 0,
+    reviews: reviews.data ?? [],
   })
 }
 

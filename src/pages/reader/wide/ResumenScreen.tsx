@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { bodyChange, bodyHeadline, daysSummary, detailLimitText, offPlanItems, periodText, planHeadline } from '@/lib/readerView'
 import { cn } from '@/lib/utils'
+import { FeedbackCard } from '../shared/FeedbackCard'
 import { BodyPanel } from './BodySummary'
 import { DayMatrix, type MatrixConfig } from './DayMatrix'
 import { Header } from './Header'
@@ -53,6 +54,7 @@ export function ResumenScreen({ report, go, scope, onList }: ScreenProps & { onL
           </Card>
         </div>
       )}
+      <FeedbackCard report={report} />
     </>
   )
 }

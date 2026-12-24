@@ -316,6 +316,9 @@ begin
   insert into public.meal_times (household_id, user_id, day_kind, meal, at)
   values (hid, dani_id, 'workday', 'lunch', '14:00');
 
+  -- Issue 108: un aviso de compensación ya enseñado ayer (no aligera nada, para no cambiar el día de los E2E).
+  insert into public.day_compensations (household_id, user_id, plan_date) values (hid, dani_id, current_date - 1);
+
   -- Mejora 102: el día de Dani empieza a las 05:00 (quien no tiene fila, a las 04:00).
   insert into public.day_cutoffs (household_id, user_id, starts_at) values (hid, dani_id, '05:00');
 

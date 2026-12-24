@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
-import { FullScreenSpinner } from '@/auth/guards'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { fetchReaderReport, READER_NO_ACCESS, type ReaderAccess } from '@/lib/reader'
@@ -9,6 +8,7 @@ import { ROUTES } from '@/routes/paths'
 import { AccessRemoved } from './AccessRemoved'
 import { ReaderMobile } from './mobile/ReaderMobile'
 import { isReaderTab, type ReaderTab } from './readerTabs'
+import { ReaderSkeleton } from './ReaderSkeleton'
 import { useReaderLayout } from './useReaderLayout'
 import { useReaderPhotos } from './useReaderPhotos'
 import { ReaderWide } from './wide/ReaderWide'
@@ -20,7 +20,7 @@ const query = (tab: ReaderTab, day?: string | null): Record<string, string> => (
 
 type LoadState = { status: 'loading' } | { status: 'removed' } | { status: 'failed'; message: string } | { status: 'ready'; report: ReaderReport }
 
-function Reader({ access, email, onSignOut }: { access: ReaderAccess; email: string; onSignOut: () => void }) {
+function Reader({ access, onSignOut }: { access: ReaderAccess; onSignOut: () => void }) {
   const layout = useReaderLayout()
   const [params, setParams] = useSearchParams()
   const [state, setState] = useState<LoadState>({ status: 'loading' })
@@ -42,7 +42,8 @@ function Reader({ access, email, onSignOut }: { access: ReaderAccess; email: str
   const tab: ReaderTab = isReaderTab(wanted) ? wanted : 'resumen'
   const photos = useReaderPhotos(linkId, tab === 'fotos' && state.status === 'ready' && state.report.photoCount > 0)
 
-  if (state.status === 'loading') return <FullScreenSpinner />
+  const onTab = (next: ReaderTab, day?: string) => setParams(query(next, day))
+  if (state.status === 'loading') return <ReaderSkeleton layout={layout} tab={tab} onTab={onTab} onSignOut={onSignOut} />
   if (state.status === 'removed') return <AccessRemoved personName={access.personName} onSignOut={onSignOut} />
   if (state.status === 'failed') {
     return (
@@ -71,9 +72,8 @@ function Reader({ access, email, onSignOut }: { access: ReaderAccess; email: str
     <View
       report={state.report}
       access={access}
-      email={email}
       tab={tab}
-      onTab={(next, day) => setParams(query(next, day))}
+      onTab={onTab}
       day={params.get(DAY_PARAM)}
       // Pasar de un día a otro no llena el historial: «atrás» vuelve al apartado anterior.
       onDay={(day) => setParams(query(tab, day), { replace: true, preventScrollReset: true })}
@@ -91,5 +91,5 @@ export function ReaderPage() {
   if (!auth.reader) return <Navigate to={ROUTES.welcome} replace />
   const signOut = () => void auth.signOut()
   if (!auth.reader.active) return <AccessRemoved personName={auth.reader.personName} onSignOut={signOut} />
-  return <Reader access={auth.reader} email={auth.session.user.email ?? ''} onSignOut={signOut} />
+  return <Reader access={auth.reader} onSignOut={signOut} />
 }

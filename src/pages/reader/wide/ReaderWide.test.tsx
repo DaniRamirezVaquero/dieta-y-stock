@@ -22,7 +22,6 @@ function Harness({ report, initial, photos, onSignOut, log }: { report: ReaderRe
     <ReaderWide
       report={report}
       access={{ linkId: 'l', personName: 'Usuario 1', active: true }}
-      email="nutri@demo.test"
       tab={tab}
       onTab={(next: ReaderTab, target?: string) => {
         log(`${next} ${target ?? ''}`.trim())
@@ -118,9 +117,9 @@ describe('tablet horizontal', () => {
     view({ onSignOut })
     const button = screen.getByRole('button', { name: 'Solo lectura' })
     await userEvent.click(button)
-    expect(screen.getByText(/Has entrado como nutri@demo.test/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Tu cuenta' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
-    expect(screen.queryByText(/Has entrado como/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Tu cuenta' })).not.toBeInTheDocument()
     await userEvent.click(button)
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
     expect(onSignOut).toHaveBeenCalled()
@@ -151,7 +150,7 @@ describe.each(['portrait', 'desktop'] as const)('%s', (size) => {
     view({ width: WIDTHS[size], tab: 'evolucion' })
     expect(screen.getByRole('table')).toBeInTheDocument()
     await userEvent.click(nav().getByRole('button', { name: 'Fotos' }))
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando')
+    expect(screen.getByRole('status')).toHaveAttribute('aria-label', 'Cargando…')
     await userEvent.click(nav().getByRole('button', { name: 'Dieta' }))
     expect(screen.getByRole('group', { name: 'Semana 2' })).toBeInTheDocument()
   })

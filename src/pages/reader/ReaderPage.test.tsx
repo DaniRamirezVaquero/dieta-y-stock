@@ -65,14 +65,16 @@ describe('ReaderPage', () => {
   it('en el móvil cambia de apartado y lo deja en la dirección', async () => {
     window.innerWidth = 390
     show()
-    await userEvent.click(await screen.findByRole('button', { name: 'Evolución' }))
+    await screen.findByRole('heading', { level: 1 })
+    await userEvent.click(screen.getByRole('button', { name: 'Evolución' }))
     expect(where()).toBe('/lector?ver=evolucion')
   })
 
   it('solo pide las fotos al abrir su apartado', async () => {
     window.innerWidth = 390
     show()
-    await userEvent.click(await screen.findByRole('button', { name: 'Días' }))
+    await screen.findByRole('heading', { level: 1 })
+    await userEvent.click(screen.getByRole('button', { name: 'Días' }))
     expect(mocks.photos).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Fotos' }))
     expect(mocks.photos).toHaveBeenCalledWith('link-1')
@@ -96,7 +98,7 @@ describe('ReaderPage', () => {
     show()
     expect(await screen.findByRole('alert')).toHaveTextContent('No hay conexión.')
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-    expect(await screen.findByRole('navigation')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
   })
 
   it('quien tiene casa va a Hoy y quien no es lector, a la bienvenida', () => {

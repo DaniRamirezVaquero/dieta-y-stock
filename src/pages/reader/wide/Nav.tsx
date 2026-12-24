@@ -7,12 +7,10 @@ import { READER_TABS, type ReaderTab } from '../readerTabs'
 import type { ReaderLayout } from '../useReaderLayout'
 import { FOCUS } from './ui'
 
-type Props = { layout: Exclude<ReaderLayout, 'mobile'>; tab: ReaderTab; onTab: (tab: ReaderTab) => void; email: string; personName: string; onSignOut: () => void }
-
-const accountText = (email: string, name: string) => `Has entrado como ${email}. ${name} te ha dado acceso y puede quitártelo cuando quiera.`
+type Props = { layout: Exclude<ReaderLayout, 'mobile'>; tab: ReaderTab; onTab: (tab: ReaderTab) => void; onSignOut: () => void }
 
 // Fuera del escritorio, «Solo lectura» abre la cuenta en un panel; Escape lo cierra y devuelve el foco.
-function Account({ email, personName, onSignOut, rail }: Pick<Props, 'email' | 'personName' | 'onSignOut'> & { rail: boolean }) {
+function Account({ onSignOut, rail }: Pick<Props, 'onSignOut'> & { rail: boolean }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -43,10 +41,9 @@ function Account({ email, personName, onSignOut, rail }: Pick<Props, 'email' | '
         <div
           role="region"
           aria-label="Tu cuenta"
-          className={cn('fixed z-20 flex w-[300px] flex-col gap-3 rounded-card bg-card p-4 shadow-flotante dark:border', rail ? 'bottom-4 left-[100px]' : 'right-5 bottom-[92px]')}
+          className={cn('fixed z-20 flex w-[240px] flex-col gap-3 rounded-card bg-card p-4 shadow-flotante dark:border', rail ? 'bottom-4 left-[100px]' : 'right-5 bottom-[92px]')}
         >
           <h2 className="text-[17px] font-bold">Solo lectura</h2>
-          <p className="text-sm [overflow-wrap:anywhere]">{accountText(email, personName)}</p>
           <Button type="button" variant="outline" onClick={onSignOut}>
             <LogOut aria-hidden />
             Cerrar sesión
@@ -57,7 +54,7 @@ function Account({ email, personName, onSignOut, rail }: Pick<Props, 'email' | '
   )
 }
 
-export function Nav({ layout, tab, onTab, email, personName, onSignOut }: Props) {
+export function Nav({ layout, tab, onTab, onSignOut }: Props) {
   const combined = layout !== 'landscape'
   // En vertical y escritorio, «Resumen» y «Días» son la misma pantalla.
   const tabs = READER_TABS.filter((item) => !(combined && item.id === 'dias'))
@@ -86,7 +83,6 @@ export function Nav({ layout, tab, onTab, email, personName, onSignOut }: Props)
             <Eye className="size-[18px] text-muted-foreground" aria-hidden />
             Solo lectura
           </p>
-          <p className="text-[13px] leading-[1.3] text-muted-foreground [overflow-wrap:anywhere]">{accountText(email, personName)}</p>
           <Button type="button" variant="ghost" className="justify-start px-0" onClick={onSignOut}>
             <LogOut aria-hidden />
             Cerrar sesión
@@ -123,7 +119,7 @@ export function Nav({ layout, tab, onTab, email, personName, onSignOut }: Props)
           </button>
         ))}
       </div>
-      <Account email={email} personName={personName} onSignOut={onSignOut} rail={rail} />
+      <Account onSignOut={onSignOut} rail={rail} />
     </nav>
   )
 }

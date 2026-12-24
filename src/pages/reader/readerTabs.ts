@@ -19,7 +19,6 @@ export type ReaderViewProps = {
   report: ReaderReport
   access: ReaderAccess
   // Con qué cuenta ha entrado.
-  email: string
   tab: ReaderTab
   // Con `day`, abre ese apartado en ese día.
   onTab: (tab: ReaderTab, day?: string) => void

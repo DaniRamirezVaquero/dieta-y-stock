@@ -29,6 +29,8 @@ import { MealTimesForm } from '@/pages/profile/MealTimesForm'
 import { proteinFoodsOf, type ProteinFood } from '@/pages/profile/mealSettings'
 import { ProfileForm, ProfileReadOnly } from '@/pages/profile/ProfileForm'
 import { KcalCorrectionCard } from '@/pages/profile/KcalCorrectionCard'
+import { TargetOffer } from '@/pages/profile/TargetOffer'
+import { shouldOfferRecommended } from '@/lib/recommendedTarget'
 import { PeriodsSection } from '@/pages/profile/PeriodsSection'
 import { ReaderSection } from '@/pages/profile/ReaderSection'
 import { ProteinWeekCard } from '@/pages/profile/ProteinWeekCard'
@@ -102,16 +104,40 @@ function ProfileContent({
   onPeriodsChange,
 }: ProfileContentProps) {
   const today = todayISO()
-  const status = targetFor(profile, measurements, new Date(), activity, periods)
+  const now = new Date()
+  const status = targetFor(profile, measurements, now, activity, periods)
+  // Cambia al aceptar la oferta, para que el formulario vuelva a partir de lo guardado.
+  const [formVersion, setFormVersion] = useState(0)
+  const savedMode = profile?.targetMode ?? 'manual'
+  // El objetivo de un borrador, sin etapas; al cambiar de modo la corrección 43E se reinicia.
+  const statusFor = (draft: Profile) =>
+    targetFor(
+      { ...draft, kcalCorrection: (draft.targetMode ?? 'manual') === savedMode ? (profile?.kcalCorrection ?? 0) : 0 },
+      measurements,
+      now,
+      activity,
+    )
+  // Con perfil en Manual y sin etapa se compara con lo que daría el Recomendado (sin corrección: aplicarlo la quita).
+  const recommended =
+    profile && status.status === 'ready' ? targetFor({ ...profile, targetMode: 'recommended', kcalCorrection: 0 }, measurements, now, activity) : null
+  const offered =
+    canEdit &&
+    profile &&
+    savedMode === 'manual' &&
+    status.status === 'ready' &&
+    !status.period &&
+    recommended?.status === 'ready' &&
+    shouldOfferRecommended(status.target.kcal, recommended.target.kcal, profile.targetOfferKcal)
 
   async function handleProfileSubmit(next: Profile): Promise<string | null> {
-    const { data, error } = await saveProfile(membership.householdId, next, today)
+    const reset = profile !== null && (next.targetMode ?? 'manual') !== savedMode
+    const { data, error } = await saveProfile(membership.householdId, next, today, reset)
     if (error) return error.message
-    // El formulario no toca la corrección de kcal (fase 43 E): se conserva la que ya había.
+    // El formulario no toca la corrección de kcal (fase 43 E) salvo al cambiar de modo.
     onProfileSaved({
       ...data,
-      kcalCorrection: profile?.kcalCorrection ?? 0,
-      kcalCorrectionOn: profile?.kcalCorrectionOn ?? null,
+      kcalCorrection: reset ? 0 : (profile?.kcalCorrection ?? 0),
+      kcalCorrectionOn: reset ? null : (profile?.kcalCorrectionOn ?? null),
       kcalProposalOn: profile?.kcalProposalOn ?? null,
     })
     return null
@@ -138,9 +164,27 @@ function ProfileContent({
             measuredOn={status.measuredOn}
             bodyFatOn={status.bodyFatOn}
             activityLevel={profile.activityLevel}
-            goalAdjustmentPct={status.period?.goalAdjustmentPct ?? profile.goalAdjustmentPct}
+            goalAdjustmentPct={status.adjustmentPct}
             periodName={status.period?.name}
-            kcalCorrection={profile.kcalCorrection ?? 0}
+            kcalCorrection={status.kcalCorrection}
+            mode={status.mode}
+            recommendation={status.recommendation}
+            comparisonKcal={status.period && status.mode === 'recommended' ? status.recommendation.kcal : undefined}
+            measurePath={progressPath(member.userId)}
+            offer={
+              offered && recommended?.status === 'ready' ? (
+                <TargetOffer
+                  householdId={membership.householdId}
+                  userId={member.userId}
+                  current={status.target}
+                  recommended={recommended.target}
+                  onChange={(changes) => {
+                    onProfileSaved({ ...profile, ...changes })
+                    if (changes.targetMode) setFormVersion((version) => version + 1)
+                  }}
+                />
+              ) : undefined
+            }
           />
         ) : (
           <Card>
@@ -185,6 +229,8 @@ function ProfileContent({
       <Section title="Perfil">
         {canEdit ? (
           <ProfileForm
+            key={formVersion}
+            statusFor={statusFor}
             userId={member.userId}
             profile={profile}
             onSubmit={handleProfileSubmit}

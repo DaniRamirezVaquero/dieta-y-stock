@@ -15,7 +15,6 @@ import {
   groupPeriods,
   periodSummary,
   signedPct,
-  profileWithPeriod,
   saveTargetPeriod,
   type TargetPeriod,
   type TargetPeriodDraft,
@@ -248,12 +247,17 @@ export function PeriodsSection({ householdId, userId, canEdit, periods, profile,
   // El objetivo con los datos de hoy y los valores del borrador (no la etapa activa).
   function preview(draft: TargetPeriodDraft): string | null {
     if (!profile || !Number.isFinite(draft.goalAdjustmentPct)) return null
-    const fake: TargetPeriod = { id: 'preview', userId, ...draft }
-    const status = targetFor(profileWithPeriod(profile, fake), measurements, new Date(), activity)
+    // La etapa del borrador como si cubriera hoy.
+    const fake: TargetPeriod = { id: 'preview', ...draft, userId, startsOn: today, endsOn: null }
+    const status = targetFor(profile, measurements, new Date(), activity, [fake])
     if (status.status !== 'ready') return null
     const { target } = status
     return `${formatDecimal(target.kcal, 0)} kcal · H ${target.carbsG} g · P ${target.proteinG} g · G ${target.fatG} g`
   }
+
+  // El ajuste vigente del perfil, sin etapas (en Recomendado, el calculado hoy).
+  const own = targetFor(profile, measurements, new Date(), activity)
+  const profilePct = own.status === 'ready' ? Number(own.adjustmentPct.toFixed(own.mode === 'recommended' ? 0 : 1)) : (profile?.goalAdjustmentPct ?? null)
 
   async function handleSubmit(draft: TargetPeriodDraft): Promise<string | null> {
     const { data, error } = await saveTargetPeriod(householdId, userId, draft, others, editingId)
@@ -291,7 +295,7 @@ export function PeriodsSection({ householdId, userId, canEdit, periods, profile,
           initial={editor.mode === 'edit' ? editor.period : null}
           today={today}
           preview={preview}
-          profileAdjustmentPct={profile?.goalAdjustmentPct ?? null}
+          profileAdjustmentPct={profilePct}
           onSubmit={handleSubmit}
           onDelete={editor.mode === 'edit' ? () => handleDelete(editor.period.id) : undefined}
           onCancel={() => setEditor({ mode: 'closed' })}
@@ -332,9 +336,9 @@ export function PeriodsSection({ householdId, userId, canEdit, periods, profile,
               </li>
             )}
           </ul>
-          {profile && (
+          {profile && profilePct !== null && (
             <p className="text-label font-normal text-muted-foreground">
-              Fuera de las etapas vale tu perfil ({signedPct(profile.goalAdjustmentPct)}).
+              Fuera de las etapas vale tu perfil ({signedPct(profilePct)}).
             </p>
           )}
         </Card>

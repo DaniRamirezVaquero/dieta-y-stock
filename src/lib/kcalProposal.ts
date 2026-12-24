@@ -101,7 +101,7 @@ export function buildKcalProposal(input: KcalProposalInput): KcalProposalState {
   if (rate.status !== 'ok') return { kind: 'moreWeighIns', weighIns: rate.weighIns, needed: PROPOSAL_MIN_WEIGHINS }
 
   const { target } = status
-  const adjustmentPct = status.period?.goalAdjustmentPct ?? profile.goalAdjustmentPct
+  const { adjustmentPct } = status
   const intakeKcal = Math.round(complete.reduce((sum, day) => sum + (day.eaten as { kcal: number }).kcal, 0) / complete.length)
   // Si el peso baja, el cuerpo gasta más de lo que se come (déficit); si sube, menos.
   const rateKcal = Math.round((-rate.kgPerWeek * KCAL_PER_KG) / 7)

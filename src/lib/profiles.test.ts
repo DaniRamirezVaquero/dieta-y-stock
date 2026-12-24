@@ -44,6 +44,7 @@ const PROFILE: Profile = {
   shakeMeal: 'snack',
   shakeFoodId: null,
   shakeReplacesMeal: false,
+  targetMode: 'manual',
 }
 
 const DRAFT: MeasurementDraft = {

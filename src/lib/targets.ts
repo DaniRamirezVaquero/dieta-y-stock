@@ -3,10 +3,12 @@ import { ACTIVITY_MIN_DAYS, activityWindow, deriveActivity, type DailyActivity }
 import type { Measurement, Profile } from '@/lib/profiles'
 import { trendWeightOn } from '@/lib/weightTrend'
 import { activePeriodOn, profileWithPeriod, type TargetPeriod } from '@/lib/targetPeriods'
+import { recommendTarget, type Recommendation } from '@/lib/recommendedTarget'
 
 export type Sex = 'female' | 'male'
 export type ActivityLevel = 'sedentary' | 'semisedentary' | 'light' | 'moderate' | 'high'
 export type BodyGoal = 'lose_fat' | 'maintain' | 'gain_muscle'
+export type TargetMode = 'recommended' | 'manual'
 
 export const ACTIVITY_FACTOR: Record<ActivityLevel, number> = {
   sedentary: 1.2,
@@ -91,8 +93,8 @@ export function ageOn(birthDate: string, on: Date): number {
   return on.getFullYear() - year - (hadBirthday ? 0 : 1)
 }
 
-// API estable: la fase 5 la importa para escalar los gramos de cada plato.
-export function computeDailyTarget(input: TargetInput, on: Date): DailyTarget {
+// Basal y gasto, sin el objetivo: lo comparten la fórmula y el cálculo recomendado.
+function energyOf(input: TargetInput, on: Date) {
   const { weightKg, bodyFatPct } = input
   const leanMassKg = bodyFatPct === null ? null : weightKg * (1 - bodyFatPct / 100)
   const bmr =
@@ -105,6 +107,13 @@ export function computeDailyTarget(input: TargetInput, on: Date): DailyTarget {
   const days = input.activityDays ?? null
   const measured = measuredActivity(days, bmr)
   const tdee = measured ? bmr * MEASURED_REST_FACTOR + measured.activeKcal : bmr * ACTIVITY_FACTOR[input.activityLevel]
+  return { leanMassKg, bmr, tdee, days, measured }
+}
+
+// API estable: la fase 5 la importa para escalar los gramos de cada plato.
+export function computeDailyTarget(input: TargetInput, on: Date): DailyTarget {
+  const { weightKg } = input
+  const { leanMassKg, bmr, tdee, days, measured } = energyOf(input, on)
   const kcal = tdee * (1 + input.goalAdjustmentPct / 100) + (input.kcalCorrection ?? 0)
 
   const protein = input.proteinGPerKg * weightKg
@@ -154,7 +163,22 @@ function measuredActivity(
 // `bodyFatOn`: fecha de la medida de la que sale el % de grasa (null si no hay); puede ser anterior a `measuredOn`.
 export type TargetStatus =
   // `period`: la etapa (fase 62) que fija el ajuste de ese día; null/ausente = vale el perfil.
-  | { status: 'ready'; target: DailyTarget; measuredOn: string; bodyFatOn: string | null; period?: TargetPeriod | null }
+  | {
+      status: 'ready'
+      target: DailyTarget
+      measuredOn: string
+      bodyFatOn: string | null
+      period?: TargetPeriod | null
+      // #72: ajuste que se ha aplicado de verdad (% sobre el gasto, sin la corrección) y la corrección que entra en las kcal.
+      adjustmentPct: number
+      kcalCorrection: number
+      // Proteína y grasa por kilo de peso que se han usado.
+      proteinGPerKg: number
+      fatGPerKg: number
+      // Modo del perfil; `recommendation` es el cálculo recomendado sin etapa (aunque el perfil esté en Manual o mande una etapa).
+      mode: TargetMode
+      recommendation: Recommendation
+    }
   | { status: 'missingProfile' }
   | { status: 'missingMeasurement' }
 
@@ -170,37 +194,70 @@ export function targetFor(
   periods: readonly TargetPeriod[] = [],
 ): TargetStatus {
   if (!baseProfile) return { status: 'missingProfile' }
-  // Fase 62: la etapa activa ese día sustituye ajuste, proteína y grasa; la fórmula no cambia, cambian las entradas.
   const period = activePeriodOn(periods, baseProfile.userId, todayISO(on))
-  const profile = profileWithPeriod(baseProfile, period)
   const latest = newest(measurements)
   if (!latest) return { status: 'missingMeasurement' }
   const withFat = newest(measurements.filter((m) => m.bodyFatPct !== null && m.source !== 'health_connect'))
   const fat =
     withFat && daysBetween(withFat.measuredOn, latest.measuredOn) <= BODY_FAT_MAX_AGE_DAYS ? withFat : null
 
-  const target = computeDailyTarget(
-    {
-      sex: profile.sex,
-      birthDate: profile.birthDate,
-      heightCm: profile.heightCm,
-      activityLevel: profile.activityLevel,
-      goalAdjustmentPct: profile.goalAdjustmentPct,
-      kcalCorrection: profile.kcalCorrection ?? 0,
-      proteinGPerKg: profile.proteinGPerKg,
-      proteinMinGPerKg: profile.proteinMinGPerKg,
-      fatGPerKg: profile.fatGPerKg,
-      weightKg: trendWeightOn(measurements, latest.measuredOn) ?? latest.weightKg,
-      bodyFatPct: fat?.bodyFatPct ?? null,
-      activityDays:
-        profile.useHealthActivity && activity
-          ? activityWindow(activity.filter((row) => row.userId === profile.userId), todayISO(on))
-          : null,
-      activityUnavailable: profile.useHealthActivity && activity === null,
-    },
-    on,
-  )
-  return { status: 'ready', target, measuredOn: latest.measuredOn, bodyFatOn: fat?.measuredOn ?? null, period }
+  const mode: TargetMode = baseProfile.targetMode ?? 'manual'
+  // Fase 62: la etapa activa ese día sustituye ajuste, proteína y grasa; la fórmula no cambia, cambian las entradas.
+  const profile = profileWithPeriod(baseProfile, period)
+  const input: TargetInput = {
+    sex: profile.sex,
+    birthDate: profile.birthDate,
+    heightCm: profile.heightCm,
+    activityLevel: profile.activityLevel,
+    goalAdjustmentPct: profile.goalAdjustmentPct,
+    kcalCorrection: profile.kcalCorrection ?? 0,
+    proteinGPerKg: profile.proteinGPerKg,
+    proteinMinGPerKg: profile.proteinMinGPerKg,
+    fatGPerKg: profile.fatGPerKg,
+    weightKg: trendWeightOn(measurements, latest.measuredOn) ?? latest.weightKg,
+    bodyFatPct: fat?.bodyFatPct ?? null,
+    activityDays:
+      profile.useHealthActivity && activity
+        ? activityWindow(activity.filter((row) => row.userId === profile.userId), todayISO(on))
+        : null,
+    activityUnavailable: profile.useHealthActivity && activity === null,
+  }
+  const energy = energyOf(input, on)
+  const recommendation = recommendTarget({
+    sex: input.sex,
+    goal: profile.goal,
+    weightKg: input.weightKg,
+    heightCm: input.heightCm,
+    bodyFatPct: input.bodyFatPct,
+    bmrKcal: energy.bmr,
+    tdeeKcal: energy.tdee,
+    kcalCorrection: baseProfile.kcalCorrection ?? 0,
+  })
+  // #72: en Recomendado manda el cálculo; con etapa, la etapa pone el ajuste y, si no trae proteína o grasa, las recomendadas.
+  if (mode === 'recommended') {
+    input.proteinGPerKg = period?.proteinGPerKg ?? recommendation.proteinGPerKg
+    input.fatGPerKg = period?.fatGPerKg ?? recommendation.fatGPerKg
+    input.proteinMinGPerKg = Math.min(baseProfile.proteinMinGPerKg, input.proteinGPerKg)
+    if (!period) {
+      input.goalAdjustmentPct = recommendation.adjustmentPct
+      input.kcalCorrection = recommendation.correctionKcal
+    }
+  }
+
+  const target = computeDailyTarget(input, on)
+  return {
+    status: 'ready',
+    target,
+    measuredOn: latest.measuredOn,
+    bodyFatOn: fat?.measuredOn ?? null,
+    period,
+    adjustmentPct: input.goalAdjustmentPct,
+    kcalCorrection: input.kcalCorrection ?? 0,
+    proteinGPerKg: input.proteinGPerKg,
+    fatGPerKg: input.fatGPerKg,
+    mode,
+    recommendation,
+  }
 }
 
 const newest = (measurements: Measurement[]): Measurement | null =>

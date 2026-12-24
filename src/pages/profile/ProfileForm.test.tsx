@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { Profile } from '@/lib/profiles'
+import type { Measurement, Profile } from '@/lib/profiles'
+import { targetFor } from '@/lib/targets'
 import { ProfileForm } from './ProfileForm'
 
 const profile: Profile = {
@@ -26,6 +27,62 @@ const profile: Profile = {
 function renderForm() {
   render(<ProfileForm userId="u1" profile={profile} onSubmit={vi.fn(async () => null)} proteinFoods={[]} />)
 }
+
+const READY = (draft: Profile) => targetFor(draft, [MEASUREMENT], new Date(2026, 10, 1))
+const MEASUREMENT: Measurement = {
+  id: 'm1', userId: 'u1', measuredOn: '2026-11-01', source: 'tanita', weightKg: 82, bodyFatPct: 18, muscleMassKg: null, boneMassKg: null,
+  waterPct: null, visceralFat: null, deviceBmrKcal: null, waistCm: null, hipCm: null, chestCm: null, bicepsRightCm: null, bicepsLeftCm: null,
+  quadRightCm: null, quadLeftCm: null, gluteCm: null, notes: null,
+}
+
+describe('ProfileForm: modo y sexo (#72)', () => {
+  const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
+
+  it('un perfil nuevo no trae sexo y no se guarda sin elegirlo', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(async () => null)
+    render(<ProfileForm userId="u1" profile={null} onSubmit={onSubmit} proteinFoods={[]} statusFor={READY} />)
+    expect(screen.getByRole('button', { name: 'Mujer' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Recomendado' })).toHaveAttribute('aria-pressed', 'true')
+    await user.type(screen.getByLabelText('Nacimiento'), '1996-05-10')
+    await user.type(screen.getByLabelText('Altura (cm)'), '178')
+    await save()
+
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByText('Falta elegir el sexo.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Hombre' }))
+    await user.click(screen.getByRole('button', { name: 'Perder grasa' }))
+    await save()
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ sex: 'male', targetMode: 'recommended', goalAdjustmentPct: -20, proteinGPerKg: 1.8, fatGPerKg: 0.82 }),
+    )
+  })
+
+  it('pasar a Manual congela los valores vigentes', async () => {
+    const user = userEvent.setup()
+    render(<ProfileForm userId="u1" profile={{ ...profile, goal: 'lose_fat', heightCm: 178, birthDate: '1996-05-10', targetMode: 'recommended' }} onSubmit={vi.fn(async () => null)} proteinFoods={[]} statusFor={READY} />)
+    await user.click(screen.getByRole('button', { name: 'Manual' }))
+
+    expect(screen.getByLabelText('Ajuste (%)')).toHaveValue('-20')
+    expect(screen.getByLabelText('Proteína (g/kg)')).toHaveValue('1,8')
+    expect(screen.getByLabelText('Grasa (g/kg)')).toHaveValue('0,82')
+  })
+
+  it('en Manual por debajo del basal pide confirmación y luego deja guardar', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(async () => null)
+    render(<ProfileForm userId="u1" profile={{ ...profile, goalAdjustmentPct: -35 }} onSubmit={onSubmit} proteinFoods={[]} statusFor={READY} />)
+    await save()
+    expect(onSubmit).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('group', { name: 'Confirmar objetivo por debajo del basal' })).not.toBeInTheDocument()
+
+    await save()
+    await user.click(screen.getByRole('button', { name: 'Guardar igualmente' }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ goalAdjustmentPct: -35 }))
+  })
+})
 
 describe('ProfileForm', () => {
   it('quita «Perfil guardado.» en cuanto se cambia un campo de texto', async () => {

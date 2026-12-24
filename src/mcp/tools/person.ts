@@ -56,15 +56,17 @@ function targetOut(status: TargetStatus) {
   }
 }
 
-const profileFields = (profile: Profile, now: Date) => ({
+// En Recomendado, ajuste, proteína y grasa son los vigentes (los calculados hoy), no los guardados.
+const profileFields = (profile: Profile, now: Date, status: TargetStatus) => ({
   sexo: profile.sex === 'male' ? 'Hombre' : 'Mujer',
   edad: ageOn(profile.birthDate, now),
   altura_cm: profile.heightCm,
   objetivo: GOAL[profile.goal],
-  ajuste_kcal_pct: profile.goalAdjustmentPct,
+  modo_objetivo: profile.targetMode === 'recommended' ? 'Recomendado' : 'Manual',
+  ajuste_kcal_pct: status.status === 'ready' ? round(status.adjustmentPct, 1) : profile.goalAdjustmentPct,
   nivel_actividad: ACTIVITY[profile.activityLevel],
-  proteina_g_por_kg: profile.proteinGPerKg,
-  grasa_g_por_kg: profile.fatGPerKg,
+  proteina_g_por_kg: status.status === 'ready' ? round(status.proteinGPerKg, 2) : profile.proteinGPerKg,
+  grasa_g_por_kg: status.status === 'ready' ? round(status.fatGPerKg, 2) : profile.fatGPerKg,
   reparto_almuerzo_pct: profile.lunchSharePct,
   batido: profile.shakeEnabled ? `Sí, en ${MEAL_LABEL[profile.shakeMeal].toLowerCase()}` : 'No',
 })
@@ -80,9 +82,10 @@ export type PersonData = {
 export function profileOut(data: PersonData, owner: Owner, now: Date) {
   const profile = data.profiles.find((item) => item.userId === owner.userId) ?? null
   const measurements = data.measurements.filter((item) => item.userId === owner.userId)
+  const status = targetFor(profile, measurements, now, data.activity, data.periods)
   return {
-    perfil: profile && profileFields(profile, now),
-    objetivo_diario: targetOut(targetFor(profile, measurements, now, data.activity, data.periods)),
+    perfil: profile && profileFields(profile, now, status),
+    objetivo_diario: targetOut(status),
     ultima_medida: measurements.length > 0 ? measurementOut(measurements[0]) : null,
   }
 }

@@ -2,6 +2,11 @@
 paths:
   - "src/lib/targetPeriods*"
   - "src/lib/targets*"
+  - "src/lib/recommendedTarget*"
+  - "src/pages/profile/{ProfileForm,RecommendedPanel,TargetOffer}*"
+  - "src/components/TargetSummary*"
+  - "supabase/migrations/*target_mode.sql"
+  - "supabase/tests/target_mode*"
   - "src/lib/{weightTrend,measureStats,progressView,chartScale,foodProgress}*"
   - "src/pages/Progress*"
   - "src/pages/progress/**"
@@ -23,6 +28,13 @@ paths:
 - Los tests que mockean `@/lib/supabase` con `{}` deben mockear también `fetchTargetPeriods`.
 - UI (C): `PeriodsSection` (`src/pages/profile/`) entre «Objetivo diario» y «Perfil»: lista (activa, próximas, «Pasadas (N)» plegadas) y `PeriodForm` (proteína y grasa por kilo en «Más ajustes», vista previa con los datos de hoy, borrar con doble toque y aviso). Quien no puede editar la ve sin botones y, si no hay etapas, no sale. «Hoy» pone «Etapa: nombre» bajo la barra (`DaySummary`).
 - La 43 (parte 1) ya usa la etapa: el veredicto toma su ajuste (`buildProgressView`). La 59 (lector) recibe el objetivo de cada día ya con su etapa. Pendiente: la 60 (rellenar una etapa).
+
+## Objetivo Recomendado o Manual (#72)
+
+- `person_profiles.target_mode` (`manual` por defecto; los perfiles que ya existían no cambian) y `target_offer_kcal` (oferta descartada). `protein_g_per_kg` y `fat_g_per_kg` del perfil son `numeric(4,2)` para congelar sin salto.
+- Cálculo en `recommendedTarget.ts` (puro); `targetFor` sigue siendo la única fuente. `TargetStatus.ready` trae el ajuste **efectivo** (`adjustmentPct`), la corrección que entra (`kcalCorrection`), g/kg usados, `mode` y `recommendation` (sin etapa; lleva banda, ritmo, topes y suelos en `limits` y `lowConfidence`, que es lo que necesita el desglose de la #111). No leer `profile.goalAdjustmentPct` para enseñar el objetivo.
+- En Recomendado el perfil guarda los valores del día en que se guardó (para clientes antiguos), pero no se usan. Con etapa manda su ajuste, y proteína y grasa las recomendadas si la etapa no las trae. La corrección 43E se suma después sin bajar del basal; cambiar de modo la pone a 0.
+- La proteína 2,8 g/kg de masa magra (banda 1 y déficit ≥ 20 %) casi no se alcanza: con el ritmo y los topes de la banda 1, el suelo de 130 g de hidratos la devuelve a 2,2.
 
 ## Progreso (fase 43, partes A+B)
 

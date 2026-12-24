@@ -276,6 +276,7 @@ describe('ProfilePage', () => {
       'h1',
       expect.objectContaining({ userId: 'u1', heightCm: 178.5, activityLevel: 'moderate', goalAdjustmentPct: -20 }),
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      false,
     )
     expect(await screen.findByText('Perfil guardado.')).toBeInTheDocument()
   })
@@ -294,6 +295,7 @@ describe('ProfilePage', () => {
       'h1',
       expect.objectContaining({ proteinGPerKg: 2, proteinMinGPerKg: 1.8 }),
       expect.any(String),
+      false,
     )
   })
 
@@ -313,7 +315,7 @@ describe('ProfilePage', () => {
     await userEvent.click(box)
     await userEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
 
-    expect(mocks.saveProfile).toHaveBeenCalledWith('h1', expect.objectContaining({ useHealthActivity: true }), expect.any(String))
+    expect(mocks.saveProfile).toHaveBeenCalledWith('h1', expect.objectContaining({ useHealthActivity: true }), expect.any(String), false)
   })
 
   it('con la casilla marcada, la ayuda de «Actividad» dice que es el respaldo', async () => {
@@ -350,6 +352,7 @@ describe('ProfilePage', () => {
         shakeReplacesMeal: false,
       }),
       expect.any(String),
+      false,
     )
   })
 
@@ -364,7 +367,7 @@ describe('ProfilePage', () => {
     await userEvent.click(replaces)
     await userEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
 
-    expect(mocks.saveProfile).toHaveBeenCalledWith('h1', expect.objectContaining({ shakeReplacesMeal: true }), expect.any(String))
+    expect(mocks.saveProfile).toHaveBeenCalledWith('h1', expect.objectContaining({ shakeReplacesMeal: true }), expect.any(String), false)
   })
 
   it('sin proteínas en el catálogo avisa de que falta la whey y el formulario sigue', async () => {
@@ -441,6 +444,7 @@ describe('ProfilePage', () => {
   it('en un perfil nuevo el objetivo trae su ajuste, salvo que ya se haya escrito uno', async () => {
     mocks.fetchProfiles.mockResolvedValue({ data: [], error: null })
     setup('u1', 'u1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Manual' }))
     const adjustment = await screen.findByLabelText('Ajuste (%)')
 
     await userEvent.click(screen.getByRole('button', { name: 'Perder grasa' }))

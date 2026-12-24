@@ -120,6 +120,7 @@ async function setup(page: Page, testInfo: { project: { name: string } }, prefix
   await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
+  await page.getByRole('button', { name: 'Manual' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')
   await page.getByLabel('Altura (cm)').fill('178')
   await page.getByRole('button', { name: 'Guardar perfil' }).click()

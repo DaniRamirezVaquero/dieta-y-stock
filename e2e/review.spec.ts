@@ -11,6 +11,7 @@ test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se comp
   await page.getByRole('link', { name: 'Perfil de Revisora' }).click()
   await page.getByRole('button', { name: 'Mujer' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
+  await page.getByRole('button', { name: 'Manual' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')
   await page.getByLabel('Altura (cm)').fill('165')
   await page.getByRole('button', { name: 'Guardar perfil' }).click()

@@ -241,3 +241,46 @@ describe('targetFor', () => {
     })
   })
 })
+
+// #72: el caso de referencia del plan (hombre de 30 años, 178 cm, 82 kg, ligero).
+describe('targetFor en Recomendado', () => {
+  const profile: Profile = { ...PROFILE, birthDate: '1996-05-10', heightCm: 178, targetMode: 'recommended' }
+  const medida = (bodyFatPct: number | null): Measurement => ({ ...measurement('2026-11-01', 82), bodyFatPct })
+  const ready = (status: ReturnType<typeof targetFor>) => {
+    if (status.status !== 'ready') throw new Error(status.status)
+    return status
+  }
+
+  it('calcula en vivo y deja fuera los valores guardados', () => {
+    const status = ready(targetFor(profile, [medida(18)], TODAY))
+    expect(status.target).toMatchObject({ kcal: 2006, proteinG: 148, fatG: 67, carbsG: 202, proteinMinG: 131 })
+    expect(status.adjustmentPct).toBeCloseTo(-19.95, 1)
+    expect(status).toMatchObject({ mode: 'recommended', kcalCorrection: 0 })
+  })
+
+  it('sin grasa fiable usa 0,5 % por semana', () => {
+    expect(ready(targetFor(profile, [medida(null)], TODAY)).target).toMatchObject({ kcal: 2007, proteinG: 164, fatG: 56 })
+  })
+
+  it('con etapa manda su ajuste y la proteína y grasa recomendadas si no las trae', () => {
+    const period = { id: 'p', userId: 'u1', name: 'Pauta', startsOn: '2026-10-01', endsOn: null, goalAdjustmentPct: -15, proteinGPerKg: null, fatGPerKg: null }
+    const status = ready(targetFor(profile, [medida(18)], TODAY, [], [period]))
+    expect(status.adjustmentPct).toBe(-15)
+    expect(status.target).toMatchObject({ kcal: 2130, proteinG: 148, fatG: 67 })
+    const own = ready(targetFor(profile, [medida(18)], TODAY, [], [{ ...period, proteinGPerKg: 2, fatGPerKg: 0.8 }]))
+    expect(own.target).toMatchObject({ proteinG: 164, fatG: 66 })
+  })
+
+  it('la corrección se suma sin bajar del basal', () => {
+    const status = ready(targetFor({ ...profile, kcalCorrection: -500 }, [medida(18)], TODAY))
+    expect(status.target.kcal).toBe(status.target.bmrKcal)
+    expect(status.kcalCorrection).toBeCloseTo(1822.4 - 2005.8, 0)
+  })
+
+  it('en Manual no cambia nada y la recomendación queda para comparar', () => {
+    const status = ready(targetFor({ ...profile, targetMode: undefined }, [medida(18)], TODAY))
+    expect(status).toMatchObject({ mode: 'manual', adjustmentPct: -20 })
+    expect(status.target).toMatchObject({ proteinG: 164, fatG: 66 })
+    expect(Math.round(status.recommendation.kcal)).toBe(2006)
+  })
+})

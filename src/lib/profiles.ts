@@ -4,7 +4,7 @@ import { DAY_KINDS, DEFAULT_MEAL_TIMES, type DayKind, type MealTimes } from '@/l
 import { supabase } from '@/lib/supabase'
 import { failure, success, type Result } from '@/lib/result'
 import { markPlanChanged } from '@/lib/scheduleSignal'
-import type { ActivityLevel, BodyGoal, Sex } from '@/lib/targets'
+import type { ActivityLevel, BodyGoal, Sex, TargetMode } from '@/lib/targets'
 import type { Database } from '@/types/database'
 
 export type MeasurementSource = Database['public']['Enums']['measurement_source']
@@ -37,6 +37,10 @@ export type Profile = {
   kcalCorrection?: number | undefined
   kcalCorrectionOn?: string | null | undefined
   kcalProposalOn?: string | null | undefined
+  // #72: 'recommended' calcula en vivo ajuste, proteína y grasa; ausente = 'manual' (los valores guardados).
+  // `targetOfferKcal`: las kcal recomendadas de la oferta que se descartó con «Ahora no».
+  targetMode?: TargetMode | undefined
+  targetOfferKcal?: number | null | undefined
 }
 
 export type ShakeMeal = 'mid_morning' | 'snack'
@@ -118,7 +122,8 @@ const UNIQUE_VIOLATION = '23505'
 const PROFILE_COLUMNS =
   'user_id, sex, birth_date, height_cm, activity_level, use_health_activity, goal, goal_adjustment_pct, protein_g_per_kg, protein_min_g_per_kg, fat_g_per_kg, lunch_share_pct, shake_enabled, shake_meal, shake_food_id, shake_replaces_meal, next_review_on'
 // Con las columnas de la fase 43 E; si la migración aún no está, se lee sin ellas (la corrección vale 0).
-const PROFILE_COLUMNS_E = `${PROFILE_COLUMNS}, kcal_correction, kcal_correction_on, kcal_proposal_on`
+const PROFILE_COLUMNS_TARGET = `${PROFILE_COLUMNS}, target_mode, target_offer_kcal`
+const PROFILE_COLUMNS_E = `${PROFILE_COLUMNS_TARGET}, kcal_correction, kcal_correction_on, kcal_proposal_on`
 const MEASUREMENT_COLUMNS =
   'id, user_id, measured_on, source, weight_kg, body_fat_pct, muscle_mass_kg, bone_mass_kg, water_pct, visceral_fat, device_bmr_kcal, waist_cm, hip_cm, chest_cm, biceps_right_cm, biceps_left_cm, quad_right_cm, quad_left_cm, glute_cm, notes, visit'
 
@@ -128,8 +133,8 @@ type MeasurementRow = Database['public']['Tables']['body_measurements']['Row']
 const toNumberOrNull = (value: number | string | null): number | null => (value === null ? null : Number(value))
 
 // `shake_dose_g` sigue en la tabla, pero ya no se usa: la dosis del batido se calcula.
-type ProfileColumns = Omit<ProfileRow, 'household_id' | 'updated_at' | 'shake_dose_g' | 'kcal_correction' | 'kcal_correction_on' | 'kcal_proposal_on'> &
-  Partial<Pick<ProfileRow, 'kcal_correction' | 'kcal_correction_on' | 'kcal_proposal_on'>>
+type ProfileColumns = Omit<ProfileRow, 'household_id' | 'updated_at' | 'shake_dose_g' | 'kcal_correction' | 'kcal_correction_on' | 'kcal_proposal_on' | 'target_mode' | 'target_offer_kcal'> &
+  Partial<Pick<ProfileRow, 'kcal_correction' | 'kcal_correction_on' | 'kcal_proposal_on' | 'target_mode' | 'target_offer_kcal'>>
 
 function toProfile(row: ProfileColumns): Profile {
   return {
@@ -153,6 +158,8 @@ function toProfile(row: ProfileColumns): Profile {
     kcalCorrection: row.kcal_correction,
     kcalCorrectionOn: row.kcal_correction_on,
     kcalProposalOn: row.kcal_proposal_on,
+    targetMode: row.target_mode === 'recommended' ? 'recommended' : 'manual',
+    targetOfferKcal: row.target_offer_kcal,
   }
 }
 
@@ -249,7 +256,8 @@ export async function fetchMeasurements(householdId: string, userId?: string): P
   return success(data.map(toMeasurement))
 }
 
-export async function saveProfile(householdId: string, profile: Profile, today: string): Promise<Result<Profile>> {
+// `resetCorrection`: al cambiar de modo la corrección de kcal (43E) se reinicia.
+export async function saveProfile(householdId: string, profile: Profile, today: string, resetCorrection = false): Promise<Result<Profile>> {
   const valid = validateProfile(profile, today)
   if (valid.error) return valid
 
@@ -269,6 +277,8 @@ export async function saveProfile(householdId: string, profile: Profile, today: 
     shake_meal: profile.shakeMeal,
     shake_food_id: profile.shakeFoodId,
     shake_replaces_meal: profile.shakeReplacesMeal,
+    target_mode: profile.targetMode ?? 'manual',
+    ...(resetCorrection ? { kcal_correction: 0, kcal_correction_on: null } : {}),
   }
   // No se usa upsert: ON CONFLICT DO UPDATE tocaría household_id y user_id, que no tienen permiso de UPDATE.
   const updated = await supabase
@@ -276,7 +286,7 @@ export async function saveProfile(householdId: string, profile: Profile, today: 
     .update(columns)
     .eq('household_id', householdId)
     .eq('user_id', profile.userId)
-    .select(PROFILE_COLUMNS)
+    .select(PROFILE_COLUMNS_TARGET)
   if (updated.error) return failure(SAVE_ERROR_MESSAGE)
   // La comida del batido (y sus avisos) y las cantidades salen del perfil: se vuelven a subir.
   if (updated.data.length > 0) {
@@ -288,7 +298,7 @@ export async function saveProfile(householdId: string, profile: Profile, today: 
   const { data, error } = await supabase
     .from('person_profiles')
     .insert({ ...columns, household_id: householdId, user_id: profile.userId })
-    .select(PROFILE_COLUMNS)
+    .select(PROFILE_COLUMNS_TARGET)
   if (error) return failure(error.code === RLS_VIOLATION ? PERMISSION_MESSAGE : SAVE_ERROR_MESSAGE)
   if (data.length === 0) return failure(PERMISSION_MESSAGE)
   markPlanChanged()
@@ -307,6 +317,27 @@ export async function saveNextReview(householdId: string, userId: string, day: s
   if (error) return failure(SAVE_ERROR_MESSAGE)
   if (data.length === 0) return failure('Completa antes tu perfil para programar la revisión.')
   return success(day)
+}
+
+// #72: la oferta del Recomendado. Usarlo guarda el modo y quita la corrección; «Ahora no» recuerda las kcal ofrecidas.
+export async function saveTargetOffer(
+  householdId: string,
+  userId: string,
+  choice: { use: true } | { use: false; kcal: number },
+): Promise<Result<Partial<Profile>>> {
+  const columns = choice.use
+    ? { target_mode: 'recommended', kcal_correction: 0, kcal_correction_on: null }
+    : { target_offer_kcal: Math.round(choice.kcal) }
+  const { data, error } = await supabase
+    .from('person_profiles')
+    .update(columns)
+    .eq('household_id', householdId)
+    .eq('user_id', userId)
+    .select('user_id')
+  if (error) return failure(SAVE_ERROR_MESSAGE)
+  if (data.length === 0) return failure(PERMISSION_MESSAGE)
+  if (choice.use) markPlanChanged()
+  return success(choice.use ? { targetMode: 'recommended', kcalCorrection: 0, kcalCorrectionOn: null } : { targetOfferKcal: columns.target_offer_kcal })
 }
 
 // Fase 43 E. Aceptar una propuesta de kcal: la corrección (kcal que suma o resta al objetivo) queda en el perfil con su fecha y

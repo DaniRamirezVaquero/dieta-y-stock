@@ -61,6 +61,7 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 - «Otra cosa» (`mealOther.ts`): sobras en raciones enteras, stock o un plato cocinado; no la admite `resolve_meals`.
 - «A ojo» al confirmar (`byEyeRows`): la cantidad va en la tarjeta de cada persona y ajusta macros, no stock. «Se acabó» gasta **un** envase (`by_pack`; de un lote cerrado uno solo, lo abierto entero; `packCount` en `mealFinish.ts` es su espejo en la pantalla, que enseña «Quedan N») o marca «no hay» (`presence`). La pregunta cambia según el modo (`finishTexts`).
 - Culillos: se ofrece «Usar todo» si quedaría ≤ `CULILLO_SHARE` (½) de lo usado; sube la salida, no los macros. `leftoverAfter` usa la misma holgura de 0,5 g que `private.consume_food`.
+- Tarjeta plegada (#124, `CollapsedActions.tsx`): qué comidas ofrecen acciones lo decide `MealCard` (`quickCollapsed`); a quién se confirma sigue en `MealConfirmation` (prop `compact`) y `QuickConfirm` (`compact`), y «Cambiar» en `useMealSwitch`, compartido con la desplegada. Solo se monta plegada. Sus «Cambiar …» llevan `aria-expanded`: los E2E que despliegan todo los excluyen con `hasNotText: /^Cambiar/`.
 - La tarjeta confirmada no repite el `h2` (en E2E localizar por texto). Los «⋯» llevan `aria-expanded` (los E2E que despliegan excluyen `[aria-haspopup]`). Helpers de test: `src/test/confirmChoice.ts`.
 
 ## Comida puntual (`extra_meals`)

@@ -1,6 +1,6 @@
 import type { DayView } from '@/lib/dayView'
 import type { Diet } from '@/lib/diets'
-import type { Dish } from '@/lib/dishes'
+import { isMainRole, type Dish } from '@/lib/dishes'
 import type { ExtraMeal } from '@/lib/extraMeals'
 import type { Food } from '@/lib/foods'
 import type { MealAddition } from '@/lib/mealAdditions'
@@ -50,6 +50,16 @@ function reservations({ days, batches, stock, additions, confirmations, swaps, t
   const reserved = new Map<string, number>()
   const reserve = (foodId: string, grams: number) => reserved.set(foodId, (reserved.get(foodId) ?? 0) + grams)
   for (const need of needs.values()) reserve(need.foodId, need.toTaste ? Number.POSITIVE_INFINITY : need.grams)
+  // Sin objetivo no hay gramos de sus platos (computeNeeds no los pide): lo principal de lo que come queda entero.
+  for (const { view } of days) {
+    for (const person of view.people) {
+      if (person.portions !== null) continue
+      for (const item of person.menu.flatMap((entry) => entry.option?.items ?? [])) {
+        const ingredients = item.dishId ? (view.catalog.dishes.get(item.dishId)?.ingredients ?? []) : []
+        for (const ingredient of ingredients) if (isMainRole(ingredient.role)) reserve(ingredient.foodId, Number.POSITIVE_INFINITY)
+      }
+    }
+  }
   const dates = new Set(days.map((day) => day.date))
   for (const addition of additions) {
     if (!dates.has(addition.date) || hasLog(confirmations, addition.date, addition.meal, addition.userId)) continue

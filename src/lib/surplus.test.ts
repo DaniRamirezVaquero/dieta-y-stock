@@ -52,6 +52,19 @@ describe('computeSurplus', () => {
     expect(result.get(FOODS.yogur.id)!.surplusG).toBe(0)
   })
 
+  it('sin objetivo, lo principal de los platos que come queda entero reservado', () => {
+    const view = buildDayView(dayData(), DAY)
+    const mains = view.people[0].menu
+      .flatMap((entry) => entry.option?.items ?? [])
+      .flatMap((entry) => (entry.dishId ? (view.catalog.dishes.get(entry.dishId)?.ingredients ?? []) : []))
+      .filter((ingredient) => ingredient.role === 'main_protein' || ingredient.role === 'main_carb')
+    expect(mains.length).toBeGreaterThan(0)
+    const without = { ...view, people: view.people.map((person) => ({ ...person, portions: null })) }
+    const foodId = mains[0].foodId
+    const result = computeSurplus({ days: [{ date: DAY, view: without }], batches: [], stock: [item(foodId, 5000)], additions: [], confirmations: [], foods: view.catalog.foods, today: DAY })
+    expect(result.get(foodId)!.surplusG).toBe(0)
+  })
+
   it('reserva lo añadido sin confirmar, no lo ya confirmado', () => {
     const stock = [item(FOODS.yogur.id, 1000)]
     const additions = [{ id: 'a1', date: DAY, meal: 'snack' as const, userId: 'u1', foodId: FOODS.yogur.id, grams: 100, kind: 'protein' as const }]

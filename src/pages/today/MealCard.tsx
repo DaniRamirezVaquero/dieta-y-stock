@@ -210,7 +210,7 @@ function beforeOf(entry: MenuEntry, dayPerson: DayPerson, { light, confirmations
 }
 
 function DroppedNote() {
-  return <p className="text-body text-muted-foreground">Quitada: hoy no te hace falta</p>
+  return <p className="text-body text-muted-foreground">Quitada</p>
 }
 
 // El batido que el plan pone en esta comida pero no cuenta en ella: sin marcar, o ya tomado en otra.

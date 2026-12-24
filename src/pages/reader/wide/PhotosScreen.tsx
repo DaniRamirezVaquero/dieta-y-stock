@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react'
 import { NativeSelect } from '@/components/NativeSelect'
 import { Segmented } from '@/components/Segmented'
+import { SkeletonFrame } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
 import { daysBetween, formatDayRecent } from '@/lib/dates'
 import { POSE_INLINE, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
 import type { ReaderReport } from '@/lib/readerReport'
 import { photoChanges, photoDays, photoHeadline, type PhotoDay } from '@/lib/readerView'
 import { cn } from '@/lib/utils'
+import { wideSkeleton } from '../skeletonShapes'
 import type { ReaderLayout } from '../useReaderLayout'
 import type { ReaderPhotosState } from '../useReaderPhotos'
 import { num } from './format'
@@ -96,11 +98,7 @@ export function PhotosScreen({ report, photos, layout }: { report: ReaderReport;
     return (
       <>
         {header}
-        <Card>
-          <p role="status" className="text-body text-muted-foreground">
-            Cargando las fotos…
-          </p>
-        </Card>
+        <SkeletonFrame variant="reader-fotos">{wideSkeleton('fotos', layout)}</SkeletonFrame>
       </>
     )
   }

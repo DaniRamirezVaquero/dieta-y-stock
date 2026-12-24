@@ -21,5 +21,6 @@ paths:
 - **Fotos**: se piden aparte al abrir «Fotos», con direcciones firmadas de 120 s; tras retirar el acceso, una ya emitida dura como mucho eso.
 - **Cálculos y titulares** en `src/lib/readerView.ts`; los componentes no calculan. Con Tanita, la grasa y el músculo de básculas de casa no cuentan.
 - **Vistas**: `useReaderLayout` elige móvil (< 720), tablet vertical (< 1000), horizontal (< 1360, la principal) o escritorio. `mobile/` y `wide/` son composiciones distintas; comparten `shared/marks.ts` y `shared/EvolutionChart.tsx`. En vertical y escritorio, Resumen y Días son una pantalla. Al cambiar de apartado y de día a la vez, `onTab(tab, day)`: dos escrituras seguidas de la dirección se pisan.
+- **Carga**: `ReaderSkeleton` pinta la navegación real y la forma de cada apartado y tamaño (`skeletonShapes.tsx`), con el patrón de `src/components/Skeleton.tsx` (200 ms de espera). Si cambia la retícula de una pantalla, cambia también su esqueleto.
 - **Visita**: `body_measurements.visit`, casilla en `MeasurementForm` y en el paso 1 de la revisión (`buildReviewDraft(..., visit)`, null = conservar).
 - **Despliegue**: `npm run mcp:build` empaqueta `mcp` y `reader`; `deploy-functions.yml` los despliega al fusionar. En local, la función necesita `npx supabase functions serve reader` tras empaquetar.

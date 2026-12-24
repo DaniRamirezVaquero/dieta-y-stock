@@ -20,7 +20,6 @@ function Harness({ start = 'resumen', ...props }: Extra) {
     <ReaderMobile
       report={readerReport()}
       access={{ linkId: 'l1', personName: 'Usuario 1', active: true }}
-      email="nutri@demo.test"
       photos={idle}
       onSignOut={() => {}}
       {...props}
@@ -163,7 +162,6 @@ describe('ReaderMobile', () => {
     show({ onSignOut })
     await userEvent.click(screen.getByRole('button', { name: 'Solo lectura' }))
     const sheet = screen.getByRole('dialog', { name: 'Solo lectura' })
-    expect(within(sheet).getByText('nutri@demo.test')).toBeTruthy()
     await userEvent.click(within(sheet).getByRole('button', { name: 'Cerrar sesión' }))
     expect(onSignOut).toHaveBeenCalledOnce()
   })
@@ -177,7 +175,7 @@ describe('ReaderMobile, fotos', () => {
   it('cargando, con fallo y sin fotos', async () => {
     const reload = vi.fn()
     const { unmount } = show({ start: 'fotos', photos: { status: 'loading', photos: [], reload } })
-    expect(screen.getByRole('status').textContent).toContain('Cargando')
+    expect(screen.getByRole('status').getAttribute('aria-label')).toContain('Cargando')
     unmount()
     const failed = show({ start: 'fotos', photos: { status: 'failed', photos: [], reload } })
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))

@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react'
 import { Segmented } from '@/components/Segmented'
+import { SkeletonFrame } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
 import { daysBetween, formatDayRecent } from '@/lib/dates'
 import { POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
 import { photoChanges, photoDays, photoHeadline, type BodyMetricId, type PhotoDay } from '@/lib/readerView'
 import type { ReaderReport } from '@/lib/readerReport'
 import { cn } from '@/lib/utils'
+import { mobileSkeleton } from '../skeletonShapes'
 import type { ReaderPhotosState } from '../useReaderPhotos'
 import { one } from './format'
 import { FOCUS } from './styles'
@@ -74,9 +76,7 @@ export function Fotos({ report, photos }: { report: ReaderReport; photos: Reader
     return (
       <>
         <Title>Fotos</Title>
-        <p role="status" className="text-sm text-muted-foreground">
-          Cargando las fotos…
-        </p>
+        <SkeletonFrame variant="reader-fotos">{mobileSkeleton('fotos')}</SkeletonFrame>
       </>
     )
   }

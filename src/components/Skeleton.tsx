@@ -19,11 +19,11 @@ function useDelayed(delay = SKELETON_DELAY_MS) {
 }
 
 // Barra de texto simulado: gris del tema (nunca verde; el verde solo va en acentos reales).
-function Bar({ className, width }: { className?: string; width?: string }) {
+export function Bar({ className, width }: { className?: string; width?: string }) {
   return <span aria-hidden style={width ? { width } : undefined} className={cn('block rounded-md bg-border', className)} />
 }
 
-function SoftBar({ className }: { className?: string }) {
+export function SoftBar({ className }: { className?: string }) {
   return <span aria-hidden className={cn('block rounded-md bg-secondary', className)} />
 }
 
@@ -53,7 +53,7 @@ function Shell({
 
 // Envoltura común: anuncia la carga a lectores de pantalla y pulsa el contenido (estático con
 // prefers-reduced-motion). Antes del umbral solo queda el anuncio, sin nada visible.
-function SkeletonFrame({ variant, className, children }: { variant: string; className?: string; children: ReactNode }) {
+export function SkeletonFrame({ variant, className, children }: { variant: string; className?: string; children: ReactNode }) {
   const shown = useDelayed()
   return (
     <div role="status" aria-label="Cargando…" data-skeleton={variant} className={className}>
@@ -68,7 +68,7 @@ function SkeletonFrame({ variant, className, children }: { variant: string; clas
 
 // Selector segmentado tal como se pinta (carril, píldora elegida), sin etiquetas: las opciones
 // dependen de datos (ámbito elegible, alcance de la lista), pero la forma y la altura son fijas.
-function SegmentedSkeleton({ options }: { options: number }) {
+export function SegmentedSkeleton({ options }: { options: number }) {
   return (
     <div aria-hidden className="flex rounded-control bg-secondary p-1 dark:bg-card">
       {Array.from({ length: options }, (_, index) => (

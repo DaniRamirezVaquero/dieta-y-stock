@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { Sheet } from './Sheet'
 import { FOCUS, OUTLINE_BUTTON } from './styles'
 
-export function Header({ report, email, onSignOut }: { report: ReaderReport; email: string; onSignOut: () => void }) {
+export function Header({ report, onSignOut }: { report: ReaderReport; onSignOut: () => void }) {
   const [open, setOpen] = useState(false)
   const { body, goal } = personFacts(report)
   const { name } = report.person
@@ -29,11 +29,7 @@ export function Header({ report, email, onSignOut }: { report: ReaderReport; ema
       {open && (
         <Sheet title="Solo lectura" onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-3.5">
-            <p className="text-[15px] leading-[1.45]">Puedes ver los datos de {name}, pero no cambiarlos. Te ha dado acceso y puede quitártelo cuando quiera.</p>
-            <div className="rounded-inner bg-secondary px-3 py-2.5">
-              <div className="text-[13px] text-muted-foreground">Has entrado como</div>
-              <div className="text-[15px] font-[650] [overflow-wrap:anywhere]">{email}</div>
-            </div>
+            <p className="text-[15px] leading-[1.45]">Puedes ver los datos de {name}, pero no cambiarlos.</p>
             <button type="button" className={OUTLINE_BUTTON} onClick={onSignOut}>
               <LogOut className="size-[18px]" aria-hidden />
               Cerrar sesión

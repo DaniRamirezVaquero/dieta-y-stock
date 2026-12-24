@@ -21,7 +21,8 @@ test('invitar al nutricionista, que entre con el enlace y quitarle el acceso', a
   await reader.getByRole('button', { name: 'Crear cuenta y ver su evolución' }).click()
   await expect(reader).toHaveURL(/\/lector/)
   // El alta (`reader-signup`) y el informe (`reader`) pasan por las Edge Functions de verdad.
-  await expect(reader.getByRole('button', { name: 'Evolución' })).toBeVisible()
+  // El menú sale ya mientras carga; el titular, solo con el informe.
+  await expect(reader.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(reader.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Stock' })).toHaveCount(0)
 
   await page.reload()

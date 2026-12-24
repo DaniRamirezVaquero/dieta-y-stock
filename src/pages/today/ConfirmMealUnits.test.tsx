@@ -166,7 +166,7 @@ describe('ConfirmMealPage · unidades caseras y «Se acabó»', () => {
     const field = await screen.findByRole('textbox', { name: 'Aguacate · Daniel' })
     expect(field).toHaveValue('¼')
     expect(screen.getAllByText('= 50 g').length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/va «a ojo»/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('A ojo: no resta del stock').length).toBeGreaterThan(0)
     const before = kcalOf(0)
     await user.clear(field)
     await user.type(field, '1/2')

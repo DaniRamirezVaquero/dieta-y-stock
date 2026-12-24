@@ -123,12 +123,12 @@ export function QuantityField({
           aria-label={chipName}
           className={cn(
             chipBox,
-            'group relative gap-0.5 bg-muted pr-1.5 pl-2.5 text-foreground outline-offset-1 after:absolute after:-inset-[3px] after:content-[""] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring disabled:cursor-not-allowed',
+            'group relative gap-0.5 bg-muted pr-[5px] pl-2 text-foreground ring-1 ring-field-border outline-offset-1 ring-inset after:absolute after:-inset-[3px] after:content-[""] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring disabled:cursor-not-allowed',
             hasSteps && !noAmount && 'max-w-[46%]',
           )}
         >
           <span className="min-w-0 flex-1 truncate text-left">{unit.label}</span>
-          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform group-aria-expanded:rotate-180" strokeWidth={1.75} aria-hidden />
+          <ChevronDown className="size-4 shrink-0 transition-transform group-aria-expanded:rotate-180" strokeWidth={2} aria-hidden />
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

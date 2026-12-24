@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { QuantityField } from '@/components/QuantityField'
 import { Button } from '@/components/ui/button'
 import { GRAMS_UNIT, type UnitChoice } from '@/lib/amountUnits'
-import type { Food } from '@/lib/foods'
+import { isByEye, type Food } from '@/lib/foods'
 import { formatDecimal } from '@/lib/decimal'
 import { fieldUnit, gramsFromText, unitLabel, type FieldUnit } from '@/lib/mealUnits'
 import { MAX_GRAMS } from '@/lib/mealConsumption'
@@ -15,11 +15,15 @@ import { RemovedNote, RowButtons, useRestoreFocus, type RowEdit } from './RowAct
 import type { MainError } from './useMains'
 import { useShownUnit } from './useShownUnit'
 
-const KCAL_ONLY: Record<NonNullable<MainField['kcalOnly']>, string> = {
+type KcalOnly = Exclude<NonNullable<MainField['kcalOnly']>, 'byEye'>
+
+const KCAL_ONLY: Record<KcalOnly, string> = {
   batch: 'la tanda ya está hecha.',
   prepared: 'sale una ración ya preparada.',
-  byEye: 'va «a ojo».',
 }
+// Lo «a ojo» (hay / no hay o por envases) nunca resta por la cantidad escrita. Marcado como acabado sí cambia el stock
+// (se gasta un envase o pasa a «no hay»), así que entonces no se dice.
+const BY_EYE = 'A ojo: no resta del stock'
 
 type Props = {
   // De quién son, para el nombre de cada campo.
@@ -43,6 +47,8 @@ type Props = {
   // Lo «a ojo» de esta persona (hay / no hay o por envase): cuenta en sus kcal, no resta del stock.
   eye?: EyeRow[]
   onAdd?: () => void
+  // Alimentos marcados como acabados en esta comida.
+  finished?: ReadonlySet<string>
 }
 
 export type EyeRow = {
@@ -74,7 +80,7 @@ export type AddedRow = {
   onSwap: () => void
 }
 
-const noteText = (reason: NonNullable<MainField['kcalOnly']>, own: boolean) =>
+const noteText = (reason: KcalOnly, own: boolean) =>
   `Solo cuenta para ${own ? 'tus' : 'sus'} kcal: ${KCAL_ONLY[reason]}`
 
 type RowProps = Pick<Props, 'name' | 'onText' | 'warned'> & {
@@ -86,20 +92,23 @@ type RowProps = Pick<Props, 'name' | 'onText' | 'warned'> & {
   // El aviso propio de este campo, y el id del que comparte con los demás.
   note: string | null
   sharedNoteId: string | undefined
+  // Es «a ojo» y se dice bajo el nombre.
+  byEye: boolean
 }
 
 // Como en «Sale del stock», la cantidad baja de línea antes que partir las palabras del nombre.
-function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedNoteId, edit }: RowProps) {
+function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedNoteId, byEye, edit }: RowProps) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   useRestoreFocus(edit?.removed ?? false, inputRef)
   const noteId = `${id}-note`
   const errorId = `${id}-error`
+  const byEyeId = `${id}-eye`
   const grams = writtenGrams(field, text)
   const invalid = grams === null
   const count = field.unit && grams !== null ? grams / field.unit.grams : 0
   const maximum = fieldMaximum(field)
-  const noteIds = cn(note && noteId, sharedNoteId)
+  const noteIds = cn(byEye && byEyeId, note && noteId, sharedNoteId)
   const proposed = proposedText(field)
   const shown = useShownUnit({ food, base: field.unit, text: text ?? proposed, onText: (next) => onText(field.ingredientId, next) })
   const proposedWord = unitWord(field, Number(proposed.replace(',', '.')))
@@ -107,7 +116,7 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
   const edited = text !== undefined && text.trim() !== proposed
   if (edit?.removed) {
     return (
-      <li className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5">
+      <li data-main-line={field.lineKey ?? undefined} className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5">
         <span className="min-w-0 flex-[1_1_5rem] text-[14.5px] font-[650] break-words text-muted-foreground line-through">{field.name}</span>
         <RemovedNote name={`${field.name} · ${name}`} edit={edit} />
       </li>
@@ -115,11 +124,9 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
   }
   const word = unitWord(field, count)
   return (
-    <li className="flex min-h-[52px] flex-col justify-center gap-1 py-1.5">
+    <li data-main-line={field.lineKey ?? undefined} className="flex min-h-[52px] flex-col justify-center gap-1 py-1.5">
       <div className="flex items-center gap-2">
-        <label htmlFor={id} className="min-w-0 flex-1 text-[14.5px] font-[650] break-words">
-          {field.name}
-        </label>
+        <RowName htmlFor={id} name={field.name} byEyeId={byEye ? byEyeId : undefined} />
         {edit && <RowButtons name={`${field.name} · ${name}`} edit={edit} />}
         <AmountField
           ref={inputRef}
@@ -163,7 +170,7 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
 }
 
 // Lo que de verdad comió una persona de sus principales, cada una con la cantidad propuesta.
-export function MainsEditor({ name, own, fields, foods, textOf, error, onText, editOf, fruitOf, added = [], eye = [], onAdd }: Props) {
+export function MainsEditor({ name, own, fields, foods, textOf, error, onText, editOf, fruitOf, added = [], eye = [], onAdd, finished }: Props) {
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
 
@@ -178,8 +185,9 @@ export function MainsEditor({ name, own, fields, foods, textOf, error, onText, e
   // El aviso general nombra solo la primera cantidad mal escrita: las demás conservan el suyo a la vista.
   const firstBad = error ? fields.find((field) => writtenGrams(field, textOf(field)) === null)?.ingredientId : undefined
   // Si todas solo cuentan en los macros por lo mismo, se dice una vez debajo.
-  const first = fields[0]?.kcalOnly ?? null
-  const shared = first !== null && fields.every((field) => field.kcalOnly === first) ? first : null
+  const reasonOf = (field: MainField): KcalOnly | null => (field.kcalOnly === 'byEye' ? null : field.kcalOnly)
+  const first = fields[0] ? reasonOf(fields[0]) : null
+  const shared = first !== null && fields.every((field) => reasonOf(field) === first) ? first : null
   const sharedId = `${titleId}-note`
   // Sin nada que enseñar queda solo «Añadir alimento»: un rótulo sin filas parece que no ha cargado.
   const hasRows = fields.length + added.length + eye.length > 0
@@ -192,34 +200,38 @@ export function MainsEditor({ name, own, fields, foods, textOf, error, onText, e
       )}
       {fields.length > 0 && (
         <ul className="flex flex-col divide-y divide-border" aria-labelledby={titleId}>
-          {fields.map((field) => (
-            <MainRow
-              key={field.ingredientId}
-              name={name}
-              field={field}
-              food={foods?.get(field.foodId)}
-              text={textOf(field)}
-              onText={onText}
-              edit={editOf?.(field)}
-              fruit={fruitOf?.(field)}
-              warned={field.ingredientId === firstBad}
-              note={shared || !field.kcalOnly ? null : noteText(field.kcalOnly, own)}
-              sharedNoteId={shared ? sharedId : undefined}
-            />
-          ))}
+          {fields.map((field) => {
+            const reason = reasonOf(field)
+            return (
+              <MainRow
+                key={field.ingredientId}
+                name={name}
+                field={field}
+                food={foods?.get(field.foodId)}
+                text={textOf(field)}
+                onText={onText}
+                edit={editOf?.(field)}
+                fruit={fruitOf?.(field)}
+                warned={field.ingredientId === firstBad}
+                note={shared || !reason ? null : noteText(reason, own)}
+                sharedNoteId={shared ? sharedId : undefined}
+                byEye={field.kcalOnly === 'byEye' && !finished?.has(field.foodId)}
+              />
+            )
+          })}
         </ul>
       )}
       {eye.length > 0 && (
         <ul className="flex flex-col divide-y divide-border" aria-label={`A ojo${own ? '' : ` de ${name}`}`}>
           {eye.map((item) => (
-            <EyeRowView key={item.key} item={item} name={name} />
+            <EyeRowView key={item.key} item={item} name={name} byEye={!finished?.has(item.key)} />
           ))}
         </ul>
       )}
       {added.length > 0 && (
         <ul className="flex flex-col divide-y divide-border" aria-label={`Añadido${own ? '' : ` por ${name}`}`}>
           {added.map((item) => (
-            <AddedRowView key={item.key} item={item} name={name} />
+            <AddedRowView key={item.key} item={item} name={name} finished={finished} />
           ))}
         </ul>
       )}
@@ -247,9 +259,27 @@ export function MainsEditor({ name, own, fields, foods, textOf, error, onText, e
   )
 }
 
-function AddedRowView({ item, name }: { item: AddedRow; name: string }) {
+// El nombre de una fila y, si es «a ojo», debajo que no resta.
+function RowName({ htmlFor, name, byEyeId }: { htmlFor: string; name: string; byEyeId: string | undefined }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      <label htmlFor={htmlFor} className="text-[14.5px] font-[650] break-words">
+        {name}
+      </label>
+      {byEyeId && (
+        <span id={byEyeId} className="text-label font-normal text-muted-foreground">
+          {BY_EYE}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function AddedRowView({ item, name, finished }: { item: AddedRow; name: string; finished?: ReadonlySet<string> }) {
   const id = useId()
   const noteId = `${id}-note`
+  const byEyeId = `${id}-eye`
+  const byEye = item.food !== undefined && isByEye(item.food) && !finished?.has(item.food.id)
   const label = `${item.name} · ${name}`
   // Añadido en piezas enteras o en ¼ de la unidad de ración, empieza en ellas (una fruta cambiada, 1 pieza).
   const [prefer] = useState(() => (item.food ? fieldUnit(item.food, gramsFromText(item.text, null) ?? 0) : null))
@@ -257,9 +287,7 @@ function AddedRowView({ item, name }: { item: AddedRow; name: string }) {
   return (
     <li className="flex min-h-[52px] flex-col justify-center gap-1 py-1.5">
       <div className="flex items-center gap-2">
-        <label htmlFor={id} className="min-w-0 flex-1 text-[14.5px] font-[650] break-words">
-          {item.name}
-        </label>
+        <RowName htmlFor={id} name={item.name} byEyeId={byEye ? byEyeId : undefined} />
         <RowButtons
           name={label}
           edit={{ removed: false, swappedBy: null, onRemove: item.onRemove, onRestore: item.onRemove, onSwap: item.onSwap }}
@@ -273,7 +301,7 @@ function AddedRowView({ item, name }: { item: AddedRow; name: string }) {
           label={label}
           foodName={item.name}
           invalid={item.invalid}
-          describedBy={cn(item.note && noteId)}
+          describedBy={cn(byEye && byEyeId, item.note && noteId)}
           selectOnFocus
         />
       </div>
@@ -289,8 +317,9 @@ function AddedRowView({ item, name }: { item: AddedRow; name: string }) {
   )
 }
 
-function EyeRowView({ item, name }: { item: EyeRow; name: string }) {
+function EyeRowView({ item, name, byEye }: { item: EyeRow; name: string; byEye: boolean }) {
   const id = useId()
+  const byEyeId = `${id}-eye`
   const grams = gramsFromText(item.text, item.unit)
   const count = item.unit && grams !== null ? grams / item.unit.grams : 0
   const eyeUnit: UnitChoice = item.unit ? { key: 'eye-unit', label: unitLabel(item.unit, count), grams: item.unit.grams } : GRAMS_UNIT
@@ -305,13 +334,12 @@ function EyeRowView({ item, name }: { item: EyeRow; name: string }) {
   return (
     <li className="flex min-h-[52px] flex-col justify-center gap-1 py-1.5">
       <div className="flex items-center gap-2">
-        <label htmlFor={id} className="min-w-0 flex-1 text-[14.5px] font-[650] break-words">
-          {item.name}
-        </label>
+        <RowName htmlFor={id} name={item.name} byEyeId={byEye ? byEyeId : undefined} />
         {item.edit && <RowButtons name={`${item.name} · ${name}`} edit={item.edit} />}
         <QuantityField
           id={id}
           inputLabel={`${item.name} · ${name}`}
+          describedBy={byEye ? byEyeId : undefined}
           foodName={item.name}
           invalid={item.invalid}
           selectOnFocus

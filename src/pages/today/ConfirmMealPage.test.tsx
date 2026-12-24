@@ -290,7 +290,7 @@ describe('ConfirmMealPage', () => {
     setup(`/comida/${DAY}/lunch`)
     await findCarrotField()
     expect(stockCard().queryByText('Pechuga de pollo')).not.toBeInTheDocument()
-    expect(polloField()).toHaveAccessibleDescription(/Solo cuenta para sus kcal: va «a ojo»/)
+    expect(polloField()).toHaveAccessibleDescription(/A ojo: no resta del stock/)
 
     await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
 
@@ -660,7 +660,7 @@ describe('ConfirmMealPage', () => {
     const card = within(await screen.findByRole('group', { name: 'Sale del stock' }))
     expect(card.getAllByRole('heading', { level: 3 }).map((node) => node.textContent)).toEqual(['Daniel', 'Laura'])
     expect(within(card.getByRole('list', { name: 'Laura' })).getByRole('textbox', { name: 'Zanahoria · Laura' })).toBeInTheDocument()
-    expect(within(card.getByRole('list', { name: 'Daniel' })).getByText(/nevera/)).toBeInTheDocument()
+    expect(within(card.getByRole('list', { name: 'Daniel Lo principal' })).getByText(/nevera/)).toBeInTheDocument()
     expect(card.queryByText(/para los dos/i)).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Zanahoria · Daniel' })).toHaveAccessibleDescription(/^No hay en casa · 1 ud\s*$/)
   })
@@ -1073,7 +1073,41 @@ describe('ConfirmMealPage', () => {
 
       expect(stockCard().getByText('999')).toBeInTheDocument()
       expect(stockCard().queryByRole('textbox', { name: /Pechuga de pollo/ })).not.toBeInTheDocument()
-      expect(stockCard().getByText('Lo principal se cambia arriba, en la tarjeta de cada persona.')).toBeInTheDocument()
+      expect(stockCard().getByRole('list', { name: 'Daniel Lo principal' })).toBeInTheDocument()
+      expect(stockCard().getAllByText('Lo demás se cambia aquí').length).toBeGreaterThan(0)
+    })
+
+    it('«Cambiar arriba» lleva al campo de esa persona', async () => {
+      const user = userEvent.setup()
+      setup(`/comida/${DAY}/lunch`)
+      const field = await findPolloField()
+      await expandStock(user)
+
+      await user.click(stockCard().getByRole('button', { name: 'Cambiar arriba lo principal de Daniel' }))
+
+      expect(field).toHaveFocus()
+    })
+
+    it('sin campo al que subir (la tanda) no ofrece «Cambiar arriba»', async () => {
+      const user = userEvent.setup()
+      withBatch()
+      setup(`/comida/${DAY}/lunch`)
+      await findPolloField()
+      await expandStock(user)
+
+      expect(stockCard().queryByRole('button', { name: /^Cambiar arriba/ })).not.toBeInTheDocument()
+    })
+
+    // Antes contaba en «Faltan N» pero su fila quedaba oculta al plegar.
+    it('plegado, lo principal que falta se ve en «Lo principal»', async () => {
+      mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [] }), error: null })
+      setup(`/comida/${DAY}/lunch`)
+      await findPolloField()
+      // «Revisar stock» se abre solo aunque lo que falte sea solo principal.
+      expect(screen.getByRole('button', { name: /Revisar stock/ })).toHaveAttribute('aria-expanded', 'true')
+
+      const main = stockCard().getByRole('list', { name: 'Daniel Lo principal' })
+      expect(within(main).getByText('Pechuga de pollo')).toBeInTheDocument()
     })
 
     it('volver a escribir lo propuesto la deja como que comió lo del plan', async () => {

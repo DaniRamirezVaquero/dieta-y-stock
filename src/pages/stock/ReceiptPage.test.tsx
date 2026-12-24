@@ -420,7 +420,9 @@ describe('ReceiptPage', () => {
     const row = screen.getByText('PECHUGA 2 UND').closest('li') as HTMLElement
     await userEvent.click(within(row).getByRole('button', { name: 'No volver a preguntar' }))
     await userEvent.click(screen.getByRole('button', { name: /Añadir 1 al stock/ }))
-    expect(await screen.findByRole('heading', { name: 'Ticket añadido' })).toHaveFocus()
+    const heading = await screen.findByRole('heading', { name: 'Ticket añadido' })
+    // El foco lo pone un efecto: el título puede verse antes de que haya corrido (#191).
+    await waitFor(() => expect(heading).toHaveFocus())
   })
 
   it('mientras lee, el título dice «Leyendo el ticket…»', async () => {

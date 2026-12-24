@@ -689,7 +689,9 @@ describe('ImportDietPage', () => {
       consume: mocks.consume,
     })
     setup()
-    expect(await screen.findByRole('heading', { name: 'Revisa la dieta' })).toHaveFocus()
+    const heading = await screen.findByRole('heading', { name: 'Revisa la dieta' })
+    // El foco lo pone un efecto: el título puede verse antes de que haya corrido (#191).
+    await waitFor(() => expect(heading).toHaveFocus())
     expect(mocks.consume).toHaveBeenCalled()
     expect(localStorage.getItem('diet-import-text')).toBe(DIET_JSON)
   })

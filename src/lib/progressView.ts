@@ -34,9 +34,9 @@ export function buildProgressView(
   const series = trendSeries(dailyWeights(measurements))
   const rate = weeklyRate(series, today)
   const status = targetFor(profile, measurements, now, activity, [...periods])
-  const baseAdjustmentPct = status.status === 'ready' ? (status.period?.goalAdjustmentPct ?? profile?.goalAdjustmentPct ?? 0) : 0
+  const baseAdjustmentPct = status.status === 'ready' ? status.adjustmentPct : 0
   // Fase 43 E: una corrección de kcal aceptada mueve el déficit real (y lo que espera el objetivo); sin ella, el ajuste del perfil.
-  const correction = profile?.kcalCorrection ?? 0
+  const correction = status.status === 'ready' ? status.kcalCorrection : 0
   const adjustmentPct =
     status.status === 'ready' && correction !== 0 ? baseAdjustmentPct + (correction / status.target.tdeeKcal) * 100 : baseAdjustmentPct
   const expected =

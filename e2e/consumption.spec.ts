@@ -35,6 +35,7 @@ async function expand(page: Page, dish: string) {
 async function fillProfile(page: Page) {
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
+  await page.getByRole('button', { name: 'Manual' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')
   await page.getByLabel('Altura (cm)').fill('178')
   await page.getByRole('button', { name: 'Guardar perfil' }).click()

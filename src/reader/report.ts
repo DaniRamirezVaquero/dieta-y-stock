@@ -175,7 +175,7 @@ export function buildReport(input: ReportInput): ReaderReport {
       age: profile ? ageOn(profile.birthDate, now) : null,
       heightCm: profile?.heightCm ?? null,
       goal: profile?.goal ?? null,
-      goalAdjustmentPct: stage?.goalAdjustmentPct ?? profile?.goalAdjustmentPct ?? null,
+      goalAdjustmentPct: status.status === 'ready' ? status.adjustmentPct : (stage?.goalAdjustmentPct ?? profile?.goalAdjustmentPct ?? null),
     },
     target: status.status === 'ready' ? targetOut(status.target) : null,
     period,

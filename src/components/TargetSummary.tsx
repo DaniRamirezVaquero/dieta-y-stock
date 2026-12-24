@@ -1,13 +1,17 @@
-import { ChevronRight, TriangleAlert } from 'lucide-react'
+import { Calculator, ChevronRight, ClipboardCheck, Plus, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PersonDot } from '@/components/PersonDot'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ACTIVITY_MIN_DAYS, ACTIVITY_STALE_NOTICE_DAYS, ACTIVITY_WINDOW_DAYS } from '@/lib/activity'
 import { daysBetween, formatDayRecent, todayISO } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/paths'
-import { ACTIVITY_FACTOR, MEASURED_REST_FACTOR, type ActivityLevel, type DailyTarget, type TargetStatus } from '@/lib/targets'
+import { limitsText, WARNING_BOX } from '@/components/targetText'
+import { lowCarbs, lowFat, paceOf, type Recommendation } from '@/lib/recommendedTarget'
+import { ACTIVITY_FACTOR, MEASURED_REST_FACTOR, type ActivityLevel, type DailyTarget, type TargetMode, type TargetStatus } from '@/lib/targets'
 
 export const ACTIVITY_LEVEL_LABEL: Record<ActivityLevel, string> = {
   sedentary: 'Sedentario',
@@ -74,6 +78,15 @@ type TargetBreakdownProps = {
   periodName?: string
   // Fase 43 E: kcal que suma (o resta) una propuesta de ajuste aceptada; 0 o ausente = sin corrección.
   kcalCorrection?: number
+  // #72: modo del perfil (ausente = Manual) y, en Recomendado, el cálculo con sus topes y suelos.
+  mode?: TargetMode
+  recommendation?: Recommendation
+  // Lo que calcularía el Recomendado si no mandara la etapa.
+  comparisonKcal?: number
+  // Ruta para apuntar una medida cuando falta un % de grasa fiable.
+  measurePath?: string
+  // Oferta de pasar a Recomendado.
+  offer?: ReactNode
 }
 
 const NBSP = ' '
@@ -90,7 +103,7 @@ export type FormulaToken = { kind: 'chip'; value: string; label: string; result?
 const chip = (value: string, label: string): Extract<FormulaToken, { kind: 'chip' }> => ({ kind: 'chip', value, label })
 const op = (text: string): FormulaToken => ({ kind: 'op', text })
 
-export function formulaTokens({ target, activityLevel, goalAdjustmentPct, kcalCorrection = 0 }: TargetBreakdownProps): FormulaToken[] {
+export function formulaTokens({ target, activityLevel, goalAdjustmentPct, kcalCorrection = 0, mode, periodName, recommendation }: TargetBreakdownProps): FormulaToken[] {
   const tokens: FormulaToken[] = [chip(formatDecimal(target.bmrKcal, 0), 'basal')]
   if (target.activity.source === 'measured') {
     tokens.push(
@@ -102,12 +115,30 @@ export function formulaTokens({ target, activityLevel, goalAdjustmentPct, kcalCo
   } else {
     tokens.push(op('×'), chip(formatDecimal(ACTIVITY_FACTOR[activityLevel], 3), 'actividad'))
   }
-  if (goalAdjustmentPct !== 0) {
-    tokens.push(op(goalAdjustmentPct < 0 ? '−' : '+'), chip(`${formatDecimal(Math.abs(goalAdjustmentPct))}${NBSP}%`, 'objetivo'))
+  if (mode === 'recommended' && !periodName && recommendation) {
+    // En Recomendado la ficha dice las kcal que se quitan (o suman) y por qué.
+    const delta = Math.round(target.kcal - kcalCorrection - target.tdeeKcal)
+    const { limits } = recommendation
+    const capped = limits.some((limit) => limit === 'cap25' || limit === 'capKcal' || limit === 'surplusCap')
+    const label = limits.includes('bmr') || limits.includes('carbs') ? 'suelo' : capped ? 'tope' : 'ritmo'
+    if (delta !== 0) tokens.push(op(delta < 0 ? '−' : '+'), chip(formatDecimal(Math.abs(delta), 0), label))
+  } else if (goalAdjustmentPct !== 0) {
+    tokens.push(op(goalAdjustmentPct < 0 ? '−' : '+'), chip(`${formatDecimal(Math.abs(goalAdjustmentPct))}${NBSP}%`, periodName ? 'etapa' : 'manual'))
   }
   if (kcalCorrection !== 0) tokens.push(op(kcalCorrection < 0 ? '−' : '+'), chip(formatDecimal(Math.abs(kcalCorrection), 0), 'corrección'))
   tokens.push(op('='), { ...chip(formatDecimal(target.kcal, 0), 'kcal'), result: true })
   return tokens
+}
+
+// «−20 % sobre tu gasto · ritmo estimado 0,55 %/semana», o la pauta de la etapa.
+export function adjustmentText({ target, goalAdjustmentPct, mode, periodName }: TargetBreakdownProps): string {
+  const digits = mode === 'recommended' && !periodName ? 0 : 1
+  const rounded = Number(goalAdjustmentPct.toFixed(digits))
+  const pct = rounded === 0 ? 'Sin ajuste' : `${rounded < 0 ? '−' : '+'}${formatDecimal(Math.abs(rounded), digits)}${NBSP}%`
+  if (periodName) return `Manda la pauta de tu nutricionista: ${pct.toLowerCase()} sobre tu gasto`
+  const pace = target.weightKg ? Math.abs(paceOf(target.tdeeKcal, target.kcal, target.weightKg)) : 0
+  const paceText = pace >= 0.005 ? ` · ritmo estimado ${formatDecimal(pace, 2)}${NBSP}%/semana` : ''
+  return `${pct} sobre tu gasto${paceText}`
 }
 
 // De dónde sale la basal y, si la actividad se midió, de cuántos días.
@@ -177,26 +208,105 @@ function MacroColumn({ value, label, min }: { value: number; label: string; min?
 
 export function TargetBreakdown(props: TargetBreakdownProps) {
   const { target } = props
+  const { mode = 'manual', periodName, recommendation, comparisonKcal, measurePath, offer } = props
+  const recommended = mode === 'recommended' && !periodName
+  const Icon = periodName ? ClipboardCheck : recommended ? Calculator : SlidersHorizontal
+  const badge = periodName ? `Pauta · etapa «${periodName}»` : recommended ? 'Recomendado' : 'Manual'
+  const belowBasal = mode === 'manual' && !periodName && target.kcal < target.bmrKcal
+  const limits = recommended && recommendation ? limitsText(recommendation) : null
+
   return (
     <Card>
-      <div className="flex flex-col gap-0.5">
-        <p className="text-label font-normal text-muted-foreground">
-          Tu objetivo diario{props.periodName ? ` · etapa «${props.periodName}»` : ''}
-        </p>
+      <div className="flex flex-col gap-1.5">
         <p className="text-[48px] leading-none font-[800] tracking-tight tabular-nums">
-          {formatDecimal(target.kcal, 0)} <small className="text-[18px] font-normal tracking-normal text-muted-foreground">kcal</small>
+          {formatDecimal(target.kcal, 0)} <small className="text-[18px] font-normal tracking-normal text-muted-foreground">kcal al día</small>
         </p>
+        <div className="flex flex-wrap gap-1.5">
+          <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-label">
+            <Icon className="size-3.5 shrink-0" strokeWidth={1.9} aria-hidden />
+            <span className="min-w-0 break-words">{badge}</span>
+          </span>
+          {recommended && recommendation?.lowConfidence && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-label text-warning-foreground">
+              <TriangleAlert className="size-3.5 shrink-0" strokeWidth={1.9} aria-hidden />
+              Menos preciso
+            </span>
+          )}
+        </div>
+        <p className="text-body tabular-nums text-muted-foreground">{adjustmentText(props)}</p>
       </div>
       <div className="grid grid-cols-3 divide-x divide-border">
         <MacroColumn value={target.proteinG} label="proteína" min={target.proteinMinG} />
         <MacroColumn value={target.fatG} label="grasa" />
         <MacroColumn value={target.carbsG} label="hidratos" />
       </div>
+      {offer}
+      {belowBasal && (
+        <div role="status" className={WARNING_BOX}>
+          <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
+          <p>
+            <strong>Por debajo de tu basal.</strong> Son {formatDecimal(target.bmrKcal - target.kcal, 0)} kcal menos de las{' '}
+            {formatDecimal(target.bmrKcal, 0)} que gasta tu cuerpo en reposo. Coméntalo con tu nutricionista o recorta menos.
+          </p>
+        </div>
+      )}
+      {!target.carbsClamped && lowCarbs(target.carbsG, target.weightKg) && (
+        <div role="status" className={WARNING_BOX}>
+          <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
+          <p>
+            <strong>Pocos hidratos</strong>: {target.carbsG} g al día, por debajo de lo habitual si entrenas. Coméntalo con tu nutricionista.
+          </p>
+        </div>
+      )}
+      {mode === 'manual' && !periodName && lowFat(target.fatG, target.kcal) && (
+        <p role="status" className="text-label font-normal text-muted-foreground">
+          La grasa baja del 20 % de las kcal: no conviene mantenerlo mucho tiempo.
+        </p>
+      )}
+      {recommended && recommendation?.lowConfidence && (
+        <div className="flex flex-col gap-2 rounded-inner bg-secondary px-3 py-2.5">
+          <p className="text-body">
+            <strong>Falta un % de grasa fiable.</strong>{' '}
+            {recommendation.targetPacePct > 0 && recommendation.baseKcal < target.tdeeKcal
+              ? 'Mientras, vamos a un ritmo prudente del 0,5 % por semana.'
+              : 'Mientras, el cálculo es menos preciso.'}
+          </p>
+          {measurePath && (
+            <Button asChild variant="outline" className="min-h-11 self-start">
+              <Link to={measurePath}>
+                <Plus aria-hidden />
+                Añadir una medida
+              </Link>
+            </Button>
+          )}
+        </div>
+      )}
       <div className="flex flex-col gap-3 rounded-inner bg-secondary px-2.5 py-3">
         <p className="text-body font-[650]">Cómo sale</p>
         <Formula tokens={formulaTokens(props)} />
         <p className="text-label font-normal text-muted-foreground">{basalSource(props)}</p>
       </div>
+      {recommended && limits && <p className="text-label font-normal text-muted-foreground">{limits}</p>}
+      {recommended && recommendation?.limits.includes('underweight') && (
+        <p role="status" className="text-body">Con un IMC por debajo de 18,5 no recortamos: consulta a un profesional.</p>
+      )}
+      {recommended && recommendation?.suggestPause && (
+        <p role="status" className="text-body">El recorte que cabe queda por debajo de 150 kcal: mejor mantener o hacer una pausa.</p>
+      )}
+      {periodName && comparisonKcal !== undefined && (
+        <div className="flex flex-col gap-1 rounded-inner bg-secondary px-3 py-2.5">
+          <p className="flex items-center justify-between gap-2 text-body">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <Calculator className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
+              Sin la etapa, Táper calcularía
+            </span>
+            <span className="shrink-0 font-[750] tabular-nums">{formatDecimal(comparisonKcal, 0)} kcal</span>
+          </p>
+          <p className="text-label font-normal text-muted-foreground">
+            Solo para comparar: no cambia tu objetivo. Tu perfil vuelve a mandar cuando acabe la etapa.
+          </p>
+        </div>
+      )}
       {target.activity.source === 'insufficient' && (
         <p role="status" className="text-label tabular-nums text-muted-foreground">
           {insufficientText(target.activity.days, ACTIVITY_LEVEL_LABEL[props.activityLevel])}{' '}
@@ -227,6 +337,13 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
             <strong>Los hidratos se quedan en 0 g</strong>: la proteína y la grasa ya cubren las kcal. Baja los g/kg.
           </p>
         </div>
+      )}
+      {recommended && (
+        <p className="text-label font-normal text-muted-foreground">
+          {recommendation && recommendation.targetPacePct > 0 && recommendation.baseKcal < target.tdeeKcal &&
+            'Para perder grasa, ve en bloques de 8–12 semanas, con una pausa en mantenimiento si la necesitas. '}
+          En embarazo, lactancia, trastornos alimentarios u otra condición médica, usa Manual con un profesional.
+        </p>
       )}
       <p className="text-label font-normal text-muted-foreground">
         Es una orientación: manda la pauta de tu nutricionista.

@@ -17,7 +17,12 @@ import {
   type ActivityLevel,
   type BodyGoal,
   type Sex,
+  type TargetMode,
+  type TargetStatus,
 } from '@/lib/targets'
+import { FAT_G_PER_KG, GOAL_ADJUSTMENT_PCT, PROTEIN_G_PER_KG } from '@/lib/profiles'
+import { paceOf } from '@/lib/recommendedTarget'
+import { RecommendedPanel } from './RecommendedPanel'
 import { cn } from '@/lib/utils'
 import { TEXT_LINK } from '../today/textLink'
 import { MealSettingsFields } from './MealSettingsFields'
@@ -45,6 +50,16 @@ const GOAL_OPTIONS: ReadonlyArray<{ value: BodyGoal; label: string }> = [
   { value: 'gain_muscle', label: 'Ganar músculo' },
 ]
 
+const MODE_OPTIONS: ReadonlyArray<{ value: TargetMode; label: string }> = [
+  { value: 'recommended', label: 'Recomendado' },
+  { value: 'manual', label: 'Manual' },
+]
+const SEX_HINT = 'Elige una opción: la fórmula de tu gasto cambia según el sexo.'
+export const SEX_MISSING = 'Falta elegir el sexo.'
+
+const clamp = (value: number, range: { min: number; max: number }) => Math.min(range.max, Math.max(range.min, value))
+const round = (value: number, digits: number) => Number(value.toFixed(digits))
+
 const labelOf = <T extends string>(options: ReadonlyArray<{ value: T; label: string }>, value: T): string =>
   options.find((option) => option.value === value)?.label ?? value
 
@@ -66,12 +81,20 @@ type ProfileFormProps = {
   // Alimentos de tipo proteína entre los que elegir la del batido.
   proteinFoods: ProteinFood[]
   foodsFailed?: boolean
+  // #72: el objetivo (sin etapas) que saldría con ese borrador; sin ella no hay vista del cálculo ni aviso de basal.
+  statusFor?: (draft: Profile) => TargetStatus
 }
 
-export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed }: ProfileFormProps) {
+export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed, statusFor }: ProfileFormProps) {
   const errorId = useId()
   const healthHintId = useId()
-  const [sex, setSex] = useState<Sex>(profile?.sex ?? 'female')
+  // En un perfil nuevo el sexo no viene elegido.
+  const [sex, setSex] = useState<Sex | ''>(profile?.sex ?? '')
+  const [sexError, setSexError] = useState(false)
+  const savedMode: TargetMode | null = profile ? (profile.targetMode ?? 'manual') : null
+  const [mode, setMode] = useState<TargetMode>(savedMode ?? 'recommended')
+  // Valores por debajo del basal esperando confirmación (lo que se iba a guardar).
+  const [confirming, setConfirming] = useState<string | null>(null)
   const [birthDate, setBirthDate] = useState(profile?.birthDate ?? '')
   const [height, setHeight] = useState(profile ? formatDecimal(profile.heightCm) : '')
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(profile?.activityLevel ?? 'light')
@@ -99,9 +122,9 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
   const usual = DEFAULT_GOAL_ADJUSTMENT_PCT[goal]
   const offerUsual = goal !== (profile?.goal ?? 'maintain') && parseDecimal(adjustment) !== usual
 
-  const values: Profile = {
+  const draft: Profile = {
     userId,
-    sex,
+    sex: sex || 'female',
     birthDate,
     heightCm: parseDecimal(height) ?? Number.NaN,
     activityLevel,
@@ -116,11 +139,56 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     shakeMeal: meals.shakeMeal,
     shakeFoodId: meals.shakeFoodId === '' ? null : meals.shakeFoodId,
     shakeReplacesMeal: meals.shakeReplacesMeal,
+    targetMode: mode,
+    targetOfferKcal: profile?.targetOfferKcal ?? null,
   }
-  const saved = savedAs === JSON.stringify(values)
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  // Lo que saldría con estos datos; null si aún faltan o no hay medida.
+  function statusOf(next: Profile) {
+    if (!statusFor || !sex || !next.birthDate || !Number.isFinite(next.heightCm)) return null
+    const status = statusFor(next)
+    return status.status === 'ready' ? status : null
+  }
+  const status = statusOf(draft)
+
+  // En Recomendado se guardan los valores vigentes (o el preset si aún no hay medida): es lo que ve un cliente anterior.
+  function recommendedValues(): Profile {
+    const calc = statusOf({ ...draft, targetMode: 'recommended' })?.recommendation
+    const proteinG = clamp(round(calc?.proteinGPerKg ?? DEFAULT_PROTEIN_G_PER_KG, 2), PROTEIN_G_PER_KG)
+    const min = parseDecimal(proteinMin) ?? DEFAULT_PROTEIN_MIN_G_PER_KG
+    return {
+      ...draft,
+      goalAdjustmentPct: clamp(round(calc?.adjustmentPct ?? DEFAULT_GOAL_ADJUSTMENT_PCT[goal], 1), GOAL_ADJUSTMENT_PCT),
+      proteinGPerKg: proteinG,
+      proteinMinGPerKg: Math.min(min, proteinG),
+      fatGPerKg: clamp(round(calc?.fatGPerKg ?? DEFAULT_FAT_G_PER_KG, 2), FAT_G_PER_KG),
+    }
+  }
+  const values = mode === 'recommended' ? recommendedValues() : draft
+  const saved = savedAs === JSON.stringify(values)
+  const asking = confirming === JSON.stringify(values)
+
+  // Pasar a Manual desde Recomendado (o en un perfil nuevo) congela lo vigente; lo guardado en Manual no se toca.
+  function chooseMode(next: TargetMode) {
+    setMode(next)
+    if (next !== 'manual' || savedMode === 'manual') return
+    const current = statusOf({ ...draft, targetMode: 'recommended' })
+    if (!current) {
+      if (!profile) setAdjustment(formatDecimal(DEFAULT_GOAL_ADJUSTMENT_PCT[goal]))
+      return
+    }
+    const { target } = current
+    // Sobre las kcal finales: la corrección se reinicia al cambiar de modo y así no hay salto.
+    const pct = clamp(round((target.kcal / target.tdeeKcal - 1) * 100, 1), GOAL_ADJUSTMENT_PCT)
+    const proteinG = clamp(round(current.proteinGPerKg, 2), PROTEIN_G_PER_KG)
+    setAdjustment(formatDecimal(pct))
+    setProtein(formatDecimal(proteinG, 2))
+    setFat(formatDecimal(clamp(round(current.fatGPerKg, 2), FAT_G_PER_KG), 2))
+    setProteinMin(formatDecimal(Math.min(parseDecimal(proteinMin) ?? proteinG, proteinG), 2))
+  }
+
+  async function save() {
+    setConfirming(null)
     setSaving(true)
     setSavedAs(null)
     const message = await onSubmit(values)
@@ -129,10 +197,31 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     setSavedAs(message === null ? JSON.stringify(values) : null)
   }
 
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!sex) {
+      setSexError(true)
+      return
+    }
+    // Manual por debajo del basal: se pregunta, nunca se bloquea.
+    if (mode === 'manual' && status && status.target.kcal < status.target.bmrKcal && !asking) {
+      setConfirming(JSON.stringify(values))
+      return
+    }
+    await save()
+  }
+
   return (
     <Card>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <Segmented label="Sexo" options={SEX_OPTIONS} value={sex} onChange={setSex} />
+        <div className="flex flex-col gap-1.5">
+          <Segmented label="Sexo" showLabel options={SEX_OPTIONS} value={sex as Sex} onChange={setSex} />
+          {sexError && !sex && (
+            <p role="alert" className="text-label font-normal text-destructive">
+              {SEX_HINT}
+            </p>
+          )}
+        </div>
         <Field
           label="Nacimiento"
           type="date"
@@ -157,43 +246,59 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
           </p>
         </div>
         <Segmented label="Objetivo" options={GOAL_OPTIONS} value={goal} onChange={chooseGoal} />
-        <div className="grid grid-cols-3 gap-2">
-          <Field
-            label="Ajuste (%)"
-            type="text"
-            inputMode="decimal"
-            className="tabular-nums"
-            value={adjustment}
-            onChange={(event) => setAdjustment(event.target.value)}
-          />
-          <Field
-            label="Proteína (g/kg)"
-            type="text"
-            inputMode="decimal"
-            className="tabular-nums"
-            value={protein}
-            onChange={(event) => setProtein(event.target.value)}
-          />
-          <Field
-            label="Grasa (g/kg)"
-            type="text"
-            inputMode="decimal"
-            className="tabular-nums"
-            value={fat}
-            onChange={(event) => setFat(event.target.value)}
-          />
-        </div>
-        <p className="text-label font-normal text-muted-foreground">
-          Ajuste: −20 % es un déficit, +10 % un superávit. Proteína y grasa: gramos por kilo de peso.
-        </p>
-        {offerUsual && (
-          <button
-            type="button"
-            className={cn(TEXT_LINK, 'self-start text-left')}
-            onClick={() => setAdjustment(formatDecimal(usual))}
-          >
-            Lo habitual en «{labelOf(GOAL_OPTIONS, goal)}» es {signedPct(usual)}. Usarlo
-          </button>
+        <Segmented label="Cómo se calcula" showLabel options={MODE_OPTIONS} value={mode} onChange={chooseMode} />
+        {mode === 'recommended' ? (
+          <RecommendedPanel status={status} sexChosen={sex !== ''} />
+        ) : (
+          <>
+            <div className="grid grid-cols-3 gap-2">
+              <Field
+                label="Ajuste (%)"
+                type="text"
+                inputMode="decimal"
+                className="tabular-nums"
+                value={adjustment}
+                onChange={(event) => setAdjustment(event.target.value)}
+              />
+              <Field
+                label="Proteína (g/kg)"
+                type="text"
+                inputMode="decimal"
+                className="tabular-nums"
+                value={protein}
+                onChange={(event) => setProtein(event.target.value)}
+              />
+              <Field
+                label="Grasa (g/kg)"
+                type="text"
+                inputMode="decimal"
+                className="tabular-nums"
+                value={fat}
+                onChange={(event) => setFat(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              {status && status.target.weightKg && (
+                <p className="text-body font-[650] tabular-nums">
+                  {signedPct(round(status.adjustmentPct, 1))} · unas {formatDecimal(status.target.kcal, 0)} kcal/día · ritmo estimado{' '}
+                  {formatDecimal(Math.abs(paceOf(status.target.tdeeKcal, status.target.kcal, status.target.weightKg)), 2)} %/semana
+                </p>
+              )}
+              <p className="text-label font-normal text-muted-foreground">
+                Estos valores son tuyos: no cambian con las medidas. Ajuste: −20 % es un déficit, +10 % un superávit. Proteína y grasa van por
+                kilo de peso.
+              </p>
+            </div>
+            {offerUsual && (
+              <button
+                type="button"
+                className={cn(TEXT_LINK, 'self-start text-left')}
+                onClick={() => setAdjustment(formatDecimal(usual))}
+              >
+                Lo habitual en «{labelOf(GOAL_OPTIONS, goal)}» es {signedPct(usual)}. Usarlo
+              </button>
+            )}
+          </>
         )}
         <Field
           label="Proteína mínima (g/kg)"
@@ -215,6 +320,28 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
             <p id={errorId} role="alert" className="px-1 text-body text-destructive">
               {error}
             </p>
+          )}
+          {sexError && !sex && (
+            <p role="alert" className="px-1 text-body text-destructive">
+              {SEX_MISSING}
+            </p>
+          )}
+          {asking && status && (
+            <div role="group" aria-label="Confirmar objetivo por debajo del basal" className="flex flex-col gap-2 rounded-card bg-warning-soft p-3 text-warning-foreground">
+              <p className="text-body font-[650] tabular-nums">¿Guardar {formatDecimal(status.target.kcal, 0)} kcal al día?</p>
+              <p className="text-body tabular-nums">
+                Son {formatDecimal(status.target.bmrKcal - status.target.kcal, 0)} menos que tu basal ({formatDecimal(status.target.bmrKcal, 0)}), lo
+                que gasta tu cuerpo en reposo. Verás un aviso en tu objetivo mientras siga así.
+              </p>
+              <div className="flex gap-2">
+                <Button type="button" className="min-h-11 flex-1" disabled={saving} onClick={() => void save()}>
+                  Guardar igualmente
+                </Button>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirming(null)}>
+                  Cancelar
+                </Button>
+              </div>
+            </div>
           )}
           {saved && (
             <p role="status" className="flex items-center gap-1.5 px-1 text-body font-[650] text-primary">
@@ -246,6 +373,7 @@ export function ProfileReadOnly({ profile }: { profile: Profile | null }) {
     ['Actividad', labelOf(ACTIVITY_OPTIONS, profile.activityLevel)],
     ['Actividad real', profile.useHealthActivity ? 'Sí' : 'No'],
     ['Objetivo', labelOf(GOAL_OPTIONS, profile.goal)],
+    ['Cálculo', labelOf(MODE_OPTIONS, profile.targetMode ?? 'manual')],
     ['Comidas', mealsSummary(profile)],
   ]
   return (

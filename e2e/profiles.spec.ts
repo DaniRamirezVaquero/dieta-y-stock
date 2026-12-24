@@ -74,6 +74,7 @@ test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, tes
   await openProfileFromMore(page, 'Daniel')
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
+  await page.getByRole('button', { name: 'Manual' }).click()
   await fillProfile(page, '1990-05-10', '178')
   await expect(page.getByText('Añade una medida para calcular el objetivo.')).toBeVisible()
   await addMeasurement(page, '80', '20')

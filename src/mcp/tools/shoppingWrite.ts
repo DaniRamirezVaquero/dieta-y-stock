@@ -12,12 +12,12 @@ const DONE = (detalle: Record<string, unknown>): Outcome => ({ hecho: true, deta
 const NOT_DONE = (motivo: string): Outcome => ({ hecho: false, motivo })
 
 // Una sola coincidencia: el nombre exacto gana; si hay varias parecidas, no se adivina.
-function pick<T extends { name: string }>(items: T[], wanted: string): T | string {
+export function pick<T extends { name: string }>(items: T[], wanted: string, where = 'en la lista'): T | string {
   const target = normalizeSearch(wanted)
   const exact = items.filter((item) => normalizeSearch(item.name) === target)
   const found = exact.length > 0 ? exact : items.filter((item) => normalizeSearch(item.name).includes(target))
   if (found.length === 1) return found[0]
-  if (found.length === 0) return `No hay nada llamado «${wanted}» en la lista.`
+  if (found.length === 0) return `No hay nada llamado «${wanted}» ${where}.`
   return `«${wanted}» es ambiguo, dime cuál: ${found.map((item) => item.name).join(', ')}.`
 }
 
@@ -76,8 +76,8 @@ export async function unbuyRow(owner: Owner, name: string, today: string): Promi
 // Extra: un alimento del catálogo (no de la casa) a la lista de esta semana; sin gramos = a ojo.
 export async function addExtra(owner: Owner, name: string, grams: number | null, today: string): Promise<Outcome> {
   const { foods, monday } = await loadCurrentShopping(owner, today)
-  const found = pick([...foods.values()].filter((food) => !food.household), name)
-  if (typeof found === 'string') return NOT_DONE(found.replace('en la lista', 'en el catálogo'))
+  const found = pick([...foods.values()].filter((food) => !food.household), name, 'en el catálogo')
+  if (typeof found === 'string') return NOT_DONE(found)
   const { error } = await call('mcp_add_shopping_extra', {
     person: owner.userId,
     hid: owner.householdId,

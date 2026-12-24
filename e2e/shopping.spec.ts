@@ -59,6 +59,14 @@ const progress = async (page: Page, done: number) => {
 }
 
 // Las filas marcadas viven en el grupo «Comprado», plegado al cargar.
+// La casilla y el contador cambian antes de que el servidor conteste: antes de recargar o irse a Stock
+// hay que esperar a que la compra (o su deshacer) esté guardada.
+async function andSaved(page: Page, rpc: 'add_stock' | 'undo_purchase', act: () => Promise<void>) {
+  const saved = page.waitForResponse((response) => response.url().includes(`/rpc/${rpc}`) && response.ok())
+  await act()
+  await saved
+}
+
 const boughtGroup = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: /^Comprado \(\d+\)$/ }) })
 async function openBought(page: Page) {
   const toggle = page.getByRole('button', { name: /^Comprado \(\d+\)$/ })
@@ -120,7 +128,7 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await expect(amount).toHaveAttribute('aria-expanded', 'true')
   await page.keyboard.press('Escape')
   await expect(amount).toHaveAttribute('aria-expanded', 'false')
-  await store(page, 'Carnicería').locator('[data-row-tap] span[title]').first().click()
+  await andSaved(page, 'add_stock', () => store(page, 'Carnicería').locator('[data-row-tap] span[title]').first().click())
   await progress(page, 1)
   await page.reload()
   await progress(page, 1)
@@ -135,14 +143,14 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   // 5. Desmarcar deshace la compra
   await page.getByRole('navigation').getByRole('link', { name: 'Compra', exact: true }).click()
   await openBought(page)
-  await boughtGroup(page).getByRole('checkbox').first().click()
+  await andSaved(page, 'undo_purchase', () => boughtGroup(page).getByRole('checkbox').first().click())
   await progress(page, 0)
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(page.getByText('No hay nada en la nevera.')).toBeVisible()
 
   // 6. Si la compra se ha tocado en Stock, desmarcar avisa y no borra nada
   await page.getByRole('navigation').getByRole('link', { name: 'Compra', exact: true }).click()
-  await store(page, 'Carnicería').getByRole('checkbox').first().click()
+  await andSaved(page, 'add_stock', () => store(page, 'Carnicería').getByRole('checkbox').first().click())
   await progress(page, 1)
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await page.getByRole('link', { name: new RegExp(bought) }).first().click()

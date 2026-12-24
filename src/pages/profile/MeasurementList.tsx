@@ -1,3 +1,5 @@
+import { Stethoscope } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { formatDay, formatDayRecent, todayISO } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
@@ -34,14 +36,24 @@ function Row({ measurement, previous, latest }: RowProps) {
         <span className="text-label font-normal text-muted-foreground">
           {formatDayRecent(measurement.measuredOn, todayISO())} · {SOURCE_LABEL[measurement.source]}
         </span>
-        {change && (
-          <span
-            className={cn(
-              'rounded-full px-2.5 py-0.5 text-label tabular-nums',
-              latest ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground',
+        {(change || measurement.visit) && (
+          <span className="flex flex-wrap items-center gap-1">
+            {change && (
+              <span
+                className={cn(
+                  'rounded-full px-2.5 py-0.5 text-label tabular-nums',
+                  latest ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground',
+                )}
+              >
+                {change}
+              </span>
             )}
-          >
-            {change}
+            {measurement.visit && (
+              <Badge>
+                <Stethoscope strokeWidth={1.9} aria-hidden />
+                Visita
+              </Badge>
+            )}
           </span>
         )}
       </span>

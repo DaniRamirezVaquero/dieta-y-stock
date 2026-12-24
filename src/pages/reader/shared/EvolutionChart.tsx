@@ -68,7 +68,7 @@ export function EvolutionChart({ evo, metric, width, height, span, left = 40 }: 
         <polyline points={line.map((point) => `${x(point.day).toFixed(1)},${y(point.value).toFixed(1)}`).join(' ')} fill="none" className="stroke-primary" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
       )}
       {marks.map((point) => (
-        <circle key={point.day} cx={x(point.day)} cy={y(point.value)} r={5} className="fill-card stroke-primary" strokeWidth={2.5} />
+        <circle key={point.day} cx={x(point.day)} cy={y(point.value)} r={5} className="fill-card stroke-foreground" strokeWidth={1.8} />
       ))}
     </svg>
   )

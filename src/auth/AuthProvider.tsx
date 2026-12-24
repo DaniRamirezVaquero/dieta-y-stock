@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { fetchMyMembership, type Membership } from '@/lib/household'
 import { fetchMyReaderAccess, type ReaderAccess } from '@/lib/reader'
 import { releaseThisDevice } from '@/lib/notifications'
@@ -28,11 +28,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Solo vale la última carga: una lenta y antigua no puede pisar a la de `refreshMembership`.
+  const lastLoad = useRef(0)
   const loadMembership = useCallback(async (id: string, isStale: () => boolean) => {
+    const current = ++lastLoad.current
     const { data, error } = await fetchMyMembership(id)
     // Quien no tiene casa puede ser el nutricionista de alguien.
     const access = error || data ? null : await fetchMyReaderAccess()
-    if (!isStale()) setLoaded({ userId: id, membership: data, reader: access?.data ?? null, failed: error !== null || Boolean(access?.error) })
+    if (!isStale() && current === lastLoad.current) setLoaded({ userId: id, membership: data, reader: access?.data ?? null, failed: error !== null || Boolean(access?.error) })
   }, [])
 
   useEffect(() => {

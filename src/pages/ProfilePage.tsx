@@ -30,6 +30,7 @@ import { proteinFoodsOf, type ProteinFood } from '@/pages/profile/mealSettings'
 import { ProfileForm, ProfileReadOnly } from '@/pages/profile/ProfileForm'
 import { KcalCorrectionCard } from '@/pages/profile/KcalCorrectionCard'
 import { PeriodsSection } from '@/pages/profile/PeriodsSection'
+import { ReaderSection } from '@/pages/profile/ReaderSection'
 import { ProteinWeekCard } from '@/pages/profile/ProteinWeekCard'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { progressPath, ROUTES } from '@/routes/paths'
@@ -77,6 +78,7 @@ type ProfileContentProps = {
   mealTimesError: string | null
   dayStart: string
   meId: string
+  otherName: string | null
   onProfileSaved: (profile: Profile) => void
   onPeriodsChange: (update: (current: TargetPeriod[]) => TargetPeriod[]) => void
 }
@@ -95,6 +97,7 @@ function ProfileContent({
   mealTimesError,
   dayStart,
   meId,
+  otherName,
   onProfileSaved,
   onPeriodsChange,
 }: ProfileContentProps) {
@@ -213,6 +216,9 @@ function ProfileContent({
           <p className="pt-3 text-body text-muted-foreground">Solo {member.displayName} puede cambiar sus datos.</p>
         )}
       </Section>
+
+      {/* El acceso lo da cada persona a lo suyo: ni el admin lo ve en el perfil de otra. */}
+      {member.userId === meId && <ReaderSection userId={meId} otherName={otherName} measurements={measurements} />}
     </>
   )
 }
@@ -310,6 +316,7 @@ export function ProfilePage() {
           mealTimesError={state.mealTimesError}
           dayStart={state.dayStart}
           meId={auth.session.user.id}
+          otherName={state.members.find((item) => item.userId !== auth.session.user.id)?.displayName ?? null}
           onProfileSaved={(profile) => setState((current) => (current.status === 'ready' ? { ...current, profile } : current))}
           onPeriodsChange={(update) =>
             setState((current) => (current.status === 'ready' ? { ...current, periods: update(current.periods) } : current))

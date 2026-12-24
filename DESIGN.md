@@ -257,7 +257,7 @@ La app está pensada para móvil vertical (360–430 px) en una sola columna, co
 - Ritmo de espaciado 4/8: 4, 8, 12, 16 y 24px. Dentro de un recipiente se usa 8–12px; entre recipientes, 8–12px; antes de un título de sección, 18px y después 8px (siempre más espacio encima que debajo).
 - Las dos personas siempre van lado a lado, en dos columnas iguales con 8px de separación. Nunca una debajo de la otra en el móvil.
 - Cabecera de pantalla: título y subtítulo a la izquierda, una acción de icono de 44px a la derecha. En la pantalla de una persona (`/mas/perfil/:userId`) el título es su nombre con un punto de su color delante (`PageHeader person`) y sin subtítulo.
-- En tablet o escritorio, el contenido se limita a 560px de ancho y se centra. No hay un diseño específico de escritorio.
+- En tablet o escritorio, el contenido se limita a 560px de ancho y se centra. No hay un diseño específico de escritorio. **Única excepción: la vista del nutricionista** (`/lector`, fase 59), que se mira sobre todo en tablet horizontal y tiene una composición propia por tamaño (móvil < 720, tablet vertical < 1000, tablet horizontal < 1360, escritorio), con los mismos tokens; nunca el móvil reordenado.
 
 ## Elevation & Depth
 

@@ -68,6 +68,7 @@ El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus 
 - [`mercadona.md`](.claude/rules/mercadona.md): Surtido de Mercadona y Open Food Facts (fase 11).
 - [`mcp.md`](.claude/rules/mcp.md): MCP de solo lectura para Claude y Muse (fase 26, ruta B).
 - [`etapas-objetivo.md`](.claude/rules/etapas-objetivo.md): Etapas del objetivo por fechas (fase 62).
+- [`lector-nutricionista.md`](.claude/rules/lector-nutricionista.md): Acceso de solo lectura del nutricionista: invitación, informe y sus vistas (fase 59).
 
 ## Diseño
 

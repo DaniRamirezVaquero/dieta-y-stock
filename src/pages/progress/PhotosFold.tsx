@@ -20,7 +20,7 @@ export function PhotosFold({ state, today, open, onToggle }: PhotosFoldProps) {
       <div className="flex flex-col gap-3 pt-2">
         {state.status === 'failed' && <p className="text-body text-muted-foreground">No hemos podido cargar las fotos. Vuelve a intentarlo en un momento.</p>}
         {state.status === 'ready' && recent.length === 0 && (
-          <p className="text-body text-muted-foreground">Aún no hay fotos. Se hacen en la revisión o puedes añadir una suelta. Solo las ves tú.</p>
+          <p className="text-body text-muted-foreground">Aún no hay fotos. Se hacen en la revisión o puedes añadir una suelta. Solo las ves tú, y tu nutricionista si le das acceso.</p>
         )}
         {recent.length > 0 && (
           <ul className="grid grid-cols-3 gap-2">

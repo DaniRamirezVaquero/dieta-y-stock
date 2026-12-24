@@ -112,6 +112,9 @@ begin
   update public.body_measurements set chest_cm = 104.4, glute_cm = 101.0, waist_cm = 86.9, hip_cm = 97.5,
     biceps_right_cm = 37.1, biceps_left_cm = 36.4, quad_right_cm = 58.0, quad_left_cm = 57.2
   where household_id = hid and user_id = dani_id and measured_on = current_date - 1;
+  -- Fase 59: la medida de hace dos semanas se tomó en la visita con el nutricionista (el lector cuenta desde ahí).
+  update public.body_measurements set visit = true
+  where household_id = hid and user_id = dani_id and measured_on = current_date - 14;
   update public.person_profiles set next_review_on = current_date + 13 where household_id = hid and user_id = dani_id;
 
   -- Fase 62: una etapa ya pasada de Dani (no cambia el objetivo de hoy; se ve en su perfil).

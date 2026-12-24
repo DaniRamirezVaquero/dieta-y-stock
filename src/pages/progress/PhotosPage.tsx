@@ -276,7 +276,7 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
     <>
       <PageHeader
         title="Fotos"
-        subtitle="Solo las ves tú"
+        subtitle="Solo las ves tú, y tu nutricionista si le das acceso"
         action={
           <Button type="button" variant="outline" size="icon" aria-label={adding ? 'Cerrar «Foto suelta»' : 'Añadir una foto suelta'} aria-expanded={adding} onClick={() => setAdding((current) => !current)}>
             <Plus aria-hidden />

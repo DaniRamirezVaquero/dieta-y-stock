@@ -109,7 +109,7 @@ describe('PhotosPage', () => {
     setup()
 
     expect(await screen.findByRole('heading', { name: 'Fotos' })).toBeInTheDocument()
-    expect(screen.getByText('Solo las ves tú')).toBeInTheDocument()
+    expect(screen.getByText('Solo las ves tú, y tu nutricionista si le das acceso')).toBeInTheDocument()
     const captions = await screen.findAllByRole('figure')
     expect(captions).toHaveLength(2)
     // Antes = la anterior; después = la más reciente.

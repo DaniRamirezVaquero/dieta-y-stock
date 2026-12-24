@@ -8,6 +8,7 @@ import { formatDecimal, parseDecimal } from '@/lib/decimal'
 import { NOTES_MAX, type Measurement, type MeasurementDraft, type MeasurementSource } from '@/lib/profiles'
 import { GIRTH_FIELDS, type GirthKey } from '@/lib/girths'
 import { SOURCE_LABEL } from '@/pages/profile/sources'
+import { VisitCheckbox } from '@/pages/profile/VisitCheckbox'
 
 // `health_connect` no se elige a mano: la siguiente sincronización deshace lo que se corrija con ese origen.
 const SOURCE_OPTIONS = (Object.keys(SOURCE_LABEL) as MeasurementSource[])
@@ -62,6 +63,7 @@ export function MeasurementForm({ initial, defaultSource, today, onSubmit, onDel
   const [girths, setGirths] = useState<Record<GirthKey, string>>(() =>
     Object.fromEntries(GIRTH_FIELDS.map(({ key }) => [key, toText(initial?.[key] ?? null)])) as Record<GirthKey, string>,
   )
+  const [visit, setVisit] = useState(initial?.visit ?? false)
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -90,6 +92,7 @@ export function MeasurementForm({ initial, defaultSource, today, onSubmit, onDel
       quadLeftCm: optionalNumber(girths.quadLeftCm),
       gluteCm: optionalNumber(girths.gluteCm),
       notes: notes.trim() === '' ? null : notes.trim(),
+      visit,
     })
     setSaving(false)
     setError(message)
@@ -119,6 +122,7 @@ export function MeasurementForm({ initial, defaultSource, today, onSubmit, onDel
           value={measuredOn}
           onChange={(event) => setMeasuredOn(event.target.value)}
         />
+        <VisitCheckbox checked={visit} onChange={setVisit} />
         <Segmented label="Origen" options={SOURCE_OPTIONS} value={source} onChange={setSource} />
         <div className="grid grid-cols-2 gap-2">
           <Field

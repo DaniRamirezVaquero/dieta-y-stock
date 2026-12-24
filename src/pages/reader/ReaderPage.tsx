@@ -16,6 +16,8 @@ import { ReaderWide } from './wide/ReaderWide'
 const TAB_PARAM = 'ver'
 const DAY_PARAM = 'dia'
 
+const query = (tab: ReaderTab, day?: string | null): Record<string, string> => ({ ...(tab === 'resumen' ? {} : { [TAB_PARAM]: tab }), ...(day ? { [DAY_PARAM]: day } : {}) })
+
 type LoadState = { status: 'loading' } | { status: 'removed' } | { status: 'failed'; message: string } | { status: 'ready'; report: ReaderReport }
 
 function Reader({ access, email, onSignOut }: { access: ReaderAccess; email: string; onSignOut: () => void }) {
@@ -71,9 +73,10 @@ function Reader({ access, email, onSignOut }: { access: ReaderAccess; email: str
       access={access}
       email={email}
       tab={tab}
-      onTab={(next) => setParams(next === 'resumen' ? {} : { [TAB_PARAM]: next })}
+      onTab={(next, day) => setParams(query(next, day))}
       day={params.get(DAY_PARAM)}
-      onDay={(day) => setParams({ ...(tab === 'resumen' ? {} : { [TAB_PARAM]: tab }), ...(day ? { [DAY_PARAM]: day } : {}) }, { preventScrollReset: true })}
+      // Pasar de un día a otro no llena el historial: «atrás» vuelve al apartado anterior.
+      onDay={(day) => setParams(query(tab, day), { replace: true, preventScrollReset: true })}
       photos={photos}
       onSignOut={onSignOut}
     />

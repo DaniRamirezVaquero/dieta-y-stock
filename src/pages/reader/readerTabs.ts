@@ -21,7 +21,8 @@ export type ReaderViewProps = {
   // Con qué cuenta ha entrado.
   email: string
   tab: ReaderTab
-  onTab: (tab: ReaderTab) => void
+  // Con `day`, abre ese apartado en ese día.
+  onTab: (tab: ReaderTab, day?: string) => void
   // El día abierto (YYYY-MM-DD), en la dirección (`?dia=`); null = ninguno.
   day: string | null
   onDay: (day: string | null) => void

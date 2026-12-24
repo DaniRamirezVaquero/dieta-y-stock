@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 import { isValidToken, tokenFrom } from './auth'
 import { madridNow } from './clock'
-import { readOnlyFetch } from './readOnlyFetch'
+import { assertReadOnly, readOnlyFetch } from './readOnlyFetch'
 import { assertWritable } from './writeClient'
 
 const TOKEN = 'a'.repeat(43)
@@ -55,6 +55,12 @@ describe('readOnlyFetch', () => {
     expect((await client.from('households').select('*').eq('id', 'h')).error).not.toBeNull()
     expect((await client.from('households').select('shopping_margin_pct, invite_code').eq('id', 'h')).error).not.toBeNull()
     expect(base).toHaveBeenCalledOnce()
+  })
+
+  it('de las RPC solo deja leer por GET las cantidades aligeradas', () => {
+    const url = 'https://x.supabase.co/rest/v1/rpc/lightened_meals?hid=h'
+    expect(() => assertReadOnly('GET', url)).not.toThrow()
+    expect(() => assertReadOnly('POST', url)).toThrow()
   })
 
   it('no deja pasar ninguna escritura, RPC ni tabla ajena a la lista', async () => {

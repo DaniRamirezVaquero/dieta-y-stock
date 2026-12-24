@@ -1,5 +1,6 @@
 import { fetchTargetPeriods } from '@/lib/targetPeriods'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity } from '@/lib/activity'
+import { fetchCompensations } from '@/lib/compensationData'
 import { LOAD_FAILED } from '@/lib/catalogErrors'
 import { addDays, mondayOf } from '@/lib/dates'
 import { fetchDiet, fetchDiets, type Diet } from '@/lib/diets'
@@ -29,7 +30,7 @@ export async function loadRange(householdId: string, dates: string[], now: Date 
   const first = dates[0]
   const last = dates[dates.length - 1]
   const mondays = [...new Set(dates.map(mondayOf))]
-  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plans, confirmations, additions, mealTimes] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plans, confirmations, additions, mealTimes, compensations] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
@@ -45,10 +46,11 @@ export async function loadRange(householdId: string, dates: string[], now: Date 
     fetchMealAdditions(householdId, first, last),
     // Si falla, valen las horas por defecto.
     fetchHouseholdMealTimes(householdId),
+    fetchCompensations(householdId, first, last),
   ])
   if (
     !members.data || !profiles.data || !measurements.data || !diets.data || !foods.data || !dishes.data ||
-    !confirmations.data || plans.some((plan) => !plan.data)
+    !confirmations.data || !compensations.data || plans.some((plan) => !plan.data)
   ) {
     return failure(LOAD_FAILED)
   }
@@ -81,6 +83,7 @@ export async function loadRange(householdId: string, dates: string[], now: Date 
     presence: new Map(),
     additions: additions.data ?? [],
     mealTimes: mealTimes.data ?? new Map(),
+    ...compensations.data,
   }
   try {
     const views = dates.map((date) => ({ date, view: buildDayView(data, date) }))

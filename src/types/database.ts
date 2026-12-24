@@ -700,6 +700,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"day_compensations": {
+                  Row: {
+                    "choice": string | null,"compensation": Json | null,"household_id": string,"plan_date": string,"shown_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "choice"?: string | null,"compensation"?: Json | null,"household_id": string,"plan_date": string,"shown_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "choice"?: string | null,"compensation"?: Json | null,"household_id"?: string,"plan_date"?: string,"shown_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "day_compensations_member_fkey"
+      columns: ["household_id","user_id"]
+isOneToOne: false
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
+    }
+                  ]
                 },"meal_additions": {
                   Row: {
                     "created_at": string,"created_by": string | null,"food_id": string,"grams": number,"household_id": string,"id": string,"kind": Database["public"]['Enums']["meal_addition_kind"],"meal": Database["public"]['Enums']["meal_type"],"plan_date": string,"proposed": boolean,"user_id": string
@@ -1418,7 +1438,12 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "add_household_item":
+            "lightened_meals":
+{ Args: { "from_date": string,"hid": string,"to_date": string }; Returns: {
+          "dropped": boolean,"lines": Json,"meal": string,"option_id": string,"plan_date": string,"user_id": string
+        }[]
+                           },
+"add_household_item":
 { Args: { "hid": string,"product": string }; Returns: string
                            },
 "create_household_item":

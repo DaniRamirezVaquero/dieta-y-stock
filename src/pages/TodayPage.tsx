@@ -16,16 +16,19 @@ import { withAutoAway } from '@/lib/mealAutoAway'
 import { mealUsage } from '@/lib/mealConsumption'
 import { hasResolvableMeal } from '@/lib/mealRange'
 import { currentMeal } from '@/lib/mealSchedule'
-import { hasLog } from '@/lib/pendingMeals'
 import { stockNotices } from '@/lib/stockView'
 import { DAY_LOAD_FAILED } from '@/lib/today'
 import { DAY_PARAM, MEAL_PARAM, ROUTES, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
 import { todayWarnings } from '@/lib/dayWarnings'
 import { isNoPlanDay } from '@/lib/dayView'
+import { hasLog, isConfirmable } from '@/lib/pendingMeals'
+import { CompensationNotice } from './today/CompensationNotice'
+import { firstPendingMeal, isDropped, mealHeading } from './today/compensationView'
 import { DaySummary } from './today/DaySummary'
 import { ExtraMealButton } from './today/ExtraMealButton'
 import { ExtraMealCard } from './today/ExtraMealCard'
 import { extraIsNow } from './today/extraMealView'
+import { DroppedMealCard } from './today/Lightened'
 import { PendingSummary } from './today/PendingSummary'
 import { MealCard } from './today/MealCard'
 import type { AdditionNotice } from './today/useAdditions'
@@ -35,6 +38,7 @@ import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useFinishPack } from './today/useFinishPack'
 import { useMealTimes } from './today/useMealTimes'
 import { useAppNow } from './today/useAppNow'
+import { useCompensation } from './today/useCompensation'
 import { useOpenMeals } from './today/useOpenMeals'
 import { useScrollToMeal } from './today/useScrollToMeal'
 import { useThawReminders } from './today/useThawReminders'
@@ -140,6 +144,15 @@ export function TodayPage() {
   const addedNotice = useRef<HTMLDivElement>(null)
   const undoAdded = added?.undo
   const stock = day.status === 'ready' ? day.stock : null
+  // Aligerar un exceso (issue 108): la propuesta o lo aceptado de quien tiene la sesión, y el «Deshacer» de «Hoy no».
+  const compensation = useCompensation(day, householdId, userId, date)
+  const [rejectedOn, setRejectedOn] = useState<string | null>(null)
+  const compensationNotice = useRef<HTMLDivElement>(null)
+  const accepted = compensation?.accepted
+  // «Aligerar» desaparece al tocarlo: el foco pasa a lo que lo sustituye.
+  useEffect(() => {
+    if (accepted && document.activeElement === document.body) compensationNotice.current?.focus({ preventScroll: true })
+  }, [accepted])
   // El aviso del envase desaparece con su botón enfocado: el foco pasa al mensaje en lugar de perderse.
   useEffect(() => {
     if (packDone && document.activeElement === document.body) packNotice.current?.focus({ preventScroll: true })
@@ -162,13 +175,35 @@ export function TodayPage() {
       ? currentMeal(
           // «Ahora» salta a la primera comida que a alguien de la vista le falta por confirmar.
           day.menu
-            .filter((entry) => !entry.isFree && shownIds.some((id) => !hasLog(confirmations, date, entry.meal, id)))
+            .filter(
+              (entry) =>
+                !entry.isFree &&
+                shown.some((person) => !isDropped(person, entry.meal) && !hasLog(confirmations, date, entry.meal, person.member.userId)),
+            )
             .map((entry) => entry.meal),
           now,
           mealTimes,
         )
       : null
   const isToday = date === today
+  const me = day.status === 'ready' ? shown.find((person) => person.member.userId === userId) : undefined
+  // El aviso va justo encima de la primera comida que queda; sin ninguna, al final.
+  const noticeMeal = day.status === 'ready' && me ? firstPendingMeal(day, me, confirmations, date) : null
+  const notice =
+    day.status === 'ready' && me && compensation && (compensation.offer || noticeMeal || compensation.uncompensatedKcal > 0) ? (
+      <CompensationNotice
+        key="compensation"
+        ref={compensationNotice}
+        compensation={compensation}
+        view={day}
+        person={me}
+        date={date}
+        now={now}
+        times={mealTimes}
+        others={shown.filter((person) => person !== me).map((person) => person.member.displayName)}
+        onRejected={() => setRejectedOn(date)}
+      />
+    ) : null
   // Las puntuales del día de quienes se ven, colocadas por su hora entre las comidas del plan (fase 48).
   const visibleExtras = (day.status === 'ready' ? (day.extraMeals ?? []) : []).filter((extra) =>
     extra.people.some((person) => shownIds.includes(person.userId)),
@@ -277,7 +312,7 @@ export function TodayPage() {
               </Link>
             </Button>
           )}
-          {dayRows.map((row) => {
+          {dayRows.flatMap((row) => {
             if (row.kind === 'extra') {
               return (
                 <ExtraMealCard
@@ -294,8 +329,34 @@ export function TodayPage() {
               )
             }
             const entry = day.menu.find((candidate) => candidate.meal === row.meal)
-            if (!entry) return null
-            return (
+            if (!entry) return []
+            const before = entry.meal === noticeMeal && notice ? [notice] : []
+            // Quitada para quienes se ven y sin nada más en ella (batido o añadidos): solo dice que no hace falta.
+            const dropped = shown.every(
+              (person) =>
+                isDropped(person, entry.meal) &&
+                !hasLog(confirmations, date, entry.meal, person.member.userId) &&
+                person.portions?.shake?.meal !== entry.meal &&
+                !person.additions.some((item) => item.meal === entry.meal),
+            )
+            if (dropped && shown.length > 0) {
+              const original = day.uncompensated?.people.find((person) => person.member.userId === shown[0].member.userId)
+              return [
+                ...before,
+                <DroppedMealCard
+                  key={entry.meal}
+                  meal={entry.meal}
+                  date={date}
+                  label={mealHeading(entry.meal, mealTimes, date)}
+                  dish={(original?.menu.find((item) => item.meal === entry.meal) ?? entry).option?.name ?? ''}
+                  light={compensation && userId ? { userId, actions: compensation } : undefined}
+                  mine={mine}
+                  confirmable={isConfirmable(date, entry.meal, now, mealTimes)}
+                />,
+              ]
+            }
+            return [
+              ...before,
             <MealCard
               key={entry.meal}
               entry={entry}
@@ -327,12 +388,23 @@ export function TodayPage() {
               rotation={userId ? { batches: day.batches, perPerson: mine && day.people.length > 1, userId } : undefined}
               open={isMealOpen(entry.meal)}
               onToggle={() => toggleMeal(entry.meal)}
-            />
-            )
+              light={compensation && userId ? { userId, actions: compensation } : undefined}
+            />,
+            ]
           })}
+          {noticeMeal === null && notice}
           <ExtraMealButton date={date} scope={scope} />
         </div>
       )}
+      <FloatingNotice
+        message={rejectedOn === date ? 'Vale, hoy se queda como está.' : null}
+        onDismiss={() => setRejectedOn(null)}
+        onUndo={() => {
+          setRejectedOn(null)
+          void compensation?.undoReject()
+        }}
+        className="mt-2"
+      />
       <FloatingNotice ref={packNotice} message={packDone} onDismiss={dismissPack} className="mt-2" />
       <FloatingNotice
         ref={addedNotice}

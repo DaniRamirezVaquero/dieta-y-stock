@@ -13,6 +13,7 @@ import { CONFIRM_MAX_DAYS_BACK, confirmFromTime, isConfirmable, needsConfirmatio
 import { EDIT_PARAM, FOR_ME, FOR_PARAM, ROUTES, SHAKE_PARAM, todayPath, type DayScope } from '@/routes/paths'
 import { ConfirmMealForm } from './ConfirmMealForm'
 import { useAppNow, useDayCutoff } from './useAppNow'
+import { isDropped } from './compensationView'
 import { useBatch } from './useBatch'
 import { useDayPortions, type DayState } from './useDayPortions'
 import { useMealTimes } from './useMealTimes'
@@ -110,6 +111,8 @@ function ConfirmMealContent({ householdId, userId, day, date, meal }: ContentPro
     day.reload()
   }
   const como = params.get('como')
+  // La merienda quitada para aligerar (issue 108): confirmarla no apunta nada de ella.
+  const dropped = asked.filter((person) => isDropped(person, meal) && !confirmed.some((log) => log.userId === person.member.userId))
   return (
     <>
       {stale && (
@@ -117,6 +120,13 @@ function ConfirmMealContent({ householdId, userId, day, date, meal }: ContentPro
           {stale}
         </p>
       )}
+      {dropped.map(({ member }) => (
+        <p key={member.userId} className="rounded-card bg-secondary p-3 text-body">
+          {member.userId === userId
+            ? 'Hoy la quitaste para aligerar: de ella no se apunta ni se descuenta nada. Si la has comido, vuelve a lo normal en Hoy.'
+            : `${member.displayName} la quitó hoy para aligerar: de su parte no se apunta ni se descuenta nada.`}
+        </p>
+      ))}
       <ConfirmMealForm
         // Con alguien más confirmado, el formulario empieza de nuevo con quien falta.
         key={`${editing?.userId ?? ''}|${confirmed.map((log) => log.userId).join('|')}`}

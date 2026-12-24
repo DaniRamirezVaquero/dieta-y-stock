@@ -283,3 +283,28 @@ describe('lista_de_la_compra', () => {
     expect(shoppingOut(data, { store: 'mercadona', onlyPending: false }).tiendas).toEqual([])
   })
 })
+
+describe('plan_del_dia con comidas aligeradas (issue 108)', () => {
+  const plain = buildDayView(dayData(), DAY)
+  const dinnerOf = (index: number) => plain.people[index].portions!.meals.dinner!.mains.find((main) => main.foodId === FOODS.patata.id)!
+  const lighten = (userId: string, grams: number) => ({
+    userId,
+    date: DAY,
+    meals: [
+      {
+        meal: 'dinner' as const,
+        optionId: plain.menu.find((entry) => entry.meal === 'dinner')!.option!.id,
+        dropped: false,
+        lines: [{ ingredientId: dinnerOf(0).ingredientId, foodId: FOODS.patata.id, grams, units: null }],
+      },
+    ],
+  })
+
+  it('da las cantidades aligeradas, las mías y las de la olla', () => {
+    const data = dayData({ lightenings: [lighten('u1', 35), lighten('u2', 40)] })
+    const dinner = dayOut(data, DAY, OWNER, NOW).comidas.find((meal) => meal.comida === 'Cena')!
+    expect(dinner.alimentos).toContainEqual(expect.objectContaining({ gramos: 35 }))
+    expect(JSON.stringify(dinner.cocina_de_la_casa)).toContain('75')
+    expectNothingOfLaura(dinner)
+  })
+})

@@ -1,11 +1,13 @@
 ---
 paths:
+  - "src/lib/compensation*"
+  - "src/pages/today/{useCompensation,compensationView,CompensationNotice,Lightened}*"
   - "src/lib/{dayPortions,dayView,dayMenu,dayWarnings,dayProjection,targetTolerance,freeMealIntake,optionSearch}*"
   - "src/lib/{protein,shake,mealAdditions}*"
   - "src/lib/{dishSolver,dishProportion,mainKinds,portionRounding,portionUnitFit}*"
   - "src/pages/today/{DaySummary,EatenBar,MacroBars,ProteinLowCard,ProteinSuggestions,AddedRows,ShakeActions,useAdditions,useDayPortions,DayWarnings}*"
   - "src/pages/profile/**"
-  - "supabase/migrations/*{portions,peripherals,protein_min,meal_additions,shake_replaces,food_main_kind,dish_fixed}*.sql"
+  - "supabase/migrations/*{day_compensations,portions,peripherals,protein_min,meal_additions,shake_replaces,food_main_kind,dish_fixed}*.sql"
 ---
 
 # Motor de cantidades, proteína, barras y batido
@@ -37,3 +39,11 @@ paths:
 - **El batido solo cuenta si se marca**: la automática no lo apunta; `detail.lines['shake:<alimento>:<persona>']` se guarda siempre (0 = no tomado); «sin marcar» (`unmarkedShake`) se suma a la previsión y se enseña aparte. Los avisos repiten `shakeLogged` en SQL (ver `notificaciones.md`).
 - `proposed` marca los batidos nacidos de una propuesta; solo esos ofrecen «Recalcular», nunca en silencio. Si la comida del batido es libre, cae a la otra o se crea como comida propia del día (`shakeCreatedMeal`).
 - Media de 7 días (`proteinWeek.ts`): solo días completos.
+
+## Aligerar un exceso (issue 108)
+
+- Se ofrece con la previsión neta > 10 % sobre el objetivo (15 % con algo estimado). Recorta primero las principales de hidrato (por papel, no por los macros del alimento: las lentejas de un guiso son hidrato) y las de proteína solo con lo que sobre del objetivo; nunca agranda, ni toca líneas fijas, batido ni lo añadido. La merienda puede desaparecer.
+- Lo aceptado vive en `day_compensations` (RLS estrictamente propia) y lo aplica `buildDayView` (`compensationApply.ts`): Hoy, olla, confirmación, auto-confirmación, avisos, compra y MCP no calculan nada aparte. `view.uncompensated` es el día sin aligerar. De las demás personas solo llegan comida y gramos (RPC `lightened_meals`).
+- Quien cargue un `DayData` debe traer `fetchCompensations`, y fallar si falla: sin ellas se apuntarían las cantidades originales.
+- En Hoy: el aviso va encima de la primera comida que queda; la merienda quitada sin batido ni añadidos es `DroppedMealCard` (no se confirma desde la tarjeta, solo «Otra cosa» o «Fuera»). «antes N g» y «Volver a lo normal» solo para quien se aligeró.
+

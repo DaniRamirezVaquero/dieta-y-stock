@@ -1,6 +1,8 @@
 import { fetchTargetPeriods } from '@/lib/targetPeriods'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity } from '@/lib/activity'
+import { fetchCompensations } from '@/lib/compensationData'
 import { LOAD_FAILED } from '@/lib/catalogErrors'
+import type { Lightening } from '@/lib/compensationApply'
 import { addDays, mondayOf } from '@/lib/dates'
 import { dietIdsForDay } from '@/lib/dayMenu'
 import { buildDayView } from '@/lib/dayView'
@@ -79,11 +81,24 @@ function shakesOrNone(needs: MealNeed[], data: DayData, dates: string[]): MealNe
   }
 }
 
+// Una comida que se ha quitado al aligerar a todos sus comensales ya no pide cocinar ni sacar nada.
+export function withoutDroppedMeals(needs: MealNeed[], lightenings: Lightening[]): MealNeed[] {
+  const dropped = (need: MealNeed, userId: string) =>
+    lightenings.some(
+      (item) => item.userId === userId && item.date === need.date && item.meals.some((meal) => meal.meal === need.meal && meal.dropped),
+    )
+  return needs.map((need) =>
+    need.dinerIds.length > 0 && need.dinerIds.every((userId) => dropped(need, userId))
+      ? { ...need, foodIds: [], dishIds: [], foodGrams: {} }
+      : need,
+  )
+}
+
 // Calcula qué lleva cada comida de hoy … hoy + 7 y lo sube. El servidor lo cruza con el stock en el momento del envío.
 export async function syncMealNeeds(householdId: string, today: string): Promise<Result<null>> {
   const dates = horizonDates(today)
   const mondays = [...new Set([mondayOf(today), mondayOf(addDays(today, NEEDS_HORIZON_DAYS))])]
-  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plans, additions] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plans, additions, compensations] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
@@ -95,8 +110,9 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
     Promise.all(mondays.map((monday) => fetchPlanRecords(householdId, monday))),
     // Un batido movido cambia qué comida sustituye, y con ello las cantidades (fase 46).
     fetchMealAdditions(householdId, dates[0], dates[dates.length - 1]),
+    fetchCompensations(householdId, dates[0], dates[dates.length - 1]),
   ])
-  if (!members.data || !diets.data || !foods.data || !dishes.data) return failure(NEEDS_SYNC_FAILED)
+  if (!members.data || !diets.data || !foods.data || !dishes.data || !compensations.data) return failure(NEEDS_SYNC_FAILED)
   const planParts = plans.flatMap((plan) => (plan.data ? [plan.data] : []))
   if (planParts.length !== plans.length) return failure(NEEDS_SYNC_FAILED)
 
@@ -137,9 +153,11 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
           additions: additions.data ?? [],
           stock: [],
           presence: new Map(),
+          ...compensations.data,
         }
       : null
-  const upload = data ? shakesOrNone(gramsOrEmpty(needs, data, dates, today), data, dates) : needs
+  const eaten = withoutDroppedMeals(needs, compensations.data.lightenings)
+  const upload = data ? shakesOrNone(gramsOrEmpty(eaten, data, dates, today), data, dates) : eaten
 
   const { error } = await supabase.rpc('sync_meal_needs', {
     hid: householdId,

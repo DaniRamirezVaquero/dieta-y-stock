@@ -120,6 +120,8 @@ export const FOR_ME = 'yo'
 export const EDIT_PARAM = 'editar'
 // ?batido=1: al editar, el batido que se quedó sin marcar entra ya contado («Lo he tomado»).
 export const SHAKE_PARAM = 'batido'
+// «Ya lo saqué» de la notificación de descongelar: el día que hay que pasar a la nevera.
+export const THAWED_PARAM = 'sacado'
 // `como=plan`: en un día sin plan, la salida discreta «al final comí lo del plan» (mejora 104).
 type ConfirmOptions = { mode?: 'fuera' | 'otra' | 'plan'; person?: string; edit?: boolean; shake?: boolean }
 export function confirmMealPath(date: string, meal: MealType, options: ConfirmOptions = {}): string {

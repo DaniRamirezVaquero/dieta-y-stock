@@ -58,6 +58,7 @@ describe('fetchNotificationSettings', () => {
     expect(data).toEqual({
       thawEnabled: false,
       thawTime: '20:30',
+      thawOutEnabled: true,
       cookingEnabled: true,
       cookingLeadMin: 45,
       missingEnabled: false,
@@ -157,6 +158,7 @@ describe('saveNotificationSettings', () => {
   const settings = {
     thawEnabled: false,
     thawTime: '20:30',
+    thawOutEnabled: true,
     cookingEnabled: true,
     cookingLeadMin: 15,
     missingEnabled: true,
@@ -178,6 +180,7 @@ describe('saveNotificationSettings', () => {
       settings: {
         thaw_enabled: false,
         thaw_time: '20:30',
+        thaw_out_enabled: true,
         cooking_enabled: true,
         cooking_lead_min: 15,
         missing_enabled: true,

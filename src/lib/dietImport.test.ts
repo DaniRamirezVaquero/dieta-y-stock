@@ -178,10 +178,10 @@ describe('buildImportDraft', () => {
   })
 
   it('pone la vigencia por defecto', () => {
-    expect(build(file({ nombre: 'Mi dieta' }))).toMatchObject({ name: 'Mi dieta', startsOn: '2026-11-02', firstMeal: 'breakfast', rotationWeeks: 2 })
+    expect(build(file({ nombre: 'Mi dieta' }))).toMatchObject({ name: 'Mi dieta · 2 nov – 15 nov', fileTitle: 'Mi dieta', fileWeeks: 2, startsOn: '2026-11-02', firstMeal: 'breakfast', rotationWeeks: 2 })
     const next = build(file(), true)
     expect(next.firstMeal).toBe('dinner')
-    expect(next.name).toBe('Dieta del 2 nov 2026')
+    expect(next.name).toBe('Dieta 2 nov – 15 nov')
   })
 
   it('traduce comidas, días y comidas libres, y no muta el archivo ni el catálogo', () => {

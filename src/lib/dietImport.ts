@@ -1,6 +1,7 @@
 import type { FoodCategory, FoodKeeping, IngredientRole, QuantityBasis, StorageLocation, StoreKind } from '@/lib/catalogLabels'
 import { MAIN_KIND_FROM_JSON } from '@/lib/mainKinds'
-import { defaultDietStart, formatDay } from '@/lib/dates'
+import { defaultDietStart } from '@/lib/dates'
+import { proposedDietName } from '@/lib/dietImportValidity'
 import type { MealType, RotationWeek, Weekday } from '@/lib/dietLabels'
 import { expandRepeats } from '@/lib/dietRepeats'
 import type { DietFile } from '@/lib/dietSchema'
@@ -77,6 +78,10 @@ export type ImportDraft = {
   startsOn: string
   firstMeal: MealType
   rotationWeeks: RotationWeek
+  // Lo que traía el fichero (mejora 63): título para rehacer el nombre propuesto y semanas para avisar al bajarlas.
+  // Opcionales: un borrador guardado antes no los tiene.
+  fileTitle?: string
+  fileWeeks?: RotationWeek
   // null = no se ha propuesto ninguno.
   breakfastDrink: ImportDrink | null
   newFoods: NewFood[]
@@ -401,7 +406,9 @@ export function buildImportDraft(file: DietFile, catalog: Catalog, context: Buil
 
   const startsOn = defaultDietStart(context.today)
   return {
-    name: file.nombre || `Dieta del ${formatDay(startsOn)}`,
+    name: proposedDietName({ fileTitle: file.nombre ?? '', startsOn, rotationWeeks: file.semanas }) ?? '',
+    fileTitle: file.nombre ?? '',
+    fileWeeks: file.semanas,
     startsOn,
     firstMeal: context.hasPreviousDiet ? 'dinner' : 'breakfast',
     rotationWeeks: file.semanas,

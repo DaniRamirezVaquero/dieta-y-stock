@@ -8,6 +8,7 @@ import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { type Catalog, type ImportDraft } from '@/lib/dietImport'
+import { DIET_NAME_MAX, droppedWeeksWarning, validityLine, withProposedName } from '@/lib/dietImportValidity'
 import { MEAL_LABEL, MEAL_ORDER, ROTATION_WEEKS } from '@/lib/dietLabels'
 import { findProblems } from '@/lib/dietProblems'
 import { type ImportField } from '@/lib/dietPayload'
@@ -108,6 +109,10 @@ export function ReviewStep({
   const blocked = pendingTotal(pending) > 0
   const dateError = startDateError(draft.startsOn, '', diets)
   const dateErrorId = useId()
+  const line = validityLine(draft.startsOn, draft.firstMeal, diets.some((diet) => diet.startsOn < draft.startsOn))
+  const weeksWarning = droppedWeeksWarning(draft.fileWeeks, draft.rotationWeeks)
+  // Fecha y semanas arrastran el nombre propuesto mientras nadie lo haya tocado.
+  const changeCycle = (next: ImportDraft) => onChange(withProposedName(draft, next))
   const errorFor = (field: ImportField) => (error?.field === field ? errorId : undefined)
 
   return (
@@ -130,7 +135,7 @@ export function ReviewStep({
           <CardTitle>Vigencia</CardTitle>
           <Field
             label="Nombre"
-            maxLength={80}
+            maxLength={DIET_NAME_MAX}
             autoComplete="off"
             errorId={errorFor('name')}
             value={draft.name}
@@ -141,7 +146,7 @@ export function ReviewStep({
             type="date"
             errorId={dateError ? dateErrorId : errorFor('startsOn')}
             value={draft.startsOn}
-            onChange={(event) => onChange({ ...draft, startsOn: event.target.value })}
+            onChange={(event) => changeCycle({ ...draft, startsOn: event.target.value })}
           />
           {dateError && (
             <p id={dateErrorId} role="alert" className="-mt-2 text-body text-destructive">
@@ -150,19 +155,24 @@ export function ReviewStep({
           )}
           <NativeSelect
             label="Primera comida"
-            hint="Las comidas de antes siguen con la dieta anterior."
             value={draft.firstMeal}
             options={MEAL_OPTIONS}
             onChange={(firstMeal) => onChange({ ...draft, firstMeal })}
           />
+          {line && <p className="-mt-2 text-label font-normal text-muted-foreground">{line}</p>}
           <Segmented
             label="Semanas"
             showLabel
             inPanel
             options={WEEK_OPTIONS}
             value={String(draft.rotationWeeks)}
-            onChange={(weeks) => onChange({ ...draft, rotationWeeks: ROTATION_WEEKS.find((week) => String(week) === weeks) ?? draft.rotationWeeks })}
+            onChange={(weeks) => changeCycle({ ...draft, rotationWeeks: ROTATION_WEEKS.find((week) => String(week) === weeks) ?? draft.rotationWeeks })}
           />
+          {weeksWarning && (
+            <p role="status" className="rounded-inner bg-warning px-3 py-2 text-body text-warning-foreground">
+              {weeksWarning}
+            </p>
+          )}
         </Card>
 
         <MenuPreview draft={draft} catalog={catalog} />

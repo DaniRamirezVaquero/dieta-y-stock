@@ -87,6 +87,13 @@ export function toImportPayload(draft: ImportDraft, catalog: Catalog, existingSt
     return failure(`Escribe los gramos de «${badUnit.name}» de ${food}: entre 0 y ${UNIT_GRAMS_MAX}.`, 'newUnits' satisfies ImportField)
   }
 
+  // Recortar semanas a propósito (mejora 63) deja fuera esas comidas; en el borrador siguen por si se vuelven a subir.
+  const { fileWeeks } = draft
+  if (fileWeeks !== undefined) {
+    const dropped = (week: number | null) => week !== null && week > draft.rotationWeeks && week <= fileWeeks
+    draft = { ...draft, slots: draft.slots.filter((slot) => !dropped(slot.week)) }
+  }
+
   // Solo se guarda lo que la dieta usa: platos nuevos referenciados, y los alimentos y unidades nuevos que usan ellos o la dieta.
   const usedDishes = draft.newDishes.filter((dish) => isDishInUse(draft, dish.draft.id))
   const usedFoods = usedNewFoods(draft)

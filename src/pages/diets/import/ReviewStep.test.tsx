@@ -237,3 +237,25 @@ describe('ReviewStep', () => {
     })
   })
 })
+
+describe('ReviewStep: vigencia (mejora 63)', () => {
+  const draft = () => build([{ alimento: 'Pan integral', cantidad: 60 }])
+
+  it('explica con fecha y comida desde cuándo vale, al momento', async () => {
+    render(<Harness initial={draft()} />)
+    expect(screen.getByText('Empieza el lunes 2 en el desayuno.')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Primera comida'), 'Cena')
+    expect(screen.getByText('Empieza el lunes 2 en la cena.')).toBeInTheDocument()
+  })
+
+  it('avisa al bajar las semanas, sin bloquear, y rehace el nombre propuesto', async () => {
+    render(<Harness initial={draft()} />)
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Dieta 2 nov – 15 nov')
+    const weeks = screen.getByRole('group', { name: 'Semanas' })
+    await userEvent.click(within(weeks).getByRole('button', { name: '1' }))
+    expect(screen.getByText('La dieta trae 2 semanas; con 1, la semana 2 no se usará.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Dieta 2 nov – 8 nov')
+    await userEvent.click(within(weeks).getByRole('button', { name: '2' }))
+    expect(screen.queryByText(/La dieta trae/)).not.toBeInTheDocument()
+  })
+})

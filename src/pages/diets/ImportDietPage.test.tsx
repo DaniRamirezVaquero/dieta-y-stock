@@ -150,7 +150,7 @@ describe('ImportDietPage', () => {
       setup()
       expect(await screen.findByText('Tu asistente te ha dejado una dieta')).toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: 'Revisar la dieta' }))
-      expect(await screen.findByLabelText('Nombre')).toHaveValue('Dieta nueva')
+      expect(await screen.findByLabelText('Nombre')).toHaveValue('Dieta nueva · 2 nov – 8 nov')
       expect(mocks.discardAgentDraft).toHaveBeenCalledWith('h1')
     })
 
@@ -284,7 +284,7 @@ describe('ImportDietPage', () => {
     expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
     const [householdId, payload] = mocks.importDiet.mock.calls[0]
     expect(householdId).toBe('h1')
-    expect(payload.diet).toMatchObject({ name: 'Dieta nueva', starts_on: '2026-11-02', first_meal: 'breakfast' })
+    expect(payload.diet).toMatchObject({ name: 'Dieta nueva · 2 nov – 8 nov', starts_on: '2026-11-02', first_meal: 'breakfast' })
     expect(payload.dishes).toHaveLength(1)
     expect(payload.foods).toHaveLength(1)
   })
@@ -650,17 +650,21 @@ describe('ImportDietPage', () => {
     expect(mocks.importDiet.mock.calls[0][1].diet.rotation_weeks).toBe(3)
   })
 
-  it('no deja bajar las semanas por debajo de la mayor que usa la dieta', async () => {
+  it('deja bajar las semanas: avisa, guarda y deja fuera las que sobran', async () => {
+    mocks.importDiet.mockResolvedValue({ data: 'new1', error: null })
     const three = JSON.parse(DIET_JSON)
     three.semanas = 3
     three.comidas[0].semana = 3
     setup()
     await pasteAndReview(JSON.stringify(three))
     await userEvent.click(within(screen.getByRole('group', { name: 'Semanas' })).getByRole('button', { name: '2' }))
+    expect(screen.getByText('La dieta trae 3 semanas; con 2, la semana 3 no se usará.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Guardar y elegir las opciones' }))
 
-    expect(await screen.findByText('La dieta tiene la semana 3: amplíala a 3 semanas.')).toBeInTheDocument()
-    expect(mocks.importDiet).not.toHaveBeenCalled()
+    expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
+    const { diet } = mocks.importDiet.mock.calls[0][1]
+    expect(diet.rotation_weeks).toBe(2)
+    expect(diet.slots.some((slot: { week: number | null }) => slot.week === 3)).toBe(false)
   })
 
   it('avisa si la fecha de inicio ya tiene dieta', async () => {

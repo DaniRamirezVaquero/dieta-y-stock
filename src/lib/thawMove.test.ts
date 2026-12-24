@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { moveStock, moveStockPart } from '@/lib/stock'
 import type { ThawReminder } from '@/lib/thawReminders'
-import { canMoveDirectly, moveThawReminder } from './thawMove'
+import { canMoveDirectly, moveThawReminder, thawAmountFor } from './thawMove'
 
 vi.mock('@/lib/stock', () => ({ moveStock: vi.fn(), moveStockPart: vi.fn() }))
 
@@ -49,5 +49,19 @@ describe('pasar a la nevera lo del aviso', () => {
   it('avisa si el movimiento falla', async () => {
     vi.mocked(moveStock).mockResolvedValue({ data: null, error: { message: 'x' } })
     expect(await moveThawReminder('h', reminder({}))).toBe(false)
+  })
+})
+
+describe('lo que pesa congelado lo que se saca (mejora 88)', () => {
+  const lot = (id: string, quantity: number, refrozen?: boolean) => ({ ...item(id, quantity), createdAt: id, refrozen })
+
+  it('de un paquete recongelado, lo mismo que útil', () => {
+    const amount = thawAmountFor(reminder({ missingGrams: 100, thawYield: 0.8, freezerItems: [lot('a', 100, true)] }))
+    expect(amount?.frozenGrams).toBe(100)
+  })
+
+  it('de un paquete nuevo, según el rendimiento del alimento', () => {
+    const amount = thawAmountFor(reminder({ missingGrams: 100, thawYield: 0.8, freezerItems: [lot('a', 100)] }))
+    expect(amount?.frozenGrams).toBe(125)
   })
 })

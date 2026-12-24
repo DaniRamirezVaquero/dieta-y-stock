@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -85,6 +85,11 @@ select is(
 select is(
   (select mercadona_product_id from public.foods where name = 'Atún al natural'), null,
   'no enlaza productos que no están en la copia del surtido'
+);
+
+select is(
+  (select f.portion_unit_id from public.foods f where f.name = 'Contramuslo de pollo'), null,
+  'el contramuslo va por gramos, sin unidad de ración (mejora 79)'
 );
 
 select * from finish();

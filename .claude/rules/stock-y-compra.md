@@ -16,6 +16,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 - `set_stock_quantity` es la cantidad de **ese envase**, no del alimento (ante un descuadre, mirar los `adjust` y si había otro envase). Admite `consume` (gasto manual, solo baja), distinto de `discard`.
 - `for_user` = de quién es una salida de comida (sin él, de la comida); `user_id` = quién la apuntó. El orden de consumo está en `consumo-y-plan.md`.
 - **El stock va siempre en peso útil (descongelado)**. `foods.thaw_yield` solo convierte al sacar del congelador (`thawYieldOf`).
+- Recongelado (`stock_items.refrozen`, mejora 88): ese envase rinde el 100 %. Se pregunta al pasar de nevera a congelador (`asksIfThawed`: ficha del envase, ficha del alimento y «¿Congelas lo fresco?») y se marca con la RPC `move_stock_refrozen`. La elección de envases al sacar está repetida en SQL (`private.frozen_yield`, para el push). Limitación: abrir un envase recongelado que se queda en el congelador separa una unidad sin la marca.
 
 ## Alimentos «a ojo» (`foods.stock_mode`)
 

@@ -15,13 +15,15 @@ import { formatDayRecent, todayISO } from '@/lib/dates'
 import { parseAmount } from '@/lib/fractions'
 import { amountFieldText, convertText, foodAmountUnits, GRAMS_UNIT, unitNamed, type AmountUnit } from '@/lib/amountUnits'
 import type { Result } from '@/lib/result'
-import { closeStock, moveStock, moveStockPart, openStock, setStockQuantity, type StockItem } from '@/lib/stock'
+import { closeStock, moveStock, moveStockPart, moveStockRefrozen, openStock, setStockQuantity, type StockItem } from '@/lib/stock'
 import { partSetup } from '@/lib/stockPart'
+import { asksIfThawed } from '@/lib/thawYield'
 import { exactUnit, stockQuantityText } from '@/lib/stockView'
 import { stockItemPath, stockLocationPath, ROUTES } from '@/routes/paths'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { MovePart } from './MovePart'
 import { OpenedBadge } from './OpenedBadge'
+import { RefreezeQuestion } from './RefreezeQuestion'
 import { stockItemName, useStockData, type StockData } from './useStockData'
 
 const LOCATION_OPTIONS = options(LOCATION_LABEL)
@@ -97,12 +99,29 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
     setBusy(false)
   }
 
+  const food = item.foodId === null ? undefined : data.foods.get(item.foodId)
+  // Movimiento parado a la espera de saber si se descongeló del todo (mejora 88); sin `grams`, el envase entero.
+  const [refreezing, setRefreezing] = useState<{ grams?: number } | null>(null)
   const move = (to: StorageLocation) => {
     if (busy || to === item.location) return
+    if (asksIfThawed(item, food, to)) return setRefreezing({})
+    setRefreezing(null)
     void run('move', () => moveStock(householdId, item.id, to))
   }
-  const movePart = (grams: number, to: StorageLocation) =>
+  const movePart = (grams: number, to: StorageLocation) => {
+    if (asksIfThawed(item, food, to)) return setRefreezing({ grams })
+    setRefreezing(null)
     void run('part', () => moveStockPart(householdId, item.id, grams, to))
+  }
+  const refreeze = (thawed: boolean) => {
+    if (!refreezing) return
+    const { grams } = refreezing
+    setRefreezing(null)
+    void run<unknown>(grams === undefined ? 'move' : 'part', () => {
+      if (thawed) return moveStockRefrozen(householdId, item.id, 'freezer', true, grams)
+      return grams === undefined ? moveStock(householdId, item.id, 'freezer') : moveStockPart(householdId, item.id, grams, 'freezer')
+    })
+  }
   const open = () =>
     void run(
       'open',
@@ -165,6 +184,7 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
         {errorOf('move')}
         {setup && <MovePart item={item} setup={setup} busy={busy} onMove={movePart} />}
         {errorOf('part')}
+        {refreezing && <RefreezeQuestion busy={busy} onAnswer={refreeze} onCancel={() => setRefreezing(null)} />}
       </div>
 
       {item.foodId !== null && item.openedOn === null && (
@@ -281,6 +301,7 @@ export function StockItemPage() {
               {stockQuantityText(item, food, true)} · {LOCATION_LABEL[item.location]}
             </span>
             {item.dishId !== null && <Badge>Hecho el {formatDayRecent(item.createdAt.slice(0, 10), today)}</Badge>}
+            {item.refrozen && item.location === 'freezer' && <Badge>Recongelado</Badge>}
             {item.openedOn !== null && (
               <OpenedBadge openedOn={item.openedOn} openDays={food?.openDays ?? null} today={today} />
             )}

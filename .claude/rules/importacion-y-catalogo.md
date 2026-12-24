@@ -45,3 +45,9 @@ Alimentos, ficha y platos en `alimentos-y-platos.md`.
 - Para E2E de prompts contra la función desplegada hay que redesplegarla; el trozo `foods` requiere la base al día (`npm run db:reset`).
 
 - **Unidad que el alimento no tiene** (#139): `UnitProblem` no ofrece «g», porque `resolveUnit(…, null)` conserva la cantidad («2 puñados» → 2 g). Solo queda como salida si no hay nombre que añadir (`UNKNOWN_UNIT`) ni unidades.
+
+## Vigencia en la revisión (mejora 63)
+
+- Los textos de la tarjeta «Vigencia» salen de `dietImportValidity.ts`. El nombre propuesto lleva el rango de un ciclo y se rehace al cambiar fecha o semanas solo si sigue siendo el propuesto.
+- El borrador guarda `fileTitle` y `fileWeeks`. Bajar de `fileWeeks` avisa y `toImportPayload` deja fuera las comidas que sobran; una semana por encima de `fileWeeks` sigue siendo error (fichero incoherente).
+

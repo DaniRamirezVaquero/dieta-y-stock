@@ -5,7 +5,9 @@ import App from './App.tsx'
 import { registerBackButton } from './platform/native'
 import { registerPushTap } from './platform/pushTap'
 import { router } from './routes/router'
+import { reloadOnStaleChunk } from './routes/staleChunks'
 
+reloadOnStaleChunk()
 registerBackButton()
 registerPushTap((path) => void router.navigate(path))
 

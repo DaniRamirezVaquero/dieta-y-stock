@@ -6,6 +6,22 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  build: {
+    // Las librerías van aparte: cambian mucho menos que la app y el navegador las reaprovecha entre despliegues.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
+            { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/ },
+            { name: 'zod', test: /node_modules[\\/]zod[\\/]/ },
+          ],
+        },
+      },
+    },
+    // El paquete principal ronda los 500 kB: el aviso salta si vuelve a engordar.
+    chunkSizeWarningLimit: 600,
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -17,9 +33,6 @@ export default defineConfig({
       workbox: {
         globIgnores: ['**/pdf.worker*', '**/pdf-*.js', '**/lib-*.js'],
         importScripts: ['share-target.js', 'push-handler.js'],
-        // El paquete principal pasa de los 2 MiB que Workbox precachea por defecto y el build falla.
-        // Partirlo por rutas está apuntado como issue.
-        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
       manifest: {
         name: 'Táper',

@@ -19,7 +19,7 @@ export type ReaderLink = { id: string; householdId: string; userId: string; name
 // Las fotos se ven nada más pedirlas: la dirección firmada dura lo justo para descargarlas.
 const PHOTO_URL_SECONDS = 120
 
-export async function loadReport(link: ReaderLink, now: Date): Promise<ReaderReport> {
+export async function loadReport(link: ReaderLink, now: Date, wantedDietId: string | null = null): Promise<ReaderReport> {
   const { householdId, userId } = link
   const today = todayISO(now)
   const [profiles, measurements, activity, periods, diets, photos] = await Promise.all([
@@ -32,14 +32,16 @@ export async function loadReport(link: ReaderLink, now: Date): Promise<ReaderRep
   ])
   const mine = dataOf(measurements)
   const allDiets = dataOf(diets)
-  const dates = periodDates(readerPeriod(mine, allDiets, today))
   const timeline = recentDiets(allDiets, today)
-  const current = timeline.find((entry) => entry.current)?.diet
-  const [range, extras, history, currentDiet] = await Promise.all([
+  // Solo una de las dietas de su casa que se le enseñan; cualquier otra cosa es el periodo por defecto.
+  const chosen = timeline.find((entry) => entry.diet.id === wantedDietId) ?? null
+  const dates = periodDates(readerPeriod(mine, allDiets, today, chosen))
+  const shown = (chosen ?? timeline.find((entry) => entry.current))?.diet
+  const [range, extras, history, shownDiet] = await Promise.all([
     dates.length > 0 ? loadRange(householdId, dates, now) : null,
     dates.length > 0 ? fetchExtraMeals(householdId, dates[0], dates[dates.length - 1]) : null,
     timeline.length > 0 ? fetchMealConfirmations(householdId, timeline[0].diet.startsOn, addDays(today, -1)) : null,
-    current ? fetchDiet(current.id) : null,
+    shown ? fetchDiet(shown.id) : null,
   ])
   const extraMeals = extras ? dataOf(extras) : []
   const loaded = range ? dataOf(range) : { views: [], confirmations: [] }
@@ -52,7 +54,8 @@ export async function loadReport(link: ReaderLink, now: Date): Promise<ReaderRep
     activity: activity.data,
     periods: periods.data ?? [],
     diets: allDiets,
-    currentDiet: currentDiet ? dataOf(currentDiet) : null,
+    chosen,
+    shownDiet: shownDiet ? dataOf(shownDiet) : null,
     views: loaded.views.map(({ date, view }) => ({ date, view: { ...view, extraMeals: extraMeals.filter((extra) => extra.date === date) } })),
     confirmations: loaded.confirmations,
     history: history ? dataOf(history) : [],

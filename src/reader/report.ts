@@ -38,19 +38,35 @@ const FALLBACK_DAYS = 84
 // Medidas de justo antes de la primera dieta, para tener con qué comparar su comienzo.
 const LEAD_DAYS = 14
 
+// Una dieta de las que se enseñan, con su último día.
+export type ShownDiet = { diet: DietSummary; endsOn: string | null; current: boolean }
+
 const firstOf = (days: string[]): string => days.reduce((min, day) => (day < min ? day : min))
 
 // Desde cuándo cuenta el resumen: la última visita marcada hace 3 días o más y, sin ninguna, el inicio de la dieta.
-export function readerPeriod(measurements: Measurement[], diets: DietSummary[], today: string): ReaderPeriod | null {
-  const limit = addDays(today, -VISIT_MIN_AGE_DAYS)
-  const visit = measurements
-    .filter((item) => item.visit && item.measuredOn <= limit)
-    .reduce<string | null>((max, item) => (max === null || item.measuredOn > max ? item.measuredOn : max), null)
+// Con una dieta elegida, esa dieta entera.
+export function readerPeriod(measurements: Measurement[], diets: DietSummary[], today: string, chosen: ShownDiet | null = null): ReaderPeriod | null {
+  const yesterday = addDays(today, -1)
+  if (chosen) {
+    const to = chosen.current || chosen.endsOn === null ? yesterday : chosen.endsOn
+    return periodOf(chosen.diet.startsOn, to, 'diet', !chosen.current)
+  }
+  const visit = lastVisit(measurements, today)
   const diet = dietTimeline(diets, today).find((entry) => entry.status === 'current')?.diet.startsOn ?? null
   const from = visit ?? diet
-  if (from === null) return null
-  const earliest = addDays(today, -READER_MAX_DAYS)
-  return { from, to: addDays(today, -1), since: visit ? 'visit' : 'diet', detailFrom: from < earliest ? earliest : from }
+  return from === null ? null : periodOf(from, yesterday, visit ? 'visit' : 'diet', false)
+}
+
+function periodOf(from: string, to: string, since: ReaderPeriod['since'], ended: boolean): ReaderPeriod {
+  const earliest = addDays(to, 1 - READER_MAX_DAYS)
+  return { from, to, since, ended, detailFrom: from < earliest ? earliest : from }
+}
+
+function lastVisit(measurements: Measurement[], today: string): string | null {
+  const limit = addDays(today, -VISIT_MIN_AGE_DAYS)
+  return measurements
+    .filter((item) => item.visit && item.measuredOn <= limit)
+    .reduce<string | null>((max, item) => (max === null || item.measuredOn > max ? item.measuredOn : max), null)
 }
 
 export const periodDates = (period: ReaderPeriod | null): string[] => {
@@ -155,14 +171,15 @@ const COUNTED: ReadonlySet<ReaderMealState> = new Set(['plan', 'changed', 'out',
 // Cada dieta con sus comidas apuntadas. Lo que estaba previsto comer fuera y no se apuntó solo se conoce en los días con
 // detalle; por eso la dieta que cabe entera en ellos se cuenta desde ahí y así cuadra con «Días».
 export function dietsOut(
-  timeline: Array<{ diet: DietSummary; endsOn: string | null; current: boolean }>,
+  timeline: ShownDiet[],
   logs: MealConfirmation[],
   days: ReaderDay[],
   userId: string,
 ): ReaderDiet[] {
   const diets = timeline.map((entry) => entry.diet)
   return timeline.map(({ diet, endsOn, current }) => {
-    const covered = days.length > 0 && days[0].date <= diet.startsOn
+    const last = days.at(-1)
+    const covered = last !== undefined && days[0].date <= diet.startsOn && (current ? last.dietId === diet.id : endsOn !== null && last.date >= endsOn)
     const states = covered
       ? days.filter((day) => day.dietId === diet.id).flatMap((day) => day.meals.map((meal) => meal.state))
       : logs.flatMap((item): ReaderMealState[] => {
@@ -182,11 +199,11 @@ export function dietsOut(
   })
 }
 
-export function menuOut(diet: Diet, today: string): ReaderMenu {
+export function menuOut(diet: Diet, today: string, ended = false): ReaderMenu {
   return {
     dietId: diet.id,
     weeks: diet.rotationWeeks,
-    currentWeek: rotationWeekOn(diet, today),
+    currentWeek: ended ? null : rotationWeekOn(diet, today),
     // Las comidas iguales todos los días (sin semana ni día) se cuentan desde los propios días.
     meals: diet.slots.flatMap((slot) =>
       slot.week === null || slot.weekday === null
@@ -206,7 +223,10 @@ export type ReportInput = {
   activity: DailyActivity[] | null
   periods: TargetPeriod[]
   diets: DietSummary[]
-  currentDiet: Diet | null
+  // La dieta elegida para el detalle; null = el periodo por defecto.
+  chosen: ShownDiet | null
+  // La elegida o la vigente, con su menú.
+  shownDiet: Diet | null
   // Con sus comidas puntuales dentro de cada vista.
   views: Array<{ date: string; view: DayView }>
   confirmations: MealConfirmation[]
@@ -216,7 +236,7 @@ export type ReportInput = {
 }
 
 // Las dietas que ya han empezado, de la más antigua a la vigente.
-export function recentDiets(diets: DietSummary[], today: string) {
+export function recentDiets(diets: DietSummary[], today: string): ShownDiet[] {
   return dietTimeline(diets, today)
     .filter((entry) => entry.status !== 'upcoming')
     .slice(0, READER_MAX_DIETS)
@@ -227,7 +247,7 @@ export function recentDiets(diets: DietSummary[], today: string) {
 export function buildReport(input: ReportInput): ReaderReport {
   const { userId, profile, now } = input
   const today = todayISO(now)
-  const period = readerPeriod(input.measurements, input.diets, today)
+  const period = readerPeriod(input.measurements, input.diets, today, input.chosen)
   const complete = new Set(completeDaysOf(input.views, input.confirmations, userId))
   const days = input.views.flatMap(({ date, view }) => dayOut(date, view, input.confirmations, userId, now, complete.has(date)) ?? [])
   const timeline = recentDiets(input.diets, today)
@@ -247,6 +267,8 @@ export function buildReport(input: ReportInput): ReaderReport {
     },
     target: status.status === 'ready' ? targetOut(status.target) : null,
     period,
+    dietId: input.chosen?.diet.id ?? null,
+    visitFrom: lastVisit(input.measurements, today),
     days,
     measurements: input.measurements
       .filter((item) => item.measuredOn >= since && item.measuredOn <= today)
@@ -263,7 +285,7 @@ export function buildReport(input: ReportInput): ReaderReport {
       })),
     pace: rate.status === 'ok' ? { kgPerWeek: rate.kgPerWeek, expectedKgPerWeek, verdict: verdict.kind } : null,
     diets: dietsOut(timeline, input.history, days, userId),
-    menu: input.currentDiet ? menuOut(input.currentDiet, today) : null,
+    menu: input.shownDiet ? menuOut(input.shownDiet, today, period?.ended) : null,
     photoCount: input.photoCount,
   }
 }

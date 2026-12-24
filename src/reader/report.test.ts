@@ -6,7 +6,7 @@ import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
 import type { Measurement } from '@/lib/profiles'
 import { DANIEL_PROFILE, DAY, dayData, measurement } from '@/test/dayData'
 import { standardDiet } from '@/test/dayFixtures'
-import { buildReport, periodDates, readerPeriod, type ReportInput } from './report'
+import { buildReport, periodDates, readerPeriod, recentDiets, type ReportInput } from './report'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
@@ -60,7 +60,8 @@ function report(confirmations: MealConfirmation[], extraInput: Partial<ReportInp
     activity: [],
     periods: [],
     diets: [diet],
-    currentDiet: diet,
+    chosen: null,
+    shownDiet: diet,
     views: [{ date: DAY, view: { ...buildDayView(data, DAY), extraMeals: [extra] } }],
     confirmations,
     history: confirmations,
@@ -87,6 +88,19 @@ describe('readerPeriod', () => {
     const dates = periodDates(readerPeriod([taken('2026-07-01', { visit: true })], [diet], TODAY))
     expect(dates).toHaveLength(28)
     expect(dates.at(-1)).toBe(DAY)
+  })
+
+  const old = { ...diet, id: 'd-old', name: 'Anterior', startsOn: addDays(diet.startsOn, -40) }
+  const [past, current] = recentDiets([diet, old], TODAY)
+  const visit = [taken(addDays(TODAY, -3), { visit: true })]
+  it('con una dieta anterior elegida, esa dieta entera aunque haya visita, con sus 28 últimos días', () => {
+    const period = readerPeriod(visit, [diet, old], TODAY, past)
+    const endsOn = addDays(diet.startsOn, -1)
+    expect(period).toEqual({ from: old.startsOn, to: endsOn, since: 'diet', ended: true, detailFrom: addDays(endsOn, -27) })
+    expect(periodDates(period)).toHaveLength(28)
+  })
+  it('con la vigente elegida, desde que empezó hasta ayer', () => {
+    expect(readerPeriod(visit, [diet, old], TODAY, current)).toMatchObject({ from: diet.startsOn, to: DAY, since: 'diet', ended: false })
   })
 })
 
@@ -142,8 +156,21 @@ describe('buildReport', () => {
     ])
   })
 
+  it('con una dieta anterior elegida enseña sus días y su menú, y la vigente sigue contada por sus registros', () => {
+    const newer = { ...diet, id: 'd-new', name: 'Nueva', startsOn: TODAY }
+    const now = new Date(`${addDays(TODAY, 2)}T10:00:00`)
+    const diets = [newer, diet]
+    const [chosen] = recentDiets(diets, addDays(TODAY, 2))
+    const log: MealConfirmation = { date: TODAY, meal: 'lunch', missing: [], logs: [eaten()] }
+    const lunch = meal('lunch', eaten())
+    const result = report([lunch], { now, diets, chosen, shownDiet: diet, history: [lunch, log] })
+    expect(result).toMatchObject({ dietId: diet.id, period: { to: DAY, ended: true }, menu: { dietId: diet.id, currentWeek: null } })
+    expect(result.days.map((item) => item.dietId)).toEqual([diet.id])
+    expect(result.diets.find((item) => item.id === 'd-new')).toMatchObject({ meals: 1, onPlan: 1, to: null })
+  })
+
   it('sin perfil, medidas ni dieta da un informe vacío, no un error', () => {
-    const result = report([], { profile: null, measurements: [], diets: [], currentDiet: null, views: [] })
+    const result = report([], { profile: null, measurements: [], diets: [], shownDiet: null, views: [] })
     expect(result).toMatchObject({ target: null, period: null, days: [], measurements: [], pace: null, diets: [], menu: null, person: { age: null, goal: null } })
   })
 })

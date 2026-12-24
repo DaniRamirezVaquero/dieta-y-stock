@@ -1,6 +1,6 @@
 import { formatDecimal } from '@/lib/decimal'
 import type { ReaderReport } from '@/lib/readerReport'
-import { bodyChange, changeOf, longDate, type MetricChange } from '@/lib/readerView'
+import { bodyChange, changeOf, longDate, noVisitText, type MetricChange } from '@/lib/readerView'
 import { cn } from '@/lib/utils'
 import { num } from './format'
 import { Card, CardTitle, Muted } from './ui'
@@ -10,8 +10,9 @@ const muted = (change: MetricChange) => change.text.startsWith('≈')
 // De qué salen las cifras, cuando no es «dos medidas completas desde la última visita».
 function notes(report: ReaderReport): string[] {
   const change = bodyChange(report)
+  const noVisit = noVisitText(report)
   return [
-    ...(report.period?.since === 'diet' ? [`Aún no hay ninguna visita marcada. Cuando ${report.person.name} marque una al apuntar sus medidas, contará desde ese día.`] : []),
+    ...(noVisit ? [noVisit] : []),
     ...(change?.source === 'trend' ? ['Solo el peso: sale de los pesajes de casa, porque aún no hay otra medida completa.'] : []),
     ...(change?.changes.some((item) => item.withinNoise) ? ['≈ dentro del margen de error de la medida'] : []),
   ]

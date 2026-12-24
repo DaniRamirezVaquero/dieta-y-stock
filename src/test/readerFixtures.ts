@@ -91,7 +91,9 @@ export const readerReport = (extra: Partial<ReaderReport> = {}): ReaderReport =>
   today: READER_TODAY,
   person: { name: 'Usuario 1', age: 38, heightCm: 178, goal: 'lose_fat', goalAdjustmentPct: -15 },
   target: TARGET,
-  period: { from: FROM, to: '2026-12-23', since: 'visit', detailFrom: FROM },
+  period: { from: FROM, to: '2026-12-23', since: 'visit', ended: false, detailFrom: FROM },
+  dietId: null,
+  visitFrom: FROM,
   days: Array.from({ length: 14 }, (_, index) => day(index)),
   measurements: [...visits, ...weighIns].sort((a, b) => a.day.localeCompare(b.day)),
   pace: { kgPerWeek: -0.4, expectedKgPerWeek: -0.38, verdict: 'onTrack' },
@@ -120,4 +122,4 @@ export const readerReport = (extra: Partial<ReaderReport> = {}): ReaderReport =>
 
 // Lo que ve el lector si quien invita acaba de empezar: sin medidas, dieta ni objetivo.
 export const emptyReaderReport = (): ReaderReport =>
-  readerReport({ target: null, period: null, days: [], measurements: [], pace: null, diets: [], menu: null, photoCount: 0, person: { name: 'Usuario 1', age: null, heightCm: null, goal: null, goalAdjustmentPct: null } })
+  readerReport({ target: null, period: null, visitFrom: null, days: [], measurements: [], pace: null, diets: [], menu: null, photoCount: 0, person: { name: 'Usuario 1', age: null, heightCm: null, goal: null, goalAdjustmentPct: null } })

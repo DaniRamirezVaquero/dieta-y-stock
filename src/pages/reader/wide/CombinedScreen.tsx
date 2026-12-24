@@ -1,5 +1,5 @@
 import { Segmented } from '@/components/Segmented'
-import { bodyChange, bodyHeadline, daysSummary, detailLimitText, followedText, longDate, offPlanItems, planHeadline } from '@/lib/readerView'
+import { bodyChange, bodyHeadline, daysSummary, detailLimitText, followedText, offPlanItems, planHeadline, rangeText, sinceText } from '@/lib/readerView'
 import { BodyStrip } from './BodySummary'
 import { DayDetail } from './DayDetail'
 import { DayMatrix, type MatrixConfig } from './DayMatrix'
@@ -15,24 +15,23 @@ const DESKTOP: MatrixConfig = { meals: 'rows', kcal: { height: 108, base: 72, k:
 type Props = ScreenProps & { layout: 'portrait' | 'desktop'; day: string | null; onDay: (day: string | null) => void; mode: DetailMode; onMode: (mode: DetailMode) => void }
 
 // Tablet vertical y escritorio: «Resumen» y «Días» en una sola pantalla.
-export function CombinedScreen({ report, layout, day, onDay, mode, onMode }: Props) {
+export function CombinedScreen({ report, scope, layout, day, onDay, mode, onMode }: Props) {
   const portrait = layout === 'portrait'
   const summary = daysSummary(report)
   const chosen = selectedDay(report.days, day)
   const items = offPlanItems(report.days)
   const lines = [bodyHeadline(bodyChange(report)), planHeadline(summary)]
   const { period } = report
-  const since = period && (period.since === 'visit' ? 'Desde la última visita' : 'Desde que empezó la dieta')
   const followed = summary.all.meals > 0 ? `${summary.all.onPlan} de ${summary.all.meals} comidas según el plan` : null
   const sub =
     period &&
-    [portrait ? `${since}${followed ? `: ${followed}` : ''}` : `${since}: del ${longDate(period.from)} a hoy${followed ? `. ${followed}` : ''}`, detailLimitText(report)].filter(Boolean).join('. ')
+    [portrait ? `${sinceText(period)}${followed ? `: ${followed}` : ''}` : `${sinceText(period)}: ${rangeText(period)}${followed ? `. ${followed}` : ''}`, detailLimitText(report)].filter(Boolean).join('. ')
   const pick = (date: string) => {
     onMode('day')
     onDay(date)
   }
   const nothing = report.days.length === 0 && report.measurements.length === 0
-  const header = <Header report={report} lines={lines.some(Boolean) ? lines : [summary.all.meals > 0 ? followedText(summary.all) : `Resumen de ${report.person.name}`]} sub={sub} compact={portrait} />
+  const header = <Header report={report} lines={lines.some(Boolean) ? lines : [summary.all.meals > 0 ? followedText(summary.all) : `Resumen de ${report.person.name}`]} sub={sub} scope={scope} compact={portrait} />
 
   if (nothing) {
     return (

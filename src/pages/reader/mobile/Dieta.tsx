@@ -1,6 +1,5 @@
 import { Shuffle } from 'lucide-react'
-import { formatDayRecent } from '@/lib/dates'
-import { dietHeadline, dietView, type MealCard } from '@/lib/readerView'
+import { dietDates, dietHeadline, dietView, type MealCard } from '@/lib/readerView'
 import type { ReaderReport } from '@/lib/readerReport'
 import { MenuWeeks } from './MenuWeeks'
 import { Card, Empty, Title } from './ui'
@@ -26,7 +25,7 @@ export function Dieta({ report, onDay }: { report: ReaderReport; onDay: (day: st
   const cards = [...view.cards].sort((a, b) => offPlan(b) - offPlan(a))
   return (
     <>
-      <Title sub={diet ? `${diet.name}, desde el ${formatDayRecent(diet.from, report.today)}` : undefined}>{dietHeadline(report)}</Title>
+      <Title sub={diet ? `${diet.name}, ${dietDates(diet, report.today)}` : undefined}>{dietHeadline(report)}</Title>
       {cards.length > 0 && (
         <Card className="py-[5px]">
           <ul className="divide-y divide-border">

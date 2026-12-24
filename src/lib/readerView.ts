@@ -4,7 +4,7 @@ import { MEAL_LABEL, MEAL_ORDER, mealWithArticle, type MealType, type RotationWe
 import { NOISE_CM, NOISE_PCT_POINTS } from '@/lib/measureStats'
 import { addMacros, scaleMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
 import type { Pose } from '@/lib/progressPhotos'
-import type { ReaderDay, ReaderDiet, ReaderMeal, ReaderMealState, ReaderMeasurement, ReaderPhoto, ReaderReport, ReaderTarget } from '@/lib/readerReport'
+import type { ReaderDay, ReaderDiet, ReaderMeal, ReaderMealState, ReaderMeasurement, ReaderPeriod, ReaderPhoto, ReaderReport, ReaderTarget } from '@/lib/readerReport'
 import { dailyWeights, trendSeries, type TrendPoint } from '@/lib/weightTrend'
 
 // Fase 59: de los datos del informe a lo que se lee en la vista del nutricionista. Todo puro; las pantallas (móvil,
@@ -101,6 +101,8 @@ export type BodyChange = {
   changes: MetricChange[]
 }
 
+// Una medida se hace el día de la visita o un par de días después de empezar la dieta.
+const NEAR_DAYS = 2
 // Hasta cuántos días antes del periodo vale una medida como su punto de partida.
 const START_LEAD_DAYS = 14
 
@@ -108,12 +110,14 @@ const START_LEAD_DAYS = 14
 export function bodyChange(report: ReaderReport): BodyChange | null {
   const { period, measurements } = report
   if (!period) return null
-  const series = bodySeries(measurements)
+  // En una dieta que ya terminó no cuenta lo que vino después, salvo la medida de justo al acabar.
+  const until = period.ended ? addDays(period.to, NEAR_DAYS) : report.today
+  const series = bodySeries(measurements).filter((item) => item.day <= until)
   const before = series.filter((item) => item.day <= period.from && item.day >= addDays(period.from, -START_LEAD_DAYS)).at(-1)
   const start = before ?? series.find((item) => item.day > period.from)
   const end = start && series.filter((item) => item.day > start.day && item.day > period.from).at(-1)
   if (start && end) return { fromDay: start.day, toDay: end.day, source: 'measurements', changes: changesBetween(start, end) }
-  const trend = weightTrend(measurements)
+  const trend = weightTrend(measurements).filter((point) => !period.ended || point.day <= period.to)
   const first = trendOn(trend, period.from) ?? trend.find((point) => point.day > period.from)?.trendKg
   const last = trend.at(-1)
   if (first === undefined || !last || last.day <= period.from) return null
@@ -267,13 +271,39 @@ export const periodLength = (report: ReaderReport): number => (report.period ? M
 export function periodText(report: ReaderReport): string | null {
   const { period } = report
   if (!period) return null
-  const since = period.since === 'visit' ? 'Desde la última visita' : 'Desde que empezó la dieta'
-  return `${since}: del ${longDate(period.from)} a hoy, ${plural(periodLength(report), 'día', 'días')}`
+  return `${sinceText(period)}: ${rangeText(period)}, ${plural(periodLength(report), 'día', 'días')}`
+}
+
+export const sinceText = (period: ReaderPeriod): string => (period.ended ? 'Dieta anterior' : period.since === 'visit' ? 'Desde la última visita' : 'Desde que empezó la dieta')
+export const rangeText = (period: ReaderPeriod): string => `del ${longDate(period.from)} ${period.ended ? `al ${longDate(period.to)}` : 'a hoy'}`
+
+// Sin visitas marcadas, por qué cuenta desde la dieta y cómo cambiarlo.
+export const noVisitText = (report: ReaderReport): string | null =>
+  report.period?.since === 'diet' && !report.period.ended && !report.visitFrom
+    ? `Aún no hay ninguna visita marcada. Cuando ${report.person.name} marque una al apuntar sus medidas, contará desde ese día.`
+    : null
+
+export type ScopeOption = { value: string; label: string }
+export const DEFAULT_SCOPE = ''
+
+// Qué periodo se puede ver en detalle: desde la última visita (si hay) y cada dieta, de la vigente a la más antigua.
+export function scopeOptions(report: ReaderReport): ScopeOption[] {
+  const diets = report.diets.toReversed().map((diet): ScopeOption => ({
+    // Sin visita, la dieta vigente ya es el periodo por defecto.
+    value: diet.to === null && !report.visitFrom ? DEFAULT_SCOPE : diet.id,
+    label: diet.to === null ? `Dieta actual, desde el ${formatDayRecent(diet.from, report.today)}` : `Dieta del ${formatDayRecent(diet.from, report.today)} al ${formatDayRecent(diet.to, report.today)}`,
+  }))
+  return report.visitFrom ? [{ value: DEFAULT_SCOPE, label: 'Desde la última visita' }, ...diets] : diets
+}
+
+export function selectedScope(report: ReaderReport): string {
+  const chosen = report.diets.find((diet) => diet.id === report.dietId)
+  return !chosen || (chosen.to === null && !report.visitFrom) ? DEFAULT_SCOPE : chosen.id
 }
 
 // Solo si el detalle no llega a todo el periodo.
 export const detailLimitText = (report: ReaderReport): string | null =>
-  report.period && report.period.detailFrom > report.period.from ? `Comidas de los últimos ${report.days.length} días, desde el ${longDate(report.period.detailFrom)}` : null
+  report.period && report.period.detailFrom > report.period.from ? `Comidas de los ${report.period.ended ? `${report.days.length} últimos días de la dieta` : `últimos ${report.days.length} días`}, desde el ${longDate(report.period.detailFrom)}` : null
 
 const kgAbs = (value: number) => formatDecimal(Math.abs(value), 1)
 
@@ -415,8 +445,6 @@ export const columnSeries = (evo: Evolution, id: BodyMetricId): Array<{ day: str
     return value === null ? [] : [{ day: item.day, value }]
   })
 
-// Una medida se hace el día de la visita o un par de días después de empezar la dieta.
-const NEAR_DAYS = 2
 export type SpanChange = { from: string; to: string; changes: MetricChange[] }
 
 // Qué cambió entre dos días (una dieta, o todo): la medida completa más cercana a cada extremo.
@@ -527,6 +555,10 @@ export function dietView(report: ReaderReport): DietView | null {
     })),
   }
 }
+
+// «vigente desde el 14 dic» o «del 30 nov al 13 dic».
+export const dietDates = (diet: ReaderDiet, today: string): string =>
+  diet.to === null ? `vigente desde el ${formatDayRecent(diet.from, today)}` : `del ${formatDayRecent(diet.from, today)} al ${formatDayRecent(diet.to, today)}`
 
 // «La merienda es lo que más cambia por su cuenta: 3 veces comió otra cosa.»
 export function dietHeadline(report: ReaderReport): string {

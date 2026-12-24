@@ -20,6 +20,7 @@ function Harness({ start = 'resumen', ...props }: Extra) {
     <ReaderMobile
       report={readerReport()}
       access={{ linkId: 'l1', personName: 'Usuario 1', active: true }}
+      onScope={vi.fn()}
       photos={idle}
       onSignOut={() => {}}
       {...props}
@@ -90,7 +91,7 @@ describe('ReaderMobile', () => {
 
   it('avisa si no hay visita marcada', () => {
     const report = readerReport()
-    show({ report: { ...report, period: { ...report.period!, since: 'diet' } } })
+    show({ report: { ...report, visitFrom: null, period: { ...report.period!, since: 'diet' } } })
     expect(screen.getByText(/Aún no hay ninguna visita marcada/)).toBeTruthy()
   })
 
@@ -104,7 +105,7 @@ describe('ReaderMobile', () => {
   it('aguanta 28 días con cinco comidas y avisa del límite de detalle', async () => {
     const base = readerReport()
     const days = Array.from({ length: 28 }, (_, index) => ({ ...base.days[index % 14], date: addDays('2026-11-26', index) }))
-    const report: ReaderReport = { ...base, days, period: { from: '2026-11-12', to: '2026-12-23', since: 'visit', detailFrom: '2026-11-26' } }
+    const report: ReaderReport = { ...base, days, period: { from: '2026-11-12', to: '2026-12-23', since: 'visit', ended: false, detailFrom: '2026-11-26' } }
     show({ report })
     expect(screen.getByText(/Comidas de los últimos 28 días/)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Ver los 28 días' }))

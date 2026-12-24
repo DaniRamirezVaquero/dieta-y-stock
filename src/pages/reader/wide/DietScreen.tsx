@@ -1,8 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
-import { formatDayRecent } from '@/lib/dates'
 import { WEEKDAY_LABEL } from '@/lib/dietLabels'
 import type { ReaderReport } from '@/lib/readerReport'
-import { dietHeadline, dietView, STATE_LABEL, type DietCell, type DietView, type MealCard } from '@/lib/readerView'
+import { dietDates, dietHeadline, dietView, STATE_LABEL, type DietCell, type DietView, type MealCard } from '@/lib/readerView'
 import { cn } from '@/lib/utils'
 import { MARKS } from '../shared/marks'
 import type { ReaderLayout } from '../useReaderLayout'
@@ -135,24 +134,24 @@ function subtitle(report: ReaderReport): string | null {
   const { menu, today } = report
   if (!menu) return null
   const diet = report.diets.find((item) => item.id === menu.dietId)
-  const since = diet ? `${diet.name}, vigente desde el ${formatDayRecent(diet.from, today)}. ` : ''
-  return menu.weeks > 1 ? `${since}Hoy va por la semana ${menu.currentWeek} de ${menu.weeks}` : since.trim().replace(/\.$/, '') || null
+  const since = diet ? `${diet.name}, ${dietDates(diet, today)}. ` : ''
+  return menu.weeks > 1 && menu.currentWeek !== null ? `${since}Hoy va por la semana ${menu.currentWeek} de ${menu.weeks}` : since.trim().replace(/\.$/, '') || null
 }
 
-export function DietScreen({ report, go, layout }: ScreenProps & { layout: Exclude<ReaderLayout, 'mobile'> }) {
+export function DietScreen({ report, go, scope, layout }: ScreenProps & { layout: Exclude<ReaderLayout, 'mobile'> }) {
   const view = dietView(report)
   const portrait = layout === 'portrait'
   if (!view) {
     return (
       <>
-        <Header report={report} lines={['Dieta']} />
+        <Header report={report} lines={['Dieta']} scope={scope} />
         <Empty title="Aún no ha importado ninguna dieta" text={`Cuando ${report.person.name} importe la que le has pautado, verás aquí su menú.`} />
       </>
     )
   }
   return (
     <>
-      <Header report={report} lines={[dietHeadline(report)]} sub={subtitle(report)} compact={portrait} />
+      <Header report={report} lines={[dietHeadline(report)]} sub={subtitle(report)} scope={scope} compact={portrait} />
       {view.cards.length > 0 && (
         <div className="grid grid-cols-3 gap-3.5">
           {view.cards.map((card) => (

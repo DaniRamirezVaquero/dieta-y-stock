@@ -4,7 +4,7 @@ import { CORS_HEADERS, jsonReply, preflightResponse } from '../../supabase/funct
 import { madridNow } from '../mcp/clock'
 import { loadPhotos, loadReport, type ReaderLink } from './load'
 
-const requestSchema = z.object({ view: z.enum(['report', 'photos']), linkId: z.uuid().optional() })
+const requestSchema = z.object({ view: z.enum(['report', 'photos']), linkId: z.uuid().optional(), dietId: z.uuid().optional() })
 const BEARER = /^Bearer +(\S+)$/i
 
 async function callerId(request: Request): Promise<string | null> {
@@ -46,7 +46,7 @@ export async function handler(request: Request): Promise<Response> {
     if (readerId === null) return refuse(401, 'not_authenticated')
     const link = await linkOf(readerId, body.data.linkId)
     if (!link) return refuse(403, 'no_access')
-    const payload = body.data.view === 'photos' ? { photos: await loadPhotos(link) } : await loadReport(link, madridNow())
+    const payload = body.data.view === 'photos' ? { photos: await loadPhotos(link) } : await loadReport(link, madridNow(), body.data.dietId ?? null)
     return new Response(JSON.stringify(payload), {
       // Datos de salud: que nadie los guarde por el camino.
       headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },

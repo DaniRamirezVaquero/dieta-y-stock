@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ReaderViewProps } from '../readerTabs'
+import { ScopePicker } from '../shared/ScopePicker'
 import { useReaderLayout } from '../useReaderLayout'
 import { CombinedScreen } from './CombinedScreen'
 import { DaysScreen } from './DaysScreen'
@@ -11,7 +12,7 @@ import type { DetailMode, Go } from './types'
 import { WideFrame } from './WideFrame'
 
 // Fase 59: la vista del nutricionista en tablet (horizontal, la principal, y vertical) y escritorio.
-export function ReaderWide({ report, tab, onTab, day, onDay, photos, onSignOut }: ReaderViewProps) {
+export function ReaderWide({ report, tab, onTab, day, onDay, onScope, photos, onSignOut }: ReaderViewProps) {
   const size = useReaderLayout()
   const layout = size === 'mobile' ? 'portrait' : size
   const [mode, setMode] = useState<DetailMode>('day')
@@ -26,7 +27,7 @@ export function ReaderWide({ report, tab, onTab, day, onDay, photos, onSignOut }
     go('dias')
   }
   const isDays = tab === 'resumen' || tab === 'dias'
-  const common = { report, go: openDay }
+  const common = { report, go: openDay, scope: <ScopePicker report={report} onScope={onScope} /> }
   const days = { ...common, day, onDay, mode, onMode: setMode }
 
   return (

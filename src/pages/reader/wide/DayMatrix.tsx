@@ -160,7 +160,7 @@ export function DayMatrix({ report, config, selected, onPick }: Props) {
   const scale = Math.min(k, (base - 18) / above, (height - base - 18) / below)
   const target = daysSummary(report).target?.kcal ?? null
 
-  const withToday = config.weight > 0 && report.measurements.some((item) => item.day === report.today) && !days.some((day) => day.date === report.today)
+  const withToday = config.weight > 0 && !report.period?.ended && report.measurements.some((item) => item.day === report.today) && !days.some((day) => day.date === report.today)
   const columns = days.length + (withToday ? 1 : 0)
   const kcalTop = HEAD + (config.meals === 'stack' ? STACK_ROW : 0)
 

@@ -418,7 +418,7 @@ describe('FoodFormPage', () => {
     mocks.saveFood.mockResolvedValue({ data: 'f1', error: null })
     setup('/mas/alimentos/f1', 'admin')
     await screen.findByDisplayValue('Atún al natural')
-    const step = screen.getByLabelText('Múltiplo de compra (g)')
+    const step = screen.getByLabelText('Se compra de cuánto en cuánto (g)')
     expect(step).toBeEnabled()
 
     await userEvent.selectOptions(screen.getByLabelText('Unidad de compra'), 'lata')
@@ -437,6 +437,7 @@ describe('FoodFormPage', () => {
     mocks.saveFood.mockResolvedValue({ data: 'f1', error: null })
     setup('/mas/alimentos/f1', 'admin')
     await screen.findByDisplayValue('Atún al natural')
+    await userEvent.click(screen.getByRole('button', { name: 'Congelador' }))
     await userEvent.click(screen.getByRole('button', { name: /Más ajustes/ }))
 
     await userEvent.click(screen.getByLabelText(/Se usa sin descongelar/))
@@ -472,7 +473,7 @@ describe('FoodFormPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Quitar lata' }))
 
     expect(screen.getByLabelText('Unidad de compra')).toHaveValue('')
-    expect(screen.getByLabelText('Múltiplo de compra (g)')).toBeEnabled()
+    expect(screen.getByLabelText('Se compra de cuánto en cuánto (g)')).toBeEnabled()
   })
 
   it('añade y quita unidades', async () => {

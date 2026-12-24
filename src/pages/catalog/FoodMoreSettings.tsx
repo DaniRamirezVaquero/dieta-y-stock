@@ -45,6 +45,15 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
   // Las mismas unidades que se validan: sin el envase a medias que se descarta, para marcar la fila que de verdad falla.
   const checkedUnits = checkEnvase(draft).data?.units ?? draft.units
   const expanded = open || hasError || fitWarning !== null
+  // Descongelar solo cuenta si puede acabar en el congelador; lo ya marcado se enseña siempre, para poder quitarlo.
+  const canThaw =
+    draft.stockMode !== 'presence' &&
+    (draft.location === 'freezer' ||
+      draft.openedLocation === 'freezer' ||
+      (draft.location !== 'pantry' && draft.keeping === 'freezes') ||
+      !draft.thawNeeded ||
+      (draft.thawYieldPct ?? '') !== '' ||
+      invalid('thawYield') !== undefined)
 
   function addUnit(unit: { name: string; grams: string }, target: 'portionUnit' | 'purchaseUnit' | 'openUnit') {
     onChange({ units: [...draft.units, { key: crypto.randomUUID(), ...unit }], [target]: unit.name })
@@ -74,7 +83,7 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
           value={draft.keeping}
           onChange={(keeping) => onChange({ keeping })}
         />
-        {draft.stockMode !== 'presence' && (
+        {canThaw && (
           <CheckboxRow
             label="Se usa sin descongelar"
             detail="No avisa de sacarlo del congelador (pan que se tuesta congelado)."
@@ -82,7 +91,7 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
             onChange={(frozen) => onChange({ thawNeeded: !frozen })}
           />
         )}
-        {draft.stockMode !== 'presence' && draft.thawNeeded && (
+        {canThaw && draft.thawNeeded && (
           <Field
             label="Rinde al descongelar (%)"
             hint="Solo si pesa más congelado (gambas, calamares, pescado): 72 = de 500 g congelados salen 360 g. Vacío: pesa igual."
@@ -206,8 +215,8 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
             />
           )}
           <Field
-            label="Múltiplo de compra (g)"
-            hint="Sin rellenar: carnicería de 100 en 100 g y fruta por unidad."
+            label="Se compra de cuánto en cuánto (g)"
+            hint="Con 500, si faltan 700 g la lista pide 1 kg. Si lo dejas vacío, la app lo calcula."
             inputMode="decimal"
             autoComplete="off"
             className="tabular-nums"

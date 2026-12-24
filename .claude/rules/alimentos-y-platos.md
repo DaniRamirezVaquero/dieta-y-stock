@@ -32,7 +32,8 @@ paths:
 - Alimento nuevo: `nameSearch` es el paso de búsqueda (su presencia marca «nuevo»). Orden: nombre → parecidos → Mercadona → tipo → macros → compra/guardado → «Más ajustes» (montado con `hidden`: en tests pulsarlo antes de buscar sus campos).
 - **Nada propuesto pisa lo escrito**: macros automáticos (USDA vía `food-search`, luego Open Food Facts; solo el nombre viaja), tipo, nevera, conservación y producto. Los candidatos OFF que no cuadran en kcal se descartan (los de USDA no). Gemini, solo si nada se aplicó.
 - `food-search` y `mercadona-product` deben responder `OPTIONS`. Secreto `USDA_API_KEY`; `USDA_FAKE=1` solo local.
-- Salir con cambios pide confirmación (`LeaveGuard`).
+- Salir con cambios pide confirmación (`LeaveGuard`); en la sub-vista, sin ruta, «Volver» usa `LeaveConfirm`.
+- Lo de descongelar solo sale si el alimento puede acabar en el congelador (`canThaw`) o ya está marcado.
 - «Cómo se gasta» (#138, `StockModeSection`): el «envase» de «Por envases» es la unidad de compra, sin dato propio (`foodEnvase.ts`; las unidades escritas allí llevan `envase: true`, no una key especial: la key acaba siendo el id). Obligatorio solo si `draft.id === undefined`.
 - Propuestas (`withStockProposal`, `stockProposalNote`): «Básico» sale por nombre (`isStapleName`); el reparto de kcal solo propone hidrato a partir de 15 g.
 - La barra «Guardar» llega a `FoodFields` como `footer` y no se pinta mientras se busca (salvo error del nombre). «Crear a mano» del desplegable pone `skipNameSearch` vía `FoodPrefill.manual` (solo si ya buscó en Mercadona).

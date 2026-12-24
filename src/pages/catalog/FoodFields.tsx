@@ -133,7 +133,7 @@ export function FoodFields({
               <Proposed show={defaults.categoryProposed}>{CATEGORY_PROPOSED}</Proposed>
             </div>
             <div className="flex flex-col gap-2">
-              <h2 className="text-section">Por 100 g en crudo</h2>
+              <h2 className="text-section">Por 100 g tal como se compra</h2>
               <MacroLookupNotice
                 state={lookup.state}
                 onChoose={lookup.choose}
@@ -163,6 +163,7 @@ export function FoodFields({
               <Segmented
                 label="Dónde se compra"
                 showLabel
+                twoColumns
                 options={STORE_OPTIONS}
                 value={draft.store}
                 onChange={(store) => change({ store })}

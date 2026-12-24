@@ -68,6 +68,21 @@ describe('QuickFoodForm', () => {
     expect(onCancel).toHaveBeenCalled()
   })
 
+  it('con algo escrito, «Volver…» pregunta antes de descartarlo', async () => {
+    const { onCancel, user } = setup()
+    await user.type(screen.getByLabelText('Nombre'), 'Arroz')
+
+    await user.click(screen.getByRole('button', { name: 'Volver al plato' }))
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('¿Salir sin guardar el alimento?')
+    await user.click(screen.getByRole('button', { name: 'Seguir aquí' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(onCancel).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Volver al plato' }))
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
   it('ocupado: el botón se bloquea', () => {
     setup({ initial: quickFoodDraft({ skipNameSearch: true }), busy: true })
     expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled()

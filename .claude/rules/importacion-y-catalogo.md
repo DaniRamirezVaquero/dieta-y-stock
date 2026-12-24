@@ -43,3 +43,5 @@ Alimentos, ficha y platos en `alimentos-y-platos.md`.
 
 - Se puede «Guardar» (propuestas) o «Guardar y elegir»; ambos desactivados con pendientes. `dietChoicesMatch` premarca según la dieta anterior solo si la dieta está intacta y sin confirmar.
 - Para E2E de prompts contra la función desplegada hay que redesplegarla; el trozo `foods` requiere la base al día (`npm run db:reset`).
+
+- **Unidad que el alimento no tiene** (#139): `UnitProblem` no ofrece «g», porque `resolveUnit(…, null)` conserva la cantidad («2 puñados» → 2 g). Solo queda como salida si no hay nombre que añadir (`UNKNOWN_UNIT`) ni unidades.

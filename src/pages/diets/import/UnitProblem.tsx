@@ -29,11 +29,14 @@ export function UnitProblem({ problem, draft, catalog, onChange }: UnitProblemPr
   const { foodId, foodName, unitName } = problem
   const name = sentenceCase(unitName)
 
+  const units = unitsOfFood(draft, catalog, foodId)
+  const unknown = unitName === UNKNOWN_UNIT
+  // «g» conservaría el número («2 puñados» → 2 g): solo si no queda otra salida (sin nombre que añadir ni unidades).
   const options = [
     { value: NO_CHOICE, label: 'Elige…' },
-    ...(unitName === UNKNOWN_UNIT ? [] : [{ value: ADD, label: `Añadir «${name}»…` }]),
-    { value: GRAMS, label: 'g' },
-    ...unitsOfFood(draft, catalog, foodId).map((unit) => ({ value: unit.id, label: unit.name })),
+    ...(unknown ? [] : [{ value: ADD, label: `Añadir «${name}»…` }]),
+    ...(unknown && units.length === 0 ? [{ value: GRAMS, label: 'g' }] : []),
+    ...units.map((unit) => ({ value: unit.id, label: unit.name })),
   ]
 
   function choose(id: string) {

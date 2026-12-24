@@ -497,6 +497,15 @@ describe('ImportDietPage', () => {
       expect(payload.units).toContainEqual(expect.objectContaining({ food_id: 'f-tomate', name: 'puñado', grams: 35.5 }))
     })
 
+    it('no deja pasar el número a gramos: hay que decir cuánto pesa o elegir otra unidad del alimento', async () => {
+      setup()
+      await pasteAndReview(withHandful())
+
+      const options = within(screen.getByLabelText('Unidad «puñado» de Tomate')).getAllByRole('option')
+      expect(options.map((option) => option.textContent)).not.toContain('g')
+      expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeDisabled()
+    })
+
     it('el error de gramos se enlaza aunque la unidad tenga espacios', async () => {
       setup()
       await pasteAndReview(withHandful('puñado grande'))

@@ -1,4 +1,4 @@
-import { CookingPot, GlassWater, Pencil, TriangleAlert } from 'lucide-react'
+import { Check, CookingPot, GlassWater, Pencil, TriangleAlert } from 'lucide-react'
 import { Fragment, type Ref } from 'react'
 import { Link } from 'react-router'
 import { PersonDot } from '@/components/PersonDot'
@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { mealTimeOf, type MealTimes } from '@/lib/mealSchedule'
 import { hasLog, isConfirmable, needsConfirmation } from '@/lib/pendingMeals'
 import { rotates, rotationOption } from '@/lib/planRotation'
+import { shakeMarkKey } from '@/lib/shakeMarks'
 import { pendingShake } from '@/lib/shakeMove'
 import type { CookingBatch } from '@/lib/planResolve'
 import { cookingCardPath, profilePath, type DayScope } from '@/routes/paths'
@@ -198,6 +199,7 @@ type Extras = {
   date: string
   now: Date
   additions: ReturnType<typeof useAdditions>
+  takenShakes?: ReadonlySet<string>
   // La tarjeta está terminada (teñida): los paneles van sobre superficie para no fundirse con ella.
   tinted: boolean
   light?: Lightened
@@ -256,7 +258,8 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: Extras) {
   const reAdded = (foodId: string) =>
     log?.detail?.lines[shakeLineKey(foodId, userId)] === 0 && addedOnConfirm.some((item) => item.foodId === foodId)
   const comodin = shake?.meal === entry.meal && !hasShakeAdded && !leftOut && !reAdded(shake.foodId) ? shake : null
-  const move = open ? (
+  const marked = open && (extras.takenShakes?.has(shakeMarkKey(userId, entry.meal)) ?? false)
+  const move = open && !marked ? (
     <MoveShakeButton view={view} person={dayPerson} meal={entry.meal} confirmations={confirmations} date={date} now={now} additions={additions} />
   ) : null
   const withAdditions = meal ? addMacros(meal.macros, dayPerson.addedMacros[entry.meal] ?? ZERO_MACROS) : null
@@ -283,7 +286,7 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: Extras) {
   const taken = open ? 0 : takenAddedShake(dayPerson, entry.meal, extras)
   const fallback = dayPerson.portions?.shakeFallback
   const fallbackNote = fallback ? shakeFallbackText(fallback, entry.meal) : undefined
-  const shakeRow = comodin ? (
+  const planRow = comodin ? (
     <>
       <ShakeRow shake={comodin} alone={meal?.replacedByShake} note={fallbackNote} />
       {move}
@@ -291,6 +294,17 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: Extras) {
   ) : taken > 0 ? (
     <ShakeRow shake={{ grams: taken }} alone={meal?.replacedByShake} />
   ) : null
+  const shakeRow = marked ? (
+    <>
+      {planRow}
+      <p className="flex items-center gap-1 text-label text-muted-foreground">
+        <Check className="size-4 shrink-0" strokeWidth={2.2} aria-hidden />
+        Batido tomado
+      </p>
+    </>
+  ) : (
+    planRow
+  )
   return { meal, macros, shakeRow, rows, eaten: log?.detail?.mains }
 }
 
@@ -409,6 +423,8 @@ type MealCardProps = {
   onNotice: (notice: AdditionNotice) => void
   // Aligerar un exceso (issue 108): de quién es la compensación y cómo deshacerla.
   light?: Lightened
+  // Batidos marcados «Tomado» desde la notificación (shakeMarkKey).
+  takenShakes?: ReadonlySet<string>
 }
 
 // Componente de firma «Comida»: la hora, el plato y, lado a lado, lo que le toca a cada persona.
@@ -436,10 +452,11 @@ export function MealCard({
   dayConfirmations,
   onNotice,
   light,
+  takenShakes,
 }: MealCardProps) {
   const additions = useAdditions({ householdId, onChanged, onNotice })
   // El estado de la tarjeta (terminada o no) se sabe más abajo; las filas de cada persona lo reciben en `extras`.
-  const dayExtras = { view, confirmations: dayConfirmations, date, now, additions, light }
+  const dayExtras = { view, confirmations: dayConfirmations, date, now, additions, light, takenShakes }
   const cardId = `meal-${date}-${entry.meal}`
   const bodyId = `${cardId}-body`
   const label = `${MEAL_LABEL[entry.meal]} · ${timeText(mealTimeOf(times, entry.meal, date))}`

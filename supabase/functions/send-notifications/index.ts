@@ -2,6 +2,8 @@
 // cabecera x-cron-secret; verify_jwt = false en config.toml. Nada de endpoints, claves ni textos en los logs.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
+import { signAction } from '../_shared/actionToken.ts'
+import { nativeExtras } from '../_shared/nativeExtras.ts'
 import {
   createTokenSource,
   parseServiceAccount,
@@ -94,8 +96,17 @@ Deno.serve(async (req) => {
   const senders: ChannelSenders = {
     web: server ? (due, subscription) => sendWeb(server, due, subscription) : null,
     fcm: channel
-      ? (due, subscription) =>
-          sendFcmMessage(channel.account, channel.tokens, fetch, subscription.endpoint, buildPayload(due), ttlFor(due.kind), logFcm)
+      ? async (due, subscription) => {
+          const payload = buildPayload(due)
+          const native = subscription.native_ui
+            ? await nativeExtras(due, payload, {
+                actionUrl: `${Deno.env.get('SUPABASE_URL') ?? ''}/functions/v1/notification-action`,
+                sign: (claims) => signAction(Deno.env.get('NOTIFICATIONS_CRON_SECRET') ?? '', claims),
+                nowS: Date.now() / 1000,
+              })
+            : undefined
+          return sendFcmMessage(channel.account, channel.tokens, fetch, subscription.endpoint, payload, ttlFor(due.kind), logFcm, native)
+        }
       : null,
   }
   if (!hasAnyChannel(senders)) {
@@ -117,6 +128,8 @@ Deno.serve(async (req) => {
     due,
     routeSend(senders),
     async (result) => {
+      // La retirada del fijado no es un envío nuevo: no toca el registro del aviso original.
+      if (due.some((item) => item.kind === 'thaw_clear' && item.log_id === result.log_id)) return null
       const { error: recordError } = await admin.rpc('record_notification_result', result)
       return recordError ? (recordError.code ?? 'rpc') : null
     },

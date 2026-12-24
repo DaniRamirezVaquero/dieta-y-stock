@@ -31,6 +31,7 @@ import { extraIsNow } from './today/extraMealView'
 import { DroppedMealCard } from './today/Lightened'
 import { PendingSummary } from './today/PendingSummary'
 import { MealCard } from './today/MealCard'
+import { useShakeMarks } from './today/useShakeMarks'
 import type { AdditionNotice } from './today/useAdditions'
 import { ScopeSwitch } from './today/ScopeSwitch'
 import { useDayPortions } from './today/useDayPortions'
@@ -131,6 +132,7 @@ export function TodayPage() {
   const requested = params.get(DAY_PARAM) ?? ''
   const date = isValidISODate(requested) ? requested : today
   const day = useDayPortions(householdId, date)
+  const takenShakes = useShakeMarks(householdId, date)
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
   const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
   const requestedMeal = MEAL_ORDER.find((meal) => meal === params.get(MEAL_PARAM)) ?? null
@@ -361,6 +363,7 @@ export function TodayPage() {
             return [
               ...before,
             <MealCard
+              takenShakes={takenShakes}
               key={entry.meal}
               entry={entry}
               menu={day.menu}

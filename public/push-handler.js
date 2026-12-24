@@ -27,6 +27,14 @@ function safeActions(actions) {
     .map((a) => ({ action: a.action.slice(0, 20), title: a.title.slice(0, 30) }))
 }
 
+// Un botón puede abrir otra ruta que la del aviso («Ya lo saqué»).
+function actionUrls(actions) {
+  if (!Array.isArray(actions)) return {}
+  return Object.fromEntries(
+    actions.filter((a) => a && typeof a.url === 'string').map((a) => [String(a.action).slice(0, 20), safePath(a.url)]),
+  )
+}
+
 // El cuerpo es una línea por dato; `body` es el respaldo de un payload sin líneas.
 function bodyFrom(data) {
   if (!Array.isArray(data.lines)) return data.body
@@ -47,7 +55,7 @@ self.addEventListener('push', (event) => {
       tag: data.tag,
       // Un aviso que sustituye a otro con el mismo tag (el segundo del batido) también tiene que sonar.
       renotify: Boolean(data.tag),
-      data: { url: safePath(data.url) },
+      data: { url: safePath(data.url), actionUrls: actionUrls(data.actions) },
       icon: data.icon ? safePath(data.icon) : ICON,
       badge: data.badge ? safePath(data.badge) : BADGE,
       requireInteraction: data.requireInteraction === true,
@@ -60,7 +68,9 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   if (event.action === 'dismiss') return
-  const target = new URL(safePath(event.notification.data && event.notification.data.url), self.location.origin).href
+  const data = event.notification.data || {}
+  const path = (event.action && data.actionUrls && data.actionUrls[event.action]) || data.url
+  const target = new URL(safePath(path), self.location.origin).href
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })

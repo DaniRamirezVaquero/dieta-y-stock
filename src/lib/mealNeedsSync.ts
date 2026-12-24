@@ -13,7 +13,7 @@ import { fetchFoods } from '@/lib/foods'
 import { fetchMembers } from '@/lib/household'
 import { fetchMealAdditions } from '@/lib/mealAdditions'
 import { horizonDates, mealNeedsFor, NEEDS_HORIZON_DAYS, withFoodGrams, type MealNeed } from '@/lib/mealNeeds'
-import { shakeMealsFor, withShakes } from '@/lib/mealNeedsShake'
+import { shakeDosesFor, shakeMealsFor, withShakes } from '@/lib/mealNeedsShake'
 import { fetchPlanRecords } from '@/lib/plan'
 import type { PlanRecords } from '@/lib/planResolve'
 import { fetchMeasurements, fetchProfiles } from '@/lib/profiles'
@@ -79,6 +79,20 @@ function shakesOrNone(needs: MealNeed[], data: DayData, dates: string[]): MealNe
     return withShakes(needs, shakeMealsFor(data, dates))
   } catch {
     return needs
+  }
+}
+
+// Sin las dosis el aviso del batido sale sin «Tomado»: un fallo aquí no es un fallo de la sincronización.
+async function syncShakeDoses(householdId: string, data: DayData, dates: string[]): Promise<void> {
+  try {
+    await supabase.rpc('sync_shake_doses', {
+      hid: householdId,
+      from_date: dates[0],
+      to_date: dates[dates.length - 1],
+      doses: shakeDosesFor(data, dates),
+    })
+  } catch {
+    // Se reintenta en la siguiente sincronización.
   }
 }
 
@@ -175,5 +189,7 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
       shake_user_ids: need.shakeUserIds ?? [],
     })),
   })
-  return error ? failure(NEEDS_SYNC_FAILED) : { data: null, error: null }
+  if (error) return failure(NEEDS_SYNC_FAILED)
+  if (data) await syncShakeDoses(householdId, data, dates)
+  return { data: null, error: null }
 }

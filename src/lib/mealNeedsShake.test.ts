@@ -3,7 +3,7 @@ import type { MealAddition } from '@/lib/mealAdditions'
 import type { MealNeed } from '@/lib/mealNeeds'
 import { DANIEL_PROFILE, DAY, dayData, LAURA_PROFILE } from '@/test/dayData'
 import { FOODS, makeDiet, slot } from '@/test/dayFixtures'
-import { shakeMealsFor, withShakes } from './mealNeedsShake'
+import { shakeDosesFor, shakeMealsFor, withShakes } from './mealNeedsShake'
 
 // Con tanta proteína por cubrir, el día pide batido en la merienda de Daniel.
 const WITH_SHAKE = { ...DANIEL_PROFILE, proteinGPerKg: 4, shakeEnabled: true, shakeFoodId: FOODS.whey.id }
@@ -81,5 +81,17 @@ describe('withShakes', () => {
       { ...lunch, shakeUserIds: [] },
       { date: DAY, meal: 'snack', foodIds: [], dishIds: [], dinerIds: [], foodGrams: {}, shakeUserIds: ['u1'] },
     ])
+  })
+})
+
+describe('shakeDosesFor', () => {
+  it('sube la dosis de cada batido y si la comida es solo eso', () => {
+    const [dose] = shakeDosesFor(dayData({ profiles: [WITH_SHAKE, LAURA_PROFILE] }), [DAY])
+    expect(dose).toMatchObject({ date: DAY, meal: 'snack', user_id: 'u1', food_id: FOODS.whey.id, only: false })
+    expect(dose.grams).toBeGreaterThan(0)
+  })
+
+  it('sin batido no hay dosis', () => {
+    expect(shakeDosesFor(dayData(), [DAY])).toEqual([])
   })
 })

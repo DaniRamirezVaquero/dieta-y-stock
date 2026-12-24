@@ -155,6 +155,38 @@ export function buildFcmMessage(token: string, payload: PushPayload, ttlS: numbe
   }
 }
 
+// Botón del aviso nativo: abrir una ruta, retirarlo o registrar algo en el servidor sin abrir la app.
+export type NativeAction =
+  | { id: 'open'; title: string; url: string }
+  | { id: 'dismiss'; title: string }
+  | { id: 'post'; title: string; url: string; token: string }
+
+export type NativeExtras = { actions?: NativeAction[]; ongoing?: boolean; expiresAt?: number; clear?: boolean }
+
+// Mensaje solo de datos para el APK con servicio propio (TaperMessagingService): él pinta el aviso. Todo strings.
+export function buildNativeMessage(token: string, payload: PushPayload, ttlS: number, extras: NativeExtras = {}) {
+  return {
+    message: {
+      token,
+      data: {
+        v: '2',
+        kind: payload.kind,
+        title: payload.title,
+        body: payload.body,
+        url: payload.url,
+        tag: payload.tag,
+        channel: ANDROID_CHANNEL_IDS.includes(payload.channel) ? payload.channel : ANDROID_CHANNEL_ID,
+        color: payload.color,
+        ...(extras.actions?.length ? { actions: JSON.stringify(extras.actions) } : {}),
+        ...(extras.ongoing ? { ongoing: '1' } : {}),
+        ...(extras.expiresAt ? { expiresAt: String(extras.expiresAt) } : {}),
+        ...(extras.clear ? { clear: '1' } : {}),
+      },
+      android: { priority: 'high', ttl: `${ttlS}s`, collapse_key: payload.tag },
+    },
+  }
+}
+
 function errorCodeOf(body: unknown): string {
   const error = isRecord(body) ? body.error : null
   if (!isRecord(error)) return 'UNKNOWN'
@@ -194,6 +226,8 @@ export async function sendFcmMessage(
   payload: PushPayload,
   ttlS: number,
   log: FcmLog,
+  // Solo para móviles con servicio nativo propio.
+  native?: NativeExtras,
 ): Promise<SendOutcome> {
   try {
     const accessToken = await tokens.get()
@@ -204,7 +238,9 @@ export async function sendFcmMessage(
     const res = await fetchFn(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildFcmMessage(token, payload, ttlS, payload.tag)),
+      body: JSON.stringify(
+        native ? buildNativeMessage(token, payload, ttlS, native) : buildFcmMessage(token, payload, ttlS, payload.tag),
+      ),
     })
     const outcome = fcmOutcome(res.status, await res.json().catch(() => null))
     if (res.status === 401) tokens.invalidate()

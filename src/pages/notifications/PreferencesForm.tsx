@@ -15,6 +15,7 @@ const sameSettings = (a: NotificationSettings, b: NotificationSettings): boolean
   a.missingMorningTime === b.missingMorningTime &&
   a.thawEnabled === b.thawEnabled &&
   a.thawTime === b.thawTime &&
+  a.thawOutEnabled === b.thawOutEnabled &&
   a.cookingEnabled === b.cookingEnabled &&
   a.autoConfirmEnabled === b.autoConfirmEnabled &&
   a.shakeEnabled === b.shakeEnabled &&
@@ -30,6 +31,7 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
   const [morningTime, setMorningTime] = useState(initial.missingMorningTime)
   const [thawEnabled, setThawEnabled] = useState(initial.thawEnabled)
   const [thawTime, setThawTime] = useState(initial.thawTime)
+  const [thawOutEnabled, setThawOutEnabled] = useState(initial.thawOutEnabled)
   const [cookingEnabled, setCookingEnabled] = useState(initial.cookingEnabled)
   const [lead, setLead] = useState(String(initial.cookingLeadMin))
   const [shakeEnabled, setShakeEnabled] = useState(initial.shakeEnabled)
@@ -59,6 +61,7 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
   const build = (overrides: Partial<NotificationSettings> = {}): NotificationSettings => ({
     thawEnabled,
     thawTime,
+    thawOutEnabled,
     cookingEnabled,
     cookingLeadMin: lead.trim() === '' ? Number.NaN : Number(lead),
     missingEnabled,
@@ -188,6 +191,18 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
             {timeError}
           </p>
         )}
+        <CheckboxRow
+          label="Avisarme para sacarlo de la nevera"
+          checked={thawOutEnabled}
+          onChange={(value) => {
+            setThawOutEnabled(value)
+            setSaved(false)
+            void commit(build({ thawOutEnabled: value }))
+          }}
+        />
+        <p className="-mt-2 text-label font-normal text-muted-foreground">
+          Una hora antes de la comida para la que se descongeló.
+        </p>
       </Card>
       <Card>
         <CardTitle>Antes de cocinar</CardTitle>

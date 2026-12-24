@@ -290,7 +290,7 @@ describe('nativePush', () => {
   it('subscribe: crea el canal, guarda el token y quita los listeners', async () => {
     emitToken('tok-123')
     const result = await nativePush.subscribe()
-    expect(result.data).toEqual({ channel: 'fcm', endpoint: 'tok-123' })
+    expect(result.data).toEqual({ channel: 'fcm', endpoint: 'tok-123', native_ui: true })
     expect(pluginMock.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: PUSH_CHANNEL_ID, importance: 4 }))
     expect((pluginMock.createChannel.mock.calls as unknown as Array<[{ id: string }]>).map(([channel]) => channel.id).sort()).toEqual(
       CHANNELS.map((channel) => channel.id).sort(),

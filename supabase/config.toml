@@ -424,5 +424,9 @@ verify_jwt = false
 verify_jwt = false
 
 # Fase 26: servidor MCP de solo lectura. Lo llaman Claude y Muse con su propio token (MCP_ACCESS_TOKEN), no con un JWT.
+# La llama quien abre el enlace, aún sin cuenta: comprueba ella misma la invitación.
+[functions.reader-signup]
+verify_jwt = false
+
 [functions.mcp]
 verify_jwt = false

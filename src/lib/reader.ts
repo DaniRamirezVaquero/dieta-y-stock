@@ -106,7 +106,8 @@ async function askReader<T>(body: ReaderRequest): Promise<Result<T>> {
 }
 const FUNCTION_NAME = 'reader'
 
-export const fetchReaderReport = (linkId: string): Promise<Result<ReaderReport>> => askReader({ view: 'report', linkId })
+export const fetchReaderReport = (linkId: string, dietId: string | null = null): Promise<Result<ReaderReport>> =>
+  askReader({ view: 'report', linkId, ...(dietId ? { dietId } : {}) })
 
 // Las direcciones de las fotos caducan a los 2 minutos: se piden al abrir «Fotos» y se descargan en el momento.
 export async function fetchReaderPhotos(linkId: string): Promise<Result<ReaderPhoto[]>> {

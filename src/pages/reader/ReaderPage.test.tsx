@@ -70,6 +70,30 @@ describe('ReaderPage', () => {
     expect(where()).toBe('/lector?ver=evolucion')
   })
 
+  it.each([390, 834, 1194, 1440])('a %i px elige una dieta anterior, la conserva al cambiar de apartado y no la pide dos veces', async (size) => {
+    window.innerWidth = size
+    mocks.report.mockImplementation((_link: string, dietId: string | null) => Promise.resolve({ data: readerReport({ dietId }), error: null }))
+    show()
+    await userEvent.selectOptions(await screen.findByLabelText('Dieta que ver'), 'd5')
+    expect(where()).toBe('/lector?dieta=d5')
+    expect(mocks.report).toHaveBeenLastCalledWith('link-1', 'd5')
+    expect(await screen.findByLabelText('Dieta que ver')).toHaveValue('d5')
+    await userEvent.click(screen.getByRole('button', { name: 'Dieta' }))
+    expect(where()).toBe('/lector?ver=dieta&dieta=d5')
+    await userEvent.selectOptions(screen.getByLabelText('Dieta que ver'), '')
+    expect(where()).toBe('/lector?ver=dieta')
+    await userEvent.selectOptions(await screen.findByLabelText('Dieta que ver'), 'd5')
+    expect(screen.getByLabelText('Dieta que ver')).toHaveValue('d5')
+    expect(mocks.report).toHaveBeenCalledTimes(2)
+  })
+
+  it('con una sola dieta y sin visita no hay nada que elegir', async () => {
+    mocks.report.mockResolvedValue({ data: readerReport({ visitFrom: null, diets: readerReport().diets.slice(-1) }), error: null })
+    show()
+    await screen.findAllByRole('heading', { level: 1 })
+    expect(screen.queryByLabelText('Dieta que ver')).toBeNull()
+  })
+
   it('solo pide las fotos al abrir su apartado', async () => {
     window.innerWidth = 390
     show()

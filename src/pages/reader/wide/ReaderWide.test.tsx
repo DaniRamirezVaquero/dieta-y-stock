@@ -30,6 +30,7 @@ function Harness({ report, initial, photos, onSignOut, log }: { report: ReaderRe
       }}
       day={day}
       onDay={setDay}
+      onScope={vi.fn()}
       photos={photos}
       onSignOut={onSignOut}
     />
@@ -168,7 +169,7 @@ it('en escritorio se cierra sesión desde la barra lateral y se ve la lista', as
 describe('casos límite', () => {
   it('sin visita lo dice y cuenta desde la dieta', () => {
     const base = readerReport()
-    view({ report: readerReport({ period: { ...base.period!, since: 'diet' } }) })
+    view({ report: readerReport({ visitFrom: null, period: { ...base.period!, since: 'diet' } }) })
     expect(screen.getByText(/Cuando Usuario 1 marque una al apuntar sus medidas/)).toBeInTheDocument()
   })
 
@@ -199,7 +200,7 @@ describe('casos límite', () => {
     const base = readerReport()
     const days = Array.from({ length: 28 }, (_, index) => ({ ...base.days[index % 14], date: addDays('2026-11-26', index) }))
     days[27] = { ...days[27], meals: [{ meal: 'lunch', state: 'none', planned: null, eaten: null, macros: null, approx: false }], extras: [], eaten: null, target: null }
-    view({ report: readerReport({ days, period: { from: '2026-10-01', to: '2026-12-23', since: 'visit', detailFrom: '2026-11-26' } }), width })
+    view({ report: readerReport({ days, period: { from: '2026-10-01', to: '2026-12-23', since: 'visit', ended: false, detailFrom: '2026-11-26' } }), width })
     expect(screen.getByText(/Comidas de los últimos 28 días/)).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /de (noviembre|diciembre):/ })).toHaveLength(28)
   })

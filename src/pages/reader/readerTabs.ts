@@ -24,6 +24,8 @@ export type ReaderViewProps = {
   onTab: (tab: ReaderTab, day?: string) => void
   // El día abierto (YYYY-MM-DD), en la dirección (`?dia=`); null = ninguno.
   day: string | null
+  // Cambia la dieta que se ve en detalle ('' = el periodo por defecto).
+  onScope: (scope: string) => void
   onDay: (day: string | null) => void
   photos: ReaderPhotosState
   onSignOut: () => void

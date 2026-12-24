@@ -63,6 +63,14 @@ describe('handler', () => {
     expect(mocks.filters).toContainEqual(['reader_user_id', 'lector'])
   })
 
+  it('pasa la dieta elegida; sin ella, el periodo por defecto', async () => {
+    await ask({ view: 'report', linkId: LINK, dietId: LINK })
+    expect(mocks.loadReport.mock.calls[0][2]).toBe(LINK)
+    await ask({ view: 'report', linkId: LINK })
+    expect(mocks.loadReport.mock.calls[1][2]).toBeNull()
+    expect((await ask({ view: 'report', dietId: 'otra' })).status).toBe(400)
+  })
+
   it('las fotos van aparte y un fallo no cuenta el motivo', async () => {
     expect(await (await ask({ view: 'photos' })).json()).toEqual({ photos: [] })
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})

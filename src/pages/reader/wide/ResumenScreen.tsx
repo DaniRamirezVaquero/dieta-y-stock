@@ -13,14 +13,14 @@ const TIMELINE: MatrixConfig = { meals: 'stack', kcal: { height: 126, base: 74, 
 const TOP = 3
 
 // Tablet horizontal: cuerpo, día a día, fin de semana y lo que más sumó, en una pantalla.
-export function ResumenScreen({ report, go, onList }: ScreenProps & { onList: () => void }) {
+export function ResumenScreen({ report, go, scope, onList }: ScreenProps & { onList: () => void }) {
   const summary = daysSummary(report)
   const items = offPlanItems(report.days)
   const lines = [bodyHeadline(bodyChange(report)), planHeadline(summary)]
   const sub = [periodText(report), detailLimitText(report)].filter(Boolean).join('. ')
   return (
     <>
-      <Header report={report} lines={lines.some(Boolean) ? lines : [`Resumen de ${report.person.name}`]} sub={sub} />
+      <Header report={report} lines={lines.some(Boolean) ? lines : [`Resumen de ${report.person.name}`]} sub={sub} scope={scope} />
       <div className="grid grid-cols-1 gap-3.5 min-[1150px]:grid-cols-[276px_minmax(0,1fr)]">
         <BodyPanel report={report} />
         {report.days.length === 0 ? (

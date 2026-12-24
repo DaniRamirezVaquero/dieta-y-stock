@@ -56,7 +56,8 @@ export type ReaderDiet = {
   onPlan: number
 }
 export type ReaderMenuMeal = { week: RotationWeek; weekday: Weekday; meal: MealType; free: boolean; options: string[] }
-export type ReaderMenu = { dietId: string; weeks: RotationWeek; currentWeek: RotationWeek; meals: ReaderMenuMeal[] }
+// `currentWeek`: null en una dieta que ya terminó.
+export type ReaderMenu = { dietId: string; weeks: RotationWeek; currentWeek: RotationWeek | null; meals: ReaderMenuMeal[] }
 export type ReaderPerson = {
   name: string
   age: number | null
@@ -67,9 +68,11 @@ export type ReaderPerson = {
 }
 export type ReaderPeriod = {
   from: string
-  // Ayer: hoy aún no ha terminado.
+  // Ayer (hoy aún no ha terminado) o el último día de una dieta anterior.
   to: string
-  // visit = última visita marcada; diet = sin visita, desde que empezó la dieta vigente.
+  // Una dieta anterior, elegida entera: el periodo no llega a hoy.
+  ended: boolean
+  // visit = última visita marcada; diet = una dieta entera (la elegida o, sin visita, la vigente).
   since: 'visit' | 'diet'
   // El primer día con detalle: más tarde que `from` si el periodo pasa de READER_MAX_DAYS.
   detailFrom: string
@@ -80,6 +83,10 @@ export type ReaderReport = {
   person: ReaderPerson
   target: ReaderTarget | null
   period: ReaderPeriod | null
+  // La dieta elegida para el detalle; null = el periodo por defecto.
+  dietId: string | null
+  // Desde cuándo contaría por defecto si hay una visita marcada; null = no la hay y cuenta la dieta vigente.
+  visitFrom: string | null
   days: ReaderDay[]
   // De la más antigua a la más nueva, desde la primera dieta de `diets`.
   measurements: ReaderMeasurement[]
@@ -87,13 +94,14 @@ export type ReaderReport = {
   pace: { kgPerWeek: number; expectedKgPerWeek: number | null; verdict: VerdictKind } | null
   // De la más antigua a la vigente.
   diets: ReaderDiet[]
+  // De la dieta elegida o, por defecto, de la vigente.
   menu: ReaderMenu | null
   // Cuántas fotos hay, sin las direcciones: se piden aparte al abrir «Fotos» y caducan enseguida.
   photoCount: number
 }
 export type ReaderPhoto = { day: string; pose: Pose; url: string }
 
-export type ReaderRequest = { view: 'report' | 'photos'; linkId?: string }
+export type ReaderRequest = { view: 'report' | 'photos'; linkId?: string; dietId?: string }
 
 // Cada día recalcula sus raciones: con más días la función se acercaría a su límite de CPU.
 export const READER_MAX_DAYS = 28

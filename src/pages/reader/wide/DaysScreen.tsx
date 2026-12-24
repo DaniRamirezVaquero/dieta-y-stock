@@ -13,7 +13,7 @@ const MATRIX: MatrixConfig = { meals: 'rows', kcal: { height: 102, base: 68, k: 
 type Props = ScreenProps & { day: string | null; onDay: (day: string | null) => void; mode: DetailMode; onMode: (mode: DetailMode) => void }
 
 // Tablet horizontal: la matriz de días y comidas y, debajo, el día elegido o todo lo que se salió del plan.
-export function DaysScreen({ report, day, onDay, mode, onMode }: Props) {
+export function DaysScreen({ report, scope, day, onDay, mode, onMode }: Props) {
   const summary = daysSummary(report)
   const chosen = selectedDay(report.days, day)
   const items = offPlanItems(report.days)
@@ -25,7 +25,7 @@ export function DaysScreen({ report, day, onDay, mode, onMode }: Props) {
   }
   return (
     <>
-      <Header report={report} lines={lines.some(Boolean) ? lines : ['Días']} sub={detailLimitText(report) ?? range} />
+      <Header report={report} lines={lines.some(Boolean) ? lines : ['Días']} sub={detailLimitText(report) ?? range} scope={scope} />
       {!chosen ? (
         <Empty title="Aún no hay días que mostrar" text={`Cuando ${report.person.name} importe su dieta y registre comidas, verás aquí qué comió cada día y qué se salió del plan.`} />
       ) : (

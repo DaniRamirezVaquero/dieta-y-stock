@@ -27,6 +27,9 @@ import {
   photoDays,
   photoHeadline,
   planHeadline,
+  noVisitText,
+  scopeOptions,
+  selectedScope,
   spanChange,
   weekendHeadline,
 } from './readerView'
@@ -61,6 +64,40 @@ describe('cuerpo', () => {
   })
 })
 
+describe('dieta anterior elegida', () => {
+  const past = readerReport({ dietId: 'd5', period: { from: '2026-11-26', to: '2026-12-09', since: 'diet', ended: true, detailFrom: '2026-11-26' } })
+  it('compara solo sus medidas, con la de justo al acabar', () => {
+    expect(bodyChange(past)).toMatchObject({ fromDay: '2026-11-26', toDay: '2026-12-10', source: 'measurements' })
+  })
+  it('sin medidas completas, la tendencia tampoco pasa de su último día', () => {
+    const change = bodyChange({ ...past, measurements: past.measurements.filter((item) => item.source === 'health_connect') })
+    expect(change?.source).toBe('trend')
+    expect(change!.toDay <= '2026-12-09').toBe(true)
+  })
+  it('lo dice con sus fechas y sin pedir que se marque una visita', () => {
+    expect(periodText(past)).toBe('Dieta anterior: del 26 de noviembre al 9 de diciembre, 14 días')
+    expect(noVisitText({ ...past, visitFrom: null })).toBeNull()
+  })
+})
+
+describe('qué dieta ver', () => {
+  it('con visita: desde la visita y luego cada dieta, de la vigente a la más antigua', () => {
+    const options = scopeOptions(report)
+    expect(options.map((item) => item.value)).toEqual(['', 'd6', 'd5', 'd4', 'd3', 'd2', 'd1'])
+    expect(options[0].label).toBe('Desde la última visita')
+    expect(options[1].label).toMatch(/^Dieta actual, desde el/)
+    expect(options[2].label).toMatch(/^Dieta del .+ al /)
+    expect(selectedScope(report)).toBe('')
+    expect(selectedScope(readerReport({ dietId: 'd6' }))).toBe('d6')
+  })
+  it('sin visita, la vigente es lo de por defecto y no sale dos veces', () => {
+    const noVisit = readerReport({ visitFrom: null })
+    expect(scopeOptions(noVisit).map((item) => item.value)).toEqual(['', 'd5', 'd4', 'd3', 'd2', 'd1'])
+    expect(selectedScope({ ...noVisit, dietId: 'd6' })).toBe('')
+    expect(selectedScope({ ...noVisit, dietId: 'd5' })).toBe('d5')
+  })
+})
+
 describe('días', () => {
   it('cuenta el plan sin las libres ni lo que falta por registrar', () => {
     expect(summary.all).toMatchObject({ days: 14, completeDays: 12, meals: 66, onPlan: 55, extras: 1 })
@@ -86,7 +123,7 @@ describe('días', () => {
   it('explica el periodo, y si el detalle no llega a todo', () => {
     expect(periodText(report)).toBe('Desde la última visita: del 10 de diciembre a hoy, 14 días')
     expect(detailLimitText(report)).toBeNull()
-    const long = readerReport({ period: { from: '2026-09-01', to: '2026-12-23', since: 'diet', detailFrom: '2026-12-10' } })
+    const long = readerReport({ period: { from: '2026-09-01', to: '2026-12-23', since: 'diet', ended: false, detailFrom: '2026-12-10' } })
     expect(periodText(long)).toMatch(/^Desde que empezó la dieta: del 1 de septiembre/)
     expect(detailLimitText(long)).toBe('Comidas de los últimos 14 días, desde el 10 de diciembre')
   })

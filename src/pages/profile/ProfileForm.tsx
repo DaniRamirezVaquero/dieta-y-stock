@@ -1,5 +1,4 @@
-import { Check } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useState, useId, type FormEvent, type ReactNode } from 'react'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { Segmented } from '@/components/Segmented'
@@ -7,9 +6,8 @@ import { SelectField } from '@/components/SelectField'
 import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { formatDay } from '@/lib/dates'
 import { formatDecimal, parseDecimal } from '@/lib/decimal'
-import { DEFAULT_PROTEIN_MIN_G_PER_KG, type Profile } from '@/lib/profiles'
+import { DEFAULT_LUNCH_SHARE_PCT, DEFAULT_PROTEIN_MIN_G_PER_KG, FAT_G_PER_KG, GOAL_ADJUSTMENT_PCT, PROTEIN_G_PER_KG, type Profile } from '@/lib/profiles'
 import {
   DEFAULT_FAT_G_PER_KG,
   DEFAULT_GOAL_ADJUSTMENT_PCT,
@@ -20,58 +18,72 @@ import {
   type TargetMode,
   type TargetStatus,
 } from '@/lib/targets'
-import { FAT_G_PER_KG, GOAL_ADJUSTMENT_PCT, PROTEIN_G_PER_KG } from '@/lib/profiles'
 import { paceOf } from '@/lib/recommendedTarget'
-import { RecommendedPanel } from './RecommendedPanel'
 import { cn } from '@/lib/utils'
 import { TEXT_LINK } from '../today/textLink'
 import { MealSettingsFields } from './MealSettingsFields'
-import { mealSettingsOf, type ProteinFood } from './mealSettings'
+import { mealSettingsOf, type MealSettings, type ProteinFood } from './mealSettings'
+import { ProfileGroupRow } from './ProfileGroupRow'
+import {
+  ACTIVITY_OPTIONS,
+  GOAL_OPTIONS,
+  GROUPS,
+  groupLines,
+  labelOf,
+  MODE_OPTIONS,
+  SEX_OPTIONS,
+  signedPct,
+  type GroupId,
+} from './profileGroups'
+import { RecommendedPanel } from './RecommendedPanel'
 
-const SEX_OPTIONS: ReadonlyArray<{ value: Sex; label: string }> = [
-  { value: 'female', label: 'Mujer' },
-  { value: 'male', label: 'Hombre' },
-]
-const ACTIVITY_OPTIONS: ReadonlyArray<{ value: ActivityLevel; label: string }> = [
-  { value: 'sedentary', label: 'Sedentario · sentado y sin entrenar' },
-  { value: 'semisedentary', label: 'Semisedentario · sentado y entreno 1–2 días' },
-  { value: 'light', label: 'Ligero · sentado y entreno 3–4 días' },
-  { value: 'moderate', label: 'Moderado · de pie o entreno 5–6 días' },
-  { value: 'high', label: 'Alto · trabajo físico o entreno a diario' },
-]
 // El factor mide el día entero: unas horas de gimnasio no compensan un día sentado.
 const ACTIVITY_HINT = 'Cuenta todo el día, no solo el gimnasio.'
 export const ACTIVITY_HINT_WITH_HEALTH = 'Se usa mientras falten datos de actividad.'
 const HEALTH_ACTIVITY_LABEL = 'Usar mi actividad real (Health Connect)'
 export const HEALTH_ACTIVITY_HINT = 'Con datos de al menos 4 de los últimos 7 días; si no, se usa el nivel de actividad.'
-const GOAL_OPTIONS: ReadonlyArray<{ value: BodyGoal; label: string }> = [
-  { value: 'lose_fat', label: 'Perder grasa' },
-  { value: 'maintain', label: 'Mantener' },
-  { value: 'gain_muscle', label: 'Ganar músculo' },
-]
-
-const MODE_OPTIONS: ReadonlyArray<{ value: TargetMode; label: string }> = [
-  { value: 'recommended', label: 'Recomendado' },
-  { value: 'manual', label: 'Manual' },
-]
 const SEX_HINT = 'Elige una opción: la fórmula de tu gasto cambia según el sexo.'
 export const SEX_MISSING = 'Falta elegir el sexo.'
 
 const clamp = (value: number, range: { min: number; max: number }) => Math.min(range.max, Math.max(range.min, value))
 const round = (value: number, digits: number) => Number(value.toFixed(digits))
 
-const labelOf = <T extends string>(options: ReadonlyArray<{ value: T; label: string }>, value: T): string =>
-  options.find((option) => option.value === value)?.label ?? value
-
-// «−20 %», «+10 %», «0 %».
-const signedPct = (value: number): string => `${value < 0 ? '−' : value > 0 ? '+' : ''}${formatDecimal(Math.abs(value))} %`
-
-function mealsSummary(profile: Profile): string {
-  const split = `Almuerzo ${formatDecimal(profile.lunchSharePct)} % · cena ${formatDecimal(100 - profile.lunchSharePct)} %`
-  if (!profile.shakeEnabled) return `${split} · sin batido`
-  const meal = profile.shakeMeal === 'mid_morning' ? 'la media mañana' : 'la merienda'
-  return `${split} · batido en ${meal}`
+type FormState = {
+  // En un perfil nuevo el sexo no viene elegido.
+  sex: Sex | ''
+  mode: TargetMode
+  birthDate: string
+  height: string
+  activityLevel: ActivityLevel
+  useHealthActivity: boolean
+  goal: BodyGoal
+  adjustment: string
+  protein: string
+  proteinMin: string
+  fat: string
+  meals: MealSettings
 }
+
+function formOf(profile: Profile | null): FormState {
+  return {
+    sex: profile?.sex ?? '',
+    mode: profile ? (profile.targetMode ?? 'manual') : 'recommended',
+    birthDate: profile?.birthDate ?? '',
+    height: profile ? formatDecimal(profile.heightCm) : '',
+    activityLevel: profile?.activityLevel ?? 'light',
+    useHealthActivity: profile?.useHealthActivity ?? false,
+    goal: profile?.goal ?? 'maintain',
+    adjustment: formatDecimal(profile?.goalAdjustmentPct ?? 0),
+    protein: formatDecimal(profile?.proteinGPerKg ?? DEFAULT_PROTEIN_G_PER_KG),
+    proteinMin: formatDecimal(profile?.proteinMinGPerKg ?? DEFAULT_PROTEIN_MIN_G_PER_KG),
+    fat: formatDecimal(profile?.fatGPerKg ?? DEFAULT_FAT_G_PER_KG),
+    meals: mealSettingsOf(profile),
+  }
+}
+
+// En Recomendado el ajuste, la proteína y la grasa no se escriben: no cuentan como cambios.
+const changesKey = (form: FormState): string =>
+  JSON.stringify(form.mode === 'recommended' ? { ...form, adjustment: '', protein: '', fat: '' } : form)
 
 type ProfileFormProps = {
   userId: string
@@ -85,55 +97,41 @@ type ProfileFormProps = {
   statusFor?: (draft: Profile) => TargetStatus
 }
 
+// #186: el perfil guardado se ve resumido por grupos y cada uno se edita en su sitio; uno nuevo pide solo lo necesario.
 export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed, statusFor }: ProfileFormProps) {
   const errorId = useId()
   const healthHintId = useId()
-  // En un perfil nuevo el sexo no viene elegido.
-  const [sex, setSex] = useState<Sex | ''>(profile?.sex ?? '')
+  const [form, setForm] = useState<FormState>(() => formOf(profile))
+  const [open, setOpen] = useState<GroupId | null>(null)
+  const [savedGroup, setSavedGroup] = useState<GroupId | null>(null)
+  // Se ha intentado salir de un grupo con cambios sin guardar.
+  const [blocked, setBlocked] = useState(false)
   const [sexError, setSexError] = useState(false)
-  const savedMode: TargetMode | null = profile ? (profile.targetMode ?? 'manual') : null
-  const [mode, setMode] = useState<TargetMode>(savedMode ?? 'recommended')
   // Valores por debajo del basal esperando confirmación (lo que se iba a guardar).
   const [confirming, setConfirming] = useState<string | null>(null)
-  const [birthDate, setBirthDate] = useState(profile?.birthDate ?? '')
-  const [height, setHeight] = useState(profile ? formatDecimal(profile.heightCm) : '')
-  const [activityLevel, setActivityLevel] = useState<ActivityLevel>(profile?.activityLevel ?? 'light')
-  const [useHealthActivity, setUseHealthActivity] = useState(profile?.useHealthActivity ?? false)
-  const [goal, setGoal] = useState<BodyGoal>(profile?.goal ?? 'maintain')
-  const [adjustment, setAdjustment] = useState(formatDecimal(profile?.goalAdjustmentPct ?? 0))
-  const [protein, setProtein] = useState(formatDecimal(profile?.proteinGPerKg ?? DEFAULT_PROTEIN_G_PER_KG))
-  const [proteinMin, setProteinMin] = useState(
-    formatDecimal(profile?.proteinMinGPerKg ?? DEFAULT_PROTEIN_MIN_G_PER_KG),
-  )
-  const [fat, setFat] = useState(formatDecimal(profile?.fatGPerKg ?? DEFAULT_FAT_G_PER_KG))
-  const [meals, setMeals] = useState(() => mealSettingsOf(profile))
   const [error, setError] = useState<string | null>(null)
-  // Lo último guardado: el aviso solo vale mientras el formulario siga igual.
-  const [savedAs, setSavedAs] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const { sex, mode, goal, adjustment, proteinMin, meals } = form
+  const savedMode: TargetMode | null = profile ? (profile.targetMode ?? 'manual') : null
+  const update = (change: Partial<FormState>) => setForm((current) => ({ ...current, ...change }))
 
   // El ajuste es de la persona: cambiar de objetivo no lo toca, y si el nuevo suele ir con otro, se ofrece.
-  // Solo en un perfil sin guardar y con el ajuste sin tocar no hay nada que conservar: toma el de su objetivo.
-  function chooseGoal(next: BodyGoal) {
-    if (!profile && parseDecimal(adjustment) === DEFAULT_GOAL_ADJUSTMENT_PCT[goal])
-      setAdjustment(formatDecimal(DEFAULT_GOAL_ADJUSTMENT_PCT[next]))
-    setGoal(next)
-  }
+  const chooseGoal = (next: BodyGoal) => update({ goal: next })
   const usual = DEFAULT_GOAL_ADJUSTMENT_PCT[goal]
   const offerUsual = goal !== (profile?.goal ?? 'maintain') && parseDecimal(adjustment) !== usual
 
   const draft: Profile = {
     userId,
     sex: sex || 'female',
-    birthDate,
-    heightCm: parseDecimal(height) ?? Number.NaN,
-    activityLevel,
-    useHealthActivity,
+    birthDate: form.birthDate,
+    heightCm: parseDecimal(form.height) ?? Number.NaN,
+    activityLevel: form.activityLevel,
+    useHealthActivity: form.useHealthActivity,
     goal,
     goalAdjustmentPct: parseDecimal(adjustment) ?? Number.NaN,
-    proteinGPerKg: parseDecimal(protein) ?? Number.NaN,
+    proteinGPerKg: parseDecimal(form.protein) ?? Number.NaN,
     proteinMinGPerKg: parseDecimal(proteinMin) ?? Number.NaN,
-    fatGPerKg: parseDecimal(fat) ?? Number.NaN,
+    fatGPerKg: parseDecimal(form.fat) ?? Number.NaN,
     lunchSharePct: parseDecimal(meals.lunchShare) ?? Number.NaN,
     shakeEnabled: meals.shakeEnabled,
     shakeMeal: meals.shakeMeal,
@@ -142,7 +140,6 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     targetMode: mode,
     targetOfferKcal: profile?.targetOfferKcal ?? null,
   }
-
   // Lo que saldría con estos datos; null si aún faltan o no hay medida.
   function statusOf(next: Profile) {
     if (!statusFor || !sex || !next.birthDate || !Number.isFinite(next.heightCm)) return null
@@ -165,36 +162,65 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     }
   }
   const values = mode === 'recommended' ? recommendedValues() : draft
-  const saved = savedAs === JSON.stringify(values)
   const asking = confirming === JSON.stringify(values)
+  const dirty = changesKey(form) !== changesKey(formOf(profile))
 
-  // Pasar a Manual desde Recomendado (o en un perfil nuevo) congela lo vigente; lo guardado en Manual no se toca.
+  // Pasar a Manual desde Recomendado congela lo vigente; lo guardado en Manual no se toca.
   function chooseMode(next: TargetMode) {
-    setMode(next)
-    if (next !== 'manual' || savedMode === 'manual') return
+    if (next !== 'manual' || savedMode === 'manual') return update({ mode: next })
     const current = statusOf({ ...draft, targetMode: 'recommended' })
-    if (!current) {
-      if (!profile) setAdjustment(formatDecimal(DEFAULT_GOAL_ADJUSTMENT_PCT[goal]))
-      return
-    }
+    if (!current) return update({ mode: next })
     const { target } = current
     // Sobre las kcal finales: la corrección se reinicia al cambiar de modo y así no hay salto.
     const pct = clamp(round((target.kcal / target.tdeeKcal - 1) * 100, 1), GOAL_ADJUSTMENT_PCT)
     const proteinG = clamp(round(current.proteinGPerKg, 2), PROTEIN_G_PER_KG)
-    setAdjustment(formatDecimal(pct))
-    setProtein(formatDecimal(proteinG, 2))
-    setFat(formatDecimal(clamp(round(current.fatGPerKg, 2), FAT_G_PER_KG), 2))
-    setProteinMin(formatDecimal(Math.min(parseDecimal(proteinMin) ?? proteinG, proteinG), 2))
+    update({
+      mode: next,
+      adjustment: formatDecimal(pct),
+      protein: formatDecimal(proteinG, 2),
+      fat: formatDecimal(clamp(round(current.fatGPerKg, 2), FAT_G_PER_KG), 2),
+      proteinMin: formatDecimal(Math.min(parseDecimal(proteinMin) ?? proteinG, proteinG), 2),
+    })
+  }
+
+  // Deja el formulario como lo guardado y abre ese grupo (o ninguno).
+  function show(group: GroupId | null) {
+    setForm(formOf(profile))
+    setOpen(group)
+    setBlocked(false)
+    setConfirming(null)
+    setError(null)
+  }
+
+  function toggle(group: GroupId) {
+    if (saving) return
+    if (open && dirty) {
+      setBlocked(true)
+      return
+    }
+    setSavedGroup(null)
+    show(open === group ? null : group)
+  }
+
+  // Manual por debajo del basal: se pregunta, nunca se bloquea. Desde otro grupo, solo si ese cambio mueve el objetivo.
+  function needsConfirmation(): boolean {
+    if (mode !== 'manual' || !status || status.target.kcal >= status.target.bmrKcal) return false
+    if (open === 'goal') return true
+    const before = profile ? statusOf(profile) : null
+    return !before || before.target.kcal !== status.target.kcal || before.target.bmrKcal !== status.target.bmrKcal
   }
 
   async function save() {
+    const group = open ?? 'data'
     setConfirming(null)
+    setBlocked(false)
     setSaving(true)
-    setSavedAs(null)
     const message = await onSubmit(values)
     setSaving(false)
     setError(message)
-    setSavedAs(message === null ? JSON.stringify(values) : null)
+    if (message !== null) return
+    setSavedGroup(group)
+    setOpen(null)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -203,50 +229,77 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
       setSexError(true)
       return
     }
-    // Manual por debajo del basal: se pregunta, nunca se bloquea.
-    if (mode === 'manual' && status && status.target.kcal < status.target.bmrKcal && !asking) {
+    if (needsConfirmation() && !asking) {
       setConfirming(JSON.stringify(values))
       return
     }
     await save()
   }
 
-  return (
-    <Card>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1.5">
-          <Segmented label="Sexo" showLabel options={SEX_OPTIONS} value={sex as Sex} onChange={setSex} />
-          {sexError && !sex && (
-            <p role="alert" className="text-label font-normal text-destructive">
-              {SEX_HINT}
-            </p>
-          )}
-        </div>
-        <Field
-          label="Nacimiento"
-          type="date"
-          required
-          value={birthDate}
-          onChange={(event) => setBirthDate(event.target.value)}
+  const sexField = (
+    <div className="flex flex-col gap-1.5">
+      <Segmented label="Sexo" showLabel inPanel options={SEX_OPTIONS} value={sex as Sex} onChange={(next) => update({ sex: next })} />
+      {sexError && !sex && (
+        <p role="alert" className="text-label font-normal text-destructive">
+          {SEX_HINT}
+        </p>
+      )}
+    </div>
+  )
+  const birthAndHeight = (
+    <div className="grid grid-cols-[3fr_2fr] gap-2 [&>*]:min-w-0">
+      <Field
+        label="Nacimiento"
+        type="date"
+        required
+        value={form.birthDate}
+        onChange={(event) => update({ birthDate: event.target.value })}
+      />
+      <Field
+        label="Altura (cm)"
+        type="text"
+        inputMode="decimal"
+        required
+        className="tabular-nums"
+        value={form.height}
+        onChange={(event) => update({ height: event.target.value })}
+      />
+    </div>
+  )
+  const activityFields = (
+    <>
+      <SelectField
+        label="Actividad"
+        hint={form.useHealthActivity ? ACTIVITY_HINT_WITH_HEALTH : ACTIVITY_HINT}
+        options={ACTIVITY_OPTIONS}
+        value={form.activityLevel}
+        onChange={(activityLevel) => update({ activityLevel })}
+      />
+      <div>
+        <CheckboxRow
+          label={HEALTH_ACTIVITY_LABEL}
+          checked={form.useHealthActivity}
+          onChange={(useHealthActivity) => update({ useHealthActivity })}
+          aria-describedby={healthHintId}
         />
-        <Field
-          label="Altura (cm)"
-          type="text"
-          inputMode="decimal"
-          required
-          className="tabular-nums"
-          value={height}
-          onChange={(event) => setHeight(event.target.value)}
-        />
-        <SelectField label="Actividad" hint={useHealthActivity ? ACTIVITY_HINT_WITH_HEALTH : ACTIVITY_HINT} options={ACTIVITY_OPTIONS} value={activityLevel} onChange={setActivityLevel} />
-        <div>
-          <CheckboxRow label={HEALTH_ACTIVITY_LABEL} checked={useHealthActivity} onChange={setUseHealthActivity} aria-describedby={healthHintId} />
-          <p id={healthHintId} className="text-label font-normal text-muted-foreground">
-            {HEALTH_ACTIVITY_HINT}
-          </p>
-        </div>
-        <Segmented label="Objetivo" options={GOAL_OPTIONS} value={goal} onChange={chooseGoal} />
-        <Segmented label="Cómo se calcula" showLabel options={MODE_OPTIONS} value={mode} onChange={chooseMode} />
+        <p id={healthHintId} className="text-label font-normal text-muted-foreground">
+          {HEALTH_ACTIVITY_HINT}
+        </p>
+      </div>
+    </>
+  )
+  const goalSelector = <Segmented label="Objetivo" inPanel options={GOAL_OPTIONS} value={goal} onChange={chooseGoal} />
+  const errorMessage = error && (
+    <p id={errorId} role="alert" className="px-1 text-body text-destructive">
+      {error}
+    </p>
+  )
+
+  const fields: Record<GroupId, () => ReactNode> = {
+    goal: () => (
+      <>
+        {goalSelector}
+        <Segmented label="Cómo se calcula" showLabel inPanel options={MODE_OPTIONS} value={mode} onChange={chooseMode} />
         {mode === 'recommended' ? (
           <RecommendedPanel status={status} sexChosen={sex !== ''} />
         ) : (
@@ -258,23 +311,23 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
                 inputMode="decimal"
                 className="tabular-nums"
                 value={adjustment}
-                onChange={(event) => setAdjustment(event.target.value)}
+                onChange={(event) => update({ adjustment: event.target.value })}
               />
               <Field
                 label="Proteína (g/kg)"
                 type="text"
                 inputMode="decimal"
                 className="tabular-nums"
-                value={protein}
-                onChange={(event) => setProtein(event.target.value)}
+                value={form.protein}
+                onChange={(event) => update({ protein: event.target.value })}
               />
               <Field
                 label="Grasa (g/kg)"
                 type="text"
                 inputMode="decimal"
                 className="tabular-nums"
-                value={fat}
-                onChange={(event) => setFat(event.target.value)}
+                value={form.fat}
+                onChange={(event) => update({ fat: event.target.value })}
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -293,7 +346,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
               <button
                 type="button"
                 className={cn(TEXT_LINK, 'self-start text-left')}
-                onClick={() => setAdjustment(formatDecimal(usual))}
+                onClick={() => update({ adjustment: formatDecimal(usual) })}
               >
                 Lo habitual en «{labelOf(GOAL_OPTIONS, goal)}» es {signedPct(usual)}. Usarlo
               </button>
@@ -307,27 +360,92 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
           inputMode="decimal"
           className="tabular-nums"
           value={proteinMin}
-          onChange={(event) => setProteinMin(event.target.value)}
+          onChange={(event) => update({ proteinMin: event.target.value })}
         />
-        <MealSettingsFields
-          value={meals}
-          onChange={(change) => setMeals((current) => ({ ...current, ...change }))}
-          proteinFoods={proteinFoods}
-          foodsFailed={foodsFailed}
-        />
-        <StickySaveBar>
-          {error && (
-            <p id={errorId} role="alert" className="px-1 text-body text-destructive">
-              {error}
+      </>
+    ),
+    meals: () => (
+      <MealSettingsFields
+        value={meals}
+        onChange={(change) => setForm((current) => ({ ...current, meals: { ...current.meals, ...change } }))}
+        proteinFoods={proteinFoods}
+        foodsFailed={foodsFailed}
+      />
+    ),
+    activity: () => activityFields,
+    data: () => (
+      <>
+        {sexField}
+        {birthAndHeight}
+      </>
+    ),
+  }
+
+  if (!profile) {
+    return (
+      <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+        <Card>
+          <p className="text-body text-muted-foreground">Con estos datos calculamos tu objetivo diario.</p>
+          {sexField}
+          {birthAndHeight}
+          {activityFields}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-label" aria-hidden>
+              Objetivo
+            </span>
+            {goalSelector}
+          </div>
+          <div className="flex flex-col gap-1 rounded-inner bg-secondary px-3 py-2.5">
+            <p className="text-body font-[650]">Lo demás ya viene puesto</p>
+            <p className="text-label font-normal text-muted-foreground">
+              Cálculo recomendado, proteína mínima de {formatDecimal(DEFAULT_PROTEIN_MIN_G_PER_KG)} g/kg, almuerzo{' '}
+              {formatDecimal(DEFAULT_LUNCH_SHARE_PCT)} % y sin batido. Cuando guardes, podrás cambiarlo aquí mismo.
             </p>
-          )}
+          </div>
+        </Card>
+        <StickySaveBar>
+          {errorMessage}
           {sexError && !sex && (
             <p role="alert" className="px-1 text-body text-destructive">
               {SEX_MISSING}
             </p>
           )}
-          {asking && status && (
-            <div role="group" aria-label="Confirmar objetivo por debajo del basal" className="flex flex-col gap-2 rounded-card bg-warning-soft p-3 text-warning-foreground">
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Guardando…' : 'Guardar perfil'}
+          </Button>
+        </StickySaveBar>
+      </form>
+    )
+  }
+
+  const lines = groupLines(profile, proteinFoods)
+  return (
+    <Card className="gap-0 divide-y divide-border py-0.5">
+      {GROUPS.map(({ id, title }) => (
+        <ProfileGroupRow
+          key={id}
+          id={id}
+          title={title}
+          lines={lines[id]}
+          open={open === id}
+          saved={savedGroup === id}
+          onToggle={() => toggle(id)}
+        >
+          {open === id && (
+            <form onSubmit={handleSubmit} className="flex flex-col gap-3 pt-1 pb-4">
+              {fields[id]()}
+              {errorMessage}
+              {blocked && dirty && (
+                <p
+                  role="alert"
+                  ref={(node) => node?.scrollIntoView?.({ block: 'nearest' })}
+                  className="rounded-inner bg-warning-soft px-3 py-2.5 text-body text-warning-foreground"
+                >
+                  Guarda o cancela los cambios de «{title}» antes de abrir otro grupo.
+                </p>
+              )}
+              {asking && status ? (
+                      <div role="group" aria-label="Confirmar objetivo por debajo del basal" className="flex flex-col gap-2 rounded-card bg-warning-soft p-3 text-warning-foreground">
               <p className="text-body font-[650] tabular-nums">¿Guardar {formatDecimal(status.target.kcal, 0)} kcal al día?</p>
               <p className="text-body tabular-nums">
                 Son {formatDecimal(status.target.bmrKcal - status.target.kcal, 0)} menos que tu basal ({formatDecimal(status.target.bmrKcal, 0)}), lo
@@ -342,23 +460,25 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
                 </Button>
               </div>
             </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Button type="submit" className="min-h-11 flex-1" disabled={saving}>
+                    {saving ? 'Guardando…' : 'Guardar'}
+                  </Button>
+                  <Button type="button" variant="outline" className="min-h-11" disabled={saving} onClick={() => show(null)}>
+                    Cancelar
+                  </Button>
+                </div>
+              )}
+            </form>
           )}
-          {saved && (
-            <p role="status" className="flex items-center gap-1.5 px-1 text-body font-[650] text-primary">
-              <Check className="size-5" strokeWidth={1.9} aria-hidden />
-              Perfil guardado.
-            </p>
-          )}
-          <Button type="submit" disabled={saving}>
-            {saving ? 'Guardando…' : 'Guardar perfil'}
-          </Button>
-        </StickySaveBar>
-      </form>
+        </ProfileGroupRow>
+      ))}
     </Card>
   )
 }
 
-export function ProfileReadOnly({ profile }: { profile: Profile | null }) {
+export function ProfileReadOnly({ profile, proteinFoods }: { profile: Profile | null; proteinFoods: ProteinFood[] }) {
   if (!profile) {
     return (
       <Card>
@@ -366,26 +486,12 @@ export function ProfileReadOnly({ profile }: { profile: Profile | null }) {
       </Card>
     )
   }
-  const rows: ReadonlyArray<[string, string]> = [
-    ['Sexo', labelOf(SEX_OPTIONS, profile.sex)],
-    ['Nacimiento', formatDay(profile.birthDate)],
-    ['Altura', `${formatDecimal(profile.heightCm)} cm`],
-    ['Actividad', labelOf(ACTIVITY_OPTIONS, profile.activityLevel)],
-    ['Actividad real', profile.useHealthActivity ? 'Sí' : 'No'],
-    ['Objetivo', labelOf(GOAL_OPTIONS, profile.goal)],
-    ['Cálculo', labelOf(MODE_OPTIONS, profile.targetMode ?? 'manual')],
-    ['Comidas', mealsSummary(profile)],
-  ]
+  const lines = groupLines(profile, proteinFoods)
   return (
-    <Card>
-      <dl className="flex flex-col gap-2">
-        {rows.map(([term, description]) => (
-          <div key={term} className="flex justify-between gap-3">
-            <dt className="text-body text-muted-foreground">{term}</dt>
-            <dd className="text-body font-[650] tabular-nums">{description}</dd>
-          </div>
-        ))}
-      </dl>
+    <Card className="gap-0 divide-y divide-border py-0.5">
+      {GROUPS.map(({ id, title }) => (
+        <ProfileGroupRow key={id} id={id} title={title} lines={lines[id]} />
+      ))}
     </Card>
   )
 }

@@ -36,24 +36,25 @@ const MEASUREMENT: Measurement = {
 }
 
 describe('ProfileForm: modo y sexo (#72)', () => {
-  const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
+  const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  const saveNew = () => userEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
+  const openGoal = () => userEvent.click(screen.getByRole('button', { name: /^Objetivo/ }))
 
   it('un perfil nuevo no trae sexo y no se guarda sin elegirlo', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn(async () => null)
     render(<ProfileForm userId="u1" profile={null} onSubmit={onSubmit} proteinFoods={[]} statusFor={READY} />)
     expect(screen.getByRole('button', { name: 'Mujer' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: 'Recomendado' })).toHaveAttribute('aria-pressed', 'true')
     await user.type(screen.getByLabelText('Nacimiento'), '1996-05-10')
     await user.type(screen.getByLabelText('Altura (cm)'), '178')
-    await save()
+    await saveNew()
 
     expect(onSubmit).not.toHaveBeenCalled()
     expect(screen.getByText('Falta elegir el sexo.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Hombre' }))
     await user.click(screen.getByRole('button', { name: 'Perder grasa' }))
-    await save()
+    await saveNew()
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ sex: 'male', targetMode: 'recommended', goalAdjustmentPct: -20, proteinGPerKg: 1.8, fatGPerKg: 0.82 }),
     )
@@ -62,6 +63,7 @@ describe('ProfileForm: modo y sexo (#72)', () => {
   it('pasar a Manual congela los valores vigentes', async () => {
     const user = userEvent.setup()
     render(<ProfileForm userId="u1" profile={{ ...profile, goal: 'lose_fat', heightCm: 178, birthDate: '1996-05-10', targetMode: 'recommended' }} onSubmit={vi.fn(async () => null)} proteinFoods={[]} statusFor={READY} />)
+    await openGoal()
     await user.click(screen.getByRole('button', { name: 'Manual' }))
 
     expect(screen.getByLabelText('Ajuste (%)')).toHaveValue('-20')
@@ -73,6 +75,7 @@ describe('ProfileForm: modo y sexo (#72)', () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn(async () => null)
     render(<ProfileForm userId="u1" profile={{ ...profile, goalAdjustmentPct: -35 }} onSubmit={onSubmit} proteinFoods={[]} statusFor={READY} />)
+    await openGoal()
     await save()
     expect(onSubmit).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
@@ -84,26 +87,36 @@ describe('ProfileForm: modo y sexo (#72)', () => {
   })
 })
 
-describe('ProfileForm', () => {
-  it('quita «Perfil guardado.» en cuanto se cambia un campo de texto', async () => {
+describe('ProfileForm: aviso de basal desde otro grupo (#186)', () => {
+  const low = { ...profile, goalAdjustmentPct: -35 }
+
+  it('no pregunta si el cambio no mueve el objetivo y sí si lo mueve', async () => {
     const user = userEvent.setup()
-    renderForm()
-    await user.click(screen.getByRole('button', { name: 'Guardar perfil' }))
-    expect(await screen.findByText('Perfil guardado.')).toBeInTheDocument()
+    const onSubmit = vi.fn(async () => null)
+    render(<ProfileForm userId="u1" profile={low} onSubmit={onSubmit} proteinFoods={[]} statusFor={READY} />)
 
-    await user.type(screen.getByLabelText('Altura (cm)'), '1')
+    await user.click(screen.getByRole('button', { name: /^Comidas y batido/ }))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(onSubmit).toHaveBeenCalledTimes(1)
 
-    expect(screen.queryByText('Perfil guardado.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Actividad/ }))
+    await user.selectOptions(screen.getByLabelText('Actividad'), 'sedentary')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(screen.getByRole('group', { name: 'Confirmar objetivo por debajo del basal' })).toBeInTheDocument()
+    expect(onSubmit).toHaveBeenCalledTimes(1)
   })
+})
 
-  it('lo quita también al cambiar una opción de un selector de botones', async () => {
+describe('ProfileForm', () => {
+  it('quita «Guardado» al abrir otro grupo', async () => {
     const user = userEvent.setup()
     renderForm()
-    await user.click(screen.getByRole('button', { name: 'Guardar perfil' }))
-    await screen.findByText('Perfil guardado.')
+    await user.click(screen.getByRole('button', { name: /^Tus datos/ }))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Guardado')
 
-    await user.click(screen.getByText('Perder grasa'))
+    await user.click(screen.getByRole('button', { name: /^Objetivo/ }))
 
-    expect(screen.queryByText('Perfil guardado.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })

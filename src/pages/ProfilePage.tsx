@@ -243,7 +243,10 @@ function ProfileContent({
             foodsFailed={foodsFailed}
           />
         ) : (
-          <ProfileReadOnly profile={profile} />
+          <>
+            <ProfileReadOnly profile={profile} proteinFoods={proteinFoods} />
+            <p className="pt-3 text-body text-muted-foreground">Solo {member.displayName} puede cambiar sus datos.</p>
+          </>
         )}
       </Section>
 
@@ -263,9 +266,6 @@ function ProfileContent({
         <Card className="gap-0 py-1">
           <LinkRow icon={TrendingDown} label="Progreso: peso, medidas e historial" to={progressPath(member.userId)} />
         </Card>
-        {!canEdit && (
-          <p className="pt-3 text-body text-muted-foreground">Solo {member.displayName} puede cambiar sus datos.</p>
-        )}
       </Section>
 
       {/* El acceso lo da cada persona a lo suyo: ni el admin lo ve en el perfil de otra. */}

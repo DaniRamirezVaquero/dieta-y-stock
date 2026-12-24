@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { addMeasurementFromProfile, createHousehold, PASSWORD, pickOption, signUp } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, PASSWORD, pickOption, signUp, createManualProfile, saveProfileGroup } from './helpers.js'
 
 const DIET_JSON = readFileSync('src/test/fixtures/dieta-hoy.json', 'utf-8')
 // La dieta de prueba con una media mañana de yogur, para probar el batido que la sustituye.
@@ -40,9 +40,9 @@ async function fillProfile(page: Page, birthDate: string, height: string) {
   await page.getByLabel('Altura (cm)').fill(height)
 }
 
+// Guarda el perfil nuevo (nace en Recomendado) y lo pasa a Manual.
 async function saveProfile(page: Page) {
-  await page.getByRole('button', { name: 'Guardar perfil' }).click()
-  await expect(page.getByText('Perfil guardado.')).toBeVisible()
+  await createManualProfile(page)
 }
 
 async function addMeasurement(page: Page, weight: string, bodyFat: string) {
@@ -123,12 +123,15 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
-  await page.getByRole('button', { name: 'Manual' }).click()
   await fillProfile(page, '1990-05-10', '178')
+  await saveProfile(page)
+  await page.getByRole('button', { name: /^Objetivo/ }).click()
   await page.getByLabel('Proteína (g/kg)').fill('2,6')
+  await saveProfileGroup(page)
+  await page.getByRole('button', { name: /^Comidas y batido/ }).click()
   await page.getByRole('checkbox', { name: 'Usar el batido de whey' }).check()
   await expect(page.getByRole('button', { name: /^Proteína del batido/ })).toContainText('Proteína whey')
-  await saveProfile(page)
+  await saveProfileGroup(page)
   await addMeasurement(page, '83', '22')
 
   await page.goto('/mas/dietas/importar')
@@ -147,7 +150,6 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await page.getByRole('link', { name: 'Perfil de Laura' }).click()
   await page.getByRole('button', { name: 'Mujer' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
-  await page.getByRole('button', { name: 'Manual' }).click()
   await fillProfile(page, '1992-03-01', '165')
   await saveProfile(page)
   await addMeasurement(page, '60', '28')
@@ -246,10 +248,13 @@ async function setupBatidoDay(page: Page, testInfo: { project: { name: string } 
   await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
-  await page.getByRole('button', { name: 'Manual' }).click()
   await fillProfile(page, '1990-05-10', '178')
+  await saveProfile(page)
+  await page.getByRole('button', { name: /^Objetivo/ }).click()
   await page.getByLabel('Proteína (g/kg)').fill(opts.target)
   await page.getByLabel('Proteína mínima (g/kg)').fill(opts.min)
+  await saveProfileGroup(page)
+  await page.getByRole('button', { name: /^Comidas y batido/ }).click()
   await page.getByRole('checkbox', { name: 'Usar el batido de whey' }).check()
   await expect(page.getByRole('button', { name: /^Proteína del batido/ })).toContainText('Proteína whey')
   if (opts.replacesMidMorning) {
@@ -257,7 +262,7 @@ async function setupBatidoDay(page: Page, testInfo: { project: { name: string } 
     await page.getByRole('checkbox', { name: 'El batido sustituye a la comida' }).check()
     await shotBoth(page, testInfo, 'perfil-ajuste')
   }
-  await saveProfile(page)
+  await saveProfileGroup(page)
   await addMeasurement(page, '83', '22')
 
   await page.goto('/mas/dietas/importar')

@@ -1,3 +1,4 @@
+import { AwayRulesSkeleton } from '@/components/screenSkeletons'
 import { useEffect, useRef, useState } from 'react'
 import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
@@ -158,7 +159,7 @@ export function AwayRules({ open, householdId, people, userId, isAdmin, onChange
     >
       {opened && (
         <>
-          {list.status === 'loading' && <p className="text-body text-muted-foreground">Cargando las reglas…</p>}
+          {list.status === 'loading' && <AwayRulesSkeleton />}
           {list.status === 'failed' && (
             <div className="flex flex-col gap-2">
               <p role="alert" className="text-body text-destructive">

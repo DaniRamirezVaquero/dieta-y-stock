@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { Field } from '@/components/Field'
-import { Loading } from '@/components/Loading'
+import { FoodsSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
 import { Badge } from '@/components/ui/badge'
@@ -169,7 +169,7 @@ export function FoodsPage() {
           </Button>
         }
       />
-      {!foods && !failed && <Loading />}
+      {!foods && !failed && <FoodsSkeleton />}
       {failed && (
         <p role="alert" className="text-body text-destructive">
           No hemos podido cargar los alimentos. Vuelve a intentarlo en un momento.

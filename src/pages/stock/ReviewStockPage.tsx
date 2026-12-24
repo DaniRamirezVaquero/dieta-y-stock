@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useBlocker, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { ReviewStockSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { SearchBox } from '@/components/SearchBox'
 import { StickySaveBar } from '@/components/StickySaveBar'
@@ -184,7 +184,7 @@ export function ReviewStockPage() {
             onChange={(next) => setParams({ [FILTER_PARAM]: next }, { replace: true, preventScrollReset: true })}
           />
         )}
-        {!data && !loadError && <Loading />}
+        {!data && !loadError && <ReviewStockSkeleton />}
         {loadError && <PlanLoadError message={loadError} onRetry={() => void reload()} />}
         {isEmpty && (
           <Card>

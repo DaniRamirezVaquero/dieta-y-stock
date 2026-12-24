@@ -2,8 +2,9 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
+import { PageHeader } from '@/components/PageHeader'
 import { useAutoImport } from '@/import/useAutoImport'
-import { Loading } from '@/components/Loading'
+import { ImportDietSkeleton } from '@/components/screenSkeletons'
 import { todayISO } from '@/lib/dates'
 import { proposeImportDrink } from '@/lib/dietChoices'
 import { applyGenerics } from '@/lib/dietGenerics'
@@ -204,7 +205,15 @@ export function ImportDietPage() {
       </>
     )
   }
-  if (!loaded) return <Loading />
+  if (!loaded) {
+    return (
+      <>
+        <BackLink to={ROUTES.diets} label="Dietas" />
+        <PageHeader title="Importar dieta" subtitle="Sube el PDF, el Word o el JSON." />
+        <ImportDietSkeleton />
+      </>
+    )
+  }
   const { catalog, diets, latestDrink } = loaded
 
   function handleReview() {

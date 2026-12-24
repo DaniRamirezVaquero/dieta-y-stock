@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { HealthSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
@@ -212,7 +212,7 @@ export function HealthPage({ platform = healthPlatform() }: HealthPageProps) {
     <>
       <BackLink to={ROUTES.more} label="Más" />
       <PageHeader title="Salud" subtitle="Peso, grasa y actividad desde tu móvil." />
-      {kind === 'loading' && <Loading />}
+      {kind === 'loading' && <HealthSkeleton />}
       {kind !== 'loading' && (
         <div className="flex flex-col gap-2">
           <Card>

@@ -1,3 +1,4 @@
+import { ProfileSkeleton } from '@/components/screenSkeletons'
 import { ArrowLeft, TrendingDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
@@ -347,6 +348,7 @@ export function ProfilePage() {
           </Button>
         }
       />
+      {state.status === 'loading' && <ProfileSkeleton />}
       {state.status === 'failed' && (
         <p role="alert" className="text-body text-destructive">
           No hemos podido cargar el perfil. Vuelve a intentarlo en un momento.

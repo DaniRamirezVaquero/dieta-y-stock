@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { EditorSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { deleteDish, dishToDraft, emptyDishDraft, fetchDish, saveDish, validateDishDraft, type DishDraft } from '@/lib/dishes'
 import { fetchFoods, type Food } from '@/lib/foods'
@@ -57,7 +57,15 @@ export function DishFormPage() {
       </>
     )
   }
-  if (!draft || !foods) return <Loading />
+  if (!draft || !foods) {
+    return (
+      <>
+        <BackLink to={ROUTES.dishes} label="Platos" />
+        <PageHeader title={dishId ? 'Editar plato' : 'Nuevo plato'} />
+        <EditorSkeleton />
+      </>
+    )
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

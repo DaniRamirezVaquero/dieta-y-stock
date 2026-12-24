@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { DishDetailSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { ShownQuantityText } from '@/components/ShownQuantityText'
 import { Badge } from '@/components/ui/badge'
@@ -50,7 +50,14 @@ export function DishDetailPage() {
       </>
     )
   }
-  if (!dish) return <Loading />
+  if (!dish) {
+    return (
+      <>
+        <BackLink to={ROUTES.dishes} label="Platos" />
+        <DishDetailSkeleton />
+      </>
+    )
+  }
 
   const lines = dishRecipeLines(dish)
   const totalServing = dishTotalServingText(dish)

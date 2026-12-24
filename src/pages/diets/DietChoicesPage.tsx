@@ -2,7 +2,7 @@ import { Fragment, useEffect } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { DietChoicesSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { mondayOf, todayISO } from '@/lib/dates'
@@ -151,7 +151,15 @@ export function DietChoicesPage() {
       </>
     )
   }
-  if (!data) return <Loading />
+  if (!data) {
+    return (
+      <>
+        <BackLink to={ROUTES.diets} label="Dietas" />
+        <PageHeader title="Elige tus opciones" />
+        <DietChoicesSkeleton />
+      </>
+    )
+  }
 
   return (
     <>

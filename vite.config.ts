@@ -17,6 +17,9 @@ export default defineConfig({
       workbox: {
         globIgnores: ['**/pdf.worker*', '**/pdf-*.js', '**/lib-*.js'],
         importScripts: ['share-target.js', 'push-handler.js'],
+        // El paquete principal pasa de los 2 MiB que Workbox precachea por defecto y el build falla.
+        // Partirlo por rutas está apuntado como issue.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
       manifest: {
         name: 'Táper',

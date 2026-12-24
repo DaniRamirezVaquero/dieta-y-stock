@@ -1,3 +1,4 @@
+import { ProteinWeekSkeleton } from '@/components/screenSkeletons'
 import { Check, ChevronRight, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -55,7 +56,7 @@ export function ProteinWeekCard({ householdId, profile, target }: Props) {
   return (
     <Card aria-busy={state.status === 'loading'}>
       <CardTitle>Proteína · últimos {PROTEIN_WEEK_DAYS} días</CardTitle>
-      {state.status === 'loading' && <p className="text-body text-muted-foreground">Calculando…</p>}
+      {state.status === 'loading' && <ProteinWeekSkeleton />}
       {state.status === 'failed' && (
         <>
           <p role="alert" className="text-body text-destructive">

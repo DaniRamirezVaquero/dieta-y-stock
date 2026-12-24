@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, FileText, Printer } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
-import { Loading } from '@/components/Loading'
+import { PrintPlanSkeleton } from '@/components/screenSkeletons'
 import { Button } from '@/components/ui/button'
 import { addDays } from '@/lib/dates'
 import { buildFridgeSheet, fridgeWeekTitle } from '@/lib/fridgeSheet'
@@ -91,7 +91,7 @@ export function PrintPlanPage() {
 
         {loadError && <PlanLoadError message={loadError} onRetry={reload} />}
         {!sheet ? (
-          !loadError && <Loading />
+          !loadError && <PrintPlanSkeleton />
         ) : printable ? (
           <>
             <p className="pb-3.5 text-[13px] text-muted-foreground">{sheet.dietNames} · lo que dice la dieta para almuerzo y cena</p>

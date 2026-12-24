@@ -4,7 +4,7 @@ import { BackButton } from '@/components/BackLink'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { FloatingNotice } from '@/components/FloatingNotice'
-import { Loading } from '@/components/Loading'
+import { OwnOptionFormSkeleton } from '@/components/screenSkeletons'
 import { NativeSelect } from '@/components/NativeSelect'
 import { SEARCH_SELECT_TRIGGER } from '@/components/SearchSelect'
 import { Segmented } from '@/components/Segmented'
@@ -487,7 +487,7 @@ export function OwnOptionForm({
           </Button>
         </Card>
       ) : !catalog ? (
-        <Loading />
+        <OwnOptionFormSkeleton />
       ) : (
         <form ref={form} noValidate onSubmit={submit} className="flex flex-col gap-3">
           {onMealChange && (

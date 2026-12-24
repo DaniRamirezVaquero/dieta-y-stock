@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { OwnOptionsSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { RowMenu } from '@/components/RowMenu'
 import { Button } from '@/components/ui/button'
@@ -65,7 +65,7 @@ export function OwnOptionsPage() {
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      {!options && !failed && <Loading />}
+      {!options && !failed && <OwnOptionsSkeleton />}
       {failed && (
         <p role="alert" className="text-body text-destructive">
           {LOAD_ERROR}

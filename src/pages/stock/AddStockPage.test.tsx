@@ -492,6 +492,7 @@ describe('AddStockPage', () => {
     await createInSubview('Pollo')
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya tienes un alimento con ese nombre.')
     await userEvent.click(screen.getByRole('button', { name: 'Volver a añadir al stock' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
     expect(await screen.findByRole('heading', { name: 'Añadir al stock' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Alimento')).toHaveFocus())
   })
@@ -505,6 +506,7 @@ describe('AddStockPage', () => {
     await createInSubview('Primero')
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Volver a añadir al stock' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
     await createInSubview('Otro')
 
     await waitFor(() => expect(mocks.createFood).toHaveBeenCalledTimes(2))

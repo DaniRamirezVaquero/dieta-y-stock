@@ -185,6 +185,7 @@ describe('ReceiptPage', () => {
     await createForLine('DEO ROLL.ON')
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Volver al ticket' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
     await createForLine('PECHUGA 2 UND', 'Pechuga nueva')
 
     await waitFor(() => expect(mocks.createFood).toHaveBeenCalledTimes(2))

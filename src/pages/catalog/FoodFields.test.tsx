@@ -94,7 +94,7 @@ describe('FoodFields: orden y avisos', () => {
     const mercadona = screen.getByRole('heading', { name: 'Producto de Mercadona' })
     expect(follows(name, mercadona)).toBe(true)
     expect(follows(mercadona, screen.getByText('Tipo'))).toBe(true)
-    expect(follows(screen.getByText('Tipo'), screen.getByRole('heading', { name: 'Por 100 g en crudo' }))).toBe(true)
+    expect(follows(screen.getByText('Tipo'), screen.getByRole('heading', { name: 'Por 100 g tal como se compra' }))).toBe(true)
   })
 
   it('pinta nameNotice justo debajo del nombre', () => {
@@ -365,7 +365,7 @@ describe('FoodFields: más ajustes', () => {
   })
 
   it('«Rinde al descongelar» sale si se descongela y se esconde en «hay / no hay» o «se usa sin descongelar»', async () => {
-    render(<Harness />)
+    render(<Harness initial={{ location: 'freezer' }} />)
     await userEvent.click(toggle())
     await userEvent.type(screen.getByLabelText('Rinde al descongelar (%)'), '72')
     expect(current.thawYieldPct).toBe('72')
@@ -374,6 +374,18 @@ describe('FoodFields: más ajustes', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Se usa sin descongelar/ }))
     await userEvent.click(screen.getByRole('radio', { name: 'Hay o no hay' }))
     expect(screen.queryByLabelText('Rinde al descongelar (%)')).toBeNull()
+  })
+
+  it('lo de descongelar no sale en un alimento de despensa, salvo que ya esté marcado', async () => {
+    const { unmount } = render(<Harness />)
+    await userEvent.click(toggle())
+    expect(screen.queryByRole('checkbox', { name: /Se usa sin descongelar/ })).toBeNull()
+    expect(screen.queryByLabelText('Rinde al descongelar (%)')).toBeNull()
+    unmount()
+
+    render(<Harness initial={{ thawNeeded: false }} />)
+    await userEvent.click(toggle())
+    expect(screen.getByRole('checkbox', { name: /Se usa sin descongelar/ })).toBeChecked()
   })
 
   it('«Abierto, va a» marca que se tocó, se propone para la leche y se esconde en «hay / no hay»', async () => {
@@ -417,7 +429,7 @@ describe('FoodFields: más ajustes', () => {
     render(<Harness invalidField="purchaseStepG" />)
     expect(toggle()).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-    await waitFor(() => expect(screen.getByLabelText('Múltiplo de compra (g)')).toHaveFocus())
+    await waitFor(() => expect(screen.getByLabelText('Se compra de cuánto en cuánto (g)')).toHaveFocus())
   })
 
   it('un campo inválido de los visibles no abre el panel y se enfoca', async () => {

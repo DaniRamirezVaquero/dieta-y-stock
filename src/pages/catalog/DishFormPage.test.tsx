@@ -462,6 +462,7 @@ describe('DishFormPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya tienes un alimento con ese nombre.')
 
     await userEvent.click(screen.getByRole('button', { name: 'Volver al plato' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
     expect(screen.getByLabelText('Alimento')).toHaveTextContent('Elige un alimento')
   })
 
@@ -476,6 +477,7 @@ describe('DishFormPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar y usar' }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Volver al plato' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
 
     await pickOption(screen.getAllByLabelText('Alimento')[1], 'Crear alimento nuevo…')
     await fillNewFood('Huevo')

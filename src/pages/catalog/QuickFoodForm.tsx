@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { BackButton } from '@/components/BackLink'
 import { KindCards } from '@/components/KindCards'
+import { LeaveConfirm } from '@/components/LeaveConfirm'
 import { PageHeader } from '@/components/PageHeader'
 import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
@@ -48,6 +49,9 @@ export function QuickFoodForm({
   const errorId = useId()
   // Lo que ya se sabe del alimento (nombre, tienda…) también propone «Cómo se gasta» y «Abierto dura».
   const [draft, setDraft] = useState(() => ({ ...initial, ...withStockProposal(initial, {}) }))
+  // Borrador tal como se abrió: si cambia, «Volver» pregunta antes de descartarlo.
+  const [opened] = useState(() => JSON.stringify(draft))
+  const [confirmingLeave, setConfirmingLeave] = useState(false)
   const [validation, setValidation] = useState<FailureDetail | null>(null)
   const householdFoods = useHouseholdFoods()
 
@@ -72,7 +76,8 @@ export function QuickFoodForm({
 
   return (
     <>
-      <BackButton onClick={onCancel} label={backLabel} />
+      <BackButton onClick={() => (JSON.stringify(draft) === opened ? onCancel() : setConfirmingLeave(true))} label={backLabel} />
+      {confirmingLeave && <LeaveConfirm question="¿Salir sin guardar el alimento?" onStay={() => setConfirmingLeave(false)} onLeave={onCancel} />}
       <PageHeader title="Nuevo alimento" subtitle={context} focusOnMount />
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {onSwitchToHome && (

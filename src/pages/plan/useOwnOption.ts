@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { choicesInput, draftFromDiet, offeredOptions, toggleOption } from '@/lib/dietChoices'
+import { LIGHT_MEALS } from '@/lib/dietOptions'
 import { setDietChoices, type Diet, type DietChoicesInput } from '@/lib/diets'
 import { createOwnOption, duplicateOf, type OwnOption, type OwnOptionInput } from '@/lib/ownOption'
-import { savePlan } from '@/lib/plan'
+import { savePlan, setPersonChoices } from '@/lib/plan'
 import type { PlannedMeal } from '@/lib/planResolve'
 import type { PlanWeek } from '@/lib/planWeek'
-import { batchExitNotice, ownOptionFailedNotice, ownOptionNotice } from './planText'
+import { todayMealPath } from '@/routes/paths'
+import {
+  batchExitNotice,
+  ownOptionFailedNotice,
+  ownOptionNotice,
+  ownOptionTodayNotice,
+  seeInTodayLabel,
+} from './planText'
+import type { PlanNotice } from './usePlanActions'
 
 // Solo marca esa fila: el borrador sale de las marcas guardadas tal cual (sin normalizar bloques) y la bebida del
 // desayuno no se toca (sin elegir sigue sin elegir).
@@ -18,17 +27,22 @@ export function markOnly(diet: Diet, optionId: string): DietChoicesInput {
 
 export const mealParam = (meal: { date: string; meal: string }) => `${meal.date}.${meal.meal}`
 
+type Message = { key: string } & Pick<PlanNotice, 'text' | 'action'>
+
 type UseOwnOption = {
   householdId: string | undefined
   monday: string
+  // El «hoy» de la app (respeta el inicio del día) y quién mira: deciden el aviso con «Ver … en Hoy».
+  today: string
+  viewerId: string | undefined
   // El resultado se dice en la tarjeta de la comida, junto al botón al que vuelve el foco.
-  announce: (message: { key: string; text: string }) => void
+  announce: (message: Message) => void
   messageKey: (meal: PlannedMeal) => string
   reload: () => Promise<void>
 }
 
 // «Nueva opción» es una ruta (?opcion=<fecha>.<comida>): el atrás del móvil vuelve al plan y un refresco la conserva.
-export function useOwnOption({ householdId, monday, announce, messageKey, reload }: UseOwnOption) {
+export function useOwnOption({ householdId, monday, today, viewerId, announce, messageKey, reload }: UseOwnOption) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -43,7 +57,7 @@ export function useOwnOption({ householdId, monday, announce, messageKey, reload
   const openParam = useRef(param)
   const previous = useRef<string | null>(null)
   // Se anuncia con la tarjeta ya pintada: una región que nace con el texto dentro no se lee.
-  const pending = useRef<{ key: string; text: string } | null>(null)
+  const pending = useRef<Message | null>(null)
 
   useEffect(() => {
     openParam.current = param
@@ -67,19 +81,58 @@ export function useOwnOption({ householdId, monday, announce, messageKey, reload
     else setParams({ semana: monday }, { replace: true })
   }
 
+  // Deja la opción elegida ese día para `recipients`. Para toda la casa es la elección de la casa (y ninguna propia la
+  // tapa); para una sola persona, la suya, y las demás conservan exactamente lo que comían. `remarked`: se ha marcado
+  // en la dieta una fila que no lo estaba, así que la opción por defecto del bloque puede cambiar.
+  const select = async (week: PlanWeek, meal: PlannedMeal, optionId: string, recipients: string[], everyone: boolean, remarked: boolean, dropped: Array<{ date: string; meal: PlannedMeal['meal'] }>) => {
+    const at = { date: meal.date, meal: meal.meal }
+    if (everyone) {
+      const chosen = await savePlan(householdId!, [{ ...at, optionId }], dropped)
+      const overrides = week.people.filter((person) => meal.personOptions[person.userId])
+      if (chosen.error || overrides.length === 0) return chosen
+      return setPersonChoices(householdId!, overrides.map(({ userId }) => ({ ...at, userId, optionId: null })))
+    }
+    // Sin elección guardada, lo que toca sale del turno o de la primera marcada, y una opción más lo cambia: se fija
+    // lo que había para quienes siguen la de la casa.
+    const stored = week.records.choices.some((choice) => choice.date === meal.date && choice.meal === meal.meal && choice.optionId)
+    if (!stored && meal.option && (remarked || LIGHT_MEALS.includes(meal.meal))) {
+      const pinned = await savePlan(householdId!, [{ ...at, optionId: meal.option.id }], [])
+      if (pinned.error) return pinned
+    }
+    return setPersonChoices(householdId!, recipients.map((userId) => ({ ...at, userId, optionId })))
+  }
+
+  // «para Ana», «para los dos»; con una sola persona en casa no hace falta decirlo.
+  const whoText = (week: PlanWeek, recipients: string[], everyone: boolean): string => {
+    if (week.people.length < 2) return ''
+    if (everyone) return week.people.length === 2 ? ' para los dos' : ' para todos'
+    return ` para ${week.people.find((person) => person.userId === recipients[0])?.name ?? ''}`
+  }
+
   // Elegida ya la opción para ese día: si no iba a la tanda de ese plato, la comida sale de ella; se espera a la
   // semana nueva (así la tarjeta ya enseña la opción al volver) y se dice en la tarjeta.
-  const choose = async (week: PlanWeek, meal: PlannedMeal, optionId: string, name: string, dishIds: string[]) => {
+  const choose = async (week: PlanWeek, meal: PlannedMeal, optionId: string, name: string, dishIds: string[], recipients: string[], remarked = false) => {
     const target = mealParam(meal)
+    const everyone = recipients.length === 0 || recipients.length >= week.people.length
     const batch = week.records.batches.find((candidate) => candidate.id === meal.batchId)
-    const leaves = batch && !dishIds.includes(batch.dishId)
+    // Una sola persona con otra opción ya sale sola de la tanda (batchOptOuts).
+    const leaves = everyone && batch && !dishIds.includes(batch.dishId)
     const dropped = leaves ? [{ date: meal.date, meal: meal.meal }] : []
-    const chosen = await savePlan(householdId!, [{ date: meal.date, meal: meal.meal, optionId }], dropped)
+    const chosen = await select(week, meal, optionId, recipients, everyone, remarked, dropped)
     await reload()
     const dish = leaves ? week.dishes.get(batch.dishId) : undefined
     const exit =
       !chosen.error && batch && dish ? ` ${batchExitNotice(meal, dish.name, batch.meals.length <= 2)}` : ''
-    const message = { key: messageKey(meal), text: ownOptionNotice(name, meal.date, !chosen.error) + exit }
+    const key = messageKey(meal)
+    const forViewerOnly = week.people.length < 2 || (!everyone && recipients[0] === viewerId)
+    const message: Message =
+      !chosen.error && meal.date === today
+        ? {
+            key,
+            text: ownOptionTodayNotice(name, whoText(week, recipients, everyone)) + exit,
+            action: { label: seeInTodayLabel(meal.meal), to: todayMealPath(meal.meal, forViewerOnly ? 'mine' : 'house') },
+          }
+        : { key, text: ownOptionNotice(name, meal.date, !chosen.error) + exit }
     if (openParam.current !== target) {
       announce(message)
       return
@@ -105,7 +158,7 @@ export function useOwnOption({ householdId, monday, announce, messageKey, reload
 
   // Crea la opción de la casa, la lleva a la dieta y la deja elegida ese día. Un nombre repetido no crea nada: el
   // formulario ofrece usar o editar la existente.
-  const save = (week: PlanWeek, meal: PlannedMeal, input: OwnOptionInput) =>
+  const save = (week: PlanWeek, meal: PlannedMeal, input: OwnOptionInput, recipients: string[]) =>
     working(meal, input.name, async () => {
       const created = await createOwnOption(
         householdId!,
@@ -117,12 +170,12 @@ export function useOwnOption({ householdId, monday, announce, messageKey, reload
       const optionId = created.data.optionId
       if (!optionId) return { message: 'No se ha podido llevar a esta dieta. Inténtalo de nuevo.' }
       const dishIds = input.items.flatMap((item) => ('dishId' in item ? [item.dishId] : []))
-      await choose(week, meal, optionId, input.name, dishIds)
+      await choose(week, meal, optionId, input.name, dishIds, recipients)
       return null
     })
 
   // «Usar la existente»: la elige para ese día y, si estaba desmarcada en esta dieta, la marca.
-  const useExisting = (week: PlanWeek, meal: PlannedMeal, diet: Diet, existing: OwnOption) =>
+  const useExisting = (week: PlanWeek, meal: PlannedMeal, diet: Diet, existing: OwnOption, recipients: string[]) =>
     working(meal, existing.name, async () => {
       const row = meal.slot.allOptions.find((candidate) => candidate.ownOptionId === existing.id && !candidate.archived)
       if (!row) return { message: 'Esa opción no está en esta dieta. Edítala o cámbiale el nombre a la tuya.' }
@@ -131,7 +184,7 @@ export function useOwnOption({ householdId, monday, announce, messageKey, reload
         if (result.error) return { message: result.error.message }
       }
       const dishIds = existing.items.flatMap((item) => (item.dishId ? [item.dishId] : []))
-      await choose(week, meal, row.id, existing.name, dishIds)
+      await choose(week, meal, row.id, existing.name, dishIds, recipients, !row.selected)
       return null
     })
 

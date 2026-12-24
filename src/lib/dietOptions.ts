@@ -63,6 +63,7 @@ const plainItem = (item: RawItem): DietItem => ({
   amount: item.amount,
   unitName: item.unitName,
   unitGrams: item.unitGrams,
+  ...(item.mainRole ? { mainRole: item.mainRole } : {}),
 })
 
 // Los «o» de una opción, en el orden en que aparecen. Si un grupo no tuviera ninguno elegido, manda el primero.

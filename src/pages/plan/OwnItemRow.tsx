@@ -1,13 +1,16 @@
-import { Carrot, CookingPot, Trash2 } from 'lucide-react'
+import { BookOpen, Carrot, CookingPot, Pencil, Trash2 } from 'lucide-react'
 import { Field } from '@/components/Field'
 import { NativeSelect } from '@/components/NativeSelect'
 import { FoodSearchSelect } from '@/components/FoodSearchSelect'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { estimatedServingG } from '@/lib/dayPortions'
+import { mealWithArticle, type MealType } from '@/lib/dietLabels'
+import type { MainItemRole } from '@/lib/diets'
 import type { Food } from '@/lib/foods'
 import type { SearchOption } from '@/lib/optionSearch'
 import type { FoodPrefill } from '@/lib/productDraft'
-import type { OwnItemDraft, OwnTarget } from '@/lib/ownOption'
+import { requiresMains, type OwnItemDraft, type OwnTarget } from '@/lib/ownOption'
 
 type OwnItemRowProps = {
   item: OwnItemDraft
@@ -23,11 +26,45 @@ type OwnItemRowProps = {
   onChange: (item: OwnItemDraft) => void
   onRemove: () => void
   onCreateFood: (prefill: FoodPrefill) => void
+  meal: MealType
+  // Almuerzo y cena: lo que le falta a la opción, dicho en la fila de su primer plato.
+  mainsIssue?: MainsIssue
+  onMarkDish: () => void
+  onChangeDish: () => void
+}
+
+export type MainsIssue = {
+  title: string
+  detail: string
+  markLabel: string
+  help: string
+}
+
+const ROLE_OPTIONS = [
+  { value: 'main_protein', label: 'Proteína' },
+  { value: 'main_carb', label: 'Hidrato' },
+  { value: 'fixed', label: 'Fijo' },
+] as const
+
+// Lo que dice bajo el nombre una fila de alimento suelto.
+function looseSubtitle(item: OwnItemDraft, food: Food): string {
+  if (item.role) return 'Alimento suelto · se ajusta a cada persona'
+  if (item.amount.trim() !== '') return 'Alimento suelto · la misma cantidad para cada persona'
+  const estimate = food.isStaple ? null : estimatedServingG(food)
+  return estimate === null
+    ? 'Alimento suelto · sin cantidad, no cuenta en las kcal'
+    : `Alimento suelto · sin cantidad, cuenta una ración estimada de ≈ ${estimate} g`
+}
+
+function roleHint(item: OwnItemDraft, food: Food, meal: MealType): string | undefined {
+  if (item.role) return `Los gramos se calculan para cada persona, según lo que toca en ${mealWithArticle(meal)}.`
+  const counts = item.amount.trim() !== '' || (!food.isStaple && estimatedServingG(food) !== null)
+  return counts ? 'No se ajusta: se cuenta primero y lo demás se reparte con lo que queda.' : undefined
 }
 
 // Un plato o un alimento de la opción. Vacía, es el selector de lo que se pidió con su botón (plato de la biblioteca o
 // alimento suelto); elegida, dice qué es. Los alimentos llevan cantidad (o ninguna) y unidad.
-export function OwnItemRow({ item, number, foods, dishes, food, isNew, error, onChange, onRemove, onCreateFood }: OwnItemRowProps) {
+export function OwnItemRow({ item, number, foods, dishes, food, isNew, error, onChange, onRemove, onCreateFood, meal, mainsIssue, onMarkDish, onChangeDish }: OwnItemRowProps) {
   const dish = dishes.find((candidate) => candidate.value === item.target)
   const chosen = food?.name ?? dish?.label
   const errorId = `own-error-${item.key}`
@@ -95,16 +132,24 @@ export function OwnItemRow({ item, number, foods, dishes, food, isNew, error, on
             {isNew && <Badge>Nuevo</Badge>}
           </span>
           <span className="text-label font-normal text-muted-foreground">
-            {food
-              ? item.amount.trim() === ''
-                ? 'Alimento suelto · sin cantidad, no cuenta en las kcal'
-                : 'Alimento suelto'
-              : 'Plato · se ajusta a cada persona'}
+            {food ? looseSubtitle(item, food) : 'Plato · se ajusta a cada persona'}
           </span>
         </div>
         {remove}
       </div>
-      {food && (
+      {food && (!requiresMains(meal) || item.role) && (
+        <NativeSelect
+          label="Papel"
+          options={ROLE_OPTIONS}
+          value={item.role ?? 'fixed'}
+          hint={roleHint(item, food, meal)}
+          onChange={(value) => {
+            const role: MainItemRole | undefined = value === 'fixed' ? undefined : value
+            onChange(role ? { ...item, role, amount: '', unitId: '' } : { ...item, role })
+          }}
+        />
+      )}
+      {food && !item.role && (
         <div className="grid grid-cols-2 items-start gap-2">
           <Field
             label="Cantidad"
@@ -124,10 +169,29 @@ export function OwnItemRow({ item, number, foods, dishes, food, isNew, error, on
           />
         </div>
       )}
-      {error && (
-        <p id={errorId} role="alert" className="text-body text-destructive">
-          {error}
-        </p>
+      {mainsIssue ? (
+        <>
+          <p role="alert" className="text-body text-destructive">
+            <strong className="font-[650]">{mainsIssue.title}</strong> {mainsIssue.detail}
+          </p>
+          <div className="flex flex-col gap-2">
+            <Button type="button" variant="outline" data-own-fix onClick={onMarkDish}>
+              <Pencil strokeWidth={1.9} aria-hidden />
+              {mainsIssue.markLabel}
+            </Button>
+            <Button type="button" variant="outline" onClick={onChangeDish}>
+              <BookOpen strokeWidth={1.9} aria-hidden />
+              Elegir otro plato
+            </Button>
+          </div>
+          <p className="text-label font-normal text-muted-foreground">{mainsIssue.help}</p>
+        </>
+      ) : (
+        error && (
+          <p id={errorId} role="alert" className="text-body text-destructive">
+            {error}
+          </p>
+        )
       )}
     </li>
   )

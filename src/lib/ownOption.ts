@@ -3,7 +3,8 @@ import { parseDecimal } from '@/lib/decimal'
 import { formatQuarter, parseAmount } from '@/lib/fractions'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { LIGHT_MEALS } from '@/lib/dietOptions'
-import type { Diet, DietSlot } from '@/lib/diets'
+import type { Diet, DietSlot, MainItemRole } from '@/lib/diets'
+import { isMainRole, type Dish } from '@/lib/dishes'
 import type { Food } from '@/lib/foods'
 import { failure, success, type Failure, type Result } from '@/lib/result'
 import { markPlanChanged } from '@/lib/scheduleSignal'
@@ -19,9 +20,19 @@ const AMOUNT_MAX = 9999.99
 // Un plato o un alimento elegido en el formulario ('' = sin elegir todavía).
 export type OwnTarget = '' | `dish:${string}` | `food:${string}`
 // `kind`: qué se está eligiendo mientras la fila está vacía (el botón con el que se añadió).
-export type OwnItemDraft = { key: string; target: OwnTarget; amount: string; unitId: string; kind?: 'dish' | 'food' }
+// `role`: papel de un alimento suelto en comidas ligeras; sin él es «Fijo» (cantidad opcional).
+export type OwnItemDraft = {
+  key: string
+  target: OwnTarget
+  amount: string
+  unitId: string
+  kind?: 'dish' | 'food'
+  role?: MainItemRole
+}
 export type OwnOptionDraft = { name: string; allDays: boolean; items: OwnItemDraft[] }
-export type OwnItemInput = { dishId: string } | { foodId: string; amount: number | null; unitId: string | null }
+export type OwnItemInput =
+  | { dishId: string }
+  | { foodId: string; amount: number | null; unitId: string | null; mainRole?: MainItemRole }
 export type OwnOptionInput = { name: string; description?: string; allDays: boolean; items: OwnItemInput[] }
 
 // En las comidas ligeras se tienen varias opciones y se elige cada día; en comida y cena, lo normal es una por día.
@@ -52,6 +63,8 @@ function parseItem(item: OwnItemDraft, foods: Map<string, Food>): Result<OwnItem
 
   const food = foods.get(id)
   if (!food) return failure('Ese alimento ya no existe. Elige otro.', field)
+  // Con papel, la cantidad la calcula la app.
+  if (item.role) return success({ foodId: id, amount: null, unitId: null, mainRole: item.role })
   if (item.amount.trim() === '') return success({ foodId: id, amount: null, unitId: null })
   const unitId = food.units.some((unit) => unit.id === item.unitId) ? item.unitId : null
   // En una unidad casera se admiten fracciones («½», «1 1/2»); en gramos, decimales.
@@ -62,8 +75,50 @@ function parseItem(item: OwnItemDraft, foods: Map<string, Food>): Result<OwnItem
   return success({ foodId: id, amount, unitId })
 }
 
+// En almuerzo y cena no se añaden alimentos sueltos y la opción necesita proteína e hidrato principales.
+export const requiresMains = (meal: MealType): boolean => !LIGHT_MEALS.includes(meal)
+
+export type MissingMains = { protein: boolean; carb: boolean }
+
+// Qué principal falta entre todos los platos de la opción (pueden venir de platos distintos).
+export function missingMains(items: OwnItemDraft[], dishes: readonly Dish[]): MissingMains {
+  const chosen = new Set(items.map((item) => item.target))
+  const roles = new Set(
+    dishes
+      .filter((dish) => chosen.has(`dish:${dish.id}`))
+      .flatMap((dish) => dish.ingredients.map((ingredient) => ingredient.role))
+      .filter(isMainRole),
+  )
+  return { protein: !roles.has('main_protein'), carb: !roles.has('main_carb') }
+}
+
+export const missingMainsText = ({ protein, carb }: MissingMains): string =>
+  protein && carb
+    ? 'la proteína y el hidrato principales'
+    : protein
+      ? 'la proteína principal'
+      : 'el hidrato principal'
+
+// La regla de almuerzo y cena. `keptKeys`: los alimentos sueltos que la opción ya tenía (se pueden conservar o quitar).
+export type MainsRule = { meal: MealType; dishes: readonly Dish[]; keptKeys: ReadonlySet<string> }
+
+function mainsFailure(items: OwnItemDraft[], rule: MainsRule): Failure | null {
+  const loose = items.find((item) => item.target.startsWith('food:') && !rule.keptKeys.has(item.key))
+  if (loose) {
+    const where = rule.meal === 'lunch' ? 'En el almuerzo' : 'En la cena'
+    return failure(`${where} no se añaden alimentos sueltos: quítalo y elige o crea un plato.`, itemField(loose.key))
+  }
+  const missing = missingMains(items, rule.dishes)
+  if (!missing.protein && !missing.carb) return null
+  const dish = items.find((item) => item.target.startsWith('dish:'))
+  return failure(
+    dish ? `A la opción le falta ${missingMainsText(missing)}.` : 'Añade un plato con proteína e hidrato principales.',
+    dish ? itemField(dish.key) : 'items',
+  )
+}
+
 // El primer error, con su campo ('name', 'items' o 'item:<key>') para llevar allí el foco.
-export function validateOwnOption(draft: OwnOptionDraft, foods: Food[]): Result<OwnOptionInput> {
+export function validateOwnOption(draft: OwnOptionDraft, foods: Food[], rule?: MainsRule): Result<OwnOptionInput> {
   const name = draft.name.trim()
   if (name === '') return failure('Ponle un nombre a la opción.', 'name')
   if (name.length > OWN_NAME_MAX) return failure(`El nombre no puede pasar de ${OWN_NAME_MAX} letras.`, 'name')
@@ -77,12 +132,21 @@ export function validateOwnOption(draft: OwnOptionDraft, foods: Food[]): Result<
     if (parsed.error) return parsed
     items.push(parsed.data)
   }
+  const broken = rule && mainsFailure(draft.items, rule)
+  if (broken) return broken
   return success({ name, allDays: draft.allDays, items })
 }
 
 const rpcItems = (items: OwnItemInput[]) =>
   items.map((item) =>
-    'dishId' in item ? { dish_id: item.dishId } : { food_id: item.foodId, amount: item.amount, unit_id: item.unitId },
+    'dishId' in item
+      ? { dish_id: item.dishId }
+      : {
+          food_id: item.foodId,
+          amount: item.amount,
+          unit_id: item.unitId,
+          ...(item.mainRole ? { main_role: item.mainRole } : {}),
+        },
   )
 
 // Un error de las RPC de opciones propias. En un duplicado (`duplicate_own_option`) trae `duplicateOf`: el id de la
@@ -135,6 +199,7 @@ export type OwnOptionItem = {
   unitId: string | null
   unitName: string | null
   unitGrams: number | null
+  mainRole?: MainItemRole
 }
 // Una opción propia de la casa: de una comida, no de una dieta ni de un bloque.
 export type OwnOption = {
@@ -188,6 +253,7 @@ type OwnRow = {
     unit_id: string | null
     dish_id: string | null
     food_id: string | null
+    main_role?: MainItemRole | null
     dishes: { name: string } | null
     foods: { name: string } | null
     food_units: { name: string; grams: number } | null
@@ -195,7 +261,7 @@ type OwnRow = {
 }
 
 const OWN_COLUMNS =
-  'id, meal, name, description, created_at, updated_at, own_option_items(id, position, amount, unit_id, dish_id, food_id, dishes(name), foods(name), food_units(name, grams))'
+  'id, meal, name, description, created_at, updated_at, own_option_items(id, position, amount, unit_id, dish_id, food_id, main_role, dishes(name), foods(name), food_units(name, grams))'
 
 const toOwnOption = (row: OwnRow): OwnOption => ({
   id: row.id,
@@ -215,6 +281,7 @@ const toOwnOption = (row: OwnRow): OwnOption => ({
       unitId: item.unit_id,
       unitName: item.food_units?.name ?? null,
       unitGrams: item.food_units?.grams ?? null,
+      ...(item.main_role ? { mainRole: item.main_role } : {}),
     })),
 })
 
@@ -294,6 +361,7 @@ export function ownOptionDraft(option: OwnOption, newKey: () => string, allDays 
       target: item.dishId ? `dish:${item.dishId}` : `food:${item.foodId ?? ''}`,
       amount: item.amount === null ? '' : (formatQuarter(item.amount) ?? String(item.amount)),
       unitId: item.unitId ?? '',
+      ...(item.mainRole ? { role: item.mainRole } : {}),
     })),
   }
 }

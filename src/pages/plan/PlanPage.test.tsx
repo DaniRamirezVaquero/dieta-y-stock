@@ -84,7 +84,7 @@ let records: PlanRecords
 let diets: Diet[]
 
 function setup(url = `/plan?semana=${MONDAY}`) {
-  const router = createMemoryRouter([{ path: '/plan', element: <PlanPage /> }, { path: '/mas/dietas/importar', element: <p>Importar</p> }, { path: '/mas/opciones-propias/:id', element: <p>Editar</p> }], {
+  const router = createMemoryRouter([{ path: '/', element: <p>Hoy</p> }, { path: '/plan', element: <PlanPage /> }, { path: '/mas/dietas/importar', element: <p>Importar</p> }, { path: '/mas/opciones-propias/:id', element: <p>Editar</p> }], {
     initialEntries: [url],
   })
   render(<RouterProvider router={router} />)
@@ -1064,6 +1064,7 @@ describe('PlanPage opciones propias', () => {
     await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
     await user.click(screen.getByRole('button', { name: /^Alimento 1 / }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Jamón' }))
+    await user.click(screen.getByRole('button', { name: 'Los dos' }))
   }
   const submit = (user: ReturnType<typeof userEvent.setup>) =>
     user.click(screen.getByRole('button', { name: 'Añadir opción' }))
@@ -1085,7 +1086,7 @@ describe('PlanPage opciones propias', () => {
       { slotId: 's-bk', allDays: true },
     )
     expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: MONDAY, meal: 'breakfast', optionId: 'o-propia' }], [])
-    expect(await screen.findByText('Opción «Mi tostada» añadida y elegida para el lunes 2 nov.')).toBeInTheDocument()
+    expect(await screen.findByText('«Mi tostada» añadida y elegida hoy para los dos.')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /Mi tostada/ })).toBeChecked()
     expect(screen.getByText('Propia')).toBeInTheDocument()
     await waitFor(async () => expect(await addButton()).toHaveFocus())
@@ -1100,12 +1101,17 @@ describe('PlanPage opciones propias', () => {
         { date: '2026-11-03', meal: 'lunch' },
       ] }],
     }
+    mocks.fetchDishes.mockResolvedValue(ok([{
+      id: 'd-otro', name: 'Merluza con arroz', batchFriendly: false, fridgeDays: 1, steps: [],
+      ingredients: [{ role: 'main_protein', foodName: 'Merluza' }, { role: 'main_carb', foodName: 'Arroz' }],
+    }]))
     const { user } = setup()
     await openAdd(user, 'almuerzo')
     await user.type(await screen.findByRole('textbox', { name: 'Nombre' }), 'Otra')
-    await user.click(screen.getByRole('button', { name: 'Alimento suelto' }))
-    await user.click(screen.getByRole('button', { name: /^Alimento 1 / }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Jamón' }))
+    await user.click(screen.getByRole('button', { name: 'Elegir plato de la biblioteca' }))
+    await user.click(screen.getByRole('button', { name: /^Plato 1 / }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Merluza con arroz' }))
+    await user.click(screen.getByRole('button', { name: 'Los dos' }))
 
     await submit(user)
 
@@ -1182,6 +1188,59 @@ describe('PlanPage opciones propias', () => {
     ).toBeInTheDocument()
   })
 
+  describe('para quién y aviso de hoy', () => {
+    // Desayuno con la opción nueva ya en la dieta al recargar.
+    const created = () =>
+      mocks.createOwnOption.mockImplementation(async () => {
+        withOwn()
+        records = EMPTY
+        return ok({ id: 'ow1', optionId: 'o-propia' })
+      })
+
+    async function fillFor(user: User, who?: string) {
+      await fill(user)
+      await user.click(screen.getByRole('button', { name: who ?? 'Daniel' }))
+      await submit(user)
+    }
+
+    it('solo para quien mira: fija lo que comía la casa y le pone la suya', async () => {
+      created()
+      const { user } = setup()
+
+      await fillFor(user)
+
+      expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: MONDAY, meal: 'breakfast', optionId: 'o-tostada' }], [])
+      expect(mocks.setPersonChoices).toHaveBeenCalledWith('h1', [{ date: MONDAY, meal: 'breakfast', userId: 'u1', optionId: 'o-propia' }])
+    })
+
+    it('hoy: el aviso no se cierra solo y lleva a «Mi día», en esa comida', async () => {
+      created()
+      const { user, router } = setup()
+
+      await fillFor(user)
+
+      expect(await screen.findByText('«Mi tostada» añadida y elegida hoy para Daniel.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Cerrar aviso' })).toBeInTheDocument()
+      await user.click(screen.getByRole('link', { name: 'Ver el desayuno en Hoy' }))
+      expect(router.state.location.pathname).toBe('/')
+      expect(router.state.location.search).toBe('?comida=breakfast&vista=mia')
+    })
+
+    it.each([
+      ['Los dos', 'para los dos'],
+      ['Ana', 'para Ana'],
+    ])('con «%s» lleva a «Casa»', async (who, text) => {
+      created()
+      const { user, router } = setup()
+
+      await fillFor(user, who)
+
+      expect(await screen.findByText(`«Mi tostada» añadida y elegida hoy ${text}.`)).toBeInTheDocument()
+      await user.click(screen.getByRole('link', { name: 'Ver el desayuno en Hoy' }))
+      expect(router.state.location.search).toBe('?comida=breakfast&vista=casa')
+    })
+  })
+
   describe('nombre repetido', () => {
     const house = (extra = {}) => ({
       id: 'ow1',
@@ -1211,7 +1270,7 @@ describe('PlanPage opciones propias', () => {
       expect(mocks.createOwnOption).not.toHaveBeenCalled()
       expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: MONDAY, meal: 'breakfast', optionId: 'o-propia' }], [])
       expect(mocks.setDietChoices).not.toHaveBeenCalled()
-      expect(await screen.findByText(/Opción «Mi tostada» añadida y elegida/)).toBeInTheDocument()
+      expect(await screen.findByText(/«Mi tostada» añadida y elegida hoy/)).toBeInTheDocument()
     })
 
     it('si estaba desmarcada en esta dieta, la marca antes de elegirla', async () => {

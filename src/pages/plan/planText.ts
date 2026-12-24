@@ -1,5 +1,5 @@
 import { formatDayInline, isoWeekday } from '@/lib/dates'
-import { WEEKDAY_LABEL, WEEKDAY_SHORT, type MealType } from '@/lib/dietLabels'
+import { WEEKDAY_LABEL, WEEKDAY_SHORT, mealWithArticle, type MealType } from '@/lib/dietLabels'
 
 export const servingsLabel = (count: number): string => (count === 1 ? '1 ración' : `${count} raciones`)
 
@@ -53,6 +53,20 @@ export function onlyThisDayText(date: string, week: number | null, rotationWeeks
 
 // Aviso de «guardado también en tus platos» al crear un plato desde una opción.
 export const dishSavedNotice = (dishName: string): string => `«${dishName}»: guardado también en tus platos.`
+
+export const dishEditedNotice = (dishName: string): string => `«${dishName}»: plato guardado.`
+
+export const alsoInNextDietsText = 'También saldrá en las dietas que vengan.'
+
+// «Ana», «Ana y Dani», «Ana, Dani y Leo».
+export const joinNames = (names: string[]): string =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
+
+// El aviso tras añadir para hoy.
+export const ownOptionTodayNotice = (optionName: string, who: string): string =>
+  `«${optionName}» añadida y elegida hoy${who}.`
+
+export const seeInTodayLabel = (meal: MealType): string => `Ver ${mealWithArticle(meal)} en Hoy`
 
 export const ownOptionFailedNotice = (optionName: string, reason: string): string =>
   `No se ha añadido «${optionName}». ${reason}`

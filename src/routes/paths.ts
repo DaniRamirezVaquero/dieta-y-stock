@@ -90,6 +90,7 @@ export const printPlanPath = (monday: string) => `${ROUTES.printPlan}?semana=${m
 export type DayScope = 'mine' | 'house'
 export const VIEW_PARAM = 'vista'
 const HOUSE_VIEW = 'casa'
+const MINE_VIEW = 'mia'
 export const scopeFrom = (params: URLSearchParams): DayScope => (params.get(VIEW_PARAM) === HOUSE_VIEW ? 'house' : 'mine')
 // Pone o quita la vista en unos parámetros.
 export function withScope(params: URLSearchParams, scope: DayScope): URLSearchParams {
@@ -147,6 +148,11 @@ export function todayPath(date: string, today: string, meal?: MealType, scope: D
   if (date !== today) params.set(DAY_PARAM, date)
   if (meal) params.set(MEAL_PARAM, meal)
   return withQuery(ROUTES.today, withScope(params, scope))
+}
+
+// «Hoy» de hoy, en esa comida y diciendo siempre la vista: sin ella mandaría la última elegida en el móvil.
+export function todayMealPath(meal: MealType, scope: DayScope): string {
+  return `${ROUTES.today}?${MEAL_PARAM}=${meal}&${VIEW_PARAM}=${scope === 'house' ? HOUSE_VIEW : MINE_VIEW}`
 }
 
 // «Añadir comida» (fase 48): el formulario de la comida puntual. `?fecha=` el día (sin él, hoy), `?editar=<id>` la que

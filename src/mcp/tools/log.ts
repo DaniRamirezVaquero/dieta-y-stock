@@ -6,6 +6,8 @@ import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
 import { macrosOut, round, STATUS_TEXT } from '../shared'
 
 const BY_EYE = 'byeye:'
+// Un alimento suelto con papel: `loose:<alimento>[:n]` (dayPortions.ts).
+const LOOSE = 'loose:'
 
 // Lo que se apuntó distinto del plan, con nombres. `lines` no sale: son salidas de stock, y algunas son de la olla.
 function changesOf(detail: MealDetail, catalog: Catalog, userId: string) {
@@ -15,7 +17,11 @@ function changesOf(detail: MealDetail, catalog: Catalog, userId: string) {
     [...catalog.dishes.values()].flatMap((item) => item.ingredients.map((line) => [line.id, line.foodName] as const)),
   )
   const mains = Object.entries(detail.mains).map(([key, grams]) => ({
-    alimento: key.startsWith(BY_EYE) ? food(key.slice(BY_EYE.length)) : (ingredients.get(key) ?? 'alimento borrado'),
+    alimento: key.startsWith(BY_EYE)
+      ? food(key.slice(BY_EYE.length))
+      : key.startsWith(LOOSE)
+        ? food(key.split(':')[1])
+        : (ingredients.get(key) ?? 'alimento borrado'),
     gramos: round(grams),
   }))
   const mine = [...detail.added, ...detail.byEye]

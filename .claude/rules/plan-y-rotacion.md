@@ -31,7 +31,8 @@ paths:
 - Fuente: `own_options` + `own_option_items`, únicas por casa+comida+nombre normalizado (`ownNameKey` = misma normalización que SQL). Cada dieta las lleva **materializadas** en `diet_options` (`own_option_id`, `is_own`). Un `is_own` sin `own_option_id` es archivada: la UI no la ofrece.
 - RPC `create_own_option` / `update_own_option` (solo dietas vivas; las terminadas conservan lo comido) / `delete_own_option` (borra lo futuro, archiva lo ya elegido en el pasado). `import_diet` las añade a la dieta nueva (`attach_own_options`).
 - **Si `diet_options` o `diet_option_items` ganan una columna, añádela a `materialize_own_option`, `sync_own_option` y `copy_diet_days`.**
-- Los alimentos sueltos son cantidad fija por persona; los platos se ajustan. Un duplicado solo ofrece usar, editar o renombrar (no hay «crear de todos modos»).
+- Los alimentos sueltos sin papel («Fijo») son cantidad fija por persona; los platos y los sueltos con papel (`main_role`, ver `proteina-y-motor.md`) se ajustan. La regla de almuerzo y cena (proteína e hidrato principales en platos, sin suelto nuevo) es solo del formulario (`requiresMains`): SQL no la exige.
+- «¿Para quién queda elegida?» (`useOwnOption.select`): toda la casa = elección de la casa y sin personales; una persona = `set_person_choices` y, sin elección guardada, se fija la de la casa (el turno o la primera marcada cambian al añadir una opción). Un duplicado solo ofrece usar, editar o renombrar (no hay «crear de todos modos»).
 
 ## Pantallas
 

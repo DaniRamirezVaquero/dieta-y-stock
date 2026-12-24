@@ -60,6 +60,7 @@ export const horizonDates = (today: string): string[] =>
 function eatenFoodIds(entry: MenuEntry, catalog: Catalog): Set<string> {
   const ids = new Set<string>()
   for (const item of entry.option?.items ?? []) {
+    if (item.mainRole && item.foodId) ids.add(item.foodId)
     const dish = item.dishId === null ? undefined : catalog.dishes.get(item.dishId)
     for (const ingredient of dish?.ingredients ?? []) if (isMainRole(ingredient.role)) ids.add(ingredient.foodId)
   }

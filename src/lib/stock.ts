@@ -20,6 +20,8 @@ export type StockItem = {
   quantity: number
   // Solo los paquetes numerados (fase 54); ausente en el resto.
   pack?: PackLabel
+  // Descongelado y vuelto a congelar (mejora 88): ya sin glaseado, rinde el 100 %. Ausente en el resto.
+  refrozen?: boolean
 }
 
 // Un paquete a crear al entrar un alimento de la carnicería (`add_stock` con `packs`).
@@ -59,7 +61,7 @@ export type WeekPurchase = {
 // 'consume' = gasto manual (consumido); 'discard' = tirado; 'adjust' = corrección (sube o baja).
 export type StockReason = 'adjust' | 'discard' | 'consume'
 
-const STOCK_COLUMNS = 'id, food_id, dish_id, location, opened_on, list_week, created_at, quantity, pack_no, pack_meal_date, pack_meal, pack_cut'
+const STOCK_COLUMNS = 'id, food_id, dish_id, location, opened_on, list_week, created_at, quantity, pack_no, pack_meal_date, pack_meal, pack_cut, refrozen'
 
 // Lo que la RPC espera: snake_case y solo los campos que aplican a cada tipo de entrada.
 function entryPayload(entry: StockEntry) {
@@ -97,6 +99,7 @@ export async function fetchStock(householdId: string): Promise<Result<StockItem[
       ...(row.pack_no == null
         ? {}
         : { pack: { no: row.pack_no, mealDate: row.pack_meal_date, meal: row.pack_meal, cut: row.pack_cut } }),
+      ...(row.refrozen ? { refrozen: true } : {}),
     })),
     error: null,
   }
@@ -165,6 +168,24 @@ export async function moveStockPart(
     item: itemId,
     quantity: grams,
     to_location: to,
+  })
+  return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data, error: null }
+}
+
+// Mueve el envase (o `grams` de él) y marca o desmarca como recongelado lo que queda en el destino (mejora 88).
+export async function moveStockRefrozen(
+  householdId: string,
+  itemId: string,
+  to: StorageLocation,
+  refrozen: boolean,
+  grams?: number,
+): Promise<Result<string>> {
+  const { data, error } = await supabase.rpc('move_stock_refrozen', {
+    hid: householdId,
+    item: itemId,
+    to_location: to,
+    mark: refrozen,
+    ...(grams === undefined ? {} : { quantity: grams }),
   })
   return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data, error: null }
 }

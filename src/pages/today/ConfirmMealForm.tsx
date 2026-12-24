@@ -44,7 +44,7 @@ import { defaultAddedGrams, otherChoices, otherConsumption, otherIntake } from '
 import { quickFoodDraft, type Food } from '@/lib/foods'
 import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
 import { useNewFood } from '@/pages/catalog/useNewFood'
-import { moveStock } from '@/lib/stock'
+import { moveStock, moveStockRefrozen } from '@/lib/stock'
 import { ByEyeList } from './ByEyeList'
 import type { FruitChoices } from './FruitChips'
 import { freezable } from './freezable'
@@ -225,6 +225,8 @@ export function ConfirmMealForm(props: FormProps) {
   const [savedByEye, setSavedByEye] = useState<Record<string, number>>(start.byEye)
   const [byEyeEdits, setByEyeEdits] = useState<Record<string, string>>({})
   const [frozen, setFrozen] = useState<ReadonlySet<string>>(new Set())
+  // De lo que se congela, lo que se había descongelado del todo (mejora 88).
+  const thawedRef = useRef(new Set<string>())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [planError, setPlanError] = useState<PlanError | null>(null)
@@ -929,7 +931,9 @@ export function ConfirmMealForm(props: FormProps) {
     }
     for (const id of frozen) {
       if (movedRef.current.has(id) || !candidates.some((item) => item.id === id)) continue
-      const moved = await moveStock(householdId, id, 'freezer')
+      const moved = thawedRef.current.has(id)
+        ? await moveStockRefrozen(householdId, id, 'freezer', true)
+        : await moveStock(householdId, id, 'freezer')
       if (moved.error) {
         setBusy(false)
         return invalid(FREEZE_PARTIAL)
@@ -1109,14 +1113,16 @@ export function ConfirmMealForm(props: FormProps) {
               items={candidates}
               catalog={day.catalog}
               checked={frozen}
-              onChange={(id, checked) =>
+              onChange={(id, checked, thawed) => {
+                if (checked && thawed) thawedRef.current.add(id)
+                else thawedRef.current.delete(id)
                 setFrozen((current) => {
                   const next = new Set(current)
                   if (checked) next.add(id)
                   else next.delete(id)
                   return next
                 })
-              }
+              }}
             />
           )}
           </ReviewStock>

@@ -8,6 +8,7 @@ import { StockItemPage } from './StockItemPage'
 import { chooseUnit } from '@/test/chooseUnit'
 
 const mocks = vi.hoisted(() => ({
+  moveStockRefrozen: vi.fn(),
   fetchFoodPresence: vi.fn(),
   setFoodPresence: vi.fn(),
   useAuth: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock('@/lib/stock', () => ({
   fetchStock: mocks.fetchStock,
   moveStock: mocks.moveStock,
   moveStockPart: mocks.moveStockPart,
+  moveStockRefrozen: mocks.moveStockRefrozen,
   openStock: mocks.openStock,
   closeStock: mocks.closeStock,
   setStockQuantity: mocks.setStockQuantity,
@@ -78,6 +80,39 @@ describe('StockItemPage', () => {
     mocks.setFoodPresence.mockResolvedValue({ data: null, error: null })
     mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
     mocks.fetchDishes.mockResolvedValue(ok([...DISHES.values()]))
+  })
+
+  describe('volver a congelar algo que merma al descongelar (mejora 88)', () => {
+    const toFreezer = async () => {
+      mocks.fetchFoods.mockResolvedValue(ok([{ ...FOODS.pollo, thawYield: 0.8 }]))
+      mocks.moveStock.mockResolvedValue(ok(null))
+      mocks.moveStockRefrozen.mockResolvedValue(ok('s1'))
+      setup([item()])
+      await userEvent.click(await screen.findByRole('button', { name: 'Congelador' }))
+      expect(screen.getByText('¿Se ha descongelado del todo?')).toBeInTheDocument()
+      expect(mocks.moveStock).not.toHaveBeenCalled()
+    }
+
+    it('«Sí» lo mueve marcado como recongelado', async () => {
+      await toFreezer()
+      await userEvent.click(screen.getByRole('button', { name: 'Sí, ya sin glaseado' }))
+      expect(mocks.moveStockRefrozen).toHaveBeenCalledWith('h1', 's1', 'freezer', true, undefined)
+    })
+
+    it('«No» lo mueve sin marca', async () => {
+      await toFreezer()
+      await userEvent.click(screen.getByRole('button', { name: 'No, sigue congelado' }))
+      expect(mocks.moveStock).toHaveBeenCalledWith('h1', 's1', 'freezer')
+      expect(mocks.moveStockRefrozen).not.toHaveBeenCalled()
+    })
+
+    it('«Cancelar» no lo mueve', async () => {
+      await toFreezer()
+      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+      expect(screen.queryByText('¿Se ha descongelado del todo?')).not.toBeInTheDocument()
+      expect(mocks.moveStock).not.toHaveBeenCalled()
+      expect(mocks.moveStockRefrozen).not.toHaveBeenCalled()
+    })
   })
 
   it('muestra el nombre, la cantidad y el sitio', async () => {

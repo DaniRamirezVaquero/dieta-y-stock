@@ -1,13 +1,24 @@
 import { moveStock, moveStockPart } from '@/lib/stock'
 import { pickFreezerItems, thawAmount } from '@/lib/thawAmount'
 import type { ThawReminder } from '@/lib/thawReminders'
+import { yieldOfParts } from '@/lib/thawYield'
 
 const freezerTotal = (reminder: ThawReminder): number => reminder.freezerItems.reduce((sum, item) => sum + item.quantity, 0)
 
-export const thawAmountFor = (reminder: ThawReminder) =>
-  reminder.missingGrams === null
-    ? null
-    : thawAmount(reminder.missingGrams, reminder.pack, freezerTotal(reminder), reminder.thawYield ?? null)
+export function thawAmountFor(reminder: ThawReminder) {
+  if (reminder.missingGrams === null) return null
+  const available = freezerTotal(reminder)
+  let yieldRatio = reminder.thawYield ?? null
+  // Con envases recongelados, la fracción depende de cuáles se saquen (los mismos que moverá moveThawReminder).
+  if (yieldRatio !== null) {
+    const parts = pickFreezerItems(reminder.freezerItems, Math.min(reminder.missingGrams, available)).map((part) => ({
+      grams: part.grams,
+      refrozen: reminder.freezerItems.find((item) => item.id === part.itemId)?.refrozen,
+    }))
+    yieldRatio = yieldOfParts(parts, yieldRatio)
+  }
+  return thawAmount(reminder.missingGrams, reminder.pack, available, yieldRatio)
+}
 
 // ¿Se sabe qué sacar sin preguntar? Con paquetes numerados, con cantidad conocida o con un solo envase.
 export const canMoveDirectly = (reminder: ThawReminder): boolean =>

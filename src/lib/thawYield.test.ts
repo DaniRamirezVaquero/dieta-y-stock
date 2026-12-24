@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MercadonaProduct } from '@/lib/mercadonaFormat'
-import { frozenFromUseful, thawYieldOf } from '@/lib/thawYield'
+import { asksIfThawed, frozenFromUseful, thawYieldOf, yieldOfParts } from '@/lib/thawYield'
 
 const product = (patch: Partial<MercadonaProduct>): MercadonaProduct => ({
   id: '1', name: 'Brócoli Hacendado ultracongelado', packaging: null, thumbnailUrl: null, sizeFormat: 'kg', unitSize: 1,
@@ -42,5 +42,21 @@ describe('conversión', () => {
 
   it('redondea el congelado al gramo', () => {
     expect(frozenFromUseful(450, 0.83)).toBe(542)
+  })
+})
+
+describe('recongelado (mejora 88)', () => {
+  const food = { thawYield: 0.8, mercadonaProduct: null }
+  it('pregunta solo de nevera a congelador, con rendimiento y sin marca previa', () => {
+    expect(asksIfThawed({ location: 'fridge' }, food, 'freezer')).toBe(true)
+    expect(asksIfThawed({ location: 'fridge', refrozen: true }, food, 'freezer')).toBe(false)
+    expect(asksIfThawed({ location: 'pantry' }, food, 'freezer')).toBe(false)
+    expect(asksIfThawed({ location: 'fridge' }, food, 'pantry')).toBe(false)
+    expect(asksIfThawed({ location: 'fridge' }, { thawYield: null, mercadonaProduct: null }, 'freezer')).toBe(false)
+  })
+  it('lo recongelado rinde el 100 % y lo demás, lo del alimento', () => {
+    expect(yieldOfParts([{ grams: 100, refrozen: true }], 0.8)).toBe(1)
+    expect(yieldOfParts([{ grams: 100 }], 0.8)).toBe(0.8)
+    expect(yieldOfParts([{ grams: 100, refrozen: true }, { grams: 200 }], 0.8)).toBeCloseTo(300 / 350)
   })
 })

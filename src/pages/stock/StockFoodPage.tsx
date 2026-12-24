@@ -8,7 +8,8 @@ import { ProductThumb } from '@/components/ProductThumb'
 import { Card } from '@/components/ui/card'
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
-import { moveStock, openStock, type StockItem } from '@/lib/stock'
+import { moveStock, moveStockRefrozen, openStock, type StockItem } from '@/lib/stock'
+import { asksIfThawed } from '@/lib/thawYield'
 import { groupByFood, stockQuantityText } from '@/lib/stockView'
 import { packCountText } from '@/lib/stockPacks'
 import { ROUTES, newStockPath, stockLocationPath } from '@/routes/paths'
@@ -17,6 +18,7 @@ import { PlanLoadError } from '../plan/PlanLoadError'
 import { finishItemRequest, lotLeft } from './finishItem'
 import { FoodTotal } from './FoodTotal'
 import { IN_LOCATION, LOCATION_ICON } from './locationView'
+import { RefreezeQuestion } from './RefreezeQuestion'
 import { SinglePackActions } from './SinglePackActions'
 import { StockRow } from './StockRow'
 import { UseFoodForm } from './UseFoodForm'
@@ -70,6 +72,8 @@ export function StockFoodPage() {
   const { data, loadError, reload } = useStockData(householdId)
   const { busy, notice, finish, tell, clear } = useFinish(reload)
   const noticeRef = useRef<HTMLDivElement>(null)
+  // Envase que va de la nevera al congelador y espera saber si se descongeló del todo (mejora 88).
+  const [refreezing, setRefreezing] = useState<string | null>(null)
   // El envase acabado desaparece con su botón enfocado: el foco pasa al aviso en lugar de perderse.
   useEffect(() => {
     if (notice && document.activeElement === document.body) noticeRef.current?.focus({ preventScroll: true })
@@ -98,14 +102,24 @@ export function StockFoodPage() {
   const present = data.presence.get(foodId)?.inStock === true
   const single = rows.length === 1 ? rows[0] : null
 
-  const move = (item: StockItem, to: StorageLocation) => {
+  // `thawed`: respuesta a la pregunta del recongelado; sin ella, si toca preguntar, no se mueve nada.
+  const move = (item: StockItem, to: StorageLocation, thawed?: boolean) => {
     if (!householdId) return
+    if (thawed === undefined && asksIfThawed(item, food, to)) return setRefreezing(item.id)
+    setRefreezing(null)
     const from = item.location
+    // Deshacer quita también la marca.
+    const request = (target: StorageLocation, mark: boolean) => async () => {
+      const { error } = thawed
+        ? await moveStockRefrozen(householdId, item.id, target, mark)
+        : await moveStock(householdId, item.id, target)
+      return error ? { data: null, error } : { data: null, error: null }
+    }
     void finish(
       item.id,
       `${food.name}: ahora en ${LOCATION_LABEL[to].toLowerCase()}.`,
-      () => moveStock(householdId, item.id, to),
-      () => void finish(item.id, `${food.name}: vuelve a ${LOCATION_LABEL[from].toLowerCase()}.`, () => moveStock(householdId, item.id, from)),
+      request(to, true),
+      () => void finish(item.id, `${food.name}: vuelve a ${LOCATION_LABEL[from].toLowerCase()}.`, request(from, false)),
     )
   }
   const open = (item: StockItem) => {
@@ -182,6 +196,13 @@ export function StockFoodPage() {
         )}
         {single && householdId && (
           <SinglePackActions item={single} busy={busy.has(single.id)} onMove={(to) => move(single, to)} onOpen={() => open(single)} />
+        )}
+        {single && refreezing === single.id && (
+          <RefreezeQuestion
+            busy={busy.has(single.id)}
+            onAnswer={(thawed) => move(single, 'freezer', thawed)}
+            onCancel={() => setRefreezing(null)}
+          />
         )}
         {!byPresence && (
           <Link

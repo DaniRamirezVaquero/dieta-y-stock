@@ -43,6 +43,8 @@ export type MainPortion = {
   unitName: string | null
   // Solo en los periféricos que escalan con su principal (fase 53 C): si sus macros cuentan en los de la principal.
   countsKcal?: boolean
+  // Un alimento suelto de la opción con papel: no va en la olla y su clave es `loose:<alimento>`.
+  loose?: boolean
 }
 export type FixedLine = {
   foodId: string
@@ -107,7 +109,7 @@ const MACROS_SOLVED = ['protein', 'carbs'] as const
 type Pair = { protein: number; carbs: number }
 // `followers`: en un plato de proporción fija, los periféricos que se escalan con esta principal; su `food` ya trae
 // los macros de la ración entera (fase 53 C).
-type MainSpec = Omit<MainInput, 'food'> & { food: Food; ingredientId: string; followers?: Follower[]; referenceG?: number; dishId: string }
+type MainSpec = Omit<MainInput, 'food'> & { food: Food; ingredientId: string; followers?: Follower[]; referenceG?: number; dishId: string; loose?: boolean }
 type Composed = { meal: MealType; mains: MainSpec[]; fixed: Macros; free: boolean; replaced?: boolean; created?: boolean }
 type ShakePlan = ShakePortion & { macros: Macros }
 type Capped = { protein: boolean; carbs: boolean }
@@ -130,7 +132,7 @@ function portionUnit(food: Food): { grams: number; name: string } | null {
   return food.units.find((unit) => unit.id === food.portionUnitId) ?? null
 }
 
-// Lo que no se escala en la comida: alimentos con cantidad de la opción y periféricos o básicos de sus platos.
+// Lo que no se escala en la comida: alimentos (sin papel) con cantidad de la opción y periféricos o básicos de sus platos.
 // Igual para todos los comensales; los alimentos o platos borrados del catálogo se ignoran.
 export function fixedLines(entry: MenuEntry, catalog: Catalog): FixedLine[] {
   return entryLines(entry, catalog, true)
@@ -147,7 +149,8 @@ function entryLines(entry: MenuEntry, catalog: Catalog, includeLoose: boolean): 
       const dish = catalog.dishes.get(item.dishId)
       return dish ? dishLines(dish, catalog) : []
     }
-    if (!includeLoose) return []
+    // Con papel es una principal (mainsOf), no una línea fija.
+    if (!includeLoose || item.mainRole) return []
     const food = item.foodId === null ? undefined : catalog.foods.get(item.foodId)
     if (!food) return []
     return [
@@ -200,32 +203,43 @@ function dishLines(dish: Dish, catalog: Catalog): FixedLine[] {
 // según lo que aporta cada plato (g del macro de ese papel en el punto medio del rango de sus principales), no a partes
 // iguales: así un huevo que solo acompaña un plato pesa menos que un pescado. Los rangos siguen siendo el tope.
 function mainsOf(items: DietItem[], catalog: Catalog): MainSpec[] {
-  const dishes = items.flatMap((item) =>
-    item.dishId === null ? [] : (catalog.dishes.get(item.dishId) ?? []),
-  )
+  const looseSeen = new Map<string, number>()
+  const specs = items.flatMap((item): MainSpec[] => {
+    if (item.dishId !== null) {
+      const dish = catalog.dishes.get(item.dishId)
+      return dish ? dishMains(dish, catalog) : []
+    }
+    return looseMains(item, catalog, looseSeen)
+  })
+  return weighDishes(specs)
+}
 
-  const specs = dishes.flatMap((dish) => {
-    const proportion = proportionPlan(dish, catalog.foods)
-    return dish.ingredients.flatMap((ingredient): MainSpec[] => {
-      if (proportion && isMainRole(ingredient.role) && proportion.leader.id === ingredient.id) {
-        const role = ingredient.role === 'main_carb' ? 'main_carb' : 'main_protein'
-        return [
-          {
-            key: ingredient.id,
-            ingredientId: ingredient.id,
-            dishId: dish.id,
-            role,
-            food: proportion.food,
-            share: ingredient.share,
-            min: proportion.min,
-            max: proportion.max,
-            followers: proportion.followers,
-            referenceG: proportion.referenceG,
-          },
-        ]
-      }
-      const food = catalog.foods.get(ingredient.foodId)
-      if (!food || !isMainRole(ingredient.role)) return []
+// Un alimento suelto con papel es la única principal de su propio «plato». La clave sale del alimento, no de la fila:
+// al editar la opción las filas cambian de id y lo corregido al confirmar se perdería.
+function looseMains(item: DietItem, catalog: Catalog, seen: Map<string, number>): MainSpec[] {
+  const food = item.foodId === null || !item.mainRole ? undefined : catalog.foods.get(item.foodId)
+  if (!food || !item.mainRole) return []
+  const times = (seen.get(food.id) ?? 0) + 1
+  seen.set(food.id, times)
+  const key = times === 1 ? `loose:${food.id}` : `loose:${food.id}:${times}`
+  return [
+    {
+      key,
+      ingredientId: key,
+      dishId: key,
+      role: item.mainRole,
+      food,
+      share: 100,
+      loose: true,
+      ...portionRange({ role: item.mainRole, minAmount: null, maxAmount: null }, food),
+    },
+  ]
+}
+
+function dishMains(dish: Dish, catalog: Catalog): MainSpec[] {
+  const proportion = proportionPlan(dish, catalog.foods)
+  return dish.ingredients.flatMap((ingredient): MainSpec[] => {
+    if (proportion && isMainRole(ingredient.role) && proportion.leader.id === ingredient.id) {
       const role = ingredient.role === 'main_carb' ? 'main_carb' : 'main_protein'
       return [
         {
@@ -233,14 +247,30 @@ function mainsOf(items: DietItem[], catalog: Catalog): MainSpec[] {
           ingredientId: ingredient.id,
           dishId: dish.id,
           role,
-          food,
+          food: proportion.food,
           share: ingredient.share,
-          ...portionRange(ingredient, food),
+          min: proportion.min,
+          max: proportion.max,
+          followers: proportion.followers,
+          referenceG: proportion.referenceG,
         },
       ]
-    })
+    }
+    const food = catalog.foods.get(ingredient.foodId)
+    if (!food || !isMainRole(ingredient.role)) return []
+    const role = ingredient.role === 'main_carb' ? 'main_carb' : 'main_protein'
+    return [
+      {
+        key: ingredient.id,
+        ingredientId: ingredient.id,
+        dishId: dish.id,
+        role,
+        food,
+        share: ingredient.share,
+        ...portionRange(ingredient, food),
+      },
+    ]
   })
-  return weighDishes(specs)
 }
 
 const roleGramsPerG = (spec: MainSpec): number =>
@@ -531,6 +561,7 @@ function roundMeal(meal: Composed, plan: Plan, shake: ShakePlan | null): MealPor
       grams: rounded.grams,
       units: rounded.units,
       unitName: unit?.name ?? null,
+      ...(main.loose ? { loose: true } : {}),
     }
   })
   // Los periféricos de un plato de proporción fija salen detrás de las principales, a la escala de la ración redondeada

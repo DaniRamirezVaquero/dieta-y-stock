@@ -20,6 +20,8 @@ export type DietSummary = {
   weekShifts: WeekShift[]
 }
 export type DietItem = {
+  // Solo en un alimento suelto de una opción propia: con él, el motor lo trata como principal (issue 114).
+  mainRole?: MainItemRole | null
   id: string
   dishId: string | null
   foodId: string | null
@@ -29,6 +31,7 @@ export type DietItem = {
   unitGrams: number | null
 }
 // Un «o» dentro de una opción: sus alternativas en orden; selectedId = la elegida.
+export type MainItemRole = 'main_protein' | 'main_carb'
 export type ItemGroup = { group: number; alternatives: DietItem[]; selectedId: string }
 // items = lo que se come: el elegido de cada «o» y, en el desayuno, el café con leche.
 export type DietOption = {
@@ -84,7 +87,7 @@ const DAYS_PER_WEEK = 7
 const DIET_COLUMNS = 'id, name, starts_on, first_meal, rotation_weeks, diet_week_shifts(from_monday, week)'
 const DRINK_COLUMNS = 'breakfast_coffee_food_id, breakfast_milk_food_id, breakfast_milk_g, breakfast_drink_chosen'
 // diets tiene dos FK a foods: los embeds desde la dieta necesitan la pista de la FK.
-const DIET_DETAIL_COLUMNS = `${DIET_COLUMNS}, ${DRINK_COLUMNS}, coffee:foods!diets_breakfast_coffee_fkey(name), milk:foods!diets_breakfast_milk_fkey(name), diet_slots(id, meal, week, weekday, is_free, diet_options(id, position, name, description, selected, is_own, own_option_id, diet_option_items(id, position, amount, dish_id, food_id, alt_group, selected, dishes(name), foods(name), food_units(name, grams))))`
+const DIET_DETAIL_COLUMNS = `${DIET_COLUMNS}, ${DRINK_COLUMNS}, coffee:foods!diets_breakfast_coffee_fkey(name), milk:foods!diets_breakfast_milk_fkey(name), diet_slots(id, meal, week, weekday, is_free, diet_options(id, position, name, description, selected, is_own, own_option_id, diet_option_items(id, position, amount, dish_id, food_id, main_role, alt_group, selected, dishes(name), foods(name), food_units(name, grams))))`
 
 type SummaryRow = {
   id: string
@@ -123,6 +126,7 @@ type DietRow = SummaryRow & DrinkRow & {
         amount: number | null
         dish_id: string | null
         food_id: string | null
+        main_role?: MainItemRole | null
         alt_group: number | null
         selected: boolean
         dishes: { name: string } | null
@@ -183,6 +187,7 @@ const toRawOption = (option: OptionRow): RawOption => ({
     amount: item.amount,
     unitName: item.food_units?.name ?? null,
     unitGrams: item.food_units?.grams ?? null,
+    ...(item.main_role ? { mainRole: item.main_role } : {}),
     altGroup: item.alt_group,
     selected: item.selected,
   })),
@@ -380,7 +385,8 @@ export const weekShiftAt = (diet: Pick<DietSummary, 'weekShifts'>, monday: strin
 
 // «Tomate · a gusto», «Pan integral · 1 tostada», «Pavo · 40 g»; un plato, su nombre.
 export function formatItem(item: DietItem): string {
-  if (item.dishId) return item.name
+  // Con papel, los gramos los calcula la app para cada persona: no es «a gusto».
+  if (item.dishId || item.mainRole) return item.name
   if (item.amount === null) return `${item.name} · a gusto`
   return `${item.name} · ${formatNumber(item.amount)} ${item.unitName ?? 'g'}`
 }

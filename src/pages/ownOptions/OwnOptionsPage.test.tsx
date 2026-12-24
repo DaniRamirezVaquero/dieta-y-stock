@@ -76,7 +76,7 @@ beforeEach(() => {
   mocks.updateOwnOption.mockResolvedValue({ data: null, error: null })
   mocks.fetchFoods.mockResolvedValue({ data: [{ id: 'f1', name: 'Pan', units: [], store: 'mercadona' }], error: null })
   mocks.fetchDishes.mockResolvedValue({
-    data: [{ id: 'd1', name: 'Tortilla francesa', batchFriendly: false, fridgeDays: 3, steps: [], ingredients: [] }],
+    data: [{ id: 'd1', name: 'Tortilla francesa', batchFriendly: false, fridgeDays: 3, steps: [], ingredients: [{ role: 'main_protein', foodName: 'Huevo' }, { role: 'main_carb', foodName: 'Pan' }] }],
     error: null,
   })
 })
@@ -205,7 +205,7 @@ describe('Editar opción propia', () => {
   })
 
   it('una nueva elige la comida y la crea sin llevarla a ninguna dieta concreta', async () => {
-    mocks.fetchDishes.mockResolvedValue({ data: [{ id: 'd1', name: 'Lentejas', batchFriendly: false, fridgeDays: 3, steps: [], ingredients: [] }], error: null })
+    mocks.fetchDishes.mockResolvedValue({ data: [{ id: 'd1', name: 'Lentejas', batchFriendly: false, fridgeDays: 3, steps: [], ingredients: [{ role: 'main_protein', foodName: 'Pollo' }, { role: 'main_carb', foodName: 'Lentejas' }] }], error: null })
     const { user, router } = setup('/mas/opciones-propias/nueva')
     await user.type(await screen.findByRole('textbox', { name: 'Nombre' }), 'Mi cena')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Comida' }), 'Cena')

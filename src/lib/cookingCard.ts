@@ -127,7 +127,7 @@ function potWeights(entry: MenuEntry, portions: DayPortions[], catalog: Catalog)
   const batch = gramsOf(dishFixed.filter((line) => line.basis === 'batch'))
   return portions.map(
     (person) =>
-      mainsOf(person, entry.meal).reduce((sum, main) => sum + main.grams, 0) + perServing + batch / portions.length,
+      mainsOf(person, entry.meal).reduce((sum, main) => sum + (main.loose ? 0 : main.grams), 0) + perServing + batch / portions.length,
   )
 }
 

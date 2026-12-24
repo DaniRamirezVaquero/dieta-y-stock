@@ -18,6 +18,8 @@ paths:
 - Proporción fija (`dishes.fixed_proportion`, exactamente una principal): `proportionPlan` hace del plato una unidad. Límite conocido: en la confirmación, editar el líder no reescala seguidores.
 - `dayWarnings` no avisa de hidratos que faltan (son margen): `shortfall` es solo de proteína.
 
+- **Alimento suelto con papel** (`main_role` en `own_option_items`/`diet_option_items`, `DietItem.mainRole`): es una principal de su propio «plato» (share 100, `portionRange` del alimento) y sale de `fixedLines`. `MainPortion.loose`: no pesa en la olla. Su clave es `loose:<alimento>` (no el id de la fila, que cambia al sincronizar la opción); quien traduzca claves de `detail.mains` debe reconocerla.
+
 ## Barras de «Hoy»
 
 - Escala fija (125 % del objetivo) con `zone`, `plan` rayado y `eaten`. La zona va por encima (usuario 1 quiere ese aspecto). **Sin raya de objetivo ni marca de mínimo, y sin escala variable** (descartadas).

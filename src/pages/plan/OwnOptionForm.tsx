@@ -12,8 +12,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { LOAD_FAILED } from '@/lib/catalogErrors'
 import { formatDayInline } from '@/lib/dates'
-import { emptyDishDraft, fetchDish, saveDish, validateDishDraft, type Dish, type DishDraft } from '@/lib/dishes'
-import { MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
+import { dishToDraft, emptyDishDraft, fetchDish, isMainRole, saveDish, validateDishDraft, type Dish, type DishDraft } from '@/lib/dishes'
+import { MEAL_LABEL, MEAL_ORDER, mealWithArticle, type MealType } from '@/lib/dietLabels'
 import type { Diet } from '@/lib/diets'
 import { quickFoodDraft } from '@/lib/foods'
 import { focusInvalid } from '@/lib/forms'
@@ -25,7 +25,10 @@ import {
   findDuplicateOwn,
   hasDayChoice,
   itemField,
+  missingMains,
+  missingMainsText,
   ownNameKey,
+  requiresMains,
   targetCount,
   validateOwnOption,
   type OwnItemDraft,
@@ -34,16 +37,20 @@ import {
   type OwnOptionInput,
 } from '@/lib/ownOption'
 import type { PlannedMeal } from '@/lib/planResolve'
+import type { PlanPerson } from '@/lib/planWeek'
 import type { FailureDetail } from '@/lib/result'
 import { DishEditor } from '@/pages/catalog/DishEditor'
 import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
 import { useNewFood } from '@/pages/catalog/useNewFood'
-import { OwnItemRow } from './OwnItemRow'
-import { allMealsText, dishSavedNotice, mealsPlural, onlyThisDayText } from './planText'
+import { OwnItemRow, type MainsIssue } from './OwnItemRow'
+import { allMealsText, alsoInNextDietsText, dishEditedNotice, dishSavedNotice, mealsPlural, onlyThisDayText } from './planText'
+import { RecipientPicker } from './RecipientPicker'
+import { EVERYONE, recipientIds } from './recipients'
 import { useOwnCatalog, type OwnCatalog } from './useOwnCatalog'
 
 // Desde «Plan»: el día y la dieta a los que va la opción (qué días, «queda elegida»).
-export type OwnPlanContext = { diet: Diet; planned: PlannedMeal }
+// Con `people`, se elige a quién queda elegida (por defecto, quien mira).
+export type OwnPlanContext = { diet: Diet; planned: PlannedMeal; people?: PlanPerson[]; viewerId?: string }
 
 type OwnOptionFormProps = {
   householdId: string
@@ -69,9 +76,10 @@ type OwnOptionFormProps = {
   onCancel: () => void
   // Con «Cancelar» junto a guardar.
   cancelButton?: boolean
-  onSave: (input: OwnOptionInput) => void
+  // `recipients`: ids de quienes la tendrán elegida (sin «Plan», vacío).
+  onSave: (input: OwnOptionInput, recipients: string[]) => void
   // Solo desde «Plan»: elegir para ese día la que ya existe.
-  onUseExisting?: (existing: OwnOption) => void
+  onUseExisting?: (existing: OwnOption, recipients: string[]) => void
   onEditExisting: (existing: OwnOption) => void
   // Lo que va tras el formulario (borrar la opción).
   footer?: ReactNode
@@ -128,6 +136,11 @@ export function OwnOptionForm({
   const [dishSaving, setDishSaving] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   const [newDishes, setNewDishes] = useState<string[]>([])
+  // Se edita un plato ya guardado (para marcarle una principal) sin salir de la opción; `original` dice si cambió.
+  const [editing, setEditing] = useState<{ key: string; original: string } | null>(null)
+  const [recipient, setRecipient] = useState<string | null>(null)
+  // Los alimentos sueltos que ya traía la opción: en almuerzo y cena se pueden conservar o quitar, no añadir.
+  const [keptKeys] = useState(() => new Set((initial?.items ?? []).map((item) => item.key)))
   const [notice, setNotice] = useState<string | null>(null)
   const nextKey = useRef(1)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -147,7 +160,9 @@ export function OwnOptionForm({
     const field = invalid?.field
     if (!field) return
     const target = field.startsWith('item:')
-      ? form.current?.querySelector<HTMLElement>(`[data-own-item="${field.slice(5)}"] [aria-invalid="true"]`)
+      ? form.current?.querySelector<HTMLElement>(
+          `[data-own-item="${field.slice(5)}"] [aria-invalid="true"], [data-own-item="${field.slice(5)}"] [data-own-fix]`,
+        )
       : form.current?.querySelector<HTMLElement>(`[data-own-field="${field}"]`)
     target?.focus()
   }, [invalid])
@@ -228,7 +243,8 @@ export function OwnOptionForm({
       allDays: plan ? appliesToAllDays(plan.diet, plan.planned.slot, allDays) : false,
       items,
     }
-    const result = validateOwnOption(draft, catalog.foods)
+    const rule = requiresMains(meal) ? { meal, dishes: catalog.dishes, keptKeys } : undefined
+    const result = validateOwnOption(draft, catalog.foods, rule)
     setInvalid(result.error)
     setCheckedName(name)
     if (!result.data) return
@@ -237,19 +253,32 @@ export function OwnOptionForm({
       requestAnimationFrame(() => warning.current?.focus())
       return
     }
-    onSave(result.data)
+    onSave(result.data, recipients)
   }
 
   // «Crear plato nuevo»: el formulario de platos de siempre, sin salir de la opción.
   const openDish = () => {
+    setEditing(null)
     setInvalid(null)
     setDishError(null)
     setDiscarding(false)
     setDishDraft(emptyDishDraft())
   }
+  const editDish = (key: string, dish: Dish) => {
+    const draft = dishToDraft(dish, catalog?.foods)
+    setEditing({ key, original: JSON.stringify(draft) })
+    setInvalid(null)
+    setDishError(null)
+    setDiscarding(false)
+    setDishDraft(draft)
+  }
   const dishIsEmpty = (draft: DishDraft) =>
-    draft.name.trim() === '' && draft.ingredients.length === 0 && draft.steps.every((step) => step.trim() === '')
+    editing
+      ? JSON.stringify(draft) === editing.original
+      : draft.name.trim() === '' && draft.ingredients.length === 0 && draft.steps.every((step) => step.trim() === '')
   const leaveDish = () => {
+    if (editing) focusRow.current = editing.key
+    setEditing(null)
     setDiscarding(false)
     setDishDraft(null)
     setDishError(null)
@@ -279,6 +308,14 @@ export function OwnOptionForm({
     const id = saved.data
     // El plato guardado entra en el catálogo de la opción; si no se puede leer, basta su nombre.
     const read = await fetchDish(id)
+    // Al editar, sin poder releerlo no se inventa una copia a medias (guardarla pisaría el plato): se recarga el catálogo.
+    if (editing && !read.data) {
+      retry()
+      setNotice(dishEditedNotice(dishDraft.name.trim()))
+      setDishSaving(false)
+      leaveDish()
+      return
+    }
     const created: Dish = read.data ?? {
       id,
       name: dishDraft.name.trim(),
@@ -288,6 +325,12 @@ export function OwnOptionForm({
       ingredients: [],
     }
     addDish(created)
+    if (editing) {
+      setNotice(dishEditedNotice(created.name))
+      setDishSaving(false)
+      leaveDish()
+      return
+    }
     const target = `dish:${id}` as const
     const key = `i${nextKey.current++}`
     setItems((current) => [...current, { key, target, amount: '', unitId: '', kind: 'dish' }])
@@ -297,6 +340,45 @@ export function OwnOptionForm({
     setDishSaving(false)
     leaveDish()
   }
+
+  // Con quién mira entre las personas de la casa se puede elegir; una casa de una persona no pregunta.
+  const people = plan?.people ?? []
+  const choosesRecipient = people.length > 1
+  const chosenRecipient = recipient ?? (people.some((person) => person.userId === plan?.viewerId) ? plan!.viewerId! : EVERYONE)
+  const recipients = choosesRecipient ? recipientIds(chosenRecipient, people) : people.map((person) => person.userId)
+  const mainsRequired = requiresMains(meal)
+  const adjusts = items.some((item) => item.target.startsWith('dish:') || item.role !== undefined)
+
+  // Almuerzo y cena: en la fila del primer plato, lo que le falta a la opción y cómo arreglarlo.
+  const mainsIssue = (): { key: string; row: OwnItemDraft; dish: Dish; issue: MainsIssue } | null => {
+    if (!catalog || !mainsRequired) return null
+    const row = items.find((item) => item.target.startsWith('dish:'))
+    const dish = row && catalog.dishes.find((candidate) => row.target === `dish:${candidate.id}`)
+    const missing = missingMains(items, catalog.dishes)
+    if (!row || !dish || (!missing.protein && !missing.carb)) return null
+    const marked = dish.ingredients.filter((ingredient) => isMainRole(ingredient.role))
+    const role = marked[0]?.role === 'main_carb' ? 'el hidrato' : 'la proteína'
+    const dishCount = items.filter((item) => item.target.startsWith('dish:')).length
+    const what = missingMainsText(missing)
+    const both = missing.protein && missing.carb
+    return {
+      key: row.key,
+      row,
+      dish,
+      issue: {
+        title: `${dishCount > 1 ? 'A la opción le falta' : 'Le falta'} ${what}.`,
+        detail:
+          marked.length === 0
+            ? 'Este plato no tiene marcada ninguna principal.'
+            : `Este plato solo tiene marcada ${role}: ${marked.map((item) => item.foodName.toLowerCase()).join(', ')}.`,
+        markLabel: `Marcar ${both ? 'las principales' : missing.carb ? 'el hidrato' : 'la proteína'} en el plato`,
+        help: `Si editas el plato, cambia en todas las comidas donde lo uses. También puedes añadir debajo otro plato que ${
+          both ? 'las lleve' : missing.carb ? 'lleve el hidrato' : 'lleve la proteína'
+        }.`,
+      },
+    }
+  }
+  const issue = mainsIssue()
 
   const nameError = message('name')
   const itemsError = message('items')
@@ -328,7 +410,7 @@ export function OwnOptionForm({
           <>
             <BackButton onClick={askLeaveDish} label="Volver a la opción" />
             <header className="pb-4">
-              <h1 className="text-display">Nuevo plato</h1>
+              <h1 className="text-display">{editing ? 'Editar plato' : 'Nuevo plato'}</h1>
               <p className="text-body text-muted-foreground [overflow-wrap:anywhere]">
                 {optionName ? `Para la opción «${optionName}»` : 'Para la opción nueva'}
               </p>
@@ -354,7 +436,7 @@ export function OwnOptionForm({
               aria-label="Descartar plato"
               className="flex flex-col gap-2 rounded-inner bg-secondary p-2.5 outline-none"
             >
-              <p className="text-body font-[650]">¿Descartar el plato?</p>
+              <p className="text-body font-[650]">{editing ? '¿Descartar los cambios del plato?' : '¿Descartar el plato?'}</p>
               <p className="text-label font-normal text-muted-foreground">Lo escrito no se guardará.</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="destructive" className="flex-1 whitespace-nowrap" onClick={leaveDish}>
@@ -448,7 +530,7 @@ export function OwnOptionForm({
                   </span>
                 </p>
                 {onUseExisting && (
-                  <Button type="button" onClick={() => onUseExisting(existing)}>
+                  <Button type="button" onClick={() => onUseExisting(existing, recipients)}>
                     Usar la existente
                   </Button>
                 )}
@@ -484,8 +566,9 @@ export function OwnOptionForm({
           <Card className={existing ? 'opacity-60' : undefined}>
             <CardTitle>Qué lleva</CardTitle>
             <p className="text-label font-normal text-muted-foreground">
-              Los platos se ajustan a cada persona; en los alimentos sueltos, la cantidad es la de cada uno y, sin ella,
-              no cuenta en las kcal.
+              {mainsRequired
+                ? `En ${mealWithArticle(meal)} la opción tiene que llevar proteína e hidrato principales. Los gramos se calculan para cada persona.`
+                : 'Los platos se ajustan a cada persona. En un alimento suelto, marca si es proteína o hidrato para que también se ajuste, o déjalo en «Fijo» y, si quieres, pon tú la cantidad.'}
             </p>
             {drink && (
               <p className="text-label font-normal text-muted-foreground">
@@ -503,6 +586,15 @@ export function OwnOptionForm({
                     dishes={dishOptions}
                     food={catalog.foods.find((food) => item.target === `food:${food.id}`)}
                     isNew={newDishes.includes(item.key)}
+                    meal={meal}
+                    mainsIssue={issue?.key === item.key ? issue.issue : undefined}
+                    onMarkDish={() => issue && editDish(issue.key, issue.dish)}
+                    onChangeDish={() => {
+                      if (!issue) return
+                      focusRow.current = issue.key
+                      setNewDishes((current) => current.filter((key) => key !== issue.key))
+                      update({ ...issue.row, target: '', kind: 'dish' })
+                    }}
                     error={message(itemField(item.key))}
                     onChange={update}
                     onRemove={() => remove(item.key)}
@@ -530,10 +622,12 @@ export function OwnOptionForm({
                   <ChefHat strokeWidth={1.9} aria-hidden />
                   Crear plato nuevo
                 </Button>
-                <Button type="button" variant="outline" onClick={() => add('food')}>
-                  <Carrot strokeWidth={1.9} aria-hidden />
-                  Alimento suelto
-                </Button>
+                {!mainsRequired && (
+                  <Button type="button" variant="outline" onClick={() => add('food')}>
+                    <Carrot strokeWidth={1.9} aria-hidden />
+                    Alimento suelto
+                  </Button>
+                )}
               </div>
             )}
           </Card>
@@ -557,10 +651,21 @@ export function OwnOptionForm({
               </p>
             </Card>
           )}
-          {plan && (
+          {plan && choosesRecipient && (
+            <RecipientPicker
+              people={people}
+              planned={plan.planned}
+              value={chosenRecipient}
+              onChange={setRecipient}
+              adjusts={adjusts}
+              rotates={!mainsRequired}
+              alsoNextDiets={!asksDays}
+            />
+          )}
+          {plan && !choosesRecipient && (
             <p className="text-label font-normal text-muted-foreground">
               {`Queda elegida el ${formatDayInline(plan.planned.date)}.`}
-              {!asksDays && ' También saldrá en las dietas que vengan.'}
+              {!asksDays && ` ${alsoInNextDietsText}`}
             </p>
           )}
           <FloatingNotice message={notice} onDismiss={() => setNotice(null)} />

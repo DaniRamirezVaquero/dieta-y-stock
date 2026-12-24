@@ -10,7 +10,7 @@ import { batchExitNotice, leftBatchesText, wholeWeekAlreadyNotice, wholeWeekNoti
 
 export const mealKey = (meal: { date: string; meal: string }) => `${meal.date}|${meal.meal}`
 
-export type PlanNotice = { text: string; undo?: () => void }
+export type PlanNotice = { text: string; undo?: () => void; action?: { label: string; to: string } }
 
 type Saved = { error: { message: string } | null }
 

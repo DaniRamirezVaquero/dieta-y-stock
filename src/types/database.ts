@@ -195,14 +195,14 @@ isOneToOne: false
                   ]
                 },"diet_option_items": {
                   Row: {
-                    "alt_group": number | null,"amount": number | null,"dish_id": string | null,"food_id": string | null,"household_id": string,"id": string,"option_id": string,"position": number,"selected": boolean,"unit_id": string | null
+                    "alt_group": number | null,"amount": number | null,"dish_id": string | null,"food_id": string | null,"household_id": string,"id": string,"main_role": string | null,"option_id": string,"position": number,"selected": boolean,"unit_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "alt_group"?: number | null,"amount"?: number | null,"dish_id"?: string | null,"food_id"?: string | null,"household_id": string,"id"?: string,"option_id": string,"position"?: number,"selected"?: boolean,"unit_id"?: string | null
+                    "alt_group"?: number | null,"amount"?: number | null,"dish_id"?: string | null,"food_id"?: string | null,"household_id": string,"id"?: string,"main_role"?: string | null,"option_id": string,"position"?: number,"selected"?: boolean,"unit_id"?: string | null
                   }
                   Update: {
-                    "alt_group"?: number | null,"amount"?: number | null,"dish_id"?: string | null,"food_id"?: string | null,"household_id"?: string,"id"?: string,"option_id"?: string,"position"?: number,"selected"?: boolean,"unit_id"?: string | null
+                    "alt_group"?: number | null,"amount"?: number | null,"dish_id"?: string | null,"food_id"?: string | null,"household_id"?: string,"id"?: string,"main_role"?: string | null,"option_id"?: string,"position"?: number,"selected"?: boolean,"unit_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -934,14 +934,14 @@ isOneToOne: true
                   ]
                 },"own_option_items": {
                   Row: {
-                    "amount": number | null,"dish_id": string | null,"food_id": string | null,"household_id": string,"id": string,"option_id": string,"position": number,"unit_id": string | null
+                    "amount": number | null,"dish_id": string | null,"food_id": string | null,"household_id": string,"id": string,"main_role": string | null,"option_id": string,"position": number,"unit_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount"?: number | null,"dish_id"?: string | null,"food_id"?: string | null,"household_id": string,"id"?: string,"option_id": string,"position"?: number,"unit_id"?: string | null
+                    "amount"?: number | null,"dish_id"?: string | null,"food_id"?: string | null,"household_id": string,"id"?: string,"main_role"?: string | null,"option_id": string,"position"?: number,"unit_id"?: string | null
                   }
                   Update: {
-                    "amount"?: number | null,"dish_id"?: string | null,"food_id"?: string | null,"household_id"?: string,"id"?: string,"option_id"?: string,"position"?: number,"unit_id"?: string | null
+                    "amount"?: number | null,"dish_id"?: string | null,"food_id"?: string | null,"household_id"?: string,"id"?: string,"main_role"?: string | null,"option_id"?: string,"position"?: number,"unit_id"?: string | null
                   }
                   Relationships: [
                     {

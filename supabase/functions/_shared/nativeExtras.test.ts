@@ -61,7 +61,7 @@ describe('botones del aviso nativo', () => {
     expect(message).not.toHaveProperty('notification')
     expect(message.android).not.toHaveProperty('notification')
     expect(Object.values(message.data).every((value) => typeof value === 'string')).toBe(true)
-    expect(message.data).toMatchObject({ v: '2', channel: 'batido', title: '🥤 Toca el batido' })
+    expect(message.data).toMatchObject({ v: '2', channel: 'batido', title: 'Toca el batido' })
   })
 })
 

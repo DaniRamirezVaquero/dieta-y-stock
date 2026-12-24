@@ -37,7 +37,7 @@ const due = (overrides: Partial<DueNotification>): DueNotification => ({
 describe('buildPayload — pesarse (fase 43 D)', () => {
   it('abre «Progreso» con ?pesar=1 de quien lo recibe, por el canal de avisos', () => {
     expect(buildPayload(due({ kind: 'weigh' }))).toMatchObject({
-      title: '⚖️ Toca pesarte',
+      title: 'Toca pesarte',
       body: 'Apunta tu peso de hoy: la tendencia sigue al día.',
       url: '/mas/progreso?persona=u1&pesar=1',
       tag: 'weigh-2026-11-17',
@@ -58,7 +58,7 @@ describe('buildPayload — descongelar', () => {
       { type: 'dish', name: 'Lentejas', quantity: 2, meal: 'dinner' },
     ]
     expect(buildPayload(due({ items }))).toMatchObject({
-      title: '❄️ Descongela esta noche',
+      title: 'Descongela esta noche',
       body: 'Pasa a la nevera:\n• pechuga de pollo (almuerzo)\n• lentejas, 2 rac. (cena)',
       url: '/pendientes',
       tag: 'thaw-2026-11-17',
@@ -200,11 +200,11 @@ describe('buildPayload — descongelar', () => {
 
 describe('buildPayload — antes de cocinar', () => {
   const meals = [
-    ['breakfast', '🍳 Antes de cocinar el desayuno'],
-    ['mid_morning', '🍳 Antes de cocinar la media mañana'],
-    ['lunch', '🍳 Antes de cocinar el almuerzo'],
-    ['snack', '🍳 Antes de cocinar la merienda'],
-    ['dinner', '🍳 Antes de cocinar la cena'],
+    ['breakfast', 'Antes de cocinar el desayuno'],
+    ['mid_morning', 'Antes de cocinar la media mañana'],
+    ['lunch', 'Antes de cocinar el almuerzo'],
+    ['snack', 'Antes de cocinar la merienda'],
+    ['dinner', 'Antes de cocinar la cena'],
   ] as const
   it.each(meals)('el título de %s lleva su artículo y abre la ficha si hay receta', (meal, title) => {
     const payload = buildPayload(due({ kind: 'cooking', meal, meal_date: '2026-11-16', has_recipe: true, items: [] }))
@@ -215,7 +215,7 @@ describe('buildPayload — antes de cocinar', () => {
 
   it('sin receta (merienda de alimentos sueltos) abre la comida, sin «cocinar»', () => {
     const payload = buildPayload(due({ kind: 'cooking', meal: 'snack', meal_date: '2026-11-16', has_recipe: false, items: [] }))
-    expect(payload.title).toBe('🍳 Antes de la merienda')
+    expect(payload.title).toBe('Antes de la merienda')
     expect(payload.url).toBe(`/comida/2026-11-16/snack?para=u1`)
   })
 
@@ -282,22 +282,22 @@ describe('buildPayload — antes de cocinar', () => {
   })
 
   it('sin comida cae en el almuerzo', () => {
-    expect(buildPayload(due({ kind: 'cooking', meal: null, has_recipe: true })).title).toBe('🍳 Antes de cocinar el almuerzo')
+    expect(buildPayload(due({ kind: 'cooking', meal: null, has_recipe: true })).title).toBe('Antes de cocinar el almuerzo')
   })
 })
 
 describe('buildPayload — avisos de registro y batido', () => {
   const meals = [
-    ['breakfast', '✅ Desayuno apuntado solo'],
-    ['mid_morning', '✅ Media mañana apuntada sola'],
-    ['lunch', '✅ Almuerzo apuntado solo'],
-    ['snack', '✅ Merienda apuntada sola'],
-    ['dinner', '✅ Cena apuntada sola'],
+    ['breakfast', 'Desayuno apuntado solo'],
+    ['mid_morning', 'Media mañana apuntada sola'],
+    ['lunch', 'Almuerzo apuntado solo'],
+    ['snack', 'Merienda apuntada sola'],
+    ['dinner', 'Cena apuntada sola'],
   ] as const
 
   it('construye el aviso de auto-confirmación', () => {
     expect(buildPayload(due({ kind: 'auto_confirmed', meal: 'lunch', items: [{ type: 'auto_confirmed', meal: 'lunch', kcal: 650 }] }))).toMatchObject({
-      title: '✅ Almuerzo apuntado solo',
+      title: 'Almuerzo apuntado solo',
       body: 'Lo del plan · 650 kcal. Tócalo si fue distinto.',
       url: '/comida/2026-11-17/lunch?para=u1&editar=1',
       tag: 'auto-2026-11-17-lunch',
@@ -319,7 +319,7 @@ describe('buildPayload — avisos de registro y batido', () => {
 
   it('construye el aviso del batido y añade editar si ya hay registro', () => {
     expect(buildPayload(due({ kind: 'shake', meal: 'mid_morning', items: [{ type: 'shake', meal: 'mid_morning', logged: false }] }))).toMatchObject({
-      title: '🥤 Toca el batido',
+      title: 'Toca el batido',
       body: 'Es el de la media mañana. Márcalo al tomarlo.',
       url: '/comida/2026-11-17/mid_morning?para=u1&batido=1',
       tag: 'shake-2026-11-17',
@@ -334,7 +334,7 @@ describe('buildPayload — avisos de registro y batido', () => {
 
   it('construye el aviso tardío con el mismo tag', () => {
     expect(buildPayload(due({ kind: 'shake_late', meal: 'mid_morning', items: [{ type: 'shake', meal: 'mid_morning', logged: false }] }))).toMatchObject({
-      title: '🥤 ¿Te tomaste el batido?',
+      title: '¿Te tomaste el batido?',
       body: 'El de la media mañana sigue sin marcar.',
       url: '/comida/2026-11-17/mid_morning?para=u1&batido=1',
       tag: 'shake-2026-11-17',
@@ -355,7 +355,7 @@ describe('buildPayload — falta para mañana', () => {
       { type: 'missing', name: 'Pechuga', meal: 'lunch', mode: 'weighed', have_grams: 300, need_grams: 500 },
     ]
     expect(buildPayload(due({ kind: 'missing', meal_date: '2026-11-17', items }))).toMatchObject({
-      title: '🛒 Falta para mañana',
+      title: 'Falta para mañana',
       body: 'Para mañana:\n• no hay huevos\n• falta pechuga (hay 300 g de 500 g)',
       url: '/compra',
       tag: 'missing-2026-11-17',
@@ -395,7 +395,7 @@ describe('buildPayload — falta para hoy', () => {
 
   it('construye el aviso de hoy', () => {
     expect(buildPayload(due({ kind: 'missing_today', meal_date: '2026-11-17', items }))).toMatchObject({
-      title: '🛒 Falta para hoy',
+      title: 'Falta para hoy',
       body: 'Para hoy:\n• falta pechuga (hay 300 g de 500 g)',
       url: '/compra',
       tag: 'missing-today-2026-11-17',
@@ -407,7 +407,7 @@ describe('buildPayload — falta para hoy', () => {
 
   it('construye el aviso de comida y usa la cena cuando corresponde', () => {
     expect(buildPayload(due({ kind: 'missing_meal', meal: 'lunch', meal_date: '2026-11-17', items }))).toMatchObject({
-      title: '🛒 Almuerzo en 1 h',
+      title: 'Almuerzo en 1 h',
       body: '• Falta pechuga (hay 300 g de 500 g)',
       url: '/compra',
       tag: 'missing-meal-2026-11-17-lunch',
@@ -416,7 +416,7 @@ describe('buildPayload — falta para hoy', () => {
       actions: [{ action: 'open', title: 'Ver la compra' }],
     })
     const dinner = buildPayload(due({ kind: 'missing_meal', meal: 'dinner', meal_date: '2026-11-17', items }))
-    expect(dinner.title).toBe('🛒 Cena en 1 h')
+    expect(dinner.title).toBe('Cena en 1 h')
     expect(dinner.tag).toBe('missing-meal-2026-11-17-dinner')
   })
 

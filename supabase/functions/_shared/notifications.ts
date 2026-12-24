@@ -337,7 +337,7 @@ type Content = Pick<PushPayload, 'title' | 'lines' | 'url' | 'tag' | 'channel' |
 function contentFor(due: DueNotification): Content {
   if (due.kind === 'thaw') {
     return {
-      title: '❄️ Descongela esta noche',
+      title: 'Descongela esta noche',
       lines: thawLines(due.items),
       url: '/pendientes',
       tag: `thaw-${due.meal_date}`,
@@ -353,7 +353,7 @@ function contentFor(due: DueNotification): Content {
       item.type === 'thaw_out' ? [`${lowerFirst(item.name)}${item.cut ? ` (${item.cut})` : ''}`] : [],
     )
     return {
-      title: '🍽️ Saca de la nevera',
+      title: 'Saca de la nevera',
       lines: [`Para ${MEAL_WITH_ARTICLE[meal]} de dentro de 1 h:`, ...bullets(names)],
       url: `/comida/${due.meal_date}/${meal}?para=${due.user_id}`,
       tag: `thaw-out-${due.meal_date}-${meal}`,
@@ -366,7 +366,7 @@ function contentFor(due: DueNotification): Content {
   }
   if (due.kind === 'missing') {
     return {
-      title: '🛒 Falta para mañana',
+      title: 'Falta para mañana',
       lines: ['Para mañana:', ...bullets(missingParts(due.items))],
       url: '/compra',
       tag: `missing-${due.meal_date}`,
@@ -377,7 +377,7 @@ function contentFor(due: DueNotification): Content {
   if (due.kind === 'missing_today') {
     const parts = missingParts(due.items)
     return {
-      title: '🛒 Falta para hoy',
+      title: 'Falta para hoy',
       lines: ['Para hoy:', ...bullets(parts)],
       url: '/compra',
       tag: `missing-today-${due.meal_date}`,
@@ -389,7 +389,7 @@ function contentFor(due: DueNotification): Content {
     const meal = due.meal ?? 'lunch'
     const parts = missingParts(due.items)
     return {
-      title: `🛒 ${upperFirst(`${MEAL_SHORT[meal]} en 1 h`)}`,
+      title: upperFirst(`${MEAL_SHORT[meal]} en 1 h`),
       lines: bullets(parts.map(upperFirst)),
       url: '/compra',
       tag: `missing-meal-${due.meal_date}-${meal}`,
@@ -400,7 +400,7 @@ function contentFor(due: DueNotification): Content {
   // Fase 43 D: recordatorio de pesarse. La url debe coincidir con `weighPath` (src/routes/paths.ts).
   if (due.kind === 'weigh') {
     return {
-      title: '⚖️ Toca pesarte',
+      title: 'Toca pesarte',
       lines: ['Apunta tu peso de hoy: la tendencia sigue al día.'],
       url: `/mas/progreso?persona=${due.user_id}&pesar=1`,
       tag: `weigh-${due.meal_date}`,
@@ -418,7 +418,7 @@ function contentFor(due: DueNotification): Content {
     }
     const item = due.items.find((candidate): candidate is Extract<NotificationItem, { type: 'auto_confirmed' }> => candidate.type === 'auto_confirmed')
     return {
-      title: `✅ ${titles[meal]}`,
+      title: titles[meal],
       lines: [
         item?.kcal === null || item?.kcal === undefined
           ? 'Lo del plan. Tócalo si fue distinto.'
@@ -444,7 +444,7 @@ function contentFor(due: DueNotification): Content {
       : `${upperFirst(shakeMeal[meal])} sigue sin marcar.`
     const url = `/comida/${due.meal_date}/${meal}?para=${due.user_id}&batido=1${item?.logged ? '&editar=1' : ''}`
     return {
-      title: due.kind === 'shake' ? '🥤 Toca el batido' : '🥤 ¿Te tomaste el batido?',
+      title: due.kind === 'shake' ? 'Toca el batido' : '¿Te tomaste el batido?',
       lines: [body],
       url,
       tag: `shake-${due.meal_date}`,
@@ -454,7 +454,7 @@ function contentFor(due: DueNotification): Content {
   // Con receta, a la ficha de cocina; sin ella (merienda de alimentos sueltos…) o sin el dato, al detalle de la comida.
   const recipe = due.has_recipe === true
   return {
-    title: `🍳 ${recipe ? upperFirst(`antes de cocinar ${MEAL_WITH_ARTICLE[meal]}`) : upperFirst(`antes de ${MEAL_WITH_ARTICLE[meal]}`)}`,
+    title: recipe ? upperFirst(`antes de cocinar ${MEAL_WITH_ARTICLE[meal]}`) : upperFirst(`antes de ${MEAL_WITH_ARTICLE[meal]}`),
     lines: cookingLines(due.items, due.today),
     url: recipe ? `/ficha/${due.meal_date}/${meal}` : `/comida/${due.meal_date}/${meal}?para=${due.user_id}`,
     tag: `cooking-${due.meal_date}-${meal}`,

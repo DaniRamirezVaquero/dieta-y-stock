@@ -1,6 +1,6 @@
 ---
 paths:
-  - "src/lib/{progressBalance,progressReviews,progressFeelings,readerDays}*"
+  - "src/lib/{progressBalance,progressReviews,progressFeelings,readerDays,planMargin}*"
   - "src/pages/progress/{Balance,Feelings,useKcalProposal,KcalProposalCard}*"
   - "src/pages/reader/shared/FeedbackCard*"
   - "supabase/migrations/*progress_reviews*.sql"

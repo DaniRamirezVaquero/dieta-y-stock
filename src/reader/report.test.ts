@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { addDays } from '@/lib/dates'
 import { buildDayView } from '@/lib/dayView'
 import type { ExtraMeal } from '@/lib/extraMeals'
+import { plannedMealMacros } from '@/lib/mealIntake'
 import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
 import type { Measurement } from '@/lib/profiles'
 import { DANIEL_PROFILE, DAY, dayData, measurement } from '@/test/dayData'
@@ -144,11 +145,17 @@ describe('buildReport', () => {
     expect(result.days[0].extras).toEqual([{ name: 'Turrón y café', time: '18:30', macros: { kcal: 420, protein: 8, carbs: 50, fat: 15 }, approx: true }])
   })
 
-  it('cambiar solo los gramos es según el plan; añadir algo es un cambio', () => {
+  it('retocar el plato es según el plan salvo que las kcal se alejen más de 150', () => {
     const detail = { v: 1 as const, mains: { x: 50 }, lines: {}, other: [], added: [], finished: [], byEye: [] }
-    expect(stateOf(report([meal('lunch', eaten({ status: 'adjusted', detail }))]), 'lunch')?.state).toBe('plan')
     const added = { ...detail, added: [{ key: 'k', userId: 'u1', foodId: 'f-pollo', grams: 50 }] }
-    expect(stateOf(report([meal('lunch', eaten({ status: 'adjusted', detail: added }))]), 'lunch')).toMatchObject({ state: 'changed', eaten: expect.stringMatching(/, con .*pollo/i) })
+    const planned = dayData({ diets: [diet], dietsById: new Map([[diet.id, diet]]) })
+    const view = buildDayView(planned, DAY)
+    const kcal = plannedMealMacros(view.people[0], 'lunch', view.people[0].menu)!.kcal
+    const lunch = (delta: number, detailOf: typeof added) =>
+      stateOf(report([meal('lunch', eaten({ status: 'adjusted', detail: detailOf, macros: { kcal: kcal + delta, protein: 40, carbs: 60, fat: 20 } }))]), 'lunch')
+    expect(lunch(150, added)).toMatchObject({ state: 'plan' })
+    expect(lunch(200, added)).toMatchObject({ state: 'changed', eaten: expect.stringMatching(/, con .*pollo/i) })
+    expect(lunch(-200, detail)).toMatchObject({ state: 'changed', eaten: expect.stringMatching(/, con otras cantidades/) })
   })
 
   it('un día sin plan y sin registros no cuenta como comidas sin registrar', () => {

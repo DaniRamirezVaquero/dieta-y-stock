@@ -1,3 +1,4 @@
+import { offExtras } from '@/lib/planMargin'
 import { formatDayShort, isoWeekday } from '@/lib/dates'
 import { formatDecimal, formatSigned } from '@/lib/decimal'
 import { WEEKDAY_LABEL, MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
@@ -15,7 +16,7 @@ export const shortWeekday = (date: string): string => formatDayShort(date).split
 export const num = (value: number | null | undefined, digits = 1): string => (value === null || value === undefined ? '–' : formatDecimal(value, digits))
 export const whole = (value: number | null | undefined): string => num(value === null || value === undefined ? value : Math.round(value), 0)
 
-export const hasOffPlan = (day: ReaderDay): boolean => day.extras.length > 0 || day.meals.some((meal) => meal.state === 'changed' || meal.state === 'out' || meal.state === 'skipped' || meal.state === 'free')
+export const hasOffPlan = (day: ReaderDay): boolean => offExtras(day.extras).length > 0 || day.meals.some((meal) => meal.state === 'changed' || meal.state === 'out' || meal.state === 'skipped' || meal.state === 'free')
 
 // El día que se enseña: el elegido; si no, el último con algo fuera del plan y, si no, el último.
 export const selectedDay = (days: readonly ReaderDay[], wanted: string | null): ReaderDay | null =>

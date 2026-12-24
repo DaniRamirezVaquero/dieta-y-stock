@@ -1,3 +1,4 @@
+import { offExtras } from '@/lib/planMargin'
 import { addDays, daysBetween, formatDayRecent, isoWeekday } from '@/lib/dates'
 import { formatDecimal, formatSigned } from '@/lib/decimal'
 import { MEAL_LABEL, MEAL_ORDER, mealWithArticle, type MealType, type RotationWeek, type Weekday } from '@/lib/dietLabels'
@@ -236,7 +237,7 @@ export function offPlanItems(days: readonly ReaderDay[]): OffPlanItem[] {
         ? [{ key: `${day.date}-${meal.meal}`, date: day.date, state: meal.state, name: mealName(meal), where: MEAL_LABEL[meal.meal].toLowerCase(), kcal: meal.macros?.kcal ?? null, approx: meal.approx }]
         : [],
     ),
-    ...day.extras.map((extra, index): OffPlanItem => ({ key: `${day.date}-extra-${index}`, date: day.date, state: 'extra', name: extra.name, where: `extra, ${extra.time}`, kcal: extra.macros?.kcal ?? null, approx: extra.approx })),
+    ...offExtras(day.extras).map((extra, index): OffPlanItem => ({ key: `${day.date}-extra-${index}`, date: day.date, state: 'extra', name: extra.name, where: `extra, ${extra.time}`, kcal: extra.macros?.kcal ?? null, approx: extra.approx })),
   ])
   const rank = (item: OffPlanItem) => (item.state === 'free' ? 1 : 0)
   return items.sort((a, b) => rank(a) - rank(b) || (b.kcal ?? -1) - (a.kcal ?? -1))

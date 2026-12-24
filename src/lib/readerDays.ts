@@ -1,12 +1,13 @@
 import type { Catalog } from '@/lib/dayPortions'
 import type { MenuEntry } from '@/lib/dayMenu'
-import { isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
+import { eatingAtHome, isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
 import { rotationWeekOn } from '@/lib/diets'
 import { extraMealIntake, EXTRA_DEFAULT_TITLE, type ExtraMeal } from '@/lib/extraMeals'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { isEstimated, SIZE_TEXT } from '@/lib/mealConfirmationText'
 import { plannedMealMacros } from '@/lib/mealIntake'
 import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
+import { beyondMargin } from '@/lib/planMargin'
 import type { ReaderDay, ReaderExtra, ReaderMeal, ReaderMealState, ReaderTarget } from '@/lib/readerReport'
 import type { DailyTarget } from '@/lib/targets'
 
@@ -39,13 +40,15 @@ function eatenText(log: MealLog, planned: string | null, catalog: Catalog): stri
   return added === null ? null : `${planned ?? 'Lo del plan'}, con ${added}`
 }
 
-export function stateOf(log: MealLog, isFree: boolean): ReaderMealState {
+// `plannedKcal`: lo que daba el plan en esa comida; sin ello (dietas ya resumidas) un ajuste cuenta como plan.
+export function stateOf(log: MealLog, isFree: boolean, plannedKcal: number | null = null): ReaderMealState {
   switch (log.status) {
     case 'eaten':
       return isFree ? 'free' : 'plan'
-    // Cambiar solo los gramos sigue siendo comer lo del plan.
+    // Retocar el plato del plan (gramos, quitar, sustituir o añadir) sigue siendo el plan si las kcal no se alejan.
     case 'adjusted':
-      return isFree ? 'free' : addedBy(log).length > 0 ? 'changed' : 'plan'
+      if (isFree) return 'free'
+      return plannedKcal !== null && log.macros && beyondMargin(log.macros.kcal - plannedKcal) ? 'changed' : 'plan'
     case 'away':
       return 'out'
     case 'other':
@@ -67,8 +70,10 @@ function mealOut(entry: MenuEntry, person: DayPerson, view: DayView, log: MealLo
     const state = noPlan ? 'none' : free ? 'free' : 'unrecorded'
     return { meal: entry.meal, state, planned, eaten: null, macros: free ? plannedMealMacros(person, entry.meal, view.menu) : null, approx: free }
   }
-  const state = stateOf(log, entry.isFree)
-  return { meal: entry.meal, state, planned, eaten: eatenText(log, planned, view.catalog), macros: log.macros, approx: state === 'out' || state === 'free' }
+  const plannedKcal = log.status === 'adjusted' ? (plannedMealMacros(eatingAtHome(view, person, entry.meal), entry.meal, person.menu)?.kcal ?? null) : null
+  const state = stateOf(log, entry.isFree, plannedKcal)
+  const eaten = eatenText(log, planned, view.catalog) ?? (state === 'changed' && log.status === 'adjusted' ? `${planned ?? 'Lo del plan'}, con otras cantidades` : null)
+  return { meal: entry.meal, state, planned, eaten, macros: log.macros, approx: state === 'out' || state === 'free' }
 }
 
 function extraOut(extra: ExtraMeal, userId: string, catalog: Catalog): ReaderExtra[] {

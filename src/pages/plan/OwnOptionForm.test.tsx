@@ -181,6 +181,7 @@ describe('OwnOptionForm: alimento que no está', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya hay un alimento así.')
 
     await user.click(screen.getByRole('button', { name: 'Volver a la opción nueva' }))
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
 
     const trigger = await screen.findByRole('button', { name: /^Alimento 1 / })
     await waitFor(() => expect(trigger).toHaveFocus())
@@ -197,6 +198,7 @@ describe('OwnOptionForm: alimento que no está', () => {
     await screen.findByRole('alert')
 
     await user.click(screen.getByRole('button', { name: 'Volver a la opción nueva' }))
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
 
     await pickOption(screen.getByRole('button', { name: /^Alimento 1 / }), 'Tortitas')
     expect(screen.getByRole('button', { name: 'Quitar Tortitas (fila 1)' })).toBeInTheDocument()
@@ -215,6 +217,7 @@ describe('OwnOptionForm: salir mientras se guarda el alimento', () => {
     await fillNewFood(user)
     await user.click(screen.getByRole('button', { name: 'Guardar y usar' }))
     await user.click(screen.getByRole('button', { name: 'Volver a la opción nueva' }))
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
     await openNewFood(user)
     await openManualFood('Otro')
 
@@ -223,6 +226,7 @@ describe('OwnOptionForm: salir mientras se guarda el alimento', () => {
     expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Otro')
     expect(screen.getByRole('button', { name: 'Guardar y usar' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Volver a la opción nueva' }))
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
     expect(screen.getByRole('button', { name: 'Alimento 1 Elige un alimento' })).toBeInTheDocument()
     await pickOption(screen.getByRole('button', { name: /^Alimento 1 / }), 'Tortitas')
   })

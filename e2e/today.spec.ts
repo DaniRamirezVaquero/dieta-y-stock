@@ -26,7 +26,7 @@ async function signIn(page: Page, email: string) {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Hoy', exact: true })).toBeVisible()
 }
 
 async function signOut(page: Page) {
@@ -150,7 +150,7 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await addMeasurement(page, '60', '28')
 
   // Hoy: los gramos son distintos para cada uno
-  await page.getByRole('link', { name: 'Hoy' }).click()
+  await page.getByRole('link', { name: 'Hoy', exact: true }).click()
   await expandMeals(page)
   // «Hoy» abre en «Mi día»: Laura solo ve lo suyo
   await expect(mealCard(page, 'Salmón a la plancha con patatas cocidas').getByText('Laura')).toBeVisible()

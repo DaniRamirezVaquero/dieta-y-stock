@@ -43,7 +43,7 @@ export async function createHousehold(page: Page, houseName: string, memberName:
   await page.getByLabel('Nombre de la casa').fill(houseName)
   await page.getByLabel('Tu nombre').fill(memberName)
   await page.getByRole('button', { name: 'Crear mi casa' }).click()
-  await expect(page.getByRole('link', { name: 'Hoy' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('link', { name: 'Hoy', exact: true })).toHaveAttribute('aria-current', 'page')
 }
 
 const DIET_JSON = readFileSync('src/test/fixtures/dieta-ejemplo.json', 'utf-8')

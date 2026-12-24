@@ -119,7 +119,7 @@ describe('QuantityField', () => {
   it('con una sola unidad no hay chip ni hoja: la unidad es texto fijo', () => {
     render(<Harness initial={G} units={[G]} />)
     expect(screen.queryByRole('button', { name: /Cambiar unidad/ })).not.toBeInTheDocument()
-    expect(screen.getByTestId('quantity-unit-fixed')).toHaveTextContent('Gramos (g)')
+    expect(screen.getByTestId('quantity-unit-fixed')).toHaveTextContent(/^g$/)
     expect(screen.getByRole('textbox')).toBeInTheDocument()
   })
 

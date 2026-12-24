@@ -85,7 +85,6 @@ export function QuantityField({
   const computed = written !== null && unit.grams !== null ? toGrams(written, { ...unit, grams: unit.grams }) : null
   const total = grams === undefined ? computed : grams
   const equivalence = unit.key !== GRAMS_UNIT.key && unit.grams !== null && total !== null ? `= ${formatDecimal(total, 2)} g` : ''
-  const shownName = optionName(unit)
   const unitText = unit.key === GRAMS_UNIT.key ? 'gramos' : unit.label
   const chipName = `Unidad: ${unit.label}${unit.grams !== null && unit.key !== GRAMS_UNIT.key ? `, ${formatDecimal(unit.grams, 2)} g` : ''}. Cambiar unidad`
   const hasSteps = Boolean(before || after)
@@ -186,7 +185,7 @@ export function QuantityField({
     </Dialog.Root>
   ) : (
     <span aria-hidden className={cn(chipBox, 'justify-start pl-2 font-semibold text-muted-foreground', wide && 'shrink-0')} data-testid="quantity-unit-fixed">
-      <span className="truncate">{shownName}</span>
+      <span className="truncate">{unit.label}</span>
     </span>
   )
 

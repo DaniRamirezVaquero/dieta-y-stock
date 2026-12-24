@@ -13,6 +13,7 @@ import { readDiet } from './tools/diet'
 import { readMeasurements, readProfile } from './tools/person'
 import { RANGE_MAX_DAYS, readConfirmations, readPlan } from './tools/range'
 import { readShopping } from './tools/shopping'
+import { registerPlanStockTools } from './planStockTools'
 import { leaveDietDraft } from './tools/dietDraft'
 import { addExtraMeal } from './tools/extraMealWrite'
 import { confirmMealWrite, replaceMealWrite } from './tools/confirmMealWrite'
@@ -45,8 +46,8 @@ const INSTRUCTIONS =
   'Datos reales de la app «Táper» del dueño de este conector: su perfil, objetivo, medidas y comidas, ' +
   'y el menú y la despensa de su casa. Con el token de lectura es solo lectura; con el de escritura también hay herramientas ' +
   'para marcar la compra, dejar una dieta como borrador, añadir una comida puntual estimada por ti, confirmar una comida ' +
-  'del plan (comida, saltada o fuera) y corregir una ya confirmada, y todas exigen que la ' +
-  'persona lo confirme antes. Las cantidades del plan son ' +
+  'del plan (comida, saltada o fuera, también con otros gramos), corregir una ya confirmada, cambiar una comida del plan ' +
+  'por otra opción y añadir, quitar o mover stock, y todas exigen que la persona lo confirme antes. Las cantidades del plan son ' +
   'por ración del dueño, en gramos y en crudo salvo que se diga otra cosa; para cocinar para toda la casa, cada comida de ' +
   'plan_del_dia trae «cocina_de_la_casa» con los gramos totales y por persona. No hay medidas ni macros de otras personas ' +
   'de la casa.'
@@ -338,6 +339,17 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
         message: 'Cada persona puede ir una sola vez',
       })
       .describe('Una entrada por persona; por defecto solo «yo». Los macros solo con estado «fuera»'),
+    ajustes: z
+      .array(
+        z.object({
+          quien: z.enum(['yo', 'otra']),
+          alimento: z.string().min(2).max(80),
+          gramos: z.number().min(0).max(5000).describe('Lo que comió de verdad, en gramos; 0 = no lo tomó'),
+        }),
+      )
+      .max(20)
+      .optional()
+      .describe('Solo con estado «comida»: lo que comió en otra cantidad que la del plan (los gramos del plan, en plan_del_dia)'),
     confirmado: CONFIRMED,
   })
   .refine(
@@ -361,19 +373,22 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
           ),
     { message: 'El texto y los macros solo van con estado «fuera», y ahí son obligatorios' },
   )
+  .refine((value) => value.estado === 'comida' || !value.ajustes?.length, {
+    message: 'Los ajustes de gramos solo van con estado «comida»',
+  })
   server.registerTool(
     'confirmar_comida',
     {
       title: 'Confirmar una comida del plan',
       description:
-        'Confirma una comida del plan como en la app: «comida» es que se comió lo planificado, con sus macros y su descuento de stock (incluida la olla o tanda si toca); «saltada» no apunta macros ni stock; «fuera» es que se comió fuera de casa, con el texto de lo que fue y los macros estimados por ti mismo (sin Gemini), sin descontar stock. Por defecto solo para el dueño del token («yo»); añade «otra» solo si la persona dice expresamente que también es para la otra persona de la casa. Sin fecha, hoy; no se confirman comidas futuras ni de hace más de 7 días, y una ya confirmada no se pisa: para cambiarla está corregir_comida. Antes de llamar, propón comida, fecha, estado y para quién (y texto y macros si fue fuera), y llama solo tras el sí.',
+        'Confirma una comida del plan como en la app: «comida» es que se comió lo planificado (si algo fue en otra cantidad, va en ajustes), con sus macros y su descuento de stock (incluida la olla o tanda si toca); «saltada» no apunta macros ni stock; «fuera» es que se comió fuera de casa, con el texto de lo que fue y los macros estimados por ti mismo (sin Gemini), sin descontar stock. Por defecto solo para el dueño del token («yo»); añade «otra» solo si la persona dice expresamente que también es para la otra persona de la casa. Sin fecha, hoy; no se confirman comidas futuras ni de hace más de 7 días, y una ya confirmada no se pisa: para cambiarla está corregir_comida. Antes de llamar, propón comida, fecha, estado y para quién (y texto y macros si fue fuera), y llama solo tras el sí.',
       inputSchema: mealSchema,
       annotations: WRITE,
     },
-    ({ comida, fecha, estado, texto, personas }) =>
+    ({ comida, fecha, estado, texto, personas, ajustes }) =>
       answer('confirmar_comida', async (owner, { now }) => {
         const day = await mealDay(owner, now)
-        return confirmMealWrite(owner, { comida: MEALS[comida], fecha: fecha ?? day.today, estado, texto, personas }, now)
+        return confirmMealWrite(owner, { comida: MEALS[comida], fecha: fecha ?? day.today, estado, texto, personas, ajustes }, now)
       }),
   )
   server.registerTool(
@@ -385,10 +400,10 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
       inputSchema: mealSchema,
       annotations: WRITE,
     },
-    ({ comida, fecha, estado, texto, personas }) =>
+    ({ comida, fecha, estado, texto, personas, ajustes }) =>
       answer('corregir_comida', async (owner, { now }) => {
         const day = await mealDay(owner, now)
-        return replaceMealWrite(owner, { comida: MEALS[comida], fecha: fecha ?? day.today, estado, texto, personas }, now)
+        return replaceMealWrite(owner, { comida: MEALS[comida], fecha: fecha ?? day.today, estado, texto, personas, ajustes }, now)
       }),
   )
   server.registerTool(
@@ -413,7 +428,10 @@ export function createServer(userId: string, canWrite = false): McpServer {
   registerPersonTools(server, answer)
   registerPlanTools(server, answer)
   registerHouseTools(server, answer)
-  if (canWrite) registerWriteTools(server, answer)
+  if (canWrite) {
+    registerWriteTools(server, answer)
+    registerPlanStockTools(server, { answer, mealDay, meals: MEALS, places: PLACES, confirmed: CONFIRMED, date })
+  }
   return server
 }
 

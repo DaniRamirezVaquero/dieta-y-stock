@@ -372,7 +372,8 @@ describe('ShoppingPage lista', () => {
       const touchMove = (clientX: number, clientY: number) => fireEvent.touchMove(target, { cancelable: true, touches: [{ clientX, clientY }] })
       fireEvent.pointerDown(target, { pointerId: 1, button: 0, clientX: 300, clientY: 300 })
 
-      expect(touchMove(280, 302)).toBe(false)
+      // La escucha la pone un efecto, que puede correr después de que la fila ya se vea.
+      await waitFor(() => expect(touchMove(280, 302)).toBe(false))
       // Hacia arriba o abajo es desplazar la página: ese sigue siendo del navegador.
       expect(touchMove(298, 260)).toBe(true)
     })

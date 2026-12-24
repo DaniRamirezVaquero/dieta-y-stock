@@ -51,7 +51,7 @@ describe('guardas de ruta', () => {
       useAuth.mockReturnValue({ status: 'membershipError', session, ...actions })
       renderGuard(<RequireAuth />)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('No hemos podido cargar tu casa')
+      expect(await screen.findByRole('alert')).toHaveTextContent('No hemos podido cargar tus datos')
       await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
       expect(actions.refreshMembership).toHaveBeenCalled()
       expect(screen.queryByText('Pantalla de bienvenida')).not.toBeInTheDocument()

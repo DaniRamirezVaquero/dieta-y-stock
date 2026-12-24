@@ -18,7 +18,8 @@ import {
 // El más reciente de dos días opcionales.
 const latestDay = (a: string | null, b: string | null): string | null => (a === null ? b : b === null ? a : a > b ? a : b)
 
-export type ProgressView = { series: TrendPoint[]; rate: WeeklyRate; verdict: Verdict }
+// `expectedKgPerWeek`: lo que espera el objetivo; null sin objetivo o sin peso.
+export type ProgressView = { series: TrendPoint[]; rate: WeeklyRate; verdict: Verdict; expectedKgPerWeek: number | null }
 
 // Todo lo que enseña la pestaña «Peso» arriba: la tendencia, el ritmo y el veredicto frente a lo que espera el objetivo.
 // `measurements` son las de una sola persona; el objetivo es el de `today` (con su etapa) y el mismo peso de tendencia.
@@ -48,5 +49,5 @@ export function buildProgressView(
     today,
     recomposition: recompositionSignal(measurements),
   })
-  return { series, rate, verdict }
+  return { series, rate, verdict, expectedKgPerWeek: expected?.kgPerWeek ?? null }
 }

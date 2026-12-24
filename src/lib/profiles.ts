@@ -63,6 +63,8 @@ export type Measurement = {
   quadLeftCm: number | null
   gluteCm: number | null
   notes: string | null
+  // Fase 59: ese día hubo visita con el nutricionista (de ahí cuenta su resumen). Sin ella, no.
+  visit?: boolean
 }
 
 export type MeasurementDraft = Omit<Measurement, 'id' | 'userId'>
@@ -118,7 +120,7 @@ const PROFILE_COLUMNS =
 // Con las columnas de la fase 43 E; si la migración aún no está, se lee sin ellas (la corrección vale 0).
 const PROFILE_COLUMNS_E = `${PROFILE_COLUMNS}, kcal_correction, kcal_correction_on, kcal_proposal_on`
 const MEASUREMENT_COLUMNS =
-  'id, user_id, measured_on, source, weight_kg, body_fat_pct, muscle_mass_kg, bone_mass_kg, water_pct, visceral_fat, device_bmr_kcal, waist_cm, hip_cm, chest_cm, biceps_right_cm, biceps_left_cm, quad_right_cm, quad_left_cm, glute_cm, notes'
+  'id, user_id, measured_on, source, weight_kg, body_fat_pct, muscle_mass_kg, bone_mass_kg, water_pct, visceral_fat, device_bmr_kcal, waist_cm, hip_cm, chest_cm, biceps_right_cm, biceps_left_cm, quad_right_cm, quad_left_cm, glute_cm, notes, visit'
 
 type ProfileRow = Database['public']['Tables']['person_profiles']['Row']
 type MeasurementRow = Database['public']['Tables']['body_measurements']['Row']
@@ -176,6 +178,7 @@ function toMeasurement(row: Omit<MeasurementRow, 'household_id' | 'created_at'>)
     quadLeftCm: toNumberOrNull(row.quad_left_cm),
     gluteCm: toNumberOrNull(row.glute_cm),
     notes: row.notes,
+    visit: row.visit,
   }
 }
 
@@ -366,6 +369,7 @@ export async function saveMeasurement(
     quad_left_cm: draft.quadLeftCm,
     glute_cm: draft.gluteCm,
     notes: draft.notes,
+    visit: draft.visit ?? false,
   }
   const table = supabase.from('body_measurements')
   const { data, error } = id

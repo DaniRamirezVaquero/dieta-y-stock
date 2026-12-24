@@ -60,6 +60,8 @@ export function buildReviewDraft(
   today: string,
   // El peso apuntado aparte cuando no hay otro de ese día (solo perímetros, sin Tanita).
   fallbackWeightKg: number | null = null,
+  // Marcada en el paso 1; sin marcar se conserva la que ya tuviera la medida de ese día.
+  visit = false,
 ): ReviewDraft {
   const anyTanita = tanita !== null && Object.values(tanita).some((value) => value !== null)
   const anyGirth = girths !== null && Object.values(girths).some((value) => value !== null)
@@ -87,6 +89,7 @@ export function buildReviewDraft(
     quadLeftCm: pick(girths?.quadLeftCm, existing?.quadLeftCm ?? null),
     gluteCm: pick(girths?.gluteCm, existing?.gluteCm ?? null),
     notes: existing?.notes ?? null,
+    visit: visit || (existing?.visit ?? false),
   }
   return { kind: 'draft', draft, existingId: existing?.id ?? null }
 }

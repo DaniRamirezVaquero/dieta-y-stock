@@ -63,9 +63,12 @@ jobs:
                 for f in $all; do
                   if echo "$changed" | grep -q "^supabase/functions/$f/"; then list="$list $f"; fi
                 done
-                # El MCP se empaqueta desde src/: lo que cambie ahí o en lo que importa lo redespliega.
+                # `mcp` y `reader` se empaquetan desde src/: lo que cambie ahí o en lo que importan los redespliega.
                 if echo "$changed" | grep -qE '^(src/mcp/|src/lib/|scripts/build-mcp\.mjs|package-lock\.json)'; then
                   case " $list " in *" mcp "*) ;; *) list="$list mcp" ;; esac
+                fi
+                if echo "$changed" | grep -qE '^(src/reader/|src/mcp/|src/lib/|scripts/build-mcp\.mjs|package-lock\.json)'; then
+                  case " $list " in *" reader "*) ;; *) list="$list reader" ;; esac
                 fi
               fi
             fi
@@ -91,13 +94,13 @@ jobs:
           version: 3.7.0
 
       - uses: actions/setup-node@v4
-        if: contains(steps.plan.outputs.functions, 'mcp')
+        if: contains(steps.plan.outputs.functions, 'mcp') || contains(steps.plan.outputs.functions, 'reader')
         with:
           node-version: 22
           cache: npm
 
-      - name: Empaquetar el MCP
-        if: contains(steps.plan.outputs.functions, 'mcp')
+      - name: Empaquetar el MCP y el lector
+        if: contains(steps.plan.outputs.functions, 'mcp') || contains(steps.plan.outputs.functions, 'reader')
         run: |
           npm ci
           npm run mcp:build

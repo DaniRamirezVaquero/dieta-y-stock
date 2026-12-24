@@ -57,6 +57,7 @@ export function WelcomePage() {
   if (auth.status === 'signedIn' && auth.membership) {
     return <Navigate to={ROUTES.today} replace />
   }
+  if (auth.status === 'signedIn' && auth.reader) return <Navigate to={ROUTES.reader} replace />
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

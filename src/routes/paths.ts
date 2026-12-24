@@ -37,12 +37,16 @@ export const ROUTES = {
   signIn: '/entrar',
   signUp: '/crear-cuenta',
   welcome: '/bienvenida',
+  // Fase 59: la vista del nutricionista y el enlace con el que entra.
+  reader: '/lector',
+  readerInvite: '/invitacion/:token',
 } as const
 
 // La lista de la compra y «Dónde guardar» comparten la semana (?semana=) y el alcance (?alcance=) de la lista.
 const listQuery = (monday: string, scope: ListScope) => `?semana=${monday}&alcance=${scope === 'week' ? 'semana' : 'dieta'}`
 export const shoppingPath = (monday: string, scope: ListScope) => `${ROUTES.shopping}${listQuery(monday, scope)}`
 export const storeShoppingPath = (monday: string, scope: ListScope) => `${ROUTES.storeShopping}${listQuery(monday, scope)}`
+export const readerInvitePath = (token: string) => `/invitacion/${token}`
 export const stockItemPath = (id: string) => `${ROUTES.stock}/${id}`
 // Ficha de un alimento del stock; con `location`, «Stock» vuelve a ese sitio.
 export const stockFoodPath = (foodId: string, location?: StorageLocation) =>

@@ -27,6 +27,7 @@ import { pendingShake } from '@/lib/shakeMove'
 import type { CookingBatch } from '@/lib/planResolve'
 import { cookingCardPath, profilePath, type DayScope } from '@/routes/paths'
 import { AddedRows, AddShakeButton, LoggedAddedRows } from './AddedRows'
+import { CollapsedActions } from './CollapsedActions'
 import { ConfirmedMenu, ConfirmedRows, useConfirmedActions, type ConfirmedActions } from './ConfirmedMeal'
 import { fromGramsOf, isDropped, lineKeyOf } from './compensationView'
 import { FreeMealSizes } from './FreeMealSizes'
@@ -511,6 +512,26 @@ export function MealCard({
     !(confirmation?.logs.some((log) => isShown(log.userId) && !log.auto) ?? false)
   const confirmable = needsConfirmation(entry) && isConfirmable(date, entry.meal, now, times)
   const shownLogs = confirmation?.logs.filter((log) => isShown(log.userId)) ?? []
+  const switching =
+    rotation && shown.option && canSwitch
+      ? { entry, shown: shown.option, defaultOption: rotationOption(entry.slot, entry.diet.startsOn, date), date, householdId, onChanged, ...rotation }
+      : null
+  // Qué comidas ofrecen acciones sin desplegarlas (issue 124): ni libres, ni ya resueltas, ni con platos distintos,
+  // días sin plan o comidas quitadas.
+  const quickCollapsed =
+    !open &&
+    !entry.isFree &&
+    !finished &&
+    !resolvedAway &&
+    !mixed &&
+    !people.some((item) => isNoPlanDay(item, menu) || isDropped(item, entry.meal))
+  // En «Casa», con alguien por confirmar, quién lo ha hecho ya (lo que se resolvió o apuntó solo no cuenta).
+  const confirmedBy =
+    quickCollapsed && confirmable && !mine && people.some((item) => !shownLogs.some((log) => log.userId === item.member.userId))
+      ? people.filter((item) =>
+          shownLogs.some((log) => log.userId === item.member.userId && !log.auto && !log.autoConfirmed && log.status !== 'unrecorded'),
+        )
+      : []
   const actions = useConfirmedActions({
     householdId,
     date,
@@ -593,6 +614,7 @@ export function MealCard({
         controls={bodyId}
         onToggle={onToggle}
         confirmed={stamped}
+        confirmedBy={confirmedBy.map(({ member, person }) => ({ userId: member.userId, name: member.displayName, person }))}
         menu={finished && headerActions.items.length > 0 ? <ConfirmedMenu actions={headerActions} /> : undefined}
       />
       {uneaten && actions.undo}
@@ -608,6 +630,21 @@ export function MealCard({
         </>
       )}
       {!unmarkedInBody && unmarked}
+      {quickCollapsed && (
+        <CollapsedActions
+          entry={entry}
+          menu={menu}
+          people={people}
+          mine={mine}
+          catalog={catalog}
+          date={date}
+          now={now}
+          times={times}
+          confirmation={confirmation}
+          quick={{ householdId, view, onNotice, onChanged }}
+          switching={switching}
+        />
+      )}
       {open && (
         <div id={bodyId} className="flex flex-col gap-2.5">
           {shakers.length > 0 && <div className="flex flex-wrap gap-1.5">{shakeBadges}</div>}
@@ -620,17 +657,7 @@ export function MealCard({
             light={light}
           />
           <ThawedLeftover people={people} meal={entry.meal} light={light} />
-          {rotation && shown.option && canSwitch && (
-            <MealSwitch
-              entry={entry}
-              shown={shown.option}
-              defaultOption={rotationOption(entry.slot, entry.diet.startsOn, date)}
-              date={date}
-              householdId={householdId}
-              onChanged={onChanged}
-              {...rotation}
-            />
-          )}
+          {switching && <MealSwitch {...switching} />}
           {/* Confirmada, quién comió qué ya se lee en las filas. */}
           {mixed && !finished && <WhoEatsWhat groups={groups} />}
           {/* Sin comer no se gasta nada: los avisos de stock son de la casa y viven en «Pendientes». */}

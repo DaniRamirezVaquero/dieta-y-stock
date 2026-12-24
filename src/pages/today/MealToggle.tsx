@@ -28,6 +28,8 @@ type Props = {
   // Confirmada: el plato sigue a la vista al desplegarla (las filas de debajo llevan cada persona); `menu` es su «⋯».
   confirmed?: boolean
   menu?: ReactNode
+  // Plegada, en «Casa» con alguien por confirmar: quién lo ha hecho ya.
+  confirmedBy?: { userId: string; name: string; person: 1 | 2 }[]
 }
 
 // El plato que no se comió: se lee, pero ya no cuenta.
@@ -35,7 +37,7 @@ const STRUCK = 'text-muted-foreground line-through decoration-muted-foreground/8
 
 // Cabecera de toda comida de «Hoy». Es un único botón, el mismo elemento plegada y desplegada, para que el foco no se
 // pierda al pulsarlo: plegada deja la hora, el plato y el chevron; desplegada, solo la hora y el chevron.
-export function MealToggle({ expanded, label, isNow, dish, dishes, uneaten = null, skipped, struck = false, missingBadge, controls, onToggle, confirmed = false, menu }: Props) {
+export function MealToggle({ expanded, label, isNow, dish, dishes, uneaten = null, skipped, struck = false, missingBadge, controls, onToggle, confirmed = false, menu, confirmedBy = [] }: Props) {
   // Terminada, el plato sigue a la vista; confirmada con platos distintos, cada uno va en la fila de su persona.
   const showTitle = uneaten !== null || (confirmed ? !dishes : !expanded)
   // Sin comer, plegada, el «⋯» hace de única señal a la derecha (como en el boceto); sin él, queda el chevron.
@@ -75,6 +77,17 @@ export function MealToggle({ expanded, label, isNow, dish, dishes, uneaten = nul
             </span>
           ))}
         {uneaten && <UneatenLine {...uneaten} />}
+        {!expanded && confirmedBy.length > 0 && (
+          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-label font-normal text-muted-foreground">
+            {confirmedBy.map((item) => (
+              <span key={item.userId} aria-hidden className={cn('size-2 shrink-0 rounded-full', item.person === 1 ? 'bg-person-1' : 'bg-person-2')} />
+            ))}
+            <span className="min-w-0 break-words">
+              {new Intl.ListFormat('es').format(confirmedBy.map((item) => item.name))} ya{' '}
+              {confirmedBy.length === 1 ? 'ha' : 'han'} confirmado
+            </span>
+          </span>
+        )}
         {!expanded && skipped && <UneatenBadge kind={skipped} className="mt-0.5 self-start" />}
         {!expanded && missingBadge && (
           <Badge variant="warning" className="mt-0.5 h-auto max-w-full self-start whitespace-normal py-0.5 text-left">

@@ -13,10 +13,9 @@ import { addMeasurementFromProfile, createHousehold, currentMonday, importDietSt
 // toque a un flujo, este test falla; subir el presupuesto exige hacerlo en el mismo cambio y decir por qué.
 // Si un flujo baja de toques, se baja su cifra aquí en el mismo cambio.
 //
-// La revisión completa de la app que pide la issue encontró tres flujos que hoy pasan de su presupuesto:
+// La revisión completa de la app que pide la issue encontró tres flujos que pasaban de su presupuesto:
 // confirmar o cambiar una comida que no es la de «Ahora» en Hoy (#124), deshacer una confirmación (#125) y
-// trasladar o abrir un envase en Stock (#126). Las dos últimas ya están en la tabla; la primera sigue en su issue para
-// corregirlos y, al corregirlos, entran en esta tabla.
+// trasladar o abrir un envase en Stock (#126). Ya están corregidos y en la tabla.
 const BUDGET = {
   // Hoy: lo diario, en la comida de «Ahora» (la que nace desplegada).
   cambiarComidaHoy: 2, // «Cambiar desayuno» + la opción elegida
@@ -25,6 +24,11 @@ const BUDGET = {
   verFicha: 1, // «Ver ficha»
   deshacer: 2, // «⋯» de la comida confirmada + «Deshacer», sin pregunta
   fueraDeCasa: 2, // «Fuera» + «Guardar»
+  // Hoy: lo mismo en una comida que no es la de «Ahora», desde su tarjeta plegada y sin desplegarla.
+  cambiarComidaPlegada: 2, // «Cambiar» + la opción elegida
+  confirmarPlegada: 2, // «Comido» + «Confirmar»
+  fueraPlegada: 2, // «Fuera» + «Guardar»
+  saltadaPlegada: 1, // «Saltada», con «Deshacer» en el aviso
   // Plan: lo semanal.
   cambiarOpcionPlan: 2, // el día + la opción
   marcarFueraPlan: 3, // el día + el chip «En casa» + la casilla de la persona
@@ -91,7 +95,7 @@ function todayIso(): string {
 // Lo caliente no se presupuesta por encima de 2 ni subiendo la tabla: si un flujo diario necesita más,
 // es un incumplimiento a corregir, no una cifra a retocar.
 test('el presupuesto de lo caliente no pasa de dos toques', () => {
-  for (const flow of ['cambiarComidaHoy', 'confirmarTalCual', 'saltada', 'verFicha', 'deshacer', 'fueraDeCasa', 'marcarComprado'] as const) {
+  for (const flow of ['cambiarComidaHoy', 'confirmarTalCual', 'saltada', 'verFicha', 'deshacer', 'fueraDeCasa', 'cambiarComidaPlegada', 'confirmarPlegada', 'fueraPlegada', 'saltadaPlegada', 'marcarComprado'] as const) {
     expect(BUDGET[flow], `el presupuesto caliente «${flow}» pasa de 2`).toBeLessThanOrEqual(2)
   }
   for (const [flow, taps] of Object.entries(BUDGET)) {
@@ -209,6 +213,46 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   await expect(wednesdayDinner.getByRole('button', { name: /(en casa|fuera)$/i })).toHaveText('Daniel fuera')
   taps.within('marcarFueraPlan')
 
+})
+
+test('presupuesto de toques en Hoy en las comidas que no son la de «Ahora»', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
+  await setup(page, testInfo, 'toques-plegada')
+  // A las 22:00 la de «Ahora» es la cena: el resto ya se puede confirmar y nace plegado.
+  await page.clock.setFixedTime(new Date(`${todayIso()}T22:00:00`))
+  await page.goto('/')
+
+  // Cambiar el desayuno por otra de las marcadas.
+  const breakfast = mealCard(page, 'Desayuno')
+  await expect(breakfast.getByRole('button', { name: /^Desayuno/ })).toHaveAttribute('aria-expanded', 'false')
+  let taps = new Taps()
+  await taps.tap(breakfast.getByRole('button', { name: 'Cambiar desayuno' }))
+  await taps.tap(breakfast.getByRole('group', { name: 'Desayuno de hoy' }).locator('button[aria-pressed="false"]').first())
+  await expect(breakfast.getByRole('group', { name: 'Desayuno de hoy' })).toHaveCount(0)
+  taps.within('cambiarComidaPlegada')
+
+  // Confirmarlo tal cual.
+  await page.goto('/')
+  taps = new Taps()
+  await taps.tap(mealCard(page, 'Desayuno').getByRole('link', { name: /^H(e|emos) comido esto$/ }))
+  await taps.tap(page.getByRole('button', { name: /^(Confirmar|Guardar)$/ }))
+  await expect(page).toHaveURL(/\/(\?dia=[\d-]+)?$/)
+  await expect(mealCard(page, 'Desayuno').getByRole('link', { name: /^H(e|emos) comido esto$/ })).toHaveCount(0)
+  taps.within('confirmarPlegada')
+
+  // Marcar fuera la media mañana.
+  taps = new Taps()
+  await taps.tap(mealCard(page, 'Media mañana').getByRole('link', { name: 'Fuera', exact: true }))
+  await taps.tap(page.getByRole('button', { name: /^(Confirmar|Guardar)$/ }))
+  await expect(page).toHaveURL(/\/(\?dia=[\d-]+)?$/)
+  await expect(mealCard(page, 'Media mañana').getByRole('link', { name: 'Fuera', exact: true })).toHaveCount(0)
+  taps.within('fueraPlegada')
+
+  // Saltarse el almuerzo.
+  taps = new Taps()
+  await taps.tap(mealCard(page, 'Almuerzo').getByRole('button', { name: 'Saltada', exact: true }))
+  await expect(page.getByText(/Apuntado que (te has|os habéis) saltado/)).toBeVisible()
+  taps.within('saltadaPlegada')
 })
 
 test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {

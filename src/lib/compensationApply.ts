@@ -1,4 +1,4 @@
-import type { Compensation, CompensatedMeal } from '@/lib/compensation'
+import type { Compensation, CompensatedMeal, CompensationLine } from '@/lib/compensation'
 import { cutLines } from '@/lib/compensationLines'
 import type { MenuEntry } from '@/lib/dayMenu'
 import type { DayPortions, MealPortion } from '@/lib/dayPortions'
@@ -9,7 +9,13 @@ import { addMacros, macrosOfGrams, scaleMacros, ZERO_MACROS, type Macros } from 
 // El día con una compensación aceptada puesta encima: de aquí en adelante, Hoy, la olla, la confirmación y la compra
 // leen los gramos aligerados sin saber nada de ella.
 
-const DROPPED_OPTION_ID = 'dropped-by-compensation'
+export const DROPPED_OPTION_ID = 'dropped-by-compensation'
+
+// Lo mínimo para aplicar un aligerado: es también todo lo que se ve del de la otra persona (sin cifras ni motivo).
+export type LightMeal = Pick<CompensatedMeal, 'meal' | 'optionId' | 'dropped'> & {
+  lines: Pick<CompensationLine, 'ingredientId' | 'foodId' | 'grams' | 'units'>[]
+}
+export type Lightening = { userId: string; date: string; meals: LightMeal[] }
 
 type Applied = { portion: MealPortion; entry: MenuEntry }
 
@@ -23,7 +29,7 @@ function dropMeal(person: DayPerson, view: DayView, entry: MenuEntry, portion: M
 }
 
 // Nunca agranda: una línea que ya está por debajo de lo aceptado se queda como está.
-function lightenMeal(view: DayView, entry: MenuEntry, portion: MealPortion, meal: CompensatedMeal): Applied {
+function lightenMeal(view: DayView, entry: MenuEntry, portion: MealPortion, meal: LightMeal): Applied {
   const stored = new Map(meal.lines.map((line) => [`${line.ingredientId}:${line.foodId}`, line]))
   const delta = cutLines(entry, portion, view.catalog).reduce((sum, line) => {
     const next = stored.get(`${line.ingredientId}:${line.foodId}`)
@@ -36,12 +42,13 @@ function lightenMeal(view: DayView, entry: MenuEntry, portion: MealPortion, meal
   return { portion: { ...portion, mains, macros: addMacros(portion.macros, delta) }, entry }
 }
 
-function applyToPerson(view: DayView, person: DayPerson, compensation: Compensation): DayPerson {
+export function applyToPerson(view: DayView, person: DayPerson, compensation: Lightening): DayPerson {
   const { portions } = person
   if (!portions) return person
   const meals: DayPortions['meals'] = { ...portions.meals }
   let menu = person.menu
   let planned: Macros = portions.planned
+  const lightened: MealType[] = []
   for (const meal of compensation.meals) {
     const entry = menu.find((item) => item.meal === meal.meal)
     const portion = meals[meal.meal]
@@ -49,13 +56,15 @@ function applyToPerson(view: DayView, person: DayPerson, compensation: Compensat
     const applied = meal.dropped ? dropMeal(person, view, entry, portion) : lightenMeal(view, entry, portion, meal)
     meals[meal.meal] = applied.portion
     menu = menu.map((item) => (item === entry ? applied.entry : item))
+    lightened.push(meal.meal)
     planned = addMacros(planned, addMacros(applied.portion.macros, scaleMacros(portion.macros, -1)))
   }
-  return { ...person, menu, portions: { ...portions, meals, planned } }
+  if (lightened.length === 0) return person
+  return { ...person, menu, portions: { ...portions, meals, planned }, lightened }
 }
 
 // Solo cambia la persona de la compensación y solo en su fecha (`date` es la del día de `view`).
-export function applyCompensation(view: DayView, date: string, compensation: Compensation | null): DayView {
+export function applyCompensation(view: DayView, date: string, compensation: Lightening | null): DayView {
   if (!compensation || compensation.date !== date) return view
   return {
     ...view,

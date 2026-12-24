@@ -1,3 +1,4 @@
+import { DROPPED_OPTION_ID } from '@/lib/compensationApply'
 import type { DayPerson, DayView } from '@/lib/dayView'
 import { fixedLines } from '@/lib/dayPortions'
 import type { MealType } from '@/lib/dietLabels'
@@ -36,10 +37,14 @@ export function proteinSuggestions(
   date: string,
   missingG: number,
 ): SuggestionResult {
+  // Si al aligerar ha desaparecido una comida, la cena también vale aunque lleve principales (issue 108).
+  const dropped = (meal: MealType) => person.menu.find((item) => item.meal === meal)?.option?.id === DROPPED_OPTION_ID
+  const snackDropped = dropped('snack')
   const meals = MEAL_ORDER.filter((meal) => {
-    if (!CANDIDATE_MEALS.includes(meal) || person.awayMeals.includes(meal) || hasLog(confirmations, date, meal, person.member.userId)) return false
+    const dinner = snackDropped && meal === 'dinner'
+    if (!(CANDIDATE_MEALS.includes(meal) || dinner) || dropped(meal) || person.awayMeals.includes(meal) || hasLog(confirmations, date, meal, person.member.userId)) return false
     const entry = person.menu.find((item) => item.meal === meal)
-    return Boolean(entry?.option && !entry.isFree && (person.portions?.meals[meal]?.mains.length ?? 0) === 0)
+    return Boolean(entry?.option && !entry.isFree && (dinner || (person.portions?.meals[meal]?.mains.length ?? 0) === 0))
   })
   if (meals.length === 0) return { kind: 'no_meal' }
   if (missingG <= 0) return { kind: 'ok', suggestions: [] }

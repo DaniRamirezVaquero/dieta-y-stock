@@ -1,3 +1,5 @@
+import { applyCompensation, applyToPerson, type Lightening } from '@/lib/compensationApply'
+import type { CompensationRecord } from '@/lib/compensationRecord'
 import { acceptedSwaps } from '@/lib/foodEquivalence'
 import { buildDayMenu, dietForMeal, personMenu, plannedOption, type MenuEntry } from '@/lib/dayMenu'
 import { computeDayPortions, type Catalog, type DayPortions } from '@/lib/dayPortions'
@@ -39,6 +41,8 @@ export type DayPerson = {
   mealTimes: MealTimes
   // Fase 43: la tendencia del peso («77,8 kg · −0,3 kg/sem»); null sin ritmo fiable. Opcional para quien arma una persona a mano.
   trend?: TrendLine | null
+  // Comidas con cantidades aligeradas (issue 108): la etiqueta «Aligerada». Sin motivo ni cifras.
+  lightened?: MealType[]
 }
 export type DayView = {
   menu: MenuEntry[]
@@ -60,6 +64,12 @@ export type DayView = {
   batches: CookingBatch[]
   // Comidas puntuales de ese día (fase 48), por hora. Opcional para quien arma una vista a mano.
   extraMeals?: ExtraMeal[]
+  // Los aligerados de ese día ya aplicados a `people` (issue 108).
+  lightenings?: Lightening[]
+  // El estado guardado que puede leer quien mira: el suyo (el MCP, con su clave, lee el de toda la casa).
+  records?: CompensationRecord[]
+  // El día sin aligerar, para reevaluar; solo si hay algo aplicado.
+  uncompensated?: DayView
 }
 
 // «Día sin plan» (mejora 104): la persona tiene fuera en el plan todas las comidas del día que piden
@@ -106,9 +116,14 @@ const dinersOf = (menu: MenuEntry[], planned: MenuEntry[], others: MenuEntry[][]
 export const withoutShakeSwap = (person: DayPerson): DayPerson =>
   person.profile ? { ...person, profile: { ...person.profile, shakeReplacesMeal: false } } : person
 
-// Las cantidades del día de una persona contando con que come en casa en `meal`, aunque el plan le tuviera fuera.
-// `menu` permite calcularlas con otra opción en esa comida (fase 20). null sin objetivo (perfil o medida).
-export function homePortions(view: DayView, person: DayPerson, meal: MealType, menu: MenuEntry[] = person.planMenu): DayPortions | null {
+// Lo aceptado al aligerar vale también al recalcular el día.
+const lighten = (view: DayView, person: DayPerson): DayPerson =>
+  (view.lightenings ?? [])
+    .filter((item) => item.userId === person.member.userId)
+    .reduce((current, item) => applyToPerson(view, current, item), person)
+
+// Las cantidades de una persona contando con que come en casa en `meal`, sin aligerar.
+function computeAtHome(view: DayView, person: DayPerson, meal: MealType, menu: MenuEntry[]): DayPortions | null {
   if (person.status.status !== 'ready' || !person.profile) return null
   const away = person.awayMeals.filter((item) => item !== meal)
   const { userId } = person.member
@@ -123,18 +138,25 @@ export function homePortions(view: DayView, person: DayPerson, meal: MealType, m
   )
 }
 
+// Las cantidades del día de una persona contando con que come en casa en `meal`, aunque el plan le tuviera fuera.
+// `menu` permite calcularlas con otra opción en esa comida (fase 20). null sin objetivo (perfil o medida).
+export function homePortions(view: DayView, person: DayPerson, meal: MealType, menu: MenuEntry[] = person.planMenu): DayPortions | null {
+  const portions = computeAtHome(view, person, meal, menu)
+  return portions && lighten(view, { ...person, menu, portions }).portions
+}
+
 // La persona tal como queda si come en casa en `meal`: quien la tenía «Fuera» no tiene cantidades en `portions`.
 export function eatingAtHome(view: DayView, person: DayPerson, meal: MealType): DayPerson {
   if (!person.awayMeals.includes(meal)) return person
-  const portions = homePortions(view, person, meal)
-  return {
+  const portions = computeAtHome(view, person, meal, person.planMenu)
+  return lighten(view, {
     ...person,
     portions,
     menu: withoutReplaced(person.planMenu, portions),
     // Lo añadido se mide contra el batido de estas cantidades: si no, uno que lo sustituye contaría dos veces.
     addedMacros: addedMacrosByMeal(person.additions, portions?.shake ?? null, view.catalog),
     awayMeals: person.awayMeals.filter((item) => item !== meal),
-  }
+  })
 }
 
 // La dosis del batido si pasa a `to`: con «el batido sustituye a la comida» esa comida deja de cubrir su parte, así que
@@ -276,5 +298,10 @@ export function buildDayView(data: DayData, date: string): DayView {
       ),
     }
   })
-  return { menu, hasDiets: data.diets.length > 0, people, catalog, swaps: acceptedSwaps(data.swaps ?? [], catalog.foods), dietLabel: dietLabelOf(menu, date), stock: data.stock, presence: data.presence, confirmations: data.confirmations, batches: data.plan.batches, extraMeals: sortExtraMeals((data.extraMeals ?? []).filter((extra) => extra.date === date)) }
+  const plain: DayView = { menu, hasDiets: data.diets.length > 0, people, catalog, swaps: acceptedSwaps(data.swaps ?? [], catalog.foods), dietLabel: dietLabelOf(menu, date), stock: data.stock, presence: data.presence, confirmations: data.confirmations, batches: data.plan.batches, extraMeals: sortExtraMeals((data.extraMeals ?? []).filter((extra) => extra.date === date)) }
+  const records = (data.records ?? []).filter((item) => item.date === date)
+  const lightenings = (data.lightenings ?? []).filter((item) => item.date === date)
+  if (lightenings.length === 0) return { ...plain, records }
+  const applied = lightenings.reduce((view, item) => applyCompensation(view, date, item), plain)
+  return { ...applied, records, lightenings, uncompensated: plain }
 }

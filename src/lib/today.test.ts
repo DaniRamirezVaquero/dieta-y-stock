@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
   fetchExtraMeals: vi.fn(),
 }))
 
+vi.mock('@/lib/compensationData', () => ({
+  fetchCompensations: vi.fn(async () => ({ data: { records: [], lightenings: [] }, error: null })),
+}))
 vi.mock('@/lib/foodSwaps', () => ({ fetchFoodSwaps: async () => ({ data: [], error: null }) }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/targetPeriods', async (original) => ({

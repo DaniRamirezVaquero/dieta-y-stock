@@ -1,3 +1,6 @@
+import type { Lightening } from '@/lib/compensationApply'
+import { fetchCompensations } from '@/lib/compensationData'
+import type { CompensationRecord } from '@/lib/compensationRecord'
 import { addDays, mondayOf } from '@/lib/dates'
 import { dietIdsForDay } from '@/lib/dayMenu'
 import { fetchDiet, fetchDiets, type Diet, type DietSummary } from '@/lib/diets'
@@ -50,11 +53,14 @@ export type DayData = {
   // El horario de cada persona: de él sale cuándo cuenta lo suyo. Sin él (o sin su fila), las horas por defecto.
   mealTimes?: ReadonlyMap<string, MealTimes>
   swaps?: FoodSwap[]
+  // Aligerados (issue 108): el estado propio y las cantidades aplicadas de toda la casa.
+  records?: CompensationRecord[]
+  lightenings?: Lightening[]
 }
 
 // Todo lo que hace falta para calcular un día: la casa, sus catálogos y el detalle de las dietas vigentes.
 export async function fetchDayData(householdId: string, date: string): Promise<Result<DayData>> {
-  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plan, stock, presence, confirmations, additions, extraMeals, mealTimes, swaps] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plan, stock, presence, confirmations, additions, extraMeals, mealTimes, swaps, compensations] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
@@ -72,10 +78,11 @@ export async function fetchDayData(householdId: string, date: string): Promise<R
     // Si falla, valen las horas por defecto.
     fetchHouseholdMealTimes(householdId),
     fetchFoodSwaps(householdId),
+    fetchCompensations(householdId, date, date),
   ])
   // El stock solo alimenta los avisos, lo añadido solo suma encima del plan y la actividad solo afina el objetivo: si fallan, «Hoy» sigue sin ellos (el objetivo
   // cae al nivel de actividad del perfil).
-  if (!members.data || !profiles.data || !measurements.data || !diets.data || !foods.data || !dishes.data || !plan.data || !confirmations.data) {
+  if (!members.data || !profiles.data || !measurements.data || !diets.data || !foods.data || !dishes.data || !plan.data || !confirmations.data || !compensations.data) {
     return failure(DAY_LOAD_FAILED)
   }
 
@@ -104,6 +111,8 @@ export async function fetchDayData(householdId: string, date: string): Promise<R
       mealTimes: mealTimes.data ?? new Map(),
       // Sin ellas se descuenta lo que pide la dieta.
       swaps: swaps.data ?? [],
+      // Sin ellas se apuntarían solas las cantidades sin aligerar: por eso un fallo tumba la carga.
+      ...compensations.data,
     },
     error: null,
   }

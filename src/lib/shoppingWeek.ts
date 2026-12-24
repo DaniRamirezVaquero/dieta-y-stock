@@ -20,6 +20,7 @@ import { fetchShoppingExtras } from '@/lib/shoppingExtrasData'
 import { fetchShoppingSkips, type ShoppingSkip } from '@/lib/shoppingSkips'
 import type { ShoppingExtra } from '@/lib/shoppingExtras'
 import { fetchStock, fetchListPurchases, type StockItem, type WeekPurchase } from '@/lib/stock'
+import { fetchCompensations } from '@/lib/compensationData'
 import { buildDayView, type DayView } from '@/lib/dayView'
 import type { DayData } from '@/lib/today'
 
@@ -56,7 +57,7 @@ export async function loadShoppingStatic(
   }
   const range = listRange(diets.data, monday, today, scope)
   const ids = [...new Set(range.mondays.flatMap((m) => relevantDietIds(diets.data, m)))]
-  const [plan, confirmations, additions, extraMeals, swaps, ...details] = await Promise.all([
+  const [plan, confirmations, additions, extraMeals, swaps, compensations, ...details] = await Promise.all([
     fetchPlanRange(householdId, monday, range.end),
     // Solo hoy: la lista no mira días pasados y los futuros aún no se pueden apuntar.
     fetchMealConfirmations(householdId, today, today),
@@ -66,9 +67,11 @@ export async function loadShoppingStatic(
     fetchExtraMeals(householdId, today, range.end),
     // Sin ellos, la lista pide lo que dice la dieta.
     fetchFoodSwaps(householdId),
+    // Aligerar solo deja sobras: la lista pide las cantidades nuevas, nunca más.
+    fetchCompensations(householdId, today, range.end),
     ...ids.map((id) => fetchDiet(id)),
   ])
-  if (!plan.data || !confirmations.data || details.some((detail) => detail.error)) return failure(LOAD_FAILED)
+  if (!plan.data || !confirmations.data || !compensations.data || details.some((detail) => detail.error)) return failure(LOAD_FAILED)
   const loaded = details.flatMap((detail) => detail.data ?? [])
 
   const data: DayData = {
@@ -89,6 +92,7 @@ export async function loadShoppingStatic(
     stock: [],
     presence: new Map(),
     swaps: swaps.data ?? [],
+    ...compensations.data,
   }
   try {
     const views = range.dates.map((date) => ({ date, view: buildDayView(data, date) }))

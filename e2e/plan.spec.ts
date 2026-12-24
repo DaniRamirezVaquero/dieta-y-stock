@@ -116,7 +116,7 @@ test('elige la semana de la dieta para retomarla y las siguientes siguen el orde
   await expect(page.getByRole('button', { name: 'Volver al orden normal' })).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Semana de la dieta' }).selectOption('1')
   await expect(page.getByRole('status').filter({ hasText: 'va por la semana 1' })).toHaveText(
-    /^A partir de la semana del .+, «Dieta de ejemplo» va por la semana 1\.$/,
+    /^A partir de la semana del .+, «Dieta de ejemplo · [^»]+» va por la semana 1\.$/,
   )
   await expect(rotation(1)).toBeVisible()
   await page.goBack()

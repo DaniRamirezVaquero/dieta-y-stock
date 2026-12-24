@@ -1,4 +1,4 @@
-import { Feather } from 'lucide-react'
+import { Feather, Snowflake } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
@@ -10,7 +10,12 @@ import type { CompensationActions } from './useCompensation'
 // Lo de «Hoy» para una comida aligerada (issue 108).
 
 // Lo que la tarjeta de comida necesita saber: de quién es la compensación y cómo deshacerla.
-export type Lightened = { userId: string; actions: CompensationActions }
+export type Lightened = {
+  userId: string
+  actions: CompensationActions
+  // La cena sustituida de quien mira: el plato que tocaba y lo suyo que ya está descongelado.
+  substituted?: { original: string; thawed: string[] }
+}
 
 type BarProps = {
   // Quienes se ven con esta comida aligerada.
@@ -25,11 +30,13 @@ export function LightenedBar({ people, named, meal, light }: BarProps) {
   if (people.length === 0) return null
   return (
     <div className="flex flex-col gap-1">
-      {people.map(({ member }) => (
+      {people.map(({ member, substituted }) => {
+        const label = substituted?.includes(meal) ? 'Cena ligera' : 'Aligerada'
+        return (
         <div key={member.userId} className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
           <Badge className="h-auto max-w-full whitespace-normal">
             <Feather strokeWidth={1.9} aria-hidden />
-            {named ? `Aligerada · ${member.displayName}` : 'Aligerada'}
+            {named ? `${label} · ${member.displayName}` : label}
           </Badge>
           {light?.userId === member.userId && light.actions.undoable.includes(meal) && (
             <Button
@@ -43,8 +50,39 @@ export function LightenedBar({ people, named, meal, light }: BarProps) {
             </Button>
           )}
         </div>
-      ))}
+        )
+      })}
     </div>
+  )
+}
+
+const ownSubstitution = (people: DayPerson[], meal: MealType, light?: Lightened) =>
+  people.some((item) => item.member.userId === light?.userId && item.substituted?.includes(meal)) ? light?.substituted : undefined
+
+type NoteProps = { people: DayPerson[]; meal: MealType; light?: Lightened }
+
+// Lo descongelado para la cena que ya no se va a comer.
+export function ThawedLeftover({ people, meal, light }: NoteProps) {
+  const own = ownSubstitution(people, meal, light)
+  if (!own || own.thawed.length === 0) return null
+  return (
+    <p role="status" className="flex items-start gap-2 rounded-card bg-warning-soft px-3 py-2.5 text-body text-warning-foreground">
+      <Snowflake className="size-5 shrink-0" strokeWidth={1.9} aria-hidden />
+      <span className="min-w-0 break-words">
+        <strong className="font-bold">Ya descongelado: {own.thawed.join(', ').toLocaleLowerCase('es')}.</strong> Gástalo mañana o
+        vuelve a congelarlo.
+      </span>
+    </p>
+  )
+}
+
+export function InsteadOf({ people, meal, light }: NoteProps) {
+  const own = ownSubstitution(people, meal, light)
+  if (!own) return null
+  return (
+    <p className="text-label font-normal break-words text-muted-foreground">
+      En lugar de: {own.original}. Lo que no uses sigue en tu stock.
+    </p>
   )
 }
 

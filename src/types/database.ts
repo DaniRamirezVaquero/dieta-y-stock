@@ -998,14 +998,14 @@ isOneToOne: false
                   ]
                 },"own_options": {
                   Row: {
-                    "created_at": string,"description": string | null,"household_id": string,"id": string,"meal": Database["public"]['Enums']["meal_type"],"name": string,"name_key": string | null,"updated_at": string
+                    "created_at": string,"description": string | null,"household_id": string,"id": string,"light_dinner": boolean,"meal": Database["public"]['Enums']["meal_type"],"name": string,"name_key": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string | null,"household_id": string,"id"?: string,"meal": Database["public"]['Enums']["meal_type"],"name": string,"name_key"?: never,"updated_at"?: string
+                    "created_at"?: string,"description"?: string | null,"household_id": string,"id"?: string,"light_dinner"?: boolean,"meal": Database["public"]['Enums']["meal_type"],"name": string,"name_key"?: never,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string | null,"household_id"?: string,"id"?: string,"meal"?: Database["public"]['Enums']["meal_type"],"name"?: string,"name_key"?: never,"updated_at"?: string
+                    "created_at"?: string,"description"?: string | null,"household_id"?: string,"id"?: string,"light_dinner"?: boolean,"meal"?: Database["public"]['Enums']["meal_type"],"name"?: string,"name_key"?: never,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1466,7 +1466,7 @@ isOneToOne: false
           Functions: {
             "lightened_meals":
 { Args: { "from_date": string,"hid": string,"to_date": string }; Returns: {
-          "dropped": boolean,"lines": Json,"meal": string,"option_id": string,"plan_date": string,"user_id": string
+          "dropped": boolean,"light": Json,"lines": Json,"meal": string,"option_id": string,"plan_date": string,"user_id": string
         }[]
                            },
 "add_household_item":

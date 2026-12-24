@@ -163,7 +163,7 @@ export function useOwnOption({ householdId, monday, today, viewerId, announce, m
       const created = await createOwnOption(
         householdId!,
         meal.meal,
-        { name: input.name, description: input.description, items: input.items },
+        { name: input.name, description: input.description, items: input.items, lightDinner: input.lightDinner },
         { slotId: meal.slot.id, allDays: input.allDays },
       )
       if (created.error) return { message: created.error.message, duplicateId: duplicateOf(created) }

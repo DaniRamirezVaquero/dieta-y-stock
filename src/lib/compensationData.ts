@@ -40,6 +40,15 @@ export async function fetchCompensations(householdId: string, from: string, to: 
   }
 }
 
+export async function fetchLightDinnerIds(householdId: string): Promise<Result<string[]>> {
+  try {
+    const { data, error } = await supabase.from('own_options').select('id').eq('household_id', householdId).eq('light_dinner', true)
+    return error ? failure(LOAD_FAILED) : { data: data.map((row) => row.id), error: null }
+  } catch {
+    return failure(LOAD_FAILED)
+  }
+}
+
 type Patch = Partial<Pick<CompensationRecord, 'choice' | 'compensation'>>
 
 // Guarda la respuesta. Lo aceptado cambia las cantidades: se vuelven a subir las comidas que se apuntan solas y los avisos.

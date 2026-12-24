@@ -43,6 +43,8 @@ export type DayPerson = {
   trend?: TrendLine | null
   // Comidas con cantidades aligeradas (issue 108): la etiqueta «Aligerada». Sin motivo ni cifras.
   lightened?: MealType[]
+  // De ellas, las que se cambian por una cena ligera (issue 169).
+  substituted?: MealType[]
 }
 export type DayView = {
   menu: MenuEntry[]
@@ -68,6 +70,8 @@ export type DayView = {
   lightenings?: Lightening[]
   // El estado guardado que puede leer quien mira: el suyo (el MCP, con su clave, lee el de toda la casa).
   records?: CompensationRecord[]
+  // Opciones propias marcadas «Sirve como cena ligera».
+  lightDinnerIds?: string[]
   // El día sin aligerar, para reevaluar; solo si hay algo aplicado.
   uncompensated?: DayView
 }
@@ -298,7 +302,7 @@ export function buildDayView(data: DayData, date: string): DayView {
       ),
     }
   })
-  const plain: DayView = { menu, hasDiets: data.diets.length > 0, people, catalog, swaps: acceptedSwaps(data.swaps ?? [], catalog.foods), dietLabel: dietLabelOf(menu, date), stock: data.stock, presence: data.presence, confirmations: data.confirmations, batches: data.plan.batches, extraMeals: sortExtraMeals((data.extraMeals ?? []).filter((extra) => extra.date === date)) }
+  const plain: DayView = { menu, hasDiets: data.diets.length > 0, people, catalog, swaps: acceptedSwaps(data.swaps ?? [], catalog.foods), dietLabel: dietLabelOf(menu, date), stock: data.stock, presence: data.presence, confirmations: data.confirmations, batches: data.plan.batches, extraMeals: sortExtraMeals((data.extraMeals ?? []).filter((extra) => extra.date === date)), lightDinnerIds: data.lightDinnerIds ?? [] }
   const records = (data.records ?? []).filter((item) => item.date === date)
   const lightenings = (data.lightenings ?? []).filter((item) => item.date === date)
   if (lightenings.length === 0) return { ...plain, records }

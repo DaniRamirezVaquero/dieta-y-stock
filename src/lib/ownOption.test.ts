@@ -392,3 +392,39 @@ describe('ownOptionDraft', () => {
     expect(validateOwnOption(result, FOODS).error).toBeNull()
   })
 })
+
+describe('marca «Sirve como cena ligera»', () => {
+  const input = { name: 'Yogur con fruta', items: [{ dishId: 'd-1' }] }
+  const update = vi.fn()
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    const done = { eq: () => ({ eq: async () => ({ error: null }) }) }
+    update.mockReturnValue(done)
+    vi.mocked(supabase.from).mockReturnValue({ update } as never)
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: { id: 'own-1', option_id: null }, error: null } as never)
+  })
+
+  it('se guarda aparte al crear una cena marcada', async () => {
+    await createOwnOption('h-1', 'dinner', { ...input, lightDinner: true })
+    expect(update).toHaveBeenCalledWith({ light_dinner: true })
+  })
+
+  it('no se escribe sin marcar ni en otra comida', async () => {
+    await createOwnOption('h-1', 'dinner', input)
+    await createOwnOption('h-1', 'lunch', { ...input, lightDinner: true })
+    await updateOwnOption('h-1', 'own-1', input)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('al editar se puede quitar', async () => {
+    await updateOwnOption('h-1', 'own-1', { ...input, lightDinner: false })
+    expect(update).toHaveBeenCalledWith({ light_dinner: false })
+  })
+
+  it('pasa por la validación y el borrador', () => {
+    expect(validateOwnOption(draft({ lightDinner: true }), FOODS).data?.lightDinner).toBe(true)
+    const own = { id: 'o', meal: 'dinner', name: 'x', description: null, createdAt: '', updatedAt: '', items: [], lightDinner: true } as const
+    expect(ownOptionDraft({ ...own, items: [] }, () => 'k').lightDinner).toBe(true)
+  })
+})

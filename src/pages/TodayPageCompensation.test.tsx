@@ -10,6 +10,7 @@ import { DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
 import { DEFAULT_NOTIFICATION_SETTINGS } from '@/lib/notifications'
 import type { DayData } from '@/lib/today'
 import { DAY, dayData } from '@/test/dayData'
+import { FOODS, makeFood } from '@/test/dayFixtures'
 import { confirmMealPath } from '@/routes/paths'
 import { TodayPage } from './TodayPage'
 import { ConfirmMealPage } from './today/ConfirmMealPage'
@@ -26,6 +27,7 @@ vi.mock('@/auth/useAuth', () => ({
   useAuth: () => ({ status: 'signedIn', session: { user: { id: 'u1' } }, membership: { householdId: 'h1', role: 'viewer' } }),
 }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/thawedItems', () => ({ fetchThawedItemIds: vi.fn(async (_: string, ids: string[]) => ({ data: ids, error: null })) }))
 vi.mock('@/lib/compensationData', () => ({
   saveCompensation: vi.fn(async () => ({ data: null, error: null })),
   markCompensationShown: vi.fn(async () => ({ data: null, error: null })),
@@ -144,5 +146,44 @@ describe('TodayPage · aligerar un exceso', () => {
     vi.setSystemTime(new Date(`${DAY}T22:00:00`))
     setup(data, confirmMealPath(DAY, 'snack', { person: 'yo' }))
     expect(await screen.findByText(/Hoy la quitaste para aligerar/)).toBeInTheDocument()
+  })
+})
+
+describe('TodayPage · cena ligera', () => {
+  const yogur = makeFood('f-yp', 'Yogur proteico natural', 60, 10, 4, 0, { category: 'other' })
+  const stockOf = (foodId: string) => ({
+    id: `s-${foodId}`,
+    foodId,
+    dishId: null,
+    location: 'fridge' as const,
+    openedOn: null,
+    listWeek: null,
+    createdAt: `${DAY}T00:00:00Z`,
+    quantity: 500,
+  })
+  const home = () => excess(1800, { foods: [...Object.values(FOODS), yogur], stock: [stockOf(yogur.id), stockOf(FOODS.salmon.id)] })
+
+  it('la ofrece en la misma propuesta, con su botón', async () => {
+    setup(home())
+    expect(await screen.findByText(/Aligerar no basta, así que la cena pasa a una ligera/)).toBeInTheDocument()
+    expect(screen.getByText('Cena ligera')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Aligerar y cenar ligero' }))
+    const saved = vi.mocked(saveCompensation).mock.lastCall![3]
+    expect(saved.compensation?.meals.find((meal) => meal.meal === 'dinner')?.light?.items[0].foodId).toBe(yogur.id)
+  })
+
+  it('aceptada: la tarjeta es la cena ligera, avisa de lo descongelado y se puede volver', async () => {
+    const { data } = accepted(home())
+    setup(data)
+    expect(await screen.findByText(/con cena ligera|y cena ligera/i)).toBeInTheDocument()
+    for (const toggle of document.querySelectorAll<HTMLElement>('article button[aria-expanded="false"]')) await userEvent.click(toggle)
+    expect(screen.getByRole('heading', { name: 'Yogur proteico natural' })).toBeInTheDocument()
+    expect(screen.getByText('Cena ligera')).toBeInTheDocument()
+    expect(screen.getByText('En lugar de: Salmón con patata. Lo que no uses sigue en tu stock.')).toBeInTheDocument()
+    expect(await screen.findByText('Ya descongelado: salmón.')).toBeInTheDocument()
+    const dinner = document.getElementById(`meal-${DAY}-dinner`)!
+    await userEvent.click(within(dinner).getByRole('button', { name: 'Volver a lo normal' }))
+    const saved = vi.mocked(saveCompensation).mock.lastCall![3].compensation
+    expect(saved?.meals.some((meal) => meal.light) ?? false).toBe(false)
   })
 })

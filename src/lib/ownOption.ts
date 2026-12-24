@@ -29,11 +29,12 @@ export type OwnItemDraft = {
   kind?: 'dish' | 'food'
   role?: MainItemRole
 }
-export type OwnOptionDraft = { name: string; allDays: boolean; items: OwnItemDraft[] }
+// `lightDinner`: «Sirve como cena ligera» (solo cenas); sin indicarlo, se queda como está.
+export type OwnOptionDraft = { name: string; allDays: boolean; items: OwnItemDraft[]; lightDinner?: boolean }
 export type OwnItemInput =
   | { dishId: string }
   | { foodId: string; amount: number | null; unitId: string | null; mainRole?: MainItemRole }
-export type OwnOptionInput = { name: string; description?: string; allDays: boolean; items: OwnItemInput[] }
+export type OwnOptionInput = { name: string; description?: string; allDays: boolean; items: OwnItemInput[]; lightDinner?: boolean }
 
 // En las comidas ligeras se tienen varias opciones y se elige cada día; en comida y cena, lo normal es una por día.
 export const defaultAllDays = (meal: MealType): boolean => LIGHT_MEALS.includes(meal)
@@ -134,7 +135,7 @@ export function validateOwnOption(draft: OwnOptionDraft, foods: Food[], rule?: M
   }
   const broken = rule && mainsFailure(draft.items, rule)
   if (broken) return broken
-  return success({ name, allDays: draft.allDays, items })
+  return success({ name, allDays: draft.allDays, items, ...(draft.lightDinner === undefined ? {} : { lightDinner: draft.lightDinner }) })
 }
 
 const rpcItems = (items: OwnItemInput[]) =>
@@ -210,6 +211,7 @@ export type OwnOption = {
   items: OwnOptionItem[]
   createdAt: string
   updatedAt: string
+  lightDinner?: boolean
 }
 
 // Nombre normalizado: lo que decide si dos opciones propias son la misma (casa + comida + esto). Igual que
@@ -246,6 +248,7 @@ type OwnRow = {
   description: string | null
   created_at: string
   updated_at: string
+  light_dinner?: boolean
   own_option_items: Array<{
     id: string
     position: number
@@ -261,7 +264,7 @@ type OwnRow = {
 }
 
 const OWN_COLUMNS =
-  'id, meal, name, description, created_at, updated_at, own_option_items(id, position, amount, unit_id, dish_id, food_id, main_role, dishes(name), foods(name), food_units(name, grams))'
+  'id, meal, name, description, created_at, updated_at, light_dinner, own_option_items(id, position, amount, unit_id, dish_id, food_id, main_role, dishes(name), foods(name), food_units(name, grams))'
 
 const toOwnOption = (row: OwnRow): OwnOption => ({
   id: row.id,
@@ -270,6 +273,7 @@ const toOwnOption = (row: OwnRow): OwnOption => ({
   description: row.description,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  ...(row.light_dinner ? { lightDinner: true } : {}),
   items: [...row.own_option_items]
     .sort((a, b) => a.position - b.position)
     .map((item) => ({
@@ -301,6 +305,12 @@ export async function fetchOwnOptions(householdId: string): Promise<Result<OwnOp
 // comida con `allDays`); sin él, a la dieta vigente. La opción de la casa existe igual aunque la dieta no tenga esa comida.
 export type OwnPlacement = { slotId?: string; allDays?: boolean }
 
+// La marca va aparte de las RPC (la RLS de la casa deja escribirla).
+async function saveLightDinner(householdId: string, ownId: string, value: boolean): Promise<OwnFailure | null> {
+  const { error } = await supabase.from('own_options').update({ light_dinner: value }).eq('household_id', householdId).eq('id', ownId)
+  return error ? ownFailure(error) : null
+}
+
 // Crea la opción propia de la casa. `id`: la opción de la casa; `optionId`: su fila en el bloque pedido (la que se
 // elige en «Plan»), o null si no se pidió bloque. Un duplicado falla con `duplicateOf` (ver `duplicateOf`).
 export async function createOwnOption(
@@ -319,7 +329,9 @@ export async function createOwnOption(
   })
   const created = data as { id?: string; option_id?: string | null } | null
   if (error || !created?.id) return ownFailure(error)
+  const unmarked = input.lightDinner && meal === 'dinner' ? await saveLightDinner(householdId, created.id, true) : null
   markPlanChanged()
+  if (unmarked) return unmarked
   return success({ id: created.id, optionId: created.option_id ?? null })
 }
 
@@ -338,7 +350,9 @@ export async function updateOwnOption(
     items: rpcItems(input.items),
   })
   if (error) return ownFailure(error)
+  const unmarked = input.lightDinner === undefined ? null : await saveLightDinner(householdId, ownId, input.lightDinner)
   markPlanChanged()
+  if (unmarked) return unmarked
   return success(null)
 }
 
@@ -356,6 +370,7 @@ export function ownOptionDraft(option: OwnOption, newKey: () => string, allDays 
   return {
     name: option.name,
     allDays,
+    ...(option.lightDinner ? { lightDinner: true } : {}),
     items: option.items.map((item) => ({
       key: newKey(),
       target: item.dishId ? `dish:${item.dishId}` : `food:${item.foodId ?? ''}`,

@@ -703,3 +703,44 @@ describe('OwnOptionForm: para quién queda elegida', () => {
     expect(onSave).toHaveBeenLastCalledWith(expect.anything(), ['u1', 'u2'])
   })
 })
+
+describe('OwnOptionForm · cena ligera', () => {
+  it('solo en la cena, y marcada admite un alimento suelto', async () => {
+    mocks.fetchFoods.mockResolvedValue({ data: [food('f-yogur', 'Yogur')], error: null })
+    mocks.fetchDishes.mockResolvedValue({ data: [], error: null })
+    mocks.fetchOwnOptions.mockResolvedValue({ data: [], error: null })
+    render(
+      <OwnOptionForm
+        householdId="h1"
+        meal="dinner"
+        title="Nueva opción"
+        subtitle="Cena"
+        backLabel="Volver"
+        submitLabel="Añadir opción"
+        savingLabel="Añadiendo…"
+        saving={false}
+        error={null}
+        onCancel={onCancel}
+        onSave={onSave}
+        onEditExisting={onEditExisting}
+      />,
+    )
+    const user = userEvent.setup()
+    await user.type(await nameField(), 'Yogur solo')
+    expect(screen.queryByRole('button', { name: 'Alimento suelto' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /Sirve como cena ligera/ }))
+    expect(screen.getByText('Si un día te pasas, te la propongo la primera.')).toBeInTheDocument()
+    await addFood(user, 1, 'Yogur')
+    await user.click(submit())
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ lightDinner: true }), [])
+  })
+
+  it('no sale en otras comidas', async () => {
+    mocks.fetchFoods.mockResolvedValue({ data: [], error: null })
+    mocks.fetchDishes.mockResolvedValue({ data: [], error: null })
+    mocks.fetchOwnOptions.mockResolvedValue({ data: [], error: null })
+    setup('lunch')
+    await nameField()
+    expect(screen.queryByRole('checkbox', { name: /cena ligera/ })).not.toBeInTheDocument()
+  })
+})

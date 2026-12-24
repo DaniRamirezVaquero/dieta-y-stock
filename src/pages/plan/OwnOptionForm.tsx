@@ -1,6 +1,7 @@
 import { BookOpen, Carrot, ChefHat, Info, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { BackButton } from '@/components/BackLink'
+import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { Loading } from '@/components/Loading'
@@ -127,6 +128,8 @@ export function OwnOptionForm({
   const [name, setName] = useState(initial?.name ?? '')
   const [items, setItems] = useState<OwnItemDraft[]>(() => initial?.items ?? [])
   const [allDays, setAllDays] = useState(() => initial?.allDays ?? false)
+  const [light, setLight] = useState(() => initial?.lightDinner ?? false)
+  const isLight = meal === 'dinner' && light
   const [invalid, setInvalid] = useState<FailureDetail | null>(null)
   // El nombre ya comprobado (al salir del campo o al guardar): el aviso de duplicado no sale mientras se escribe.
   const [checkedName, setCheckedName] = useState('')
@@ -242,8 +245,11 @@ export function OwnOptionForm({
       name,
       allDays: plan ? appliesToAllDays(plan.diet, plan.planned.slot, allDays) : false,
       items,
+      // Solo si se marca o se quita la marca.
+      ...(meal === 'dinner' && (light || initial?.lightDinner) ? { lightDinner: light } : {}),
     }
-    const rule = requiresMains(meal) ? { meal, dishes: catalog.dishes, keptKeys } : undefined
+    // Una cena ligera no tiene que llevar proteína e hidrato principales.
+    const rule = requiresMains(meal) && !isLight ? { meal, dishes: catalog.dishes, keptKeys } : undefined
     const result = validateOwnOption(draft, catalog.foods, rule)
     setInvalid(result.error)
     setCheckedName(name)
@@ -346,7 +352,7 @@ export function OwnOptionForm({
   const choosesRecipient = people.length > 1
   const chosenRecipient = recipient ?? (people.some((person) => person.userId === plan?.viewerId) ? plan!.viewerId! : EVERYONE)
   const recipients = choosesRecipient ? recipientIds(chosenRecipient, people) : people.map((person) => person.userId)
-  const mainsRequired = requiresMains(meal)
+  const mainsRequired = requiresMains(meal) && !isLight
   const adjusts = items.some((item) => item.target.startsWith('dish:') || item.role !== undefined)
 
   // Almuerzo y cena: en la fila del primer plato, lo que le falta a la opción y cómo arreglarlo.
@@ -553,6 +559,17 @@ export function OwnOptionForm({
                   </Button>
                 </div>
               </div>
+            )}
+            {meal === 'dinner' && (
+              <CheckboxRow
+                label="Sirve como cena ligera"
+                detail="Si un día te pasas, te la propongo la primera."
+                checked={light}
+                onChange={(checked) => {
+                  setInvalid(null)
+                  setLight(checked)
+                }}
+              />
             )}
             {!existing && dietHasName && (
               <p className="flex items-start gap-2.5 text-label font-normal text-muted-foreground">

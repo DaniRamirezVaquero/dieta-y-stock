@@ -1,5 +1,8 @@
 import { cutDay, type CutMeal, type MealCut } from '@/lib/compensationCut'
 import { cutLines, followerGrams } from '@/lib/compensationLines'
+import type { LightDinner } from '@/lib/compensationApply'
+import { SHORTFALL_SHOW_G } from '@/lib/dayPortions'
+import { lightMacros, proposeLightDinner } from '@/lib/lightDinner'
 import { projectedDay } from '@/lib/dayProjection'
 import { isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
@@ -7,9 +10,10 @@ import { withAutoAway } from '@/lib/mealAutoAway'
 import { plannedMealMacros } from '@/lib/mealIntake'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { addMacros, macrosOfGrams, scaleMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
+import { targetFit } from '@/lib/targetTolerance'
 import { confirmStarted, hasLog, needsConfirmation } from '@/lib/pendingMeals'
 
-// Compensar un exceso aligerando lo que queda del día (issue 108, primera tanda). Lógica pura: nada se guarda aquí.
+// Compensar un exceso aligerando lo que queda del día (issue 108) y, si no basta, cenando ligero (issue 169). Lógica pura: nada se guarda aquí.
 // El resultado es JSON plano; se aplica al día con compensationApply.ts.
 
 // Parte sobre el objetivo a partir de la cual se ofrece (estrictamente mayor).
@@ -36,6 +40,8 @@ export type CompensatedMeal = {
   // La comida entera, con su batido y lo añadido.
   before: Macros
   after: Macros
+  // Solo la cena: lo que se toma en su lugar.
+  light?: LightDinner | null
 }
 export type Compensation = {
   userId: string
@@ -108,6 +114,9 @@ function candidates(view: DayView, { person, pending }: Excess): Candidate[] {
     const entry = person.menu.find((item) => item.meal === meal)
     const portion = person.portions?.meals[meal]
     if (!entry?.option || !portion) return []
+    const before = plannedMealMacros(person, meal, person.menu) as Macros
+    // Ya es una cena ligera: no se recorta más.
+    if (person.substituted?.includes(meal)) return [{ meal, optionId: entry.option.id, lines: [], removable: ZERO_MACROS, before }]
     const food = shake?.meal === meal ? view.catalog.foods.get(shake.foodId) : undefined
     const shakeMacros = food && shake ? macrosOfGrams(food, shake.grams) : ZERO_MACROS
     return [
@@ -116,7 +125,7 @@ function candidates(view: DayView, { person, pending }: Excess): Candidate[] {
         optionId: entry.option.id,
         lines: cutLines(entry, portion, view.catalog),
         removable: portion.replacedByShake ? ZERO_MACROS : addMacros(portion.macros, scaleMacros(shakeMacros, -1)),
-        before: plannedMealMacros(person, meal, person.menu) as Macros,
+        before,
       },
     ]
   })
@@ -145,6 +154,38 @@ function changedLines(candidate: Candidate, cut: MealCut): CompensationLine[] {
   })
 }
 
+type Planned = { candidate: Candidate; cut: MealCut }
+
+// La cena ligera, si ni con todo a mínimos el día cuadra. Se mide contra la cena ya aligerada: el presupuesto es lo que
+// quedaría justo en el objetivo, así que no hay salto entre una y otra.
+function lightDinner(view: DayView, excess: Excess, planned: Planned[]): CompensatedMeal | null {
+  const { person, forecast, targetKcal, targetProtein } = excess
+  const total = planned.reduce((sum, { cut }) => addMacros(sum, cut.cut), ZERO_MACROS)
+  const left = forecast.kcal - total.kcal
+  if (targetFit(left, targetKcal) !== 'above') return null
+  const dinner = planned.find(({ candidate }) => candidate.meal === 'dinner')
+  const entry = person.menu.find((item) => item.meal === 'dinner')
+  const portion = person.portions?.meals.dinner
+  if (!dinner || !entry?.option || entry.shakeCreated || !portion || portion.replacedByShake || person.substituted?.includes('dinner')) {
+    return null
+  }
+  // Lo que ocupa la opción una vez aligerada, sin el batido ni lo añadido, que siguen.
+  const lightened = addMacros(dinner.candidate.removable, scaleMacros(dinner.cut.cut, -1))
+  const light = proposeLightDinner({
+    view,
+    person,
+    entry,
+    budgetKcal: lightened.kcal - (left - targetKcal),
+    missingProtein: Math.max(0, targetProtein - (forecast.protein - total.protein - lightened.protein)),
+  })
+  if (!light) return null
+  const macros = lightMacros(view, light.items)
+  if (macros.kcal >= lightened.kcal - SHORTFALL_SHOW_G) return null
+  const { meal, optionId, before, removable } = dinner.candidate
+  const after = addMacros(addMacros(before, scaleMacros(removable, -1)), macros)
+  return { meal, optionId, dropped: false, lines: [], before, after, light }
+}
+
 // La propuesta para una persona. Sin exceso: null. Con exceso pero sin nada que recortar, `meals` va vacío y
 // `remainingKcal` dice cuánto queda sin compensar.
 export function proposeCompensation(view: DayView, userId: string, date: string, now: Date): Compensation | null {
@@ -153,7 +194,9 @@ export function proposeCompensation(view: DayView, userId: string, date: string,
   const { forecast, targetKcal, targetProtein, thresholdPct } = excess
   const options = candidates(view, excess)
   const cuts = cutDay({ meals: options, forecast, target: { kcal: targetKcal, protein: targetProtein } })
+  const light = lightDinner(view, excess, options.map((candidate, index) => ({ candidate, cut: cuts[index] })))
   const meals = options.flatMap((candidate, index): CompensatedMeal[] => {
+    if (light && candidate.meal === light.meal) return [light]
     const cut = cuts[index]
     const lines = changedLines(candidate, cut)
     if (!cut.dropped && lines.length === 0) return []

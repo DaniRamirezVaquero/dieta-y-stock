@@ -1,5 +1,5 @@
 import type { Lightening } from '@/lib/compensationApply'
-import { fetchCompensations } from '@/lib/compensationData'
+import { fetchCompensations, fetchLightDinnerIds } from '@/lib/compensationData'
 import type { CompensationRecord } from '@/lib/compensationRecord'
 import { addDays, mondayOf } from '@/lib/dates'
 import { dietIdsForDay } from '@/lib/dayMenu'
@@ -56,11 +56,13 @@ export type DayData = {
   // Aligerados (issue 108): el estado propio y las cantidades aplicadas de toda la casa.
   records?: CompensationRecord[]
   lightenings?: Lightening[]
+  // Opciones propias de la casa marcadas como cena ligera (issue 169).
+  lightDinnerIds?: string[]
 }
 
 // Todo lo que hace falta para calcular un día: la casa, sus catálogos y el detalle de las dietas vigentes.
 export async function fetchDayData(householdId: string, date: string): Promise<Result<DayData>> {
-  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plan, stock, presence, confirmations, additions, extraMeals, mealTimes, swaps, compensations] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plan, stock, presence, confirmations, additions, extraMeals, mealTimes, swaps, compensations, lightDinners] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
@@ -79,6 +81,7 @@ export async function fetchDayData(householdId: string, date: string): Promise<R
     fetchHouseholdMealTimes(householdId),
     fetchFoodSwaps(householdId),
     fetchCompensations(householdId, date, date),
+    fetchLightDinnerIds(householdId),
   ])
   // El stock solo alimenta los avisos, lo añadido solo suma encima del plan y la actividad solo afina el objetivo: si fallan, «Hoy» sigue sin ellos (el objetivo
   // cae al nivel de actividad del perfil).
@@ -113,6 +116,8 @@ export async function fetchDayData(householdId: string, date: string): Promise<R
       swaps: swaps.data ?? [],
       // Sin ellas se apuntarían solas las cantidades sin aligerar: por eso un fallo tumba la carga.
       ...compensations.data,
+      // Sin ellas se propone desde el stock.
+      lightDinnerIds: lightDinners.data ?? [],
     },
     error: null,
   }

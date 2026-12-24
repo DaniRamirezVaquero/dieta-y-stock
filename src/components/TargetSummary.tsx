@@ -1,5 +1,5 @@
-import { Calculator, ChevronRight, ClipboardCheck, Plus, SlidersHorizontal, TriangleAlert } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Calculator, ChevronDown, ChevronRight, ChevronUp, ClipboardCheck, Plus, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,8 @@ import { daysBetween, formatDayRecent, todayISO } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/paths'
-import { limitsText, WARNING_BOX } from '@/components/targetText'
+import { targetSteps, type Step, type StepOrigin } from '@/components/targetSteps'
+import { WARNING_BOX } from '@/components/targetText'
 import { lowCarbs, lowFat, paceOf, type Recommendation } from '@/lib/recommendedTarget'
 import { ACTIVITY_FACTOR, MEASURED_REST_FACTOR, type ActivityLevel, type DailyTarget, type TargetMode, type TargetStatus } from '@/lib/targets'
 
@@ -76,6 +77,11 @@ type TargetBreakdownProps = {
   goalAdjustmentPct: number
   // Fase 62: nombre de la etapa activa, si la hay (el ajuste ya es el suyo).
   periodName?: string
+  // #111: g/kg que se han usado y qué macros fija la etapa (lo demás lo heredan del perfil o del Recomendado).
+  proteinGPerKg: number
+  fatGPerKg: number
+  periodSetsProtein?: boolean
+  periodSetsFat?: boolean
   // Fase 43 E: kcal que suma (o resta) una propuesta de ajuste aceptada; 0 o ausente = sin corrección.
   kcalCorrection?: number
   // #72: modo del perfil (ausente = Manual) y, en Recomendado, el cálculo con sus topes y suelos.
@@ -155,23 +161,23 @@ export function basalSource({ target, measuredOn, bodyFatOn }: TargetBreakdownPr
   return `${basal} Actividad: mediana de ${days} ${days === 1 ? 'día' : 'días'} (kcal totales − basal${dropped}).`
 }
 
-function FormulaChip({ token }: { token: Extract<FormulaToken, { kind: 'chip' }> }) {
+function FormulaChip({ token, stage }: { token: Extract<FormulaToken, { kind: 'chip' }>; stage?: boolean }) {
   return (
     <span
       className={cn(
         'flex min-w-0 flex-col items-center rounded-[10px] px-1 py-1.5 tabular-nums',
-        token.result ? 'bg-primary text-primary-foreground' : 'bg-card',
+        token.result ? (stage ? 'bg-foreground text-background' : 'bg-primary text-primary-foreground') : 'bg-card',
       )}
     >
       <span className="text-[15px] leading-tight font-[750]">{token.value}</span>
-      <span className={cn('text-[10.5px] leading-tight font-normal', token.result ? 'text-primary-foreground' : 'text-muted-foreground')}>
+      <span className={cn('text-[10.5px] leading-tight font-normal', token.result ? (stage ? 'text-background' : 'text-primary-foreground') : 'text-muted-foreground')}>
         {token.label}
       </span>
     </span>
   )
 }
 
-function Formula({ tokens }: { tokens: FormulaToken[] }) {
+function Formula({ tokens, stage }: { tokens: FormulaToken[]; stage: boolean }) {
   // Una sola línea: las cifras y la etiqueta de cada chip son cortas a propósito.
   const last = tokens.length - 2
   return (
@@ -187,13 +193,53 @@ function Formula({ tokens }: { tokens: FormulaToken[] }) {
       )}
       <span className="flex items-center gap-0.5">
         <span className="text-label font-normal text-muted-foreground">=</span>
-        <FormulaChip token={tokens[tokens.length - 1] as Extract<FormulaToken, { kind: 'chip' }>} />
+        <FormulaChip token={tokens[tokens.length - 1] as Extract<FormulaToken, { kind: 'chip' }>} stage={stage} />
       </span>
     </div>
   )
 }
 
-function MacroColumn({ value, label, min }: { value: number; label: string; min?: number }) {
+const ORIGIN = {
+  stage: { Icon: ClipboardCheck, label: 'Pauta', tone: 'bg-foreground text-background' },
+  manual: { Icon: SlidersHorizontal, label: 'Manual', tone: 'bg-foreground text-background' },
+  app: { Icon: Calculator, label: 'Táper', tone: 'bg-card' },
+} satisfies Record<StepOrigin, unknown>
+
+const PILL = 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-label'
+
+function StepItem({ step }: { step: Step }) {
+  const origin = step.origin ? ORIGIN[step.origin] : null
+  return (
+    <li className="flex flex-col gap-1 border-t border-border py-2.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 className="text-body font-[650]">{step.name}</h3>
+        {origin && (
+          <span className={cn(PILL, origin.tone)}>
+            <origin.Icon className="size-3.5 shrink-0" strokeWidth={1.9} aria-hidden />
+            {origin.label}
+          </span>
+        )}
+        {step.tag && <span className={cn(PILL, 'bg-card')}>{step.tag}</span>}
+        <span className="ml-auto text-[17px] font-bold whitespace-nowrap tabular-nums">
+          {step.value} <small className="text-label text-muted-foreground">{step.unit}</small>
+        </span>
+      </div>
+      <p className="text-label font-normal text-muted-foreground tabular-nums">{step.text}</p>
+      {step.rows && (
+        <dl className="mt-1 flex flex-col gap-1 rounded-inner bg-card px-2.5 py-2 text-label tabular-nums">
+          {step.rows.map(([term, detail]) => (
+            <div key={term} className="flex justify-between gap-3">
+              <dt className="min-w-0 font-normal text-muted-foreground">{term}</dt>
+              <dd className="min-w-0 text-right">{detail}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </li>
+  )
+}
+
+function MacroColumn({ value, label }: { value: number; label: string }) {
   return (
     <div className="flex flex-col px-3 first:pl-0 last:pr-0 tabular-nums">
       <span className="text-[26px] leading-tight font-[750]">
@@ -201,7 +247,6 @@ function MacroColumn({ value, label, min }: { value: number; label: string; min?
         <small className="text-label font-normal text-muted-foreground"> g</small>
       </span>
       <span className="text-label font-normal text-muted-foreground">{label}</span>
-      {min !== undefined && <span className="text-label font-normal text-muted-foreground">mín. {min} g</span>}
     </div>
   )
 }
@@ -213,7 +258,10 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
   const Icon = periodName ? ClipboardCheck : recommended ? Calculator : SlidersHorizontal
   const badge = periodName ? `Pauta · etapa «${periodName}»` : recommended ? 'Recomendado' : 'Manual'
   const belowBasal = mode === 'manual' && !periodName && target.kcal < target.bmrKcal
-  const limits = recommended && recommendation ? limitsText(recommendation) : null
+  // Plegado cuando lo urgente es otra cosa (bajo el basal u oferta); lo que la persona toque manda.
+  const [toggled, setToggled] = useState<boolean | null>(null)
+  const open = toggled ?? !(belowBasal || offer)
+  const stepsId = useId()
 
   return (
     <Card>
@@ -222,7 +270,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
           {formatDecimal(target.kcal, 0)} <small className="text-[18px] font-normal tracking-normal text-muted-foreground">kcal al día</small>
         </p>
         <div className="flex flex-wrap gap-1.5">
-          <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-label">
+          <span className={cn(PILL, 'max-w-full', periodName ? 'bg-foreground text-background' : 'bg-secondary')}>
             <Icon className="size-3.5 shrink-0" strokeWidth={1.9} aria-hidden />
             <span className="min-w-0 break-words">{badge}</span>
           </span>
@@ -236,7 +284,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         <p className="text-body tabular-nums text-muted-foreground">{adjustmentText(props)}</p>
       </div>
       <div className="grid grid-cols-3 divide-x divide-border">
-        <MacroColumn value={target.proteinG} label="proteína" min={target.proteinMinG} />
+        <MacroColumn value={target.proteinG} label="proteína" />
         <MacroColumn value={target.fatG} label="grasa" />
         <MacroColumn value={target.carbsG} label="hidratos" />
       </div>
@@ -281,12 +329,34 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
           )}
         </div>
       )}
-      <div className="flex flex-col gap-3 rounded-inner bg-secondary px-2.5 py-3">
-        <p className="text-body font-[650]">Cómo sale</p>
-        <Formula tokens={formulaTokens(props)} />
-        <p className="text-label font-normal text-muted-foreground">{basalSource(props)}</p>
+      <div className="flex flex-col rounded-inner bg-secondary px-2.5 pb-3">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={stepsId}
+          onClick={() => setToggled(!open)}
+          className="flex min-h-11 items-center justify-between gap-2 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+        >
+          <span className="text-body font-[650]">Cómo sale</span>
+          <span className="flex items-center gap-1 text-label text-muted-foreground">
+            {open ? 'Menos' : 'Ver cada número'}
+            {open ? <ChevronUp className="size-5" strokeWidth={1.9} aria-hidden /> : <ChevronDown className="size-5" strokeWidth={1.9} aria-hidden />}
+          </span>
+        </button>
+        <Formula tokens={formulaTokens(props)} stage={Boolean(periodName)} />
+        <div id={stepsId}>
+          {open && (
+            <>
+              <ol className="mt-2.5">
+                {targetSteps(props).map((step) => (
+                  <StepItem key={step.name} step={step} />
+                ))}
+              </ol>
+              <p className="border-t border-border pt-2.5 text-label font-normal text-muted-foreground">{basalSource(props)}</p>
+            </>
+          )}
+        </div>
       </div>
-      {recommended && limits && <p className="text-label font-normal text-muted-foreground">{limits}</p>}
       {recommended && recommendation?.limits.includes('underweight') && (
         <p role="status" className="text-body">Con un IMC por debajo de 18,5 no recortamos: consulta a un profesional.</p>
       )}
@@ -294,13 +364,13 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         <p role="status" className="text-body">El recorte que cabe queda por debajo de 150 kcal: mejor mantener o hacer una pausa.</p>
       )}
       {periodName && comparisonKcal !== undefined && (
-        <div className="flex flex-col gap-1 rounded-inner bg-secondary px-3 py-2.5">
+        <div className="flex flex-col gap-1 rounded-inner border border-dashed border-field-border px-3 py-2.5">
           <p className="flex items-center justify-between gap-2 text-body">
             <span className="flex min-w-0 items-center gap-1.5">
               <Calculator className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
               Sin la etapa, Táper calcularía
             </span>
-            <span className="shrink-0 font-[750] tabular-nums">{formatDecimal(comparisonKcal, 0)} kcal</span>
+            <span className="shrink-0 font-[750] tabular-nums text-muted-foreground">{formatDecimal(comparisonKcal, 0)} kcal</span>
           </p>
           <p className="text-label font-normal text-muted-foreground">
             Solo para comparar: no cambia tu objetivo. Tu perfil vuelve a mandar cuando acabe la etapa.

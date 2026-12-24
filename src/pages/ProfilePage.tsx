@@ -160,16 +160,21 @@ function ProfileContent({
       <Section title="Objetivo diario">
         {status.status === 'ready' && profile ? (
           <TargetBreakdown
+            key={member.userId}
             target={status.target}
             measuredOn={status.measuredOn}
             bodyFatOn={status.bodyFatOn}
             activityLevel={profile.activityLevel}
             goalAdjustmentPct={status.adjustmentPct}
             periodName={status.period?.name}
+            proteinGPerKg={status.proteinGPerKg}
+            fatGPerKg={status.fatGPerKg}
+            periodSetsProtein={status.period?.proteinGPerKg != null}
+            periodSetsFat={status.period?.fatGPerKg != null}
             kcalCorrection={status.kcalCorrection}
             mode={status.mode}
             recommendation={status.recommendation}
-            comparisonKcal={status.period && status.mode === 'recommended' ? status.recommendation.kcal : undefined}
+            comparisonKcal={status.period ? status.recommendation.kcal : undefined}
             measurePath={progressPath(member.userId)}
             offer={
               offered && recommended?.status === 'ready' ? (

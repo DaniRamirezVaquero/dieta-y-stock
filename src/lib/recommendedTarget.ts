@@ -5,7 +5,7 @@ import type { BodyGoal, Sex } from '@/lib/targets'
 
 export const KCAL_PER_KG_WEEK = 1100 // kcal/día que mueven ~1 kg por semana
 // Ritmo (% del peso por semana) al centro de cada banda de % graso: banda 1 (magra) a 4. Límite inferior incluido.
-const BAND_LIMITS: Record<Sex, readonly [number, number, number]> = { female: [22, 32, 40], male: [12, 20, 28] }
+export const BAND_LIMITS: Record<Sex, readonly [number, number, number]> = { female: [22, 32, 40], male: [12, 20, 28] }
 const BAND_PACE_PCT = [0.375, 0.625, 0.875, 1] as const
 export const UNKNOWN_FAT_PACE_PCT = 0.5
 export const GAIN_PACE_PCT = 0.25
@@ -33,6 +33,17 @@ export type RecommendationLimit = 'cap25' | 'capKcal' | 'surplusCap' | 'bmr' | '
 export type ProteinBasis = 'lean' | 'weight' | 'referenceWeight'
 
 export type Recommendation = {
+  // Entradas del cálculo, para poder explicarlo (#111).
+  sex: Sex
+  goal: BodyGoal
+  bodyFatPct: number | null
+  // Kcal que pide el ritmo (déficit o superávit, sin topes) y el tope que puede recortarlo; 0 al mantener o sin recorte.
+  wantedKcal: number
+  capKcal: number
+  // Grasa que saldría del 25 % de las kcal, suelo de grasa y de qué peso sale ese suelo.
+  fatShareG: number
+  fatFloorG: number
+  fatFloorBasis: 'lean' | 'weight'
   // Kcal con la corrección 43E ya dentro; `baseKcal` sin ella.
   kcal: number
   baseKcal: number
@@ -82,6 +93,8 @@ export function recommendTarget(input: RecommendationInput): Recommendation {
 
   const targetPacePct = goal === 'lose_fat' ? (band === null ? UNKNOWN_FAT_PACE_PCT : BAND_PACE_PCT[band - 1]) : goal === 'gain_muscle' ? GAIN_PACE_PCT : 0
   let base = tdeeKcal
+  let wantedKcal = 0
+  let capKcal = 0
   if (goal === 'lose_fat') {
     if (bmi < UNDERWEIGHT_BMI) limits.add('underweight')
     else {
@@ -89,6 +102,8 @@ export function recommendTarget(input: RecommendationInput): Recommendation {
       const share = MAX_DEFICIT_SHARE * tdeeKcal
       const absolute = band !== null && band >= 3 ? CAP_KCAL_HIGH : CAP_KCAL_LEAN
       const deficit = Math.min(wanted, share, absolute)
+      wantedKcal = wanted
+      capKcal = Math.min(share, absolute)
       if (deficit < wanted) limits.add(absolute <= share ? 'capKcal' : 'cap25')
       base = tdeeKcal - deficit
       if (base < bmrKcal) {
@@ -100,6 +115,8 @@ export function recommendTarget(input: RecommendationInput): Recommendation {
     const wanted = (GAIN_PACE_PCT / 100) * weightKg * KCAL_PER_KG_WEEK
     const cap = MAX_SURPLUS_SHARE * tdeeKcal
     if (cap < wanted) limits.add('surplusCap')
+    wantedKcal = wanted
+    capKcal = cap
     base = tdeeKcal + Math.min(wanted, cap)
   }
 
@@ -143,6 +160,14 @@ export function recommendTarget(input: RecommendationInput): Recommendation {
   if (fat > (FAT_KCAL_SHARE * kcal) / 9 + 0.5) limits.add('fatFloor')
 
   return {
+    sex,
+    goal,
+    bodyFatPct,
+    wantedKcal,
+    capKcal,
+    fatShareG: (FAT_KCAL_SHARE * kcal) / 9,
+    fatFloorG,
+    fatFloorBasis: leanKg !== null && FAT_MIN_PER_LEAN_KG * leanKg >= FAT_MIN_PER_KG * weightKg ? 'lean' : 'weight',
     kcal,
     baseKcal: base,
     correctionKcal: kcal - base,

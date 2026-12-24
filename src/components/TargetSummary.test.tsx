@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { addDays, todayISO } from '@/lib/dates'
@@ -56,7 +57,7 @@ describe('TargetPanel', () => {
 function breakdown(props: Partial<React.ComponentProps<typeof TargetBreakdown>> & { target: DailyTarget }) {
   render(
     <MemoryRouter>
-      <TargetBreakdown measuredOn="2026-10-24" activityLevel="light" goalAdjustmentPct={-20} {...props} />
+      <TargetBreakdown measuredOn="2026-10-24" activityLevel="light" goalAdjustmentPct={-20} proteinGPerKg={2} fatGPerKg={0.8} {...props} />
     </MemoryRouter>,
   )
 }
@@ -68,7 +69,8 @@ describe('TargetBreakdown', () => {
   it('muestra el objetivo grande, los macros en columnas y la fórmula en fichas', () => {
     breakdown({ target: KATCH })
 
-    expect(screen.getByText('Manual')).toBeInTheDocument()
+    // La etiqueta de la tarjeta y la de calorías, proteína y grasa.
+    expect(screen.getAllByText('Manual')).toHaveLength(4)
     expect(chips()).toEqual(['1.752basal', '1,375actividad', "20 %manual", '1.928kcal'])
     expect(screen.getByText('Basal por tu masa magra de 64 kg (medida del 24 oct).')).toBeInTheDocument()
     expect(screen.getByText(/manda la pauta de tu nutricionista/)).toBeInTheDocument()
@@ -81,7 +83,7 @@ describe('TargetBreakdown', () => {
   })
 
   it('el ajuste positivo suma', () => {
-    expect(formulaTokens({ target: KATCH, measuredOn: '2026-10-24', activityLevel: 'light', goalAdjustmentPct: 10 }).map((token) => (token.kind === 'op' ? token.text : token.label))).toEqual(
+    expect(formulaTokens({ target: KATCH, measuredOn: '2026-10-24', activityLevel: 'light', goalAdjustmentPct: 10, proteinGPerKg: 2, fatGPerKg: 0.8 }).map((token) => (token.kind === 'op' ? token.text : token.label))).toEqual(
       ['basal', '×', 'actividad', '+', 'manual', '=', 'kcal'],
     )
   })
@@ -141,7 +143,9 @@ describe('TargetBreakdown en Recomendado y con avisos', () => {
     expect(screen.getByText('Recomendado')).toBeInTheDocument()
     expect(screen.getByText('−20 % sobre tu gasto · ritmo estimado 0,55 %/semana')).toBeInTheDocument()
     expect(chips()).toEqual(['1.822basal', '1,375actividad', '500tope', '2.006kcal'])
-    expect(screen.getByText(/Aplicado: el tope de 500 kcal de recorte y el suelo de grasa/)).toBeInTheDocument()
+    expect(screen.getByText('Tope aplicado')).toBeInTheDocument()
+    expect(screen.getByText('Suelo aplicado')).toBeInTheDocument()
+    expect(screen.getByText('18 % · banda 12–20 %')).toBeInTheDocument()
     expect(screen.getByText(/usa Manual con un profesional/)).toHaveTextContent('bloques de 8–12 semanas')
     expect(screen.queryByText('Menos preciso')).not.toBeInTheDocument()
   })
@@ -164,6 +168,22 @@ describe('TargetBreakdown en Recomendado y con avisos', () => {
     breakdown({ goalAdjustmentPct: -32, target: { ...CUT, kcal: 1704, carbsG: 114 } })
     expect(screen.getByText('Por debajo de tu basal.')).toBeInTheDocument()
     expect(screen.getByText('Pocos hidratos')).toBeInTheDocument()
+  })
+
+  it('«Cómo sale» se pliega con su botón y empieza plegado bajo el basal o con oferta', async () => {
+    breakdown({ target: CUT })
+    const button = screen.getByRole('button', { name: /Cómo sale/ })
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('heading', { name: 'Proteína' })).not.toBeInTheDocument()
+    expect(chips()).toContain('2.006kcal')
+    cleanup()
+    breakdown({ goalAdjustmentPct: -32, target: { ...CUT, kcal: 1704 } })
+    expect(screen.getByRole('button', { name: /Cómo sale/ })).toHaveAttribute('aria-expanded', 'false')
+    cleanup()
+    breakdown({ target: CUT, offer: <p>oferta</p> })
+    expect(screen.getByRole('button', { name: /Cómo sale/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('en Manual con poca grasa lo dice en una línea', () => {

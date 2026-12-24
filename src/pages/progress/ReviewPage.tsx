@@ -17,6 +17,7 @@ import { savePhoto } from '@/lib/progressPhotosData'
 import { buildReviewDraft, defaultNextReview, type GirthsInput, type TanitaInput } from '@/lib/review'
 import { PERSON_PARAM, progressPath } from '@/routes/paths'
 import { cn } from '@/lib/utils'
+import { VisitCheckbox } from '@/pages/profile/VisitCheckbox'
 import { Silhouette } from './Silhouette'
 import { useProgressData } from './useProgressData'
 
@@ -73,6 +74,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const todayMeasurement = measurements.find((item) => item.measuredOn === today) ?? null
+  const [visit, setVisit] = useState(todayMeasurement?.visit ?? false)
 
   // Guarda lo apuntado en los pasos 1 y 2 en una sola medida del día; si no se apuntó nada, no hay medida.
   async function commitMeasurements(withGirths: boolean): Promise<boolean> {
@@ -90,9 +92,12 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       setError('Hay una cifra que no es un número. Usa solo cifras, con coma o punto.')
       return false
     }
-    const result = buildReviewDraft(todayMeasurement, tanitaInput, girthInput, today, fallbackWeight)
+    const result = buildReviewDraft(todayMeasurement, tanitaInput, girthInput, today, fallbackWeight, visit)
     if (result.kind === 'nothing') return true
     if (result.kind === 'needsWeight') {
+      // Si solo faltaba el peso para la marca de visita, un segundo «Saltar» sigue sin guardarla.
+      const onlyVisit = [...Object.values(tanitaInput), ...Object.values(girthInput)].every((value) => value === null)
+      if (!withGirths && onlyVisit && needsWeight) return true
       setNeedsWeight(true)
       setError('Para guardar estas medidas apunta también tu peso de hoy.')
       return false
@@ -123,7 +128,11 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
 
   function leaveTanita(skip: boolean) {
     setError(null)
-    if (skip) setTanita({ weight: '', bodyFat: '', muscle: '', water: '', visceral: '', bone: '' })
+    if (skip) {
+      setTanita({ weight: '', bodyFat: '', muscle: '', water: '', visceral: '', bone: '' })
+      // Saltar el paso no marca (ni desmarca) la visita.
+      setVisit(todayMeasurement?.visit ?? false)
+    }
     setStep('girths')
   }
 
@@ -188,6 +197,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
         <Steps step={step} />
         {step === 'tanita' && (
           <>
+            <VisitCheckbox checked={visit} onChange={setVisit} />
             <Card>
               <p className="text-label font-normal text-muted-foreground">Lo que marca la Tanita hoy, {name}. Lo vacío no se guarda.</p>
               <div className="grid grid-cols-2 gap-2">
@@ -263,7 +273,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
             <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={() => nextPose(pose, photosDone)}>
               {POSES.indexOf(pose) === POSES.length - 1 ? 'Saltar y terminar' : 'Saltar esta foto'}
             </Button>
-            <p className="text-center text-label font-normal text-muted-foreground">Solo tú ves tus fotos. Se vinculan a las medidas de hoy.</p>
+            <p className="text-center text-label font-normal text-muted-foreground">Solo tú ves tus fotos, y tu nutricionista si le das acceso. Se vinculan a las medidas de hoy.</p>
           </>
         )}
         {step === 'done' && (

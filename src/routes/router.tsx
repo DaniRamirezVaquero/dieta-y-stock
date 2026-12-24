@@ -31,6 +31,8 @@ import { MeasureDetailPage } from '@/pages/progress/MeasureDetailPage'
 import { PhotosPage } from '@/pages/progress/PhotosPage'
 import { ReviewPage } from '@/pages/progress/ReviewPage'
 import { AddStockPage } from '@/pages/stock/AddStockPage'
+import { ReaderInvitePage } from '@/pages/reader/ReaderInvitePage'
+import { ReaderPage } from '@/pages/reader/ReaderPage'
 import { ReceiptPage } from '@/pages/stock/ReceiptPage'
 import { ReviewStockPage } from '@/pages/stock/ReviewStockPage'
 import { StockFoodPage } from '@/pages/stock/StockFoodPage'
@@ -45,10 +47,12 @@ import { ROUTES } from './paths'
 export const routes: RouteObject[] = [
   { path: ROUTES.signIn, element: <SignInPage /> },
   { path: ROUTES.signUp, element: <SignUpPage /> },
+  { path: ROUTES.readerInvite, element: <ReaderInvitePage /> },
   {
     element: <RequireAuth />,
     children: [
       { path: ROUTES.welcome, element: <WelcomePage /> },
+      { path: ROUTES.reader, element: <ReaderPage /> },
       {
         element: <RequireHousehold />,
         children: [

@@ -120,6 +120,54 @@ describe('ReviewPage', () => {
     expect(mocks.saveMeasurement.mock.calls[0][2]).toMatchObject({ weightKg: 77.8, waistCm: 83.6, source: 'manual' })
   })
 
+  it('la marca de visita del paso 1 se guarda con la medida', async () => {
+    setup()
+
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Visita con el nutricionista' }))
+    await userEvent.type(screen.getByLabelText('Peso (kg)'), '77,6')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(mocks.saveMeasurement.mock.calls[0][2]).toMatchObject({ weightKg: 77.6, visit: true })
+  })
+
+  it('saltar el paso 1 no marca la visita', async () => {
+    setup()
+
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Visita con el nutricionista' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+
+    expect(await screen.findByRole('heading', { name: 'Revisión · Fotos' })).toBeInTheDocument()
+    expect(mocks.saveMeasurement).not.toHaveBeenCalled()
+  })
+
+  it('la casilla parte marcada si la medida de hoy ya la tenía, y desmarcarla la quita', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [{ ...SAVED, id: 'm1', visit: true, bodyFatPct: null }], error: null })
+    setup()
+
+    const box = await screen.findByRole('checkbox', { name: 'Visita con el nutricionista' })
+    expect(box).toBeChecked()
+    await userEvent.click(box)
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(mocks.saveMeasurement.mock.calls[0][2]).toMatchObject({ weightKg: 77.6, visit: false })
+  })
+
+  it('visita sin medida: pide el peso y un segundo «Saltar» sigue sin guardar', async () => {
+    setup()
+
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Visita con el nutricionista' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('apunta también tu peso de hoy')
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+
+    expect(await screen.findByRole('heading', { name: 'Revisión · Fotos' })).toBeInTheDocument()
+    expect(mocks.saveMeasurement).not.toHaveBeenCalled()
+  })
+
   it('una cifra que no es un número no guarda', async () => {
     setup()
 

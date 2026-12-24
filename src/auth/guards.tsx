@@ -30,7 +30,7 @@ function MembershipErrorScreen() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col items-start justify-center gap-3 px-4">
       <p role="alert" className="text-body">
-        No hemos podido cargar tu casa. Revisa la conexión e inténtalo de nuevo.
+        No hemos podido cargar tus datos. Revisa la conexión e inténtalo de nuevo.
       </p>
       <Button type="button" disabled={retrying} onClick={() => void retry()}>
         {retrying ? 'Reintentando…' : 'Reintentar'}
@@ -58,7 +58,8 @@ export function RequireHousehold() {
   const auth = useAuth()
 
   if (auth.status !== 'signedIn' || !auth.membership) {
-    return <Navigate to={ROUTES.welcome} replace />
+    // El nutricionista no tiene casa: va a su vista, nunca a «Tu casa».
+    return <Navigate to={auth.status === 'signedIn' && auth.reader ? ROUTES.reader : ROUTES.welcome} replace />
   }
   return <Outlet />
 }

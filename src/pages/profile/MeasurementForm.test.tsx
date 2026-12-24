@@ -78,3 +78,23 @@ describe('MeasurementForm: perímetros (fase 43 C)', () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ weightKg: 77.6, bicepsRightCm: 37.2, bicepsLeftCm: null, chestCm: null, waistCm: null }))
   })
 })
+
+describe('MeasurementForm: visita con el nutricionista (fase 59)', () => {
+  it('parte sin marcar y guarda la marca', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(null)
+    render(<MeasurementForm initial={IMPORTED} defaultSource="manual" today="2026-11-14" onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const box = screen.getByRole('checkbox', { name: 'Visita con el nutricionista' })
+    expect(box).not.toBeChecked()
+    expect(box).toHaveAccessibleDescription('Su resumen contará desde este día.')
+
+    await userEvent.click(box)
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar medida' }))
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ visit: true }))
+  })
+
+  it('al editar una visita parte marcada', () => {
+    form({ ...IMPORTED, visit: true }, 'manual')
+    expect(screen.getByRole('checkbox', { name: 'Visita con el nutricionista' })).toBeChecked()
+  })
+})

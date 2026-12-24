@@ -11,6 +11,8 @@ const KNOWN_ERRORS: ReadonlyArray<readonly [string, string]> = [
   ['invalid_code', 'Ese código no existe. Revísalo con quien administra la casa.'],
   ['household_full', 'Esta casa ya tiene dos personas.'],
   ['already_member', 'Ya perteneces a una casa.'],
+  ['invite_used', 'Este enlace ya se ha usado. Pide a quien te lo mandó que cree otro.'],
+  ['invite_invalid', 'Este enlace ya no vale. Pide a quien te lo mandó que cree otro.'],
   ['last_admin', 'La casa necesita a alguien que la administre.'],
 ]
 

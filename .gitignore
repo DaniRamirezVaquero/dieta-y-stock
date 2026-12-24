@@ -45,3 +45,4 @@ android/app/google-services.json
 
 # Paquete de la Edge Function del MCP (npm run mcp:build)
 supabase/functions/mcp/server.bundle.js
+supabase/functions/reader/server.bundle.js

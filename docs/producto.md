@@ -34,7 +34,7 @@ We'll know we're right when tras cada sesión usuario 1 tiene la lista de la com
 - Recetario completo (tiempos, recetas largas, edición avanzada) — basta con una ficha de cocina con ingredientes calculados y 3–6 pasos breves generados al importar.
 - Control de caducidades — fuera del MVP; puede reconsiderarse si aparece desperdicio por caducidad. La lista de toda la dieta (fase 19) usa la «Conservación» del alimento, no fechas.
 - Planificación de la comida libre del sábado — por definición no está pautada.
-- Multi-hogar / otros usuarios / pacientes del nutricionista — es una app para una casa. Única excepción: el acceso de solo lectura del nutricionista a los datos de usuario 1 (fase 59), revocable y sin escritura.
+- Multi-hogar / otros usuarios / pacientes del nutricionista — es una app para una casa. Única excepción: el acceso de solo lectura del nutricionista a los datos de la persona de la casa que le invita (fase 59), revocable y sin escritura.
 - Sustituir al nutricionista: las cantidades son orientativas y la pauta profesional prevalece.
 - Lectura automática del correo (Gmail API) — el ticket se comparte/sube manualmente.
 - App nativa en el MVP — se pospone a la fase de Health Connect (Capacitor).
@@ -101,7 +101,7 @@ We'll know we're right when tras cada sesión usuario 1 tiene la lista de la com
 When vuelvo de la nutricionista, I want to meter la dieta nueva y tener las cantidades de ambos usuarios, so I can hacer la compra de la semana sin pensar.
 
 **Non-Users**
-Otros hogares, otros pacientes del nutricionista, nutricionistas como usuarios de la app (excepto el acceso de solo lectura del nutricionista a los datos de usuario 1, fase 59), usuarios de iOS (no hay ninguno en el hogar; no se optimiza para iOS).
+Otros hogares, otros pacientes del nutricionista, nutricionistas como usuarios de la app (excepto el acceso de solo lectura del nutricionista a los datos de quien le invita, fase 59), usuarios de iOS (no hay ninguno en el hogar; no se optimiza para iOS).
 
 ---
 
@@ -341,7 +341,12 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de ambos 
 | Un solo aviso del batido en la bandeja (47, 11-12-2026) | El de la hora y el de 1 h después comparten el tag `shake-<fecha>`: el segundo sustituye al primero y vuelve a sonar | Un tag por aviso y que se acumulen | Es el mismo recordatorio; dos a la vez no dicen nada más |
 | Título de la comida apuntada sola (47, 11-12-2026) | Con su género: «Almuerzo apuntado solo», «Cena apuntada sola» | «Se apuntó el almuerzo» | Son cinco comidas fijas: escribir los cinco títulos no cuesta nada |
 
-| Acceso del nutricionista (59, 11-12-2026) | el nutricionista entra con su login en solo lectura a los datos de usuario 1 (plan, macros, medidas), revocable; RLS de solo SELECT, no solo UI | Capturas por WhatsApp; enlace compartido sin cuenta; rol `viewer` actual | usuario 1 lo pidió tras la revisión; el `viewer` de usuario 2 edita, así que hace falta un rol de lectura de verdad; sin usuario 2, stock, compra ni fotos |
+| Acceso del nutricionista (59, 11-12-2026) | el nutricionista entra con su login en solo lectura a los datos de quien le invita (plan, macros, medidas), revocable; RLS de solo SELECT, no solo UI | Capturas por WhatsApp; enlace compartido sin cuenta; rol `viewer` actual | usuario 1 lo pidió tras la revisión; el `viewer` de usuario 2 edita, así que hace falta un rol de lectura de verdad; sin la otra persona, stock ni compra. **Ampliado el 24-12-2026: sí ve las fotos** (ver las filas de esa fecha) |
+| Quién invita al nutricionista (59, 24-12-2026) | Cada persona invita a su lector, uno por persona, desde su propio Perfil; enlace de un solo uso que caduca a los 7 días, alta con cuenta propia, acceso indefinido y revocable con un toque (con «Deshacer») | Que invite el admin; código escrito a mano; acceso con caducidad | Los datos de salud son de cada uno; quitarlo tiene que costar tan poco como darlo |
+| Qué ve el nutricionista (59, 24-12-2026) | Resumen, Días, Evolución, Fotos (también las de progreso) y Dieta, en todos los tamaños; la tablet horizontal es la vista principal y cada tamaño tiene su composición | Un solo scroll en el móvil; el móvil reordenado en la tablet | Es donde lo mira en la consulta y hay que entender los datos de un vistazo |
+| Periodo del lector (59, 24-12-2026) | Desde la última visita marcada hace 3 días o más hasta hoy; sin visita, desde el inicio de la dieta vigente. El detalle por días es solo del periodo (máximo 28 días); lo anterior, resumido por dieta en Evolución (últimas 6) | Rango elegible; detalle de todo el historial | Las 72 h dejan ver el periodo que se repasa aunque la visita de hoy ya esté marcada |
+| Autoconfirmado para el nutricionista (59, 24-12-2026) | No se distingue lo que apuntó la app sola de lo confirmado a mano | Marcarlo aparte | A quien lleva la dieta no le aporta nada |
+| Cómo se protege el lector (59, 24-12-2026) | No es miembro de la casa: la RLS le niega todas las tablas y una función del servidor le da un informe ya filtrado, comprobando el acceso en cada petición | Políticas de SELECT para él en cada tabla | Las comidas confirmadas guardan qué faltaba en el stock y los platos son de la casa: abrir las tablas enseñaría más de lo acordado |
 | Fotos y medidas (43, 11-12-2026) | Toda foto lleva su fecha y se ofrece vincularla a un conjunto de medidas; en el asistente se vincula sola a la revisión; también hay foto suelta fuera del asistente | Fotos solo dentro del asistente, ligadas por la fecha de la carpeta | usuario 1 quiere saber cómo se veía su cuerpo con cada conjunto de medidas |
 | Perímetros, lista cerrada (43, 11-12-2026) | Pecho, bíceps, cuádriceps, glúteo, cadera y cintura; el pecho se añade a los de la 28, todos opcionales | Añadir también cuello, antebrazo y gemelo | usuario 1 acotó la lista el 11-12-2026; hoy solo puede registrar cintura y cadera |
 

@@ -48,6 +48,26 @@ describe('medidas de la revisión', () => {
     expect(buildReviewDraft(null, null, emptyGirths(), '2026-12-28')).toEqual({ kind: 'nothing' })
   })
 
+  it('la visita marcada sin cifras se guarda en la medida del día; si ya la tenía no hay nada que guardar', () => {
+    const marked = buildReviewDraft(existing, null, null, '2026-12-28', null, true)
+    expect(marked.kind === 'draft' && marked.draft).toMatchObject({ visit: true, weightKg: 77.9 })
+    expect(marked.kind === 'draft' && marked.existingId).toBe('m1')
+    expect(buildReviewDraft({ ...existing, visit: true }, null, null, '2026-12-28', null, true)).toEqual({ kind: 'nothing' })
+  })
+
+  it('desmarcarla la quita y sin casilla (null) se conserva', () => {
+    const removed = buildReviewDraft({ ...existing, visit: true }, null, null, '2026-12-28', null, false)
+    expect(removed.kind === 'draft' && removed.draft.visit).toBe(false)
+    const kept = buildReviewDraft({ ...existing, visit: true }, tanita, null, '2026-12-28')
+    expect(kept.kind === 'draft' && kept.draft.visit).toBe(true)
+  })
+
+  it('la visita sin medida ese día pide el peso', () => {
+    expect(buildReviewDraft(null, null, null, '2026-12-28', null, true)).toEqual({ kind: 'needsWeight' })
+    const result = buildReviewDraft(null, null, null, '2026-12-28', 77.8, true)
+    expect(result.kind === 'draft' && result.draft).toMatchObject({ visit: true, weightKg: 77.8 })
+  })
+
   it('perímetros sin ningún peso ese día piden el peso y no lo inventan', () => {
     expect(buildReviewDraft(null, null, { ...emptyGirths(), chestCm: 104 }, '2026-12-28')).toEqual({ kind: 'needsWeight' })
   })

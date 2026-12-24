@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "body_measurements": {
                   Row: {
-                    "biceps_left_cm": number | null,"biceps_right_cm": number | null,"body_fat_pct": number | null,"bone_mass_kg": number | null,"chest_cm": number | null,"created_at": string,"device_bmr_kcal": number | null,"glute_cm": number | null,"hip_cm": number | null,"household_id": string,"id": string,"measured_on": string,"muscle_mass_kg": number | null,"notes": string | null,"quad_left_cm": number | null,"quad_right_cm": number | null,"source": Database["public"]['Enums']["measurement_source"],"user_id": string,"visceral_fat": number | null,"waist_cm": number | null,"water_pct": number | null,"weight_kg": number
+                    "biceps_left_cm": number | null,"biceps_right_cm": number | null,"body_fat_pct": number | null,"bone_mass_kg": number | null,"chest_cm": number | null,"created_at": string,"device_bmr_kcal": number | null,"glute_cm": number | null,"hip_cm": number | null,"household_id": string,"id": string,"measured_on": string,"muscle_mass_kg": number | null,"notes": string | null,"quad_left_cm": number | null,"quad_right_cm": number | null,"source": Database["public"]['Enums']["measurement_source"],"user_id": string,"visceral_fat": number | null,"visit": boolean,"waist_cm": number | null,"water_pct": number | null,"weight_kg": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "biceps_left_cm"?: number | null,"biceps_right_cm"?: number | null,"body_fat_pct"?: number | null,"bone_mass_kg"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"device_bmr_kcal"?: number | null,"glute_cm"?: number | null,"hip_cm"?: number | null,"household_id": string,"id"?: string,"measured_on": string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"quad_left_cm"?: number | null,"quad_right_cm"?: number | null,"source"?: Database["public"]['Enums']["measurement_source"],"user_id": string,"visceral_fat"?: number | null,"waist_cm"?: number | null,"water_pct"?: number | null,"weight_kg": number
+                    "biceps_left_cm"?: number | null,"biceps_right_cm"?: number | null,"body_fat_pct"?: number | null,"bone_mass_kg"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"device_bmr_kcal"?: number | null,"glute_cm"?: number | null,"hip_cm"?: number | null,"household_id": string,"id"?: string,"measured_on": string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"quad_left_cm"?: number | null,"quad_right_cm"?: number | null,"source"?: Database["public"]['Enums']["measurement_source"],"user_id": string,"visceral_fat"?: number | null,"visit"?: boolean,"waist_cm"?: number | null,"water_pct"?: number | null,"weight_kg": number
                   }
                   Update: {
-                    "biceps_left_cm"?: number | null,"biceps_right_cm"?: number | null,"body_fat_pct"?: number | null,"bone_mass_kg"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"device_bmr_kcal"?: number | null,"glute_cm"?: number | null,"hip_cm"?: number | null,"household_id"?: string,"id"?: string,"measured_on"?: string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"quad_left_cm"?: number | null,"quad_right_cm"?: number | null,"source"?: Database["public"]['Enums']["measurement_source"],"user_id"?: string,"visceral_fat"?: number | null,"waist_cm"?: number | null,"water_pct"?: number | null,"weight_kg"?: number
+                    "biceps_left_cm"?: number | null,"biceps_right_cm"?: number | null,"body_fat_pct"?: number | null,"bone_mass_kg"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"device_bmr_kcal"?: number | null,"glute_cm"?: number | null,"hip_cm"?: number | null,"household_id"?: string,"id"?: string,"measured_on"?: string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"quad_left_cm"?: number | null,"quad_right_cm"?: number | null,"source"?: Database["public"]['Enums']["measurement_source"],"user_id"?: string,"visceral_fat"?: number | null,"visit"?: boolean,"waist_cm"?: number | null,"water_pct"?: number | null,"weight_kg"?: number
                   }
                   Relationships: [
                     {
@@ -1264,6 +1264,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"reader_links": {
+                  Row: {
+                    "accepted_at": string | null,"created_at": string,"expires_at": string,"household_id": string,"id": string,"reader_email": string | null,"reader_name": string | null,"reader_user_id": string | null,"revoked_at": string | null,"token": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"created_at"?: string,"expires_at"?: string,"household_id": string,"id"?: string,"reader_email"?: string | null,"reader_name"?: string | null,"reader_user_id"?: string | null,"revoked_at"?: string | null,"token"?: string,"user_id": string
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"created_at"?: string,"expires_at"?: string,"household_id"?: string,"id"?: string,"reader_email"?: string | null,"reader_name"?: string | null,"reader_user_id"?: string | null,"revoked_at"?: string | null,"token"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reader_links_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reader_links_household_id_user_id_fkey"
+      columns: ["household_id","user_id"]
+isOneToOne: false
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
+    }
+                  ]
                 },"shopping_extras": {
                   Row: {
                     "created_at": string,"food_id": string,"grams": number | null,"household_id": string,"id": string,"list_week": string
@@ -1478,6 +1504,29 @@ isOneToOne: false
                            },
 "create_cooking_batch":
 { Args: { "cook_on": string,"dish": string,"hid": string,"meals": Json }; Returns: string
+                           },
+"accept_reader_invite":
+{ Args: { "invite_token": string,"name": string }; Returns: undefined
+                           },
+"cancel_reader_invite":
+{ Args: never; Returns: undefined
+                           },
+"create_reader_invite":
+{ Args: never; Returns: string
+                           },
+"my_reader_access":
+{ Args: never; Returns: {
+          "active": boolean,"link_id": string,"person_name": string
+        }[]
+                           },
+"reader_invite_status":
+{ Args: { "invite_token": string }; Returns: Json
+                           },
+"restore_reader":
+{ Args: { "link_id": string }; Returns: undefined
+                           },
+"revoke_reader":
+{ Args: { "link_id": string }; Returns: undefined
                            },
 "create_household":
 { Args: { "household_name": string,"member_name": string }; Returns: string

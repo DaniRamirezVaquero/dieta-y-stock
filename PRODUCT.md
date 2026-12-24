@@ -12,7 +12,8 @@ PWA instalable en Android, solo con conexión. Debe poder envolverse más adelan
 
 - **Usuario 1 (administrador del hogar).** Sigue una dieta de pérdida de grasa pautada por su nutricionista, con sesiones cada dos semanas. Cocina y hace la compra para dos personas. Usa la app para importar la dieta, ver cada comida qué toca y cuánto, planificar la semana, mantener el stock y hacer la compra.
 - **Su pareja (miembro).** Come lo mismo con otro objetivo y otros hábitos. Hace lo mismo que usuario 1 sobre su propio perfil y medidas y sobre los datos de la casa (stock, compra, plan), y gestiona sus notificaciones. Solo los ajustes globales de la casa son del usuario 1.
-- Fuera del alcance: otros hogares, pacientes del nutricionista, nutricionistas e iOS.
+- **El nutricionista (invitado, solo lectura).** Mira en su tablet, en horizontal, cómo va quien le ha invitado: qué ha cambiado desde la última visita, qué se salió del plan, la evolución, las fotos y la dieta. No ve nada más de la casa ni puede cambiar nada.
+- Fuera del alcance: otros hogares, otros pacientes del nutricionista e iOS.
 
 ## Product Purpose
 

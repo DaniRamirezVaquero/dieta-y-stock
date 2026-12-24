@@ -20,9 +20,11 @@ const mocks = vi.hoisted(() => ({
   saveDayCutoff: vi.fn(),
   fetchFoods: vi.fn(),
   saveProfile: vi.fn(),
+  fetchMyReader: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/reader', () => ({ fetchMyReader: mocks.fetchMyReader }))
 vi.mock('@/lib/targetPeriods', async (original) => ({
   ...(await original<object>()),
   fetchTargetPeriods: async () => ({ data: [], error: null }),
@@ -134,6 +136,21 @@ describe('ProfilePage', () => {
     mocks.fetchFoods.mockResolvedValue({ data: FOODS, error: null })
     mocks.fetchMealTimes.mockResolvedValue({ data: DEFAULT_MEAL_TIMES, error: null })
     mocks.fetchDayCutoff.mockResolvedValue({ data: '04:00', error: null })
+    mocks.fetchMyReader.mockResolvedValue({ data: { kind: 'none' }, error: null })
+  })
+
+  it('«Tu nutricionista» sale en el perfil propio y nombra a la otra persona', async () => {
+    setup('u1', 'u1')
+    expect(await screen.findByRole('heading', { name: 'Tu nutricionista' })).toBeInTheDocument()
+    expect(await screen.findByText('Nada de Pareja, ni el stock ni la compra')).toBeInTheDocument()
+    expect(mocks.fetchMyReader).toHaveBeenCalledWith('u1')
+  })
+
+  it('no sale en el perfil de otra persona, ni siendo admin', async () => {
+    setup('u1', 'u2')
+    expect(await screen.findByRole('heading', { name: 'Peso y medidas' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Tu nutricionista' })).not.toBeInTheDocument()
+    expect(mocks.fetchMyReader).not.toHaveBeenCalled()
   })
 
   it('guarda el horario de comidas de laborable y fin de semana', async () => {

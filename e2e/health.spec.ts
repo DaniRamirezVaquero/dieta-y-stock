@@ -36,7 +36,7 @@ test('con «Usar mi actividad real» el objetivo usa la media de actividad', asy
   await page.getByLabel('Email').fill('dani@demo.test')
   await page.getByLabel('Contraseña', { exact: true }).fill('demo-1234')
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Hoy', exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: /Perfil de (Daniel|Dani)/ }).click()
@@ -59,7 +59,7 @@ test('con la casilla y sin datos suficientes el objetivo lo explica y enlaza a S
   await page.getByLabel('Email').fill('ana@demo.test')
   await page.getByLabel('Contraseña', { exact: true }).fill('demo-1234')
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Hoy', exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: /Perfil de Ana/ }).click()

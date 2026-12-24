@@ -135,7 +135,7 @@ test('avisos: activar en el móvil, preferencias, horario del perfil y necesidad
   await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()
   await importDietStartingToday(page, currentMonday())
-  await page.getByRole('link', { name: 'Hoy' }).click()
+  await page.getByRole('link', { name: 'Hoy', exact: true }).click()
   await expect(page.getByText(isWeekend() ? 'Almuerzo · 15:00' : 'Almuerzo · 14:00')).toBeVisible()
 
   // La app sube las necesidades de hoy … hoy + 7 (REST con el token de la sesión)

@@ -16,7 +16,7 @@ async function signIn(page: Page, email: string) {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('link', { name: 'Hoy' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Hoy', exact: true })).toBeVisible()
 }
 
 async function fillProfile(page: Page, birthDate: string, height: string) {

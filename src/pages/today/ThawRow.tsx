@@ -3,8 +3,8 @@ import { Link } from 'react-router'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import { formatNumber } from '@/lib/nutrition'
 import { Button } from '@/components/ui/button'
-import { moveStock, moveStockPart } from '@/lib/stock'
-import { pickFreezerItems, thawAmount, thawAmountDetail, thawAmountMain } from '@/lib/thawAmount'
+import { thawAmountDetail, thawAmountMain } from '@/lib/thawAmount'
+import { canMoveDirectly, moveThawReminder, thawAmountFor } from '@/lib/thawMove'
 import type { ThawReminder } from '@/lib/thawReminders'
 import { stockLocationPath } from '@/routes/paths'
 
@@ -17,15 +17,13 @@ type RowProps = { reminder: ThawReminder; when: string; householdId: string; onM
 export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const total = reminder.freezerItems.reduce((sum, item) => sum + item.quantity, 0)
-  const amount = reminder.missingGrams === null ? null : thawAmount(reminder.missingGrams, reminder.pack, total, reminder.thawYield ?? null)
+  const amount = thawAmountFor(reminder)
   const detail = amount ? thawAmountDetail(amount) : null
   // Sin cantidad conocida: con un solo envase se mueve de un toque; con varios, que la persona elija cuál.
   const packs = reminder.packs
   const packCuts = [...new Set(packs.map((pack) => pack.cut))]
   const cutLabel = reminder.cuts.length === 1 ? reminder.cuts[0].prep : packCuts.length === 1 ? packCuts[0] : null
   const packGrams = packs.map((pack) => `${formatNumber(Math.round(pack.grams))} g`).join(' + ')
-  const singleId = reminder.freezerItems.length === 1 ? reminder.freezerItems[0].id : null
 
   const fail = () => {
     setBusy(false)
@@ -35,27 +33,13 @@ export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
   const move = async () => {
     setBusy(true)
     setError(null)
-    // En serie: si uno falla se para; lo ya movido se queda (al recargar, el aviso desaparece porque ya hay algo fuera).
-    // Con paquetes numerados de esa comida se pasan justo esos envases, enteros.
-    for (const pack of packs) {
-      const result = await moveStock(householdId, pack.itemId, 'fridge')
-      if (result.error) return fail()
-    }
-    const moves = packs.length === 0 && amount ? pickFreezerItems(reminder.freezerItems, amount.grams) : []
-    for (const part of moves) {
-      const result = await moveStockPart(householdId, part.itemId, part.grams, 'fridge')
-      if (result.error) return fail()
-    }
-    if (packs.length === 0 && !amount && singleId) {
-      const result = await moveStock(householdId, singleId, 'fridge')
-      if (result.error) return fail()
-    }
+    if (!(await moveThawReminder(householdId, reminder))) return fail()
     setBusy(false)
     onMoved(reminder.name)
   }
 
   const action =
-    packs.length > 0 || amount || singleId ? (
+    canMoveDirectly(reminder) ? (
       <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} aria-label={`Pasar a la nevera: ${reminder.name}`} onClick={move}>
         {busy ? 'Pasando…' : 'Pasar a la nevera'}
       </Button>

@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { failure, success, type Result } from '@/lib/result'
 import { isNativeApp } from '@/platform/native'
+import { hasNativeNotices } from '@/platform/nativeNotices'
 
 // Avisos push del dispositivo. En el navegador y la PWA, Web Push (service worker, `webPush`); en el APK de Android,
 // Firebase Cloud Messaging por el plugin de Capacitor (`nativePush`). `pushPlatform()` elige la que toca.
@@ -8,7 +9,7 @@ export type PushState = 'unsupported' | 'denied' | 'prompt' | 'subscribed'
 // Lo que se guarda en el servidor: Web Push (endpoint + claves) o token de FCM (en `endpoint`).
 export type PushRegistration =
   | { channel: 'web'; endpoint: string; p256dh: string; auth: string }
-  | { channel: 'fcm'; endpoint: string }
+  | { channel: 'fcm'; endpoint: string; native_ui?: boolean }
 export type PushPlatform = {
   // Nunca lanza: ante cualquier fallo del navegador, «unsupported».
   state(): Promise<PushState>
@@ -26,6 +27,8 @@ export const PUSH_DENIED_NATIVE =
 export const PUSH_CHANNEL_ID = 'avisos'
 export const TOKEN_TIMEOUT_MS = 10_000
 export const FCM_TOKEN_KEY = 'push.fcmToken'
+// Si al guardar el token este APK ya pintaba los avisos él mismo (al actualizar el APK hay que volver a decirlo).
+export const FCM_NATIVE_UI_KEY = 'push.fcmNativeUi'
 export const PUSH_FAILED = 'No hemos podido activar los avisos. Inténtalo de nuevo.'
 export const PUSH_UNSUBSCRIBE_FAILED = 'No hemos podido desactivar los avisos. Inténtalo de nuevo.'
 
@@ -149,6 +152,23 @@ export function storeToken(token: string | null): void {
   }
 }
 
+export function readStoredNativeUi(): boolean {
+  try {
+    return localStorage.getItem(FCM_NATIVE_UI_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function storeNativeUi(value: boolean): void {
+  try {
+    if (value) localStorage.setItem(FCM_NATIVE_UI_KEY, '1')
+    else localStorage.removeItem(FCM_NATIVE_UI_KEY)
+  } catch {
+    // Se volverá a subir al abrir la app.
+  }
+}
+
 // Un canal por tipo de aviso, cada uno con su nombre e importancia (el usuario los ajusta en Ajustes de Android).
 // Los ids = ANDROID_CHANNEL_IDS en supabase/functions/_shared/fcm.ts. `avisos` es el por defecto (strings.xml) y el de
 // los avisos sin canal propio.
@@ -245,7 +265,9 @@ export const nativePush: PushPlatform = {
       const token = await fetchToken(plugin)
       if (token === null) return failure(PUSH_FAILED)
       storeToken(token)
-      return success({ channel: 'fcm', endpoint: token })
+      const nativeUi = hasNativeNotices()
+      storeNativeUi(nativeUi)
+      return success({ channel: 'fcm', endpoint: token, ...(nativeUi ? { native_ui: true } : {}) })
     } catch {
       return failure(PUSH_FAILED)
     }
@@ -258,6 +280,7 @@ export const nativePush: PushPlatform = {
       const { plugin } = await loadPlugin()
       await plugin.unregister()
       storeToken(null)
+      storeNativeUi(false)
       await plugin.removeAllDeliveredNotifications().catch(() => {})
       return success(token)
     } catch {

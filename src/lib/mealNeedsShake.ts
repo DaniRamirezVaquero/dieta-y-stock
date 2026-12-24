@@ -1,6 +1,6 @@
 import { buildDayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
-import { shakeAdditionOf } from '@/lib/mealAdditionsView'
+import { shakeAdditionOf, shakeGramsIn } from '@/lib/mealAdditionsView'
 import type { MealNeed } from '@/lib/mealNeeds'
 import type { DayData } from '@/lib/today'
 
@@ -16,6 +16,23 @@ export function shakeMealsFor(data: DayData, dates: string[]): ShakeMeal[] {
       const meal = shakeAdditionOf(person)?.meal ?? person.portions?.shake?.meal
       if (!meal || person.awayMeals.includes(meal) || view.menu.some((entry) => entry.meal === meal && entry.isFree)) return []
       return [{ date, meal, userId: person.member.userId }]
+    })
+  })
+}
+
+export type ShakeDoseUpload = { date: string; meal: MealType; user_id: string; food_id: string; grams: number; only: boolean }
+
+// La dosis de cada batido, para que «Tomado» del aviso pueda apuntarlo (issue 73). `only`: esa comida es solo el batido.
+export function shakeDosesFor(data: DayData, dates: string[]): ShakeDoseUpload[] {
+  const meals = shakeMealsFor(data, dates)
+  return dates.flatMap((date) => {
+    const view = buildDayView(data, date)
+    return view.people.flatMap((person): ShakeDoseUpload[] => {
+      const found = meals.find((item) => item.date === date && item.userId === person.member.userId)
+      const shake = found ? shakeGramsIn(person, found.meal) : null
+      if (!found || !shake || shake.grams <= 0) return []
+      const only = Boolean(person.profile?.shakeReplacesMeal || person.portions?.meals[found.meal]?.replacedByShake)
+      return [{ date, meal: found.meal, user_id: found.userId, food_id: shake.foodId, grams: shake.grams, only }]
     })
   })
 }

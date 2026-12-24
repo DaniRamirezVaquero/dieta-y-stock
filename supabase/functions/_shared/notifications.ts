@@ -32,6 +32,8 @@ export type NotificationItem =
   | { type: 'prepared'; name: string; servings: number; location: LocationKey }
   | { type: 'auto_confirmed'; meal: MealKey; kcal: number | null }
   | { type: 'shake'; meal: MealKey; logged: boolean }
+  // «Saca X de la nevera» (issue 73): lo descongelado que se usa en la comida de dentro de una hora.
+  | { type: 'thaw_out'; name: string; meal: MealKey; cut?: string | null }
   // «Falta para mañana»: `need_grams` es null si la comida no subió gramos.
   | {
       type: 'missing'
@@ -45,18 +47,24 @@ export type NotificationItem =
 // Web Push (endpoint https + claves) o token de FCM (en endpoint, sin claves). Ver private.push_targets.
 export type PushSubscriptionRow =
   | { id: string; channel: 'web'; endpoint: string; p256dh: string; auth: string }
-  | { id: string; channel: 'fcm'; endpoint: string; p256dh: null; auth: null }
+  // `native_ui`: el APK pinta el aviso él mismo (botones y fijado). Sin él, FCM lleva el `notification` clásico.
+  | { id: string; channel: 'fcm'; endpoint: string; p256dh: null; auth: null; native_ui?: boolean }
 
 export type DueNotification = {
   log_id: number
   user_id: string
-  kind: 'thaw' | 'cooking' | 'missing' | 'missing_today' | 'missing_meal' | 'auto_confirmed' | 'shake' | 'shake_late' | 'weigh'
+  kind: 'thaw' | 'cooking' | 'missing' | 'missing_today' | 'missing_meal' | 'auto_confirmed' | 'shake' | 'shake_late' | 'weigh' | 'thaw_out' | 'thaw_clear'
   meal_date: string
   meal: MealKey | null
   // Fecha local de quien recibe el aviso (para «abierto hace N días»).
   today: string
   // La comida tiene algún plato (receta). Ausente si la función se desplegó antes que la migración.
   has_recipe?: boolean
+  household_id?: string
+  // Cuándo deja de tener sentido el aviso (la comida para la que era), ISO.
+  expires_at?: string | null
+  // shake: hay dosis subida, así que «Tomado» puede registrarlo.
+  can_take?: boolean
   items: NotificationItem[]
   subscriptions: PushSubscriptionRow[]
 }
@@ -64,7 +72,7 @@ export type DueNotification = {
 // Canales de notificación de Android (ids = ANDROID_CHANNEL_IDS en fcm.ts y CHANNELS en src/platform/push.ts).
 export type PushChannel = 'avisos' | 'descongelar' | 'cocina' | 'compra' | 'batido'
 // `open` abre la ruta del aviso; `dismiss` solo lo retira, sin escribir nada.
-export type PushAction = { action: 'open' | 'dismiss'; title: string }
+export type PushAction = { action: 'open' | 'dismiss'; title: string; url?: string }
 
 // Datos del aviso, iguales para todos los canales: cada uno decide cómo pintarlos. `lines` es el contenido (un
 // alimento por línea, con su dato) y `body` es `lines` unidas. `channel` y `color` solo los usa FCM (APK);
@@ -110,6 +118,8 @@ export const KIND_ICON: Record<DueNotification['kind'], string> = {
   shake: 'shake',
   shake_late: 'shake',
   weigh: 'weigh',
+  thaw_out: 'thaw',
+  thaw_clear: 'thaw',
 }
 
 // No es un límite de contenido sino de transporte: un mensaje de Web Push o de FCM admite ~4 KB en total y el cuerpo
@@ -120,6 +130,7 @@ export const COOKING_TTL_S = 30 * 60
 export const MISSING_MEAL_TTL_S = 60 * 60
 export const SHAKE_TTL_S = 60 * 60
 export const WEIGH_TTL_S = 2 * 60 * 60
+export const THAW_OUT_TTL_S = 60 * 60
 const MS_PER_DAY = 86_400_000
 
 const MEAL_WITH_ARTICLE: Record<MealKey, string> = {
@@ -151,7 +162,9 @@ export const ttlFor = (kind: DueNotification['kind']): number =>
         ? SHAKE_TTL_S
         : kind === 'weigh'
           ? WEIGH_TTL_S
-          : THAW_TTL_S
+          : kind === 'thaw_out'
+            ? THAW_OUT_TTL_S
+            : THAW_TTL_S
 
 // 404 y 410: el servicio push dice que la suscripción ya no existe.
 export const isGoneStatus = (status: number): boolean => status === 404 || status === 410
@@ -330,7 +343,26 @@ function contentFor(due: DueNotification): Content {
       tag: `thaw-${due.meal_date}`,
       channel: 'descongelar',
       requireInteraction: true,
+      // Abre la app, que pasa a la nevera lo que pide el aviso con la misma lógica que «Pendientes».
+      actions: [{ action: 'open', title: 'Ya lo saqué', url: `/pendientes?sacado=${due.meal_date}` }],
     }
+  }
+  if (due.kind === 'thaw_out') {
+    const meal = due.meal ?? 'lunch'
+    const names = due.items.flatMap((item) =>
+      item.type === 'thaw_out' ? [`${lowerFirst(item.name)}${item.cut ? ` (${item.cut})` : ''}`] : [],
+    )
+    return {
+      title: '🍽️ Saca de la nevera',
+      lines: [`Para ${MEAL_WITH_ARTICLE[meal]} de dentro de 1 h:`, ...bullets(names)],
+      url: `/comida/${due.meal_date}/${meal}?para=${due.user_id}`,
+      tag: `thaw-out-${due.meal_date}-${meal}`,
+      channel: 'cocina',
+    }
+  }
+  // Solo lleva el tag del aviso fijado: el APK lo retira sin enseñar nada.
+  if (due.kind === 'thaw_clear') {
+    return { title: '', lines: [], url: '/pendientes', tag: `thaw-${due.meal_date}`, channel: 'descongelar' }
   }
   if (due.kind === 'missing') {
     return {

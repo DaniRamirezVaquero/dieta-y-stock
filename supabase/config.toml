@@ -416,6 +416,9 @@ enabled = true
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
 # Fase 10: la llama pg_cron (sin JWT de usuario); se protege con la cabecera x-cron-secret.
+[functions.notification-action]
+verify_jwt = false
+
 [functions.send-notifications]
 verify_jwt = false
 

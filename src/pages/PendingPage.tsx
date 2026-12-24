@@ -1,6 +1,6 @@
 import { CalendarRange, ChevronRight, CircleCheck } from 'lucide-react'
 import { Fragment, useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { Loading } from '@/components/Loading'
@@ -15,7 +15,7 @@ import { MEAL_LABEL, MEAL_ORDER } from '@/lib/dietLabels'
 import { missingDetail, type MissingItem } from '@/lib/missingShopping'
 import { pendingOf, type PendingMeal } from '@/lib/pendingMeals'
 import { DAY_LOAD_FAILED } from '@/lib/today'
-import { resolveRangePath, shoppingPath, todayPath, type DayScope } from '@/routes/paths'
+import { THAWED_PARAM, resolveRangePath, shoppingPath, todayPath, type DayScope } from '@/routes/paths'
 import { DayWarnings } from './today/DayWarnings'
 import { ScopeSwitch } from './today/ScopeSwitch'
 import { ThawNotice } from './today/ThawNotice'
@@ -25,6 +25,7 @@ import { useMealTimes } from './today/useMealTimes'
 import { useMissingShopping } from './today/useMissingShopping'
 import { useAppNow } from './today/useAppNow'
 import { usePendingMeals, type PendingMealsState } from './today/usePendingMeals'
+import { useThawDone } from './today/useThawDone'
 import { useThawReminders } from './today/useThawReminders'
 
 const PENDING_FAILED = 'No se han podido cargar las comidas pendientes.'
@@ -200,6 +201,19 @@ export function PendingPage() {
     setAnnouncement(`${name} pasado a la nevera.`)
     if (day.status === 'ready') day.reload()
   }
+  // «Ya lo saqué» de la notificación (?sacado=fecha).
+  const [params, setParams] = useSearchParams()
+  useThawDone({
+    householdId,
+    date: params.get(THAWED_PARAM),
+    today,
+    reminders: thaw,
+    onDone: (message) => {
+      setParams({}, { replace: true })
+      setAnnouncement(message)
+      if (day.status === 'ready') day.reload()
+    },
+  })
   const meals = usePendingMeals(householdId, today, 0)
   const warnings =
     day.status === 'ready' ? todayWarnings(day, withAutoAway(day, today, now), today, now) : []

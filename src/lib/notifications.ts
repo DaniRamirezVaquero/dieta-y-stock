@@ -4,16 +4,21 @@ import { supabase } from '@/lib/supabase'
 import {
   fetchFreshToken,
   pushPlatform,
+  readStoredNativeUi,
   readStoredToken,
+  storeNativeUi,
   storeToken,
   type PushPlatform,
   type PushRegistration,
 } from '@/platform/push'
+import { hasNativeNotices } from '@/platform/nativeNotices'
 
 export type NotificationSettings = {
   thawEnabled: boolean
   // HH:MM, hora local de la persona.
   thawTime: string
+  // «Saca X de la nevera» una hora antes de la comida para la que se descongeló.
+  thawOutEnabled: boolean
   cookingEnabled: boolean
   cookingLeadMin: number
   // Aviso de la víspera con lo que no hay o no llega para las comidas de mañana. Si sigue faltando para el almuerzo o
@@ -35,6 +40,7 @@ export type NotificationSettings = {
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   thawEnabled: true,
   thawTime: '21:00',
+  thawOutEnabled: true,
   cookingEnabled: true,
   cookingLeadMin: 30,
   missingEnabled: true,
@@ -83,6 +89,7 @@ type NotificationSettingsRow = {
   weigh_enabled?: boolean
   weigh_weekday_time?: string
   weigh_weekend_time?: string
+  thaw_out_enabled?: boolean
 }
 
 export async function fetchNotificationSettings(
@@ -93,7 +100,7 @@ export async function fetchNotificationSettings(
     'thaw_enabled, thaw_time, cooking_enabled, cooking_lead_min, missing_enabled, missing_time, missing_morning_time, auto_confirm_enabled, shake_enabled'
   const read = (columns: string) =>
     supabase.from('notification_settings').select(columns).eq('household_id', householdId).eq('user_id', userId).maybeSingle()
-  let result = await read(`${base}, weigh_enabled, weigh_weekday_time, weigh_weekend_time`)
+  let result = await read(`${base}, weigh_enabled, weigh_weekday_time, weigh_weekend_time, thaw_out_enabled`)
   // Sin la migración de la fase 43 D (el cliente puede llegar antes): se leen las de siempre y el recordatorio sale apagado.
   if (result.error) result = await read(base)
   const { data, error } = result as { data: NotificationSettingsRow | null; error: unknown }
@@ -102,6 +109,7 @@ export async function fetchNotificationSettings(
   return success({
     thawEnabled: data.thaw_enabled,
     thawTime: shortTime(data.thaw_time),
+    thawOutEnabled: data.thaw_out_enabled ?? DEFAULT_NOTIFICATION_SETTINGS.thawOutEnabled,
     cookingEnabled: data.cooking_enabled,
     cookingLeadMin: data.cooking_lead_min,
     missingEnabled: data.missing_enabled,
@@ -127,6 +135,7 @@ export async function saveNotificationSettings(
     settings: {
       thaw_enabled: settings.thawEnabled,
       thaw_time: settings.thawTime,
+      thaw_out_enabled: settings.thawOutEnabled,
       cooking_enabled: settings.cookingEnabled,
       cooking_lead_min: settings.cookingLeadMin,
       missing_enabled: settings.missingEnabled,
@@ -178,6 +187,7 @@ export type NativeTokenDeps = {
   isRegistered: typeof isEndpointRegistered
   save: typeof savePushSubscription
   remove: typeof deletePushSubscription
+  nativeUi?: () => { now: boolean; saved: boolean; store: (value: boolean) => void }
 }
 const defaultNativeDeps: NativeTokenDeps = {
   stored: readStoredToken,
@@ -186,6 +196,7 @@ const defaultNativeDeps: NativeTokenDeps = {
   isRegistered: isEndpointRegistered,
   save: savePushSubscription,
   remove: deletePushSubscription,
+  nativeUi: () => ({ now: hasNativeNotices(), saved: readStoredNativeUi(), store: storeNativeUi }),
 }
 
 // Si FCM rota el token (al restaurar el móvil o cuando Google lo renueva; reinstalar no, borra el almacenamiento),
@@ -197,9 +208,13 @@ export async function refreshNativeToken(householdId: string, deps: NativeTokenD
     const registered = await deps.isRegistered(stored)
     if (registered.error || !registered.data) return
     const fresh = await deps.fresh()
-    if (!fresh || fresh === stored) return
-    const saved = await deps.save(householdId, { channel: 'fcm', endpoint: fresh })
+    // También se sube si el APK ha pasado a pintar los avisos él mismo (o ha dejado de hacerlo).
+    const ui = deps.nativeUi?.() ?? { now: false, saved: false, store: () => {} }
+    if (!fresh || (fresh === stored && ui.now === ui.saved)) return
+    const saved = await deps.save(householdId, { channel: 'fcm', endpoint: fresh, ...(ui.now ? { native_ui: true } : {}) })
     if (saved.error) return
+    ui.store(ui.now)
+    if (fresh === stored) return
     await deps.remove(stored)
     deps.store(fresh)
   } catch {

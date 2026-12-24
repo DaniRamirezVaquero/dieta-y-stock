@@ -24,6 +24,11 @@ describe('dietImportDraftStore', () => {
     expect(readStoredDraft(NOW.getTime())).toEqual({ savedAt: NOW.toISOString(), text: '{"dieta":1}', draft, edited: true })
   })
 
+  it('conserva el título y las semanas que traía el fichero (mejora 63)', () => {
+    storeDraft('x', { ...draft, rotationWeeks: 1, fileTitle: 'Volumen', fileWeeks: 2 }, true, NOW)
+    expect(readStoredDraft(NOW.getTime())?.draft).toMatchObject({ rotationWeeks: 1, fileTitle: 'Volumen', fileWeeks: 2 })
+  })
+
   it('sin nada guardado devuelve null', () => expect(readStoredDraft()).toBeNull())
 
   it('descarta lo que pasa de dos semanas', () => {

@@ -56,7 +56,7 @@ describe('toImportPayload', () => {
     ])
     expect(payload.dishes[0].ingredients.every((item: any) => item.share_pct === 100)).toBe(true)
     expect(payload.dishes[0].steps[0]).toBe('Dora el pollo troceado en una sartén con un poco de aceite.')
-    expect(payload.diet).toMatchObject({ name: 'Dieta de ejemplo', starts_on: '2026-11-02', first_meal: 'breakfast', rotation_weeks: 2 })
+    expect(payload.diet).toMatchObject({ name: 'Dieta de ejemplo · 2 nov – 15 nov', starts_on: '2026-11-02', first_meal: 'breakfast', rotation_weeks: 2 })
     expect(payload.diet.slots).toHaveLength(31)
     const breakfast = payload.diet.slots[0]
     expect(breakfast).toMatchObject({ meal: 'breakfast', week: null, weekday: null, is_free: false })
@@ -183,9 +183,16 @@ describe('toImportPayload', () => {
     })
   })
 
-  it('revisa las semanas y las comidas sin opciones', () => {
+  it('recortar semanas a propósito guarda sin las comidas que sobran (mejora 63)', () => {
     const draft = resolved()
-    expect(save({ ...draft, rotationWeeks: 1 }).error).toEqual({ message: 'La dieta tiene la semana 2: amplíala a 2 semanas.', field: 'slots' })
+    const payload = save({ ...draft, rotationWeeks: 1 }).data as { diet: { rotation_weeks: number; slots: Array<{ week: number | null }> } }
+    expect(payload.diet.rotation_weeks).toBe(1)
+    expect(payload.diet.slots.some((slot) => slot.week !== null && slot.week > 1)).toBe(false)
+    expect(draft.slots.some((slot) => slot.week === 2)).toBe(true)
+  })
+
+  it('revisa las comidas sin opciones', () => {
+    const draft = resolved()
     const empty = draft.slots.map((slot, index) => (index === 0 ? { ...slot, options: [] } : slot))
     expect(save({ ...draft, slots: empty }).error?.field).toBe('slots')
   })

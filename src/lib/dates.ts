@@ -102,6 +102,11 @@ export function formatDayInline(iso: string): string {
 
 const DAYS_IN_WEEK = 7
 
+// «15 dic – 28 dic», repitiendo el mes; con año en los dos si el rango cruza de año.
+export function formatDayToDay(from: string, to: string): string {
+  return from.slice(0, 4) === to.slice(0, 4) ? `${shortDay(from)} – ${shortDay(to)}` : `${formatDay(from)} – ${formatDay(to)}`
+}
+
 // Rango de fechas: «2–8 nov», «27 oct – 2 nov» o «28 dic 2026 – 3 ene 2027».
 export function formatDateRange(from: string, to: string): string {
   if (from.slice(0, 4) !== to.slice(0, 4)) return `${formatDay(from)} – ${formatDay(to)}`

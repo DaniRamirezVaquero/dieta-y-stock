@@ -12,6 +12,7 @@ import { fetchDayData, type DayData } from '@/lib/today'
 import type { Result } from '@/lib/result'
 import { dataOf, macrosOut, type Owner } from '../shared'
 import { writeRpc } from '../writeClient'
+import { adjustMeal, type Adjusted } from './mealAdjust'
 
 // Fase 26 A6: confirmar una comida del plan por el MCP, igual que en la app. «Comida» arma people/lines/cooked con
 // el mismo código de src/lib que la pantalla de confirmar (consumptionProposal + confirmationConsumption, valores
@@ -36,6 +37,8 @@ export type ConfirmMealInput = {
   estado: ConfirmEstado
   texto?: string
   personas: ConfirmPersonInput[]
+  // Solo en «comida»: otros gramos que los del plan.
+  ajustes?: Array<{ quien: 'yo' | 'otra'; alimento: string; gramos: number }>
 }
 
 type Outcome = { hecho: boolean; motivo?: string; detalle?: unknown }
@@ -95,6 +98,10 @@ async function mealWrite(
   )
   if (input.estado !== 'fuera' && (conMacros || input.texto !== undefined)) {
     return fail('Los macros y el texto solo van cuando la comida fue fuera de casa; en «comida» salen del plan y en «saltada» no hay.')
+  }
+  const ajustes = input.ajustes ?? []
+  if (ajustes.length > 0 && (input.estado !== 'comida' || ajustes.some((item) => !quienes.includes(item.quien)))) {
+    return fail('Los ajustes de gramos solo van en «comida» y para quienes se confirman.')
   }
   if (input.estado === 'fuera') {
     if (!input.texto?.trim()) return fail('Para «fuera» hace falta el texto de lo que se comió.')
@@ -165,9 +172,19 @@ async function mealWrite(
     const planned = proposal.lines.filter(
       (line) => !(line.role === 'shake' && line.owner !== null && spareOwners.has(line.owner)),
     )
+    const adjusted = new Map<string, Adjusted>()
+    for (const { input: who, person } of resolved) {
+      const changes = ajustes.filter((item) => item.quien === who.quien)
+      if (changes.length === 0) continue
+      const atHome = eatingAtHome(view, person!, meal)
+      const result = adjustMeal({ person: person!, atHome, meal, proposed: planned, catalog: view.catalog, changes })
+      if (typeof result === 'string') return fail(result)
+      if (result.values.size > 0) adjusted.set(person!.member.userId, result)
+    }
+    const values = new Map([...adjusted.values()].flatMap((item) => [...item.values]))
     const consumption = confirmationConsumption({
       proposal,
-      plan: planned.map((line) => ({ line, value: line.quantity })),
+      plan: planned.map((line) => ({ line, value: values.get(line.key) ?? line.quantity })),
       others: [],
       catalog: view.catalog,
       place: proposal.batch?.suggested ?? 'fridge',
@@ -183,7 +200,8 @@ async function mealWrite(
       : null
     people = resolved.map(({ input: who, person }) => {
       const atHome = eatingAtHome(view, person!, meal)
-      const macros = plannedMealMacros(atHome, meal, person!.menu)
+      const changed = adjusted.get(person!.member.userId)
+      const macros = changed?.macros ?? plannedMealMacros(atHome, meal, person!.menu)
       if (who.quien === 'yo') misMacros = macrosOut(macros)
       // El batido se guarda en el detalle como en el formulario, para que conste tomado y no se proponga otra vez.
       const shakeLines = new Map(
@@ -193,12 +211,15 @@ async function mealWrite(
       )
       const spare = spareOwners.has(person!.member.userId) ? shakeGramsIn(atHome, meal) : null
       if (spare) shakeLines.set(`shake:${spare.foodId}:${person!.member.userId}`, 0)
+      for (const [key, grams] of changed?.lines ?? []) shakeLines.set(key, grams)
+      const mains = changed?.mains ?? new Map<string, number>()
       return {
         quien: who.quien,
+        ...(changed ? { adjusted: true } : {}),
         from_pot: consumption.fromPot.has(person!.member.userId),
         ...(macros ? { kcal: macros.kcal, protein: macros.protein, carbs: macros.carbs, fat: macros.fat } : {}),
-        ...(shakeLines.size > 0
-          ? { detail: buildMealDetail({ mains: new Map(), lines: shakeLines, other: [] }) }
+        ...(shakeLines.size > 0 || mains.size > 0
+          ? { detail: buildMealDetail({ mains, lines: shakeLines, other: [] }) }
           : {}),
       }
     })

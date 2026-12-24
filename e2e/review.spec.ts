@@ -44,10 +44,14 @@ test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se comp
   const photosFold = page.getByRole('button', { name: /^Fotos/ })
   await expect(photosFold).toHaveAccessibleDescription('1 foto en 1 revisión')
   await photosFold.click()
-  await page.getByRole('link', { name: 'Ver y comparar' }).click()
+  // El enlace está dentro de la sección que se acaba de desplegar: en CI el toque a veces no navegaba.
+  await expect(async () => {
+    await page.getByRole('link', { name: 'Ver y comparar' }).click({ timeout: 2_000 })
+    await expect(page).toHaveURL(/\/progreso\/fotos/, { timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
 
   // La foto vuelve del bucket privado (dirección firmada) y lleva las medidas de ese día.
-  await expect(page.getByRole('heading', { name: 'Fotos' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fotos', level: 1 })).toBeVisible()
   const image = page.getByRole('img', { name: /Frente/ })
   // La <img> no existe hasta que llega la dirección firmada del bucket: en CI esa
   // petición a veces tarda más que los 5 s por defecto y el test fallaba sin ser

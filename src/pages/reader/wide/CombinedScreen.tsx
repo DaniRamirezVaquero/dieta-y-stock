@@ -1,5 +1,6 @@
 import { Segmented } from '@/components/Segmented'
 import { bodyChange, bodyHeadline, daysSummary, detailLimitText, followedText, offPlanItems, planHeadline, rangeText, sinceText } from '@/lib/readerView'
+import { FeedbackCard } from '../shared/FeedbackCard'
 import { BodyStrip } from './BodySummary'
 import { DayDetail } from './DayDetail'
 import { DayMatrix, type MatrixConfig } from './DayMatrix'
@@ -38,6 +39,7 @@ export function CombinedScreen({ report, scope, layout, day, onDay, mode, onMode
       <>
         {header}
         <Empty title="Aún no hay medidas ni dieta" text={`En cuanto ${report.person.name} apunte su peso, verás aquí cómo evoluciona y qué ha pasado desde la última visita.`} />
+        <FeedbackCard report={report} />
       </>
     )
   }
@@ -69,6 +71,7 @@ export function CombinedScreen({ report, scope, layout, day, onDay, mode, onMode
             </Card>
           </>
         )}
+        <FeedbackCard report={report} />
       </>
     )
   }
@@ -91,6 +94,7 @@ export function CombinedScreen({ report, scope, layout, day, onDay, mode, onMode
               <Legend withPlan />
             </Card>
           )}
+          <FeedbackCard report={report} />
         </div>
         {chosen && (
           <Card label="Detalle" className="flex flex-col gap-2.5 pt-3">

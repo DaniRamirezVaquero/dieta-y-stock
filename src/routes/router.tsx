@@ -27,6 +27,7 @@ import { PrintPlanPage } from '@/pages/plan/PrintPlanPage'
 import { WeekToolsPage } from '@/pages/plan/WeekToolsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { ProgressPage } from '@/pages/ProgressPage'
+import { BalancePage } from '@/pages/progress/BalancePage'
 import { MeasureDetailPage } from '@/pages/progress/MeasureDetailPage'
 import { PhotosPage } from '@/pages/progress/PhotosPage'
 import { ReviewPage } from '@/pages/progress/ReviewPage'
@@ -85,7 +86,8 @@ export const routes: RouteObject[] = [
               { path: 'mas/salud', element: <HealthPage /> },
               { path: 'mas/perfil/:userId', element: <ProfilePage /> },
               { path: 'mas/progreso', element: <ProgressPage /> },
-              // Antes de :metric: «revision» y «fotos» no son medidas.
+              // Antes de :metric: «revision», «fotos» y «como-ha-ido» no son medidas.
+              { path: 'mas/progreso/como-ha-ido', element: <BalancePage /> },
               { path: 'mas/progreso/revision', element: <ReviewPage /> },
               { path: 'mas/progreso/fotos', element: <PhotosPage /> },
               { path: 'mas/progreso/:metric', element: <MeasureDetailPage /> },

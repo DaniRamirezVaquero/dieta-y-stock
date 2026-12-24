@@ -11,10 +11,10 @@ const ITEMS: ReadonlyArray<{ to: string; label: string; icon: LucideIcon; end?: 
   { to: ROUTES.more, label: 'Más', icon: Ellipsis },
 ]
 
-// El asistente de revisión es de pantalla completa: sin barra inferior para no tapar sus botones.
+// El asistente de revisión y «Cómo ha ido» son de pantalla completa: sin barra inferior para no tapar sus botones.
 export function BottomNav() {
   const { pathname } = useLocation()
-  if (pathname === ROUTES.progressReview) return null
+  if (pathname === ROUTES.progressReview || pathname === ROUTES.progressBalance) return null
   return (
     <nav
       aria-label="Principal"

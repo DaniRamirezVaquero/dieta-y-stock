@@ -1192,6 +1192,32 @@ isOneToOne: false
       referencedColumns: ["household_id","user_id"]
     }
                   ]
+                },"progress_reviews": {
+                  Row: {
+                    "created_at": string,"digestion": number | null,"energy": number | null,"household_id": string,"hunger": number | null,"id": string,"note": string | null,"reviewed_on": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"digestion"?: number | null,"energy"?: number | null,"household_id": string,"hunger"?: number | null,"id"?: string,"note"?: string | null,"reviewed_on": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"digestion"?: number | null,"energy"?: number | null,"household_id"?: string,"hunger"?: number | null,"id"?: string,"note"?: string | null,"reviewed_on"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "progress_reviews_household_id_fkey"
+      columns: ["household_id"]
+isOneToOne: false
+      referencedRelation: "households"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "progress_reviews_household_id_user_id_fkey"
+      columns: ["household_id","user_id"]
+isOneToOne: false
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
+    }
+                  ]
                 },"push_subscriptions": {
                   Row: {
                     "auth": string | null,"channel": string,"created_at": string,"endpoint": string,"household_id": string,"id": string,"last_sent_at": string | null,"p256dh": string | null,"user_id": string

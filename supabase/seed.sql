@@ -117,6 +117,10 @@ begin
   where household_id = hid and user_id = dani_id and measured_on = current_date - 14;
   update public.person_profiles set next_review_on = current_date + 13 where household_id = hid and user_id = dani_id;
 
+  -- Fase 99: la revisión «Cómo ha ido» de hace dos semanas de Dani (se ve como «La otra vez» y en la vista del lector).
+  insert into public.progress_reviews (household_id, user_id, reviewed_on, hunger, energy, digestion, note)
+  values (hid, dani_id, current_date - 14, 3, 2, 2, 'Con hambre por las tardes.');
+
   -- Fase 62: una etapa ya pasada de Dani (no cambia el objetivo de hoy; se ve en su perfil).
   insert into public.target_periods (household_id, user_id, name, starts_on, ends_on, goal_adjustment_pct)
   values (hid, dani_id, 'Navidad conservadora', current_date - 60, current_date - 40, -25);

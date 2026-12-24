@@ -25,3 +25,4 @@ paths:
 - **Carga**: `ReaderSkeleton` pinta la navegación real y la forma de cada apartado y tamaño (`skeletonShapes.tsx`), con el patrón de `src/components/Skeleton.tsx` (200 ms de espera). Si cambia la retícula de una pantalla, cambia también su esqueleto.
 - **Visita**: `body_measurements.visit`, casilla en `MeasurementForm` y en el paso 1 de la revisión (`buildReviewDraft(..., visit)`, null = conservar).
 - **Despliegue**: `npm run mcp:build` empaqueta `mcp` y `reader`; `deploy-functions.yml` los despliega al fusionar. En local, la función necesita `npx supabase functions serve reader` tras empaquetar.
+- **«Cómo se ha encontrado»** (fase 99): `report.feedback` lleva la última revisión contestada y la anterior (`revision-guiada.md`); `shared/FeedbackCard.tsx` sale en el Resumen de todos los tamaños y sin ninguna no se pinta. La clasificación de cada comida vive en `src/lib/readerDays.ts`.

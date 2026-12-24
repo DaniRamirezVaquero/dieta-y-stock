@@ -9,6 +9,7 @@ import { MeasureDetailPage } from './progress/MeasureDetailPage'
 
 const mocks = vi.hoisted(() => ({
   loadFoodRange: vi.fn(),
+  fetchProgressReviews: vi.fn(),
   useAuth: vi.fn(),
   fetchMembers: vi.fn(),
   fetchProfiles: vi.fn(),
@@ -20,6 +21,10 @@ const mocks = vi.hoisted(() => ({
   signedUrls: vi.fn(),
 }))
 
+vi.mock('@/lib/progressReviews', async (original) => ({
+  ...(await original<object>()),
+  fetchProgressReviews: mocks.fetchProgressReviews,
+}))
 vi.mock('@/lib/foodProgressData', () => ({ loadFoodRange: mocks.loadFoodRange }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/progressPhotosData', async (original) => ({
@@ -133,6 +138,29 @@ describe('ProgressPage', () => {
     mocks.fetchPhotos.mockResolvedValue({ data: [], error: null })
     mocks.signedUrls.mockResolvedValue(new Map())
     mocks.loadFoodRange.mockResolvedValue({ data: { views: [], confirmations: [] }, error: null })
+    mocks.fetchProgressReviews.mockResolvedValue({ data: [], error: null })
+  })
+
+  it('la entrada a «Cómo ha ido» se resalta si toca', async () => {
+    setup('u1')
+    const entry = await screen.findByRole('link', { name: /Mira cómo ha ido/ })
+    await waitFor(() => expect(entry).toHaveAttribute('data-due'))
+    expect(entry).toHaveAttribute('href', '/mas/progreso/como-ha-ido')
+  })
+
+  it('con la revisión de este ciclo hecha, la entrada sigue pero sin resaltar', async () => {
+    mocks.fetchProgressReviews.mockResolvedValue({ data: [{ reviewedOn: TODAY, hunger: null, energy: null, digestion: null, note: null }], error: null })
+    setup('u1')
+    const entry = await screen.findByRole('link', { name: /Mira cómo ha ido/ })
+    await waitFor(() => expect(mocks.fetchProgressReviews).toHaveBeenCalled())
+    expect(entry).not.toHaveAttribute('data-due')
+  })
+
+  it('en la pantalla de la otra persona no hay entrada, tampoco para el admin', async () => {
+    setup('u1', '/mas/progreso?persona=u2')
+    await screen.findByRole('heading', { name: 'Progreso' })
+    await screen.findByRole('button', { name: 'Apuntar peso de hoy' })
+    expect(screen.queryByRole('link', { name: /Mira cómo ha ido/ })).not.toBeInTheDocument()
   })
 
   it('con ritmo fiable enseña el veredicto, el peso de tendencia y su ritmo', async () => {
@@ -287,6 +315,7 @@ describe('ProgressPage', () => {
 describe('MeasureDetailPage', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchProgressReviews.mockResolvedValue({ data: [], error: null })
     mocks.fetchPhotos.mockResolvedValue({ data: [], error: null })
     mocks.signedUrls.mockResolvedValue(new Map())
     mocks.fetchMembers.mockResolvedValue({ data: MEMBERS, error: null })

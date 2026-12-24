@@ -711,3 +711,17 @@ describe('routeSend y hasAnyChannel (A7)', () => {
     expect(hasAnyChannel({ web: null, fcm: vi.fn() })).toBe(true)
   })
 })
+
+describe('revisión de progreso lista', () => {
+  it('abre «Cómo ha ido», sin botones ni emojis', () => {
+    const payload = buildPayload(due({ kind: 'progress_review', meal: null, meal_date: '2026-12-24' }))
+    expect(payload).toMatchObject({
+      title: 'Revisión de progreso lista',
+      url: '/mas/progreso/como-ha-ido',
+      tag: 'progress-review-2026-12-24',
+      channel: 'avisos',
+      icon: '/notifications/progress.png',
+    })
+    expect(payload.actions).toBeUndefined()
+  })
+})

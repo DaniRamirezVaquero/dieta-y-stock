@@ -1,5 +1,6 @@
 ---
 paths:
+  - "src/lib/kcalProposalSync*"
   - "src/lib/{progressBalance,progressReviews,progressFeelings,readerDays,planMargin}*"
   - "src/pages/progress/{Balance,Feelings,useKcalProposal,KcalProposalCard}*"
   - "src/pages/reader/shared/FeedbackCard*"
@@ -15,4 +16,4 @@ paths:
 - **Toca** (`balanceDue`): sin revisión guardada en el ciclo (desde `next_review_on`, o 14 días antes; sin fecha o con una a más de 14 días, en los últimos 14 días).
 - **Propuesta de kcal**: `useKcalProposal` y `KcalProposalReady` son los de la tarjeta de Progreso. El paso se decide al abrir, para que no desaparezca al responder.
 - **Datos**: `progress_reviews`, RLS solo de la propia persona. «Terminar sin contestar» inserta una fila con nulos (sin pisar la de ese día) para que deje de resaltar; «contestada» = algún campo.
-- Sin notificación: depende de la fase 65 (issue 73).
+- Aviso `progress_review` (73 H): solo la app sabe la propuesta; `syncKcalProposal` la apunta en `progress_review_pending` (personal) y el cron avisa a las 11:00 del día siguiente, una vez, y abre esta pantalla.

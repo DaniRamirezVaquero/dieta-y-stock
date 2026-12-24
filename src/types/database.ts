@@ -928,14 +928,14 @@ isOneToOne: false
                   ]
                 },"notification_settings": {
                   Row: {
-                    "auto_confirm_enabled": boolean,"cooking_enabled": boolean,"cooking_lead_min": number,"household_id": string,"missing_enabled": boolean,"missing_morning_time": string,"missing_time": string,"shake_enabled": boolean,"thaw_enabled": boolean,"thaw_out_enabled": boolean,"thaw_time": string,"time_zone": string,"updated_at": string,"user_id": string,"weigh_enabled": boolean,"weigh_weekday_time": string,"weigh_weekend_time": string
+                    "auto_confirm_enabled": boolean,"cooking_enabled": boolean,"cooking_lead_min": number,"household_id": string,"missing_enabled": boolean,"missing_morning_time": string,"missing_time": string,"shake_enabled": boolean,"thaw_enabled": boolean,"progress_review_enabled": boolean,"thaw_out_enabled": boolean,"thaw_time": string,"time_zone": string,"updated_at": string,"user_id": string,"weigh_enabled": boolean,"weigh_weekday_time": string,"weigh_weekend_time": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "auto_confirm_enabled"?: boolean,"cooking_enabled"?: boolean,"cooking_lead_min"?: number,"household_id": string,"missing_enabled"?: boolean,"missing_morning_time"?: string,"missing_time"?: string,"shake_enabled"?: boolean,"thaw_enabled"?: boolean,"thaw_out_enabled"?: boolean,"thaw_time"?: string,"time_zone"?: string,"updated_at"?: string,"user_id": string,"weigh_enabled"?: boolean,"weigh_weekday_time"?: string,"weigh_weekend_time"?: string
+                    "auto_confirm_enabled"?: boolean,"cooking_enabled"?: boolean,"cooking_lead_min"?: number,"household_id": string,"missing_enabled"?: boolean,"missing_morning_time"?: string,"missing_time"?: string,"shake_enabled"?: boolean,"thaw_enabled"?: boolean,"progress_review_enabled"?: boolean,"thaw_out_enabled"?: boolean,"thaw_time"?: string,"time_zone"?: string,"updated_at"?: string,"user_id": string,"weigh_enabled"?: boolean,"weigh_weekday_time"?: string,"weigh_weekend_time"?: string
                   }
                   Update: {
-                    "auto_confirm_enabled"?: boolean,"cooking_enabled"?: boolean,"cooking_lead_min"?: number,"household_id"?: string,"missing_enabled"?: boolean,"missing_morning_time"?: string,"missing_time"?: string,"shake_enabled"?: boolean,"thaw_enabled"?: boolean,"thaw_out_enabled"?: boolean,"thaw_time"?: string,"time_zone"?: string,"updated_at"?: string,"user_id"?: string,"weigh_enabled"?: boolean,"weigh_weekday_time"?: string,"weigh_weekend_time"?: string
+                    "auto_confirm_enabled"?: boolean,"cooking_enabled"?: boolean,"cooking_lead_min"?: number,"household_id"?: string,"missing_enabled"?: boolean,"missing_morning_time"?: string,"missing_time"?: string,"shake_enabled"?: boolean,"thaw_enabled"?: boolean,"progress_review_enabled"?: boolean,"thaw_out_enabled"?: boolean,"thaw_time"?: string,"time_zone"?: string,"updated_at"?: string,"user_id"?: string,"weigh_enabled"?: boolean,"weigh_weekday_time"?: string,"weigh_weekend_time"?: string
                   }
                   Relationships: [
                     {
@@ -1218,6 +1218,18 @@ isOneToOne: false
       referencedColumns: ["household_id","user_id"]
     }
                   ]
+                },"progress_review_pending": {
+                  Row: {
+                    "household_id": string,"proposed_on": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "household_id": string,"proposed_on"?: string,"user_id": string
+                  }
+                  Update: {
+                    "household_id"?: string,"proposed_on"?: string,"user_id"?: string
+                  }
+                  Relationships: []
                 },"push_subscriptions": {
                   Row: {
                     "auth": string | null,"channel": string,"created_at": string,"endpoint": string,"household_id": string,"id": string,"last_sent_at": string | null,"native_ui": boolean,"p256dh": string | null,"user_id": string
@@ -1760,7 +1772,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "activity_level": "sedentary"|"semisedentary"|"light"|"moderate"|"high","away_size": "light"|"normal"|"heavy","body_goal": "lose_fat"|"maintain"|"gain_muscle","day_kind": "workday"|"weekend","food_category": "protein"|"carb"|"other","food_keeping": "freezes"|"keeps"|"weekly","food_stock_mode": "weighed"|"by_pack"|"presence","household_role": "admin"|"viewer","ingredient_role": "main_protein"|"main_carb"|"peripheral"|"staple","main_kind": "lean"|"fatty"|"canned"|"egg"|"egg_white"|"cold_cut"|"dairy"|"fatty_cheese"|"bone_in"|"dry_carb"|"tuber"|"bread","meal_addition_kind": "shake"|"protein","meal_status": "eaten"|"adjusted"|"away"|"skipped"|"unrecorded"|"other"|"free","meal_type": "breakfast"|"mid_morning"|"lunch"|"snack"|"dinner","measurement_source": "tanita"|"renpho"|"manual"|"health_connect","notification_kind": "thaw"|"cooking"|"missing"|"missing_today"|"missing_meal"|"auto_confirmed"|"shake"|"shake_late"|"weigh"|"thaw_out","quantity_basis": "serving"|"batch","sex": "female"|"male","stock_movement_kind": "purchase"|"entry"|"cooked"|"consume"|"discard"|"adjust"|"move"|"open","storage_location": "pantry"|"fridge"|"freezer","store_kind": "greengrocer"|"butcher"|"mercadona"|"other"
+            "activity_level": "sedentary"|"semisedentary"|"light"|"moderate"|"high","away_size": "light"|"normal"|"heavy","body_goal": "lose_fat"|"maintain"|"gain_muscle","day_kind": "workday"|"weekend","food_category": "protein"|"carb"|"other","food_keeping": "freezes"|"keeps"|"weekly","food_stock_mode": "weighed"|"by_pack"|"presence","household_role": "admin"|"viewer","ingredient_role": "main_protein"|"main_carb"|"peripheral"|"staple","main_kind": "lean"|"fatty"|"canned"|"egg"|"egg_white"|"cold_cut"|"dairy"|"fatty_cheese"|"bone_in"|"dry_carb"|"tuber"|"bread","meal_addition_kind": "shake"|"protein","meal_status": "eaten"|"adjusted"|"away"|"skipped"|"unrecorded"|"other"|"free","meal_type": "breakfast"|"mid_morning"|"lunch"|"snack"|"dinner","measurement_source": "tanita"|"renpho"|"manual"|"health_connect","notification_kind": "thaw"|"cooking"|"missing"|"missing_today"|"missing_meal"|"auto_confirmed"|"shake"|"shake_late"|"weigh"|"thaw_out"|"progress_review","quantity_basis": "serving"|"batch","sex": "female"|"male","stock_movement_kind": "purchase"|"entry"|"cooked"|"consume"|"discard"|"adjust"|"move"|"open","storage_location": "pantry"|"fridge"|"freezer","store_kind": "greengrocer"|"butcher"|"mercadona"|"other"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1880,7 +1892,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "activity_level": ["sedentary", "semisedentary", "light", "moderate", "high"],"away_size": ["light", "normal", "heavy"],"body_goal": ["lose_fat", "maintain", "gain_muscle"],"day_kind": ["workday", "weekend"],"food_category": ["protein", "carb", "other"],"food_keeping": ["freezes", "keeps", "weekly"],"food_stock_mode": ["weighed", "by_pack", "presence"],"household_role": ["admin", "viewer"],"ingredient_role": ["main_protein", "main_carb", "peripheral", "staple"],"main_kind": ["lean", "fatty", "canned", "egg", "egg_white", "cold_cut", "dairy", "fatty_cheese", "bone_in", "dry_carb", "tuber", "bread"],"meal_addition_kind": ["shake", "protein"],"meal_status": ["eaten", "adjusted", "away", "skipped", "unrecorded", "other", "free"],"meal_type": ["breakfast", "mid_morning", "lunch", "snack", "dinner"],"measurement_source": ["tanita", "renpho", "manual", "health_connect"],"notification_kind": ["thaw", "cooking", "missing", "missing_today", "missing_meal", "auto_confirmed", "shake", "shake_late", "weigh", "thaw_out"],"quantity_basis": ["serving", "batch"],"sex": ["female", "male"],"stock_movement_kind": ["purchase", "entry", "cooked", "consume", "discard", "adjust", "move", "open"],"storage_location": ["pantry", "fridge", "freezer"],"store_kind": ["greengrocer", "butcher", "mercadona", "other"]
+            "activity_level": ["sedentary", "semisedentary", "light", "moderate", "high"],"away_size": ["light", "normal", "heavy"],"body_goal": ["lose_fat", "maintain", "gain_muscle"],"day_kind": ["workday", "weekend"],"food_category": ["protein", "carb", "other"],"food_keeping": ["freezes", "keeps", "weekly"],"food_stock_mode": ["weighed", "by_pack", "presence"],"household_role": ["admin", "viewer"],"ingredient_role": ["main_protein", "main_carb", "peripheral", "staple"],"main_kind": ["lean", "fatty", "canned", "egg", "egg_white", "cold_cut", "dairy", "fatty_cheese", "bone_in", "dry_carb", "tuber", "bread"],"meal_addition_kind": ["shake", "protein"],"meal_status": ["eaten", "adjusted", "away", "skipped", "unrecorded", "other", "free"],"meal_type": ["breakfast", "mid_morning", "lunch", "snack", "dinner"],"measurement_source": ["tanita", "renpho", "manual", "health_connect"],"notification_kind": ["thaw", "cooking", "missing", "missing_today", "missing_meal", "auto_confirmed", "shake", "shake_late", "weigh", "thaw_out", "progress_review"],"quantity_basis": ["serving", "batch"],"sex": ["female", "male"],"stock_movement_kind": ["purchase", "entry", "cooked", "consume", "discard", "adjust", "move", "open"],"storage_location": ["pantry", "fridge", "freezer"],"store_kind": ["greengrocer", "butcher", "mercadona", "other"]
           }
         }
 } as const

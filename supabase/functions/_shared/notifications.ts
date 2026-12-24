@@ -53,7 +53,7 @@ export type PushSubscriptionRow =
 export type DueNotification = {
   log_id: number
   user_id: string
-  kind: 'thaw' | 'cooking' | 'missing' | 'missing_today' | 'missing_meal' | 'auto_confirmed' | 'shake' | 'shake_late' | 'weigh' | 'thaw_out' | 'thaw_clear'
+  kind: 'thaw' | 'cooking' | 'missing' | 'missing_today' | 'missing_meal' | 'auto_confirmed' | 'shake' | 'shake_late' | 'weigh' | 'thaw_out' | 'thaw_clear' | 'progress_review'
   meal_date: string
   meal: MealKey | null
   // Fecha local de quien recibe el aviso (para «abierto hace N días»).
@@ -120,6 +120,7 @@ export const KIND_ICON: Record<DueNotification['kind'], string> = {
   weigh: 'weigh',
   thaw_out: 'thaw',
   thaw_clear: 'thaw',
+  progress_review: 'progress',
 }
 
 // No es un límite de contenido sino de transporte: un mensaje de Web Push o de FCM admite ~4 KB en total y el cuerpo
@@ -404,6 +405,16 @@ function contentFor(due: DueNotification): Content {
       lines: ['Apunta tu peso de hoy: la tendencia sigue al día.'],
       url: `/mas/progreso?persona=${due.user_id}&pesar=1`,
       tag: `weigh-${due.meal_date}`,
+      channel: 'avisos',
+    }
+  }
+  // Solo llega si hay un cambio de objetivo propuesto; se decide en la app. La url es `progressBalancePath`.
+  if (due.kind === 'progress_review') {
+    return {
+      title: 'Revisión de progreso lista',
+      lines: ['Hay un cambio de objetivo propuesto. Míralo y decide en la app.'],
+      url: '/mas/progreso/como-ha-ido',
+      tag: `progress-review-${due.meal_date}`,
       channel: 'avisos',
     }
   }

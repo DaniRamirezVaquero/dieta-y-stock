@@ -19,6 +19,7 @@ export type NotificationSettings = {
   thawTime: string
   // «Saca X de la nevera» una hora antes de la comida para la que se descongeló.
   thawOutEnabled: boolean
+  progressReviewEnabled: boolean
   cookingEnabled: boolean
   cookingLeadMin: number
   // Aviso de la víspera con lo que no hay o no llega para las comidas de mañana. Si sigue faltando para el almuerzo o
@@ -41,6 +42,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   thawEnabled: true,
   thawTime: '21:00',
   thawOutEnabled: true,
+  progressReviewEnabled: true,
   cookingEnabled: true,
   cookingLeadMin: 30,
   missingEnabled: true,
@@ -90,6 +92,7 @@ type NotificationSettingsRow = {
   weigh_weekday_time?: string
   weigh_weekend_time?: string
   thaw_out_enabled?: boolean
+  progress_review_enabled?: boolean
 }
 
 export async function fetchNotificationSettings(
@@ -100,7 +103,7 @@ export async function fetchNotificationSettings(
     'thaw_enabled, thaw_time, cooking_enabled, cooking_lead_min, missing_enabled, missing_time, missing_morning_time, auto_confirm_enabled, shake_enabled'
   const read = (columns: string) =>
     supabase.from('notification_settings').select(columns).eq('household_id', householdId).eq('user_id', userId).maybeSingle()
-  let result = await read(`${base}, weigh_enabled, weigh_weekday_time, weigh_weekend_time, thaw_out_enabled`)
+  let result = await read(`${base}, weigh_enabled, weigh_weekday_time, weigh_weekend_time, thaw_out_enabled, progress_review_enabled`)
   // Sin la migración de la fase 43 D (el cliente puede llegar antes): se leen las de siempre y el recordatorio sale apagado.
   if (result.error) result = await read(base)
   const { data, error } = result as { data: NotificationSettingsRow | null; error: unknown }
@@ -110,6 +113,7 @@ export async function fetchNotificationSettings(
     thawEnabled: data.thaw_enabled,
     thawTime: shortTime(data.thaw_time),
     thawOutEnabled: data.thaw_out_enabled ?? DEFAULT_NOTIFICATION_SETTINGS.thawOutEnabled,
+    progressReviewEnabled: data.progress_review_enabled ?? DEFAULT_NOTIFICATION_SETTINGS.progressReviewEnabled,
     cookingEnabled: data.cooking_enabled,
     cookingLeadMin: data.cooking_lead_min,
     missingEnabled: data.missing_enabled,
@@ -136,6 +140,7 @@ export async function saveNotificationSettings(
       thaw_enabled: settings.thawEnabled,
       thaw_time: settings.thawTime,
       thaw_out_enabled: settings.thawOutEnabled,
+      progress_review_enabled: settings.progressReviewEnabled,
       cooking_enabled: settings.cookingEnabled,
       cooking_lead_min: settings.cookingLeadMin,
       missing_enabled: settings.missingEnabled,

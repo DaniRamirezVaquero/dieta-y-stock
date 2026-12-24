@@ -4,7 +4,7 @@
 // También genera los iconos pequeños del APK (android/.../drawable/ic_stat_<tipo>.xml), que pinta Notices.java.
 // Uso: node scripts/generate-notification-icons.mjs
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { Check, CookingPot, CupSoda, Scale, ShoppingCart, Snowflake } from 'lucide-react'
+import { Check, CookingPot, CupSoda, Scale, ShoppingCart, Snowflake, TrendingUp } from 'lucide-react'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import sharp from 'sharp'
@@ -16,6 +16,7 @@ const ICONS = {
   auto: [Check, '#2F7D4F'],
   shake: [CupSoda, '#8B5CF6'],
   weigh: [Scale, '#2F7D4F'],
+  progress: [TrendingUp, '#2F7D4F'],
 }
 const OUT = new URL('../public/notifications/', import.meta.url)
 

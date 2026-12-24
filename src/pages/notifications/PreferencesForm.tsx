@@ -16,6 +16,7 @@ const sameSettings = (a: NotificationSettings, b: NotificationSettings): boolean
   a.thawEnabled === b.thawEnabled &&
   a.thawTime === b.thawTime &&
   a.thawOutEnabled === b.thawOutEnabled &&
+  a.progressReviewEnabled === b.progressReviewEnabled &&
   a.cookingEnabled === b.cookingEnabled &&
   a.autoConfirmEnabled === b.autoConfirmEnabled &&
   a.shakeEnabled === b.shakeEnabled &&
@@ -32,6 +33,7 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
   const [thawEnabled, setThawEnabled] = useState(initial.thawEnabled)
   const [thawTime, setThawTime] = useState(initial.thawTime)
   const [thawOutEnabled, setThawOutEnabled] = useState(initial.thawOutEnabled)
+  const [progressReviewEnabled, setProgressReviewEnabled] = useState(initial.progressReviewEnabled)
   const [cookingEnabled, setCookingEnabled] = useState(initial.cookingEnabled)
   const [lead, setLead] = useState(String(initial.cookingLeadMin))
   const [shakeEnabled, setShakeEnabled] = useState(initial.shakeEnabled)
@@ -62,6 +64,7 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
     thawEnabled,
     thawTime,
     thawOutEnabled,
+    progressReviewEnabled,
     cookingEnabled,
     cookingLeadMin: lead.trim() === '' ? Number.NaN : Number(lead),
     missingEnabled,
@@ -270,6 +273,21 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
         />
         <p className="-mt-2 text-label font-normal text-muted-foreground">
           Si una comida tuya se apunta sola, te aviso para que la revises.
+        </p>
+      </Card>
+      <Card>
+        <CardTitle>Revisión de progreso</CardTitle>
+        <CheckboxRow
+          label="Avisarme de cambios de objetivo"
+          checked={progressReviewEnabled}
+          onChange={(value) => {
+            setProgressReviewEnabled(value)
+            setSaved(false)
+            void commit(build({ progressReviewEnabled: value }))
+          }}
+        />
+        <p className="-mt-2 text-label font-normal text-muted-foreground">
+          Solo cuando tu revisión propone cambiar las kcal.
         </p>
       </Card>
       <Card>

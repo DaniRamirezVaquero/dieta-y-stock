@@ -445,21 +445,21 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
                 </p>
               )}
               {asking && status ? (
-                      <div role="group" aria-label="Confirmar objetivo por debajo del basal" className="flex flex-col gap-2 rounded-card bg-warning-soft p-3 text-warning-foreground">
-              <p className="text-body font-[650] tabular-nums">¿Guardar {formatDecimal(status.target.kcal, 0)} kcal al día?</p>
-              <p className="text-body tabular-nums">
-                Son {formatDecimal(status.target.bmrKcal - status.target.kcal, 0)} menos que tu basal ({formatDecimal(status.target.bmrKcal, 0)}), lo
-                que gasta tu cuerpo en reposo. Verás un aviso en tu objetivo mientras siga así.
-              </p>
-              <div className="flex gap-2">
-                <Button type="button" className="min-h-11 flex-1" disabled={saving} onClick={() => void save()}>
-                  Guardar igualmente
-                </Button>
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirming(null)}>
-                  Cancelar
-                </Button>
-              </div>
-            </div>
+                <div role="group" aria-label="Confirmar objetivo por debajo del basal" className="flex flex-col gap-2 rounded-card bg-warning-soft p-3 text-warning-foreground">
+                  <p className="text-body font-[650] tabular-nums">¿Guardar {formatDecimal(status.target.kcal, 0)} kcal al día?</p>
+                  <p className="text-body tabular-nums">
+                    Son {formatDecimal(status.target.bmrKcal - status.target.kcal, 0)} menos que tu basal ({formatDecimal(status.target.bmrKcal, 0)}), lo
+                    que gasta tu cuerpo en reposo. Verás un aviso en tu objetivo mientras siga así.
+                  </p>
+                  <div className="flex gap-2">
+                    <Button type="button" className="min-h-11 flex-1" disabled={saving} onClick={() => void save()}>
+                      Guardar igualmente
+                    </Button>
+                    <Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirming(null)}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
               ) : (
                 <div className="flex gap-2">
                   <Button type="submit" className="min-h-11 flex-1" disabled={saving}>

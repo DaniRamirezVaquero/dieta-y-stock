@@ -13,6 +13,7 @@ import {
   type RotationWeek,
   type Weekday,
 } from '@/lib/dietLabels'
+import { mainGroups } from '@/lib/dietChoices'
 import { isDrinkItem, LIGHT_MEALS } from '@/lib/dietOptions'
 import { copySources, dayPhrase, type CopySource, type MissingDay } from '@/lib/dietRepeats'
 import { formatItem, type Diet, type DietItem, type DietOption, type DietSlot } from '@/lib/diets'
@@ -47,11 +48,14 @@ function OptionName({ option, index, lead }: { option: DietOption; index: number
   )
 }
 
-// Las opciones que se comen de un bloque. Un almuerzo o cena con varias está sin elegir; las que se han quitado
-// están descartadas, que no es una tarea pendiente.
+// Las opciones que se comen de un bloque. Un almuerzo o cena con varias de la dieta está sin elegir (las propias
+// van aparte, como en «Elige tus opciones»); las que se han quitado están descartadas, que no es una tarea pendiente.
 function SlotOptions({ slot }: { slot: DietSlot }) {
   const discarded = slot.allOptions.length - slot.options.length
-  const pending = !slot.isFree && !LIGHT_MEALS.includes(slot.meal) && slot.options.length > 1
+  const pending =
+    !slot.isFree &&
+    !LIGHT_MEALS.includes(slot.meal) &&
+    mainGroups(slot).radio.filter((option) => slot.options.includes(option)).length > 1
   return (
     <div className="flex flex-col items-start gap-1">
       <OptionList options={slot.options} isFree={slot.isFree} />

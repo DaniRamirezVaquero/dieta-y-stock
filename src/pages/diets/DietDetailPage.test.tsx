@@ -123,6 +123,16 @@ describe('DietDetailPage', () => {
     expect(screen.queryByText(/descartada/)).not.toBeInTheDocument()
   })
 
+  it('las opciones propias marcadas no dejan la comida «Sin elegir»', async () => {
+    const lunch = DIET.slots[1]
+    const slots = [{ ...lunch, options: [lunch.options[0], { ...lunch.options[1], own: true }] }]
+    mocks.fetchDiet.mockResolvedValue({ data: marked({ ...DIET, slots }), error: null })
+    setup()
+
+    expect(await screen.findByRole('link', { name: 'Salmón' })).toBeInTheDocument()
+    expect(screen.queryByText('Sin elegir')).not.toBeInTheDocument()
+  })
+
   it('ofrece elegir las opciones y dice cuántas están descartadas, sin darlas por pendientes', async () => {
     const lunch = DIET.slots[1]
     const slots = [{ ...lunch, options: lunch.options.slice(0, 1), allOptions: lunch.options }]

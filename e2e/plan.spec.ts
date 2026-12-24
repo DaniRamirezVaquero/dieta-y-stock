@@ -69,7 +69,7 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
   await page.goto(`/?dia=${currentMonday()}`)
   // Solo se despliega la comida de «Ahora» (según la hora): se despliegan todas.
   await expect(page.locator('article').first()).toBeVisible()
-  const toggles = page.locator('article button[aria-expanded="false"]:not([aria-haspopup])')
+  const toggles = page.locator('article button[aria-expanded="false"]:not([aria-haspopup])').filter({ hasNotText: /^Cambiar/ })
   while ((await toggles.count()) > 0) await toggles.first().click()
   await expect(page.getByRole('heading', { level: 2, name: 'Yogur con plátano' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Pollo al curry con arroz' })).toBeVisible()

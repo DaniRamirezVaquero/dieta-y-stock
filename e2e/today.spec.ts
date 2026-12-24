@@ -52,7 +52,8 @@ async function addMeasurement(page: Page, weight: string, bodyFat: string) {
 // Solo la comida de «Ahora» viene desplegada y cuál sea depende de la hora: se despliegan todas para no depender de ella.
 async function expandMeals(page: Page) {
   await expect(page.locator('article').first()).toBeVisible()
-  const toggles = page.locator('article button[aria-expanded="false"]:not([aria-haspopup])')
+  // «Cambiar …» de la tarjeta plegada también lleva aria-expanded: solo las cabeceras de comida.
+  const toggles = page.locator('article button[aria-expanded="false"]:not([aria-haspopup])').filter({ hasNotText: /^Cambiar/ })
   while ((await toggles.count()) > 0) await toggles.first().click()
 }
 

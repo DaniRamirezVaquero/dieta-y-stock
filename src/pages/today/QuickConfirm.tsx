@@ -1,13 +1,15 @@
-import { ArrowLeftRight, MapPin, SkipForward } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeftRight, MapPin, SkipForward, Utensils } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import type { MenuEntry } from '@/lib/dayMenu'
-import { mealWithArticle } from '@/lib/dietLabels'
+import { MEAL_LABEL, mealWithArticle } from '@/lib/dietLabels'
 import { undoMealConfirmation } from '@/lib/mealLogs'
 import { success } from '@/lib/result'
+import { cn } from '@/lib/utils'
 import { confirmMealPath, FOR_ME } from '@/routes/paths'
 import { DirectConfirm, type DirectStatus } from './DirectConfirm'
+import { TILE, TILE_COMPACT } from './tileClass'
 import type { AdditionNotice } from './useAdditions'
 import type { DayView } from './useDayPortions'
 
@@ -18,9 +20,6 @@ export type QuickConfirmContext = {
   onNotice: (notice: AdditionNotice) => void
   onChanged: () => void
 }
-
-// Ficha con icono sobre el texto; sin altura fija para que el texto largo no se monte sobre nada.
-const TILE = 'h-auto min-h-16 flex-col gap-1 whitespace-normal px-1.5 py-2 text-center text-label leading-tight'
 
 type Props = QuickConfirmContext & {
   entry: MenuEntry
@@ -33,12 +32,16 @@ type Props = QuickConfirmContext & {
   personName?: string
   // Día sin plan (mejora 104): tres opciones directas y la salida discreta a lo del plan, sin «He comido esto».
   noPlan?: boolean
+  // Tarjeta plegada (issue 124): una sola fila de fichas, sin «Otra cosa»; no vale en día sin plan.
+  compact?: boolean
+  // Con `compact`, la ficha «Cambiar» (si hoy se ofrece), que va tras «Comido».
+  change?: ReactNode
 }
 
 // Lo de una comida sin confirmar: «lo comido» y «otra cosa»/«fuera» abren el formulario (donde se ajustan las cantidades);
 // «saltada» se apunta de un toque, con «Deshacer». En un día sin plan no hay plato que confirmar: «Comí otra cosa»
 // en casa (descontando stock), «Comí fuera» con su formulario y «Me la salté», y discreto «al final comí lo del plan».
-export function QuickConfirm({ householdId, view, entry, date, only, forMe, personName, noPlan = false, onNotice, onChanged }: Props) {
+export function QuickConfirm({ householdId, view, entry, date, only, forMe, personName, noPlan = false, compact = false, change, onNotice, onChanged }: Props) {
   const [sending, setSending] = useState<DirectStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const { meal } = entry
@@ -56,6 +59,8 @@ export function QuickConfirm({ householdId, view, entry, date, only, forMe, pers
       }
     : { other: 'Otra cosa', away: 'Fuera', skipped: 'Saltada', plan: '' }
   const named = (label: string) => (personName ? `${label} · ${personName}` : undefined)
+  const reviewText = personName ? `Confirmar lo de ${personName}` : voice === 'plural' ? 'Hemos comido esto' : 'He comido esto'
+  const tile = cn(TILE, compact && TILE_COMPACT)
 
   const skip = () => {
     setError(null)
@@ -85,44 +90,65 @@ export function QuickConfirm({ householdId, view, entry, date, only, forMe, pers
     onChanged()
   }
 
+  const away = (
+    <Button asChild variant="outline" className={tile}>
+      <Link to={confirmMealPath(date, meal, { mode: 'fuera', person })} aria-label={named(labels.away)}>
+        <MapPin aria-hidden />
+        {labels.away}
+      </Link>
+    </Button>
+  )
+  // Confirma al instante (con «Deshacer»): por eso va en tono suave, no como un igual de las demás.
+  const skipped = (
+    <Button type="button" variant="secondary" className={tile} disabled={sending !== null} onClick={skip} aria-label={named(labels.skipped)}>
+      <SkipForward aria-hidden />
+      {sending === 'skipped' ? 'Guardando…' : labels.skipped}
+    </Button>
+  )
+
   return (
     <>
-      {!noPlan && (
-        <>
-          {/* En la práctica casi siempre se ajusta algo (quitar un alimento, retocar una cantidad), así que lo habitual
-              abre la revisión en vez de confirmar a ciegas. */}
-          <Button asChild className="w-full">
-            <Link to={review}>{personName ? `Confirmar lo de ${personName}` : voice === 'plural' ? 'Hemos comido esto' : 'He comido esto'}</Link>
+      {compact ? (
+        // Con cuatro fichas, por debajo de 360 px van de dos en dos: «Guardando…» no cabe en un cuarto.
+        <div
+          role="group"
+          aria-label={`Acciones de ${MEAL_LABEL[meal].toLowerCase()}`}
+          className={cn('grid gap-1.5', change ? 'grid-cols-2 min-[360px]:grid-cols-4' : 'grid-cols-3')}
+        >
+          <Button asChild className={tile}>
+            <Link to={review} aria-label={reviewText}>
+              <Utensils aria-hidden />
+              Comido
+            </Link>
           </Button>
-          <p className="text-label text-muted-foreground">Si no fue así:</p>
+          {change}
+          {away}
+          {skipped}
+        </div>
+      ) : (
+        <>
+          {!noPlan && (
+            <>
+              {/* En la práctica casi siempre se ajusta algo (quitar un alimento, retocar una cantidad), así que lo habitual
+                  abre la revisión en vez de confirmar a ciegas. */}
+              <Button asChild className="w-full">
+                <Link to={review}>{reviewText}</Link>
+              </Button>
+              <p className="text-label text-muted-foreground">Si no fue así:</p>
+            </>
+          )}
+          <div className="grid grid-cols-3 gap-2">
+            <Button asChild variant="outline" className={tile}>
+              <Link to={confirmMealPath(date, meal, { mode: 'otra', person })} aria-label={named(labels.other)}>
+                <ArrowLeftRight aria-hidden />
+                {labels.other}
+              </Link>
+            </Button>
+            {away}
+            {skipped}
+          </div>
         </>
       )}
-      <div className="grid grid-cols-3 gap-2">
-        <Button asChild variant="outline" className={TILE}>
-          <Link to={confirmMealPath(date, meal, { mode: 'otra', person })} aria-label={named(labels.other)}>
-            <ArrowLeftRight aria-hidden />
-            {labels.other}
-          </Link>
-        </Button>
-        <Button asChild variant="outline" className={TILE}>
-          <Link to={confirmMealPath(date, meal, { mode: 'fuera', person })} aria-label={named(labels.away)}>
-            <MapPin aria-hidden />
-            {labels.away}
-          </Link>
-        </Button>
-        {/* Confirma al instante (con «Deshacer»): por eso va en tono suave, no como un igual de los otros dos. */}
-        <Button
-          type="button"
-          variant="secondary"
-          className={TILE}
-          disabled={sending !== null}
-          onClick={skip}
-          aria-label={named(labels.skipped)}
-        >
-          <SkipForward aria-hidden />
-          {sending === 'skipped' ? 'Guardando…' : labels.skipped}
-        </Button>
-      </div>
       {noPlan && (
         <Button asChild variant="ghost" className="min-h-11 w-full text-label text-muted-foreground">
           <Link to={confirmMealPath(date, meal, { mode: 'plan', person })} aria-label={named(labels.plan)}>

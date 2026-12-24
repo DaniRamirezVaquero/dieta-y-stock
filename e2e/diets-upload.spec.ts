@@ -47,7 +47,7 @@ test('la importación sigue en segundo plano al ir a otra pantalla y se revisa d
   await expect(page.getByRole('progressbar').first()).toBeVisible()
 
   // Navegación de la app, no page.goto: una recarga abandonaría la importación.
-  await page.getByRole('link', { name: 'Hoy' }).click()
+  await page.getByRole('link', { name: 'Hoy', exact: true }).click()
   await expect(page.getByText(/Importando la dieta|Dieta leída/)).toBeVisible()
   await expect(page.getByText(/Dieta leída/)).toBeVisible(SLOW)
 

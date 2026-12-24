@@ -5,6 +5,8 @@ paths:
   - "src/lib/reader*"
   - "src/pages/profile/{ReaderSection,VisitCheckbox}*"
   - "supabase/functions/reader/**"
+  - "supabase/functions/reader-signup/**"
+  - "supabase/functions/_shared/readerSignup*"
   - "supabase/migrations/*reader_links*.sql"
   - "supabase/tests/reader_links*"
   - "scripts/build-mcp.mjs"
@@ -13,7 +15,7 @@ paths:
 # Acceso del nutricionista en solo lectura (fase 59, issue 71)
 
 - **Permisos**: el lector no es miembro de la casa y la RLS le niega todas las tablas (lo prueba `reader_links.test.sql`). No añadas políticas de SELECT para él: `meal_confirmations.missing` y `extra_meal_people.missing` revelan el stock. Todo lo que ve sale de la Edge Function `reader`, que comprueba `reader_links` en cada petición y copia el informe campo a campo (`src/reader/report.ts`). Un dato nuevo para él se añade al contrato (`src/lib/readerReport.ts`) y al informe, nunca con un `select *` ni un `...objeto`.
-- **Invitación**: `reader_links` solo se escribe con las RPC (`create_reader_invite`, `cancel_reader_invite`, `accept_reader_invite`, `revoke_reader`, `restore_reader`). Un vínculo vivo por persona, 7 días, un solo uso; deshacer la retirada vale 1 h y si no hay otra invitación viva. Quien tiene casa no puede aceptar. La ruta `/invitacion/:token` es pública; si al darse de alta falla aceptar, la cuenta ya existe y se reintenta con sesión.
+- **Invitación**: `reader_links` solo se escribe con las RPC (`create_reader_invite`, `cancel_reader_invite`, `accept_reader_invite`, `revoke_reader`, `restore_reader`). Un vínculo vivo por persona, 7 días, un solo uso; deshacer la retirada vale 1 h y si no hay otra invitación viva. Quien tiene casa no puede aceptar. La ruta `/invitacion/:token` es pública; la cuenta la crea la función `reader-signup` (`_shared/readerSignup.ts`), porque **el registro público está cerrado en producción** (`signup_disabled`) y en local no: `supabase.auth.signUp` ahí falla siempre. Solo la crea con una invitación abierta. Si al darse de alta falla aceptar, la cuenta ya existe y se reintenta con sesión.
 - **Sesión**: sin casa y con vínculo, `AuthProvider` da `reader` y las rutas de la casa llevan a `/lector`. Retirado, `active` es false y sale `AccessRemoved`.
 - **Informe**: hasta 28 días (`READER_MAX_DAYS`) y 6 dietas (`READER_MAX_DIETS`). El objetivo de cada día se recalcula con las medidas y la etapa de ese día (no se guarda). En dietas ya resumidas el % según el plan cuenta solo comidas apuntadas. Cambiar solo gramos es «según el plan»; añadir o quitar alimentos, «cambiada». No se distingue lo autoconfirmado.
 - **Fotos**: se piden aparte al abrir «Fotos», con direcciones firmadas de 120 s; tras retirar el acceso, una ya emitida dura como mucho eso.

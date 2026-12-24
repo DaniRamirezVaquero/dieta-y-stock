@@ -7,16 +7,16 @@ import { ReaderInvitePage } from './ReaderInvitePage'
 
 const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
-  signUp: vi.fn(),
+  createReaderAccount: vi.fn(),
   fetchReaderInvite: vi.fn(),
   acceptReaderInvite: vi.fn(),
   refreshMembership: vi.fn(),
 }))
-vi.mock('@/lib/supabase', () => ({ supabase: { auth: { signUp: mocks.signUp } } }))
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/reader', () => ({
   fetchReaderInvite: mocks.fetchReaderInvite,
   acceptReaderInvite: mocks.acceptReaderInvite,
+  createReaderAccount: mocks.createReaderAccount,
   READER_NAME_MAX: 40,
 }))
 
@@ -52,9 +52,9 @@ describe('ReaderInvitePage', () => {
     mocks.fetchReaderInvite.mockResolvedValue(OPEN)
     mocks.acceptReaderInvite.mockResolvedValue({ data: null, error: null })
     mocks.refreshMembership.mockResolvedValue(undefined)
-    mocks.signUp.mockImplementation(async () => {
+    mocks.createReaderAccount.mockImplementation(async () => {
       mocks.useAuth.mockReturnValue(signedIn())
-      return { data: { session: {} }, error: null }
+      return { data: null, error: null }
     })
   })
 
@@ -66,11 +66,7 @@ describe('ReaderInvitePage', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/lector'))
     expect(router.state.historyAction).toBe('REPLACE')
-    expect(mocks.signUp).toHaveBeenCalledWith({
-      email: 'nutricionista@demo.test',
-      password: 'secreto-123',
-      options: { emailRedirectTo: window.location.href },
-    })
+    expect(mocks.createReaderAccount).toHaveBeenCalledWith('abc', 'nutricionista@demo.test', 'secreto-123')
     expect(mocks.acceptReaderInvite).toHaveBeenCalledWith('abc', 'El nutricionista')
     expect(mocks.refreshMembership).toHaveBeenCalled()
   })
@@ -86,21 +82,11 @@ describe('ReaderInvitePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ver su evolución' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/lector'))
-    expect(mocks.signUp).toHaveBeenCalledTimes(1)
-  })
-
-  it('con confirmación por email pide confirmar y no acepta todavía', async () => {
-    mocks.signUp.mockResolvedValue({ data: { session: null }, error: null })
-    show()
-    await fill()
-    await submit()
-
-    expect(await screen.findByRole('status')).toHaveTextContent('vuelve a abrir este enlace')
-    expect(mocks.acceptReaderInvite).not.toHaveBeenCalled()
+    expect(mocks.createReaderAccount).toHaveBeenCalledTimes(1)
   })
 
   it('un email ya registrado se explica y el enlace «Entra» vuelve luego aquí', async () => {
-    mocks.signUp.mockResolvedValue({ data: {}, error: { code: 'user_already_exists' } })
+    mocks.createReaderAccount.mockResolvedValue({ data: null, error: { message: 'Ya hay una cuenta con ese email. Entra con tu contraseña.' } })
     const router = show()
     await fill()
     await submit()
@@ -118,7 +104,7 @@ describe('ReaderInvitePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ver su evolución' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/lector'))
-    expect(mocks.signUp).not.toHaveBeenCalled()
+    expect(mocks.createReaderAccount).not.toHaveBeenCalled()
   })
 
   it('con casa explica para quién es el enlace', async () => {

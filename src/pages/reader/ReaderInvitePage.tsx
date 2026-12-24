@@ -8,9 +8,7 @@ import { Field, PasswordField } from '@/components/Field'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { authErrorMessage } from '@/lib/authErrors'
-import { acceptReaderInvite, fetchReaderInvite, READER_NAME_MAX, type ReaderInvite } from '@/lib/reader'
-import { supabase } from '@/lib/supabase'
+import { acceptReaderInvite, createReaderAccount, fetchReaderInvite, READER_NAME_MAX, type ReaderInvite } from '@/lib/reader'
 import { ROUTES } from '@/routes/paths'
 import { DeadEnd } from './DeadEnd'
 
@@ -43,7 +41,6 @@ export function ReaderInvitePage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [confirmEmail, setConfirmEmail] = useState(false)
   const [accepted, setAccepted] = useState(false)
   const refreshing = useRef(false)
 
@@ -71,13 +68,8 @@ export function ReaderInvitePage() {
   }
 
   async function signUpAndAccept() {
-    const { data, error: failure } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: { emailRedirectTo: window.location.href },
-    })
-    if (failure) setError(authErrorMessage(failure))
-    else if (!data.session) setConfirmEmail(true)
+    const { error: failure } = await createReaderAccount(token, email, password)
+    if (failure) setError(failure.message)
     else await accept()
   }
 
@@ -173,58 +165,52 @@ export function ReaderInvitePage() {
       title={title}
       subtitle={`${signedIn ? 'Di cómo te llamas para ver' : 'Crea tu cuenta para ver'} su evolución y cómo sigue la dieta. Solo podrás mirar: no puedes cambiar nada.`}
     >
-      {confirmEmail && !signedIn ? (
-        <Card role="status">
-          <p>Te hemos enviado un email para confirmar la cuenta. Cuando lo confirmes, vuelve a abrir este enlace y terminarás el alta.</p>
-        </Card>
-      ) : (
-        <Card className="lg:gap-4 lg:p-5">
-          <form onSubmit={submit} className="flex flex-col gap-3 lg:gap-4">
-            <Field
-              label="Tu nombre"
-              autoComplete="name"
-              required
-              maxLength={READER_NAME_MAX}
-              hint={`${person} lo verá en su perfil.`}
-              errorId={invalidId}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-            {!signedIn && (
-              <>
-                <Field
-                  label="Email"
-                  type="email"
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  errorId={invalidId}
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
-                <PasswordField
-                  label="Contraseña"
-                  autoComplete="new-password"
-                  hint={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres.`}
-                  required
-                  errorId={invalidId}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-              </>
-            )}
-            {error && (
-              <p id={errorId} role="alert" className="text-destructive">
-                {error}
-              </p>
-            )}
-            <Button type="submit" disabled={busy} className="w-full">
-              {busy ? 'Un momento…' : signedIn ? 'Ver su evolución' : 'Crear cuenta y ver su evolución'}
-            </Button>
-          </form>
-        </Card>
-      )}
+      <Card className="lg:gap-4 lg:p-5">
+        <form onSubmit={submit} className="flex flex-col gap-3 lg:gap-4">
+          <Field
+            label="Tu nombre"
+            autoComplete="name"
+            required
+            maxLength={READER_NAME_MAX}
+            hint={`${person} lo verá en su perfil.`}
+            errorId={invalidId}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          {!signedIn && (
+            <>
+              <Field
+                label="Email"
+                type="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                errorId={invalidId}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+              <PasswordField
+                label="Contraseña"
+                autoComplete="new-password"
+                hint={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres.`}
+                required
+                errorId={invalidId}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </>
+          )}
+          {error && (
+            <p id={errorId} role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? 'Un momento…' : signedIn ? 'Ver su evolución' : 'Crear cuenta y ver su evolución'}
+          </Button>
+        </form>
+      </Card>
       {!signedIn && (
         <p className="pt-4 text-center text-body text-muted-foreground">
           ¿Ya tienes cuenta?{' '}

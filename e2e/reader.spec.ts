@@ -19,8 +19,9 @@ test('invitar al nutricionista, que entre con el enlace y quitarle el acceso', a
   await reader.getByLabel('Email').fill(`nutricionista-${stamp}@demo.test`)
   await reader.getByLabel('Contraseña', { exact: true }).fill(PASSWORD)
   await reader.getByRole('button', { name: 'Crear cuenta y ver su evolución' }).click()
-  // Los datos de la vista vienen de una Edge Function: aquí solo se comprueba dónde aterriza.
   await expect(reader).toHaveURL(/\/lector/)
+  // El alta (`reader-signup`) y el informe (`reader`) pasan por las Edge Functions de verdad.
+  await expect(reader.getByRole('button', { name: 'Evolución' })).toBeVisible()
   await expect(reader.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Stock' })).toHaveCount(0)
 
   await page.reload()

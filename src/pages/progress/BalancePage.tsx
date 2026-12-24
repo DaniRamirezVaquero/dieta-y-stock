@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
-import { Loading } from '@/components/Loading'
+import { BalanceSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { addDays, formatDayRecent, todayISO } from '@/lib/dates'
@@ -179,7 +179,7 @@ function BalanceScreen({ householdId, userId, onRetry }: { householdId: string; 
     return (
       <>
         <PageHeader title="Cómo ha ido" action={<BackButton onClick={back} />} />
-        <Loading />
+        <BalanceSkeleton />
       </>
     )
   }

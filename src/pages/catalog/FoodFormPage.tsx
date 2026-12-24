@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { LeaveGuard } from '@/components/LeaveGuard'
-import { Loading } from '@/components/Loading'
+import { EditorSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
@@ -91,7 +91,15 @@ export function FoodFormPage() {
       </>
     )
   }
-  if (!draft) return <Loading />
+  if (!draft) {
+    return (
+      <>
+        <BackLink to={backTo} label={backLabel} />
+        <PageHeader title={foodId ? 'Editar alimento' : 'Nuevo alimento'} />
+        <EditorSkeleton />
+      </>
+    )
+  }
 
   const patch = (change: Partial<FoodDraft>) => setDraft((current) => (current ? { ...current, ...change } : current))
 

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { DietsSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -86,7 +86,7 @@ export function DietsPage() {
           </Button>
         }
       />
-      {!diets && !failed && <Loading />}
+      {!diets && !failed && <DietsSkeleton />}
       {failed && (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-body text-destructive">

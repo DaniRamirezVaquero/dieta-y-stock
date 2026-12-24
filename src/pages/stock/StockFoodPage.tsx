@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { FloatingNotice } from '@/components/FloatingNotice'
-import { Loading } from '@/components/Loading'
+import { StockFoodSkeleton } from '@/components/screenSkeletons'
 import { ProductThumb } from '@/components/ProductThumb'
 import { Card } from '@/components/ui/card'
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
@@ -76,7 +76,7 @@ export function StockFoodPage() {
   }, [notice])
 
   const back = <BackLink to={isLocation(from) ? stockLocationPath(from) : ROUTES.stock} label="Stock" />
-  if (!data) return <>{back}{loadError ? <PlanLoadError message={loadError} onRetry={() => void reload()} /> : <Loading />}</>
+  if (!data) return <>{back}{loadError ? <PlanLoadError message={loadError} onRetry={() => void reload()} /> : <StockFoodSkeleton />}</>
 
   const food = data.foods.get(foodId)
   if (!food) return <>{back}<p className="text-body text-muted-foreground">Este alimento ya no existe.</p></>

@@ -334,8 +334,8 @@ describe('MeasureDetailPage', () => {
   it('enseña la gráfica, compara con la anterior y la primera, y lista el historial', async () => {
     setup('u1', '/mas/progreso/cintura?persona=u1')
 
-    expect(await screen.findByRole('heading', { name: 'Cintura' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /Cintura de Daniel/ })).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: /Cintura de Daniel/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Cintura' })).toBeInTheDocument()
     // Anterior: 85 → 84,1 queda dentro del ruido (< 2 cm).
     expect(screen.getAllByText('≈ −0,9 cm').length).toBeGreaterThan(0)
     await userEvent.click(screen.getByRole('button', { name: 'Primera' }))

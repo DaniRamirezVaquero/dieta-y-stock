@@ -3,7 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { PageHeader } from '@/components/PageHeader'
-import { Loading } from '@/components/Loading'
+import { MealFormSkeleton } from '@/components/screenSkeletons'
 import { Button } from '@/components/ui/button'
 import { dayClock, formatDayInline, isValidISODate, todayISO } from '@/lib/dates'
 import { MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
@@ -82,7 +82,14 @@ function ConfirmMealContent({ householdId, userId, day, date, meal }: ContentPro
   // Los avisos llegan a la hora de cada persona, que puede ser antes de la hora por defecto: hoy no se hace esperar a
   // quien viene a marcar el batido o a cambiar lo ya apuntado.
   const onTime = isConfirmable(date, meal, now, times) || (date === todayISO(now) && (forShake || editing !== undefined))
-  if (!timesLoaded) return <Loading />
+  if (!timesLoaded) {
+    return (
+      <>
+        <BackLink to={back} label="Hoy" />
+        <MealFormSkeleton />
+      </>
+    )
+  }
   if (!entry || !needsConfirmation(entry) || !onTime) {
     return (
       <>
@@ -92,7 +99,14 @@ function ConfirmMealContent({ householdId, userId, day, date, meal }: ContentPro
       </>
     )
   }
-  if (batch.status === 'loading') return <Loading />
+  if (batch.status === 'loading') {
+    return (
+      <>
+        <BackLink to={back} label="Hoy" />
+        <MealFormSkeleton />
+      </>
+    )
+  }
   if (batch.status === 'failed') {
     return (
       <>
@@ -159,7 +173,17 @@ export function ConfirmMealPage() {
   const today = todayISO(useAppNow())
 
   if (!valid) return <Navigate to={ROUTES.today} replace />
-  if (day.status === 'loading' || !householdId) return <Loading />
+  if (day.status === 'loading' || !householdId) {
+    return (
+      <>
+        <BackLink
+          to={todayPath(date, today, undefined, params.get(FOR_PARAM) === FOR_ME ? 'mine' : 'house')}
+          label="Hoy"
+        />
+        <MealFormSkeleton />
+      </>
+    )
+  }
   if (day.status === 'failed') {
     return (
       <>

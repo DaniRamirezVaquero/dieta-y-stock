@@ -1,3 +1,4 @@
+import { InviteCodeSkeleton } from '@/components/screenSkeletons'
 import { Bell, ChevronRight, HeartPulse, House, Pencil, SlidersHorizontal, UserRound } from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent, type SyntheticEvent } from 'react'
 import { useAuth } from '@/auth/useAuth'
@@ -84,7 +85,7 @@ export function HouseSettings({ membership, userId, members, membersFailed, emai
           </li>)}</ul>
           {isAdmin && <div className="rounded-inner bg-secondary p-3 text-center">
             <p className="text-label text-muted-foreground">Código de invitación</p>
-            {inviteCode ? <InviteCode code={inviteCode} copyTextLabel centered /> : <p className="text-body text-muted-foreground">Cargando código…</p>}
+            {inviteCode ? <InviteCode code={inviteCode} copyTextLabel centered /> : <InviteCodeSkeleton />}
           </div>}
           <div className="border-t border-border pt-2"><ShoppingMarginSection householdId={membership.householdId} /></div>
           {!isAdmin && <p className="border-t border-border pt-2 text-body text-muted-foreground">Solo {members.find((member) => member.role === 'admin')?.displayName ?? 'quien administra la casa'} cambia los ajustes de la casa.</p>}

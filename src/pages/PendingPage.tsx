@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { PendingMealsSkeleton, PendingSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
@@ -94,7 +94,7 @@ type SectionProps = Omit<RowProps, 'item'> & {
 
 function MealsSection({ state, userId, sayWhenDone, ...row }: SectionProps) {
   const { today } = row
-  if (state.status === 'loading') return <Loading />
+  if (state.status === 'loading') return <PendingMealsSkeleton />
   if (state.status === 'failed') {
     return (
       <section className="flex flex-col items-start gap-2">
@@ -236,7 +236,7 @@ export function PendingPage() {
         {announcement && <CircleCheck className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />}
         <span>{announcement}</span>
       </p>
-      {day.status === 'loading' && <Loading />}
+      {day.status === 'loading' && <PendingSkeleton />}
       {day.status === 'failed' && (
         <Card>
           <p role="alert" className="text-body text-destructive">

@@ -1,3 +1,4 @@
+import { PersonSummarySkeleton } from '@/components/screenSkeletons'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/auth/useAuth'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
@@ -63,7 +64,7 @@ export function MorePage() {
     <>
       <MoreHeader members={members} selectedId={selectedMember?.userId ?? ''} onSelect={setSelectedId} />
       {failed ? <p role="alert" className="text-body text-destructive">No hemos podido cargar el resumen.</p> : <>
-        {!loaded && <div aria-hidden className="min-h-40 rounded-card bg-secondary" />}
+        {!loaded && <PersonSummarySkeleton />}
         {selectedMember && loaded && <PersonSummary member={selectedMember} profile={selectedProfile} measurements={selectedMeasurements} activity={activity} periods={periods} today={today} canEdit={canEdit} />}
       </>}
       <h2 className="pt-[18px] pb-2 text-section">Cocina</h2>

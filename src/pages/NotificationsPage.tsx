@@ -2,7 +2,7 @@ import { BellOff, Check, Smartphone, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Loading } from '@/components/Loading'
+import { NotificationsSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
@@ -269,7 +269,7 @@ export function NotificationsPage({
     <>
       <BackLink to={ROUTES.more} label="Más" />
       <PageHeader title="Avisos" subtitle="Qué te avisa el móvil y cuándo." />
-      {state.status === 'loading' && <Loading />}
+      {state.status === 'loading' && <NotificationsSkeleton />}
       {state.status === 'failed' && (
         <Card>
           <p role="alert" className="flex items-start gap-1.5 text-body text-destructive">

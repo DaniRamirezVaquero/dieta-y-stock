@@ -1,3 +1,4 @@
+import { ReaderSectionSkeleton } from '@/components/screenSkeletons'
 import { Check, Clock, ClockAlert, Copy, Link as LinkIcon, Share2, Stethoscope, UserRoundX, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { FloatingNotice } from '@/components/FloatingNotice'
@@ -243,11 +244,7 @@ export function ReaderSection({ userId, otherName, measurements }: ReaderSection
   return (
     <>
       <h2 className="pt-[18px] pb-2 text-section">Tu nutricionista</h2>
-      {state.status === 'loading' && (
-        <Card>
-          <p className="text-muted-foreground">Cargando…</p>
-        </Card>
-      )}
+      {state.status === 'loading' && <ReaderSectionSkeleton />}
       {state.status === 'failed' && (
         <Card>
           <p role="alert" className="text-destructive">

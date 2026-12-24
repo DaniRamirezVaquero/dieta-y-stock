@@ -378,6 +378,14 @@ Elegidos por usuario 1 sobre tres bocetos (captura: `docs/design/referencia/patr
 - **Objetivo diario (perfil):** la cifra de kcal es la protagonista (48px/800, tabular, «kcal» en 18px `ink-muted`); debajo, proteína, grasa e hidratos en tres columnas Quantity separadas por una línea `line`. «Cómo sale» es un panel `surface-tint` con la **fórmula en fichas**: «1.781 basal × 1,55 actividad − 15 % objetivo = 2.346 kcal», cada ficha `surface` con radio 12px y el resultado en albahaca; debajo, en Label, de dónde sale la basal («masa magra de 65,3 kg, medida del 2 dic»). **«Cómo sale»** (#111) se pliega con su cabecera (botón ≥ 44 px, «Menos» / «Ver cada número»): la fórmula queda siempre visible y abre además Calorías → Proteína → Grasa → Hidratos, cada paso con su cifra, una frase con los números de la persona y, si toca, «Tope aplicado»/«Suelo aplicado». Quién fija cada cifra va con icono y palabra («Pauta» o «Manual» en píldora `ink`; «Táper» en `surface`). Empieza plegado bajo el basal o con la oferta de Recomendado. Con etapa, lo que calcularía la app va aparte, en caja discontinua «Solo para comparar».
 - **Medidas (perfil):** un recipiente con filas de ≥ 52 px: fecha y aparato en Label a la izquierda con la diferencia frente a la medida anterior como etiqueta debajo («−0,8 kg»; la más reciente en albahaca, las demás neutras), y a la derecha el peso en Quantity y el % de grasa tabular alineados en columna.
 
+### Esqueletos de carga
+Toda carga de datos de una pantalla, menú, hoja o apartado se enseña con un **esqueleto con la forma real** de lo que va a llegar, nunca con texto, spinner ni hueco en blanco.
+- **Espera y movimiento:** nada visible los primeros 200 ms; después, pulso suave (estático con `prefers-reduced-motion`). El lector de pantalla oye «Cargando…» desde el principio.
+- **Qué pulsa:** solo lo que depende de datos. La flecha de volver, el título fijo, la navegación y los controles ya conocidos se pintan reales.
+- **Tonos:** superficies de la tarjeta (`card`, `rounded-card`, `shadow-recipiente`); texto en `border`, secundario y bloques en `secondary`, el botón principal en `primary`.
+- **Piezas:** `SkeletonFrame`, `Bar`, `SoftBar`, `Shell` y `SegmentedSkeleton` en `Skeleton.tsx`; los de cada pantalla en `screenSkeletons.tsx`.
+- **No llevan:** acciones en curso (el botón cambia a «Guardando…»), búsquedas dentro de un desplegable ya tienen sus filas grises, y avisos opcionales que pueden no salir.
+
 ## Prohibido
 
 Patrones genéricos o torpes que han salido en la app y no deben volver. Una revisión de diseño (`/impeccable critique`, `audit`, `polish`) los trata como fallos, no como gustos.

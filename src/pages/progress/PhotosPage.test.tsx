@@ -108,9 +108,9 @@ describe('PhotosPage', () => {
   it('compara dos revisiones lado a lado, cada foto con su fecha y sus medidas clave', async () => {
     setup()
 
-    expect(await screen.findByRole('heading', { name: 'Fotos' })).toBeInTheDocument()
-    expect(screen.getByText('Solo las ves tú, y tu nutricionista si le das acceso')).toBeInTheDocument()
     const captions = await screen.findAllByRole('figure')
+    expect(screen.getByRole('heading', { name: 'Fotos' })).toBeInTheDocument()
+    expect(screen.getByText('Solo las ves tú, y tu nutricionista si le das acceso')).toBeInTheDocument()
     expect(captions).toHaveLength(2)
     // Antes = la anterior; después = la más reciente.
     expect(within(captions[0]).getByText('79,4 kg · 18,9 % · cintura 87,2 cm')).toBeInTheDocument()

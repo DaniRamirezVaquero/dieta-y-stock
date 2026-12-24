@@ -4,7 +4,9 @@
 -- Compatible hacia atrás: solo añade una tabla y una función; el cliente viejo no las usa.
 
 create table public.day_compensations (
-  household_id uuid not null references public.households (id) on delete cascade,
+  -- Sin FK directa a households (como meal_logs): con ella PostgREST vería la tabla como puente entre households y
+  -- household_members y `households(name)` sería ambiguo (PGRST201). El borrado de la casa llega en cascada por la compuesta.
+  household_id uuid not null,
   user_id uuid not null,
   plan_date date not null,
   shown_at timestamptz not null default now(),

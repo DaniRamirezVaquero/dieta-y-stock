@@ -713,12 +713,6 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "day_compensations_household_id_fkey"
-      columns: ["household_id"]
-isOneToOne: false
-      referencedRelation: "households"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "day_compensations_member_fkey"
       columns: ["household_id","user_id"]
 isOneToOne: false

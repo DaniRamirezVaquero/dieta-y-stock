@@ -3,6 +3,7 @@ import { BottomNav } from '@/components/BottomNav'
 import { AutoImportProvider } from '@/import/AutoImportProvider'
 import { ImportStatusBar } from '@/import/ImportStatusBar'
 import { HealthSync } from '@/health/HealthSync'
+import { syncKcalProposal } from '@/lib/kcalProposalSync'
 import { syncMealDefaults } from '@/lib/mealDefaultsSync'
 import { MealNeedsSync } from '@/notifications/MealNeedsSync'
 import { NativePushSync } from '@/notifications/NativePushSync'
@@ -13,6 +14,7 @@ export function AppLayout() {
     <AutoImportProvider>
       <MealNeedsSync />
       <MealNeedsSync sync={syncMealDefaults} />
+      <MealNeedsSync sync={syncKcalProposal} />
       <HealthSync />
       {/* Cada pantalla empieza arriba; al volver atrás se recupera la posición. Lo que solo cambia la dirección de la
           misma pantalla (vista, sitio, filtro) navega con `preventScrollReset`. */}

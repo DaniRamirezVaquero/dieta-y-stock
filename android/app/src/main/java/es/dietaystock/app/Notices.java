@@ -124,6 +124,8 @@ final class Notices {
                 return R.drawable.ic_stat_shake;
             case "weigh":
                 return R.drawable.ic_stat_weigh;
+            case "progress_review":
+                return R.drawable.ic_stat_progress;
             default:
                 return R.drawable.ic_stat_aviso;
         }

@@ -45,10 +45,11 @@ function reducedText(meals: CompensatedMeal[], catalog: Catalog): string {
 // «Sin merienda y con menos arroz en la cena», sin punto final.
 export function lightenedSummary(compensation: Compensation, catalog: Catalog): string {
   const dropped = compensation.meals.filter((item) => item.dropped)
-  const reduced = compensation.meals.filter((item) => !item.dropped)
+  const reduced = compensation.meals.filter((item) => !item.dropped && !item.light)
   const parts = [
     ...(dropped.length > 0 ? [`sin ${list(dropped.map((item) => MEAL_LABEL[item.meal].toLowerCase()))}`] : []),
     ...(reduced.length > 0 ? [reducedText(reduced, catalog)] : []),
+    ...(compensation.meals.some((item) => item.light) ? ['con cena ligera'] : []),
   ]
   const text = parts.join(' y ')
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`

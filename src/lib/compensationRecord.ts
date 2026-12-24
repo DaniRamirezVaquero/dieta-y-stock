@@ -26,7 +26,13 @@ const lightLine = z.object({
   grams: z.number().nonnegative(),
   units: z.number().nullable().default(null),
 })
-const lightMeals = z.array(z.object({ meal, optionId: z.string(), dropped: z.boolean(), lines: z.array(lightLine) }))
+const lightDinner = z
+  .object({
+    name: z.string(),
+    items: z.array(z.object({ foodId: z.string(), grams: z.number().nonnegative(), units: z.number().nullable().default(null) })),
+  })
+  .nullish()
+const lightMeals = z.array(z.object({ meal, optionId: z.string(), dropped: z.boolean(), lines: z.array(lightLine), light: lightDinner }))
 const stored = z.object({
   targetKcal: z.number(),
   thresholdPct: z.number(),
@@ -38,6 +44,7 @@ const stored = z.object({
       optionId: z.string(),
       dropped: z.boolean(),
       lines: z.array(lightLine.extend({ fromGrams: z.number() })),
+      light: lightDinner,
       before: macros,
       after: macros,
     }),
@@ -51,11 +58,11 @@ export function parseCompensation(json: unknown, userId: string, date: string): 
 
 // Las filas de `lightened_meals` (de la otra persona: comida y gramos), juntadas por persona y día.
 export function lighteningsOf(
-  rows: { user_id: string; plan_date: string; meal: string; option_id: string; dropped: boolean; lines: unknown }[],
+  rows: { user_id: string; plan_date: string; meal: string; option_id: string; dropped: boolean; lines: unknown; light?: unknown }[],
 ): Lightening[] {
   const found = new Map<string, Lightening>()
   for (const row of rows) {
-    const parsed = lightMeals.safeParse([{ meal: row.meal, optionId: row.option_id, dropped: row.dropped, lines: row.lines }])
+    const parsed = lightMeals.safeParse([{ meal: row.meal, optionId: row.option_id, dropped: row.dropped, lines: row.lines, light: row.light }])
     if (!parsed.success) continue
     const key = `${row.user_id}:${row.plan_date}`
     const item = found.get(key) ?? { userId: row.user_id, date: row.plan_date, meals: [] }

@@ -51,6 +51,9 @@ export function planBatch({ batch, view, eating, meal, date }: PlanBatchInput): 
   const isAway = (userId: string, item: BatchMeal) =>
     batch.away.some((away) => away.userId === userId && away.date === item.date && away.meal === item.meal)
   const isNow = (item: BatchMeal) => item.date === date && item.meal === meal
+  // Quien hoy cena ligero no gasta ración de esa comida (issue 169).
+  const skips = (person: DayView['people'][number], item: BatchMeal) =>
+    item.date === date && (person.substituted?.includes(item.meal) ?? false)
   const servingsOf = new Map<string, number>()
   const eaters: string[] = []
   for (const person of view.people) {
@@ -58,8 +61,8 @@ export function planBatch({ batch, view, eating, meal, date }: PlanBatchInput): 
     const userId = person.member.userId
     const eats = eating.includes(userId)
     if (eats) eaters.push(userId)
-    const now = eats || !isAway(userId, { date, meal }) ? 1 : 0
-    servingsOf.set(userId, now + meals.filter((item) => !isNow(item) && !isAway(userId, item)).length)
+    const now = eats || (!isAway(userId, { date, meal }) && !skips(person, { date, meal })) ? 1 : 0
+    servingsOf.set(userId, now + meals.filter((item) => !isNow(item) && !isAway(userId, item) && !skips(person, item)).length)
   }
   const servings = [...servingsOf.values()].reduce((sum, value) => sum + value, 0)
   const leftovers = servings - eaters.length

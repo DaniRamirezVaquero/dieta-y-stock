@@ -1,6 +1,7 @@
 import { fetchTargetPeriods } from '@/lib/targetPeriods'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity } from '@/lib/activity'
 import { fetchCompensations } from '@/lib/compensationData'
+import { withLightDinners, withoutReplaced } from '@/lib/compensationNeeds'
 import { LOAD_FAILED } from '@/lib/catalogErrors'
 import type { Lightening } from '@/lib/compensationApply'
 import { addDays, mondayOf } from '@/lib/dates'
@@ -127,7 +128,8 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
     dates,
     dietsById,
     diets: diets.data,
-    plan,
+    // Quien cena ligero no pide nada de la cena del plan.
+    plan: withoutReplaced(plan, compensations.data.lightenings),
     catalog: {
       foods: new Map(foods.data.map((food) => [food.id, food])),
       dishes: new Map(dishes.data.map((dish) => [dish.id, dish])),
@@ -156,7 +158,7 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
           ...compensations.data,
         }
       : null
-  const eaten = withoutDroppedMeals(needs, compensations.data.lightenings)
+  const eaten = withLightDinners(withoutDroppedMeals(needs, compensations.data.lightenings), compensations.data.lightenings)
   const upload = data ? shakesOrNone(gramsOrEmpty(eaten, data, dates, today), data, dates) : eaten
 
   const { error } = await supabase.rpc('sync_meal_needs', {

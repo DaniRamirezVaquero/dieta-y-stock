@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -48,6 +48,25 @@ select pg_temp.login('33333333-3333-3333-3333-333333333333');
 select is((select count(*)::int from public.lightened_meals(pg_temp.hid(), '2027-01-10', '2027-01-10')), 0,
   'fuera de la casa no se ve nada');
 select throws_ok(pg_temp.save('33333333-3333-3333-3333-333333333333'), '42501', null, 'ni se escribe en ella');
+
+-- Cena ligera (issue 169): lo que se cena en su lugar llega sin cifras ni motivo; la marca es solo de cenas.
+select pg_temp.login('22222222-2222-2222-2222-222222222222');
+update public.day_compensations set compensation = '{"targetKcal": 1907, "meals": [{"meal": "dinner", "optionId": "o1",
+  "dropped": false, "lines": [], "before": {"kcal": 600}, "after": {"kcal": 220},
+  "light": {"name": "Yogur", "kcal": 220, "items": [{"foodId": "f9", "grams": 250, "units": 2, "kcal": 220}]}}]}';
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select is((select light from public.lightened_meals(pg_temp.hid(), '2027-01-10', '2027-01-10')),
+  '{"name": "Yogur", "items": [{"foodId": "f9", "grams": 250, "units": 2}]}'::jsonb,
+  'de la cena ligera ajena solo llegan nombre, alimentos y gramos');
+
+select lives_ok($$insert into public.own_options (household_id, meal, name, light_dinner)
+  values (pg_temp.hid(), 'dinner', 'Yogur con fruta', true)$$, 'un miembro marca una cena como ligera');
+select is((select light_dinner from public.own_options where name = 'Yogur con fruta'), true, 'y queda marcada');
+select throws_ok($$insert into public.own_options (household_id, meal, name, light_dinner)
+  values (pg_temp.hid(), 'lunch', 'Otra', true)$$, '23514', null, 'solo en la cena');
+select lives_ok($$insert into public.own_options (household_id, meal, name)
+  values (pg_temp.hid(), 'lunch', 'Sin marca')$$, 'sin indicarla, como antes');
+select is((select light_dinner from public.own_options where name = 'Sin marca'), false, 'por defecto no está marcada');
 
 select set_config('role', 'anon', true);
 select throws_ok($$select * from public.lightened_meals(pg_temp.hid(), '2027-01-10', '2027-01-10')$$, '42501', null,

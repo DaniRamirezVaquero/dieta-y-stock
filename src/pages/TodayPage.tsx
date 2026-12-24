@@ -41,6 +41,7 @@ import { useAppNow } from './today/useAppNow'
 import { useCompensation } from './today/useCompensation'
 import { useOpenMeals } from './today/useOpenMeals'
 import { useScrollToMeal } from './today/useScrollToMeal'
+import { useSubstitutedDinner } from './today/useSubstitutedDinner'
 import { useThawReminders } from './today/useThawReminders'
 
 const WEEKDAY_FORMAT = new Intl.DateTimeFormat('es-ES', { weekday: 'short' })
@@ -146,6 +147,8 @@ export function TodayPage() {
   const stock = day.status === 'ready' ? day.stock : null
   // Aligerar un exceso (issue 108): la propuesta o lo aceptado de quien tiene la sesión, y el «Deshacer» de «Hoy no».
   const compensation = useCompensation(day, householdId, userId, date)
+  const substituted = useSubstitutedDinner(day, householdId, userId)
+  const light = compensation && userId ? { userId, actions: compensation, substituted } : undefined
   const [rejectedOn, setRejectedOn] = useState<string | null>(null)
   const compensationNotice = useRef<HTMLDivElement>(null)
   const accepted = compensation?.accepted
@@ -349,7 +352,7 @@ export function TodayPage() {
                   date={date}
                   label={mealHeading(entry.meal, mealTimes, date)}
                   dish={(original?.menu.find((item) => item.meal === entry.meal) ?? entry).option?.name ?? ''}
-                  light={compensation && userId ? { userId, actions: compensation } : undefined}
+                  light={light}
                   mine={mine}
                   confirmable={isConfirmable(date, entry.meal, now, mealTimes)}
                 />,
@@ -388,7 +391,7 @@ export function TodayPage() {
               rotation={userId ? { batches: day.batches, perPerson: mine && day.people.length > 1, userId } : undefined}
               open={isMealOpen(entry.meal)}
               onToggle={() => toggleMeal(entry.meal)}
-              light={compensation && userId ? { userId, actions: compensation } : undefined}
+              light={light}
             />,
             ]
           })}

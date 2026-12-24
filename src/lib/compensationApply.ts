@@ -11,9 +11,15 @@ import { addMacros, macrosOfGrams, scaleMacros, ZERO_MACROS, type Macros } from 
 
 export const DROPPED_OPTION_ID = 'dropped-by-compensation'
 
+// La cena ligera (issue 169): lo que se cena en lugar de la opción del plan.
+export type LightItem = { foodId: string; grams: number; units: number | null }
+export type LightDinner = { name: string; items: LightItem[] }
+export const LIGHT_DINNER_OPTION = 'light-dinner'
+
 // Lo mínimo para aplicar un aligerado: es también todo lo que se ve del de la otra persona (sin cifras ni motivo).
 export type LightMeal = Pick<CompensatedMeal, 'meal' | 'optionId' | 'dropped'> & {
   lines: Pick<CompensationLine, 'ingredientId' | 'foodId' | 'grams' | 'units'>[]
+  light?: LightDinner | null
 }
 export type Lightening = { userId: string; date: string; meals: LightMeal[] }
 
@@ -26,6 +32,51 @@ function dropMeal(person: DayPerson, view: DayView, entry: MenuEntry, portion: M
   const macros = food && shake ? macrosOfGrams(food, shake.grams) : ZERO_MACROS
   const option = entry.option && { ...entry.option, id: DROPPED_OPTION_ID, name: 'Sin merienda', description: null, items: [], itemGroups: [] }
   return { portion: { ...portion, mains: [], macros }, entry: { ...entry, option } }
+}
+
+// La cena sustituida: una opción con lo que se cena. Lo que no es un básico va como principal (sale del stock y se
+// puede corregir al confirmar); un básico solo cuenta, como en cualquier plato.
+function substituteMeal(person: DayPerson, view: DayView, entry: MenuEntry, light: LightDinner): Applied {
+  const items = light.items.flatMap((item) => {
+    const food = view.catalog.foods.get(item.foodId)
+    return food ? [{ ...item, food, role: food.category === 'carb' ? ('main_carb' as const) : ('main_protein' as const) }] : []
+  })
+  const mains = items
+    .filter((item) => !item.food.isStaple)
+    .map(({ food, grams, units, role }) => ({
+      // La clave de un alimento suelto: quien traduce lo confirmado ya la conoce.
+      ingredientId: `loose:${food.id}`,
+      foodId: food.id,
+      foodName: food.name,
+      role,
+      grams,
+      units,
+      unitName: units === null ? null : (food.units.find((unit) => unit.id === food.portionUnitId)?.name ?? null),
+      loose: true,
+    }))
+  const shake = person.portions?.shake
+  const whey = shake?.meal === entry.meal ? view.catalog.foods.get(shake.foodId) : undefined
+  const eaten = items.reduce((sum, item) => addMacros(sum, macrosOfGrams(item.food, item.grams)), ZERO_MACROS)
+  const macros = whey && shake ? addMacros(eaten, macrosOfGrams(whey, shake.grams)) : eaten
+  const option = entry.option && {
+    ...entry.option,
+    id: `${LIGHT_DINNER_OPTION}:${person.member.userId}`,
+    ownOptionId: undefined,
+    name: light.name,
+    description: null,
+    items: items.map(({ food, grams, role }) => ({
+      id: `loose:${food.id}`,
+      dishId: null,
+      foodId: food.id,
+      name: food.name,
+      amount: grams,
+      unitName: null,
+      unitGrams: null,
+      ...(food.isStaple ? {} : { mainRole: role }),
+    })),
+    itemGroups: [],
+  }
+  return { portion: { meal: entry.meal, mains, macros }, entry: { ...entry, option } }
 }
 
 // Nunca agranda: una línea que ya está por debajo de lo aceptado se queda como está.
@@ -49,18 +100,30 @@ export function applyToPerson(view: DayView, person: DayPerson, compensation: Li
   let menu = person.menu
   let planned: Macros = portions.planned
   const lightened: MealType[] = []
+  const substituted: MealType[] = []
   for (const meal of compensation.meals) {
     const entry = menu.find((item) => item.meal === meal.meal)
     const portion = meals[meal.meal]
     if (!portion || !entry?.option || entry.option.id !== meal.optionId) continue
-    const applied = meal.dropped ? dropMeal(person, view, entry, portion) : lightenMeal(view, entry, portion, meal)
+    const applied = meal.dropped
+      ? dropMeal(person, view, entry, portion)
+      : meal.light
+        ? substituteMeal(person, view, entry, meal.light)
+        : lightenMeal(view, entry, portion, meal)
+    if (meal.light) substituted.push(meal.meal)
     meals[meal.meal] = applied.portion
     menu = menu.map((item) => (item === entry ? applied.entry : item))
     lightened.push(meal.meal)
     planned = addMacros(planned, addMacros(applied.portion.macros, scaleMacros(portion.macros, -1)))
   }
   if (lightened.length === 0) return person
-  return { ...person, menu, portions: { ...portions, meals, planned }, lightened }
+  return {
+    ...person,
+    menu,
+    portions: { ...portions, meals, planned },
+    lightened,
+    ...(substituted.length > 0 ? { substituted } : {}),
+  }
 }
 
 // Solo cambia la persona de la compensación y solo en su fecha (`date` es la del día de `view`).

@@ -30,7 +30,7 @@ import { AddedRows, AddShakeButton, LoggedAddedRows } from './AddedRows'
 import { ConfirmedMenu, ConfirmedRows, useConfirmedActions, type ConfirmedActions } from './ConfirmedMeal'
 import { fromGramsOf, isDropped, lineKeyOf } from './compensationView'
 import { FreeMealSizes } from './FreeMealSizes'
-import { LightenedBar, type Lightened } from './Lightened'
+import { InsteadOf, LightenedBar, ThawedLeftover, type Lightened } from './Lightened'
 import { MealConfirmation } from './MealConfirmation'
 import { MealSwitch } from './MealSwitch'
 import { MealToggle } from './MealToggle'
@@ -500,7 +500,7 @@ export function MealCard({
   // propia: cambiar la de la casa no se vería.
   const canSwitch =
     !allNoPlan &&
-    !people.some((item) => isDropped(item, entry.meal)) &&
+    !people.some((item) => isDropped(item, entry.meal) || item.substituted?.includes(entry.meal)) &&
     rotates(entry.slot) &&
     !entry.isFree &&
     !mixed &&
@@ -619,6 +619,7 @@ export function MealCard({
             meal={entry.meal}
             light={light}
           />
+          <ThawedLeftover people={people} meal={entry.meal} light={light} />
           {rotation && shown.option && canSwitch && (
             <MealSwitch
               entry={entry}
@@ -690,6 +691,7 @@ export function MealCard({
               {scalable && !mixed && !emptyNoPlan && <FixedSummary lines={lines} />}
             </>
           )}
+          <InsteadOf people={people} meal={entry.meal} light={light} />
           {hasDish && !uneaten && (
             <Button asChild variant="outline" className="w-full">
               <Link to={cookingCardPath(date, entry.meal, scope)}>

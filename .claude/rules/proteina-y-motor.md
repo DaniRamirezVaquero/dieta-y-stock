@@ -1,6 +1,9 @@
 ---
 paths:
   - "src/lib/compensation*"
+  - "src/lib/{lightDinner,thawedItems}*"
+  - "src/pages/today/{substitutedDinner,useSubstitutedDinner}*"
+  - "supabase/migrations/*light_dinner.sql"
   - "src/pages/today/{useCompensation,compensationView,CompensationNotice,Lightened}*"
   - "src/lib/{dayPortions,dayView,dayMenu,dayWarnings,dayProjection,targetTolerance,freeMealIntake,optionSearch}*"
   - "src/lib/{protein,shake,mealAdditions}*"
@@ -46,4 +49,6 @@ paths:
 - Lo aceptado vive en `day_compensations` (RLS estrictamente propia) y lo aplica `buildDayView` (`compensationApply.ts`): Hoy, olla, confirmación, auto-confirmación, avisos, compra y MCP no calculan nada aparte. `view.uncompensated` es el día sin aligerar. De las demás personas solo llegan comida y gramos (RPC `lightened_meals`).
 - Quien cargue un `DayData` debe traer `fetchCompensations`, y fallar si falla: sin ellas se apuntarían las cantidades originales.
 - En Hoy: el aviso va encima de la primera comida que queda; la merienda quitada sin batido ni añadidos es `DroppedMealCard` (no se confirma desde la tarjeta, solo «Otra cosa» o «Fuera»). «antes N g» y «Volver a lo normal» solo para quien se aligeró.
+- Cena ligera (169, `lightDinner.ts`): solo si tras recortar todo el día sigue por encima. Es una opción del menú sustituida (id `light-dinner:<usuario>`, principales «sueltas»), así que confirmar, auto-confirmar, MCP e historial no tienen camino aparte; se guarda en el mismo jsonb (`light`) y llega a los demás por `lightened_meals` sin cifras.
+- Compra: la cena sustituida cuenta como no comida (`asDropped`, nunca pide más); `meal_needs` la cambia por los alimentos ligeros (`compensationNeeds.ts`). «Ya descongelado» sale de movimientos congelador→fuera de los últimos 3 días. La marca `own_options.light_dinner` se escribe aparte de la RPC (clientes viejos no la borran).
 

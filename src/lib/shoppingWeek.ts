@@ -20,6 +20,7 @@ import { fetchShoppingExtras } from '@/lib/shoppingExtrasData'
 import { fetchShoppingSkips, type ShoppingSkip } from '@/lib/shoppingSkips'
 import type { ShoppingExtra } from '@/lib/shoppingExtras'
 import { fetchStock, fetchListPurchases, type StockItem, type WeekPurchase } from '@/lib/stock'
+import { asDropped } from '@/lib/compensationNeeds'
 import { fetchCompensations } from '@/lib/compensationData'
 import { buildDayView, type DayView } from '@/lib/dayView'
 import type { DayData } from '@/lib/today'
@@ -93,6 +94,7 @@ export async function loadShoppingStatic(
     presence: new Map(),
     swaps: swaps.data ?? [],
     ...compensations.data,
+    lightenings: asDropped(compensations.data.lightenings),
   }
   try {
     const views = range.dates.map((date) => ({ date, view: buildDayView(data, date) }))

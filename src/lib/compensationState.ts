@@ -59,6 +59,7 @@ export function compensationState(view: DayView, userId: string, date: string, n
 
 function mergeMeal(prev: CompensatedMeal | undefined, next: CompensatedMeal): CompensatedMeal {
   if (!prev || prev.optionId !== next.optionId) return next
+  if (next.light) return { ...next, before: prev.before }
   const lines = new Map(prev.lines.map((line) => [`${line.ingredientId}:${line.foodId}`, line]))
   for (const line of next.lines) {
     const key = `${line.ingredientId}:${line.foodId}`

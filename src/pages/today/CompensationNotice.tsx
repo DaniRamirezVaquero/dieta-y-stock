@@ -13,6 +13,7 @@ import { withAutoAway } from '@/lib/mealAutoAway'
 import type { MealTimes } from '@/lib/mealSchedule'
 import { proteinLow } from '@/lib/proteinForecast'
 import { targetFit } from '@/lib/targetTolerance'
+import { cn } from '@/lib/utils'
 import { lightenedSummary, lineUnits, mealHeading } from './compensationView'
 import { Quantity } from './Quantity'
 import type { CompensationActions } from './useCompensation'
@@ -57,10 +58,28 @@ function OfferedMeal({ meal, person, catalog, times, date }: { meal: Compensated
           {kcal(meal.before.kcal)} <span aria-label="pasa a">→</span> <b className="font-bold text-foreground">{kcal(meal.after.kcal)} kcal</b>
         </span>
       </div>
-      <span className={meal.dropped ? 'text-body font-[650] break-words text-muted-foreground line-through decoration-[1.5px]' : 'text-body font-[650] break-words'}>
+      <span
+        className={cn(
+          'text-body break-words',
+          !meal.light && 'font-[650]',
+          (meal.dropped || meal.light) && 'text-muted-foreground line-through decoration-[1.5px]',
+        )}
+      >
         {name}
       </span>
       {meal.dropped && <Badge>Se quita entera</Badge>}
+      {meal.light && <span className="text-body font-[650]">Cena ligera</span>}
+      {meal.light?.items.map((item) => {
+        const { units, unitName } = lineUnits(catalog, item.foodId, item.grams)
+        return (
+          <div key={item.foodId} className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span className="min-w-0 text-body break-words">{catalog.foods.get(item.foodId)?.name}</span>
+            <span className="ml-auto">
+              <Quantity grams={item.grams} units={units} unitName={unitName} />
+            </span>
+          </div>
+        )
+      })}
       {meal.lines.map((line) => {
         const { units, unitName } = lineUnits(catalog, line.foodId, line.grams)
         return (
@@ -89,6 +108,15 @@ function Offer({ offer, compensation, view, person, date, now, times, onRejected
   const fits = targetFit(offer.afterKcal, offer.targetKcal) !== 'above'
   const count = offer.meals.length
   const many = count >= COUNTED_MEALS
+  const light = offer.meals.some((meal) => meal.light)
+  const intro = light
+    ? 'Aligerar no basta, así que la cena pasa a una ligera con lo que hay en casa:'
+    : !fits
+      ? 'Aligerar lo que queda no llega a cuadrarlo, pero lo acerca:'
+      : many
+        ? `Puedes aligerar las ${count} comidas que quedan:`
+        : 'Puedes aligerar lo que queda:'
+  const action = light ? 'Aligerar y cenar ligero' : many ? `Aligerar las ${count} comidas` : 'Aligerar lo que queda'
   return (
     <div className="flex flex-col gap-2.5 rounded-card bg-warning-soft p-3 text-warning-foreground">
       <p className="flex items-start gap-2 text-body">
@@ -97,12 +125,7 @@ function Offer({ offer, compensation, view, person, date, now, times, onRejected
           <strong className="font-bold">
             {displayName}, hoy vas a pasarte ~{kcal(offer.forecastKcal - offer.targetKcal)} kcal
           </strong>{' '}
-          (acabarías en {kcal(offer.forecastKcal)}; objetivo {kcal(offer.targetKcal)}).{' '}
-          {!fits
-            ? 'Aligerar lo que queda no llega a cuadrarlo, pero lo acerca:'
-            : many
-              ? `Puedes aligerar las ${count} comidas que quedan:`
-              : 'Puedes aligerar lo que queda:'}
+          (acabarías en {kcal(offer.forecastKcal)}; objetivo {kcal(offer.targetKcal)}). {intro}
         </span>
       </p>
       <div className="rounded-inner bg-card px-3 py-0.5 text-foreground">
@@ -136,7 +159,7 @@ function Offer({ offer, compensation, view, person, date, now, times, onRejected
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="button" className="min-h-11 flex-auto" disabled={compensation.busy} onClick={() => void compensation.accept()}>
-          {many ? `Aligerar las ${count} comidas` : 'Aligerar lo que queda'}
+          {action}
         </Button>
         <Button
           type="button"

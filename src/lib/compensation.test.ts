@@ -198,14 +198,14 @@ describe('reparto', () => {
 })
 
 describe('proteína', () => {
-  it('si aún falta, no se recortan sus fuentes ni se quita lo que la aporta', () => {
+  it('si aún falta, se protegen las principales de proteína y el hidrato del plato sí se recorta', () => {
     const view = withExcess(60, { protein: 0 })
     expect(forecastOf(view).protein).toBeLessThan(targetOf(view).proteinG)
     const after = applyCompensation(view, DAY, propose(view))
-    for (const food of [FOODS.pollo, FOODS.lentejas]) {
-      expect(gramsIn(after, 'lunch')[food.id]).toBe(gramsIn(view, 'lunch')[food.id])
-    }
+    expect(gramsIn(after, 'lunch')[FOODS.pollo.id]).toBe(gramsIn(view, 'lunch')[FOODS.pollo.id])
     expect(gramsIn(after, 'dinner')[FOODS.salmon.id]).toBe(gramsIn(view, 'dinner')[FOODS.salmon.id])
+    // Las lentejas tienen mucha proteína, pero en el plato hacen de hidrato.
+    expect(gramsIn(after, 'lunch')[FOODS.lentejas.id]).toBeLessThan(gramsIn(view, 'lunch')[FOODS.lentejas.id])
     expect(gramsIn(after, 'dinner')[FOODS.patata.id]).toBeLessThan(gramsIn(view, 'dinner')[FOODS.patata.id])
   })
 

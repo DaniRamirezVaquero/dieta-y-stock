@@ -9,11 +9,6 @@ import { DEFAULT_STEP_G, FINE_STEP_G, roundPortion } from '@/lib/portionRounding
 // Las líneas de una comida que la compensación puede recortar (issue 108): las principales de sus platos, con su mínimo
 // del motor. Las líneas fijas no están: no se escalan.
 
-// Un alimento con esta parte de sus kcal en proteína (lentejas, carnes, pescados…) es fuente de proteína aunque haga de
-// hidrato: solo se recorta con la proteína que sobre del objetivo.
-export const PROTEIN_SOURCE_KCAL_SHARE = 0.25
-const KCAL_PER_G_PROTEIN = 4
-
 export type CutLine = {
   ingredientId: string
   foodId: string
@@ -24,6 +19,7 @@ export type CutLine = {
   floor: number
   stepG: number
   unitGrams: number | null
+  // El mismo papel con el que el motor la calcula: principal de proteína (se protege) o de hidrato (se recorta).
   proteinSource: boolean
   // Periféricos que se escalan con esta principal (platos de proporción fija).
   followers: { ingredientId: string; foodId: string; grams: number; referenceG: number }[]
@@ -46,9 +42,6 @@ function findMain(dishes: Dish[], main: MainPortion, catalog: Catalog): Found | 
   return null
 }
 
-const isProteinSource = (role: MainPortion['role'], food: Food): boolean =>
-  food.protein > 0 && (role === 'main_protein' || food.protein * KCAL_PER_G_PROTEIN >= food.kcal * PROTEIN_SOURCE_KCAL_SHARE)
-
 // Con unidades (huevo, lata…) el suelo son unidades enteras, al menos una.
 const floorOf = (grams: number, min: number, unitGrams: number | null): number =>
   Math.min(grams, unitGrams === null ? min : Math.max(1, Math.ceil(min / unitGrams)) * unitGrams)
@@ -56,10 +49,14 @@ const floorOf = (grams: number, min: number, unitGrams: number | null): number =
 export function cutLines(entry: MenuEntry, portion: MealPortion, catalog: Catalog): CutLine[] {
   const dishes = dishesOf(entry, catalog)
   return portion.mains.flatMap((main): CutLine[] => {
-    const found = findMain(dishes, main, catalog)
-    if (!found) return []
+    // Un alimento suelto con papel no está en ningún plato: su mínimo es el de su tipo.
+    const found: Found | null = main.loose
+      ? { ingredient: { role: main.role, minAmount: null, maxAmount: null } as DishIngredient, proportion: null }
+      : findMain(dishes, main, catalog)
+    const own = catalog.foods.get(main.foodId)
+    if (!found || !own) return []
     const { ingredient, proportion } = found
-    const food = proportion?.food ?? (catalog.foods.get(main.foodId) as Food)
+    const food = proportion?.food ?? own
     const min = proportion ? proportion.min : portionRange(ingredient, food).min
     const unitGrams = food.units.find((unit) => unit.id === food.portionUnitId)?.grams ?? null
     const followers = (proportion?.followers ?? []).flatMap((follower) => {
@@ -77,7 +74,7 @@ export function cutLines(entry: MenuEntry, portion: MealPortion, catalog: Catalo
         floor: floorOf(main.grams, min, unitGrams),
         stepG: food.portionStepG ?? DEFAULT_STEP_G[food.category],
         unitGrams,
-        proteinSource: isProteinSource(main.role, food),
+        proteinSource: main.role === 'main_protein' && food.protein > 0,
         followers,
         referenceG: proportion?.referenceG ?? 1,
       },

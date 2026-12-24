@@ -91,7 +91,16 @@ export function PlanPage() {
 
   const current = week?.monday === monday ? week : null
   const actions = usePlanActions({ householdId, current, setWeek, reload })
-  const own = useOwnOption({ householdId, monday, announce: (message) => actions.setNotice({ text: message.text }), messageKey: mealKey, reload: reloadAndWait })
+  const viewerId = auth.status === 'signedIn' ? auth.session.user.id : undefined
+  const own = useOwnOption({
+    householdId,
+    monday,
+    today,
+    viewerId,
+    announce: ({ text, action }) => actions.setNotice({ text, action }),
+    messageKey: mealKey,
+    reload: reloadAndWait,
+  })
   // El día que se ve: el elegido, hoy si cae en la semana o, si no, el lunes.
   const dates = weekDates(monday)
   const activeDate = dates.includes(selectedDate) ? selectedDate : dates.includes(today) ? today : monday
@@ -188,13 +197,13 @@ export function PlanPage() {
         backLabel="Volver al plan"
         submitLabel="Añadir opción"
         savingLabel="Añadiendo…"
-        plan={{ diet: addingDiet, planned: adding }}
+        plan={{ diet: addingDiet, planned: adding, people: current.people, viewerId }}
         saving={own.saving}
         error={own.error}
         duplicateId={own.duplicateId}
         onCancel={own.close}
-        onSave={(input) => own.save(current, adding, input)}
-        onUseExisting={(existing) => own.useExisting(current, adding, addingDiet, existing)}
+        onSave={(input, recipients) => own.save(current, adding, input, recipients)}
+        onUseExisting={(existing, recipients) => own.useExisting(current, adding, addingDiet, existing, recipients)}
         onEditExisting={(existing) => navigate(ownOptionPath(existing.id))}
       />
     )
@@ -261,7 +270,7 @@ export function PlanPage() {
                 onRestore={actions.restorePersons}
                 batchDishId={current.records.batches.find((batch) => batch.id === meal.batchId)?.dishId}
                 optionInfo={optionInfo}
-                viewerId={auth.status === 'signedIn' ? auth.session.user.id : undefined}
+                viewerId={viewerId}
                 onAddOption={(target) => {
                   actions.clearMessages()
                   own.open(target)
@@ -289,6 +298,7 @@ export function PlanPage() {
       <FloatingNotice
         ref={noticeRegion}
         message={actions.notice?.text ?? null}
+        action={actions.notice?.action}
         onDismiss={() => actions.setNotice(null)}
         onUndo={
           actions.notice?.undo

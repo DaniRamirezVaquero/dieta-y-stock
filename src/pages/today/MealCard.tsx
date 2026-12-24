@@ -315,6 +315,9 @@ function WhoEatsWhat({ groups }: { groups: MealGroup[] }) {
   )
 }
 
+const unscaledNames = (entry: MenuEntry, catalog: Catalog): string[] =>
+  (entry.option?.items ?? []).flatMap((item) => (item.mainRole && item.foodId ? (catalog.foods.get(item.foodId)?.name ?? []) : []))
+
 function fixedText(line: FixedLine): string {
   if (line.amount === null) {
     return line.estimatedG === null ? `${line.foodName} · a gusto` : `${line.foodName} · a gusto (cuenta ≈ ${line.estimatedG} g, estimado)`
@@ -645,7 +648,7 @@ export function MealCard({
                   ))}
                 </div>
               ) : (
-                <FixedMeal entry={entry} lines={emptyNoPlan ? [] : lines} people={people} columns={columns} extras={extras} />
+                <FixedMeal entry={entry} lines={emptyNoPlan ? [] : lines} unscaled={emptyNoPlan ? [] : unscaledNames(shown, catalog)} people={people} columns={columns} extras={extras} />
               )}
               {scalable && !mixed && !emptyNoPlan && <FixedSummary lines={lines} />}
             </>
@@ -687,19 +690,23 @@ export function MealCard({
 function FixedMeal({
   entry,
   lines,
+  unscaled,
   people,
   columns,
   extras,
 }: {
   entry: MenuEntry
   lines: FixedLine[]
+  // Alimentos sueltos con papel: sin objetivo nadie tiene sus gramos, pero siguen siendo parte de la comida.
+  unscaled: string[]
   people: DayPerson[]
   columns: string
   extras: Extras
 }) {
+  const text = [...lines.map(fixedText), ...unscaled]
   return (
     <>
-      {lines.length > 0 && <p className="text-body">{lines.map(fixedText).join(' · ')}</p>}
+      {text.length > 0 && <p className="text-body">{text.join(' · ')}</p>}
       <div className={cn('grid gap-2', columns)}>
         {people.map((dayPerson) => (
           <FixedPanel key={dayPerson.member.userId} entry={entry} dayPerson={dayPerson} extras={extras} />

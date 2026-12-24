@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { addMeasurementFromProfile, createHousehold, signUp } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, signUp, createManualProfile } from './helpers.js'
 
 const DIET_JSON = readFileSync('src/test/fixtures/dieta-hoy.json', 'utf-8')
 // Si se define, el test deja capturas a 390 px en claro y en oscuro de las pantallas de «Resolver varios días».
@@ -19,11 +19,9 @@ function isoDaysAgo(days: number): string {
 async function fillProfile(page: Page) {
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
-  await page.getByRole('button', { name: 'Manual' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')
   await page.getByLabel('Altura (cm)').fill('178')
-  await page.getByRole('button', { name: 'Guardar perfil' }).click()
-  await expect(page.getByText('Perfil guardado.')).toBeVisible()
+  await createManualProfile(page)
   await addMeasurementFromProfile(page, '83', '22')
 }
 

@@ -126,6 +126,10 @@ function setup(viewer: 'u1' | 'u2', profileOf: 'u1' | 'u2') {
   render(<RouterProvider router={router} />)
 }
 
+// #186: cada grupo se abre tocando su cabecera y se guarda por separado.
+const openGroup = async (title: string) => userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) }))
+const saveGroup = () => userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
 describe('ProfilePage', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
@@ -253,7 +257,10 @@ describe('ProfilePage', () => {
     setup('u2', 'u1')
 
     expect(await screen.findByText('Solo Daniel puede cambiar sus datos.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Guardar perfil' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Objetivo/ })).not.toBeInTheDocument()
+    for (const title of ['Objetivo', 'Comidas y batido', 'Actividad', 'Tus datos']) {
+      expect(screen.getByRole('heading', { name: new RegExp(`^${title}(?! diario)`) })).toBeInTheDocument()
+    }
     expect(screen.getByText(/Cómo sale/)).toBeInTheDocument()
   })
 
@@ -263,14 +270,57 @@ describe('ProfilePage', () => {
     expect(await screen.findByRole('button', { name: 'Guardar perfil' })).toBeInTheDocument()
   })
 
+  it('el resumen enseña los valores de cada grupo sin abrirlo', async () => {
+    setup('u1', 'u1')
+
+    expect(await screen.findByRole('button', { name: /^Objetivo/ })).toHaveTextContent('Perder grasa · Manual')
+    expect(screen.getByRole('button', { name: /^Objetivo/ })).toHaveTextContent('Ajuste −20 % · proteína 2 g/kg · grasa 0,8 g/kg')
+    expect(screen.getByRole('button', { name: /^Comidas y batido/ })).toHaveTextContent('Sin batido')
+    expect(screen.getByRole('button', { name: /^Actividad/ })).toHaveTextContent('Sin actividad real')
+    expect(screen.getByRole('button', { name: /^Tus datos/ })).toHaveTextContent('Hombre · 10 may 1990 · 178 cm')
+    expect(screen.queryByRole('textbox', { name: 'Altura (cm)' })).not.toBeInTheDocument()
+  })
+
+  it('con cambios sin guardar pide guardar o cancelar antes de abrir otro grupo', async () => {
+    setup('u1', 'u1')
+
+    await openGroup('Tus datos')
+    await userEvent.type(screen.getByLabelText('Altura (cm)'), '1')
+    await openGroup('Actividad')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Guarda o cancela los cambios de «Tus datos»')
+    expect(screen.queryByLabelText('Actividad')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await openGroup('Actividad')
+    expect(screen.getByLabelText('Actividad')).toBeInTheDocument()
+    await openGroup('Tus datos')
+    expect(screen.getByLabelText('Altura (cm)')).toHaveValue('178')
+    expect(mocks.saveProfile).not.toHaveBeenCalled()
+  })
+
+  it('un perfil nuevo pide solo lo necesario', async () => {
+    mocks.fetchProfiles.mockResolvedValue({ data: [], error: null })
+    setup('u1', 'u1')
+
+    expect(await screen.findByRole('button', { name: 'Guardar perfil' })).toBeInTheDocument()
+    expect(screen.getByText('Lo demás ya viene puesto')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Manual' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Almuerzo (%)')).not.toBeInTheDocument()
+  })
+
   it('guarda el perfil con los números parseados', async () => {
     mocks.saveProfile.mockResolvedValue({ data: PROFILE, error: null })
     setup('u1', 'u1')
 
-    await userEvent.selectOptions(await screen.findByLabelText('Actividad'), 'moderate')
+    await openGroup('Actividad')
+    await userEvent.selectOptions(screen.getByLabelText('Actividad'), 'moderate')
+    mocks.saveProfile.mockResolvedValueOnce({ data: { ...PROFILE, activityLevel: 'moderate' }, error: null })
+    await saveGroup()
+    await openGroup('Tus datos')
     await userEvent.clear(screen.getByLabelText('Altura (cm)'))
     await userEvent.type(screen.getByLabelText('Altura (cm)'), '178,5')
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
+    await saveGroup()
 
     expect(mocks.saveProfile).toHaveBeenCalledWith(
       'h1',
@@ -278,18 +328,19 @@ describe('ProfilePage', () => {
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       false,
     )
-    expect(await screen.findByText('Perfil guardado.')).toBeInTheDocument()
+    expect(await screen.findByText('Guardado')).toBeInTheDocument()
   })
 
   it('la proteína mínima viene rellena y se guarda con el perfil', async () => {
     mocks.saveProfile.mockResolvedValue({ data: PROFILE, error: null })
     setup('u1', 'u1')
 
+    await openGroup('Objetivo')
     const field = await screen.findByLabelText('Proteína mínima (g/kg)')
     expect(field).toHaveValue('1,6')
     await userEvent.clear(field)
     await userEvent.type(field, '1,8')
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
+    await saveGroup()
 
     expect(mocks.saveProfile).toHaveBeenCalledWith(
       'h1',
@@ -310,16 +361,18 @@ describe('ProfilePage', () => {
     mocks.saveProfile.mockResolvedValue({ data: PROFILE, error: null })
     setup('u1', 'u1')
 
+    await openGroup('Actividad')
     const box = await screen.findByRole('checkbox', { name: 'Usar mi actividad real (Health Connect)' })
     expect(box).not.toBeChecked()
     await userEvent.click(box)
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
+    await saveGroup()
 
     expect(mocks.saveProfile).toHaveBeenCalledWith('h1', expect.objectContaining({ useHealthActivity: true }), expect.any(String), false)
   })
 
   it('con la casilla marcada, la ayuda de «Actividad» dice que es el respaldo', async () => {
     setup('u1', 'u1')
+    await openGroup('Actividad')
     const box = await screen.findByRole('checkbox', { name: 'Usar mi actividad real (Health Connect)' })
     expect(screen.queryByText(ACTIVITY_HINT_WITH_HEALTH)).toBeNull()
     await userEvent.click(box)
@@ -330,6 +383,7 @@ describe('ProfilePage', () => {
     mocks.saveProfile.mockResolvedValue({ data: PROFILE, error: null })
     setup('u1', 'u1')
 
+    await openGroup('Comidas y batido')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Usar el batido de whey' }))
 
     expect(screen.getByRole('button', { name: /^Proteína del batido/ })).toHaveAccessibleName('Proteína del batido Proteína whey')
@@ -340,7 +394,7 @@ describe('ProfilePage', () => {
     await userEvent.clear(screen.getByLabelText('Almuerzo (%)'))
     await userEvent.type(screen.getByLabelText('Almuerzo (%)'), '60')
     expect(screen.getByText('La cena se lleva el resto (40 %).')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
+    await saveGroup()
 
     expect(mocks.saveProfile).toHaveBeenCalledWith(
       'h1',
@@ -360,12 +414,13 @@ describe('ProfilePage', () => {
     mocks.saveProfile.mockResolvedValue({ data: PROFILE, error: null })
     setup('u1', 'u1')
 
+    await openGroup('Comidas y batido')
     expect(screen.queryByRole('checkbox', { name: 'El batido sustituye a la comida' })).not.toBeInTheDocument()
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Usar el batido de whey' }))
     const replaces = screen.getByRole('checkbox', { name: 'El batido sustituye a la comida' })
     expect(replaces).not.toBeChecked()
     await userEvent.click(replaces)
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar perfil' }))
+    await saveGroup()
 
     expect(mocks.saveProfile).toHaveBeenCalledWith('h1', expect.objectContaining({ shakeReplacesMeal: true }), expect.any(String), false)
   })
@@ -374,6 +429,7 @@ describe('ProfilePage', () => {
     mocks.fetchFoods.mockResolvedValue({ data: null, error: { message: 'boom' } })
     setup('u1', 'u1')
 
+    await openGroup('Comidas y batido')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Usar el batido de whey' }))
 
     expect(screen.getByRole('button', { name: /^Proteína del batido/ })).toHaveAccessibleName('Proteína del batido Añade la whey en Alimentos')
@@ -384,6 +440,8 @@ describe('ProfilePage', () => {
     mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, shakeEnabled: true, shakeFoodId: 'f-whey' }], error: null })
     setup('u1', 'u1')
 
+    await openGroup('Comidas y batido')
+
     expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar los alimentos')
     expect(screen.getByRole('button', { name: /^Proteína del batido/ })).toHaveAccessibleName('Proteína del batido Proteína guardada')
   })
@@ -391,6 +449,7 @@ describe('ProfilePage', () => {
   it('la whey va primero y el resto de proteínas bajo «Otras proteínas»', async () => {
     setup('u1', 'u1')
 
+    await openGroup('Comidas y batido')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Usar el batido de whey' }))
 
     await userEvent.click(screen.getByRole('button', { name: /^Proteína del batido/ }))
@@ -402,6 +461,8 @@ describe('ProfilePage', () => {
     mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, shakeEnabled: true, shakeFoodId: 'f-pan' }], error: null })
     setup('u1', 'u1')
 
+    await openGroup('Comidas y batido')
+
     expect(await screen.findByRole('button', { name: /^Proteína del batido/ })).toHaveAccessibleName('Proteína del batido Pan')
   })
 
@@ -412,6 +473,7 @@ describe('ProfilePage', () => {
     })
     setup('u1', 'u1')
 
+    await openGroup('Comidas y batido')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Usar el batido de whey' }))
 
     await userEvent.click(screen.getByRole('button', { name: /^Proteína del batido/ }))
@@ -422,12 +484,14 @@ describe('ProfilePage', () => {
     mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, shakeEnabled: true, shakeFoodId: 'f-whey' }], error: null })
     setup('u2', 'u1')
 
-    expect(await screen.findByText('Almuerzo 55 % · cena 45 % · batido en la merienda')).toBeInTheDocument()
+    expect(await screen.findByText('Almuerzo 55 % · cena 45 %')).toBeInTheDocument()
+    expect(screen.getByText('Batido en la merienda · Proteína whey')).toBeInTheDocument()
   })
 
   // Auditoría UI/UX 12-12-2026: tocar el objetivo devolvía el −25 % de Navidad al −20 % sin avisar.
   it('cambiar de objetivo conserva el ajuste y ofrece el habitual', async () => {
     setup('u1', 'u1')
+    await openGroup('Objetivo')
     const adjustment = await screen.findByLabelText('Ajuste (%)')
     await userEvent.clear(adjustment)
     await userEvent.type(adjustment, '-25')
@@ -440,24 +504,9 @@ describe('ProfilePage', () => {
     expect(screen.queryByRole('button', { name: /Lo habitual/ })).not.toBeInTheDocument()
   })
 
-  // Sin perfil guardado no hay ajuste que respetar: «Perder grasa» no puede quedarse sin déficit.
-  it('en un perfil nuevo el objetivo trae su ajuste, salvo que ya se haya escrito uno', async () => {
-    mocks.fetchProfiles.mockResolvedValue({ data: [], error: null })
-    setup('u1', 'u1')
-    await userEvent.click(await screen.findByRole('button', { name: 'Manual' }))
-    const adjustment = await screen.findByLabelText('Ajuste (%)')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Perder grasa' }))
-    expect(adjustment).toHaveValue('-20')
-
-    await userEvent.clear(adjustment)
-    await userEvent.type(adjustment, '-25')
-    await userEvent.click(screen.getByRole('button', { name: 'Ganar músculo' }))
-    expect(adjustment).toHaveValue('-25')
-  })
-
   it('tocar el objetivo ya elegido no toca el ajuste', async () => {
     setup('u1', 'u1')
+    await openGroup('Objetivo')
     const adjustment = await screen.findByLabelText('Ajuste (%)')
     await userEvent.clear(adjustment)
     await userEvent.type(adjustment, '-25')
@@ -473,7 +522,8 @@ describe('ProfilePage', () => {
     mocks.saveProfile.mockResolvedValue({ data: null, error: { message: 'Solo puedes cambiar tus propios datos.' } })
     setup('u1', 'u1')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Guardar perfil' }))
+    await openGroup('Objetivo')
+    await saveGroup()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Solo puedes cambiar tus propios datos.')
   })

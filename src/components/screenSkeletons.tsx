@@ -480,7 +480,9 @@ export const ProfileSkeleton = () => (
       <Lines rows={3} />
     </Shell>
     <Heading />
-    <FormCard fields={4} />
+    <Shell>
+      <Lines rows={4} />
+    </Shell>
   </Screen>
 )
 

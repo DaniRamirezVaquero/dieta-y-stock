@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createHousehold, signUp } from './helpers.js'
+import { createHousehold, signUp, saveProfileGroup } from './helpers.js'
 
 // Si se define, el test deja capturas de Salud, de la casilla del perfil y del objetivo (claro y oscuro).
 const SHOTS_DIR = process.env.SHOTS_DIR
@@ -41,12 +41,12 @@ test('con «Usar mi actividad real» el objetivo usa la media de actividad', asy
   await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: /Perfil de (Daniel|Dani)/ }).click()
 
+  await page.getByRole('button', { name: /^Actividad/ }).click()
   const box = page.getByRole('checkbox', { name: 'Usar mi actividad real (Health Connect)' })
   await expect(box).toBeVisible()
   await box.setChecked(true)
   await takeShots(page, 'perfil-casilla', testInfo.project.name)
-  await page.getByRole('button', { name: 'Guardar perfil' }).click()
-  await expect(page.getByText('Perfil guardado.')).toBeVisible()
+  await saveProfileGroup(page)
 
   await page.reload()
   // «Cómo sale» llega plegado cuando hay oferta del Recomendado: la fuente de la actividad está dentro.
@@ -66,9 +66,9 @@ test('con la casilla y sin datos suficientes el objetivo lo explica y enlaza a S
 
   await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: /Perfil de Ana/ }).click()
+  await page.getByRole('button', { name: /^Actividad/ }).click()
   await page.getByRole('checkbox', { name: 'Usar mi actividad real (Health Connect)' }).setChecked(true)
-  await page.getByRole('button', { name: 'Guardar perfil' }).click()
-  await expect(page.getByText('Perfil guardado.')).toBeVisible()
+  await saveProfileGroup(page)
 
   await page.reload()
   await expect(page.getByText(/Solo 0 de los últimos 14 días tienen actividad válida \(hacen falta 5\)/)).toBeVisible()

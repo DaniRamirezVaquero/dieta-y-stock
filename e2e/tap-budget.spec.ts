@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp, createManualProfile } from './helpers.js'
 
 // Presupuesto de toques de toda la aplicación (mejora 97, issue #113).
 //
@@ -45,7 +45,7 @@ const BUDGET = {
   abrirEnvase: 2, // el alimento + «Marcar abierto»
   // Más: llegar y guardar, sin confirmaciones redundantes.
   apuntarPeso: 4, // «Progreso» + «Apuntar peso de hoy» + el peso + «Guardar»
-  guardarPerfil: 2, // «Perfil» + «Guardar perfil»
+  guardarPerfil: 3, // «Perfil» + el grupo + «Guardar»
   editarAlimento: 4, // «Alimentos» + buscar + el alimento + «Guardar»
   llegarADietas: 1, // «Dietas»
   llegarAAvisos: 2, // desplegar «Ajustes» + «Avisos»
@@ -124,11 +124,9 @@ async function setup(page: Page, testInfo: { project: { name: string } }, prefix
   await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
-  await page.getByRole('button', { name: 'Manual' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')
   await page.getByLabel('Altura (cm)').fill('178')
-  await page.getByRole('button', { name: 'Guardar perfil' }).click()
-  await expect(page.getByText('Perfil guardado.')).toBeVisible()
+  await createManualProfile(page)
   await addMeasurementFromProfile(page, '83', '22')
   await importDietStartingToday(page, currentMonday())
 }
@@ -365,8 +363,9 @@ test('presupuesto de toques en Más', async ({ page }, testInfo) => {
   await page.goto('/mas')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: 'Perfil de Daniel' }))
-  await taps.tap(page.getByRole('button', { name: 'Guardar perfil' }))
-  await expect(page.getByText('Perfil guardado.')).toBeVisible()
+  await taps.tap(page.getByRole('button', { name: /^Comidas y batido/ }))
+  await taps.tap(page.getByRole('button', { name: 'Guardar', exact: true }))
+  await expect(page.getByText('Guardado', { exact: true })).toBeVisible()
   taps.within('guardarPerfil')
 
   // Más · Editar un alimento del catálogo y guardar.

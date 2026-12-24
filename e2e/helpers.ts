@@ -92,7 +92,21 @@ export async function addMeasurementFromProfile(page: Page, weight: string, body
   await page.getByRole('button', { name: 'Guardar medida' }).click()
   await expect(page.getByRole('button', { name: '+ Nueva medida' })).toBeVisible()
   await page.goBack()
-  await expect(page.getByRole('button', { name: 'Guardar perfil' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Tus datos/ })).toBeVisible()
+}
+
+// Guarda el grupo abierto del perfil (#186).
+export async function saveProfileGroup(page: Page) {
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(page.getByText('Guardado', { exact: true })).toBeVisible()
+}
+
+// Un perfil nuevo nace en Recomendado; los recorridos que fijan cifras lo pasan a Manual antes de medir.
+export async function createManualProfile(page: Page) {
+  await page.getByRole('button', { name: 'Guardar perfil' }).click()
+  await page.getByRole('button', { name: /^Objetivo/ }).click()
+  await page.getByRole('button', { name: 'Manual' }).click()
+  await saveProfileGroup(page)
 }
 
 // Un PNG válido de 1×1 px para subir como «foto» sin ficheros reales (nunca fotos de personas en el repositorio).

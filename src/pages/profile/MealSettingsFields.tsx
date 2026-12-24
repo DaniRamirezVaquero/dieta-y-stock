@@ -41,8 +41,7 @@ export function MealSettingsFields({ value, onChange, proteinFoods, foodsFailed 
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-3 border-t border-border pt-5">
-      <h3 className="text-title">Comidas y batido</h3>
+    <div className="flex flex-col gap-3">
       <Field
         label="Almuerzo (%)"
         type="text"
@@ -64,6 +63,7 @@ export function MealSettingsFields({ value, onChange, proteinFoods, foodsFailed 
           <Segmented
             label="Momento"
             showLabel
+            inPanel
             options={SHAKE_MEAL_OPTIONS}
             value={value.shakeMeal}
             onChange={(shakeMeal) => onChange({ shakeMeal })}

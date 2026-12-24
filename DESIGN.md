@@ -321,6 +321,7 @@ En «Hoy», kcal y macros de cada persona son una barra de 10px sobre carril `su
 ### Navigation
 - **Barra inferior flotante:** 5 destinos (Hoy, Plan, Stock, Compra, Más) con icono y texto de 11px/600. Va separada 10px de los bordes, con radio de 24px y fondo `surface` con sombra flotante.
 - **Activo:** el icono va sobre una píldora `surface-tint` de 52×28px y el texto pasa a `ink`. Los inactivos van en `ink-muted`. Lleva `aria-current="page"`.
+- **Resumen por grupos** (sección «Perfil»): un solo recipiente con filas separadas por `border`, cada una con icono, nombre en Body 650, sus valores a la vista y un chevrón. La fila se abre en su sitio con los campos y «Guardar»/«Cancelar» propios; solo una a la vez. Al guardar, «Guardado» con tic en su fila. Dentro, el segmentado va con `inPanel`.
 - **Segmentado** (Despensa / Nevera / Congelador): carril `surface-tint` con radio de 16px. El segmento elegido es `surface` con sombra corta y lleva `aria-pressed`. En oscuro el segmento elegido es `surface-tint-dark` y el carril `surface-dark`, para que se distinga del fondo de la página. Dentro de un panel tintado (`inPanel`), el carril pasa a `background` / `background-dark` para no fundirse con el panel. En los formularios lleva etiqueta visible encima (`showLabel`); en un filtro basta el `aria-label`.
 
 ### Comida (componente de firma)

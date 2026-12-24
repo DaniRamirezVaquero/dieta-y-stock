@@ -52,3 +52,8 @@ paths:
 - Cena ligera (169, `lightDinner.ts`): solo si tras recortar todo el día sigue por encima. Es una opción del menú sustituida (id `light-dinner:<usuario>`, principales «sueltas»), así que confirmar, auto-confirmar, MCP e historial no tienen camino aparte; se guarda en el mismo jsonb (`light`) y llega a los demás por `lightened_meals` sin cifras.
 - Compra: la cena sustituida cuenta como no comida (`asDropped`, nunca pide más); `meal_needs` la cambia por los alimentos ligeros (`compensationNeeds.ts`). «Ya descongelado» sale de movimientos congelador→fuera de los últimos 3 días. La marca `own_options.light_dinner` se escribe aparte de la RPC (clientes viejos no la borran).
 
+## Sección «Perfil» (#186)
+
+- `ProfileForm` enseña los grupos de `profileGroups.ts` y abre uno cada vez, partiendo de lo guardado; guardar manda siempre el `Profile` entero (en Recomendado, con los valores vigentes), sea cual sea el grupo.
+- El aviso de basal (solo Manual) sale al guardar «Objetivo» y, desde otro grupo, solo si ese cambio mueve las kcal o el basal.
+- Un perfil nuevo no ofrece modo ni comidas: nace en Recomendado. En E2E, `createManualProfile` y `saveProfileGroup` (`e2e/helpers.ts`).

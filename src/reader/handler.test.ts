@@ -91,7 +91,7 @@ describe('handler', () => {
 describe('assertReaderAccess', () => {
   const url = (path: string) => `https://demo.test${path}`
   it('solo deja leer lo necesario y firmar fotos', () => {
-    for (const path of ['/rest/v1/reader_links', '/rest/v1/progress_photos', '/rest/v1/meal_confirmations', '/auth/v1/user']) {
+    for (const path of ['/rest/v1/reader_links', '/rest/v1/progress_photos', '/rest/v1/progress_reviews', '/rest/v1/meal_confirmations', '/auth/v1/user']) {
       expect(() => assertReaderAccess('GET', url(path))).not.toThrow()
     }
     expect(() => assertReaderAccess('POST', url('/storage/v1/object/sign/progress-photos'))).not.toThrow()
@@ -101,6 +101,7 @@ describe('assertReaderAccess', () => {
       ['POST', '/rest/v1/reader_links'],
       ['PATCH', '/rest/v1/body_measurements'],
       ['DELETE', '/rest/v1/progress_photos'],
+      ['POST', '/rest/v1/progress_reviews'],
       ['GET', '/auth/v1/admin/users'],
       ['PUT', '/auth/v1/user'],
       ['POST', '/storage/v1/object/progress-photos/x.jpg'],

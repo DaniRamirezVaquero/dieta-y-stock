@@ -939,7 +939,8 @@ export function ConfirmMealForm(props: FormProps) {
       }
       confirmedRef.current = true
       if (!editing) {
-        eatenBy.current = logs(fromPot).flatMap((log) => (log.status === 'skipped' || log.status === 'unrecorded' ? [] : [log.userId]))
+        // Fuera o saltada no llevan gesto: la tarjeta no queda «confirmada», sino sin comer.
+        eatenBy.current = logs(fromPot).flatMap((log) => (log.status === 'eaten' || log.status === 'adjusted' || log.status === 'other' ? [log.userId] : []))
       }
       for (const item of included) clearDraft(draftKey(item.member.userId, date, meal))
     }

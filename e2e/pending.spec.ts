@@ -38,6 +38,8 @@ async function shoot(page: Page, name: string, url: string, ready: () => Promise
 
 // Las comidas de un día que no es hoy vienen plegadas: se despliegan para leer cómo quedó cada una.
 async function expandMeals(page: Page) {
+  // Recién confirmada, la tarjeta está un instante bajo la tapa antes de recogerse.
+  await expect(page.locator('[data-confirm-lid]')).toHaveCount(0)
   // «Cambiar …» de la tarjeta plegada también lleva aria-expanded: solo las cabeceras de comida.
   const toggles = page.locator('article button[aria-expanded="false"]:not([aria-haspopup])').filter({ hasNotText: /^Cambiar/ })
   await expect(toggles.first()).toBeVisible()

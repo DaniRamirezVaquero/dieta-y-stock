@@ -10,6 +10,7 @@ import { FOODS, SALMON_CON_PATATA, dishItem, foodItem, makeDiet, option, slot } 
 import { DEFAULT_MEAL_TIME, DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
 import { DEFAULT_NOTIFICATION_SETTINGS } from '@/lib/notifications'
 import { formatToday, TodayPage } from './TodayPage'
+import { clearConfirmed, markConfirmed } from './today/justConfirmed'
 
 const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
@@ -211,6 +212,26 @@ describe('TodayPage', () => {
     const row = within(card).getByText('+ Batido')
     expect(row.closest('div.rounded-inner')).toHaveClass('bg-card')
     expect(card).toHaveTextContent(/35\s?g/)
+  })
+
+  it.each([
+    ['eaten' as const, true],
+    ['away' as const, false],
+  ])('al volver de confirmar (%s), la tapa cae solo si la comida queda confirmada', async (status, lid) => {
+    const log = (userId: string) => ({ userId, status, awaySize: status === 'away' ? ('normal' as const) : null, macros: null })
+    const data = dayData({ confirmations: [{ date: DAY, meal: 'lunch', missing: [], logs: [log('u1'), log('u2')] }] })
+    mocks.fetchDayData.mockResolvedValue({ data, error: null })
+    markConfirmed({ date: DAY, meal: 'lunch', userIds: ['u1', 'u2'] })
+    setup()
+
+    const card = (await screen.findByText(/^Almuerzo · /)).closest('article')!
+    const header = within(card).getByRole('button', { name: /Almuerzo/ })
+    expect(card.querySelector('[data-confirm-lid]') !== null).toBe(lid)
+    // Bajo la tapa sigue abierta; acabado el gesto queda plegada.
+    expect(header).toHaveAttribute('aria-expanded', String(lid))
+    await waitFor(() => expect(card.querySelector('[data-confirm-lid]')).toBeNull())
+    expect(header).toHaveAttribute('aria-expanded', 'false')
+    clearConfirmed()
   })
 
   it('confirmada con la whey «a ojo» (sin línea guardada), el batido añadido sigue en su panel', async () => {

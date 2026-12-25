@@ -419,17 +419,9 @@ export function TodayPage() {
                 onNotice={setAdded}
                 onChanged={day.reload}
                 rotation={userId ? { batches: day.batches, perPerson: mine && day.people.length > 1, userId } : undefined}
-                celebrating={celebration?.meal === entry.meal}
-                // Bajo la tapa sigue abierta; luego se recoge.
-                open={isMealOpen(entry.meal) || (celebration?.meal === entry.meal && celebration.phase === 'cover')}
-                onToggle={() => {
-                  // Tocarla a mitad acaba el gesto y manda el toque.
-                  if (celebration?.meal === entry.meal) {
-                    endCelebration()
-                    if (celebration.phase === 'cover') return
-                  }
-                  toggleMeal(entry.meal)
-                }}
+                celebrating={celebration?.meal === entry.meal ? { phase: celebration.phase, onEnd: endCelebration } : undefined}
+                open={isMealOpen(entry.meal)}
+                onToggle={() => toggleMeal(entry.meal)}
                 light={light}
               />,
               ]

@@ -427,8 +427,8 @@ type MealCardProps = {
   light?: Lightened
   // Batidos marcados «Tomado» desde la notificación (shakeMarkKey).
   takenShakes?: ReadonlySet<string>
-  // Recién confirmada (issue 109): cae la tapa encima.
-  celebrating?: boolean
+  // Recién confirmada (issue 109): si queda terminada, cae la tapa encima y, bajo ella (`cover`), sigue abierta.
+  celebrating?: { phase: 'cover' | 'fold' | 'bars'; onEnd: () => void }
 }
 
 // Componente de firma «Comida»: la hora, el plato y, lado a lado, lo que le toca a cada persona.
@@ -448,7 +448,7 @@ export function MealCard({
   now,
   confirmation,
   onChanged,
-  open,
+  open: wanted,
   onToggle,
   rotation,
   ref,
@@ -457,11 +457,10 @@ export function MealCard({
   onNotice,
   light,
   takenShakes,
-  celebrating = false,
+  celebrating,
 }: MealCardProps) {
   const card = useRef<HTMLElement>(null)
   useImperativeHandle(ref, () => card.current as HTMLElement, [])
-  useHeightTransition(card, `${open}|${scope}`)
   const additions = useAdditions({ householdId, onChanged, onNotice })
   // El estado de la tarjeta (terminada o no) se sabe más abajo; las filas de cada persona lo reciben en `extras`.
   const dayExtras = { view, confirmations: dayConfirmations, date, now, additions, light, takenShakes }
@@ -520,6 +519,16 @@ export function MealCard({
     uneaten === null &&
     (!entry.isFree || done.logs.every((log) => !log.auto))
   const finished = stamped || uneaten !== null
+  // Solo con la tapa: sin ella (fuera, o en «Casa» con alguien por confirmar) no hay nada que abrir y recoger.
+  const covered = stamped && celebrating?.phase === 'cover'
+  const open = wanted || covered
+  useHeightTransition(card, `${open}|${scope}`)
+  // Tocarla a mitad acaba el gesto y manda el toque.
+  const toggle = () => {
+    celebrating?.onEnd()
+    // Lo que se ve abierto bajo la tapa ya está plegado para «Hoy»: acabar el gesto lo recoge.
+    if (!covered) onToggle()
+  }
   const extras: Extras = { ...dayExtras, tinted: finished }
   const shakers = people.filter((item) => item.portions?.shake?.meal === entry.meal && !shakeLeftOut(item, entry.meal, extras))
   // Sin registro real de quien se ve: confirmada, ya no se cambia. En «Casa» no se ofrece si todos comen una opción
@@ -638,7 +647,7 @@ export function MealCard({
         struck={struckDish}
         missingBadge={confirmation ? missingBadgeText(confirmation.missing, catalog) : null}
         controls={bodyId}
-        onToggle={onToggle}
+        onToggle={toggle}
         confirmed={stamped}
         confirmedBy={confirmedBy.map(({ member, person }) => ({ userId: member.userId, name: member.displayName, person }))}
         menu={finished && headerActions.items.length > 0 ? <ConfirmedMenu actions={headerActions} /> : undefined}

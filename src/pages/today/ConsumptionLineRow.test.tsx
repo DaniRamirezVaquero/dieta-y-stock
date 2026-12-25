@@ -35,8 +35,13 @@ describe('LineRow', () => {
     expect(screen.getByText('1½')).toBeInTheDocument()
     expect(screen.getByText('puñados')).toBeInTheDocument()
     expect(screen.queryByText(/45 g/)).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Ver gramos equivalentes: 1½ puñados' }))
-    expect(screen.getByRole('tooltip')).toHaveTextContent('1½ puñados = 45 g')
+    const button = screen.getByRole('button', { name: /1½ puñados Ver gramos de Queso rallado/ })
+    await userEvent.click(button)
+    expect(screen.getByText('= 45 g')).toBeInTheDocument()
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await userEvent.click(button)
+    expect(screen.getByText('Ver gramos')).toBeInTheDocument()
+    expect(screen.queryByText('= 45 g')).not.toBeInTheDocument()
   })
 
   it('con el campo en gramos, la pista enseña los puñados de la receta', () => {

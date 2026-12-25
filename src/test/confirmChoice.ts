@@ -71,7 +71,10 @@ export async function openStock(user: UserEvent) {
 // «Sale del stock» llega plegada: se despliega para tocar lo que no falta.
 export async function expandStock(user: UserEvent) {
   await openStock(user)
-  await user.click(await screen.findByRole('button', { name: /^Ver todo lo que sale/ }))
+  await screen.findByRole('group', { name: 'Sale del stock' })
+  // Si todo pide atención (p. ej. falta todo) no hay nada que desplegar.
+  const toggle = screen.queryByRole('button', { name: /^Ver todo lo que sale/ })
+  if (toggle) await user.click(toggle)
 }
 
 // La misma opción para todas las personas a la vez (las tarjetas ya no llevan un control común).

@@ -811,6 +811,13 @@ export function ConfirmMealForm(props: FormProps) {
     )
   }
 
+  // A qué líneas de «Sale del stock» se puede subir: las que tienen campo en la tarjeta de quien come.
+  const mainFieldKeys = new Set(
+    included
+      .filter((item) => choiceOf(item) === 'eaten')
+      .flatMap((item) => mains.fieldsOf(item).flatMap((field) => field.lineKey ?? [])),
+  )
+
   const mainsOf = (item: DayPerson, own: boolean) => (
     <MainsEditor
       name={item.member.displayName}
@@ -824,6 +831,7 @@ export function ConfirmMealForm(props: FormProps) {
       fruitOf={fruitOfMain(item)}
       added={addedRows(item)}
       eye={eyeRowsOf(item)}
+      finished={new Set(finishedIds)}
       onAdd={() => setSwap({ userId: item.member.userId })}
     />
   )
@@ -948,7 +956,7 @@ export function ConfirmMealForm(props: FormProps) {
   // Mejora 45 (2): «Revisar stock» se abre solo si algo necesita atención.
   const writtenLines = outgoing.map((line) => ({ ...line, quantity: lineAmount(line, textOf(line)) ?? line.quantity }))
   const lineStocks = stockPerLine(writtenLines, day.stock, foods)
-  const shortCount = writtenLines.filter((line, index) => line.role !== 'main' && allocationText(line, lineStocks[index]).short > 0).length
+  const shortCount = writtenLines.filter((line, index) => allocationText(line, lineStocks[index]).short > 0).length
   const stockAttention =
     planError !== null
       ? 'Revisa las cantidades'
@@ -1087,6 +1095,7 @@ export function ConfirmMealForm(props: FormProps) {
               culilloOf={culillos.culilloOf}
               onToggleCulillo={toggleCulillo}
               editOf={lineEdit}
+              fieldKeys={mainFieldKeys}
             />
           )}
 

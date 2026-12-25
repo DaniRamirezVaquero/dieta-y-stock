@@ -4,6 +4,7 @@ paths:
   - "src/lib/{progressBalance,progressReviews,progressFeelings,readerDays,planMargin}*"
   - "src/pages/progress/{Balance,Feelings,useKcalProposal,KcalProposalCard}*"
   - "src/pages/reader/shared/FeedbackCard*"
+  - "src/pages/today/ReviewNotice*"
   - "supabase/migrations/*progress_reviews*.sql"
   - "supabase/tests/progress_reviews*"
 ---
@@ -17,3 +18,4 @@ paths:
 - **Propuesta de kcal**: `useKcalProposal` y `KcalProposalReady` son los de la tarjeta de Progreso. El paso se decide al abrir, para que no desaparezca al responder.
 - **Datos**: `progress_reviews`, RLS solo de la propia persona. «Terminar sin contestar» inserta una fila con nulos (sin pisar la de ese día) para que deje de resaltar; «contestada» = algún campo.
 - Aviso `progress_review` (73 H): solo la app sabe la propuesta; `syncKcalProposal` la apunta en `progress_review_pending` (personal) y el cron avisa a las 11:00 del día siguiente, una vez, y abre esta pantalla.
+- **Aviso en «Hoy»** (`today/ReviewNotice`): la propia persona, desde `next_review_on` y solo viendo hoy; abre el asistente de medidas (`/mas/progreso/revision`), no «Cómo ha ido». Se va al terminarlo (guarda la fecha siguiente).

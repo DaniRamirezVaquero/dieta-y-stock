@@ -86,7 +86,7 @@ afterEach(() => vi.useRealTimers())
 describe('TodayPage · aligerar un exceso', () => {
   it('ofrece aligerar; «Hoy no» lo calla con un «Deshacer»', async () => {
     setup(excess())
-    expect(await screen.findByText(/hoy vas a pasarte ~/)).toBeInTheDocument()
+    expect(await screen.findByText(/Hoy vas a pasarte ~/)).toBeInTheDocument()
     expect(screen.getByText('El día queda en')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Hoy no' }))
     expect(saveCompensation).toHaveBeenLastCalledWith('h1', 'u1', DAY, { choice: 'rejected' })

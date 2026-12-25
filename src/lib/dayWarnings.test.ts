@@ -129,22 +129,32 @@ describe('todayWarnings', () => {
 
 describe('warningsFragment', () => {
   it('sin avisos, nada', () => {
-    expect(warningsFragment([])).toBeNull()
+    expect(warningsFragment([], null)).toBeNull()
   })
 
   it('proteína de una o de varias personas, sin repetir y en orden', () => {
-    expect(warningsFragment([warn('Dani', 'shortfall')])).toBe('falta proteína a Dani')
+    expect(warningsFragment([warn('Dani', 'shortfall')], null)).toBe('falta proteína a Dani')
     const twice = { ...warn('Dani', 'shortfall'), key: 'otro' }
-    expect(warningsFragment([warn('Dani', 'shortfall'), twice, warn('Ana', 'shortfall')])).toBe('falta proteína a Dani y Ana')
-    expect(warningsFragment(['Dani', 'Ana', 'Leo'].map((n) => warn(n, 'shortfall')))).toBe('falta proteína a Dani, Ana y Leo')
+    expect(warningsFragment([warn('Dani', 'shortfall'), twice, warn('Ana', 'shortfall')], null)).toBe('falta proteína a Dani y Ana')
+    expect(warningsFragment(['Dani', 'Ana', 'Leo'].map((n) => warn(n, 'shortfall')), null)).toBe('falta proteína a Dani, Ana y Leo')
   })
 
   it('solo batido', () => {
-    expect(warningsFragment([warn('Dani', 'shake')])).toBe('batido sin añadir a Dani')
+    expect(warningsFragment([warn('Dani', 'shake')], null)).toBe('batido sin añadir a Dani')
   })
 
-  it('la proteína que falta pesa más que el batido y solo nombra a quien le falta', () => {
-    expect(warningsFragment([warn('Dani', 'shake'), warn('Ana', 'shortfall')])).toBe('falta proteína a Ana')
+  it('la proteína va antes que el batido de otra persona, y el batido de quien ya sale no se repite', () => {
+    expect(warningsFragment([warn('Dani', 'shake'), warn('Ana', 'shortfall')], null)).toBe('falta proteína a Ana · batido sin añadir a Dani')
+    expect(warningsFragment([warn('Ana', 'shake'), warn('Ana', 'shortfall')], null)).toBe('falta proteína a Ana')
+  })
+
+  it('a quien mira le habla de tú', () => {
+    const [dani, ana] = [warn('Dani', 'shortfall'), warn('Ana', 'shortfall')]
+    expect(warningsFragment([dani], dani.userId)).toBe('te falta proteína')
+    expect(warningsFragment([ana, dani], dani.userId)).toBe('os falta proteína a ti y a Ana')
+    expect(warningsFragment([ana], dani.userId)).toBe('falta proteína a Ana')
+    expect(warningsFragment([warn('Dani', 'shake')], dani.userId)).toBe('batido sin añadir')
+    expect(warningsFragment([warn('Dani', 'shake'), warn('Ana', 'shake')], dani.userId)).toBe('batido sin añadir a ti y a Ana')
   })
 })
 
@@ -152,11 +162,10 @@ describe('warningsFragment con proteína baja', () => {
   const low = (name: string): DayWarning => ({ key: `${name}-low`, userId: name, name, kind: 'protein_low', meal: 'snack', forecastG: 120, targetG: 140 })
 
   it('lo dice con los nombres', () => {
-    expect(warningsFragment([low('Dani'), low('Ana')])).toBe('proteína baja a Dani y Ana')
+    expect(warningsFragment([low('Dani'), low('Ana')], null)).toBe('falta proteína a Dani y Ana')
   })
 
-  it('pesa menos que faltar proteína y más que el batido sin añadir', () => {
-    expect(warningsFragment([low('Dani'), warn('Ana', 'shortfall')])).toBe('falta proteína a Ana')
-    expect(warningsFragment([warn('Ana', 'shake'), low('Dani')])).toBe('proteína baja a Dani')
+  it('es lo mismo que faltar proteína: nombra a las dos personas', () => {
+    expect(warningsFragment([low('Dani'), warn('Ana', 'shortfall')], null)).toBe('falta proteína a Dani y Ana')
   })
 })

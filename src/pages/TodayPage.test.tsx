@@ -85,7 +85,7 @@ async function expandAll() {
 
 // En un día que no es hoy los avisos de la dieta van plegados en la tarjeta de kcal.
 async function openWarnings() {
-  await userEvent.click(await screen.findByRole('button', { name: /^(Falta proteína|Batido sin añadir)/ }))
+  await userEvent.click(await screen.findByRole('button', { name: /^(Te falta proteína|Os falta proteína|Falta proteína|Batido sin añadir)/ }))
 }
 
 // Casi todo se prueba en «Casa», con las dos personas a la vista; «Mi día» tiene sus pruebas aparte.
@@ -610,6 +610,8 @@ describe('TodayPage', () => {
   })
 
   it('un envase abierto de un alimento que no caduca abierto no avisa en calabaza, solo dice que lo uses', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${DAY}T07:00:00`))
     const opened = { id: 's1', foodId: FOODS.pollo.id, dishId: null, location: 'pantry' as const, openedOn: '2026-01-01', listWeek: null, createdAt: '2026-01-01T10:00:00Z', quantity: 200 }
     mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [opened] }), error: null })
     setup()
@@ -635,6 +637,8 @@ describe('TodayPage', () => {
   })
 
   it('avisa de las raciones preparadas del plato de la comida', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${DAY}T07:00:00`))
     const prepared = { ...{ id: 's1', foodId: FOODS.pollo.id, dishId: null, location: 'fridge' as const, openedOn: '2026-01-01', listWeek: null, createdAt: '2026-01-01T10:00:00Z', quantity: 200 }, id: 's2', foodId: null, dishId: 'd-lentejas', location: 'freezer' as const, openedOn: null, quantity: 3 }
     mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [prepared] }), error: null })
     setup()
@@ -642,6 +646,18 @@ describe('TodayPage', () => {
 
     const notice = await screen.findByRole('link', { name: 'Tienes 3 raciones preparadas en el congelador' })
     expect(notice).toHaveAttribute('href', '/stock/s2')
+  })
+
+  it('en un día pasado no propone usar lo que hay ahora en casa', async () => {
+    const opened = { id: 's1', foodId: FOODS.pollo.id, dishId: null, location: 'pantry' as const, openedOn: '2026-01-01', listWeek: null, createdAt: '2026-01-01T10:00:00Z', quantity: 2000 }
+    const prepared = { ...opened, id: 's2', foodId: null, dishId: 'd-lentejas', openedOn: null, quantity: 3 }
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [opened, prepared] }), error: null })
+    setup()
+    await expandAll()
+
+    expect(await screen.findByRole('heading', { name: 'Lentejas con pollo' })).toBeInTheDocument()
+    expect(screen.queryByText(/usa el abierto/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/raciones preparadas/)).not.toBeInTheDocument()
   })
 
   it('sin stock no hay avisos en ninguna comida', async () => {
@@ -843,7 +859,8 @@ describe('TodayPage', () => {
 
     await openWarnings()
     expect(await screen.findByText(/Los platos ya llevan la ración máxima\./)).toBeInTheDocument()
-    expect(screen.getByText(/le faltan \d+ g de proteína hoy\./).textContent).toContain('A Daniel')
+    // Es quien mira, y el día no es hoy.
+    expect(screen.getByText(/^Te faltan \d+ g de proteína ese día\.$/)).toBeInTheDocument()
   })
 
   it('el aviso dice que ya cuenta el batido cuando lo lleva', async () => {
@@ -1872,7 +1889,7 @@ describe('TodayPage', () => {
       mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: PROTEIN_SHORT_PROFILES }), error: null })
       setup(`/?dia=${iso(today)}`)
 
-      const row = await screen.findByRole('link', { name: /^Falta proteína a Daniel y Laura · 2 comidas por confirmar · Ver pendientes$/ })
+      const row = await screen.findByRole('link', { name: /^Os falta proteína a ti y a Laura · 2 comidas por confirmar de días anteriores · Ver pendientes$/ })
       expect(row).toHaveAttribute('href', '/pendientes?vista=casa')
       expect(screen.queryByRole('link', { name: 'Ayer · cena' })).not.toBeInTheDocument()
     })
@@ -1883,11 +1900,20 @@ describe('TodayPage', () => {
       mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: PROTEIN_SHORT_PROFILES }), error: null })
       setup(`/?dia=${iso}`)
 
-      const row = await screen.findByRole('link', { name: 'Falta proteína a Daniel y Laura · Ver pendientes' })
+      const row = await screen.findByRole('link', { name: 'Os falta proteína a ti y a Laura · Ver pendientes' })
       expect(row).toHaveClass('bg-warning-soft')
       expect(row.querySelector('.lucide-triangle-alert')).not.toBeNull()
       expect(screen.queryByText(/le faltan \d+ g/)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /^Falta proteína/ })).not.toBeInTheDocument()
+    })
+
+    it('sin dieta para hoy sigue avisando de lo pendiente de días anteriores', async () => {
+      mocks.fetchPendingMeals.mockResolvedValue({ data: [{ date: '2026-01-05', meal: 'lunch', userIds: ['u1'] }], error: null })
+      mocks.fetchDayData.mockResolvedValue({ data: dayData({ diets: [], dietsById: new Map() }), error: null })
+      setup('/')
+
+      expect(await screen.findByRole('link', { name: /^1 comida por confirmar de días anteriores/ })).toBeInTheDocument()
+      expect(screen.getByText('Aún no hay dieta para este día')).toBeInTheDocument()
     })
 
     it('sin pendientes no sale la fila', async () => {

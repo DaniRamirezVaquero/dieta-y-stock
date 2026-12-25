@@ -70,28 +70,44 @@ export function proteinLowWarnings(view: DayView, confirmations: MealConfirmatio
   })
 }
 
-function joinNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? ''
-  return `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`
+const list = (items: string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items.at(-1)}`)
+
+type Named = { userId: string; name: string }
+
+// Las personas de esos avisos, sin repetir; quien mira, la primera.
+function peopleOf(warnings: DayWarning[], selfId: string | null): { self: boolean; others: string[] } {
+  const people = new Map(warnings.map(({ userId, name }): [string, Named] => [userId, { userId, name }]))
+  return {
+    self: selfId !== null && people.has(selfId),
+    others: [...people.values()].filter((person) => person.userId !== selfId).map((person) => person.name),
+  }
 }
 
-// Nombres sin repetir, en el orden de las personas.
-function namesOf(warnings: DayWarning[], kind: DayWarning['kind']): string[] {
-  return [...new Set(warnings.filter((warning) => warning.kind === kind).map((warning) => warning.name))]
+function proteinText({ self, others }: ReturnType<typeof peopleOf>): string {
+  if (!self) return `falta proteína a ${list(others)}`
+  return others.length === 0 ? 'te falta proteína' : `os falta proteína a ${list(['ti', ...others.map((name) => `a ${name}`)])}`
 }
 
-// Resumen en minúscula para la fila de «Hoy» («falta proteína a Ana y Leo»); la que falta en el plan pesa más que la proteína baja y esta, más que el batido.
-export function warningsFragment(warnings: DayWarning[]): string | null {
-  const short = namesOf(warnings, 'shortfall')
-  if (short.length > 0) return `falta proteína a ${joinNames(short)}`
-  const low = namesOf(warnings, 'protein_low')
-  if (low.length > 0) return `proteína baja a ${joinNames(low)}`
-  const shake = namesOf(warnings, 'shake')
-  if (shake.length > 0) return `batido sin añadir a ${joinNames(shake)}`
-  return null
+function shakeText({ self, others }: ReturnType<typeof peopleOf>): string {
+  if (!self) return `batido sin añadir a ${list(others)}`
+  return others.length === 0 ? 'batido sin añadir' : `batido sin añadir a ${list(['ti', ...others.map((name) => `a ${name}`)])}`
 }
 
-// Todos los avisos de hoy, con una sola referencia para la proteína: el objetivo y la previsión del día (lo comido más lo
+// Resumen en minúscula para la fila de «Hoy» («te falta proteína · batido sin añadir a Ana»). Que el plan no llegue o que
+// el día vaya a quedarse corto es lo mismo para quien lo lee: falta proteína. El batido sin añadir de quien ya sale
+// por la proteína no se repite: es su causa, y «Pendientes» lo explica.
+export function warningsFragment(warnings: DayWarning[], selfId: string | null): string | null {
+  const protein = warnings.filter((warning) => warning.kind !== 'shake')
+  const short = new Set(protein.map((warning) => warning.userId))
+  const shake = warnings.filter((warning) => warning.kind === 'shake' && !short.has(warning.userId))
+  const texts = [
+    ...(protein.length > 0 ? [proteinText(peopleOf(protein, selfId))] : []),
+    ...(shake.length > 0 ? [shakeText(peopleOf(shake, selfId))] : []),
+  ]
+  return texts.length > 0 ? texts.join(' · ') : null
+}
+
+// Todos los avisos de hoy (o de un día futuro), con una sola referencia para la proteína: el objetivo y la previsión del día (lo comido más lo
 // que queda). Si ya hay aviso de proteína baja, con su ayuda concreta, no se repite como «le faltan N g».
 export function todayWarnings(view: DayView, confirmations: MealConfirmation[], date: string, now: Date): DayWarning[] {
   const lows = proteinLowWarnings(view, confirmations, date, now)
@@ -99,5 +115,6 @@ export function todayWarnings(view: DayView, confirmations: MealConfirmation[], 
   const base = dayWarnings(view.people, (userId) => expectedProtein(view, confirmations, date, userId), view.menu).filter(
     (warning) => !(warning.kind === 'shortfall' && lowUsers.has(warning.userId)),
   )
-  return [...base, ...lows]
+  // Por persona, en el orden de la casa.
+  return view.people.flatMap(({ member }) => [...base, ...lows].filter((warning) => warning.userId === member.userId))
 }

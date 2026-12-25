@@ -199,7 +199,7 @@ describe('PendingPage', () => {
       mocks.fetchPendingMeals.mockResolvedValue({ data: [], error: null })
       setup({ notice: '3 comidas marcadas como fuera.' }, '?vista=casa')
 
-      expect(await screen.findByText('No tenéis nada que descongelar, comprar, revisar ni confirmar.')).toBeInTheDocument()
+      expect(await screen.findByText('No tenéis nada que descongelar, comprar ni confirmar.')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Casa' })).toHaveAttribute('aria-pressed', 'true')
     })
 
@@ -283,7 +283,7 @@ describe('PendingPage', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     expect(headings).toEqual(['Descongelar', 'Por confirmar', 'Avisos de la dieta'])
     const section = screen.getByRole('heading', { level: 2, name: 'Avisos de la dieta' }).closest('section') as HTMLElement
-    expect(within(section).getAllByRole('status')[0]).toHaveTextContent(/le faltan \d+ g de proteína hoy\./)
+    expect(within(section).getAllByRole('status')[0]).toHaveTextContent(/^Te faltan \d+ g de proteína hoy\./)
     expect(within(section).getAllByRole('status')[0]).toHaveClass('bg-warning-soft')
     expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
   })
@@ -300,7 +300,7 @@ describe('PendingPage', () => {
   it('sin avisos no sale «Avisos de la dieta» y el vacío usa el texto nuevo', async () => {
     setup()
 
-    expect(await screen.findByText('No tienes nada que descongelar, comprar, revisar ni confirmar.')).toBeInTheDocument()
+    expect(await screen.findByText('No tienes nada que descongelar, comprar ni confirmar.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Avisos de la dieta' })).not.toBeInTheDocument()
   })
 

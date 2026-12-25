@@ -21,23 +21,27 @@ type Props = {
   warnings: DayWarning[]
   // Cambia al confirmar o deshacer una comida: recuenta las pendientes.
   reloadKey: number
+  // Cambia con lo que hay en casa (p. ej. al dar un envase por acabado): recuenta lo que falta comprar.
+  stockKey?: string
   // La vista de «Hoy», que «Pendientes» conserva.
   scope: DayScope
   // En «Mi día», quien mira: solo cuentan sus comidas. null = las de la casa.
   userId: string | null
+  // Quien mira, en cualquier vista: a esa persona se le habla de tú.
+  selfId: string | null
 }
 
 // Una sola fila hacia «Pendientes», flotante encima de la lista (sticky) para que no se pase por alto: lo que hay que
 // descongelar, lo que falta comprar y las comidas por confirmar. Sin nada, no sale.
-export function PendingSummary({ householdId, today, thaw, warnings, reloadKey, scope, userId }: Props) {
+export function PendingSummary({ householdId, today, thaw, warnings, reloadKey, stockKey = '', scope, userId, selfId }: Props) {
   const state = usePendingMeals(householdId, today, reloadKey)
   // Lo que falta comprar para hoy y mañana, con el mismo cálculo que la notificación: si se descarta, aquí sigue.
-  const { missing } = useMissingShopping(householdId, today, userId, reloadKey)
+  const { missing } = useMissingShopping(householdId, today, userId, `${reloadKey}|${stockKey}`)
   const missingTexts = missingFragments(missing)
   // Si no se pueden cargar las comidas, la fila se queda con lo que ya se sabe (o no sale).
   const mealCount = state.status === 'ready' ? pendingOf(state.meals, userId).length : 0
   const hasThaw = thaw.length > 0
-  const warningText = warningsFragment(warnings)
+  const warningText = warningsFragment(warnings, selfId)
   if (!hasThaw && !warningText && missingTexts.length === 0 && mealCount === 0) return null
 
   // Por prioridad: descongelar, lo que falta comprar, avisos de la dieta, comidas. El primero va en negrita y con
@@ -46,7 +50,7 @@ export function PendingSummary({ householdId, today, thaw, warnings, reloadKey, 
     hasThaw ? thawHeadline(thaw) : null,
     ...missingTexts,
     warningText,
-    mealCount > 0 ? `${plural(mealCount, 'comida', 'comidas')} por confirmar` : null,
+    mealCount > 0 ? `${plural(mealCount, 'comida', 'comidas')} por confirmar de días anteriores` : null,
   ].filter((text): text is string => text !== null)
   const [first, ...rest] = fragments
   const alert = hasThaw || warningText !== null || missingTexts.length > 0

@@ -5,7 +5,7 @@ import { PersonDot } from '@/components/PersonDot'
 import { useCountUp } from '@/components/useCountUp'
 import { MISSING_TEXT } from '@/components/TargetSummary'
 import { Card } from '@/components/ui/card'
-import { dayWarnings, warningsFragment, type DayWarning } from '@/lib/dayWarnings'
+import { dayWarnings, todayWarnings, warningsFragment, type DayWarning } from '@/lib/dayWarnings'
 import { isNoPlanDay, type DayView } from '@/lib/dayView'
 import { extraIntakeOn } from '@/lib/extraMeals'
 import { shortfallOf } from '@/lib/fitNow'
@@ -16,6 +16,7 @@ import { dayIntake, plannedMealMacros } from '@/lib/mealIntake'
 import { PROTEIN_MEALS, proteinMealDots } from '@/lib/proteinMeals'
 import { planKcalGap } from '@/lib/planCoverage'
 import type { MealConfirmation } from '@/lib/mealLogs'
+import { todayISO } from '@/lib/dates'
 import { formatDecimal, formatSigned } from '@/lib/decimal'
 import { addMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
 import { usePersistedState, asBoolean } from '@/lib/usePersistedState'
@@ -80,10 +81,10 @@ function UnrecordedNote({ confirmations, userId }: { confirmations: MealConfirma
 }
 
 // Avisos de la dieta de otro día: una línea compacta dentro de la tarjeta que se despliega.
-function WarningsToggle({ warnings }: { warnings: DayWarning[] }) {
+function WarningsToggle({ warnings, userId }: { warnings: DayWarning[]; userId: string | null }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
-  const fragment = warningsFragment(warnings)
+  const fragment = warningsFragment(warnings, userId)
   if (!fragment) return null
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-1">
@@ -99,7 +100,7 @@ function WarningsToggle({ warnings }: { warnings: DayWarning[] }) {
         <ChevronDown className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')} strokeWidth={1.9} aria-hidden />
       </button>
       <div id={panelId} hidden={!open} className="flex flex-col gap-2 pb-1">
-        {open && <DayWarnings warnings={warnings} />}
+        {open && <DayWarnings warnings={warnings} userId={userId} isToday={false} />}
       </div>
     </div>
   )
@@ -134,9 +135,7 @@ type RowProps = {
   confirmations: MealConfirmation[]
   date: string
   now: Date
-  isToday: boolean
 }
-
 
 // Mejora 100: «Proteína por comida» con 4 puntos (desayuno, almuerzo, merienda, cena) bajo los macros.
 // Confirmada cuenta con lo registrado; sin confirmar, con lo previsto. Sin peso no sale la línea.
@@ -190,7 +189,7 @@ function ProteinMealsLine({ entry, menu, confirmations, date }: { entry: DayPers
 }
 
 // Plegada: kcal y la proteína frente a su objetivo. Un toque abre las tres barras de macros (el estado se recuerda).
-function TargetRow({ view, entry, portions, menu, people, confirmations, date, now, isToday }: RowProps) {
+function TargetRow({ view, entry, portions, menu, people, confirmations, date, now }: RowProps) {
   const { member, person } = entry
   // Fase 62: la etapa que fija el objetivo de ese día, si la hay.
   const period = entry.status.status === 'ready' ? entry.status.period : null
@@ -256,7 +255,7 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
         )}
         {open && kcalGap !== null && (
           <p className="text-label font-normal tabular-nums text-muted-foreground">
-            El plan de {isToday ? 'hoy' : 'este día'} queda {formatDecimal(kcalGap, 0)} kcal por debajo
+            El día queda {formatDecimal(kcalGap, 0)} kcal por debajo del objetivo
           </p>
         )}
       </div>
@@ -294,11 +293,19 @@ type Props = {
   date: string
   now: Date
   isToday: boolean
+  // Quien mira: a esa persona se le habla de tú.
+  userId?: string | null
 }
 
-export function DaySummary({ view, people, warningPeople = people, menu, confirmations, date, now, isToday }: Props) {
+export function DaySummary({ view, people, warningPeople = people, menu, confirmations, date, now, isToday, userId = null }: Props) {
   // Hoy los avisos van a la fila flotante y a «Pendientes»; en otros días, dentro de la tarjeta.
-  const warnings = isToday ? [] : dayWarnings(warningPeople, undefined, menu)
+  // Un día futuro mide la proteína como las tarjetas de comida, para no dar dos cifras distintas.
+  const isFuture = date > todayISO(now)
+  const warnings = isToday
+    ? []
+    : isFuture
+      ? todayWarnings({ ...view, people: warningPeople, menu }, confirmations, date, now)
+      : dayWarnings(warningPeople, undefined, menu)
 
   return (
     <Card>
@@ -317,7 +324,6 @@ export function DaySummary({ view, people, warningPeople = people, menu, confirm
                   confirmations={confirmations}
                   date={date}
                   now={now}
-                  isToday={isToday}
                 />
               ) : (
                 <>
@@ -339,7 +345,7 @@ export function DaySummary({ view, people, warningPeople = people, menu, confirm
           )
         })}
       </ul>
-      <WarningsToggle warnings={warnings} />
+      <WarningsToggle warnings={warnings} userId={userId} />
     </Card>
   )
 }

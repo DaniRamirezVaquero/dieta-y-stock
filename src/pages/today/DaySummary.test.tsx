@@ -26,7 +26,7 @@ const macroLines = (pattern: RegExp) =>
   )
 const END_OF_DAY = new Date(`${DAY}T23:00:00`)
 // La barra de kcal también dice «por debajo» a los lectores: la nota se busca entera.
-const KCAL_NOTE = /^El plan de .+ kcal por debajo$/
+const KCAL_NOTE = /^El día queda .+ kcal por debajo del objetivo$/
 const PROTEIN_SHORT = { proteinGPerKg: 3.5 }
 
 function setup(isToday: boolean, list = people(), confirmations: MealConfirmation[] = [], view = dayView(), now = END_OF_DAY) {
@@ -92,7 +92,7 @@ describe('DaySummary', () => {
     expect(toggle.querySelector('.lucide-chevron-down')).toHaveClass('rotate-180')
     const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
     expect(panel).toContainElement(screen.getAllByRole('status')[0])
-    expect(screen.getAllByRole('status')[0]).toHaveTextContent(/A Daniel le faltan \d+ g de proteína hoy\./)
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent(/A Daniel le faltan \d+ g de proteína ese día\./)
 
     await user.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -355,8 +355,8 @@ describe('DaySummary', () => {
     })
 
     it.each([
-      [true, 'El plan de hoy queda 250 kcal por debajo'],
-      [false, 'El plan de este día queda 250 kcal por debajo'],
+      [true, 'El día queda 250 kcal por debajo del objetivo'],
+      [false, 'El día queda 250 kcal por debajo del objetivo'],
     ])('con las kcal del plan cortas, una nota discreta en el panel (hoy: %s)', async (isToday, text) => {
       const user = userEvent.setup()
       setup(isToday, withFigures({}, { kcal: 1752 }))

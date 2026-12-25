@@ -150,22 +150,35 @@ export function TodayPage() {
   const requestedMeal = MEAL_ORDER.find((meal) => meal === params.get(MEAL_PARAM)) ?? null
   const nowCard = useRef<HTMLElement>(null)
 
-  const { pack: finishPack, done: packDone, dismiss: dismissPack } = useFinishPack(householdId, date, () => {
-    if (day.status !== 'loading') day.reload()
-  })
-  const packNotice = useRef<HTMLDivElement>(null)
   // Lo que se acaba de añadir a una comida o quitar de ella, con su «Deshacer» (fase 36 C).
   const [added, setAdded] = useState<AdditionNotice | null>(null)
+  const [rejectedOn, setRejectedOn] = useState<string | null>(null)
+  const { pack: finishPack, done: packDone, dismiss: dismissPack } = useFinishPack(householdId, date, () => {
+    setAdded(null)
+    setRejectedOn(null)
+    if (day.status !== 'loading') day.reload()
+  })
+  // Los avisos de «hecho» salen en el mismo sitio: el nuevo sustituye al anterior.
+  const showAdded = (notice: AdditionNotice) => {
+    dismissPack()
+    setRejectedOn(null)
+    setAdded(notice)
+  }
+  const showRejected = () => {
+    dismissPack()
+    setAdded(null)
+    setRejectedOn(date)
+  }
+  const packNotice = useRef<HTMLDivElement>(null)
   const addedNotice = useRef<HTMLDivElement>(null)
   // «Qué encaja ahora» (issue 117): lo que sobra en casa; apuntarlo se avisa como lo añadido, con «Deshacer».
-  const fitNow = useFitNow({ householdId, userId, day, today, now, onNotice: setAdded })
+  const fitNow = useFitNow({ householdId, userId, day, today, now, onNotice: showAdded })
   const undoAdded = added?.undo
   const stock = day.status === 'ready' ? day.stock : null
   // Aligerar un exceso (issue 108): la propuesta o lo aceptado de quien tiene la sesión, y el «Deshacer» de «Hoy no».
   const compensation = useCompensation(day, householdId, userId, date)
   const substituted = useSubstitutedDinner(day, householdId, userId)
   const light = compensation && userId ? { userId, actions: compensation, substituted } : undefined
-  const [rejectedOn, setRejectedOn] = useState<string | null>(null)
   const compensationNotice = useRef<HTMLDivElement>(null)
   const accepted = compensation?.accepted
   // «Aligerar» desaparece al tocarlo: el foco pasa a lo que lo sustituye.
@@ -220,7 +233,7 @@ export function TodayPage() {
         now={now}
         times={mealTimes}
         others={shown.filter((person) => person !== me).map((person) => person.member.displayName)}
-        onRejected={() => setRejectedOn(date)}
+        onRejected={showRejected}
       />
     ) : null
   // Las puntuales del día de quienes se ven, colocadas por su hora entre las comidas del plan (fase 48).
@@ -265,6 +278,21 @@ export function TodayPage() {
     view: day.status === 'ready' && isToday ? day : null,
     mealTimes: mealTimesLoaded ? mealTimes : null,
   })
+  const pendingRow =
+    householdId && isToday && day.status === 'ready' ? (
+      <PendingSummary
+        householdId={householdId}
+        today={today}
+        thaw={thaw}
+        warnings={day.menu.length > 0 ? todayWarnings(day, confirmations, date, now) : []}
+        // Cambia con cada registro: también cuando confirma la segunda persona de una comida.
+        reloadKey={day.confirmations.reduce((count, item) => count + item.logs.length, 0)}
+        stockKey={`${day.stock.length}|${day.stock.reduce((sum, item) => sum + item.quantity, 0)}`}
+        scope={scope}
+        userId={mine ? userId : null}
+        selfId={userId}
+      />
+    ) : null
 
   return (
     <>
@@ -299,6 +327,8 @@ export function TodayPage() {
           <Link to={todayLink}>Volver a hoy</Link>
         </Button>
       )}
+      {/* Sin dieta para hoy sigue quedando lo pendiente de días anteriores. */}
+      {day.status === 'ready' && day.menu.length === 0 && pendingRow && <div className="mb-2 empty:hidden">{pendingRow}</div>}
       {day.status === 'ready' && day.menu.length === 0 && (
         <NoDietCard hasDiets={day.hasDiets} isToday={date === today} back={todayLink} />
       )}
@@ -306,18 +336,7 @@ export function TodayPage() {
         <FitNowContext value={fitNow.api}>
           <div key={date} className={cn('flex flex-col gap-2', slideIn(dayDirection), firstLoad && dayDirection === null && 'stagger-in')}>
             {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
-            {householdId && isToday && (
-              <PendingSummary
-                householdId={householdId}
-                today={today}
-                thaw={thaw}
-                warnings={todayWarnings(day, confirmations, date, now)}
-                // Cambia con cada registro: también cuando confirma la segunda persona de una comida.
-                reloadKey={day.confirmations.reduce((count, item) => count + item.logs.length, 0)}
-                scope={scope}
-                userId={mine ? userId : null}
-              />
-            )}
+            {pendingRow}
             {noPlanShown.length > 0 && (
               <p className="text-body font-[650]">
                 Día sin plan
@@ -340,6 +359,7 @@ export function TodayPage() {
                 date={date}
                 now={now}
                 isToday={isToday}
+                userId={userId}
               />
             </div>
             {hasResolvableMeal({ menu: day.menu, people: day.people, confirmations }, date, now, shownIds) && (
@@ -422,7 +442,7 @@ export function TodayPage() {
                 confirmation={confirmations.find((item) => item.meal === entry.meal)}
                 view={day}
                 dayConfirmations={confirmations}
-                onNotice={setAdded}
+                onNotice={showAdded}
                 onChanged={day.reload}
                 rotation={userId ? { batches: day.batches, perPerson: mine && day.people.length > 1, userId } : undefined}
                 celebrating={celebration?.meal === entry.meal ? { phase: celebration.phase, onEnd: endCelebration } : undefined}

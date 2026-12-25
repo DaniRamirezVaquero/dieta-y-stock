@@ -119,6 +119,8 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await takeShots(page, 'anadir-error', scheme)
 
   // 7. El aviso de un envase abierto sale en «Hoy» en la comida que lo lleva (el lunes: salmón); el de la ficha lo cubre su test unitario
+  // Con el reloj en ese lunes: en un día pasado «Hoy» ya no propone usar lo que hay ahora en casa.
+  await page.clock.setFixedTime(new Date(`${currentMonday()}T07:00:00`))
   await page.goto('/stock/nuevo')
   await pickOption(page, 'Alimento', 'Salmón')
   await page.getByLabel('Cantidad').fill('300')

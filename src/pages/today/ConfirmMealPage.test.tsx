@@ -8,6 +8,7 @@ import { choose, chooseAll, chooseSize, chosen, expandStock, openStock } from '@
 import { DAY, dayData } from '@/test/dayData'
 import { FOODS, LENTEJAS_CON_POLLO, SALMON_CON_PATATA, dishItem, option } from '@/test/dayFixtures'
 import { ConfirmMealPage } from './ConfirmMealPage'
+import { clearConfirmed, peekConfirmed } from './justConfirmed'
 
 const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
@@ -139,6 +140,9 @@ describe('ConfirmMealPage', () => {
     expect(input.logs[0].macros.kcal).toBeGreaterThan(0)
     expect(input.lines.some((line: { foodId?: string }) => line.foodId === FOODS.pollo.id)).toBe(true)
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    // «Hoy» sabrá que tiene que hacer el gesto en esta comida.
+    expect(peekConfirmed(DAY)).toMatchObject({ meal: 'lunch' })
+    clearConfirmed()
   })
 
   const withByEyePollo = () => {

@@ -66,6 +66,7 @@ import type { DayPerson, DayView } from './useDayPortions'
 import { useMains } from './useMains'
 import { useOtherMeal } from './useOtherMeal'
 import { useRowEdits } from './useRowEdits'
+import { markConfirmed } from './justConfirmed'
 
 // Quien se confirma desde «Mi día» con la casilla «también»: comió lo del plan.
 const ATE_PLAN: PersonState = { choice: 'eaten', size: 'normal', estimate: EMPTY_DRAFT }
@@ -255,6 +256,8 @@ export function ConfirmMealForm(props: FormProps) {
   })
   // Si confirmar fue bien pero congelar falló, al reintentar no se vuelve a confirmar ni a mover lo ya movido.
   const confirmedRef = useRef(false)
+  // Quienes acaban de confirmar que comieron: «Hoy» hace el gesto en esa tarjeta.
+  const eatenBy = useRef<string[]>([])
   const movedRef = useRef<Set<string>>(new Set())
 
   // Lo que escribe quien come fuera se guarda en el móvil por si Android cierra la app al ir a la de Gemini.
@@ -935,6 +938,10 @@ export function ConfirmMealForm(props: FormProps) {
         return result.error.message
       }
       confirmedRef.current = true
+      if (!editing) {
+        // Fuera o saltada no llevan gesto: la tarjeta no queda «confirmada», sino sin comer.
+        eatenBy.current = logs(fromPot).flatMap((log) => (log.status === 'eaten' || log.status === 'adjusted' || log.status === 'other' ? [log.userId] : []))
+      }
       for (const item of included) clearDraft(draftKey(item.member.userId, date, meal))
     }
     for (const id of frozen) {
@@ -949,7 +956,10 @@ export function ConfirmMealForm(props: FormProps) {
       movedRef.current.add(id)
     }
     if (direct) direct.onDone(included.map((item) => item.member.userId))
-    else navigate(back)
+    else {
+      if (eatenBy.current.length > 0) markConfirmed({ date, meal, userIds: eatenBy.current })
+      navigate(back)
+    }
     return null
   }
 

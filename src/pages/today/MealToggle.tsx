@@ -40,8 +40,6 @@ const STRUCK = 'text-muted-foreground line-through decoration-muted-foreground/8
 export function MealToggle({ expanded, label, isNow, dish, dishes, uneaten = null, skipped, struck = false, missingBadge, controls, onToggle, confirmed = false, menu, confirmedBy = [] }: Props) {
   // Terminada, el plato sigue a la vista; confirmada con platos distintos, cada uno va en la fila de su persona.
   const showTitle = uneaten !== null || (confirmed ? !dishes : !expanded)
-  // Sin comer, plegada, el «⋯» hace de única señal a la derecha (como en el boceto); sin él, queda el chevron.
-  const showChevron = uneaten === null || expanded || !menu
   const toggle = (
     <button
       type="button"
@@ -96,18 +94,17 @@ export function MealToggle({ expanded, label, isNow, dish, dishes, uneaten = nul
           </Badge>
         )}
       </span>
-      {showChevron && (
-        <ChevronDown
-          className={cn(
-            'size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none',
-            expanded && 'rotate-180',
-            // Sin comer, la cabecera es alta: centrado quedaría suelto, por debajo del «⋯».
-            uneaten && menu && 'mt-3 self-start',
-          )}
-          strokeWidth={1.9}
-          aria-hidden
-        />
-      )}
+      {/* Siempre, también con «⋯»: es lo que dice que la tarjeta se puede desplegar. */}
+      <ChevronDown
+        className={cn(
+          'size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none',
+          expanded && 'rotate-180',
+          // Sin comer, la cabecera es alta: centrado quedaría suelto, por debajo del «⋯».
+          uneaten && menu && 'mt-3 self-start',
+        )}
+        strokeWidth={1.9}
+        aria-hidden
+      />
     </button>
   )
   if (!menu) return toggle

@@ -60,10 +60,10 @@ describe('MealToggle', () => {
     }
   })
 
-  it('sin comer, plegada con «⋯» no lleva chevron; sin menú o desplegada, sí', () => {
+  it('sin comer, plegada con «⋯» también lleva chevron, igual que sin menú o desplegada', () => {
     const uneaten = { kind: 'away' as const, text: 'Dani · no sale del stock' }
     const folded = setup({ uneaten, menu: <button type="button">⋯</button> })
-    expect(folded.container.querySelector('.lucide-chevron-down')).toBeNull()
+    expect(folded.container.querySelector('.lucide-chevron-down')).not.toBeNull()
     folded.unmount()
     const open = setup({ uneaten, expanded: true, menu: <button type="button">⋯</button> })
     expect(open.container.querySelector('.lucide-chevron-down')).not.toBeNull()

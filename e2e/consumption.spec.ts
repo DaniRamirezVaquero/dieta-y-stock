@@ -28,6 +28,8 @@ const mealCard = (page: Page, dish: string) =>
 // Las comidas de «Hoy» arrancan plegadas (salvo la actual): se despliega la del plato antes de usarla.
 async function expand(page: Page, dish: string) {
   await expect(page.locator('article').first()).toBeVisible()
+  // Recién confirmada, la tarjeta está un instante bajo la tapa antes de recogerse.
+  await expect(page.locator('[data-confirm-lid]')).toHaveCount(0)
   const toggle = page.locator('article button[aria-expanded="false"]').filter({ hasText: dish })
   if ((await toggle.count()) > 0) await toggle.click()
 }

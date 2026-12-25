@@ -395,6 +395,8 @@ La animación sirve a la continuidad y al acuse, nunca bloquea ni hace esperar. 
 - **Elegido que se desliza:** en la barra inferior, los segmentados y la tira de días, el fondo de la opción viaja hasta la nueva (250 ms). Las píldoras de ancho variable solo funden el color.
 - **Dirección:** al cambiar de pestaña, de día o de semana, lo nuevo entra desde el lado hacia el que se avanza, con fundido. La primera carga no se anima.
 - **Hojas inferiores:** suben desde abajo mientras el fondo se oscurece, y bajan al cerrar.
+- **Confirmar una comida (el único gesto con personalidad):** al volver a «Hoy», una tapa de táper baja sobre la tarjeta (240 ms), se dibuja el tic, la tarjeta se recoge debajo y la tapa se funde; después suben las barras del día. Acaba en 0,66 s, no recibe toques y tocar la tarjeta lo corta. Con reducir movimiento, solo el fundido con el tic ya dibujado.
+- **Plegar y desplegar tarjetas:** la altura se anima (340 ms al abrir, 220 ms al recoger). Toda tarjeta plegada lleva chevron, también con «⋯».
 - **Reducir movimiento:** nada se desplaza; queda el fundido.
 
 ## Prohibido

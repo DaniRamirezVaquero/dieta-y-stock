@@ -15,7 +15,7 @@ export function TabTransition({ children }: { children: ReactNode }) {
   const tab = tabOf(useLocation().pathname)
   const direction = useSlideDirection(tab)
   return (
-    <div key={tab} className={slideIn(direction)}>
+    <div key={tab} data-tab-enter={direction ?? undefined} className={slideIn(direction)}>
       {children}
     </div>
   )

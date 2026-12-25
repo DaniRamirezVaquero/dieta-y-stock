@@ -106,6 +106,10 @@
     .stagger-in > :nth-child(4) { animation-delay: 120ms; }
     .stagger-in > :nth-child(5) { animation-delay: 160ms; }
     .stagger-in > :nth-child(n + 6) { animation-delay: 200ms; }
+    /* Nada de esto empieza mientras la pantalla de carga lo tapa (src/lib/splash.ts). */
+    body:has(> #splash:not(.s-open)) :is(.bar-grow, .stagger-in > *, .chart-line, .chart-points) {
+        animation-play-state: paused;
+    }
     /* La línea de la gráfica se dibuja y los puntos llegan después. */
     .chart-line {
         stroke-dasharray: 1;

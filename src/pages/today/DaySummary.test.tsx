@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -176,12 +176,13 @@ describe('DaySummary', () => {
       expect(macroLines(new RegExp(String.raw`^ ?P 0/[\d.]+ g H 0/[\d.]+ g G 0/[\d.]+ g plan ${plan} kcal$`)).length).toBeGreaterThan(0)
     })
 
-    it('a la vista, lo comido en grande y el objetivo en pequeño, sin la palabra «comido»', () => {
+    it('a la vista, lo comido en grande y el objetivo en pequeño, sin la palabra «comido»', async () => {
       const list = people()
       setup(true, list, [eat('lunch', list[0].member.userId)])
       const figure = document.querySelector('[data-kcal]') as HTMLElement
       expect(figure).toHaveClass('text-section')
-      expect(figure.textContent).toMatch(/^600 \/ [\d.]+ kcal$/)
+      // La cifra cuenta desde cero al aparecer.
+      await waitFor(() => expect(figure.textContent).toMatch(/^600 \/ [\d.]+ kcal$/))
       expect(figure.firstElementChild).toHaveClass('text-label', 'text-muted-foreground')
     })
 
@@ -521,7 +522,7 @@ describe('totales honestos (issue #112)', () => {
     logs,
   })
 
-  it('con una fuera estimada y otra sin registrar: «≥» y la parte estimada, solo en esa persona', () => {
+  it('con una fuera estimada y otra sin registrar: «≥» y la parte estimada, solo en esa persona', async () => {
     const list = people()
     const [first, second] = list.map((person) => person.member.userId)
     setup(true, list, [
@@ -535,6 +536,7 @@ describe('totales honestos (issue #112)', () => {
     expect(screen.getByText(/comido al menos 400 \//)).toBeInTheDocument()
     expect(screen.getByText('~400 kcal estimadas')).toBeInTheDocument()
     expect(screen.getAllByText(/kcal estimadas/)).toHaveLength(1)
+    await waitFor(() => expect(document.querySelector('[data-kcal]')?.textContent).toMatch(/^≥ 400 \//))
     const figures = [...document.querySelectorAll('[data-kcal]')].map((node) => node.textContent)
     expect(figures[0]).toMatch(/^≥ 400 \//)
     expect(figures[1]).toMatch(/^400 \//)

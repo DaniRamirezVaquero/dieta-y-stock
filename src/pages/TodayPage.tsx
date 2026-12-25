@@ -4,6 +4,8 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { InviteCode } from '@/components/InviteCode'
 import { FloatingNotice } from '@/components/FloatingNotice'
+import { slideIn } from '@/components/motion'
+import { useSlideDirection } from '@/components/slideDirection'
 import { TodaySkeleton, TodaySubtitleSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -19,6 +21,7 @@ import { currentMeal } from '@/lib/mealSchedule'
 import { stockNotices } from '@/lib/stockView'
 import { DAY_LOAD_FAILED } from '@/lib/today'
 import { DAY_PARAM, MEAL_PARAM, ROUTES, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
+import { cn } from '@/lib/utils'
 import { todayWarnings } from '@/lib/dayWarnings'
 import { isNoPlanDay } from '@/lib/dayView'
 import { hasLog, isConfirmable } from '@/lib/pendingMeals'
@@ -132,6 +135,7 @@ export function TodayPage() {
   const requested = params.get(DAY_PARAM) ?? ''
   const date = isValidISODate(requested) ? requested : today
   const day = useDayPortions(householdId, date)
+  const dayDirection = useSlideDirection(date)
   const takenShakes = useShakeMarks(householdId, date)
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
   const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
@@ -274,7 +278,7 @@ export function TodayPage() {
         <NoDietCard hasDiets={day.hasDiets} isToday={date === today} back={todayLink} />
       )}
       {day.status === 'ready' && day.menu.length > 0 && (
-        <div className="flex flex-col gap-2">
+        <div key={date} className={cn('flex flex-col gap-2', slideIn(dayDirection))}>
           {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
           {householdId && isToday && (
             <PendingSummary
@@ -299,16 +303,19 @@ export function TodayPage() {
               )}
             </p>
           )}
-          <DaySummary
-            view={day}
-            people={shown}
-            warningPeople={day.people}
-            menu={day.menu}
-            confirmations={confirmations}
-            date={date}
-            now={now}
-            isToday={isToday}
-          />
+          {/* Con la clave, al pasar de «Mi día» a «Casa» el resumen se funde en vez de saltar. */}
+          <div key={scope} className={choosable ? 'animate-in fade-in-0 duration-250 ease-enter' : undefined}>
+            <DaySummary
+              view={day}
+              people={shown}
+              warningPeople={day.people}
+              menu={day.menu}
+              confirmations={confirmations}
+              date={date}
+              now={now}
+              isToday={isToday}
+            />
+          </div>
           {hasResolvableMeal({ menu: day.menu, people: day.people, confirmations }, date, now, shownIds) && (
             <Button asChild variant="outline" className="min-h-11 w-full">
               <Link to={resolveRangePath(scope, { from: date, to: date })}>

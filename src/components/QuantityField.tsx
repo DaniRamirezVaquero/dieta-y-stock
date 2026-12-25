@@ -6,6 +6,7 @@ import { GRAMS_UNIT, toGrams, type UnitChoice } from '@/lib/amountUnits'
 import { formatDecimal } from '@/lib/decimal'
 import { parseAmount } from '@/lib/fractions'
 import { cn } from '@/lib/utils'
+import { SHEET_MOTION, SHEET_OVERLAY } from '@/components/motion'
 
 type QuantityFieldProps = {
   value: string
@@ -132,14 +133,14 @@ export function QuantityField({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
+        <Dialog.Overlay className={SHEET_OVERLAY} />
         <Dialog.Content
           aria-modal="true"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             selectedRef.current?.focus()
           }}
-          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] max-w-[560px] flex-col gap-1 overflow-y-auto rounded-t-sheet bg-card p-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-flotante"
+          className={`${SHEET_MOTION} fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] max-w-[560px] flex-col gap-1 overflow-y-auto rounded-t-sheet bg-card p-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-flotante`}
         >
           <div className="flex items-start gap-2 pt-1 pr-1 pl-3">
             <div className="min-w-0 flex-1">

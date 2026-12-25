@@ -13,6 +13,7 @@ import { AddFoodToList } from '../AddFoodToList'
 import { ManualStep } from './ManualStep'
 import { ProductStep } from './ProductStep'
 import { SearchStep } from './SearchStep'
+import { SHEET_MOTION, SHEET_OVERLAY } from '@/components/motion'
 
 // Desde dónde se abre la hoja: el buscador, un alimento ya creado (vuelve de la pantalla de macros) o «Crear a mano».
 export type AddStart =
@@ -86,10 +87,10 @@ export function AddSheet({ householdId, open, start, foods, listWeek, onFoodAdde
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
+        <Dialog.Overlay className={SHEET_OVERLAY} />
         <Dialog.Content
           aria-describedby={undefined}
-          className={`fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] max-w-[560px] flex-col gap-3 rounded-t-sheet bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-flotante ${fixed ? 'h-[min(85dvh,640px)]' : ''}`}
+          className={`${SHEET_MOTION} fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] max-w-[560px] flex-col gap-3 rounded-t-sheet bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-flotante ${fixed ? 'h-[min(85dvh,640px)]' : ''}`}
           style={fixed && keyboard ? { bottom: keyboard.bottom, height: Math.min(keyboard.height, MAX_SHEET_HEIGHT), maxHeight: keyboard.height } : undefined}
         >
           <div className="flex items-center gap-2">

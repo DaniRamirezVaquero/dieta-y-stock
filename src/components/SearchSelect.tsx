@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { labelOfValue, searchOptions, type SearchOption } from '@/lib/optionSearch'
 import { useKeyboardViewport } from '@/lib/useKeyboardViewport'
+import { SHEET_MOTION, SHEET_OVERLAY } from '@/components/motion'
 
 // Selector CSS del disparador: las pantallas lo usan para devolver el foco sin depender de los atributos de Radix.
 export const SEARCH_SELECT_TRIGGER = '[data-search-select-trigger]'
@@ -157,13 +158,13 @@ export function SearchSelect<T extends string>({
           </div>
         )}
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
+          <Dialog.Overlay className={SHEET_OVERLAY} />
           <Dialog.Content
             onOpenAutoFocus={(event) => {
               event.preventDefault()
               inputRef.current?.focus()
             }}
-            className={`fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] max-w-[560px] flex-col gap-3 rounded-t-sheet bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-flotante ${fixedHeight ? 'h-[min(85dvh,640px)]' : ''}`}
+            className={`${SHEET_MOTION} fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] max-w-[560px] flex-col gap-3 rounded-t-sheet bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-flotante ${fixedHeight ? 'h-[min(85dvh,640px)]' : ''}`}
             style={keyboard ? { bottom: keyboard.bottom, height: Math.min(keyboard.height, MAX_SHEET_HEIGHT), maxHeight: keyboard.height } : undefined}
           >
             <div className="flex items-center justify-between gap-2">

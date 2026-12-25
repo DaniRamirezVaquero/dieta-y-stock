@@ -1,4 +1,5 @@
 import { CalendarOff, Plane, Utensils, type LucideIcon } from 'lucide-react'
+import { SlidingPill } from '@/components/SlidingPill'
 import { WEEKDAY_SHORT } from '@/lib/dietLabels'
 import { todayISO } from '@/lib/dates'
 import { dayLabel, dayMarks, marksText } from '@/lib/planWeekStatus'
@@ -18,7 +19,14 @@ type DayStripProps = {
 // y va en negrita. Un solo icono por día (sin dieta › fuera › libre). Hoy lleva un punto bajo el número y aria-current.
 export function DayStrip({ days, selected, onSelect, people = [], today = todayISO() }: DayStripProps) {
   return (
-    <div role="group" aria-label="Día de la semana" className="flex gap-0.5 rounded-control bg-secondary p-0.5 dark:bg-card">
+    <div role="group" aria-label="Día de la semana" className="relative flex gap-0.5 rounded-control bg-secondary p-0.5 dark:bg-card">
+      <SlidingPill
+        index={days.findIndex((day) => day.date === selected)}
+        count={days.length}
+        pad={2}
+        gap={2}
+        className="rounded-inner bg-card shadow-elegido dark:bg-secondary"
+      />
       {days.map((day) => {
         const isSelected = day.date === selected
         const marks = dayMarks(day, people)
@@ -33,8 +41,8 @@ export function DayStrip({ days, selected, onSelect, people = [], today = todayI
             title={marksText(marks).join(', ') || undefined}
             onClick={() => onSelect(day.date)}
             className={cn(
-              'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-inner text-muted-foreground transition-[background-color,box-shadow] duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
-              isSelected && 'bg-card text-foreground shadow-elegido dark:bg-secondary',
+              'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-inner text-muted-foreground transition-colors duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
+              isSelected && 'text-foreground',
             )}
           >
             <span aria-hidden className="text-label">

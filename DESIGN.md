@@ -387,6 +387,16 @@ Toda carga de datos de una pantalla, menú, hoja o apartado se enseña con un **
 - **Piezas:** `SkeletonFrame`, `Bar`, `SoftBar`, `Shell` y `SegmentedSkeleton` en `Skeleton.tsx`; los de cada pantalla en `screenSkeletons.tsx`.
 - **No llevan:** acciones en curso (el botón cambia a «Guardando…»), búsquedas dentro de un desplegable ya tienen sus filas grises, y avisos opcionales que pueden no salir.
 
+## Movimiento (issue 109)
+
+La animación sirve a la continuidad y al acuse, nunca bloquea ni hace esperar. Piezas compartidas en `src/components/motion.ts`, `slideDirection.ts` y `SlidingPill.tsx`.
+
+- **Curva:** `ease-enter` (`cubic-bezier(.16,1,.3,1)`), sin rebote, para entradas y desplazamientos. Las salidas son más cortas que las entradas (hoja: 300 ms al entrar, 200 ms al salir).
+- **Elegido que se desliza:** en la barra inferior, los segmentados y la tira de días, el fondo de la opción viaja hasta la nueva (250 ms). Las píldoras de ancho variable solo funden el color.
+- **Dirección:** al cambiar de pestaña, de día o de semana, lo nuevo entra desde el lado hacia el que se avanza, con fundido. La primera carga no se anima.
+- **Hojas inferiores:** suben desde abajo mientras el fondo se oscurece, y bajan al cerrar.
+- **Reducir movimiento:** nada se desplaza; queda el fundido.
+
 ## Prohibido
 
 Patrones genéricos o torpes que han salido en la app y no deben volver. Una revisión de diseño (`/impeccable critique`, `audit`, `polish`) los trata como fallos, no como gustos.

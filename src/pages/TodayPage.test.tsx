@@ -689,11 +689,23 @@ describe('TodayPage', () => {
   })
 
   it('avisa de la proteína que no llega a cubrirse', async () => {
+    // La víspera: un día pasado ya no avisa de la proteína.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(new Date(`${DAY}T10:00:00`).getTime() - 24 * 60 * 60 * 1000))
     mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: PROTEIN_SHORT_PROFILES }), error: null })
     setup()
 
     await openWarnings()
-    expect((await screen.findAllByText(/faltan \d+ g de proteína/)).length).toBeGreaterThan(0)
+    // La misma cifra que da la tarjeta de comida de ese día.
+    expect(await screen.findAllByText(/^Ese día vas a quedarte en ~\d+ g de proteína$/)).not.toHaveLength(0)
+  })
+
+  it('en un día pasado no avisa de la proteína: ya no se puede arreglar', async () => {
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: PROTEIN_SHORT_PROFILES }), error: null })
+    setup()
+
+    expect(await screen.findByText('Desayuno · 8:00')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /alta proteína/ })).not.toBeInTheDocument()
   })
 
   it('si solo faltan hidratos no avisa: son margen', async () => {
@@ -850,26 +862,6 @@ describe('TodayPage', () => {
 
     expect(await screen.findByText('Desayuno · 8:00')).toBeInTheDocument()
     expect(mocks.fetchDayData).toHaveBeenCalledTimes(2)
-  })
-
-  it('el aviso dice que los platos están en su máximo cuando es la causa', async () => {
-    const hungry = { ...DANIEL_PROFILE, proteinGPerKg: 4 }
-    mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: [hungry, dayData().profiles[1]] }), error: null })
-    setup()
-
-    await openWarnings()
-    expect(await screen.findByText(/Los platos ya llevan la ración máxima\./)).toBeInTheDocument()
-    // Es quien mira, y el día no es hoy.
-    expect(screen.getByText(/^Te faltan \d+ g de proteína ese día\.$/)).toBeInTheDocument()
-  })
-
-  it('el aviso dice que ya cuenta el batido cuando lo lleva', async () => {
-    const hungry = { ...DANIEL_PROFILE, proteinGPerKg: 4, shakeEnabled: true, shakeFoodId: FOODS.whey.id }
-    mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: [hungry, dayData().profiles[1]] }), error: null })
-    setup()
-
-    await openWarnings()
-    expect(await screen.findByText(/y ya cuenta el batido/)).toBeInTheDocument()
   })
 
   it('mejora 103: sin la comida del batido del perfil, el batido la crea y se puede confirmar', async () => {

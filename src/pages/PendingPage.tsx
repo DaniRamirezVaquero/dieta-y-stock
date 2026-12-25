@@ -9,7 +9,7 @@ import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { addDays, formatDayLong, mondayOf, todayISO } from '@/lib/dates'
-import { todayWarnings } from '@/lib/dayWarnings'
+import { shownWarnings } from '@/lib/shownWarnings'
 import { withAutoAway } from '@/lib/mealAutoAway'
 import { MEAL_LABEL, MEAL_ORDER } from '@/lib/dietLabels'
 import { missingDetail, type MissingItem } from '@/lib/missingShopping'
@@ -215,11 +215,11 @@ export function PendingPage() {
     },
   })
   const meals = usePendingMeals(householdId, today, 0)
-  const warnings =
-    day.status === 'ready' ? todayWarnings(day, withAutoAway(day, today, now), today, now) : []
   const [scope, setScope] = useDayScope()
   const { choosable, mine, shown } = scopedPeople(day.status === 'ready' ? day.people : [], scope, userId)
   const onlyUserId = mine ? userId : null
+  const warnings =
+    day.status === 'ready' ? shownWarnings(day, withAutoAway(day, today, now), today, now, { userId, mine }) : []
   // Lo que falta comprar, con el mismo cálculo que la notificación; se recuenta al confirmar (cambia el stock).
   const { missing, loaded: missingLoaded } = useMissingShopping(
     householdId,

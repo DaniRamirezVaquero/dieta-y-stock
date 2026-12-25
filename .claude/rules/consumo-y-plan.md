@@ -50,8 +50,8 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 
 ## Pantallas
 
-- Avisos de la dieta: `todayWarnings` para hoy y días futuros (misma previsión que `ProteinLowCard`), `dayWarnings` solo para pasados. El texto recibe quién mira (`selfId`/`userId`) y si es hoy; el de otra persona enlaza a «Casa», donde está su tarjeta. En un día pasado los avisos de stock son los de después de comer (`afterMealNotices`).
-- «Hoy» y «Pendientes» abren en «Mi día»; `?vista=casa` enseña la casa. **Todo enlace entre Hoy, Pendientes, ficha, confirmar y rango conserva la vista** (helpers de `routes/paths.ts`). Avisos de stock, descongelado y dieta son de la casa; lo demás va por quienes se ven.
+- Avisos de la dieta: `todayWarnings` para hoy y días futuros (misma previsión que `ProteinLowCard`); los pasados no avisan. «Hoy» y «Pendientes» pasan por `shownWarnings` (en «Mi día» solo los de quien mira; con la propuesta de aligerar sin responder, su proteína espera) y la fila, además, por `needsAttention`. El texto recibe quién mira (`selfId`/`userId`) y si es hoy; el de otra persona enlaza a «Casa», donde está su tarjeta. En un día pasado los avisos de stock son los de después de comer (`afterMealNotices`).
+- «Hoy» y «Pendientes» abren en «Mi día»; `?vista=casa` enseña la casa. **Todo enlace entre Hoy, Pendientes, ficha, confirmar y rango conserva la vista** (helpers de `routes/paths.ts`). Avisos de stock y descongelado son de la casa; lo demás va por quienes se ven.
 - `confirmMealPath`: `?para=yo|<id>`, `?como=fuera|otra|plan`, `?editar=1`, `?batido=1`.
 - `QuickConfirm` abre la revisión; solo «Saltada» confirma al instante. `DirectConfirm` es `ConfirmMealForm` sin pintar: lo que guarde el formulario vale para el toque.
 - Orden de validación = orden en pantalla: principales, «otra cosa», «Sale del stock». Botón y error en `StickySaveBar`. Con varias personas, el «¿Cómo fue?» de arriba es el único.

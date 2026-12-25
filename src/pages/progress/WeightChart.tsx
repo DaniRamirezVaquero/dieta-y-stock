@@ -52,7 +52,7 @@ export function WeightChart({ series, today, person, name, period, onPeriodChang
             </g>
           ))}
           {showTrend && shown.length > 1 && (
-            <polyline points={line} fill="none" className={lineColor} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+            <polyline points={line} pathLength={1} fill="none" className={cn('chart-line', lineColor)} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
           )}
           {showTrend && last && (
             <>

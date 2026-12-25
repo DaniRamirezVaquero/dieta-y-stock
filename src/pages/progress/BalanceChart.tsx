@@ -34,7 +34,7 @@ export function BalanceChart({ points, from, today, person, offDays }: Props) {
           </circle>
         ))}
         {points.length > 1 && (
-          <polyline points={line} fill="none" className={person === 1 ? 'stroke-person-1' : 'stroke-person-2'} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+          <polyline points={line} pathLength={1} fill="none" className={person === 1 ? 'chart-line stroke-person-1' : 'chart-line stroke-person-2'} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
         )}
       </ChartFrame>
       <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label font-normal text-muted-foreground">

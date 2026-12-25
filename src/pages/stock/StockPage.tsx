@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
+import { cn } from '@/lib/utils'
+import { useFirstLoad } from '@/components/useFirstLoad'
 import { StockSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { SearchBox } from '@/components/SearchBox'
@@ -107,6 +109,7 @@ export function StockPage() {
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
   const [params, setParams] = useSearchParams()
   const { data, loadError, reload } = useStockData(householdId)
+  const firstLoad = useFirstLoad('stock', data !== null && data !== undefined)
   const [search, setSearch] = usePersistedState('stock:search', '', { parse: (raw) => (isString(raw) ? raw : undefined) })
   const requested = params.get(LOCATION_PARAM)
   const location = isLocation(requested) ? requested : DEFAULT_LOCATION
@@ -169,7 +172,7 @@ export function StockPage() {
           </div>
         }
       />
-      <div className="flex flex-col gap-2">
+      <div className={cn('flex flex-col gap-2', firstLoad && 'stagger-in')}>
         <SearchBox label={inHouse ? 'Buscar en Casa' : '¿Tengo…?'} value={search} onChange={setSearch} />
         <Segmented
           label="Apartado"

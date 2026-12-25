@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, TrendingDown, TrendingUp, TriangleAlert, Ute
 import { Fragment, useContext, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { PersonDot } from '@/components/PersonDot'
+import { useCountUp } from '@/components/useCountUp'
 import { MISSING_TEXT } from '@/components/TargetSummary'
 import { Card } from '@/components/ui/card'
 import { dayWarnings, warningsFragment, type DayWarning } from '@/lib/dayWarnings'
@@ -197,6 +198,8 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
   const panelId = useId()
   const eaten = eatenOn({ menu, people, extraMeals: view.extraMeals }, confirmations, date, now, member.userId)
   const eatenKcal = eaten?.kcal ?? 0
+  // Lo que se ve cuenta hasta el total nuevo; el lector de pantalla oye el final.
+  const countedKcal = useCountUp(eatenKcal)
   const { target } = portions
   // Hasta dónde llegará el día si se come lo que queda del plan (lo añadido a mano cuenta como plan, fase 36 C).
   const planned = projectedDay(view, entry, confirmations, date)
@@ -222,7 +225,7 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
               comido {minimum ? 'al menos ' : ''}{formatDecimal(eatenKcal, 0)} / {formatDecimal(target.kcal, 0)} kcal
             </span>
             <span aria-hidden data-kcal className="text-section whitespace-nowrap">
-              {minimum ? '≥ ' : ''}{formatDecimal(eatenKcal, 0)}{' '}
+              {minimum ? '≥ ' : ''}{formatDecimal(countedKcal, 0)}{' '}
               <span className="text-label text-muted-foreground">/ {formatDecimal(target.kcal, 0)} kcal</span>
             </span>
             <ChevronDown

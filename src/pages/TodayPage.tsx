@@ -6,6 +6,7 @@ import { InviteCode } from '@/components/InviteCode'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { slideIn } from '@/components/motion'
 import { useSlideDirection } from '@/components/slideDirection'
+import { useFirstLoad } from '@/components/useFirstLoad'
 import { TodaySkeleton, TodaySubtitleSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -142,6 +143,7 @@ export function TodayPage() {
   const date = isValidISODate(requested) ? requested : today
   const day = useDayPortions(householdId, date)
   const dayDirection = useSlideDirection(date)
+  const firstLoad = useFirstLoad('today', day.status === 'ready')
   const takenShakes = useShakeMarks(householdId, date)
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
   const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
@@ -302,7 +304,7 @@ export function TodayPage() {
       )}
       {day.status === 'ready' && day.menu.length > 0 && (
         <FitNowContext value={fitNow.api}>
-          <div key={date} className={cn('flex flex-col gap-2', slideIn(dayDirection))}>
+          <div key={date} className={cn('flex flex-col gap-2', slideIn(dayDirection), firstLoad && dayDirection === null && 'stagger-in')}>
             {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
             {householdId && isToday && (
               <PendingSummary

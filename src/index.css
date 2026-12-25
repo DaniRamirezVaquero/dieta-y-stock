@@ -70,6 +70,58 @@
     --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Movimiento compartido (issue 109). Todo lo que desplaza va tras `no-preference`. */
+@keyframes strike-in {
+    from { text-decoration-color: transparent; }
+}
+@keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes bar-grow {
+    from { transform: scaleX(0); }
+}
+@keyframes line-draw {
+    from { stroke-dashoffset: 1; }
+}
+@keyframes shake {
+    25% { transform: translateX(-4px); }
+    50% { transform: translateX(3px); }
+    75% { transform: translateX(-2px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .strike-in {
+        animation: strike-in 280ms ease-out;
+    }
+    /* Las barras se llenan al aparecer. */
+    .bar-grow {
+        transform-origin: left;
+        animation: bar-grow 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    /* Las tarjetas de la primera carga entran una detrás de otra. */
+    .stagger-in > * {
+        animation: rise 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    .stagger-in > :nth-child(2) { animation-delay: 40ms; }
+    .stagger-in > :nth-child(3) { animation-delay: 80ms; }
+    .stagger-in > :nth-child(4) { animation-delay: 120ms; }
+    .stagger-in > :nth-child(5) { animation-delay: 160ms; }
+    .stagger-in > :nth-child(n + 6) { animation-delay: 200ms; }
+    /* La línea de la gráfica se dibuja y los puntos llegan después. */
+    .chart-line {
+        stroke-dasharray: 1;
+        animation: line-draw 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .chart-points {
+        animation: enter 250ms 450ms backwards;
+        --tw-enter-opacity: 0;
+    }
+    /* Un error al guardar se sacude una vez. */
+    form [role='alert'],
+    [data-save-bar] [role='alert'] {
+        animation: shake 250ms ease-in-out;
+    }
+}
+
 /* La tapa al confirmar (issue 109): baja en 240 ms, el tic se dibuja y se funde dejando la tarjeta terminada. */
 .confirm-lid {
     position: absolute;

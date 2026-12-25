@@ -4,6 +4,9 @@ import { fetchDishes, type Dish } from '@/lib/dishes'
 import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
 import { fetchFoods, type Food } from '@/lib/foods'
 import { fetchStock, type StockItem } from '@/lib/stock'
+import { watchWrites } from '@/lib/dataCache'
+import { recall, remember } from '@/lib/screenMemory'
+import { useDataVersion } from '@/lib/useDataVersion'
 
 export type StockData = {
   items: StockItem[]
@@ -37,9 +40,13 @@ async function loadStockData(householdId: string): Promise<StockData | null> {
   }
 }
 
-// Stock y catálogo de la casa para las pantallas de Stock.
-export function useStockData(householdId: string | null): StockState {
-  const [data, setData] = useState<StockData | null>(null)
+// Stock y catálogo de la casa para las pantallas de Stock. `live` (solo la lista): empieza por lo último que se vio y se
+// actualiza sola cuando cambian los datos; en los formularios no, para que nada cambie debajo.
+export function useStockData(householdId: string | null, { live = false } = {}): StockState {
+  const dataVersion = useDataVersion()
+  const version = live ? dataVersion : 0
+  const memoryKey = `stock|${householdId}`
+  const [data, setData] = useState<StockData | null>(() => (live ? recall(memoryKey) : null))
   const [loadError, setLoadError] = useState<string | null>(null)
   // Cada recarga lleva un número: una respuesta antigua no pisa a una más nueva.
   const latest = useRef(0)
@@ -47,25 +54,30 @@ export function useStockData(householdId: string | null): StockState {
   const reload = useCallback(async () => {
     if (!householdId) return false
     const load = ++latest.current
+    const { isCurrent } = watchWrites()
     const loaded = await loadStockData(householdId)
     if (load !== latest.current) return loaded !== null
+    if (live && loaded) remember(memoryKey, loaded, isCurrent)
     setLoadError(loaded ? null : LOAD_FAILED)
     if (loaded) setData(loaded)
     return loaded !== null
-  }, [householdId])
+  }, [householdId, live, memoryKey])
 
   useEffect(() => {
     if (!householdId) return
     let ignore = false
+    const { isCurrent } = watchWrites()
+    const load = ++latest.current
     loadStockData(householdId).then((loaded) => {
-      if (ignore) return
+      if (ignore || load !== latest.current) return
+      if (live && loaded) remember(memoryKey, loaded, isCurrent)
       setLoadError(loaded ? null : LOAD_FAILED)
       if (loaded) setData(loaded)
     })
     return () => {
       ignore = true
     }
-  }, [householdId])
+  }, [householdId, live, memoryKey, version])
 
   return { data, loadError, reload }
 }

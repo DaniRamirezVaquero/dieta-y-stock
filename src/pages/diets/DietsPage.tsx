@@ -2,6 +2,7 @@ import { ChevronRight, ClipboardList, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { useDataVersion } from '@/lib/useDataVersion'
 import { BackLink } from '@/components/BackLink'
 import { DietsSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
@@ -50,6 +51,7 @@ export function DietsPage() {
   const [diets, setDiets] = useState<DietSummary[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const version = useDataVersion()
 
   useEffect(() => {
     if (!householdId) return
@@ -62,7 +64,7 @@ export function DietsPage() {
     return () => {
       ignore = true
     }
-  }, [householdId, attempt])
+  }, [householdId, attempt, version])
 
   if (!householdId) return null
 

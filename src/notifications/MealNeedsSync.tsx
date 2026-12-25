@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useAuth } from '@/auth/useAuth'
 import { todayISO } from '@/lib/dates'
-import { syncMealNeeds } from '@/lib/mealNeedsSync'
+import { syncBackground } from '@/lib/backgroundSync'
 import { onPlanChanged } from '@/lib/scheduleSignal'
 import type { Result } from '@/lib/result'
 import { whenUncovered } from '@/lib/splash'
@@ -13,9 +13,9 @@ export const SYNC_MIN_INTERVAL_MS = 10 * 60_000
 
 type MealNeedsSyncProps = { sync?: (householdId: string, today: string) => Promise<Result<null>> }
 
-// Sin interfaz: mantiene en el servidor lo que lleva cada comida de los próximos días, que es de lo que salen los
-// avisos. Sincroniza al abrir la app (cuando se va la pantalla de carga: antes competiría con lo que se está abriendo), al volver a ella y 2 s después de cada cambio del plan o la dieta.
-export function MealNeedsSync({ sync = syncMealNeeds }: MealNeedsSyncProps) {
+// Sin interfaz: mantiene en el servidor lo que calcula la app (`syncBackground`): lo que lleva cada comida de los próximos
+// días, que es de lo que salen los avisos, lo que se apunta solo y la propuesta de kcal. Sincroniza al abrir la app (cuando se va la pantalla de carga: antes competiría con lo que se está abriendo), al volver a ella y 2 s después de cada cambio del plan o la dieta.
+export function MealNeedsSync({ sync = syncBackground }: MealNeedsSyncProps) {
   const auth = useAuth()
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
 

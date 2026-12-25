@@ -1,7 +1,7 @@
 import { addDays, mondayOf, todayISO } from '@/lib/dates'
 import { buildDayMenu, dietIdsForDay, plannedOption, type MenuEntry } from '@/lib/dayMenu'
 import type { MealType } from '@/lib/dietLabels'
-import { fetchDiet, fetchDiets, type Diet } from '@/lib/diets'
+import { fetchDietsWithDetail } from '@/lib/dietLoad'
 import { fetchMembers } from '@/lib/household'
 import { fetchMealConfirmations, type MealConfirmation } from '@/lib/mealLogs'
 import { mealTimeOf, type MealTimes } from '@/lib/mealSchedule'
@@ -92,7 +92,7 @@ export async function fetchPendingMeals(householdId: string, today: string): Pro
   const mondays = [...new Set(dates.map(mondayOf))]
   const [members, diets, plans, confirmations] = await Promise.all([
     fetchMembers(householdId),
-    fetchDiets(householdId),
+    fetchDietsWithDetail(householdId, (all) => dates.flatMap((date) => dietIdsForDay(all, date))),
     Promise.all(mondays.map((monday) => fetchPlanRecords(householdId, monday))),
     fetchMealConfirmations(householdId, dates[0], dates[dates.length - 1]),
   ])
@@ -100,13 +100,12 @@ export async function fetchPendingMeals(householdId: string, today: string): Pro
     return failure(PENDING_LOAD_FAILED)
   }
 
-  const ids = [...new Set(dates.flatMap((date) => dietIdsForDay(diets.data, date)))]
-  const details = await Promise.all(ids.map((id) => fetchDiet(id)))
-  if (details.some((detail) => detail.error)) return failure(PENDING_LOAD_FAILED)
-  const dietsById = new Map<string, Diet>(details.flatMap((detail) => (detail.data ? [[detail.data.id, detail.data] as const] : [])))
+  const { diets: summaries, details } = diets.data
+  if (!details) return failure(PENDING_LOAD_FAILED)
+  const dietsById = new Map(details.map((diet) => [diet.id, diet]))
   const choices: PlanChoice[] = plans.flatMap((plan) => plan.data?.choices ?? [])
 
-  const days = dates.map((date) => ({ date, menu: buildDayMenu(dietsById, diets.data, date, plannedOption(choices, date)) }))
+  const days = dates.map((date) => ({ date, menu: buildDayMenu(dietsById, summaries, date, plannedOption(choices, date)) }))
   const household = {
     away: plans.flatMap((plan) => plan.data?.away ?? []),
     memberIds: members.data.map((member) => member.userId),

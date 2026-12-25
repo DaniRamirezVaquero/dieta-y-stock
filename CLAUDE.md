@@ -68,6 +68,7 @@ El detalle de cada área está en `.claude/rules/` y se carga solo al tocar sus 
 - [`plan-y-rotacion.md`](.claude/rules/plan-y-rotacion.md): Plan, rotación, ausencias y opciones propias.
 - [`proteina-y-motor.md`](.claude/rules/proteina-y-motor.md): Motor de cantidades, barras de «Hoy», proteína y batido.
 - [`mercadona.md`](.claude/rules/mercadona.md): Surtido de Mercadona y Open Food Facts (fase 11).
+- [`cache-de-datos.md`](.claude/rules/cache-de-datos.md): Caché de lecturas entre pantallas, invalidación al guardar y datos frescos (issue 209).
 - [`mcp.md`](.claude/rules/mcp.md): MCP de solo lectura para Claude y Muse (fase 26, ruta B).
 - [`etapas-objetivo.md`](.claude/rules/etapas-objetivo.md): Etapas del objetivo por fechas (fase 62).
 - [`lector-nutricionista.md`](.claude/rules/lector-nutricionista.md): Acceso de solo lectura del nutricionista: invitación, informe y sus vistas (fase 59).

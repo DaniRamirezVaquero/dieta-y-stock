@@ -2,7 +2,7 @@ import { ACTIVITY_LOAD_DAYS, fetchDailyActivity } from '@/lib/activity'
 import { fetchCompensations } from '@/lib/compensationData'
 import { addDays, mondayOf } from '@/lib/dates'
 import { dietIdsForDay } from '@/lib/dayMenu'
-import { fetchDiet, fetchDiets, type Diet } from '@/lib/diets'
+import { fetchDietsWithDetail } from '@/lib/dietLoad'
 import { fetchDishes } from '@/lib/dishes'
 import { fetchFoods } from '@/lib/foods'
 import { fetchMembers } from '@/lib/household'
@@ -33,7 +33,7 @@ export async function loadHorizon(householdId: string, today: string) {
     fetchMeasurements(householdId),
     fetchDailyActivity(householdId, addDays(today, -ACTIVITY_LOAD_DAYS)),
     fetchTargetPeriods(householdId),
-    fetchDiets(householdId),
+    fetchDietsWithDetail(householdId, (all) => dates.flatMap((date) => dietIdsForDay(all, date))),
     fetchFoods(householdId),
     fetchDishes(householdId),
     Promise.all(mondays.map((monday) => fetchPlanRecords(householdId, monday))),
@@ -45,10 +45,8 @@ export async function loadHorizon(householdId: string, today: string) {
   const planParts = plans.flatMap((plan) => (plan.data ? [plan.data] : []))
   if (planParts.length !== plans.length) return null
 
-  const dietIds = [...new Set(dates.flatMap((date) => dietIdsForDay(diets.data, date)))]
-  const details = await Promise.all(dietIds.map((id) => fetchDiet(id)))
-  if (details.some((detail) => detail.error)) return null
-  const loaded = details.flatMap((detail): Diet[] => (detail.data ? [detail.data] : []))
+  const loaded = diets.data.details
+  if (!loaded) return null
 
   return {
     dates,
@@ -57,7 +55,7 @@ export async function loadHorizon(householdId: string, today: string) {
     measurements: measurements.data,
     activity: activity.data,
     periods: periods.data ?? [],
-    diets: diets.data,
+    diets: diets.data.diets,
     dietsById: new Map(loaded.map((diet) => [diet.id, diet])),
     foods: foods.data,
     dishes: dishes.data,

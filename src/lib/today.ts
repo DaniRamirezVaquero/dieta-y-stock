@@ -3,7 +3,8 @@ import { fetchCompensations, fetchLightDinnerIds } from '@/lib/compensationData'
 import type { CompensationRecord } from '@/lib/compensationRecord'
 import { addDays, mondayOf } from '@/lib/dates'
 import { dietIdsForDay } from '@/lib/dayMenu'
-import { fetchDiet, fetchDiets, type Diet, type DietSummary } from '@/lib/diets'
+import { fetchDietsWithDetail } from '@/lib/dietLoad'
+import type { Diet, DietSummary } from '@/lib/diets'
 import { fetchDishes, type Dish } from '@/lib/dishes'
 import { fetchFoods, type Food } from '@/lib/foods'
 import { fetchExtraMeals } from '@/lib/extraMealsApi'
@@ -68,7 +69,7 @@ export async function fetchDayData(householdId: string, date: string): Promise<R
     fetchMeasurements(householdId),
     fetchDailyActivity(householdId, addDays(date, -ACTIVITY_LOAD_DAYS)),
     fetchTargetPeriods(householdId),
-    fetchDiets(householdId),
+    fetchDietsWithDetail(householdId, (all) => dietIdsForDay(all, date)),
     fetchFoods(householdId),
     fetchDishes(householdId),
     fetchPlanRecords(householdId, mondayOf(date)),
@@ -89,10 +90,8 @@ export async function fetchDayData(householdId: string, date: string): Promise<R
     return failure(DAY_LOAD_FAILED)
   }
 
-  const details = await Promise.all(dietIdsForDay(diets.data, date).map((id) => fetchDiet(id)))
-  if (details.some((detail) => detail.error)) return failure(DAY_LOAD_FAILED)
-  // Una dieta borrada entre las dos cargas (data null) simplemente no aparece.
-  const loaded = details.flatMap((detail) => detail.data ?? [])
+  const loaded = diets.data.details
+  if (!loaded) return failure(DAY_LOAD_FAILED)
 
   return {
     data: {
@@ -101,7 +100,7 @@ export async function fetchDayData(householdId: string, date: string): Promise<R
       measurements: measurements.data,
       activity: activity.data,
       periods: periods.data ?? [],
-      diets: diets.data,
+      diets: diets.data.diets,
       dietsById: new Map(loaded.map((diet) => [diet.id, diet])),
       foods: foods.data,
       dishes: dishes.data,

@@ -5,6 +5,9 @@ import { Card } from '@/components/ui/card'
 import { dietTimeline, fetchDiets } from '@/lib/diets'
 import { todayISO } from '@/lib/dates'
 import { supabase } from '@/lib/supabase'
+import { watchWrites } from '@/lib/dataCache'
+import { recall, remember } from '@/lib/screenMemory'
+import { useDataVersion } from '@/lib/useDataVersion'
 import { ROUTES } from '@/routes/paths'
 
 type KitchenCounts = { dietEnd: string | null; foods: number | null; dishes: number | null; ownOptions: number | null }
@@ -29,12 +32,18 @@ async function fetchCounts(householdId: string): Promise<KitchenCounts> {
 }
 
 export function KitchenList({ householdId }: { householdId: string }) {
-  const [counts, setCounts] = useState<KitchenCounts | null>(null)
+  const [counts, setCounts] = useState<KitchenCounts | null>(() => recall(`kitchen|${householdId}`))
+  const version = useDataVersion()
   useEffect(() => {
     let ignore = false
-    void fetchCounts(householdId).then((result) => { if (!ignore) setCounts(result) })
+    const { isCurrent } = watchWrites()
+    void fetchCounts(householdId).then((result) => {
+      if (ignore) return
+      remember(`kitchen|${householdId}`, result, isCurrent)
+      setCounts(result)
+    })
     return () => { ignore = true }
-  }, [householdId])
+  }, [householdId, version])
   const dietCount = counts?.dietEnd ? `vigente hasta ${counts.dietEnd}` : undefined
   const rows = [
     { icon: BookOpen, label: 'Dietas', to: ROUTES.diets, count: dietCount },

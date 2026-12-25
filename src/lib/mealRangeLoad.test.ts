@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   fetchDiet: vi.fn(),
   fetchFoods: vi.fn(),
   fetchDishes: vi.fn(),
-  fetchPlanRecords: vi.fn(),
+  fetchPlanRange: vi.fn(),
   fetchMealConfirmations: vi.fn(),
   fetchMealAdditions: vi.fn(),
 }))
@@ -43,7 +43,7 @@ vi.mock('@/lib/dishes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/dishes')>()),
   fetchDishes: mocks.fetchDishes,
 }))
-vi.mock('@/lib/plan', () => ({ fetchPlanRecords: mocks.fetchPlanRecords }))
+vi.mock('@/lib/plan', () => ({ fetchPlanRange: mocks.fetchPlanRange }))
 vi.mock('@/lib/mealLogs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mealLogs')>()),
   fetchMealConfirmations: mocks.fetchMealConfirmations,
@@ -70,7 +70,7 @@ beforeEach(() => {
   mocks.fetchDiet.mockResolvedValue(ok(standardDiet()))
   mocks.fetchFoods.mockResolvedValue(ok(data.foods))
   mocks.fetchDishes.mockResolvedValue(ok(data.dishes))
-  mocks.fetchPlanRecords.mockResolvedValue(ok({ choices: [], away: [], batches: [] }))
+  mocks.fetchPlanRange.mockResolvedValue(ok({ choices: [], personChoices: [], away: [], batches: [] }))
   mocks.fetchMealConfirmations.mockResolvedValue(ok([]))
   mocks.fetchMealAdditions.mockResolvedValue(ok([]))
 })
@@ -86,14 +86,11 @@ describe('loadRange', () => {
     expect(mocks.fetchMealConfirmations).toHaveBeenCalledWith('h1', '2026-11-07', '2026-11-09')
   })
 
-  it('un rango que cruza dos semanas pide el plan de cada lunes y une las ausencias', async () => {
-    mocks.fetchPlanRecords.mockImplementation((_: string, monday: string) =>
-      Promise.resolve(
-        ok({ choices: [], away: [{ date: monday, meal: 'lunch', userId: 'u1' }], batches: [] }),
-      ),
-    )
+  it('un rango que cruza dos semanas pide el plan de las dos enteras de una vez', async () => {
+    const away = ['2026-11-02', '2026-11-09'].map((date) => ({ date, meal: 'lunch', userId: 'u1' }))
+    mocks.fetchPlanRange.mockResolvedValue(ok({ choices: [], personChoices: [], away, batches: [] }))
     const result = await loadRange('h1', DATES)
-    expect(mocks.fetchPlanRecords.mock.calls.map((call) => call[1])).toEqual(['2026-11-02', '2026-11-09'])
+    expect(mocks.fetchPlanRange.mock.calls).toEqual([['h1', '2026-11-02', '2026-11-15']])
     // buildDayView filtra por fecha: el lunes 9 ve su ausencia y el sábado 7 no.
     expect(result.data?.views[2].view.people[0].awayMeals).toEqual(['lunch'])
     expect(result.data?.views[0].view.people[0].awayMeals).toEqual([])
@@ -107,9 +104,7 @@ describe('loadRange', () => {
     ]
     const log = { userId: 'u1', status: 'eaten', awaySize: null, macros: null }
     const real = { date: '2026-11-08', meal: 'lunch', missing: [], logs: [log] }
-    mocks.fetchPlanRecords.mockImplementation((_: string, monday: string) =>
-      Promise.resolve(ok({ choices: [], away: monday === '2026-11-02' ? away : [], batches: [] })),
-    )
+    mocks.fetchPlanRange.mockResolvedValue(ok({ choices: [], personChoices: [], away, batches: [] }))
     mocks.fetchMealConfirmations.mockResolvedValue(ok([real]))
     const result = await loadRange('h1', DATES, new Date('2026-11-10T10:00:00'))
 
@@ -148,8 +143,8 @@ describe('loadRange', () => {
     expect((await loadRange('h1', DATES)).error).not.toBeNull()
   })
 
-  it('un fallo en el plan de una semana es un error', async () => {
-    mocks.fetchPlanRecords.mockResolvedValueOnce(ok({ choices: [], away: [], batches: [] })).mockResolvedValueOnce(fail)
+  it('un fallo en el plan es un error', async () => {
+    mocks.fetchPlanRange.mockResolvedValue(fail)
     expect((await loadRange('h1', DATES)).error).not.toBeNull()
   })
 

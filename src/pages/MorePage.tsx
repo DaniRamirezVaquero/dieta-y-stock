@@ -6,28 +6,38 @@ import { addDays, todayISO } from '@/lib/dates'
 import { fetchMembers, type Member } from '@/lib/household'
 import { fetchMeasurements, fetchProfiles, type Measurement, type Profile } from '@/lib/profiles'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
+import { watchWrites } from '@/lib/dataCache'
+import { recall, remember } from '@/lib/screenMemory'
+import { useDataVersion } from '@/lib/useDataVersion'
 import { HouseSettings } from './more/HouseSettings'
 import { KitchenList } from './more/KitchenList'
 import { MoreHeader } from './more/MoreHeader'
 import { PersonSummary } from './more/PersonSummary'
 
+type Summary = {
+  members: Member[]
+  profiles: Profile[]
+  measurements: Measurement[]
+  activity: DailyActivity[] | null
+  periods: TargetPeriod[]
+}
+
 export function MorePage() {
   const auth = useAuth()
-  const [members, setMembers] = useState<Member[]>([])
+  const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
+  // Lo de la última visita, para pintarlo ya; se actualiza por detrás.
+  const [summary, setSummary] = useState<Summary | null>(() => recall(`more|${householdId}`))
+  const [members, setMembers] = useState<Member[]>(summary?.members ?? [])
   const [membersFailed, setMembersFailed] = useState(false)
-  const [profiles, setProfiles] = useState<Profile[]>([])
-  const [measurements, setMeasurements] = useState<Measurement[]>([])
-  const [activity, setActivity] = useState<DailyActivity[] | null>([])
-  const [periods, setPeriods] = useState<TargetPeriod[]>([])
   const [failed, setFailed] = useState(false)
-  const [loaded, setLoaded] = useState(false)
+  const version = useDataVersion()
   const [selectedId, setSelectedId] = useState('')
   const today = todayISO()
-  const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
 
   useEffect(() => {
     if (!householdId) return
     let ignore = false
+    const { isCurrent } = watchWrites()
     void Promise.all([
       fetchMembers(householdId),
       fetchProfiles(householdId),
@@ -43,29 +53,33 @@ export function MorePage() {
         return
       }
       setFailed(false)
-      setProfiles(loadedProfiles.data)
-      setMeasurements(loadedMeasurements.data)
-      setActivity(loadedActivity.data)
-      setPeriods(loadedPeriods.data ?? [])
-      setLoaded(true)
+      const next: Summary = {
+        members: loadedMembers.data,
+        profiles: loadedProfiles.data,
+        measurements: loadedMeasurements.data,
+        activity: loadedActivity.data,
+        periods: loadedPeriods.data ?? [],
+      }
+      remember(`more|${householdId}`, next, isCurrent)
+      setSummary(next)
     })
     return () => { ignore = true }
-  }, [householdId, today])
+  }, [householdId, today, version])
 
   if (auth.status !== 'signedIn' || !auth.membership) return null
   const selectedMember = members.find((member) => member.userId === selectedId)
     ?? members.find((member) => member.userId === auth.session.user.id)
     ?? members[0]
-  const selectedProfile = profiles.find((profile) => profile.userId === selectedMember?.userId) ?? null
-  const selectedMeasurements = measurements.filter((measurement) => measurement.userId === selectedMember?.userId)
+  const selectedProfile = summary?.profiles.find((profile) => profile.userId === selectedMember?.userId) ?? null
+  const selectedMeasurements = (summary?.measurements ?? []).filter((measurement) => measurement.userId === selectedMember?.userId)
   const canEdit = auth.membership.role === 'admin' || selectedMember?.userId === auth.session.user.id
 
   return (
     <>
       <MoreHeader members={members} selectedId={selectedMember?.userId ?? ''} onSelect={setSelectedId} />
       {failed ? <p role="alert" className="text-body text-destructive">No hemos podido cargar el resumen.</p> : <>
-        {!loaded && <PersonSummarySkeleton />}
-        {selectedMember && loaded && <PersonSummary member={selectedMember} profile={selectedProfile} measurements={selectedMeasurements} activity={activity} periods={periods} today={today} canEdit={canEdit} />}
+        {!summary && <PersonSummarySkeleton />}
+        {selectedMember && summary && <PersonSummary member={selectedMember} profile={selectedProfile} measurements={selectedMeasurements} activity={summary.activity} periods={summary.periods} today={today} canEdit={canEdit} />}
       </>}
       <h2 className="pt-[18px] pb-2 text-section">Cocina</h2>
       <KitchenList householdId={auth.membership.householdId} />

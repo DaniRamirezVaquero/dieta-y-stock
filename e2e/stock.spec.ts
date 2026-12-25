@@ -19,6 +19,8 @@ async function takeShots(page: Page, name: string, scheme: string) {
 }
 
 test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desechar', async ({ page }, testInfo) => {
+  // Recorrido largo (27-30 s en local): con el límite por defecto de 30 s se acababa el tiempo en el paso que tocara (#200).
+  test.setTimeout(90_000)
   const stamp = `${testInfo.project.name}-${Date.now()}`
   const scheme = testInfo.project.name.includes('dark') ? 'dark' : 'light'
   await signUp(page, `stock+${stamp}@test.local`)
@@ -134,6 +136,7 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   // Con «Abierto dura» sí avisa, con su fecha límite
   await page.goto('/mas/alimentos')
   await page.getByRole('link', { name: /Salmón/ }).first().click()
+  await expect(page.getByRole('heading', { name: 'Editar alimento', level: 1 })).toBeVisible()
   await page.getByRole('button', { name: /Más ajustes/ }).click()
   await page.getByLabel('Abierto dura (días)').fill('3')
   await page.getByRole('button', { name: 'Guardar' }).click()
@@ -167,6 +170,7 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   // 9. El formato de compra del alimento
   await page.goto('/mas/alimentos')
   await page.getByRole('link', { name: /Salmón/ }).first().click()
+  await expect(page.getByRole('heading', { name: 'Editar alimento', level: 1 })).toBeVisible()
   await page.getByRole('button', { name: /Más ajustes/ }).click()
   await expect(page.getByRole('heading', { name: 'Se compra por' })).toBeVisible()
   await takeShots(page, 'alimento-compra', scheme)

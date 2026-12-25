@@ -12,8 +12,8 @@
     <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
     <!--
       Pantalla de carga: el símbolo de Táper (assets/brand/taper-icono.svg) animado solo con CSS, para verse antes de
-      que cargue ningún script. Tres fases: apertura (una vez), bucle de vapor y salida, que dispara
-      dismissSplash() (src/lib/splash.ts) cuando la sesión está resuelta. Los colores repiten los tokens del tema
+      que cargue ningún script. Tres fases: apertura (una vez), bucle de vapor y un fundido corto, que
+      dispara dismissSplash() (src/lib/splash.ts) cuando la primera pantalla está lista. Los colores repiten los tokens del tema
       (src/index.css) porque aún no ha cargado la hoja de estilos.
     -->
     <style>
@@ -32,12 +32,7 @@
       #splash .s-vapor { animation: s-loop 1.5s ease-in-out infinite; }
       #splash .s-v0 { animation-delay: 1.95s; } #splash .s-v1 { animation-delay: 2.45s; } #splash .s-v2 { animation-delay: 2.95s; }
       #splash .s-lid { transform-origin: 240px 695px; animation: s-lid-open .63s .55s ease-in-out both; }
-      #splash .s-lid-exit { transform-origin: 240px 695px; }
-      #splash .s-exit-sym { transform-origin: 548px 560px; }
-      #splash.s-exit { animation: s-bg-out .45s 1.5s ease-in-out forwards; }
-      #splash.s-exit .s-vapor-wrap { animation: s-vapor-off .9s ease-in forwards; }
-      #splash.s-exit .s-lid-exit { animation: s-lid-close .55s .3s ease-in-out forwards; }
-      #splash.s-exit .s-exit-sym { animation: s-sym-out .65s .85s forwards; }
+      #splash.s-exit { animation: s-bg-out .25s ease-out forwards; }
       @keyframes s-pop { from { opacity: 0; transform: translateY(26px) scale(.82); } to { opacity: 1; transform: none; } }
       @keyframes s-drift { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
       @keyframes s-loop {
@@ -47,19 +42,9 @@
         100% { opacity: 1; transform: none; }
       }
       @keyframes s-lid-open { from { transform: rotate(7.5deg); } to { transform: none; } }
-      @keyframes s-lid-close { from { transform: none; } to { transform: rotate(7.5deg); } }
-      @keyframes s-vapor-off { to { opacity: 0; transform: translateY(-110px); } }
-      /* El táper rebota hacia arriba y cae fuera de la pantalla antes de que el fondo se desvanezca. */
-      @keyframes s-sym-out {
-        0% { transform: none; animation-timing-function: cubic-bezier(.2, .8, .4, 1); }
-        22% { transform: translateY(-70px); animation-timing-function: cubic-bezier(.55, 0, .9, .5); }
-        100% { transform: translateY(1800px); }
-      }
       @keyframes s-bg-out { to { opacity: 0; } }
       @media (prefers-reduced-motion: reduce) {
         #splash .s-pop, #splash .s-drift, #splash .s-vapor, #splash .s-lid { animation: none; }
-          #splash.s-exit .s-vapor-wrap, #splash.s-exit .s-lid-exit, #splash.s-exit .s-exit-sym { animation: none; }
-        #splash.s-exit { animation: s-bg-out .25s ease-out forwards; }
       }
     </style>
   </head>
@@ -71,17 +56,17 @@
           <clipPath id="s-clip-tapa"><polygon points="0,0 1096,0 1096,607 0,752"/></clipPath>
           <clipPath id="s-clip-cuerpo"><rect x="0" y="700" width="1096" height="396"/></clipPath>
         </defs>
-        <g class="s-exit-sym"><g class="s-pop">
-          <g class="s-vapor-wrap">
+        <g class="s-pop">
+          <g>
             <g class="s-vapor s-v0"><g class="s-drift s-d0"><path fill="var(--s-vapor)" d="M384,298c.66,.33,1.32,.66,2,1c-.14,.8-.29,1.6-.44,2.43c-4.26,26.09-.17,50.73,15.21,72.63C409.72,385.85,419.7,396.43,431,406c.97,.82,1.94,1.64,2.93,2.49c1.09,.92,2.17,1.84,3.26,2.76c.55,.47,1.11,.94,1.68,1.43c2.78,2.34,5.56,4.68,8.36,6.98C473.94,441.68,495.27,468.7,500,504c1.51,23.27-4.55,44.97-18.8,63.64c-.4,.45-.79,.9-1.2,1.36c-.33,0-.66,0-1,0c-.01-.52-.01-.52-.08-3.16c-.96-27.45-11.7-48.57-31.43-67.57c-11.57-10.56-24.49-19.6-37.06-28.92c-29.55-21.99-53.26-46.03-61.02-83.17c-3.31-25.63,2.84-50.87,18.32-71.55c4.83-6.21,10.03-11.83,16.27-16.63Z"/></g></g>
             <g class="s-vapor s-v1"><g class="s-drift s-d1"><path fill="var(--s-vapor)" d="M558,117c-2.57,3.93-5.25,7.67-8.12,11.38c-5.03,6.66-9.44,13.64-13.76,20.78c-.96,1.58-1.95,3.13-2.96,4.68c-22.03,35.17-28.2,78.19-19.1,118.35c4.87,20.02,13.58,38.1,23.94,55.81c.45,.77,.89,1.53,1.35,2.32c7.97,13.6,16.85,26.61,25.65,39.68c25.48,37.85,49.5,81.21,40.41,128.61c-.45,2.13-.92,4.26-1.41,6.39c-.17,.73-.33,1.45-.5,2.2c-9.01,38.11-33.82,67.76-66.12,88.93c-.6,.39-1.19,.78-1.8,1.18c-2.76,1.76-4.24,2.69-7.58,2.69c1.46-4.06,3.43-7.75,5.48-11.53c8.81-16.29,15.91-33.7,16.52-52.47c.03-.68,.05-1.37,.08-2.07c.81-24.53-4.43-45.38-16.08-66.93c-.57-1.05-1.13-2.1-1.72-3.18c-7.25-12.89-16.22-24.28-25.97-35.34c-1.68-1.9-3.34-3.82-5-5.73c-2.45-2.79-4.94-5.56-7.43-8.31C478.61,397.49,464.19,380.32,452,361c-.39-.61-.77-1.22-1.17-1.85c-20.74-33.31-28.47-73.95-20.09-112.39c5.1-21.4,14.29-42.62,28.26-59.76c.74-.93,1.48-1.86,2.25-2.82c2.22-2.75,4.47-5.47,6.75-8.18c.61-.73,1.22-1.47,1.84-2.22c3.41-4.02,7-7.55,11.02-10.95c2.3-1.96,4.49-4.02,6.7-6.08c10.2-9.18,21.59-16.89,33.44-23.75c.68-.4,1.36-.79,2.06-1.2c8.12-4.7,16.31-9.16,24.88-12.99c.33-.15,.33-.15,2.02-.92c4.67-2.01,4.67-2.01,8.04-.89Z"/></g></g>
             <g class="s-vapor s-v2"><g class="s-drift s-d2"><path fill="var(--s-vapor)" d="M592,214c.99,0,1.98,0,3,0c0,.31,0,.31,.03,1.87c.24,12.62,.82,24.12,4.97,36.13c.35,1.07,.7,2.14,1.06,3.24c6.99,19.8,19.77,36.54,33.94,51.76c1.09,1.27,2.17,2.54,3.25,3.81c6.39,7.33,13.36,14.44,20.81,20.69c9.35,7.97,17.45,17.83,24.94,27.5c.4,.52,.4,.52,2.43,3.13c19.01,25.2,29.89,55.59,25.82,87.37c-.38,2.51-.8,5.01-1.25,7.5c-.2,1.1-.39,2.21-.59,3.35C702.47,499.21,673.79,529.42,642,551c-3.11,2.04-6.25,4.02-9.44,5.94c-.7,.43-1.4,.86-2.13,1.3c-4.9,2.86-4.9,2.86-7.65,2.36c-.29-.1-.29-.1-1.78-.6c.71-1.02,1.43-2.03,2.16-3.08c2.99-4.28,5.93-8.59,8.84-12.92c.33-.48,.33-.48,1.97-2.93c16.45-26.24,22.85-60.05,15.94-90.33c-5.34-20.9-16.69-39.16-29.04-56.56C601.91,367.43,583.45,340.38,576,308c-.21-.91-.43-1.83-.65-2.77c-7.04-32.41,.45-63.08,16.65-91.23Z"/></g></g>
           </g>
           <g fill="var(--s-taper)">
             <g clip-path="url(#s-clip-cuerpo)"><use href="#s-forma"/></g>
-            <g class="s-lid-exit"><g class="s-lid" clip-path="url(#s-clip-tapa)"><use href="#s-forma"/></g></g>
+            <g class="s-lid" clip-path="url(#s-clip-tapa)"><use href="#s-forma"/></g>
           </g>
-        </g></g>
+        </g>
       </svg>
     </div>
     <div id="root"></div>

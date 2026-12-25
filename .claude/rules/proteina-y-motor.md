@@ -7,6 +7,8 @@ paths:
   - "src/pages/today/{useCompensation,compensationView,CompensationNotice,Lightened}*"
   - "src/lib/{dayPortions,dayView,dayMenu,dayWarnings,dayProjection,targetTolerance,freeMealIntake,optionSearch}*"
   - "src/lib/{protein,shake,mealAdditions}*"
+  - "src/lib/{surplus,fitNow,horizonData}*"
+  - "src/pages/today/{useFitNow,fitNow,FitNow}*"
   - "src/lib/{dishSolver,dishProportion,mainKinds,portionRounding,portionUnitFit}*"
   - "src/pages/today/{DaySummary,EatenBar,MacroBars,ProteinLowCard,ProteinSuggestions,AddedRows,ShakeActions,useAdditions,useDayPortions,DayWarnings}*"
   - "src/pages/profile/**"
@@ -42,6 +44,15 @@ paths:
 - **El batido solo cuenta si se marca**: la automática no lo apunta; `detail.lines['shake:<alimento>:<persona>']` se guarda siempre (0 = no tomado); «sin marcar» (`unmarkedShake`) se suma a la previsión y se enseña aparte. Los avisos repiten `shakeLogged` en SQL (ver `notificaciones.md`).
 - `proposed` marca los batidos nacidos de una propuesta; solo esos ofrecen «Recalcular», nunca en silencio. Si la comida del batido es libre, cae a la otra o se crea como comida propia del día (`shakeCreatedMeal`).
 - Media de 7 días (`proteinWeek.ts`): solo días completos.
+
+## «Qué encaja ahora» (issue 117)
+
+- Solo hoy y por persona: previsión (`projectedDay`) con proteína bajo su margen o kcal `below`; con kcal `above` no hay nada. Botón en la tarjeta de «Hoy» y hoja inferior; en el aviso de proteína las propuestas sustituyen a la lista «Aun así faltan» (sin ellas, el aviso queda como estaba).
+- Lo que sobra (`surplus.ts`): stock menos lo que `computeNeeds` reserva a **toda la casa** de hoy a hoy + 7, más los añadidos sin confirmar y lo que cubre un equivalente aceptado. «A gusto» = reservado entero; fuera «hay / no hay», básicos, productos de casa, el batido de la persona y lo abierto caducado. El congelado cubre reservas pero no se ofrece (salvo `thawNeeded=false`).
+- Candidatos: solo lo que las dietas (con opciones propias) usan en desayuno, media mañana o merienda, o ya comido suelto (añadidos, puntuales). Nunca carne cruda ni arroz seco porque haya en casa.
+- Cada propuesta cabe sola (`fitNow.ts`): hasta 2 unidades o 20–250 g de 10 en 10, sin pasar lo que sobra, el tope de ración ni las kcal hasta +5 %.
+- Aceptar = comida puntual guardada y confirmada (sale del stock); «Deshacer» la borra. `horizonData.ts` es la carga compartida con `syncMealNeeds`.
+- Se carga solo al salir el aviso o abrir la hoja; `FitNowContext` en `TodayPage` (sin él, todo como antes).
 
 ## Aligerar un exceso (issue 108)
 

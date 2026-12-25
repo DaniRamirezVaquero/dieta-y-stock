@@ -537,3 +537,37 @@ export const ReaderInviteSkeleton = () => (
     </SkeletonFrame>
   </main>
 )
+
+// «Qué encaja ahora» (issue 117): las tres alternativas, en la hoja y en el aviso de proteína.
+function ProposalShapes({ rows }: { rows: number }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {range(rows).map((row) => (
+        <div key={row} className="flex flex-col gap-1 rounded-inner border border-border bg-card p-3">
+          <div className="flex items-center justify-between gap-3">
+            <Bar className="h-[22px]" width={width(row)} />
+            <Bar className="h-[23px] w-14 shrink-0" />
+          </div>
+          <SoftBar className="h-4 w-3/5" />
+          <SoftBar className="h-4 w-2/5" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function FitNowSheetSkeleton() {
+  return (
+    <SkeletonFrame variant="fit-now">
+      <ProposalShapes rows={3} />
+    </SkeletonFrame>
+  )
+}
+
+export function FitNowNoticeSkeleton() {
+  return (
+    <SkeletonFrame variant="fit-now-notice">
+      <ProposalShapes rows={2} />
+    </SkeletonFrame>
+  )
+}

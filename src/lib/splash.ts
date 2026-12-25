@@ -1,12 +1,40 @@
 // Pantalla de carga de index.html (#splash): se queda en bucle hasta que la app está lista y entonces hace su
 // salida y se retira del DOM. Idempotente: llamarla de nuevo, o sin pantalla de carga, no hace nada.
 const EXIT_FALLBACK_MS = 2500
+// Cuánto fundido se deja pasar antes de dar por descubierta la pantalla de debajo.
+const UNCOVER_MS = 200
+const UNCOVERED_EVENT = 'splash:uncovered'
+
+function uncover(splash: HTMLElement) {
+  if (splash.classList.contains('s-open')) return
+  splash.classList.add('s-open')
+  document.dispatchEvent(new Event(UNCOVERED_EVENT))
+}
+
+// Ejecuta `run` cuando la pantalla de carga ya no tapa la app (en el acto si no la hay): una entrada que se anima
+// debajo no la ve nadie. Las de CSS esperan con la regla de `#splash:not(.s-open)` en index.css. Devuelve cómo cancelar.
+export function whenUncovered(run: () => void): () => void {
+  const splash = document.getElementById('splash')
+  if (!splash || splash.classList.contains('s-open')) {
+    run()
+    return () => {}
+  }
+  document.addEventListener(UNCOVERED_EVENT, run, { once: true })
+  return () => document.removeEventListener(UNCOVERED_EVENT, run)
+}
 
 export function dismissSplash(): void {
   const splash = document.getElementById('splash')
   if (!splash || splash.classList.contains('s-exit')) return
   splash.classList.add('s-exit')
-  const remove = () => splash.remove()
+  const remove = () => {
+    uncover(splash)
+    splash.remove()
+  }
+  // El fondo empieza a fundirse tras el retardo de su animación: `animationstart` salta justo entonces.
+  splash.addEventListener('animationstart', (event) => {
+    if (event.target === splash) window.setTimeout(() => uncover(splash), UNCOVER_MS)
+  })
   // La animación de salida acaba en el propio contenedor (los hijos también emiten animationend).
   splash.addEventListener('animationend', (event) => {
     if (event.target === splash) remove()

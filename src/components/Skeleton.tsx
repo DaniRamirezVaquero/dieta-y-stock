@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type Ref } from 'react'
 import { cn } from '@/lib/utils'
 import type { DayScope } from '@/routes/paths'
+import { useRevealOnLeave } from './revealContent'
 
 // Esqueletos de carga (mejora 89): la estructura real de cada pantalla principal sin contenido,
 // con las superficies y tonos del tema y pulso suave. Solo aparecen si la carga pasa de un
@@ -55,8 +56,9 @@ export function Shell({
 // prefers-reduced-motion). Antes del umbral solo queda el anuncio, sin nada visible.
 export function SkeletonFrame({ variant, className, children }: { variant: string; className?: string; children: ReactNode }) {
   const shown = useDelayed()
+  const ref = useRevealOnLeave()
   return (
-    <div role="status" aria-label="Cargando…" data-skeleton={variant} className={className}>
+    <div ref={ref} role="status" aria-label="Cargando…" data-skeleton={variant} className={className}>
       {shown && (
         <div aria-hidden className="animate-pulse motion-reduce:animate-none">
           {children}

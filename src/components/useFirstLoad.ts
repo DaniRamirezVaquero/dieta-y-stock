@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { whenUncovered } from '@/lib/splash'
 
 const seen = new Set<string>()
 
@@ -9,8 +10,14 @@ export function useFirstLoad(screen: string, ready: boolean): boolean {
     if (!ready) return
     seen.add(screen)
     // Pasada la entrada, lo que aparezca después (buscar, filtrar) ya no se escalona.
-    const timer = window.setTimeout(() => setFirst(false), 700)
-    return () => window.clearTimeout(timer)
+    let timer: number | undefined
+    const cancel = whenUncovered(() => {
+      timer = window.setTimeout(() => setFirst(false), 700)
+    })
+    return () => {
+      cancel()
+      window.clearTimeout(timer)
+    }
   }, [screen, ready])
   return first
 }

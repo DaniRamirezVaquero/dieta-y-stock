@@ -397,6 +397,7 @@ La animación sirve a la continuidad y al acuse, nunca bloquea ni hace esperar. 
 - **Hojas inferiores:** suben desde abajo mientras el fondo se oscurece, y bajan al cerrar.
 - **Confirmar una comida (el único gesto con personalidad):** al volver a «Hoy», una tapa de táper baja sobre la tarjeta (240 ms), se dibuja el tic, la tarjeta se recoge debajo y la tapa se funde; después suben las barras del día. Acaba en 0,66 s, no recibe toques y tocar la tarjeta lo corta. Con reducir movimiento, solo el fundido con el tic ya dibujado.
 - **Plegar y desplegar tarjetas:** la altura se anima (340 ms al abrir, 220 ms al recoger). Toda tarjeta plegada lleva chevron, también con «⋯».
+- **Nada se anima tapado:** al irse un esqueleto, el contenido que ocupa su sitio entra con un fundido escalonado (desde el lado de la pestaña si se acaba de cambiar; si no, desde abajo). Lo hace `SkeletonFrame` solo (`revealContent.ts`): una pantalla nueva no tiene que añadir nada. Mientras la pantalla de carga tapa la app, las entradas esperan (`whenUncovered` en `src/lib/splash.ts`).
 - **Acuse y pulido:** el aviso flotante entra desde abajo y se funde al salir; las barras del día crecen y la cifra de kcal comidas cuenta; el nombre tachado en Compra aparece fundiendo la línea; el error de un formulario se sacude una vez; las líneas de las gráficas se dibujan; las listas de Hoy, Compra y Stock entran escalonadas solo la primera vez (`useFirstLoad`), nunca al hacer scroll.
 - **Reducir movimiento:** nada se desplaza; queda el fundido.
 

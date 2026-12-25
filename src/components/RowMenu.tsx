@@ -81,7 +81,7 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
           id={menuId}
           role="menu"
           aria-label={label}
-          className="absolute right-0 top-full z-20 mt-1 flex min-w-40 flex-col rounded-inner bg-card p-1 shadow-flotante ring-1 ring-border"
+          className="absolute right-0 top-full z-20 mt-1 flex min-w-40 flex-col rounded-inner bg-card p-1 shadow-flotante ring-1 ring-border origin-top-right animate-in fade-in-0 duration-150 ease-enter motion-safe:zoom-in-95"
         >
           {items.map((item) => {
             const className = cn(

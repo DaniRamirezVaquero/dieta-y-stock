@@ -18,7 +18,10 @@ import { wholeWeekReach } from '@/lib/planWholeWeek'
 import { ownOptionPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
 import { BatchEditor } from './BatchEditor'
 import { BatchSection, type SavedBatch } from './BatchSection'
+import { cn } from '@/lib/utils'
 import { DayStrip } from './DayStrip'
+import { slideIn } from '@/components/motion'
+import { useSlideDirection } from '@/components/slideDirection'
 import { MissingDietMeals } from './MissingDietMeals'
 import { mondayFromParam } from './mondayFromParam'
 import { OwnOptionForm } from './OwnOptionForm'
@@ -104,6 +107,7 @@ export function PlanPage() {
   // El día que se ve: el elegido, hoy si cae en la semana o, si no, el lunes.
   const dates = weekDates(monday)
   const activeDate = dates.includes(selectedDate) ? selectedDate : dates.includes(today) ? today : monday
+  const dayDirection = useSlideDirection(activeDate)
   const goToWeek = (target: string) => {
     // Cambiar de semana conserva el día de la semana que se estaba mirando.
     setSelectedDate(addDays(target, dates.indexOf(activeDate)))
@@ -256,35 +260,37 @@ export function PlanPage() {
             </h2>
             {activeDate === today && <span className="text-label text-muted-foreground">hoy</span>}
           </div>
-          {day && day.meals.length > 0 ? (
-            day.meals.map((meal) => (
-              <PlanMealCard
-                key={meal.meal}
-                meal={meal}
-                people={current.people}
-                busy={actions.busyKeys.includes(mealKey(meal))}
-                error={actions.mealErrors[mealKey(meal)] ?? null}
-                onChoose={actions.choose}
-                onChoosePerson={actions.choosePerson}
-                onSameForAll={actions.sameForAll}
-                onRestore={actions.restorePersons}
-                batchDishId={current.records.batches.find((batch) => batch.id === meal.batchId)?.dishId}
-                optionInfo={optionInfo}
-                viewerId={viewerId}
-                onAddOption={(target) => {
-                  actions.clearMessages()
-                  own.open(target)
-                }}
-                wholeWeekReach={meal.option ? wholeWeekReach(current.days, meal.meal, meal.option, today) : 0}
-                onWholeWeek={actions.wholeWeek}
-                onAway={actions.away}
-                ruleUserIds={current.records.ruleAway
-                  ?.filter((entry) => entry.date === meal.date && entry.meal === meal.meal)
-                  .map((entry) => entry.userId)}
-              />
-            ))
-          ) : null}
-          <MissingDietMeals date={activeDate} diets={current.diets} emptyDay={!day?.meals.length} />
+          <div key={activeDate} className={cn('flex flex-col gap-3', slideIn(dayDirection))}>
+            {day && day.meals.length > 0 ? (
+              day.meals.map((meal) => (
+                <PlanMealCard
+                  key={meal.meal}
+                  meal={meal}
+                  people={current.people}
+                  busy={actions.busyKeys.includes(mealKey(meal))}
+                  error={actions.mealErrors[mealKey(meal)] ?? null}
+                  onChoose={actions.choose}
+                  onChoosePerson={actions.choosePerson}
+                  onSameForAll={actions.sameForAll}
+                  onRestore={actions.restorePersons}
+                  batchDishId={current.records.batches.find((batch) => batch.id === meal.batchId)?.dishId}
+                  optionInfo={optionInfo}
+                  viewerId={viewerId}
+                  onAddOption={(target) => {
+                    actions.clearMessages()
+                    own.open(target)
+                  }}
+                  wholeWeekReach={meal.option ? wholeWeekReach(current.days, meal.meal, meal.option, today) : 0}
+                  onWholeWeek={actions.wholeWeek}
+                  onAway={actions.away}
+                  ruleUserIds={current.records.ruleAway
+                    ?.filter((entry) => entry.date === meal.date && entry.meal === meal.meal)
+                    .map((entry) => entry.userId)}
+                />
+              ))
+            ) : null}
+            <MissingDietMeals date={activeDate} diets={current.diets} emptyDay={!day?.meals.length} />
+          </div>
           <BatchSection
             proposals={proposals}
             saved={saved}

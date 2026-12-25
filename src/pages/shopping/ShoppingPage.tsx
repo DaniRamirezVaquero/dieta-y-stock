@@ -150,7 +150,7 @@ export function ShoppingPage() {
   const [coveredOpen, setCoveredOpen] = usePersistedState('shopping:coveredOpen', false, { parse: asBoolean })
   // Panel para apuntar cosas de la casa que no vienen de la dieta.
   // La hoja del «+»: cada apertura lleva una clave nueva para que arranque limpia.
-  const [addSheet, setAddSheet] = useState<{ key: number; start: AddStart } | null>(null)
+  const [addSheet, setAddSheet] = useState<{ key: number; start: AddStart; closed?: boolean } | null>(null)
   const openAdd = (start: AddStart = { kind: 'search' }) => setAddSheet((now) => ({ key: (now?.key ?? 0) + 1, start }))
   // El panel abierto debajo de una fila: uno solo en toda la lista; abrir otro reemplaza al anterior.
   const [openPanel, setOpenPanel] = useState<{ key: string; panel: RowPanel } | null>(null)
@@ -853,7 +853,7 @@ export function ShoppingPage() {
         <AddSheet
           key={addSheet.key}
           householdId={householdId}
-          open={!newFood.creating}
+          open={!newFood.creating && !addSheet.closed}
           start={addSheet.start}
           foods={[...foods.values()]}
           listWeek={statics.range.mondays[0]}
@@ -869,7 +869,8 @@ export function ShoppingPage() {
             toAdd.current = null
             newFood.create(prefill, (food) => void addCreated(food))
           }}
-          onClose={() => setAddSheet(null)}
+          // Sigue montada al cerrar para que se vea salir; al abrirla otra vez cambia la clave y empieza de cero.
+          onClose={() => setAddSheet((now) => now && { ...now, closed: true })}
         />
       )}
       {pastWeek ? (

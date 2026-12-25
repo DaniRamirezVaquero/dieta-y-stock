@@ -7,6 +7,7 @@ import { syncKcalProposal } from '@/lib/kcalProposalSync'
 import { syncMealDefaults } from '@/lib/mealDefaultsSync'
 import { MealNeedsSync } from '@/notifications/MealNeedsSync'
 import { NativePushSync } from '@/notifications/NativePushSync'
+import { TabTransition } from './TabTransition'
 
 // El proveedor de la importación vive aquí, por encima de las rutas: cambiar de pantalla no la para.
 export function AppLayout() {
@@ -21,12 +22,14 @@ export function AppLayout() {
       <ScrollRestoration />
       <NativePushSync />
       <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col print:block print:min-h-0 print:max-w-none">
-        <main className="flex-1 px-4 pt-[calc(24px+max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)))] pb-[calc(96px+env(safe-area-inset-bottom))] print:p-0">
+        <main className="flex-1 overflow-x-clip px-4 pt-[calc(24px+max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)))] pb-[calc(96px+env(safe-area-inset-bottom))] print:p-0">
           {/* `contents`: la franja es pegajosa respecto a <main>, no a este envoltorio. */}
           <div className="contents print:hidden">
             <ImportStatusBar />
           </div>
-          <Outlet />
+          <TabTransition>
+            <Outlet />
+          </TabTransition>
         </main>
         <BottomNav />
       </div>

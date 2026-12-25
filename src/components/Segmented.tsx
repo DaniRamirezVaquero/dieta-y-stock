@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { SlidingPill } from './SlidingPill'
 
 type SegmentedProps<T extends string> = {
   options: ReadonlyArray<{ value: T; label: string; leading?: ReactNode }>
@@ -38,21 +39,29 @@ export function Segmented<T extends string>({
         aria-label={showLabel ? undefined : label}
         aria-labelledby={showLabel ? labelId : undefined}
         className={cn(
-          'rounded-control p-1',
+          'relative rounded-control p-1',
           twoColumns ? 'grid grid-cols-2 gap-1' : 'flex',
           // En oscuro el carril de página es surface-dark: background-dark se fundiría con la página.
           inPanel ? 'bg-background' : 'bg-secondary dark:bg-card',
         )}
       >
+        <SlidingPill
+          index={options.findIndex((option) => option.value === value)}
+          count={options.length}
+          columns={twoColumns ? 2 : options.length}
+          pad={4}
+          gap={twoColumns ? 4 : 0}
+          className="rounded-inner bg-card shadow-elegido dark:bg-secondary"
+        />
         {options.map((option) => (
           <button
             key={option.value}
             type="button"
             aria-pressed={option.value === value}
             onClick={() => onChange(option.value)}
-              className={cn(
-              'inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-inner px-2 text-sm font-[650] text-muted-foreground transition-[background-color,box-shadow] duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
-              option.value === value && 'bg-card text-foreground shadow-elegido dark:bg-secondary',
+            className={cn(
+              'relative inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-inner px-2 text-sm font-[650] text-muted-foreground transition-colors duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
+              option.value === value && 'text-foreground',
             )}
           >
             {option.leading}<span className="truncate">{option.label}</span>

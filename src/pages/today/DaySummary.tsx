@@ -1,5 +1,5 @@
-import { ChevronDown, ChevronRight, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react'
-import { Fragment, useId, useState } from 'react'
+import { ChevronDown, ChevronRight, TrendingDown, TrendingUp, TriangleAlert, Utensils } from 'lucide-react'
+import { Fragment, useContext, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { PersonDot } from '@/components/PersonDot'
 import { MISSING_TEXT } from '@/components/TargetSummary'
@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card'
 import { dayWarnings, warningsFragment, type DayWarning } from '@/lib/dayWarnings'
 import { isNoPlanDay, type DayView } from '@/lib/dayView'
 import { extraIntakeOn } from '@/lib/extraMeals'
+import { shortfallOf } from '@/lib/fitNow'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { projectedDay } from '@/lib/dayProjection'
 import { estimatedEatenOn, unrecordedCount } from '@/lib/honestTotals'
@@ -21,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { profilePath, progressPath } from '@/routes/paths'
 import { DayWarnings } from './DayWarnings'
 import { EatenBar } from './EatenBar'
+import { FitNowContext } from './fitNowContext'
 import { MacroBars } from './MacroBars'
 import type { DayPerson } from './useDayPortions'
 
@@ -259,6 +261,24 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
   )
 }
 
+// «Qué encaja ahora» (issue 117): discreto, solo hoy y a quien le falta.
+function FitNowButton({ view, entry, confirmations, date }: { view: DayView; entry: DayPerson; confirmations: MealConfirmation[]; date: string }) {
+  const fit = useContext(FitNowContext)
+  if (!fit || date !== fit.today || !shortfallOf(view, entry, confirmations, date)) return null
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => fit.open(entry.member.userId)}
+      className="flex min-h-11 w-full items-center gap-2 rounded-inner text-left text-body font-[650] text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+    >
+      <Utensils className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />
+      <span className="min-w-0 flex-1">Qué encaja ahora</span>
+      <ChevronRight className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />
+    </button>
+  )
+}
+
 type Props = {
   // El día, para sugerir qué añadir con lo que hay en casa (fase 36 C).
   view: DayView
@@ -310,6 +330,7 @@ export function DaySummary({ view, people, warningPeople = people, menu, confirm
                 </>
               )}
               <UnrecordedNote confirmations={confirmations} userId={member.userId} />
+              {isToday && <FitNowButton view={view} entry={entry} confirmations={confirmations} date={date} />}
               {isToday && entry.trend && <TrendLink trend={entry.trend} userId={member.userId} />}
             </li>
           )

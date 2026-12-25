@@ -1,7 +1,10 @@
 import { GlassWater } from 'lucide-react'
+import { useContext, useEffect } from 'react'
+import { FitNowNoticeSkeleton } from '@/components/screenSkeletons'
 import { Button } from '@/components/ui/button'
 import { todayISO } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
+import { fitNow, shortfallOf } from '@/lib/fitNow'
 import { SHORTFALL_SHOW_G } from '@/lib/dayWarnings'
 import type { DayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
@@ -9,6 +12,8 @@ import { shakeAdditionOf } from '@/lib/mealAdditionsView'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { proteinLow } from '@/lib/proteinForecast'
 import { proteinSuggestions } from '@/lib/proteinSuggestions'
+import { FitNowContext } from './fitNowContext'
+import { FitNowProposals } from './FitNowProposals'
 import { ProteinSuggestions } from './ProteinSuggestions'
 import { doseText, type AdditionApi } from './useAdditions'
 import type { DayPerson } from './useDayPortions'
@@ -28,12 +33,35 @@ type Props = {
 // que ya llevaba el plan) y, si ni así llega, qué añadir de lo que hay en casa. Un solo botón principal: el aviso usa «outline».
 export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, date, now, additions }: Props) {
   const { userId, displayName } = person.member
+  const fit = useContext(FitNowContext)
   const low = proteinLow(view, confirmations, date, now, userId)
-  if (!low || low.meal !== cardMeal) return null
+  const shown = low !== null && low.meal === cardMeal
+  // Lo que sobra en casa (issue 117), solo hoy y si no se pasa ya de kcal: entonces reemplaza a la lista de siempre.
+  const shortfall = shown && fit && date === fit.today ? shortfallOf(view, person, confirmations, date) : null
+  const wanted = shortfall !== null
+  const request = fit?.request
+  useEffect(() => {
+    if (wanted) request?.()
+  }, [wanted, request])
+  if (!low || !shown) return null
   const { dose, meal } = low
   const stillMissing = low.missingAfterShakeG >= SHORTFALL_SHOW_G
   const suggestions = stillMissing ? proteinSuggestions(view, person, confirmations, date, low.missingAfterShakeG) : null
   const current = shakeAdditionOf(person)
+  const surplusLoading = wanted && (fit?.state.status === 'idle' || fit?.state.status === 'loading')
+  const proposals =
+    shortfall && fit?.state.status === 'ready'
+      ? fitNow({
+          shortfall,
+          surplus: fit.state.data.surplus,
+          candidates: fit.state.data.candidates,
+          foods: view.catalog.foods,
+          shakeFoodId: person.profile?.shakeFoodId ?? null,
+          today: fit.today,
+        }).proposals.filter((proposal) => proposal.proteinG >= SHORTFALL_SHOW_G)
+      : []
+  const self = userId === fit?.userId
+  const lead = self ? (dose ? 'O come ahora' : 'Come ahora') : dose ? 'O puede comer ahora' : 'Puede comer ahora'
 
   return (
     <div role="status" className="flex flex-col gap-2.5 rounded-card bg-warning-soft p-3 text-body text-warning-foreground">
@@ -63,7 +91,19 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
           {low.upgrade ? 'Subir el batido' : 'Añadir batido'} · {doseText(dose.grams)}
         </Button>
       )}
-      {stillMissing && suggestions && suggestions.kind !== 'no_meal' && (
+      {surplusLoading && <FitNowNoticeSkeleton />}
+      {fit && proposals.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p>{lead} algo que sobra en casa:</p>
+          <FitNowProposals proposals={proposals} disabled={fit.busy} onAccept={(proposal) => void fit.accept(person, proposal)} />
+          {fit.error && (
+            <p role="alert" className="text-body text-destructive">
+              {fit.error}
+            </p>
+          )}
+        </div>
+      )}
+      {!surplusLoading && proposals.length === 0 && stillMissing && suggestions && suggestions.kind !== 'no_meal' && (
         <div className="flex flex-col gap-2">
           <p>{dose ? 'Aun así faltan' : 'Faltan'} ~{formatDecimal(low.missingAfterShakeG, 0)} g:</p>
           <ProteinSuggestions result={suggestions} person={person} date={date} additions={additions} />

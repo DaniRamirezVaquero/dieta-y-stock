@@ -5,21 +5,38 @@ import { fetchMyReaderAccess, type ReaderAccess } from '@/lib/reader'
 import { releaseThisDevice } from '@/lib/notifications'
 import { supabase } from '@/lib/supabase'
 import { AuthContext, type AuthContextValue } from './authContext'
+import { forgetMembership, readMembership, rememberMembership } from './membershipCache'
 
 type SessionState = Session | null | undefined // undefined = aún cargando
 type MembershipState = { userId: string; membership: Membership | null; reader: ReaderAccess | null; failed: boolean } | null
 
+// Lo recordado de la última vez: vale mientras llega la respuesta de verdad, y solo para la misma persona.
+function remembered(): MembershipState {
+  const stored = readMembership()
+  return stored && { ...stored, reader: null, failed: false }
+}
+
+const sameMembership = (a: Membership, b: Membership) =>
+  a.householdId === b.householdId && a.householdName === b.householdName && a.role === b.role && a.displayName === b.displayName
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionState>(undefined)
-  const [loaded, setLoaded] = useState<MembershipState>(null)
+  const [loaded, setLoaded] = useState<MembershipState>(remembered)
   const userId = session?.user.id
 
   useEffect(() => {
     let ignore = false
     supabase.auth.getSession().then(({ data }) => {
-      if (!ignore) setSession(data.session)
+      if (ignore) return
+      if (!data.session) forgetMembership()
+      setSession(data.session)
     })
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+      // También si la sesión caduca o se cierra desde otro sitio.
+      if (!next) {
+        forgetMembership()
+        setLoaded(null)
+      }
       setSession(next)
     })
     return () => {
@@ -35,7 +52,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await fetchMyMembership(id)
     // Quien no tiene casa puede ser el nutricionista de alguien.
     const access = error || data ? null : await fetchMyReaderAccess()
-    if (!isStale() && current === lastLoad.current) setLoaded({ userId: id, membership: data, reader: access?.data ?? null, failed: error !== null || Boolean(access?.error) })
+    if (isStale() || current !== lastLoad.current) return
+    const failed = error !== null || Boolean(access?.error)
+    if (!failed) rememberMembership(id, data)
+    setLoaded((shown) => {
+      const kept = shown?.userId === id && !shown.failed ? shown.membership : null
+      // Con la casa ya a la vista, un fallo no la quita y una respuesta igual no repinta nada.
+      if (kept && (failed || (data && sameMembership(kept, data)))) return shown
+      return { userId: id, membership: data, reader: access?.data ?? null, failed }
+    })
   }, [])
 
   useEffect(() => {

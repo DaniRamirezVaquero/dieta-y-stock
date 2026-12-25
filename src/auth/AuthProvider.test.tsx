@@ -44,6 +44,7 @@ function Probe() {
 
 describe('AuthProvider', () => {
   beforeEach(() => {
+    localStorage.clear()
     Object.values(mocks).forEach((mock) => mock.mockReset())
     mocks.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: mocks.unsubscribe } } })
     mocks.signOut.mockResolvedValue({ error: null })
@@ -95,6 +96,57 @@ describe('AuthProvider', () => {
     render(<AuthProvider><Probe /></AuthProvider>)
 
     expect(await screen.findByText('estado: membershipError')).toBeInTheDocument()
+  })
+
+  it('al volver a abrir enseña la casa recordada sin esperar, y la corrige con la respuesta', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session } })
+    mocks.fetchMyMembership.mockResolvedValue({ data: membership, error: null })
+    const { unmount } = render(<AuthProvider><Probe /></AuthProvider>)
+    await screen.findByText('casa: Casa')
+    unmount()
+
+    let answer: (value: unknown) => void = () => {}
+    mocks.fetchMyMembership.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    render(<AuthProvider><Probe /></AuthProvider>)
+    expect(await screen.findByText('casa: Casa')).toBeInTheDocument()
+
+    await act(async () => answer({ data: { ...membership, householdName: 'Otra' }, error: null }))
+    expect(await screen.findByText('casa: Otra')).toBeInTheDocument()
+  })
+
+  it('con la casa recordada, un fallo de red no saca la pantalla de error', async () => {
+    localStorage.setItem('taper:casa', JSON.stringify({ userId: 'u1', membership }))
+    mocks.getSession.mockResolvedValue({ data: { session } })
+    mocks.fetchMyMembership.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } })
+    render(<AuthProvider><Probe /></AuthProvider>)
+    await waitFor(() => expect(mocks.fetchMyMembership).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.getByText('casa: Casa')).toBeInTheDocument()
+  })
+
+  it('no usa la casa recordada de otra persona ni una copia estropeada', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session } })
+    mocks.fetchMyMembership.mockReturnValue(new Promise(() => {}))
+    for (const stored of [JSON.stringify({ userId: 'u2', membership }), '{"userId":"u1","membership":{}}', '{']) {
+      localStorage.setItem('taper:casa', stored)
+      const { unmount } = render(<AuthProvider><Probe /></AuthProvider>)
+      await act(async () => {})
+      expect(screen.getByText('estado: loading')).toBeInTheDocument()
+      unmount()
+    }
+  })
+
+  it('olvida la casa si la persona ya no está en ella y al cerrarse la sesión', async () => {
+    localStorage.setItem('taper:casa', JSON.stringify({ userId: 'u1', membership }))
+    mocks.getSession.mockResolvedValue({ data: { session } })
+    mocks.fetchMyMembership.mockResolvedValue({ data: null, error: null })
+    render(<AuthProvider><Probe /></AuthProvider>)
+    expect(await screen.findByText('casa: ninguna')).toBeInTheDocument()
+    expect(localStorage.getItem('taper:casa')).toBeNull()
+
+    localStorage.setItem('taper:casa', JSON.stringify({ userId: 'u1', membership }))
+    act(() => mocks.onAuthStateChange.mock.calls[0][0]('SIGNED_OUT', null))
+    expect(localStorage.getItem('taper:casa')).toBeNull()
   })
 
   it('reacciona a los cambios de sesión', async () => {

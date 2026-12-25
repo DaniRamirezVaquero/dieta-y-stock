@@ -36,6 +36,20 @@ describe('MealNeedsSync', () => {
     expect(sync).toHaveBeenCalledWith('h1', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
   })
 
+  it('con la pantalla de carga puesta espera a que se retire', async () => {
+    const splash = document.createElement('div')
+    splash.id = 'splash'
+    document.body.append(splash)
+    render(<MealNeedsSync sync={sync} />)
+    await flush()
+    expect(sync).not.toHaveBeenCalled()
+
+    act(() => void document.dispatchEvent(new Event('splash:uncovered')))
+    await flush()
+    expect(sync).toHaveBeenCalledTimes(1)
+    splash.remove()
+  })
+
   it('no hace nada sin hogar', async () => {
     mocks.useAuth.mockReturnValue({ status: 'signedOut' })
     render(<MealNeedsSync sync={sync} />)

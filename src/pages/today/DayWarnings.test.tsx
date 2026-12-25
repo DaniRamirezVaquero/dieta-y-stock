@@ -36,6 +36,11 @@ describe('DayWarnings', () => {
     expect(screen.getByRole('status').textContent).toContain('añade proteína a mano')
   })
 
+  it('at_max dice que ya cuenta el batido cuando lo lleva', () => {
+    render(<DayWarnings userId="leo" isToday warnings={[{ ...shortfall('at_max'), hasShake: true } as DayWarning]} />)
+    expect(screen.getByRole('status').textContent).toContain('Los platos ya llevan la ración máxima y ya cuenta el batido.')
+  })
+
   it('a quien mira le habla de tú y de los demás, por su nombre', () => {
     const low = (userId: string, name: string): DayWarning => ({ key: userId, userId, name, kind: 'protein_low', meal: 'lunch', forecastG: 80, targetG: 96 })
     render(<DayWarnings userId="ana" isToday warnings={[shortfall('capped'), low('ana', 'Ana'), low('leo', 'Leo')]} />)

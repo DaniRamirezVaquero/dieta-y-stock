@@ -95,6 +95,15 @@ describe('TodayPage · aligerar un exceso', () => {
     expect(saveCompensation).toHaveBeenLastCalledWith('h1', 'u1', DAY, { choice: null })
   })
 
+  it('con la propuesta delante no pide a la vez añadir proteína', async () => {
+    const short = dayData().profiles.map((profile) => (profile.userId === 'u1' ? { ...profile, proteinGPerKg: 3.5 } : profile))
+    setup(excess(1600, { profiles: short }))
+    expect(await screen.findByText(/Hoy vas a pasarte ~/)).toBeInTheDocument()
+    for (const toggle of document.querySelectorAll<HTMLElement>('article button[aria-expanded="false"]')) await userEvent.click(toggle)
+    expect(screen.queryByText(/Hoy vas a quedarte en/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /falta proteína/i })).not.toBeInTheDocument()
+  })
+
   it('aceptar guarda la propuesta', async () => {
     setup(excess())
     await userEvent.click(await screen.findByRole('button', { name: /^Aligerar/ }))

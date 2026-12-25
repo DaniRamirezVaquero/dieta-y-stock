@@ -23,7 +23,7 @@ import { stockNotices } from '@/lib/stockView'
 import { DAY_LOAD_FAILED } from '@/lib/today'
 import { DAY_PARAM, MEAL_PARAM, ROUTES, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
 import { cn } from '@/lib/utils'
-import { todayWarnings } from '@/lib/dayWarnings'
+import { needsAttention, shownWarnings } from '@/lib/shownWarnings'
 import { isNoPlanDay } from '@/lib/dayView'
 import { hasLog, isConfirmable } from '@/lib/pendingMeals'
 import { CompensationNotice } from './today/CompensationNotice'
@@ -284,7 +284,7 @@ export function TodayPage() {
         householdId={householdId}
         today={today}
         thaw={thaw}
-        warnings={day.menu.length > 0 ? todayWarnings(day, confirmations, date, now) : []}
+        warnings={day.menu.length > 0 ? shownWarnings(day, confirmations, date, now, { userId, mine }).filter(needsAttention) : []}
         // Cambia con cada registro: también cuando confirma la segunda persona de una comida.
         reloadKey={day.confirmations.reduce((count, item) => count + item.logs.length, 0)}
         stockKey={`${day.stock.length}|${day.stock.reduce((sum, item) => sum + item.quantity, 0)}`}
@@ -353,7 +353,6 @@ export function TodayPage() {
               <DaySummary
                 view={day}
                 people={shown}
-                warningPeople={day.people}
                 menu={day.menu}
                 confirmations={summaryConfirmations}
                 date={date}

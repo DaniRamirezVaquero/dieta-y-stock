@@ -24,6 +24,7 @@ const macroLines = (pattern: RegExp) =>
   screen.queryAllByText(
     (_, element) => element?.tagName === 'SPAN' && pattern.test(element.textContent ?? '') && element.children.length > 0,
   )
+const EVE = new Date(new Date(`${DAY}T10:00:00`).getTime() - 24 * 60 * 60 * 1000)
 const END_OF_DAY = new Date(`${DAY}T23:00:00`)
 // La barra de kcal también dice «por debajo» a los lectores: la nota se busca entera.
 const KCAL_NOTE = /^El día queda .+ kcal por debajo del objetivo$/
@@ -68,8 +69,8 @@ describe('DaySummary', () => {
     expect(screen.getAllByText(/comido 0 \/ [\d.]+ kcal/)).toHaveLength(2)
   })
 
-  it('en otro día, una línea compacta contraída con el resumen de los avisos', () => {
-    setup(false, people(PROTEIN_SHORT))
+  it('en un día futuro, una línea compacta contraída con el resumen de los avisos', () => {
+    setup(false, people(PROTEIN_SHORT), [], dayView(), EVE)
 
     const toggle = screen.getByRole('button', { name: /^Falta proteína a / })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -81,7 +82,7 @@ describe('DaySummary', () => {
 
   it('despliega los avisos con el mismo texto, gira el chevron y conserva el foco en el mismo botón', async () => {
     const user = userEvent.setup()
-    setup(false, people(PROTEIN_SHORT))
+    setup(false, people(PROTEIN_SHORT), [], dayView(), EVE)
     const toggle = screen.getByRole('button', { name: /^Falta proteína a / })
 
     await user.click(toggle)
@@ -92,7 +93,7 @@ describe('DaySummary', () => {
     expect(toggle.querySelector('.lucide-chevron-down')).toHaveClass('rotate-180')
     const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
     expect(panel).toContainElement(screen.getAllByRole('status')[0])
-    expect(screen.getAllByRole('status')[0]).toHaveTextContent(/A Daniel le faltan \d+ g de proteína ese día\./)
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent(/Ese día Daniel va a quedarse en ~\d+ g de proteína/)
 
     await user.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')

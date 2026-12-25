@@ -5,7 +5,7 @@ import { PersonDot } from '@/components/PersonDot'
 import { useCountUp } from '@/components/useCountUp'
 import { MISSING_TEXT } from '@/components/TargetSummary'
 import { Card } from '@/components/ui/card'
-import { dayWarnings, todayWarnings, warningsFragment, type DayWarning } from '@/lib/dayWarnings'
+import { todayWarnings, warningsFragment, type DayWarning } from '@/lib/dayWarnings'
 import { isNoPlanDay, type DayView } from '@/lib/dayView'
 import { extraIntakeOn } from '@/lib/extraMeals'
 import { shortfallOf } from '@/lib/fitNow'
@@ -286,8 +286,6 @@ type Props = {
   view: DayView
   // Quienes tienen barra: en «Mi día», solo quien mira.
   people: DayPerson[]
-  // De quiénes salen los avisos de la dieta (son de la casa); sin él, los de `people`.
-  warningPeople?: DayPerson[]
   menu: DayView['menu']
   confirmations: MealConfirmation[]
   date: string
@@ -297,15 +295,10 @@ type Props = {
   userId?: string | null
 }
 
-export function DaySummary({ view, people, warningPeople = people, menu, confirmations, date, now, isToday, userId = null }: Props) {
-  // Hoy los avisos van a la fila flotante y a «Pendientes»; en otros días, dentro de la tarjeta.
-  // Un día futuro mide la proteína como las tarjetas de comida, para no dar dos cifras distintas.
-  const isFuture = date > todayISO(now)
-  const warnings = isToday
-    ? []
-    : isFuture
-      ? todayWarnings({ ...view, people: warningPeople, menu }, confirmations, date, now)
-      : dayWarnings(warningPeople, undefined, menu)
+export function DaySummary({ view, people, menu, confirmations, date, now, isToday, userId = null }: Props) {
+  // Hoy los avisos van a la fila flotante y a «Pendientes»; en un día futuro, dentro de la tarjeta (con la misma
+  // previsión que las tarjetas de comida). Lo pasado ya no se puede arreglar: no avisa.
+  const warnings = date > todayISO(now) ? todayWarnings({ ...view, people, menu }, confirmations, date, now) : []
 
   return (
     <Card>

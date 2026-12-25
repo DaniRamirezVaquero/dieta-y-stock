@@ -699,7 +699,10 @@ export function MealCard({
           {/* De un día pasado, igual que ya confirmada: «usa el abierto» era para antes de cocinar. */}
           {!uneaten && <StockNotices notices={complete || date < todayISO(now) ? afterMealNotices(notices) : notices} finish={finishPack} />}
           {date >= todayISO(now) &&
-            people.map((item) => (
+            people
+              // Con la propuesta de aligerar delante, su proteína espera (ver `shownWarnings`).
+              .filter((item) => !(light?.userId === item.member.userId && light.actions.offer))
+              .map((item) => (
               <ProteinLowCard
                 key={item.member.userId}
                 view={view}

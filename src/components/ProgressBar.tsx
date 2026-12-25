@@ -22,7 +22,7 @@ export function ProgressBar({ label, done, total, className }: ProgressBarProps)
       className={cn('h-2 w-full overflow-hidden rounded-full bg-border', className)}
     >
       <div
-        className={cn('h-full rounded-full bg-primary transition-[width] duration-200 motion-reduce:transition-none', percent === null && 'motion-safe:animate-pulse')}
+        className={cn('bar-grow h-full rounded-full bg-primary transition-[width] duration-200 motion-reduce:transition-none', percent === null && 'motion-safe:animate-pulse')}
         style={{ width: `${percent ?? 30}%` }}
       />
     </div>

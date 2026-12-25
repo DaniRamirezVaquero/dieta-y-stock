@@ -15,6 +15,7 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { FoldSection } from '@/components/FoldSection'
+import { useFirstLoad } from '@/components/useFirstLoad'
 import { ShoppingSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { StickySaveBar } from '@/components/StickySaveBar'
@@ -104,6 +105,8 @@ type Removal = { foodId: string; key: string; name: string }
 const ROW_LIST = 'flex flex-col [&>li+li_[data-row-line]]:border-t'
 
 export function ShoppingPage() {
+  const [loaded, setLoaded] = useState(false)
+  const firstLoad = useFirstLoad('shopping', loaded)
   const auth = useAuth()
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
   const [params, setParams] = useSearchParams()
@@ -890,7 +893,7 @@ export function ShoppingPage() {
           </Button>
         </Card>
       ) : (
-        <div ref={listRef} className="flex flex-col gap-3">
+        <div ref={(node) => { listRef.current = node; if (node) setLoaded(true) }} className={cn('flex flex-col gap-3', firstLoad && 'stagger-in')}>
           {withoutTarget.length > 0 && (
             <div role="status" className="flex gap-2 rounded-card bg-warning-soft p-3 text-[13.5px] text-warning-foreground">
               <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />

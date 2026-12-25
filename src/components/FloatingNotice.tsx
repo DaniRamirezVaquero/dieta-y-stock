@@ -1,5 +1,5 @@
 import { ArrowRight, Undo2, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -34,6 +34,23 @@ export function FloatingNotice({ message, onDismiss, onUndo, action, ref, classN
   })
   const waiting = action !== undefined || (onUndo !== undefined && held)
 
+  // Al quitarse, el aviso se queda con lo que decía mientras sale (issue 109).
+  const [last, setLast] = useState<{ message: string; undo: boolean; action: FloatingNoticeProps['action'] } | null>(null)
+  if (message !== null && (last?.message !== message || last.undo !== (onUndo !== undefined) || last.action?.to !== action?.to)) {
+    setLast({ message, undo: onUndo !== undefined, action })
+  }
+  const leaving = message === null && last !== null
+  const shown = message ?? last?.message ?? null
+  const withUndo = message === null ? (last?.undo ?? false) : onUndo !== undefined
+  const link = message === null ? last?.action : action
+  const surface = useRef<HTMLDivElement>(null)
+  // Sin animación que esperar (reducida del todo o sin estilos), se quita ya.
+  useLayoutEffect(() => {
+    if (!leaving || !surface.current) return
+    const name = window.getComputedStyle(surface.current).animationName
+    if (!name || name === 'none') setLast(null)
+  }, [leaving])
+
   useEffect(() => {
     if (message === null || waiting) return
     const timer = window.setTimeout(() => dismiss.current(), NOTICE_MS)
@@ -43,34 +60,42 @@ export function FloatingNotice({ message, onDismiss, onUndo, action, ref, classN
   return (
     <div ref={ref} tabIndex={-1} className={cn('sticky bottom-24 z-10 flex flex-col gap-2 outline-none', className)}>
       <div
+        ref={surface}
+        inert={leaving}
+        onAnimationEnd={(event) => {
+          if (leaving && event.target === event.currentTarget) setLast(null)
+        }}
         className={cn(
-          message !== null && [
+          shown !== null && [
             'flex min-h-12 justify-between',
-            action ? 'flex-col px-2 pb-2' : 'items-center gap-2',
+            link ? 'flex-col px-2 pb-2' : 'items-center gap-2',
             SURFACE,
-            onUndo && 'pr-1.5',
+            withUndo && 'pr-1.5',
+            leaving
+              ? 'animate-out fade-out-0 duration-150 fill-mode-forwards motion-safe:slide-out-to-bottom-2'
+              : 'animate-in fade-in-0 duration-250 ease-enter motion-safe:slide-in-from-bottom-4',
           ],
         )}
       >
-        <div className={action ? 'flex items-start gap-1' : 'contents'}>
-          <p role="status" className={cn('min-w-0 flex-1 p-3 text-body break-words empty:hidden', action && 'pl-1')}>
-            {message}
+        <div className={link ? 'flex items-start gap-1' : 'contents'}>
+          <p role="status" className={cn('min-w-0 flex-1 p-3 text-body break-words empty:hidden', link && 'pl-1')}>
+            {shown}
           </p>
-          {message !== null && action && (
+          {shown !== null && link && (
             <Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0 text-muted-foreground" aria-label="Cerrar aviso" onClick={onDismiss}>
               <X strokeWidth={1.9} aria-hidden />
             </Button>
           )}
         </div>
-        {message !== null && action && (
+        {shown !== null && link && (
           <Button asChild>
-            <Link to={action.to}>
-              {action.label}
+            <Link to={link.to}>
+              {link.label}
               <ArrowRight strokeWidth={1.9} aria-hidden />
             </Link>
           </Button>
         )}
-        {message !== null && onUndo && (
+        {shown !== null && withUndo && (
           <Button
             type="button"
             variant="ghost"
@@ -79,7 +104,7 @@ export function FloatingNotice({ message, onDismiss, onUndo, action, ref, classN
             onBlur={() => setHeld(false)}
             onClick={() => {
               setHeld(false)
-              onUndo()
+              onUndo?.()
             }}
           >
             <Undo2 strokeWidth={1.9} aria-hidden />

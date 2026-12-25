@@ -47,7 +47,7 @@ function PhotoView({ photo, measurement, today, onClose, onDelete }: PhotoViewPr
   const [error, setError] = useState<string | null>(null)
   const details = measurementDetails(measurement)
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Foto de ${POSE_LABEL[photo.pose].toLowerCase()} del ${formatDayRecent(photo.takenOn, today)}`} className="fixed inset-0 z-30 flex flex-col gap-3 overflow-y-auto bg-background p-4">
+    <div role="dialog" aria-modal="true" aria-label={`Foto de ${POSE_LABEL[photo.pose].toLowerCase()} del ${formatDayRecent(photo.takenOn, today)}`} className="animate-in fade-in-0 duration-250 ease-enter motion-safe:zoom-in-95 fixed inset-0 z-30 flex flex-col gap-3 overflow-y-auto bg-background p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col">
           <h2 className="text-title tabular-nums">

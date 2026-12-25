@@ -369,7 +369,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
                   <span
                     id={textId}
                     title={row.name}
-                    className={cn('line-clamp-3 break-words text-body font-[650]', checked && 'text-muted-foreground line-through')}
+                    className={cn('line-clamp-3 break-words text-body font-[650]', checked && 'strike-in text-muted-foreground line-through')}
                   >
                     {row.name}
                   </span>

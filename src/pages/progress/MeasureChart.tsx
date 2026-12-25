@@ -46,8 +46,9 @@ export function MeasureChart({ metric, points, second = [], revisions, today, na
           <polyline
             key={segment[0].id}
             points={segment.map((point) => `${scale.x(point.day).toFixed(1)},${scale.y(point.value).toFixed(1)}`).join(' ')}
+            pathLength={1}
             fill="none"
-            className={color}
+            className={`chart-line ${color}`}
             strokeWidth={2.5}
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -55,7 +56,7 @@ export function MeasureChart({ metric, points, second = [], revisions, today, na
         ) : null,
       )}
       {points.map((point) => (
-        <circle key={point.id} cx={scale.x(point.day)} cy={scale.y(point.value)} r={4} className={person === 1 ? 'fill-person-1 stroke-card' : 'fill-person-2 stroke-card'} strokeWidth={2}>
+        <circle key={point.id} cx={scale.x(point.day)} cy={scale.y(point.value)} r={4} className={person === 1 ? 'chart-points fill-person-1 stroke-card' : 'chart-points fill-person-2 stroke-card'} strokeWidth={2}>
           <title>{`${formatDayRecent(point.day, today)}${second.length > 0 ? ', derecho' : ''}: ${formatDecimal(point.value, metric.digits)}${unit ? ` ${unit}` : ''}`}</title>
         </circle>
       ))}

@@ -36,6 +36,7 @@ import { useFitNow } from './today/useFitNow'
 import { extraIsNow } from './today/extraMealView'
 import { DroppedMealCard } from './today/Lightened'
 import { PendingSummary } from './today/PendingSummary'
+import { ReviewNotice } from './today/ReviewNotice'
 import { MealCard } from './today/MealCard'
 import { useShakeMarks } from './today/useShakeMarks'
 import type { AdditionNotice } from './today/useAdditions'
@@ -262,6 +263,9 @@ export function TodayPage() {
           <CardDescription>Pásale este código para que se una a tu casa.</CardDescription>
           <InviteCode code={inviteCode} />
         </Card>
+      )}
+      {userId && date === today && day.status === 'ready' && (
+        <ReviewNotice userId={userId} nextReviewOn={day.people.find((person) => person.member.userId === userId)?.profile?.nextReviewOn} today={today} />
       )}
       {day.status === 'loading' && <TodaySkeleton scope={scope} nowIndex={estimatedIndex} nowCardRef={skeletonCardRef} />}
       {day.status === 'failed' && (

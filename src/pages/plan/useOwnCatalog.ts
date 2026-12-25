@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { requireFreshData } from '@/lib/dataCache'
 import { fetchDishes, type Dish } from '@/lib/dishes'
 import { fetchFoods, type Food } from '@/lib/foods'
 import { fetchOwnOptions, type OwnOption } from '@/lib/ownOption'
@@ -16,6 +17,8 @@ export function useOwnCatalog(householdId: string) {
 
   useEffect(() => {
     let ignore = false
+    // De aquí sale lo que se guarda en la opción.
+    requireFreshData()
     Promise.all([fetchFoods(householdId), fetchDishes(householdId), fetchOwnOptions(householdId)]).then(
       ([foods, dishes, own]) => {
         if (ignore) return

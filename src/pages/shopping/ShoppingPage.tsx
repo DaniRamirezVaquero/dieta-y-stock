@@ -38,6 +38,9 @@ import { addShoppingSkip, removeShoppingSkip } from '@/lib/shoppingSkips'
 import type { ListScope } from '@/lib/shoppingRange'
 import { pendingStoreLines, storeLines } from '@/lib/shoppingStore'
 import { loadShoppingStatic, loadShoppingStock, type ShoppingStatic, type ShoppingStock } from '@/lib/shoppingWeek'
+import { watchWrites } from '@/lib/dataCache'
+import { recall, remember } from '@/lib/screenMemory'
+import { useBackgroundRefresh } from '@/lib/useDataVersion'
 import { replaceDietFood } from '@/lib/replaceFood'
 import { addStock, undoPurchase } from '@/lib/stock'
 import { ROUTES, profilePath, storeShoppingPath } from '@/routes/paths'
@@ -78,6 +81,8 @@ function toRowError(message: string): RowError {
 
 // El stock va con la semana y el alcance que se pidieron: una respuesta de otra lista no se aplica.
 type WeekStock = ShoppingStock & { monday: string; scope: ListScope }
+// Lo último que enseñó la lista de esa semana y ese alcance.
+type ShoppingMemory = { statics: ShoppingStatic; stock: WeekStock }
 type RowOutcome = { error: string | null; refreshed: boolean }
 
 // ?semana=YYYY-MM-DD solo vale si es un lunes; si no, la semana de hoy.
@@ -115,8 +120,9 @@ export function ShoppingPage() {
   const scope = scopeFromParam(params.get('alcance'), rememberedScope)
   const thisMonday = mondayOf(todayISO())
 
-  const [statics, setStatics] = useState<ShoppingStatic | null>(null)
-  const [stockState, setStockState] = useState<WeekStock | null>(null)
+  const memoryKey = `shopping|${householdId}|${monday}|${scope}|${todayISO()}`
+  const [statics, setStatics] = useState<ShoppingStatic | null>(() => recall<ShoppingMemory>(memoryKey)?.statics ?? null)
+  const [stockState, setStockState] = useState<WeekStock | null>(() => recall<ShoppingMemory>(memoryKey)?.stock ?? null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [busyRows, setBusyRows] = useState<string[]>([])
   const [rowErrors, setRowErrors] = useState<Record<string, RowError>>({})
@@ -124,7 +130,7 @@ export function ShoppingPage() {
   const [optimistic, setOptimistic] = useState<Record<string, boolean>>({})
   const [reloads, setReloads] = useState(0)
   // Margen de compra de la casa: null hasta leerlo (la lista no se pinta antes para que no cambie al llegar).
-  const [marginPct, setMarginPct] = useState<number | null>(null)
+  const [marginPct, setMarginPct] = useState<number | null>(() => recall(`margin|${householdId}`))
   // Aviso flotante de lo que no se ve en la propia lista (marcar y desmarcar sí se ve: no avisa); «Dónde guardar»
   // vuelve aquí con el aviso de que la compra ya está guardada.
   const arrivedStored = (useLocation().state as { stored?: boolean } | null)?.stored === true
@@ -166,13 +172,16 @@ export function ShoppingPage() {
   const stockLoadRef = useRef(0)
   const busyRef = useRef(new Set<string>())
   // Pasillos de Mercadona: si fallan, Mercadona va en una sola sección (no es motivo para no enseñar la lista).
-  const [aisles, setAisles] = useState<ReadonlyMap<number, MercadonaAisle> | null>(null)
+  const [aisles, setAisles] = useState<ReadonlyMap<number, MercadonaAisle> | null>(() => recall('aisles'))
 
   useEffect(() => {
     if (!householdId) return
     let ignore = false
+    const { isCurrent } = watchWrites()
     void fetchMercadonaAisles().then(({ data }) => {
-      if (!ignore && data) setAisles(data)
+      if (ignore || !data) return
+      remember('aisles', data, isCurrent)
+      setAisles(data)
     })
     return () => {
       ignore = true
@@ -183,6 +192,7 @@ export function ShoppingPage() {
     if (!householdId) return
     let ignore = false
     const load = ++stockLoadRef.current
+    const { isCurrent } = watchWrites()
     // Las semanas de compra salen del alcance, así que el stock se pide cuando ya se conocen.
     void (async () => {
       const loadedStatic = await loadShoppingStatic(householdId, monday, todayISO(), scope)
@@ -195,21 +205,43 @@ export function ShoppingPage() {
       if (ignore) return
       setStatics(loadedStatic.data)
       setLoadError(loadedStock.error?.message ?? null)
-      if (loadedStock.data && load === stockLoadRef.current) {
-        setStockState({ ...loadedStock.data, monday, scope })
+      // Se ha marcado algo mientras se cargaba: su propia recarga trae el stock bueno.
+      if (loadedStock.data && load === stockLoadRef.current && busyRef.current.size === 0) {
+        const stock = { ...loadedStock.data, monday, scope }
+        remember(memoryKey, { statics: loadedStatic.data, stock }, isCurrent)
+        setStockState(stock)
         setOptimistic({})
       }
     })()
     return () => {
       ignore = true
     }
-  }, [householdId, monday, scope, reloads])
+  }, [householdId, monday, scope, reloads, memoryKey])
+
+  useBackgroundRefresh((isCurrent) => {
+    if (!householdId) return
+    void (async () => {
+      const loadedStatic = await loadShoppingStatic(householdId, monday, todayISO(), scope)
+      if (!loadedStatic.data || !isCurrent()) return
+      const loadedStock = await loadShoppingStock(householdId, loadedStatic.data.range.mondays)
+      if (!loadedStock.data || !isCurrent()) return
+      const next = loadedStatic.data
+      const stock = { ...loadedStock.data, monday, scope }
+      remember(memoryKey, { statics: next, stock }, isCurrent)
+      const sameList = (now: { monday: string; scope: ListScope } | null) => now?.monday === monday && now.scope === scope
+      setStatics((now) => (sameList(now) ? next : now))
+      setStockState((now) => (sameList(now) ? stock : now))
+    })()
+  })
 
   useEffect(() => {
     if (!householdId) return
     let ignore = false
+    const { isCurrent } = watchWrites()
     void fetchShoppingMargin(householdId).then((result) => {
-      if (!ignore) setMarginPct((current) => result.data ?? current ?? SHOPPING_MARGIN_DEFAULT)
+      if (ignore) return
+      if (result.data !== null) remember(`margin|${householdId}`, result.data, isCurrent)
+      setMarginPct((current) => result.data ?? current ?? SHOPPING_MARGIN_DEFAULT)
     })
     return () => {
       ignore = true

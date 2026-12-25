@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { watchWrites } from '@/lib/dataCache'
+import { recall, remember } from '@/lib/screenMemory'
 import { fetchMissingShopping, NO_MISSING, type MissingShopping } from '@/lib/missingShopping'
 
 type Loaded = { key: string; missing: MissingShopping }
@@ -12,15 +14,19 @@ export function useMissingShopping(
   userId: string | null,
   reloadKey: number,
 ): { missing: MissingShopping; loaded: boolean } {
-  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [loaded, setLoaded] = useState<Loaded | null>(() => recall(`missing|${householdId}|${today}|${userId}`))
   const key = `${householdId}|${today}|${userId}|${reloadKey}`
 
   useEffect(() => {
     if (!householdId) return
     let ignore = false
+    const { isCurrent } = watchWrites()
     fetchMissingShopping(householdId, today, userId)
       .then((result) => {
-        if (!ignore) setLoaded({ key, missing: result.data ?? NO_MISSING })
+        if (ignore) return
+        const next = { key, missing: result.data ?? NO_MISSING }
+        if (result.data) remember(`missing|${householdId}|${today}|${userId}`, next, isCurrent)
+        setLoaded(next)
       })
       .catch(() => {
         if (!ignore) setLoaded({ key, missing: NO_MISSING })

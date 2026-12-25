@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { clearDataCache } from '@/lib/dataCache'
 import { fetchMyMembership, type Membership } from '@/lib/household'
 import { fetchMyReaderAccess, type ReaderAccess } from '@/lib/reader'
 import { releaseThisDevice } from '@/lib/notifications'
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // También si la sesión caduca o se cierra desde otro sitio.
       if (!next) {
         forgetMembership()
+        clearDataCache()
         setLoaded(null)
       }
       setSession(next)

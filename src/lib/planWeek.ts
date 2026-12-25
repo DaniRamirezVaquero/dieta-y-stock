@@ -1,6 +1,7 @@
 import { LOAD_FAILED } from '@/lib/catalogErrors'
 import { addDays } from '@/lib/dates'
-import { fetchDiet, fetchDiets, type Diet } from '@/lib/diets'
+import { fetchDietsWithDetail } from '@/lib/dietLoad'
+import type { Diet } from '@/lib/diets'
 import { fetchDishes } from '@/lib/dishes'
 import { fetchMembers } from '@/lib/household'
 import { fetchPlanRecords, type PersonChoiceChange } from '@/lib/plan'
@@ -99,20 +100,19 @@ export function restoreMeal(current: PlanRecords, previous: PlanRecords, target:
 
 export async function loadPlanWeek(householdId: string, monday: string): Promise<Result<PlanWeek>> {
   const [summaries, records, members, dishes] = await Promise.all([
-    fetchDiets(householdId),
+    fetchDietsWithDetail(householdId, (all) => relevantDietIds(all, monday)),
     fetchPlanRecords(householdId, monday),
     fetchMembers(householdId),
     fetchDishes(householdId),
   ])
   if (summaries.error || records.error || members.error || dishes.error) return failure(LOAD_FAILED)
 
-  const loaded = await Promise.all(relevantDietIds(summaries.data, monday).map((id) => fetchDiet(id)))
-  if (loaded.some((result) => result.error)) return failure(LOAD_FAILED)
-  const diets = loaded.flatMap((result) => (result.data ? [result.data] : []))
+  const diets = summaries.data.details
+  if (!diets) return failure(LOAD_FAILED)
 
   const sunday = addDays(monday, 6)
   const nextDietStart =
-    summaries.data.map((summary) => summary.startsOn).filter((startsOn) => startsOn > sunday).sort()[0] ?? null
+    summaries.data.diets.map((summary) => summary.startsOn).filter((startsOn) => startsOn > sunday).sort()[0] ?? null
 
   return {
     data: {

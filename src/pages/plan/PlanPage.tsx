@@ -14,6 +14,9 @@ import { eligibleDiets } from '@/lib/dietWeekImpact'
 import { batchSummary, proposeBatches } from '@/lib/planBatches'
 import { weekDates } from '@/lib/planResolve'
 import { loadPlanWeek, type PlanWeek } from '@/lib/planWeek'
+import { watchWrites } from '@/lib/dataCache'
+import { recall, remember } from '@/lib/screenMemory'
+import { useBackgroundRefresh } from '@/lib/useDataVersion'
 import { wholeWeekReach } from '@/lib/planWholeWeek'
 import { ownOptionPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
 import { BatchEditor } from './BatchEditor'
@@ -44,7 +47,7 @@ export function PlanPage() {
   const batchDishId = params.get('tanda')
 
   const today = todayISO(useAppNow())
-  const [week, setWeek] = useState<PlanWeek | null>(null)
+  const [week, setWeek] = useState<PlanWeek | null>(() => recall(`plan|${householdId}|${monday}`))
   const [loadError, setLoadError] = useState<string | null>(null)
   // Al entrar directo en «Nueva opción» (recarga), se vuelve al día de esa comida.
   const [selectedDate, setSelectedDate] = useState(() => params.get('opcion')?.split('.')[0] ?? today)
@@ -59,16 +62,30 @@ export function PlanPage() {
   useEffect(() => {
     if (!householdId) return
     let ignore = false
+    const { isCurrent } = watchWrites()
     loadPlanWeek(householdId, monday).then(({ data, error }) => {
       if (ignore) return
       setLoadError(error?.message ?? null)
-      if (data) setWeek(data)
+      if (data) {
+        remember(`plan|${householdId}|${monday}`, data, isCurrent)
+        // Con la semana ya a la vista (de la última visita), un cambio hecho mientras tanto manda sobre lo cargado.
+        setWeek((now) => (now?.monday === monday && reloads === 0 && !isCurrent() ? now : data))
+      }
       reloadWaiters.current.splice(0).forEach((done) => done())
     })
     return () => {
       ignore = true
     }
   }, [householdId, monday, reloads])
+
+  useBackgroundRefresh((isCurrent) => {
+    if (!householdId) return
+    void loadPlanWeek(householdId, monday).then(({ data }) => {
+      if (!data || !isCurrent()) return
+      remember(`plan|${householdId}|${monday}`, data, isCurrent)
+      setWeek((now) => (now?.monday === monday ? data : now))
+    })
+  })
 
   // Al volver de «Revisar tanda» el foco regresa al botón que la abrió, o al título del día si ya no existe.
   useEffect(() => {
@@ -116,7 +133,7 @@ export function PlanPage() {
     actions.resetMessages()
   }
 
-  const optionInfo = usePlanOptionInfo(householdId, current, activeDate, reloads)
+  const optionInfo = usePlanOptionInfo(householdId, monday, current, activeDate, reloads)
   if (!householdId) return null
   const thisMonday = mondayOf(today)
 

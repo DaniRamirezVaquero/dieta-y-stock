@@ -209,12 +209,12 @@ export const isByEye = (food: Pick<Food, 'stockMode'>): boolean => food.stockMod
 // Sin `withHousehold`, solo la comida (dietas, platos, catálogo); con él, también los productos de la casa, que
 // necesitan la lista de la compra y Stock.
 export async function fetchFoods(householdId: string, { withHousehold = false } = {}): Promise<Result<Food[]>> {
-  let query = supabase.from('foods').select(FOOD_COLUMNS).eq('household_id', householdId)
-  if (!withHousehold) query = query.eq('is_household', false)
-  const { data, error } = await query.order('name')
+  // Siempre la misma lectura, para que la caché valga para las dos: los productos de la casa se quitan aquí.
+  const { data, error } = await supabase.from('foods').select(FOOD_COLUMNS).eq('household_id', householdId).order('name')
 
   if (error) return failure(error.message)
-  return { data: data.map(toFood), error: null }
+  const foods = data.map(toFood)
+  return { data: withHousehold ? foods : foods.filter((food) => !food.household), error: null }
 }
 
 export async function fetchFood(foodId: string): Promise<Result<Food | null>> {

@@ -4,27 +4,34 @@ import type { DietOption } from '@/lib/diets'
 import { dayOptionInfo, type OptionInfo } from '@/lib/planOptionInfo'
 import type { PlanWeek } from '@/lib/planWeek'
 import { fetchDayData, type DayData } from '@/lib/today'
+import { watchWrites } from '@/lib/dataCache'
+import { recall, remember } from '@/lib/screenMemory'
+import { useDataVersion } from '@/lib/useDataVersion'
 
-// Lo que hace falta para calcular las cantidades y el stock de las opciones: se carga una vez por semana y se
+// Lo que hace falta para calcular las cantidades y el stock de las opciones: se carga a la vez que la semana y se
 // recalcula con los registros de Plan (que pueden ir por delante de la base de datos mientras se guarda).
 // Si falla la carga, Plan sigue sin esos datos.
-export function usePlanOptionInfo(householdId: string | undefined, week: PlanWeek | null, date: string, reloads: number) {
-  const [base, setBase] = useState<{ monday: string; data: DayData } | null>(null)
-  const monday = week?.monday
+export function usePlanOptionInfo(householdId: string | undefined, monday: string, week: PlanWeek | null, date: string, reloads: number) {
+  const [base, setBase] = useState<{ monday: string; data: DayData } | null>(() => recall(`planInfo|${householdId}|${monday}`))
+  const version = useDataVersion()
 
   useEffect(() => {
-    if (!householdId || !monday) return
+    if (!householdId) return
     let ignore = false
+    const { isCurrent } = watchWrites()
     Promise.resolve()
       .then(() => fetchDayData(householdId, monday))
       .then(({ data }) => {
-        if (!ignore && data) setBase({ monday, data })
+        if (ignore || !data) return
+        const next = { monday, data }
+        remember(`planInfo|${householdId}|${monday}`, next, isCurrent)
+        setBase(next)
       })
       .catch(() => undefined)
     return () => {
       ignore = true
     }
-  }, [householdId, monday, reloads])
+  }, [householdId, monday, reloads, version])
 
   return useMemo((): Map<string, OptionInfo> => {
     const none = new Map<string, OptionInfo>()

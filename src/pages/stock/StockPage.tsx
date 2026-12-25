@@ -108,7 +108,7 @@ export function StockPage() {
   const auth = useAuth()
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
   const [params, setParams] = useSearchParams()
-  const { data, loadError, reload } = useStockData(householdId)
+  const { data, loadError, reload } = useStockData(householdId, { live: true })
   const firstLoad = useFirstLoad('stock', data !== null && data !== undefined)
   const [search, setSearch] = usePersistedState('stock:search', '', { parse: (raw) => (isString(raw) ? raw : undefined) })
   const requested = params.get(LOCATION_PARAM)

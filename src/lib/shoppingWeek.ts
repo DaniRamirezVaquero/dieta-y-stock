@@ -34,30 +34,11 @@ export type ShoppingStatic = {
 }
 export type ShoppingStock = { stock: StockItem[]; purchases: WeekPurchase[]; presence: Map<string, FoodPresence>; extras: ShoppingExtra[]; skips: ShoppingSkip[] }
 
-// Lo que no cambia al marcar compras: la casa, los catálogos, las dietas, el plan de los días de la lista
-// (de la semana, o hasta el final de la vuelta de rotación) y las comidas de hoy ya apuntadas.
-export async function loadShoppingStatic(
-  householdId: string,
-  monday: string,
-  today: string,
-  scope: ListScope,
-): Promise<Result<ShoppingStatic>> {
-  const [members, profiles, measurements, activity, periods, diets, foods, dishes] = await Promise.all([
-    fetchMembers(householdId),
-    fetchProfiles(householdId),
-    fetchMeasurements(householdId),
-    // Si falla, el objetivo cae al nivel de actividad del perfil.
-    fetchDailyActivity(householdId, addDays(monday, -ACTIVITY_LOAD_DAYS)),
-    fetchTargetPeriods(householdId),
-    fetchDiets(householdId),
-    fetchFoods(householdId, { withHousehold: true }),
-    fetchDishes(householdId),
-  ])
-  if (!members.data || !profiles.data || !measurements.data || !diets.data || !foods.data || !dishes.data) {
-    return failure(LOAD_FAILED)
-  }
-  const range = listRange(diets.data, monday, today, scope)
-  const ids = [...new Set(range.mondays.flatMap((m) => relevantDietIds(diets.data, m)))]
+async function loadDietRange(householdId: string, monday: string, today: string, scope: ListScope) {
+  const { data: diets } = await fetchDiets(householdId)
+  if (!diets) return null
+  const range = listRange(diets, monday, today, scope)
+  const ids = [...new Set(range.mondays.flatMap((m) => relevantDietIds(diets, m)))]
   const [plan, confirmations, additions, extraMeals, swaps, compensations, ...details] = await Promise.all([
     fetchPlanRange(householdId, monday, range.end),
     // Solo hoy: la lista no mira días pasados y los futuros aún no se pueden apuntar.
@@ -72,6 +53,33 @@ export async function loadShoppingStatic(
     fetchCompensations(householdId, today, range.end),
     ...ids.map((id) => fetchDiet(id)),
   ])
+  return { diets, range, plan, confirmations, additions, extraMeals, swaps, compensations, details }
+}
+
+// Lo que no cambia al marcar compras: la casa, los catálogos, las dietas, el plan de los días de la lista
+// (de la semana, o hasta el final de la vuelta de rotación) y las comidas de hoy ya apuntadas.
+export async function loadShoppingStatic(
+  householdId: string,
+  monday: string,
+  today: string,
+  scope: ListScope,
+): Promise<Result<ShoppingStatic>> {
+  // Lo que depende de las dietas (hasta qué día llega la lista) sale en cuanto llegan, sin esperar a los catálogos.
+  const [members, profiles, measurements, activity, periods, foods, dishes, ranged] = await Promise.all([
+    fetchMembers(householdId),
+    fetchProfiles(householdId),
+    fetchMeasurements(householdId),
+    // Si falla, el objetivo cae al nivel de actividad del perfil.
+    fetchDailyActivity(householdId, addDays(monday, -ACTIVITY_LOAD_DAYS)),
+    fetchTargetPeriods(householdId),
+    fetchFoods(householdId, { withHousehold: true }),
+    fetchDishes(householdId),
+    loadDietRange(householdId, monday, today, scope),
+  ])
+  if (!members.data || !profiles.data || !measurements.data || !foods.data || !dishes.data || !ranged) {
+    return failure(LOAD_FAILED)
+  }
+  const { diets, range, plan, confirmations, additions, extraMeals, swaps, compensations, details } = ranged
   if (!plan.data || !confirmations.data || !compensations.data || details.some((detail) => detail.error)) return failure(LOAD_FAILED)
   const loaded = details.flatMap((detail) => detail.data ?? [])
 
@@ -81,7 +89,7 @@ export async function loadShoppingStatic(
     measurements: measurements.data,
     activity: activity.data,
     periods: periods.data ?? [],
-    diets: diets.data,
+    diets,
     dietsById: new Map(loaded.map((diet) => [diet.id, diet])),
     foods: foods.data,
     dishes: dishes.data,

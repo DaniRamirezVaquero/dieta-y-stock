@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { useDataVersion } from '@/lib/useDataVersion'
 import { BackLink } from '@/components/BackLink'
 import { Field } from '@/components/Field'
 import { FoodsSkeleton } from '@/components/screenSkeletons'
@@ -95,6 +96,7 @@ export function FoodsPage() {
   })
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const version = useDataVersion()
   const [reload, setReload] = useState(0)
   const location = useLocation()
   const navigate = useNavigate()
@@ -129,7 +131,7 @@ export function FoodsPage() {
     return () => {
       ignore = true
     }
-  }, [householdId, reload])
+  }, [householdId, reload, version])
 
   async function handleLoadStarter() {
     if (!householdId) return

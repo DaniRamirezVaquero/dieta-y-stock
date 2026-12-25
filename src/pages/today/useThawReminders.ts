@@ -4,6 +4,8 @@ import type { DayView } from '@/lib/dayView'
 import type { MealNeed } from '@/lib/mealNeeds'
 import { fetchMealNeeds } from '@/lib/mealNeedsSync'
 import { fetchNotificationSettings, type NotificationSettings } from '@/lib/notifications'
+import { watchWrites } from '@/lib/dataCache'
+import { recall, remember } from '@/lib/screenMemory'
 import type { MealTimes } from '@/lib/mealSchedule'
 import { thawReminders, thawWindowDates, upcomingNeeds, type ThawReminder } from '@/lib/thawReminders'
 
@@ -24,17 +26,20 @@ type Inputs = {
 // Es un recordatorio de ayuda, no una acción del usuario: si no se puede cargar lo que subió la casa o las preferencias,
 // no se enseña nada y tampoco un error (un aviso que falla no debe tapar «Hoy»; el aviso push sigue su camino aparte).
 export function useThawReminders({ householdId, userId, today, now, view, mealTimes }: Inputs): ThawReminder[] {
-  const [loaded, setLoaded] = useState<Loaded | null>(null)
   const active = householdId !== null && userId !== null && view !== null
   const key = `${householdId}|${userId}|${today}`
+  const [loaded, setLoaded] = useState<Loaded | null>(() => recall(`thaw|${key}`))
 
   useEffect(() => {
     if (!householdId || !userId || !active) return
     let ignore = false
+    const { isCurrent } = watchWrites()
     Promise.all([fetchMealNeeds(householdId, today, addDays(today, 1)), fetchNotificationSettings(householdId, userId)])
       .then(([needs, settings]) => {
         if (ignore || !needs.data || !settings.data) return
-        setLoaded({ key, needs: needs.data, settings: settings.data })
+        const next = { key, needs: needs.data, settings: settings.data }
+        remember(`thaw|${key}`, next, isCurrent)
+        setLoaded(next)
       })
       .catch(() => undefined)
     return () => {

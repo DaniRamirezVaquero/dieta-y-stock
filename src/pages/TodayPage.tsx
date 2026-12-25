@@ -73,10 +73,10 @@ function usePendingInviteCode(householdId: string | null, isAdmin: boolean): str
   useEffect(() => {
     if (!householdId || !isAdmin) return
     let ignore = false
-    Promise.all([fetchMembers(householdId), fetchInviteCode(householdId)]).then(([members, invite]) => {
-      if (ignore) return
+    void fetchMembers(householdId).then(async (members) => {
       const isFull = (members.data?.length ?? 0) >= HOUSEHOLD_SIZE
-      setCode(isFull ? null : invite.data)
+      const code = isFull ? null : (await fetchInviteCode(householdId)).data
+      if (!ignore) setCode(code)
     })
     return () => {
       ignore = true
@@ -141,7 +141,7 @@ export function TodayPage() {
   const today = todayISO(now)
   const requested = params.get(DAY_PARAM) ?? ''
   const date = isValidISODate(requested) ? requested : today
-  const day = useDayPortions(householdId, date)
+  const day = useDayPortions(householdId, date, { live: true })
   const dayDirection = useSlideDirection(date)
   const firstLoad = useFirstLoad('today', day.status === 'ready')
   const takenShakes = useShakeMarks(householdId, date)

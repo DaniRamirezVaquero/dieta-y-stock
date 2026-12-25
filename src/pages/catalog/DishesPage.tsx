@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { useDataVersion } from '@/lib/useDataVersion'
 import { BackLink } from '@/components/BackLink'
 import { Field } from '@/components/Field'
 import { DishesSkeleton } from '@/components/screenSkeletons'
@@ -36,6 +37,7 @@ export function DishesPage() {
   const [dishes, setDishes] = useState<Dish[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
+  const version = useDataVersion()
 
   useEffect(() => {
     if (!householdId) return
@@ -48,7 +50,7 @@ export function DishesPage() {
     return () => {
       ignore = true
     }
-  }, [householdId])
+  }, [householdId, version])
 
   if (!householdId) return null
 

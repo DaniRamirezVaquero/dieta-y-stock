@@ -696,7 +696,8 @@ export function MealCard({
           {/* Confirmada, quién comió qué ya se lee en las filas. */}
           {mixed && !finished && <WhoEatsWhat groups={groups} />}
           {/* Sin comer no se gasta nada: los avisos de stock son de la casa y viven en «Pendientes». */}
-          {!uneaten && <StockNotices notices={complete ? afterMealNotices(notices) : notices} finish={finishPack} />}
+          {/* De un día pasado, igual que ya confirmada: «usa el abierto» era para antes de cocinar. */}
+          {!uneaten && <StockNotices notices={complete || date < todayISO(now) ? afterMealNotices(notices) : notices} finish={finishPack} />}
           {date >= todayISO(now) &&
             people.map((item) => (
               <ProteinLowCard

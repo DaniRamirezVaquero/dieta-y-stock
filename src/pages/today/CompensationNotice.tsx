@@ -97,7 +97,7 @@ function OfferedMeal({ meal, person, catalog, times, date }: { meal: Compensated
 }
 
 function Offer({ offer, compensation, view, person, date, now, times, onRejected }: Props & { offer: Compensation }) {
-  const { userId, displayName } = person.member
+  const { userId } = person.member
   const confirmations = withAutoAway(view, date, now)
   const saved = offer.meals.reduce((sum, meal) => sum + meal.before.protein - meal.after.protein, 0)
   const protein = projectedDay(view, person, confirmations, date).protein - saved
@@ -123,7 +123,7 @@ function Offer({ offer, compensation, view, person, date, now, times, onRejected
         <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
         <span className="min-w-0 break-words tabular-nums">
           <strong className="font-bold">
-            {displayName}, hoy vas a pasarte ~{kcal(offer.forecastKcal - offer.targetKcal)} kcal
+            Hoy vas a pasarte ~{kcal(offer.forecastKcal - offer.targetKcal)} kcal
           </strong>{' '}
           (acabarías en {kcal(offer.forecastKcal)}; objetivo {kcal(offer.targetKcal)}). {intro}
         </span>

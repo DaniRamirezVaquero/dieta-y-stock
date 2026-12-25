@@ -287,7 +287,11 @@ export function PendingPage() {
               <h2 id="pending-warnings" className="text-section">
                 Avisos de la dieta
               </h2>
-              <DayWarnings warnings={warnings} mealLink={(meal) => todayPath(today, today, meal, scope)} />
+              <DayWarnings warnings={warnings} userId={userId}
+                isToday
+                // La tarjeta de otra persona solo se ve en «Casa».
+                mealLink={(meal, personId) => todayPath(today, today, meal, personId === userId ? scope : 'house')}
+              />
             </section>
           )}
           {/* Siempre visible: el viaje puede quedar fuera de los días que se enseñan arriba. */}
@@ -305,7 +309,7 @@ export function PendingPage() {
               <CircleCheck className="size-8 text-muted-foreground" strokeWidth={1.9} aria-hidden />
               <p className="text-section">Todo al día</p>
               <p className="text-body text-muted-foreground">
-                {wholeHouse ? 'No tenéis' : 'No tienes'} nada que descongelar, comprar, revisar ni confirmar.
+                {wholeHouse ? 'No tenéis' : 'No tienes'} nada que descongelar, comprar ni confirmar.
               </p>
             </Card>
           )}

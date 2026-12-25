@@ -12,7 +12,7 @@ export function useMissingShopping(
   householdId: string | null,
   today: string,
   userId: string | null,
-  reloadKey: number,
+  reloadKey: number | string,
 ): { missing: MissingShopping; loaded: boolean } {
   const [loaded, setLoaded] = useState<Loaded | null>(() => recall(`missing|${householdId}|${today}|${userId}`))
   const key = `${householdId}|${today}|${userId}|${reloadKey}`

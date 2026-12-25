@@ -14,6 +14,7 @@ import { proteinLow } from '@/lib/proteinForecast'
 import { proteinSuggestions } from '@/lib/proteinSuggestions'
 import { FitNowContext } from './fitNowContext'
 import { FitNowProposals } from './FitNowProposals'
+import { proteinLowTitle } from './proteinLowTitle'
 import { ProteinSuggestions } from './ProteinSuggestions'
 import { doseText, type AdditionApi } from './useAdditions'
 import type { DayPerson } from './useDayPortions'
@@ -68,10 +69,7 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
       <p className="flex items-start gap-2">
         <GlassWater className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
         <span>
-          <strong>
-            {displayName}, {date === todayISO(now) ? 'hoy' : 'ese día'} vas a quedarte en ~{formatDecimal(low.forecastG, 0)} g de proteína
-          </strong>{' '}
-          (objetivo {formatDecimal(low.targetG, 0)}).
+          <strong>{proteinLowTitle({ self, isToday: date === todayISO(now), name: displayName, forecastG: low.forecastG })}</strong> (objetivo {formatDecimal(low.targetG, 0)}).
         </span>
       </p>
       {dose && (

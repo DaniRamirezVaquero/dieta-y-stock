@@ -10,11 +10,11 @@ const shortfall = (reason: 'capped' | 'at_max'): DayWarning => ({
 
 describe('DayWarnings', () => {
   it('capped: dice que la dieta trae menos y no se fuerza, con calma', () => {
-    render(<DayWarnings warnings={[shortfall('capped')]} />)
+    render(<DayWarnings userId="leo" isToday warnings={[shortfall('capped')]} />)
     const text = screen.getByRole('status').textContent ?? ''
     expect(text).toContain('le faltan 40 g de proteína hoy')
-    expect(text).toContain('La dieta de hoy trae menos proteína que tu objetivo y no se fuerza.')
-    expect(text).toContain('Si es cosa de la nutricionista, no hace falta hacer nada.')
+    expect(text).toContain('La dieta de hoy trae menos proteína que su objetivo y no se fuerza.')
+    expect(text).toContain('Si es cosa de su nutricionista, no hace falta hacer nada.')
     expect(text).not.toMatch(/error/i)
   })
 
@@ -24,15 +24,34 @@ describe('DayWarnings', () => {
     } as DayWarning
     render(
       <MemoryRouter>
-        <DayWarnings warnings={[low]} mealLink={() => '/'} />
+        <DayWarnings userId="leo" isToday warnings={[low]} mealLink={() => '/'} />
       </MemoryRouter>,
     )
     expect(screen.getByRole('link', { name: 'Ver el almuerzo' })).toBeInTheDocument()
   })
 
   it('at_max sigue con su texto', () => {
-    render(<DayWarnings warnings={[shortfall('at_max')]} />)
+    render(<DayWarnings userId="leo" isToday warnings={[shortfall('at_max')]} />)
     expect(screen.getByRole('status').textContent).toContain('ración máxima')
     expect(screen.getByRole('status').textContent).toContain('añade proteína a mano')
+  })
+
+  it('a quien mira le habla de tú y de los demás, por su nombre', () => {
+    const low = (userId: string, name: string): DayWarning => ({ key: userId, userId, name, kind: 'protein_low', meal: 'lunch', forecastG: 80, targetG: 96 })
+    render(<DayWarnings userId="ana" isToday warnings={[shortfall('capped'), low('ana', 'Ana'), low('leo', 'Leo')]} />)
+    const [short, mine, other] = screen.getAllByRole('status').map((item) => item.textContent)
+    expect(short).toContain('Te faltan 40 g de proteína hoy. La dieta de hoy trae menos proteína que tu objetivo')
+    expect(short).toContain('Si es cosa de tu nutricionista')
+    expect(mine).toContain('Hoy vas a quedarte en ~80 g de proteína (objetivo 96).')
+    expect(other).toContain('Hoy Leo va a quedarse en ~80 g de proteína')
+  })
+
+  it('de otro día no dice «hoy»', () => {
+    const shake: DayWarning = { key: 's', userId: 'ana', name: 'Ana', kind: 'shake', meal: 'lunch', reason: 'free' }
+    render(<DayWarnings userId="leo" isToday={false} warnings={[shortfall('capped'), shake, { ...shake, key: 'm', reason: 'missing' }]} />)
+    const texts = screen.getAllByRole('status').map((item) => item.textContent)
+    expect(texts.join(' ')).not.toMatch(/hoy/i)
+    expect(texts[1]).toBe('El batido de Ana no se ha añadido: el almuerzo de ese día es libre.')
+    expect(texts[2]).toBe('El batido de Ana no se ha añadido: la dieta no tiene almuerzo ese día.')
   })
 })

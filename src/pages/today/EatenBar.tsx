@@ -35,7 +35,7 @@ export function EatenBar({ person, eaten, planned, target, isProtein = false }: 
     <>
       <span aria-hidden className="relative block h-2.5 rounded-full bg-secondary">
         {planned > 0 && <span data-bar="plan" className={cn(PART, 'bar-plan')} style={planStyle} />}
-        <span data-bar="eaten" className={cn(PART, BAR_COLOR[person])} style={{ width: `${percentOf(eaten, scale)}%` }} />
+        <span data-bar="eaten" className={cn(PART, BAR_COLOR[person], 'transition-[width] duration-700 ease-enter motion-reduce:transition-none')} style={{ width: `${percentOf(eaten, scale)}%` }} />
         {target > 0 && (
           <span
             data-bar="zone"

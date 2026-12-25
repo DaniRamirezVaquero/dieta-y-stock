@@ -1,7 +1,8 @@
 import { Check, CookingPot, GlassWater, Pencil, TriangleAlert } from 'lucide-react'
-import { Fragment, type Ref } from 'react'
+import { Fragment, useImperativeHandle, useRef, type Ref } from 'react'
 import { Link } from 'react-router'
 import { PersonDot } from '@/components/PersonDot'
+import { useHeightTransition } from '@/components/useHeightTransition'
 import { MISSING_TEXT } from '@/components/TargetSummary'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,7 @@ import type { CookingBatch } from '@/lib/planResolve'
 import { cookingCardPath, profilePath, type DayScope } from '@/routes/paths'
 import { AddedRows, AddShakeButton, LoggedAddedRows } from './AddedRows'
 import { CollapsedActions } from './CollapsedActions'
+import { ConfirmLid } from './ConfirmLid'
 import { ConfirmedMenu, ConfirmedRows, useConfirmedActions, type ConfirmedActions } from './ConfirmedMeal'
 import { fromGramsOf, isDropped, lineKeyOf } from './compensationView'
 import { FreeMealSizes } from './FreeMealSizes'
@@ -425,6 +427,8 @@ type MealCardProps = {
   light?: Lightened
   // Batidos marcados «Tomado» desde la notificación (shakeMarkKey).
   takenShakes?: ReadonlySet<string>
+  // Recién confirmada (issue 109): cae la tapa encima.
+  celebrating?: boolean
 }
 
 // Componente de firma «Comida»: la hora, el plato y, lado a lado, lo que le toca a cada persona.
@@ -453,7 +457,11 @@ export function MealCard({
   onNotice,
   light,
   takenShakes,
+  celebrating = false,
 }: MealCardProps) {
+  const card = useRef<HTMLElement>(null)
+  useImperativeHandle(ref, () => card.current as HTMLElement, [])
+  useHeightTransition(card, `${open}|${scope}`)
   const additions = useAdditions({ householdId, onChanged, onNotice })
   // El estado de la tarjeta (terminada o no) se sabe más abajo; las filas de cada persona lo reciben en `extras`.
   const dayExtras = { view, confirmations: dayConfirmations, date, now, additions, light, takenShakes }
@@ -586,7 +594,7 @@ export function MealCard({
   const struckDish = !emptyNoPlan && stamped && !entry.isFree && people.every((item) => notPlanned(item.member.userId))
 
   const cardClass = cn(
-    'flex scroll-mt-[calc(76px+max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)))] flex-col gap-2.5 rounded-card p-3.5',
+    'relative flex scroll-mb-24 scroll-mt-[calc(76px+max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)))] flex-col gap-2.5 rounded-card p-3.5',
     finished ? 'bg-secondary dark:ring-1 dark:ring-border' : 'bg-card dark:ring-1 dark:ring-border',
     // Terminada va sin sombra; solo el anillo de «Ahora» se conserva.
     isNow ? 'shadow-ahora' : finished ? 'shadow-none' : 'shadow-recipiente',
@@ -616,7 +624,8 @@ export function MealCard({
   const unmarkedInBody = open && !finished
 
   return (
-    <article ref={ref} id={cardId} aria-current={isNow ? 'time' : undefined} className={cardClass}>
+    <article ref={card} id={cardId} aria-current={isNow ? 'time' : undefined} className={cardClass}>
+      {celebrating && stamped && <ConfirmLid />}
       <MealToggle
         expanded={open}
         label={label}

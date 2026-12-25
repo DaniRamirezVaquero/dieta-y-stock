@@ -37,6 +37,7 @@ import { extraIsNow } from './today/extraMealView'
 import { DroppedMealCard } from './today/Lightened'
 import { PendingSummary } from './today/PendingSummary'
 import { MealCard } from './today/MealCard'
+import { peekConfirmed } from './today/justConfirmed'
 import { useShakeMarks } from './today/useShakeMarks'
 import type { AdditionNotice } from './today/useAdditions'
 import { ScopeSwitch } from './today/ScopeSwitch'
@@ -45,6 +46,7 @@ import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useFinishPack } from './today/useFinishPack'
 import { useMealTimes } from './today/useMealTimes'
 import { useAppNow } from './today/useAppNow'
+import { useCelebration } from './today/useCelebration'
 import { useCompensation } from './today/useCompensation'
 import { useOpenMeals } from './today/useOpenMeals'
 import { useScrollToMeal } from './today/useScrollToMeal'
@@ -232,9 +234,21 @@ export function TodayPage() {
     requestedMeal ?? nowMeal,
   )
   // Con una comida pedida en la dirección (desde «Pendientes») se va a ella, también en días pasados; si no, a «Ahora».
-  const scrollMeal: MealType | null = requestedMeal ?? nowMeal
-  const canScroll = day.status === 'ready' && (requestedMeal !== null || (mealTimesLoaded && isToday))
-  const skeletonCardRef = useScrollToMeal(nowCard, canScroll, `${date}|${requestedMeal ?? ''}`)
+  // La recién confirmada manda: cae la tapa sobre ella, se recoge y luego suben las barras (issue 109).
+  const { celebration, finish: endCelebration } = useCelebration(date, day.status === 'ready' && mealTimesLoaded)
+  const [arrived] = useState(() => peekConfirmed(date))
+  const celebrated = arrived?.date === date ? arrived.meal : null
+  const scrollMeal: MealType | null = celebrated ?? requestedMeal ?? nowMeal
+  const summaryConfirmations =
+    celebration && celebration.phase !== 'bars'
+      ? confirmations.map((item) =>
+          item.date === date && item.meal === celebration.meal
+            ? { ...item, logs: item.logs.filter((log) => !celebration.userIds.includes(log.userId)) }
+            : item,
+        )
+      : confirmations
+  const canScroll = day.status === 'ready' && (requestedMeal !== null || (mealTimesLoaded && (isToday || celebrated !== null)))
+  const skeletonCardRef = useScrollToMeal(nowCard, canScroll, `${date}|${requestedMeal ?? ''}`, celebrated ? 'nearest' : 'start')
   // «Ahora» estimada sin datos del día, para que el esqueleto nazca ya desplazado a su tarjeta: la pedida
   // en la dirección o, hoy, la que toca por hora y horario propio (con el de por defecto mientras llega).
   // Puede fallar si las confirmaciones cambian la real; el scroll final corrige unos píxeles.
@@ -316,7 +330,7 @@ export function TodayPage() {
                 people={shown}
                 warningPeople={day.people}
                 menu={day.menu}
-                confirmations={confirmations}
+                confirmations={summaryConfirmations}
                 date={date}
                 now={now}
                 isToday={isToday}
@@ -405,8 +419,17 @@ export function TodayPage() {
                 onNotice={setAdded}
                 onChanged={day.reload}
                 rotation={userId ? { batches: day.batches, perPerson: mine && day.people.length > 1, userId } : undefined}
-                open={isMealOpen(entry.meal)}
-                onToggle={() => toggleMeal(entry.meal)}
+                celebrating={celebration?.meal === entry.meal}
+                // Bajo la tapa sigue abierta; luego se recoge.
+                open={isMealOpen(entry.meal) || (celebration?.meal === entry.meal && celebration.phase === 'cover')}
+                onToggle={() => {
+                  // Tocarla a mitad acaba el gesto y manda el toque.
+                  if (celebration?.meal === entry.meal) {
+                    endCelebration()
+                    if (celebration.phase === 'cover') return
+                  }
+                  toggleMeal(entry.meal)
+                }}
                 light={light}
               />,
               ]

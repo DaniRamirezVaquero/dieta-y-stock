@@ -1,5 +1,6 @@
 import type { FoodDay, FoodTargets } from '@/lib/foodProgress'
 import { isoWeekday } from '@/lib/dates'
+import { lowProtein } from '@/lib/foodProgress'
 import { cn } from '@/lib/utils'
 
 const WEEKDAY_INITIAL = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -19,8 +20,8 @@ const BASE = 160
 const TOP = 24
 const SIDE = 8
 
-// Proteína por día frente al objetivo (discontinua) y el mínimo (punteada). Solo se rotulan las cifras que importan: los días bajo el
-// mínimo y los incompletos, que van en contorno discontinuo y no entran en la media.
+// Proteína por día frente al objetivo (discontinua) y el mínimo (punteada). Solo se rotulan las cifras que importan: los días por debajo
+// del objetivo y los incompletos, que van en contorno discontinuo y no entran en la media.
 export function ProteinChart({ days, target, person, dense, ariaLabel }: ProteinChartProps) {
   const top = Math.max(target.proteinG, ...days.map((day) => day.eaten?.protein ?? 0)) * 1.08
   const y = (value: number) => BASE - (value / top) * (BASE - TOP)
@@ -33,7 +34,7 @@ export function ProteinChart({ days, target, person, dense, ariaLabel }: Protein
       {days.map((day, index) => {
         const centre = SIDE + step * index + step / 2
         const protein = day.eaten?.protein ?? null
-        const low = day.state === 'complete' && protein !== null && Math.round(protein) < Math.round(target.proteinMinG)
+        const low = day.state === 'complete' && protein !== null && lowProtein(protein, target.proteinG)
         const incomplete = day.state === 'incomplete'
         const showLabel = !dense || isoWeekday(day.date) === 1
         return (

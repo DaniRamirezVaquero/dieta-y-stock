@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { FloatingNotice } from '@/components/FloatingNotice'
@@ -11,6 +11,8 @@ import { MEAL_LABEL, type RotationWeek } from '@/lib/dietLabels'
 import { deleteDiet, dietTimeline, fetchDiet, fetchDiets, rotationWeekOn, type Diet, type DietSummary } from '@/lib/diets'
 import { dietChoicesPath, ROUTES } from '@/routes/paths'
 import { ConfirmDelete } from '../catalog/ConfirmDelete'
+import { cameFromSaving } from './dietArrival'
+import { DietSavedCard } from './DietSavedCard'
 import { DietSchedule } from './DietSchedule'
 import { DietValidityForm } from './DietValidityForm'
 import { FoodSearch } from './FoodSearch'
@@ -24,12 +26,15 @@ export function DietDetailPage() {
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
   const { dietId } = useParams<{ dietId: string }>()
   const navigate = useNavigate()
+  const justSaved = cameFromSaving(useLocation().state)
+  const userId = auth.status === 'signedIn' ? auth.session?.user.id : undefined
   const [diet, setDiet] = useState<Diet | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [currentWeek, setCurrentWeek] = useState<RotationWeek | null>(null)
-  const [allDiets, setAllDiets] = useState<DietSummary[]>([])
+  // null mientras se leen; si fallan, [].
+  const [allDiets, setAllDiets] = useState<DietSummary[] | null>(null)
   const [editing, setEditing] = useState(false)
   const [reloads, setReloads] = useState(0)
   const copyNotice = useRef<HTMLDivElement>(null)
@@ -46,8 +51,9 @@ export function DietDetailPage() {
         setDiet(data)
         // «Esta semana» solo en la dieta vigente; si la lista no carga, simplemente no se marca.
         fetchDiets(householdId).then(({ data: diets }) => {
-          if (ignore || !diets) return
-          setAllDiets(diets)
+          if (ignore) return
+          setAllDiets(diets ?? [])
+          if (!diets) return
           const today = todayISO()
           const entry = dietTimeline(diets, today).find((candidate) => candidate.diet.id === data.id)
           setCurrentWeek(entry?.status === 'current' ? rotationWeekOn(data, today) : null)
@@ -100,12 +106,17 @@ export function DietDetailPage() {
         title={diet.name}
         subtitle={`Desde ${formatDay(diet.startsOn)} (${MEAL_LABEL[diet.firstMeal].toLowerCase()}) · ${weeks}`}
       />
+      {justSaved && (
+        <div className="pb-2">
+          <DietSavedCard householdId={householdId} userId={userId} diet={diet} diets={allDiets} />
+        </div>
+      )}
       {editing ? (
         <div className="pb-4">
           <DietValidityForm
             diet={diet}
             householdId={householdId}
-            diets={allDiets}
+            diets={allDiets ?? []}
             onCancel={() => setEditing(false)}
             onSaved={() => {
               setEditing(false)
@@ -115,9 +126,12 @@ export function DietDetailPage() {
         </div>
       ) : (
         <div className="mb-4 flex gap-2">
-          <Button asChild variant="outline" className="flex-1">
-            <Link to={dietChoicesPath(diet.id)}>Elegir opciones</Link>
-          </Button>
+          {/* Recién guardada, ya va en la tarjeta. */}
+          {!justSaved && (
+            <Button asChild variant="outline" className="flex-1">
+              <Link to={dietChoicesPath(diet.id)}>Elegir opciones</Link>
+            </Button>
+          )}
           <Button type="button" variant="outline" className="flex-1" onClick={() => setEditing(true)}>
             Editar vigencia
           </Button>

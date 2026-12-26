@@ -111,12 +111,12 @@ describe('tarjetas por fuente', () => {
     ]
     const groups = measureGroups(data, 'lose_fat')
 
-    expect(groups.map((group) => group.title)).toEqual(['Tanita', 'Casa', 'Perímetros'])
+    expect(groups.map((group) => group.title)).toEqual(['Tanita', 'Báscula de casa', 'Perímetros'])
     expect(groups[0].summary).toBe('2 revisiones')
     expect(groups[0].cards.map((card) => card.metric.label)).toEqual(['% graso', 'Grasa', 'Músculo'])
     expect(groups[1].cards.map((card) => card.metric.label)).toEqual(['Peso'])
     expect(groups[0].cards[0].vsPrevious?.text).toBe('≈ −0,4 pt')
-    expect(measureGroups([measure('2026-12-17', { source: 'renpho' })], null).map((group) => group.title)).toEqual(['Casa'])
+    expect(measureGroups([measure('2026-12-17', { source: 'renpho' })], null).map((group) => group.title)).toEqual(['Báscula de casa'])
   })
 
   it('con una sola medida no hay cambio', () => {

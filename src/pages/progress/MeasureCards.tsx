@@ -52,7 +52,7 @@ function MetricTile({ card, today, userId }: { card: MetricCard; today: string; 
       to={measurePath(metric.id, userId)}
       className="flex min-h-11 min-w-0 flex-col gap-1 rounded-card bg-card p-3 text-card-foreground shadow-recipiente focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring dark:ring-1 dark:ring-border"
     >
-      <span className="text-label [overflow-wrap:anywhere]">{metric.label}</span>
+      <span className="text-label [overflow-wrap:anywhere]">{metric.id === 'peso' ? 'Último pesaje' : metric.label}</span>
       {metric.pairField ? (
         <span className="flex flex-wrap items-baseline gap-x-2 text-quantity">
           <SideValue side="D" value={last.value} digits={metric.digits} />
@@ -66,7 +66,7 @@ function MetricTile({ card, today, userId }: { card: MetricCard; today: string; 
         </span>
       )}
       <span className="text-label font-normal text-muted-foreground">{cardDateLabel(card, today)}</span>
-      {(card.vsPrevious || card.vsFirst) && (
+      {metric.id !== 'peso' && (card.vsPrevious || card.vsFirst) && (
         <span className="mt-1 flex flex-col gap-1 border-t border-border pt-1.5">
           <ChangeRow label="Anterior" change={card.vsPrevious} />
           {card.count > 2 && <ChangeRow label="Primera" change={card.vsFirst} />}

@@ -14,7 +14,7 @@ import { readerInvitePath } from '@/routes/paths'
 
 type LoadState = { status: 'loading' } | { status: 'failed'; message: string } | { status: 'ready'; reader: MyReader }
 
-const SEEN = ['Tu perfil y tu objetivo', 'Tu peso, tus medidas y tus fotos', 'Lo que has comido frente al plan', 'Tus dietas']
+const SEEN = ['Tu perfil y tu objetivo', 'Tu peso, tus medidas y tus fotos', 'Lo que has comido frente al plan', 'Tus dietas', 'Cómo dices que te has encontrado (hambre, energía, digestión y tus notas)']
 
 type ReaderSectionProps = {
   userId: string
@@ -179,7 +179,7 @@ function ActiveReader({ reader, lastVisit, busy, onRevoke }: { reader: Active; l
         </div>
       </dl>
       <p className="text-label font-normal text-muted-foreground">
-        Ve tu perfil, tu peso y medidas, tus fotos, lo que comes y tus dietas. No puede cambiar nada.
+        Ve tu perfil, tu peso y medidas, tus fotos, lo que comes, tus dietas y cómo dices que te has encontrado, con tus notas. No puede cambiar nada.
       </p>
       <Button type="button" variant="destructive" disabled={busy} onClick={onRevoke}>
         <UserRoundX strokeWidth={1.9} aria-hidden />

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   fetchDishes: vi.fn(),
 }))
 
+vi.mock('./DietSavedCard', () => ({ DietSavedCard: () => <p>Dieta guardada</p> }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/diets', async (importOriginal) => ({
@@ -76,7 +77,7 @@ const DIET = {
   ],
 }
 
-function setup(search = '') {
+function setup(search = '', state?: unknown) {
   mocks.useAuth.mockReturnValue({
     status: 'signedIn',
     membership: { householdId: 'h1', householdName: 'Casa', role: 'viewer', displayName: 'x' },
@@ -86,7 +87,7 @@ function setup(search = '') {
       { path: '/mas/dietas/:dietId', element: <DietDetailPage /> },
       { path: '/mas/dietas', element: <p>Lista de dietas</p> },
     ],
-    { initialEntries: [`/mas/dietas/d1${search}`] },
+    { initialEntries: [{ pathname: '/mas/dietas/d1', search, state }] },
   )
   render(<RouterProvider router={router} />)
   return router
@@ -97,6 +98,23 @@ describe('DietDetailPage', () => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
     mocks.fetchDiets.mockResolvedValue({ data: [], error: null })
     mocks.fetchDishes.mockResolvedValue({ data: [], error: null })
+  })
+
+  it('recién guardada, enseña «Dieta guardada» y «Elegir opciones» deja de repetirse arriba', async () => {
+    mocks.fetchDiet.mockResolvedValue({ data: marked(DIET), error: null })
+    setup('', { dietSaved: true })
+
+    expect(await screen.findByText('Dieta guardada')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Elegir opciones' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Editar vigencia' })).toBeInTheDocument()
+  })
+
+  it('en una visita normal no sale la tarjeta', async () => {
+    mocks.fetchDiet.mockResolvedValue({ data: marked(DIET), error: null })
+    setup()
+
+    expect(await screen.findByRole('link', { name: 'Elegir opciones' })).toBeInTheDocument()
+    expect(screen.queryByText('Dieta guardada')).not.toBeInTheDocument()
   })
 
   it('el café con leche no quita el enlace al plato de un desayuno de un solo plato', async () => {

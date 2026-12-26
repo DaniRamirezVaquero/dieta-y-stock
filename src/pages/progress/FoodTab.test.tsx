@@ -7,6 +7,10 @@ import type { MealConfirmation } from '@/lib/mealLogs'
 
 const mocks = vi.hoisted(() => ({ load: vi.fn() }))
 vi.mock('@/lib/foodProgressData', () => ({ loadFoodRange: mocks.load }))
+vi.mock('@/lib/proteinWeekData', async (original) => ({
+  ...(await original<object>()),
+  fetchShakeDays: async () => ({ data: ['2026-12-15'], error: null }),
+}))
 
 import { FoodTab } from './FoodTab'
 
@@ -62,7 +66,7 @@ describe('FoodTab', () => {
     expect(await screen.findByRole('heading', { name: 'Proteína' })).toBeInTheDocument()
     expect(screen.getByText('10–16 dic · 3 días completos')).toBeInTheDocument()
     expect(screen.getByText(/g de media/).parentElement).toHaveTextContent('140 g de media')
-    expect(screen.getByRole('img', { name: /Proteína de Daniel, 10–16 dic, frente a un objetivo de 140 g y un mínimo de 120 g; 0 días bajo el mínimo/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Proteína de Daniel, 10–16 dic, frente a un objetivo de 140 g y un mínimo de 120 g; 0 días por debajo del objetivo/ })).toBeInTheDocument()
     expect(screen.getByText('Objetivo 140 g')).toBeInTheDocument()
     expect(screen.getByText('Mínimo 120 g')).toBeInTheDocument()
     expect(screen.getByText('Incompleto (fuera de la media)')).toBeInTheDocument()

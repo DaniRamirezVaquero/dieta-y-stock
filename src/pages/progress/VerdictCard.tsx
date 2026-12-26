@@ -1,12 +1,10 @@
 import { Minus, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { formatDecimal, formatSigned } from '@/lib/decimal'
-import { type Verdict, type WeeklyRate } from '@/lib/weightTrend'
+import { RATE_ICON_THRESHOLD, type Verdict, type WeeklyRate } from '@/lib/weightTrend'
 import { cn } from '@/lib/utils'
 
 type VerdictCardProps = { verdict: Verdict; rate: WeeklyRate }
-
-const RATE_ICON_THRESHOLD = 0.02
 
 // Arriba de «Progreso»: el veredicto en una frase, el peso de tendencia en grande y su ritmo.
 export function VerdictCard({ verdict, rate }: VerdictCardProps) {
@@ -22,9 +20,8 @@ export function VerdictCard({ verdict, rate }: VerdictCardProps) {
       {rate.trendKg !== null && (
         <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
           <p className="whitespace-nowrap text-[44px] leading-none font-extrabold tracking-tight tabular-nums">
-            <span className="sr-only">Peso de tendencia: </span>
             {formatDecimal(rate.trendKg, 1)}
-            <small className="text-lg font-semibold text-muted-foreground"> kg</small>
+            <small className="text-lg font-semibold text-muted-foreground"> kg de tendencia</small>
           </p>
           {reliable && (
             <p className="flex items-start gap-1.5 tabular-nums">
@@ -39,7 +36,6 @@ export function VerdictCard({ verdict, rate }: VerdictCardProps) {
         </div>
       )}
       {verdict.detail && <p className={cn('text-label font-normal', warning ? 'text-warning-foreground' : 'text-muted-foreground')}>{verdict.detail}</p>}
-      {rate.trendKg !== null && <p className="text-label font-normal text-muted-foreground">El peso que ves es la tendencia, no el de hoy.</p>}
     </Card>
   )
 }

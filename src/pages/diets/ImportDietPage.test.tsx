@@ -92,6 +92,8 @@ const DIET_JSON = JSON.stringify({
   ],
 })
 
+let lastRouter: ReturnType<typeof createMemoryRouter>
+
 function setup() {
   mocks.useAuth.mockReturnValue({
     status: 'signedIn',
@@ -106,6 +108,7 @@ function setup() {
     ],
     { initialEntries: ['/mas/dietas/importar'] },
   )
+  lastRouter = router
   return render(<RouterProvider router={router} />)
 }
 
@@ -1151,6 +1154,7 @@ describe('ImportDietPage: copiar y pegar, archivo .json y un solo guardado', () 
       await userEvent.click(await screen.findByRole('button', { name: 'Guardar y dejar las opciones propuestas' }))
 
       expect(await screen.findByText('Ficha de la dieta')).toBeInTheDocument()
+      expect(lastRouter.state.location.state).toEqual({ dietSaved: true })
       expect(mocks.importDiet).toHaveBeenCalledTimes(1)
       expect(mocks.setDietChoices).toHaveBeenCalledWith(
         'h1',
@@ -1179,6 +1183,7 @@ describe('ImportDietPage: copiar y pegar, archivo .json y un solo guardado', () 
       await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
 
       expect(await screen.findByText('Opciones de la dieta')).toBeInTheDocument()
+      expect(lastRouter.state.location.state).toEqual({ fromImport: true })
       expect(mocks.setDietChoices).not.toHaveBeenCalled()
     })
   })

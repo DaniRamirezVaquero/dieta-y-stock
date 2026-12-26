@@ -50,10 +50,13 @@ export function trendWeightOn(measurements: readonly WeighIn[], day: string): nu
   return trendSeries(upTo).at(-1)?.trendKg ?? null
 }
 
+export type ShortReason = { kind: 'stale'; lastDay: string } | { kind: 'history'; days: number } | { kind: 'weighIns' }
+
 export type WeeklyRate =
   | { status: 'ok'; kgPerWeek: number; pctPerWeek: number; trendKg: number; weighIns: number }
-  // `weighIns`: los de los últimos 14 días; `trendKg`: la tendencia actual si hay algún pesaje.
-  | { status: 'short'; weighIns: number; trendKg: number | null }
+  // `weighIns`: los de los últimos 14 días; `trendKg`: la tendencia actual si hay algún pesaje. `reason`: por qué falta el
+  // ritmo, para decir qué hacer (último pesaje viejo, poca historia o pocos pesajes).
+  | { status: 'short'; weighIns: number; trendKg: number | null; reason: ShortReason }
 
 // Pendiente (mínimos cuadrados) de la tendencia de los últimos 14 días que acaban en `asOf`, en kg y % por semana.
 // `windowDays` y `minWeighIns` valen 14 y 6; la propuesta de kcal (fase 43 E) mira 21 días con 9 pesajes.
@@ -66,13 +69,11 @@ export function weeklyRate(
   const last = series.at(-1)
   const window = series.filter((point) => daysBetween(point.day, asOf) >= 0 && daysBetween(point.day, asOf) < windowDays)
   const first = series[0]
-  const enough =
-    last !== undefined &&
-    first !== undefined &&
-    window.length >= minWeighIns &&
-    daysBetween(first.day, asOf) >= windowDays - 1 &&
-    daysBetween(last.day, asOf) <= RATE_MAX_STALE_DAYS
-  if (!enough) return { status: 'short', weighIns: window.length, trendKg: last?.trendKg ?? null }
+  const short = (reason: ShortReason): WeeklyRate => ({ status: 'short', weighIns: window.length, trendKg: last?.trendKg ?? null, reason })
+  if (last === undefined || first === undefined) return short({ kind: 'weighIns' })
+  if (daysBetween(last.day, asOf) > RATE_MAX_STALE_DAYS) return short({ kind: 'stale', lastDay: last.day })
+  if (daysBetween(first.day, asOf) < windowDays - 1) return short({ kind: 'history', days: daysBetween(first.day, asOf) + 1 })
+  if (window.length < minWeighIns) return short({ kind: 'weighIns' })
 
   const origin = window[0].day
   const xs = window.map((point) => daysBetween(origin, point.day))
@@ -101,6 +102,9 @@ export function trendLine(measurements: readonly WeighIn[], asOf: string): Trend
 }
 
 // ---- Veredicto (fase 43 A) ----
+
+// Por debajo de esto el icono del ritmo va plano.
+export const RATE_ICON_THRESHOLD = 0.02
 
 // Los 7 primeros días tras cambiar el objetivo o el ajuste no cuentan: el cuerpo aún pierde agua y glucógeno.
 export const SETTLING_DAYS = 7
@@ -144,6 +148,17 @@ export type VerdictInput = {
   recomposition: Recomposition | null
 }
 
+function shortDetail(rate: Extract<WeeklyRate, { status: 'short' }>): string {
+  const { reason } = rate
+  if (reason.kind === 'stale') {
+    return `Tu último pesaje es del ${Number(reason.lastDay.slice(8))}/${Number(reason.lastDay.slice(5, 7))}. Pésate hoy para ver el ritmo.`
+  }
+  if (reason.kind === 'history') {
+    return `Llevas ${reason.days} ${reason.days === 1 ? 'día' : 'días'} desde el primer pesaje; el ritmo sale a partir de ${RATE_WINDOW_DAYS}.`
+  }
+  return `${rate.weighIns} de ${RATE_MIN_WEIGHINS} pesajes en ${RATE_WINDOW_DAYS} días. Pésate cada mañana en las mismas condiciones.`
+}
+
 const pct = (value: number) => `${formatSigned(value, 2)} %/sem`
 const kg = (value: number) => `${formatSigned(value, 2)} kg/sem`
 
@@ -172,7 +187,7 @@ export function progressVerdict(input: VerdictInput): Verdict {
     return {
       kind: 'short',
       title: 'Aún faltan datos para ver el ritmo',
-      detail: `${rate.weighIns} de ${RATE_MIN_WEIGHINS} pesajes en ${RATE_WINDOW_DAYS} días. Pésate cada mañana en las mismas condiciones.`,
+      detail: shortDetail(rate),
       tone: 'neutral',
     }
   }
@@ -190,7 +205,7 @@ export function progressVerdict(input: VerdictInput): Verdict {
     return {
       kind: 'tooFast',
       title: 'Va más rápido de lo previsto',
-      detail: `${pct(actual)}. Perder más de un 1 % a la semana se lleva músculo.`,
+      detail: `${pct(actual)}. Perder más de un 1 % a la semana se lleva músculo. Coméntalo con tu nutricionista y revisa que estés apuntando todo lo que comes.`,
       tone: 'warning',
     }
   }
@@ -210,15 +225,20 @@ export function progressVerdict(input: VerdictInput): Verdict {
   if (recomposition && (flat || lagging) && !(goal && within)) {
     return { kind: 'recomposition', title: recompositionTitle(recomposition), detail: recompositionDetail(recomposition), tone: 'neutral' }
   }
+  const going = actual > 0 ? 'subiendo' : 'bajando'
   if (!goal) {
     if (within) return { kind: 'stable', title: 'Estable', detail: `${pct(actual)}. Tu objetivo es mantener el peso.`, tone: 'neutral' }
-    return { kind: 'faster', title: 'Va más rápido de lo previsto', detail: `${pct(actual)}. Tu objetivo es mantener el peso.`, tone: 'neutral' }
+    return { kind: 'faster', title: `Estás ${going}, y tu objetivo es mantenerte`, detail: `${pct(actual)}.`, tone: 'neutral' }
   }
   const expectedLine = `Tu objetivo (${formatSigned(adjustmentPct, 0)} %) espera unos ${kg(goal.kgPerWeek)}.`
   if (within) return { kind: 'onTrack', title: 'Vas al ritmo de tu objetivo', detail: expectedLine, tone: 'neutral' }
+  // Ir en sentido contrario no es «ir lento»: se dice hacia dónde va y hacia dónde quería ir.
+  const opposite = actual * expectedPct < 0 && !flat
   return {
     kind: lagging ? 'slower' : 'faster',
-    title: lagging ? 'Va más lento de lo previsto' : 'Va más rápido de lo previsto',
+    title: opposite
+      ? `Estás ${going}, y tu objetivo es ${expectedPct < 0 ? 'bajar' : 'subir'}`
+      : lagging ? 'Va más lento de lo previsto' : 'Va más rápido de lo previsto',
     detail: expectedLine,
     tone: 'neutral',
   }

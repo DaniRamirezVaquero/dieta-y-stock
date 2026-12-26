@@ -232,7 +232,7 @@ describe('ReviewStep', () => {
 
       await userEvent.click(toggle)
       expect(screen.getByRole('heading', { name: 'Juntado en un genérico (1)' })).toBeInTheDocument()
-      expect(screen.getByText(/Se cambia en la ficha de la dieta/)).toBeInTheDocument()
+      expect(screen.getByText(/vuelve a importar antes de guardar/)).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Comidas' })).toBeInTheDocument()
     })
   })

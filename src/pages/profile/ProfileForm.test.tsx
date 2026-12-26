@@ -111,7 +111,7 @@ describe('ProfileForm', () => {
   it('quita «Guardado» al abrir otro grupo', async () => {
     const user = userEvent.setup()
     renderForm()
-    await user.click(screen.getByRole('button', { name: /^Tus datos/ }))
+    await user.click(screen.getByRole('button', { name: /^Datos personales/ }))
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Guardado')
 

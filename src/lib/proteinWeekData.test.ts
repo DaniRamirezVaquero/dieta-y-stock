@@ -4,11 +4,10 @@ import type { MealConfirmation } from '@/lib/mealLogs'
 import { needsConfirmation } from '@/lib/pendingMeals'
 import { DAY, dayData } from '@/test/dayData'
 
-const mocks = vi.hoisted(() => ({ loadRange: vi.fn(), query: vi.fn() }))
+const mocks = vi.hoisted(() => ({ query: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: { from: () => mocks.query() } }))
-vi.mock('@/lib/mealRangeLoad', () => ({ loadRange: mocks.loadRange }))
 
-import { completeDaysOf, fetchShakeDays, loadProteinWeekData } from './proteinWeekData'
+import { completeDaysOf, fetchShakeDays } from './proteinWeekData'
 
 const view = buildDayView(dayData(), DAY)
 const meals = view.menu.filter(needsConfirmation)
@@ -22,7 +21,6 @@ const confirmation = (meal: MealConfirmation['meal'], userId = USER): MealConfir
 })
 
 beforeEach(() => {
-  mocks.loadRange.mockReset()
   mocks.query.mockReset()
 })
 
@@ -60,24 +58,6 @@ describe('completeDaysOf', () => {
   it('un día sin comidas que confirmar o sin la persona no cuenta', () => {
     expect(completeDaysOf([{ date: DAY, view: { ...view, menu: [] } }], [], USER)).toEqual([])
     expect(completeDaysOf([{ date: DAY, view: { ...view, people: [] } }], [], USER)).toEqual([])
-  })
-})
-
-describe('loadProteinWeekData', () => {
-  it('pide los 7 días anteriores a hoy', async () => {
-    mocks.loadRange.mockResolvedValue({ data: { views: [], confirmations: [] }, error: null })
-
-    const result = await loadProteinWeekData('h1', USER, '2026-12-05')
-
-    expect(mocks.loadRange).toHaveBeenCalledWith('h1', [
-      '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04',
-    ])
-    expect(result.data).toEqual({ confirmations: [], completeDays: [] })
-  })
-
-  it('propaga el fallo de la carga', async () => {
-    mocks.loadRange.mockResolvedValue({ data: null, error: { message: 'x' } })
-    expect((await loadProteinWeekData('h1', USER, '2026-12-05')).error).not.toBeNull()
   })
 })
 

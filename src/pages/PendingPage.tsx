@@ -330,7 +330,7 @@ export function PendingPage() {
             <Button asChild variant="outline">
               <Link to={resolveRangePath(scope)}>
                 <CalendarRange aria-hidden />
-                Resolver varios días
+                Apuntar varios días
               </Link>
             </Button>
           </Card>

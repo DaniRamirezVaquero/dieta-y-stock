@@ -1,11 +1,8 @@
 import { LOAD_FAILED } from '@/lib/catalogErrors'
-import { addDays } from '@/lib/dates'
 import type { DayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
-import { loadRange } from '@/lib/mealRangeLoad'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { hasLog, needsConfirmation } from '@/lib/pendingMeals'
-import { PROTEIN_WEEK_DAYS } from '@/lib/proteinWeek'
 import { failure, success, type Result } from '@/lib/result'
 import { supabase } from '@/lib/supabase'
 
@@ -52,14 +49,3 @@ const hasMacros = (confirmations: MealConfirmation[], date: string, meal: MealTy
   confirmations.some(
     (item) => item.date === date && item.meal === meal && item.logs.some((log) => log.userId === userId && log.macros !== null),
   )
-
-export type ProteinWeekData = { confirmations: MealConfirmation[]; completeDays: string[] }
-
-// Los 7 días anteriores a `today`: sus registros y cuáles tienen todas las comidas del plan de la persona.
-export async function loadProteinWeekData(householdId: string, userId: string, today: string): Promise<Result<ProteinWeekData>> {
-  const dates = Array.from({ length: PROTEIN_WEEK_DAYS }, (_, index) => addDays(today, index - PROTEIN_WEEK_DAYS))
-  const range = await loadRange(householdId, dates)
-  if (range.error) return range
-  const { views, confirmations } = range.data
-  return success({ confirmations, completeDays: completeDaysOf(views, confirmations, userId) })
-}

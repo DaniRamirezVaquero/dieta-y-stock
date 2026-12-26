@@ -162,7 +162,7 @@ describe('ResolveRangePage', () => {
   it('con un solo día el título nombra el día', async () => {
     setup('?desde=2026-11-02&hasta=2026-11-02')
 
-    expect(await screen.findByRole('heading', { name: 'Resolver el lunes 2 nov' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Apuntar el lunes 2 nov' })).toBeInTheDocument()
   })
 
   it('usa el día de Madrid como «hoy»: a las 00:30 de Madrid ya se puede marcar ese día', async () => {

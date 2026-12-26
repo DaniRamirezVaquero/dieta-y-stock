@@ -65,7 +65,7 @@ const DIET = {
 }
 const FOODS = [food('f-leche', 'Leche Puleva Omega 3'), food('f-cafe', 'Café'), food('f-avena', 'Bebida de avena')]
 
-function setup() {
+function setup(state?: unknown) {
   mocks.useAuth.mockReturnValue({
     status: 'signedIn',
     membership: { householdId: 'h1', householdName: 'Casa', role: 'viewer', displayName: 'x' },
@@ -82,8 +82,9 @@ function setup() {
         ),
       },
       { path: '/mas', element: <p>Más</p> },
+      { path: '/mas/dietas/:dietId', element: <p>Ficha de la dieta</p> },
     ],
-    { initialEntries: ['/mas/dietas/d1/opciones'] },
+    { initialEntries: [{ pathname: '/mas/dietas/d1/opciones', state }] },
   )
   render(<RouterProvider router={router} />)
   return { router }
@@ -151,6 +152,17 @@ describe('DietChoicesPage', () => {
     expect(screen.queryByRole('button', { name: 'Guardar opciones' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ir al plan' })).toHaveAttribute('href', '/plan?semana=2026-11-02')
     expect(screen.getByRole('link', { name: 'Volver a la dieta' })).toHaveAttribute('href', '/mas/dietas/d1')
+  })
+
+  it('viniendo de importar, al guardar pasa a la ficha con «Dieta guardada»', async () => {
+    const { router } = setup({ fromImport: true })
+    await loaded()
+    await userEvent.click(saveButton())
+
+    expect(await screen.findByText('Ficha de la dieta')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/mas/dietas/d1')
+    expect(router.state.location.state).toEqual({ dietSaved: true })
+    expect(router.state.historyAction).toBe('REPLACE')
   })
 
   it('al volver a tocar algo reaparece «Guardar opciones»', async () => {

@@ -59,13 +59,20 @@ describe('esqueletos de carga (mejora 89)', () => {
   })
 
   it('Hoy reserva «Proteína por comida» y «Ver progreso», y Plan la de proteína/kcal de cada opción', () => {
-    const today = render(<TodaySkeleton scope="house" />)
+    const today = render(<TodaySkeleton scope="mine" />)
     act(() => vi.advanceTimersByTime(200))
-    expect(today.container.querySelectorAll('[data-skeleton-protein-meals]').length).toBe(2)
+    expect(today.container.querySelectorAll('[data-skeleton-protein-meals]').length).toBe(1)
     // Cuatro puntos por persona, como la línea real.
-    expect(today.container.querySelectorAll('[data-skeleton-protein-meals] .rounded-full').length).toBe(8)
-    expect(today.container.querySelectorAll('[data-skeleton-trend]').length).toBe(2)
+    expect(today.container.querySelectorAll('[data-skeleton-protein-meals] .rounded-full').length).toBe(4)
+    expect(today.container.querySelectorAll('[data-skeleton-trend]').length).toBe(1)
     today.unmount()
+
+    // En «Casa» la fila llega plegada: solo la proteína bajo la barra.
+    const house = render(<TodaySkeleton scope="house" />)
+    act(() => vi.advanceTimersByTime(200))
+    expect(house.container.querySelectorAll('[data-skeleton-protein]').length).toBe(2)
+    expect(house.container.querySelectorAll('[data-skeleton-protein-meals], [data-skeleton-trend]').length).toBe(0)
+    house.unmount()
 
     const plan = render(<PlanSkeleton />)
     act(() => vi.advanceTimersByTime(200))

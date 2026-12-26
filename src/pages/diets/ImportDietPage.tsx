@@ -24,6 +24,7 @@ import { ensureGenericFoods, fetchFoods, loadStarterCatalog } from '@/lib/foods'
 import type { FailureDetail } from '@/lib/result'
 import { saveProposedChoices } from '@/lib/dietProposedChoices'
 import { ROUTES, dietChoicesPath, dietPath } from '@/routes/paths'
+import { DIET_SAVED, FROM_IMPORT } from './dietArrival'
 import { AgentDraftCard } from './import/AgentDraftCard'
 import { NewDishEditor } from './import/NewDishEditor'
 import { NewFoodEditor } from './import/NewFoodEditor'
@@ -300,7 +301,8 @@ export function ImportDietPage() {
     // Si las opciones propuestas no se pueden guardar, la dieta ya está: se pasa a elegirlas a mano.
     const stored = mode === 'propose' && (await saveProposedChoices({ householdId, dietId: saved.data, diets, foods: catalog.foods, latestDrink }))
     setSaving(false)
-    navigate(stored ? dietPath(saved.data) : dietChoicesPath(saved.data))
+    if (stored) navigate(dietPath(saved.data), { state: DIET_SAVED })
+    else navigate(dietChoicesPath(saved.data), { state: FROM_IMPORT })
   }
 
   const replaceDish = (updated: DishDraft & { id: string }) => {

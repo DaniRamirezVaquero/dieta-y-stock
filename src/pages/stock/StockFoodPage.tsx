@@ -9,6 +9,7 @@ import { ProductThumb } from '@/components/ProductThumb'
 import { Card } from '@/components/ui/card'
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
+import { isLooseFood } from '@/lib/foodPack'
 import { moveStock, moveStockRefrozen, openStock, type StockItem } from '@/lib/stock'
 import { asksIfThawed } from '@/lib/thawYield'
 import { groupByFood, stockQuantityText } from '@/lib/stockView'
@@ -202,7 +203,7 @@ export function StockFoodPage() {
           </section>
         )}
         {single && householdId && (
-          <SinglePackActions item={single} busy={busy.has(single.id)} onMove={(to) => move(single, to)} onOpen={() => open(single)} />
+          <SinglePackActions item={single} canOpen={!isLooseFood(food)} busy={busy.has(single.id)} onMove={(to) => move(single, to)} onOpen={() => open(single)} />
         )}
         {single && refreezing === single.id && (
           <RefreezeQuestion

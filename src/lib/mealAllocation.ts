@@ -1,6 +1,6 @@
 import type { StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
-import { foodOpenGrams } from '@/lib/foodPack'
+import { foodOpenGrams, isLooseFood } from '@/lib/foodPack'
 import type { Food } from '@/lib/foods'
 import type { ProposalLine } from '@/lib/mealConsumption'
 import type { StockItem } from '@/lib/stock'
@@ -114,6 +114,8 @@ function without(stock: StockItem[], line: ProposalLine, food: Food | undefined)
   if (rest <= 0) return kept
   if (last.dishId !== null) return [...kept, { ...last, quantity: rest }]
   const open = restOfPack(last, round2(last.quantity - rest), foodOpenGrams(food))
+  // Lo suelto no se abre: queda como estaba, con menos.
+  if (isLooseFood(food)) return [...kept, { ...last, quantity: rest }]
   const openedOn = last.openedOn ?? todayISO()
   // Con un número justo de envases no se abre ninguno: el resto sigue como estaba.
   if (open <= 0) return [...kept, { ...last, quantity: rest }]

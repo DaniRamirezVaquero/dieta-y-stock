@@ -16,6 +16,7 @@ import { addDays, daysBetween, formatDayRecent, todayISO } from '@/lib/dates'
 import { parseAmount } from '@/lib/fractions'
 import { amountFieldText, convertText, foodAmountUnits, GRAMS_UNIT, unitNamed, type AmountUnit } from '@/lib/amountUnits'
 import type { Result } from '@/lib/result'
+import { isLooseFood } from '@/lib/foodPack'
 import { closeStock, moveStock, moveStockPart, moveStockRefrozen, openStock, setStockOpenedOn, setStockQuantity, type StockItem } from '@/lib/stock'
 import { partSetup } from '@/lib/stockPart'
 import { asksIfThawed } from '@/lib/thawYield'
@@ -202,7 +203,7 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
         {refreezing && <RefreezeQuestion busy={busy} onAnswer={refreeze} onCancel={() => setRefreezing(null)} />}
       </div>
 
-      {item.foodId !== null && item.openedOn === null && (
+      {item.foodId !== null && item.openedOn === null && !isLooseFood(food) && (
         <div className="flex flex-col gap-1.5">
           <Button type="button" variant="outline" disabled={busy} onClick={open}>
             <PackageOpen strokeWidth={1.9} aria-hidden />

@@ -106,7 +106,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
     const card = await openLunch()
 
     expect(pressed('Mi día')).toBe('true')
-    expect(card.getByText('Daniel')).toBeInTheDocument()
+    expect(card.getByRole('group', { name: 'Daniel' })).toBeInTheDocument()
     expect(screen.queryByText('Laura')).not.toBeInTheDocument()
     expect(card.getByRole('link', { name: /^H(e|emos) comido esto$/ })).toHaveAttribute('href', `/comida/${DAY}/lunch?para=yo`)
     expect(card.getByRole('link', { name: 'Fuera' })).toHaveAttribute(
@@ -120,7 +120,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
     setup()
     const card = await openLunch()
 
-    expect(card.getByText('Laura')).toBeInTheDocument()
+    expect(card.getByRole('group', { name: 'Laura' })).toBeInTheDocument()
     expect(screen.queryByText('Daniel')).not.toBeInTheDocument()
   })
 
@@ -164,7 +164,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
     setup()
     const card = await openLunch()
 
-    expect(card.getByText(/comió/)).toBeInTheDocument()
+    expect(card.getByText('Comí')).toBeInTheDocument()
     await openMenu(card)
     await click(card.getByRole('menuitem', { name: /^Deshacer/ }))
     expect(mocks.undoMealConfirmation).toHaveBeenCalledWith('h1', DAY, 'lunch', 'u1')

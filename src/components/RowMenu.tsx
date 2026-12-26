@@ -1,5 +1,5 @@
 import { Ellipsis } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -12,6 +12,18 @@ export type RowMenuItem = {
   destructive?: boolean
   // Lo que oye el lector tras la palabra visible; por defecto el nombre de la fila (vacío = nada).
   srName?: string
+  // Las acciones seguidas del mismo grupo van en una línea, con su nombre delante (p. ej. una línea por persona).
+  group?: { id: string; label: string; icon?: ReactNode }
+}
+
+// Parte la lista en tramos: cada grupo seguido y las acciones sueltas.
+function sectionsOf(items: RowMenuItem[]) {
+  return items.reduce<{ group: RowMenuItem['group']; items: RowMenuItem[] }[]>((sections, item) => {
+    const last = sections.at(-1)
+    if (last && last.group?.id === item.group?.id) last.items.push(item)
+    else sections.push({ group: item.group, items: [item] })
+    return sections
+  }, [])
 }
 
 type Props = {
@@ -60,6 +72,38 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
     all[next]?.focus()
   }
 
+  const entry = (item: RowMenuItem, grouped: boolean) => {
+    const className = cn(
+      'flex min-h-11 items-center rounded-control text-left text-body font-[650] whitespace-nowrap hover:bg-muted focus-visible:bg-muted focus-visible:outline-none',
+      grouped ? 'justify-center px-2 text-primary' : 'px-3',
+      item.destructive && !grouped && 'text-destructive',
+    )
+    const text = (
+      <>
+        {item.label}
+        {(item.srName ?? name) !== '' && <span className="sr-only"> {item.srName ?? name}</span>}
+      </>
+    )
+    return item.to ? (
+      <Link key={item.label} to={item.to} role="menuitem" className={className} onClick={() => setOpen(false)}>
+        {text}
+      </Link>
+    ) : (
+      <button
+        key={item.label}
+        type="button"
+        role="menuitem"
+        className={className}
+        onClick={() => {
+          setOpen(false)
+          item.onSelect?.()
+        }}
+      >
+        {text}
+      </button>
+    )
+  }
+
   return (
     <div ref={root} className="relative shrink-0" onKeyDown={onKeyDown}>
       <Button
@@ -83,36 +127,20 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
           aria-label={label}
           className="absolute right-0 top-full z-20 mt-1 flex min-w-40 flex-col rounded-inner bg-card p-1 shadow-flotante ring-1 ring-border origin-top-right animate-in fade-in-0 duration-150 ease-enter motion-safe:zoom-in-95"
         >
-          {items.map((item) => {
-            const className = cn(
-              'flex min-h-11 items-center rounded-control px-3 text-left text-body font-[650] whitespace-nowrap hover:bg-muted focus-visible:bg-muted focus-visible:outline-none',
-              item.destructive && 'text-destructive',
-            )
-            const text = (
-              <>
-                {item.label}
-                {(item.srName ?? name) !== '' && <span className="sr-only"> {item.srName ?? name}</span>}
-              </>
-            )
-            return item.to ? (
-              <Link key={item.label} to={item.to} role="menuitem" className={className} onClick={() => setOpen(false)}>
-                {text}
-              </Link>
+          {sectionsOf(items).map(({ group, items: entries }, index, sections) =>
+            group ? (
+              <div key={group.id} role="group" aria-label={group.label} className="flex items-center gap-2 pl-2">
+                {group.icon}
+                <span className="mr-auto pr-3 text-body font-bold whitespace-nowrap">{group.label}</span>
+                {entries.map((item) => entry(item, true))}
+              </div>
             ) : (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                className={className}
-                onClick={() => {
-                  setOpen(false)
-                  item.onSelect?.()
-                }}
-              >
-                {text}
-              </button>
-            )
-          })}
+              <Fragment key={entries[0].label}>
+                {sections[index - 1]?.group && <div role="separator" className="my-1 border-t border-border" />}
+                {entries.map((item) => entry(item, false))}
+              </Fragment>
+            ),
+          )}
         </div>
       )}
     </div>

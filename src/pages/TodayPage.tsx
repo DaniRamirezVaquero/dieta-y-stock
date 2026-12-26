@@ -27,7 +27,7 @@ import { needsAttention, shownWarnings } from '@/lib/shownWarnings'
 import { isNoPlanDay } from '@/lib/dayView'
 import { hasLog, isConfirmable } from '@/lib/pendingMeals'
 import { CompensationNotice } from './today/CompensationNotice'
-import { firstPendingMeal, isDropped, mealHeading } from './today/compensationView'
+import { eatsNothing, firstPendingMeal, isDropped, mealHeading } from './today/compensationView'
 import { DaySummary } from './today/DaySummary'
 import { ExtraMealButton } from './today/ExtraMealButton'
 import { ExtraMealCard } from './today/ExtraMealCard'
@@ -417,11 +417,7 @@ export function TodayPage() {
               const after = entry.meal === nowMeal ? here : []
               // Quitada para quienes se ven y sin nada más en ella (batido o añadidos): solo dice que no hace falta.
               const dropped = shown.every(
-                (person) =>
-                  isDropped(person, entry.meal) &&
-                  !hasLog(confirmations, date, entry.meal, person.member.userId) &&
-                  person.portions?.shake?.meal !== entry.meal &&
-                  !person.additions.some((item) => item.meal === entry.meal),
+                (person) => eatsNothing(person, entry.meal) && !hasLog(confirmations, date, entry.meal, person.member.userId),
               )
               if (dropped && shown.length > 0) {
                 const original = day.uncompensated?.people.find((person) => person.member.userId === shown[0].member.userId)
@@ -435,6 +431,7 @@ export function TodayPage() {
                     dish={(original?.menu.find((item) => item.meal === entry.meal) ?? entry).option?.name ?? ''}
                     light={light}
                     mine={mine}
+                    people={shown}
                     confirmable={isConfirmable(date, entry.meal, now, mealTimes)}
                   />,
                   ...after,

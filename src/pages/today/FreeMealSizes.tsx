@@ -1,6 +1,5 @@
 import { Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
 import { formatDecimal } from '@/lib/decimal'
 import type { MenuEntry } from '@/lib/dayMenu'
@@ -20,9 +19,12 @@ import { clearDraft, draftKey, loadDraft, saveDraft } from '@/lib/mealEstimateSt
 import { plannedMealMacros } from '@/lib/mealIntake'
 import type { AwaySize, MealConfirmation } from '@/lib/mealLogs'
 import type { MealTimes } from '@/lib/mealSchedule'
-import { confirmStarted, isConfirmable } from '@/lib/pendingMeals'
-import { ConfirmedLines } from './ConfirmedMeal'
+import { isConfirmable } from '@/lib/pendingMeals'
+import { cn } from '@/lib/utils'
 import { EatOutEstimate } from './EatOutEstimate'
+import { MacroParts } from './MacroParts'
+import { PanelShell } from './PanelShell'
+import { personMealState, type PersonMealState } from './personState'
 import type { DayPerson } from './useDayPortions'
 import { useFreeMealSize } from './useFreeMealSize'
 
@@ -42,8 +44,10 @@ type Props = {
   times: MealTimes
   householdId: string
   onChanged: () => void
-  // La tarjeta ya enseña el resumen de lo confirmado (filas con sello): aquí no se repite.
-  summaryShown?: boolean
+  // La tarjeta está terminada (teñida).
+  tinted?: boolean
+  // Todos la han marcado: ya no hace falta decir que sin marcar cuenta como normal.
+  confirmed?: boolean
 }
 
 const kcalText = (kcal: number | undefined) => (kcal === undefined ? 'Sin objetivo' : `≈ ${formatDecimal(kcal, 0)} kcal`)
@@ -54,7 +58,8 @@ type PersonProps = {
   entry: MenuEntry
   menu: MenuEntry[]
   mine: boolean
-  several: boolean
+  state: PersonMealState
+  tinted: boolean
   date: string
   householdId: string
   value: AwaySize
@@ -63,7 +68,7 @@ type PersonProps = {
 }
 
 // Lo de una persona: qué comió (texto y cifras, a mano o con Gemini) o, a ojo, ligera/normal/copiosa.
-function FreePerson({ item, mark, entry, menu, mine, several, date, householdId, value, saving, choose }: PersonProps) {
+function FreePerson({ item, mark, entry, menu, mine, state, tinted, date, householdId, value, saving, choose }: PersonProps) {
   const { userId, displayName } = item.member
   const key = draftKey(userId, date, entry.meal)
   const saved = mark.kind === 'marked' && mark.log ? draftFromLog(mark.log) : EMPTY_DRAFT
@@ -106,11 +111,15 @@ function FreePerson({ item, mark, entry, menu, mine, several, date, householdId,
   const text = draft.text.trim()
 
   return (
-    <div className="flex min-w-0 flex-col gap-2.5 rounded-inner bg-secondary p-2.5" aria-busy={saving}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-        {several ? <PersonDot name={displayName} person={item.person} /> : <span className="text-body font-[650]">¿Cómo fue?</span>}
-        <span className="text-label font-normal whitespace-nowrap tabular-nums text-muted-foreground">{kcalText(kcal)}</span>
-      </div>
+    <PanelShell
+      name={displayName}
+      person={item.person}
+      state={state}
+      mine={mine}
+      tinted={tinted}
+      busy={saving}
+      kcal={<span className="whitespace-nowrap">{kcalText(kcal)}</span>}
+    >
       <EatOutEstimate
         householdId={householdId}
         meal={entry.meal}
@@ -134,47 +143,70 @@ function FreePerson({ item, mark, entry, menu, mine, several, date, householdId,
           ) : undefined
         }
       />
-    </div>
+    </PanelShell>
   )
 }
 
-// «¿Cómo fue?» de una comida libre: qué comió cada persona o, a ojo, ligera, normal o copiosa. Sin marcar cuenta como normal.
-export function FreeMealSizes({ entry, menu, people, mine, confirmation, date, now, times, householdId, onChanged, summaryShown = false }: Props) {
+// Sin formulario (aún no toca, ya no se puede o quedó como otra cosa): lo registrado, si lo hay.
+function StaticPerson({ item, state, mine, tinted, away }: { item: DayPerson; state: PersonMealState; mine: boolean; tinted: boolean; away: boolean }) {
+  return (
+    <PanelShell name={item.member.displayName} person={item.person} state={state} mine={mine} tinted={tinted}>
+      {state.macros && (
+        <p className="text-label font-normal tabular-nums text-muted-foreground">
+          <MacroParts macros={state.macros} />
+        </p>
+      )}
+      {state.note && <p className="text-label font-normal break-words text-muted-foreground">{state.note}</p>}
+      {away && <p className="text-body text-muted-foreground">No sale del stock</p>}
+      {state.kind === 'skipped' && <p className="text-body text-muted-foreground">No sale del stock</p>}
+      {state.kind === 'unrecorded' && <p className="text-body text-muted-foreground">No cuenta en el día</p>}
+    </PanelShell>
+  )
+}
+
+// «¿Cómo fue?» de una comida libre, dentro del panel de cada persona: qué comió o, a ojo, ligera, normal o copiosa.
+// Sin marcar cuenta como normal.
+export function FreeMealSizes({ entry, menu, people, mine, confirmation, date, now, times, householdId, onChanged, tinted = false, confirmed = false }: Props) {
   const { choose, settle, pending, saving, error } = useFreeMealSize(householdId, date, entry.meal, onChanged)
   // Al llegar el día recargado, lo guardado manda sobre lo recién elegido.
   useEffect(settle, [settle, confirmation])
 
-  const marks = people.map((item) => ({ item, mark: freeMarkOf(confirmation, item.member.userId) }))
-  // Quien tiene otro registro (la comida dejó de ser libre tras confirmarla) lo enseña la tarjeta con su «Deshacer».
-  const own = marks.filter(({ mark }) => mark.kind !== 'other')
-  if (own.length === 0) return null
-
-  if (!isConfirmable(date, entry.meal, now, times)) {
-    if (!confirmStarted(date, entry.meal, now, times)) return null
-    if (summaryShown) return null
-    const logs = (confirmation?.logs ?? []).filter((log) => log.status === 'free' && own.some(({ item }) => item.member.userId === log.userId))
-    return logs.length === 0 ? null : <ConfirmedLines people={people} logs={logs} />
-  }
+  const confirmable = isConfirmable(date, entry.meal, now, times)
+  const panels = people.map((item) => {
+    const mark = freeMarkOf(confirmation, item.member.userId)
+    const log = confirmation?.logs.find((candidate) => candidate.userId === item.member.userId)
+    const state = personMealState({ person: item, entry, menu, log, first: mine })
+    // Quien tiene otro registro (dejó de ser libre tras confirmarla) solo lo enseña.
+    return { item, mark, state, form: confirmable && mark.kind !== 'other' }
+  })
+  const forms = panels.some((panel) => panel.form)
 
   return (
     <div className="flex flex-col gap-2">
-      {own.map(({ item, mark }) => (
-        <FreePerson
-          key={item.member.userId}
-          item={item}
-          mark={mark}
-          entry={entry}
-          menu={menu}
-          mine={mine}
-          several={own.length > 1}
-          date={date}
-          householdId={householdId}
-          value={pending[item.member.userId] ?? shownSize(mark) ?? 'normal'}
-          saving={saving !== null}
-          choose={choose}
-        />
-      ))}
-      {!summaryShown && <p className="text-label font-normal text-muted-foreground">Sin marcar cuenta como normal.</p>}
+      <div className={cn('grid gap-2', forms || people.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
+        {panels.map(({ item, mark, state, form }) =>
+          form ? (
+            <FreePerson
+              key={item.member.userId}
+              item={item}
+              mark={mark}
+              entry={entry}
+              menu={menu}
+              mine={mine}
+              state={state}
+              tinted={tinted}
+              date={date}
+              householdId={householdId}
+              value={pending[item.member.userId] ?? shownSize(mark) ?? 'normal'}
+              saving={saving !== null}
+              choose={choose}
+            />
+          ) : (
+            <StaticPerson key={item.member.userId} item={item} state={state} mine={mine} tinted={tinted} away={state.kind === 'away'} />
+          ),
+        )}
+      </div>
+      {forms && !confirmed && <p className="text-label font-normal text-muted-foreground">Sin marcar cuenta como normal.</p>}
       {error && (
         <p role="alert" className="text-body text-destructive">
           {error}

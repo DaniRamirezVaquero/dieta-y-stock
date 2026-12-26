@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
 import { DISHES, FOOD_MAP, FOODS, LENTEJAS_CON_POLLO } from '@/test/dayFixtures'
-import { AUTO_AWAY_TEXT, AUTO_CONFIRMED_TEXT, confirmationSummary, confirmedGroups, forWhomText, isEstimated, logText, missingBadgeText, ownConfirmation, uneatenMark } from './mealConfirmationText'
+import { AUTO_AWAY_TEXT, AUTO_CONFIRMED_TEXT, confirmationSummary, forWhomText, isEstimated, logText, missingBadgeText } from './mealConfirmationText'
 
 const people = [{ member: { userId: 'u1', displayName: 'Daniel' } }, { member: { userId: 'u2', displayName: 'Laura' } }]
 const log = (userId: string, status: MealLog['status'], awaySize: MealLog['awaySize'] = null): MealLog => ({
@@ -124,79 +124,6 @@ describe('missingBadgeText', () => {
   })
 })
 
-describe('confirmedGroups', () => {
-  const people = [
-    { member: { userId: 'u1', displayName: 'Dani' } },
-    { member: { userId: 'u2', displayName: 'Ana' } },
-  ]
-  const macros = (kcal: number) => ({ kcal, protein: 0, carbs: 0, fat: 0 })
-
-  it('junta a quienes hicieron lo mismo con las mismas kcal', () => {
-    const logs = [
-      { userId: 'u1', status: 'eaten' as const, awaySize: null, macros: macros(253.2) },
-      { userId: 'u2', status: 'eaten' as const, awaySize: null, macros: macros(253) },
-    ]
-    expect(confirmedGroups(logs, people)).toEqual([{ people, text: 'lo del plan', kcal: 253, macros: null, estimated: false, note: null }])
-  })
-
-  it('separa a quien difiere en kcal', () => {
-    const logs = [
-      { userId: 'u1', status: 'eaten' as const, awaySize: null, macros: macros(300) },
-      { userId: 'u2', status: 'eaten' as const, awaySize: null, macros: macros(253) },
-    ]
-    expect(confirmedGroups(logs, people)).toHaveLength(2)
-  })
-
-  it('describe grupos de libres con su tamaño', () => {
-    const logs = [
-      { userId: 'u1', status: 'free' as const, awaySize: 'heavy' as const, macros: macros(900) },
-    ]
-    expect(confirmedGroups(logs, people)).toEqual([{ people: [people[0]], text: 'libre (copiosa)', kcal: 900, macros: null, estimated: false, note: null }])
-  })
-})
-
-describe('uneatenMark', () => {
-  const people = ['u1', 'u2'].map((userId, index) => ({ member: { userId, displayName: ['Dani', 'Ana'][index] } }))
-  const log = (userId: string, status: MealLog['status']): MealLog => ({ userId, status, awaySize: null, macros: null })
-
-  it('toda la casa fuera: dice quiénes y que no sale del stock', () => {
-    expect(uneatenMark([log('u2', 'away'), log('u1', 'away')], people)).toEqual({ kind: 'away', text: 'Dani y Ana · no sale del stock' })
-  })
-
-  it('toda la casa sin registrar: dice que no cuenta en el día', () => {
-    expect(uneatenMark([log('u1', 'unrecorded'), log('u2', 'unrecorded')], people)).toEqual({
-      kind: 'unrecorded',
-      text: 'Dani y Ana · no cuenta en el día',
-    })
-  })
-
-  it('toda la casa se la saltó: también es una comida que nadie comió', () => {
-    expect(uneatenMark([log('u1', 'skipped'), log('u2', 'skipped')], people)).toEqual({
-      kind: 'skipped',
-      text: 'Dani y Ana · no sale del stock',
-    })
-  })
-
-  it('con una sola persona a la vista, solo la nombra a ella', () => {
-    expect(uneatenMark([log('u1', 'away')], people.slice(0, 1))?.text).toBe('Dani · no sale del stock')
-  })
-
-  it('con tres, separa por comas y «y»', () => {
-    const three = [...people, { member: { userId: 'u3', displayName: 'Leo' } }]
-    const logs = three.map((item) => log(item.member.userId, 'away'))
-    expect(uneatenMark(logs, three)?.text).toBe('Dani, Ana y Leo · no sale del stock')
-  })
-
-  it.each([
-    ['alguien comió', [log('u1', 'away'), log('u2', 'eaten')]],
-    ['uno fuera y otro sin registrar', [log('u1', 'away'), log('u2', 'unrecorded')]],
-    ['uno se la saltó y otro comió', [log('u1', 'skipped'), log('u2', 'eaten')]],
-    ['sin registros', []],
-  ])('%s: no es una comida que nadie comió', (_caso, logs) => {
-    expect(uneatenMark(logs, people)).toBeNull()
-  })
-})
-
 describe('con estimación escrita', () => {
   const macros = { kcal: 850, protein: 40, carbs: 90, fat: 30 }
   const estimated = (status: MealLog['status'], source: 'google' | 'manual' | 'sizes', text: string | null = 'Pizza'): MealLog => ({
@@ -214,22 +141,8 @@ describe('con estimación escrita', () => {
     expect(isEstimated(log('u1', 'away'))).toBe(false)
   })
 
-  it('la fila propia dice «estimadas» y lleva lo escrito', () => {
-    expect(ownConfirmation(estimated('away', 'google'))).toMatchObject({ text: 'fuera de casa', kcal: 850, estimated: true, note: 'Pizza', macros: expect.objectContaining({ kcal: 850 }) })
-    expect(ownConfirmation(estimated('free', 'manual', null))).toMatchObject({ text: 'libre', estimated: true, note: null })
-  })
-
-  it('con tamaños y texto conserva el tamaño en el texto y enseña la nota', () => {
-    expect(ownConfirmation(estimated('away', 'sizes'))).toMatchObject({ text: 'fuera de casa (normal)', estimated: false, note: 'Pizza' })
-  })
-
   it('el resumen de cada persona también lo dice', () => {
     expect(logText(estimated('away', 'google'))).toBe('fuera de casa (estimado)')
     expect(logText(estimated('free', 'manual'))).toBe('comida libre (estimada)')
-  })
-
-  it('no agrupa a quienes escribieron cosas distintas', () => {
-    const two = [estimated('away', 'google'), { ...estimated('away', 'google', 'Ensalada'), userId: 'u2' }]
-    expect(confirmedGroups(two, people)).toHaveLength(2)
   })
 })

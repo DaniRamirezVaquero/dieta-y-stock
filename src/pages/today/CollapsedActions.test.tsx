@@ -165,7 +165,10 @@ describe('acciones de la tarjeta plegada (issue 124)', () => {
     setup(HOUSE, dayData({ confirmations: confirmed(log('u1')) }))
     const { view } = await lunch()
 
-    expect(view.getByText('Daniel ya ha confirmado')).toBeInTheDocument()
+    expect(view.getAllByRole('listitem').map((row) => row.textContent?.replaceAll('\u00a0', ' '))).toEqual([
+      expect.stringContaining('Daniel · comió'),
+      expect.stringContaining('Laura · pendiente'),
+    ])
     expect(view.getByRole('link', { name: 'Confirmar lo de Laura' })).toHaveAttribute('href', `/comida/${DAY}/lunch?para=u2`)
     expect(view.queryByRole('button', { name: 'Saltada' })).not.toBeInTheDocument()
   })

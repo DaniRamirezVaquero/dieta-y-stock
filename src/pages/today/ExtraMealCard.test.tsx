@@ -56,7 +56,7 @@ function renderCard(item: ExtraMeal, props: { people?: typeof view.people; isNow
         householdId="h1"
         today={props.today ?? DAY}
         isNow={props.isNow ?? false}
-        scope="mine"
+        scope={(props.people?.length ?? 1) > 1 ? 'house' : 'mine'}
         onChanged={onChanged}
       />
     </MemoryRouter>,
@@ -79,18 +79,18 @@ describe('ExtraMealCard', () => {
     expect(screen.getByRole('button', { name: 'He comido esto' })).toBeInTheDocument()
   })
 
-  it('sin «Ahora» nace plegada: solo hora, etiqueta y título', () => {
+  it('sin «Ahora» nace plegada: «Puntual · hora» y título, sin filas', () => {
     renderCard(extra([foods('u1')]))
     expect(screen.getByRole('button', { name: /Merienda de cumpleaños/ })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Pechuga de pollo')).not.toBeInTheDocument()
-    expect(screen.getByText('16:30')).toBeInTheDocument()
+    expect(screen.getByText('Puntual · 16:30')).toBeInTheDocument()
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
   })
 
   it('Casa, los dos pendientes: dos paneles con su origen mezclado y «Hemos comido esto» para todos', async () => {
     renderCard(extra([foods('u1'), estimate('u2')]), { people: [daniel, laura], isNow: true })
     expect(screen.getByRole('group', { name: 'Daniel' })).toHaveTextContent('Pechuga de pollo')
     const ana = screen.getByRole('group', { name: 'Laura' })
-    expect(ana).toHaveTextContent('Estimado')
     expect(ana).toHaveTextContent('Tarta de queso y un té')
     expect(ana).toHaveTextContent('≈ 480 kcal estimadas')
     expect(screen.getByText('Sale del stock lo de Daniel · lo de Laura es estimado.')).toBeInTheDocument()
@@ -100,47 +100,51 @@ describe('ExtraMealCard', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
 
-  it('una puntual de una sola persona dice «Solo» en Casa', () => {
+  it('en «Casa», una puntual de una sola persona es su única fila', () => {
     renderCard(extra([foods('u2')]), { people: [daniel, laura] })
-    expect(screen.getByText(/Solo/)).toHaveTextContent('Solo Laura')
+    expect(screen.getByRole('listitem')).toHaveTextContent('Laura · pendiente')
   })
 
-  it('a medias: lo confirmado va en su fila y «He comido esto» confirma solo a quien falta', async () => {
-    renderCard(extra([foods('u1', DONE), estimate('u2')]), { people: [daniel, laura], isNow: true })
-    expect(screen.getByText(/Daniel/, { selector: 'li span' })).toBeInTheDocument()
+  it('a medias: plegada, una fila por persona; «He comido esto» confirma solo a quien falta', async () => {
+    renderCard(extra([foods('u1', DONE), estimate('u2')]), { people: [daniel, laura] })
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Daniel · comió · 165 kcal')
+    expect(rows[1]).toHaveTextContent(/^Laura · pendiente$/)
+    await userEvent.click(screen.getByRole('button', { name: /Merienda de cumpleaños/ }))
     await userEvent.click(screen.getByRole('button', { name: 'He comido esto' }))
     expect(mocks.confirmExtraMeal).toHaveBeenCalledWith('h1', 'e1', 'u2')
   })
 
-  it('confirmada mezclada: cada fila con su origen y lo escrito debajo', () => {
+  it('confirmada mezclada: filas sin la nota, que se lee al abrir en su panel', async () => {
     renderCard(extra([foods('u1', DONE), estimate('u2', DONE)], { name: 'Aperitivo con los vecinos' }), { people: [daniel, laura] })
     const rows = screen.getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('Daniel · comió · 165 kcal')
     expect(rows[0]).not.toHaveTextContent('estimadas')
     expect(rows[1]).toHaveTextContent('Laura · comió · 480 kcal estimadas')
-    expect(rows[1]).toHaveTextContent('Tarta de queso y un té')
+    expect(screen.queryByText('Tarta de queso y un té')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Aperitivo/ }))
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+    const ana = screen.getByRole('group', { name: 'Laura' })
+    expect(ana).toHaveTextContent('Tarta de queso y un té')
+    expect(ana).toHaveTextContent('P 8 · H 50 · G 26')
     expect(screen.queryByRole('button', { name: /He comido|Hemos comido/ })).not.toBeInTheDocument()
   })
 
-  it('confirmada fuera: sello, «Fuera» una sola vez sin icono, y las kcal estimadas con su desglose', () => {
+  it('confirmada fuera: círculo con pin y «Fuera», sin sello ni etiqueta', () => {
     const { container } = renderCard(extra([estimate('u1', DONE)], { away: true }))
-    expect(container.querySelector('[data-seal="away"]')).not.toBeNull()
-    // La palabra va una vez y sin otro pin: el icono es el del sello.
-    expect(screen.getAllByText('Fuera')).toHaveLength(1)
-    expect(screen.getByText('Fuera').querySelector('svg')).toBeNull()
-    expect(screen.getByText('Daniel · no sale del stock')).toBeInTheDocument()
-    const summary = screen.getByRole('listitem')
-    expect(summary).toHaveTextContent('480 kcal estimadas P 8 · H 50 · G 26')
-  })
-
-  it('pendiente y fuera: la etiqueta «Fuera» lleva su pin (es la única señal) y no hay sello', () => {
-    const { container } = renderCard(extra([foods('u1')], { away: true }))
-    expect(screen.getByText('Fuera').querySelector('svg')).not.toBeNull()
+    expect(container.querySelector('[data-choice="away"] .lucide-map-pin')).not.toBeNull()
+    expect(screen.getByRole('listitem')).toHaveTextContent(/^Fuera · 480 kcal estimadas$/)
     expect(container.querySelector('[data-seal]')).toBeNull()
   })
 
+  it('pendiente y fuera: la fila dice «Como fuera», sin cifras', () => {
+    renderCard(extra([foods('u1')], { away: true }))
+    expect(screen.getByRole('listitem')).toHaveTextContent(/^Como fuera$/)
+  })
+
   it('sin nombre, el título es lo escrito y no se repite en la fila', () => {
-    renderCard(extra([estimate('u1', DONE)], { name: null }))
+    renderCard(extra([estimate('u1', DONE)], { name: null }), { isNow: true })
     expect(screen.getAllByText('Tarta de queso y un té')).toHaveLength(1)
   })
 
@@ -167,10 +171,10 @@ describe('ExtraMealCard', () => {
 
   it('fecha futura: pendiente, sin confirmar y con la compra', async () => {
     renderCard(extra([foods('u1')], { date: '2026-11-05' }))
-    expect(screen.getByText(/se apunta ese día/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Merienda de cumpleaños/ }))
     expect(screen.queryByRole('button', { name: 'He comido esto' })).not.toBeInTheDocument()
     expect(screen.getByText('Entra en la lista de la compra.')).toBeInTheDocument()
+    expect(screen.getByText('Se podrá marcar como hecha ese día.')).toBeInTheDocument()
   })
 
   it('un panel dentro de la tarjeta nunca ofrece «Comí otra cosa» ni «Comí fuera»', async () => {

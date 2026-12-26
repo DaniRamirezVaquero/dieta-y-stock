@@ -81,7 +81,7 @@ describe('UnmarkedShakes', () => {
 
   it('con la comida apuntada sola, el batido sigue a la vista con «Mover» y «Lo he tomado»', () => {
     const { container } = show([auto])
-    expect(container).toHaveTextContent(new RegExp(`Batido · ${grams} g · sin marcar`))
+    expect(container).toHaveTextContent(new RegExp(`Batido ${grams} g · sin marcar`))
     expect(screen.getByRole('button', { name: 'Mover el batido de Daniel a la merienda' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Lo he tomado: batido de Daniel' })).toHaveAttribute(
       'href',

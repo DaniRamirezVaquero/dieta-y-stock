@@ -133,12 +133,12 @@ describe('TodayPage · aligerar un exceso', () => {
     expect(compensation.meals.find((meal) => meal.meal === 'snack')?.dropped).toBe(true)
     setup(data)
     const card = (await screen.findByText('Quitada')).closest('article')!
-    expect(within(card).getByText('hoy no te hace falta')).toBeInTheDocument()
     expect(within(card).getByText('Yogur')).toHaveClass('line-through')
     expect(card).not.toHaveTextContent('He comido esto')
     expect(screen.getByText(/kcal sin compensar/)).toBeInTheDocument()
-    await userEvent.click(within(card).getByRole('button', { name: 'Más acciones de esta comida' }))
-    expect(screen.getByRole('menuitem', { name: 'Volver a lo normal' })).toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: /Merienda/ }))
+    expect(within(card).getByText('Hoy no te hace falta')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Volver a lo normal' })).toBeInTheDocument()
   })
 
   it('en «Casa», quien no se pasó ve de quién es el aligerado, sin motivo ni botones', async () => {
@@ -147,7 +147,8 @@ describe('TodayPage · aligerar un exceso', () => {
     setup(dayData({ lightenings: [theirs] }), `/?dia=${DAY}&vista=casa`)
     await screen.findByText('Desayuno · 8:00')
     for (const toggle of document.querySelectorAll<HTMLElement>('article button[aria-expanded="false"]')) await userEvent.click(toggle)
-    await waitFor(() => expect(screen.getAllByText('Aligerada · Laura').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText('aligerada').length).toBeGreaterThan(0))
+    expect(screen.getAllByText('aligerada')[0].closest('[role="group"]')).toHaveAccessibleName('Laura')
     expect(screen.queryByRole('button', { name: 'Volver a lo normal' })).not.toBeInTheDocument()
     expect(screen.queryByText(/^antes/)).not.toBeInTheDocument()
     expect(screen.queryByText(/pasarte|El día queda|sin compensar/)).not.toBeInTheDocument()

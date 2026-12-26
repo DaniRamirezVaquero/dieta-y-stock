@@ -13,6 +13,10 @@ import type { MealConfirmation } from '@/lib/mealLogs'
 export const isDropped = (person: DayPerson, meal: MealType): boolean =>
   person.menu.find((item) => item.meal === meal)?.option?.id === DROPPED_OPTION_ID
 
+// Quitada y sin nada más en ella (batido o añadidos): no hay nada que confirmarle.
+export const eatsNothing = (person: DayPerson, meal: MealType): boolean =>
+  isDropped(person, meal) && person.portions?.shake?.meal !== meal && !person.additions.some((item) => item.meal === meal)
+
 // «Merienda · 18:00».
 export const mealHeading = (meal: MealType, times: MealTimes, date: string): string =>
   `${MEAL_LABEL[meal]} · ${mealTimeOf(times, meal, date).replace(/^0/, '')}`

@@ -1,15 +1,19 @@
+import { PackageX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
+import { ConfirmFinish } from '@/components/ConfirmFinish'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { backFrom, useBackTarget } from '@/components/useBackTarget'
 import { StockFoodSkeleton } from '@/components/screenSkeletons'
 import { ProductThumb } from '@/components/ProductThumb'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
 import { isLooseFood } from '@/lib/foodPack'
+import { setFoodPresence } from '@/lib/foodPresence'
 import { moveStock, moveStockRefrozen, openStock, type StockItem } from '@/lib/stock'
 import { asksIfThawed } from '@/lib/thawYield'
 import { groupByFood, stockQuantityText } from '@/lib/stockView'
@@ -18,7 +22,7 @@ import { ROUTES, foodPath, newStockPath, stockLocationPath } from '@/routes/path
 import { cn } from '@/lib/utils'
 import { TEXT_LINK } from '../today/textLink'
 import { PlanLoadError } from '../plan/PlanLoadError'
-import { finishItemRequest, lotLeft } from './finishItem'
+import { emptyFoodRequest, finishItemRequest, lotLeft } from './finishItem'
 import { FoodTotal } from './FoodTotal'
 import { IN_LOCATION, LOCATION_ICON } from './locationView'
 import { RefreezeQuestion } from './RefreezeQuestion'
@@ -30,6 +34,8 @@ import { RELOAD_FAILED, useFinish } from './useFinish'
 import { useStockData } from './useStockData'
 
 const FOOD_PHOTO_SIZE = 56
+// Clave de «No queda nada» en `useFinish`: no es la de ningún envase.
+const EMPTY_KEY = 'empty'
 const LOCATION_ORDER: StorageLocation[] = ['fridge', 'pantry', 'freezer']
 const isLocation = (value: string | null): value is StorageLocation => value !== null && value in LOCATION_LABEL
 
@@ -127,6 +133,25 @@ export function StockFoodPage() {
       () => void finish(item.id, `${food.name}: vuelve a ${LOCATION_LABEL[from].toLowerCase()}.`, request(from, false)),
     )
   }
+  // «No queda nada»: vacía de una vez todos los envases y lo «hay». Con envases no se puede deshacer (un envase vacío
+  // no revive), así que pregunta antes; solo «hay / no hay» se deshace.
+  const empty = () => {
+    if (!householdId) return
+    const request = emptyFoodRequest(householdId, rows, byPresence || present ? foodId : null)
+    void finish(
+      EMPTY_KEY,
+      `${food.name}: ya no queda nada.`,
+      async () => {
+        const result = await request()
+        // Si falla a medias, se enseña lo que sigue en casa.
+        if (result.error) await reload()
+        return result
+      },
+      rows.length === 0
+        ? () => void finish(EMPTY_KEY, `${food.name}: vuelve a estar en casa.`, () => setFoodPresence(householdId, foodId, true))
+        : undefined,
+    )
+  }
   const open = (item: StockItem) => {
     if (!householdId) return
     void finish(item.id, `${food.name}: marcado abierto.`, async () => {
@@ -152,6 +177,24 @@ export function StockFoodPage() {
           <p className="text-body text-muted-foreground">
             {byPresence ? (present ? 'Hay en casa.' : 'No hay en casa.') : 'Ya no queda en casa.'}
           </p>
+        )}
+        {group && (
+          <ConfirmFinish
+            label="No queda nada"
+            variant="outline"
+            question="¿Seguro que no queda nada?"
+            detail={`${rows.length === 1 ? 'Se vacía el envase' : `Se vacían los ${rows.length} envases`}. No se puede deshacer.`}
+            busy={busy.has(EMPTY_KEY)}
+            onConfirm={empty}
+            className="min-h-11"
+            panelClassName="bg-secondary"
+          />
+        )}
+        {!group && byPresence && present && (
+          <Button type="button" variant="outline" className="min-h-11" disabled={busy.has(EMPTY_KEY)} onClick={empty}>
+            <PackageX strokeWidth={1.9} aria-hidden />
+            No queda nada
+          </Button>
         )}
         {/* La ficha (cómo se gasta, cuánto dura abierto, paquete) sin pasar por Más; al volver, aquí. */}
         <Link to={foodPath(food.id)} state={backFrom(`${here.pathname}${here.search}`, food.name)} className={cn(TEXT_LINK, 'self-start')}>

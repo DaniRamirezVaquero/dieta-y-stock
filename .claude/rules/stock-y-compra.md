@@ -46,6 +46,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 
 ## Pantallas
 
+- «No queda nada» (ficha del alimento) deja a 0 cada envase como `consume`, en serie (pregunta antes: un envase vacío no revive), y en «hay / no hay» lo marca «no hay» con «Deshacer».
 - Con **un solo** envase, la ficha del alimento deja trasladarlo y abrirlo (`SinglePackActions`); con varios, desde la ficha de cada envase.
 - «Stock» agrupa una fila por alimento (`groupByFood`); ficha en `/stock/alimento/:foodId`. «Repasar el stock» edita un borrador y guarda en serie; lo que falla se queda.
 - «Usar» (`use_food_stock`) y «Usar este en lugar de…» (`replace_diet_food`, no toca stock). El nombre de hook `useFoodStock` está vedado por la regla de hooks (`spendFoodStock`).

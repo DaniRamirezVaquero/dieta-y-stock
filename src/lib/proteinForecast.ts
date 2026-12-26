@@ -27,6 +27,8 @@ export type ProteinLow = {
   upgrade: boolean
   // Lo que falta aun con esa dosis (≥ 0).
   missingAfterShakeG: number
+  // Proteína que añade esa dosis a la previsión (al subir, solo la diferencia); 0 sin batido.
+  addedG: number
 }
 
 // Una comida que la persona aún tiene por hacer en casa: con opción (no libre), sin estar fuera y sin registro.
@@ -76,14 +78,14 @@ function withoutShake(
   person: DayPerson,
   confirmations: MealConfirmation[],
   date: string,
-  low: Omit<ProteinLow, 'dose' | 'upgrade' | 'missingAfterShakeG'>,
+  low: Omit<ProteinLow, 'dose' | 'upgrade' | 'missingAfterShakeG' | 'addedG'>,
   missing: number,
 ): ProteinLow | null {
   if (missing < SHORTFALL_SHOW_G) return null
   const help = proteinSuggestions(view, person, confirmations, date, missing)
   if (help.kind !== 'ok' || help.suggestions.length === 0) return null
   // El aviso sale en la comida de la primera sugerencia, que es donde se puede apuntar.
-  return { ...low, meal: help.suggestions[0].meal, dose: null, upgrade: false, missingAfterShakeG: missing }
+  return { ...low, meal: help.suggestions[0].meal, dose: null, upgrade: false, missingAfterShakeG: missing, addedG: 0 }
 }
 
 // Aviso de hoy y de los días futuros (fase 36 C, mejora 82) y único disparador de ayuda con la proteína: la previsión no llega al objetivo. Propone
@@ -128,7 +130,7 @@ export function proteinLow(
     if (!meal) return null
     if (Math.round(missing) < SHAKE_NEEDED_G) return withoutShake(view, person, confirmations, date, { ...base, meal }, missing)
     const dose = shakeDoseFor(profile, food, missing)
-    return dose ? { ...base, meal, dose, upgrade: false, missingAfterShakeG: Math.max(0, missing - dose.protein) } : null
+    return dose ? { ...base, meal, dose, upgrade: false, missingAfterShakeG: Math.max(0, missing - dose.protein), addedG: dose.protein } : null
   }
 
   // Con batido en el plan solo se sube, y solo mientras su comida siga pendiente.
@@ -141,7 +143,8 @@ export function proteinLow(
   // Solo queda el batido sin marcar: no hay comida donde proponer nada más.
   if (!meal) return null
   if (!dose) return withoutShake(view, person, confirmations, date, { ...base, meal }, missing)
-  return { ...base, meal, dose, upgrade: true, missingAfterShakeG: Math.max(0, missing - (dose.protein - currentProtein)) }
+  const addedG = dose.protein - currentProtein
+  return { ...base, meal, dose, upgrade: true, missingAfterShakeG: Math.max(0, missing - addedG), addedG }
 }
 
 // Mejora 81: lo que faltaría de proteína si se quitara el batido añadido (el motor pondría su comodín, si lo hay). Es una

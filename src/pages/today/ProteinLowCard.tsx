@@ -13,10 +13,12 @@ import { shakeAdditionOf } from '@/lib/mealAdditionsView'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { proteinLow } from '@/lib/proteinForecast'
 import { proteinSuggestions } from '@/lib/proteinSuggestions'
+import { belowProteinTarget } from '@/lib/targetTolerance'
 import { cn } from '@/lib/utils'
 import { FitNowContext } from './fitNowContext'
 import { FitNowProposals } from './FitNowProposals'
 import { MEAL_NOTICE_CLASS } from './mealNoticeClass'
+import { leftText } from './proteinLeftText'
 import { proteinLowTitle } from './proteinLowTitle'
 import { ProteinSuggestions } from './ProteinSuggestions'
 import { doseText, type AdditionApi } from './useAdditions'
@@ -66,44 +68,47 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
         }).proposals.filter((proposal) => proposal.proteinG >= SHORTFALL_SHOW_G)
       : []
   const self = userId === fit?.userId
-  const lead = self ? (dose ? 'O come ahora' : 'Come ahora') : dose ? 'O puede comer ahora' : 'Puede comer ahora'
-
-  const reaches = stillMissing
-    ? `a ~${formatDecimal(low.targetG - low.missingAfterShakeG, 0)}`
-    : `a ${self ? 'tu' : 'su'} objetivo`
-  const detail = [
-    `${self ? 'Tu' : 'Su'} objetivo es ${formatDecimal(low.targetG, 0)}.`,
-    dose ? `Con el batido ${self ? 'llegas' : 'llega'} ${reaches}.` : null,
-  ]
-    .filter(Boolean)
-    .join(' ')
+  const missingG = low.targetG - low.forecastG
+  // «Mínimo»: el margen por debajo del objetivo desde el que ya no se avisa.
+  const shakeReaches = !belowProteinTarget(low.forecastG + low.addedG, low.targetG)
+  const shakeTitle = shakeReaches ? (self ? 'Llegas al mínimo' : 'Llega al mínimo') : self ? 'Te acercas más' : 'Se acerca más'
+  const otherTitle = !dose
+    ? `${self ? 'Come' : 'Puede comer'} ahora algo que sobra en casa:`
+    : `Si no ${self ? 'te' : 'le'} apetece, algo que sobra en casa suma:`
+  const detail = `${self ? 'Tu' : 'Su'} objetivo es ${formatDecimal(low.targetG, 0)}.`
 
   return (
     <div role="group" aria-label="Aviso de proteína" data-meal-notice className={cn('flex flex-col gap-2.5 text-body', MEAL_NOTICE_CLASS)}>
       <Notice icon={Beef} title={proteinLowTitle({ self, isToday: date === todayISO(now), name: displayName, forecastG: low.forecastG })} detail={detail}>
         {dose && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={additions.busy}
-            className="h-auto min-h-11 justify-start py-2 text-left whitespace-normal text-foreground"
-            onClick={() => {
-              const who = { name: displayName, meal }
-              const input = { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' as const, proposed: true }
-              if (low.upgrade) additions.raiseShake(who, input, current, doseText(dose.grams))
-              else additions.add(who, input, 'Batido')
-            }}
-          >
-            <GlassWater strokeWidth={1.9} aria-hidden />
-            {low.upgrade ? 'Subir el batido' : 'Añadir batido'} · {doseText(dose.grams)}
-          </Button>
+          <div className="flex flex-col items-start gap-1">
+            <p className="text-label">{shakeTitle}</p>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={additions.busy}
+              className="h-auto min-h-11 justify-start py-2 text-left whitespace-normal text-foreground"
+              onClick={() => {
+                const who = { name: displayName, meal }
+                const input = { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' as const, proposed: true }
+                if (low.upgrade) additions.raiseShake(who, input, current, doseText(dose.grams))
+                else additions.add(who, input, 'Batido')
+              }}
+            >
+              <GlassWater strokeWidth={1.9} aria-hidden />
+              {low.upgrade ? 'Subir el batido' : 'Añadir batido'} · {doseText(dose.grams)}
+            </Button>
+            <p className="text-label font-normal tabular-nums text-muted-foreground">
+              +{formatDecimal(low.addedG, 0)} g de proteína · {leftText(missingG - low.addedG).toLowerCase()}
+            </p>
+          </div>
         )}
       </Notice>
       {surplusLoading && <FitNowNoticeSkeleton />}
       {fit && proposals.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p>{lead} algo que sobra en casa:</p>
-          <FitNowProposals proposals={proposals} disabled={fit.busy} onAccept={(proposal) => void fit.accept(person, proposal)} />
+          <p>{otherTitle}</p>
+          <FitNowProposals proposals={proposals} missingG={missingG} disabled={fit.busy} onAccept={(proposal) => void fit.accept(person, proposal)} />
           {fit.error && (
             <p role="alert" className="text-body text-destructive">
               {fit.error}

@@ -100,12 +100,20 @@ export type BodyChange = {
   // De qué salen: dos medidas completas o, si aún no hay otra, la tendencia de los pesajes (solo el peso).
   source: 'measurements' | 'trend'
   changes: MetricChange[]
+  // Entre qué fechas y con qué se midió, para leerlo junto a la cifra: «Tanita · 12 dic → 26 dic (14 días)».
+  basis: string
 }
 
 // Una medida se hace el día de la visita o un par de días después de empezar la dieta.
 const NEAR_DAYS = 2
 // Hasta cuántos días antes del periodo vale una medida como su punto de partida.
 const START_LEAD_DAYS = 14
+
+const dayMonth = (iso: string): string => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1].slice(0, 3)}`
+const basisText = (scale: string, from: string, to: string): string => {
+  const days = daysBetween(from, to)
+  return `${scale} · ${dayMonth(from)} → ${dayMonth(to)} (${days} ${days === 1 ? 'día' : 'días'})`
+}
 
 // Qué ha cambiado en su cuerpo desde el inicio del periodo.
 export function bodyChange(report: ReaderReport): BodyChange | null {
@@ -117,12 +125,16 @@ export function bodyChange(report: ReaderReport): BodyChange | null {
   const before = series.filter((item) => item.day <= period.from && item.day >= addDays(period.from, -START_LEAD_DAYS)).at(-1)
   const start = before ?? series.find((item) => item.day > period.from)
   const end = start && series.filter((item) => item.day > start.day && item.day > period.from).at(-1)
-  if (start && end) return { fromDay: start.day, toDay: end.day, source: 'measurements', changes: changesBetween(start, end) }
+  if (start && end) {
+    // La grasa y el músculo solo se comparan entre medidas de la Tanita (bodySeries), así que ella da nombre.
+    const scale = end.source === 'tanita' && start.source === 'tanita' ? 'Tanita' : 'Medidas'
+    return { fromDay: start.day, toDay: end.day, source: 'measurements', changes: changesBetween(start, end), basis: basisText(scale, start.day, end.day) }
+  }
   const trend = weightTrend(measurements).filter((point) => !period.ended || point.day <= period.to)
   const first = trendOn(trend, period.from) ?? trend.find((point) => point.day > period.from)?.trendKg
   const last = trend.at(-1)
   if (first === undefined || !last || last.day <= period.from) return null
-  return { fromDay: period.from, toDay: last.day, source: 'trend', changes: [metricChange(BODY_METRICS[0], first, last.trendKg)] }
+  return { fromDay: period.from, toDay: last.day, source: 'trend', changes: [metricChange(BODY_METRICS[0], first, last.trendKg)], basis: basisText('Tendencia del peso', period.from, last.day) }
 }
 
 // ---- Días ----
@@ -406,6 +418,8 @@ export type Evolution = {
   to: string
   // Las columnas de la tabla: las visitas marcadas o, si aún hay menos de dos, las medidas completas.
   columns: ReaderMeasurement[]
+  // La primera de todo el historial, aunque ya no quepa en la tabla: de ella salen «Desde …» y la columna «Cambio».
+  first: ReaderMeasurement | null
   columnKind: 'visits' | 'measurements'
   // Solo las que tienen algún valor.
   metrics: BodyMetric[]
@@ -420,12 +434,14 @@ export function evolution(report: ReaderReport): Evolution | null {
   const body = bodySeries(measurements)
   const visits = body.filter((item) => item.visit)
   const columnKind = visits.length >= 2 ? 'visits' : 'measurements'
-  const columns = (columnKind === 'visits' ? visits : body).slice(-EVOLUTION_COLUMNS)
+  const series = columnKind === 'visits' ? visits : body
+  const columns = series.slice(-EVOLUTION_COLUMNS)
   const trend = weightTrend(measurements)
   return {
     from: [measurements[0].day, report.diets[0]?.from ?? measurements[0].day].reduce((a, b) => (a < b ? a : b)),
     to: today,
     columns,
+    first: series[0] ?? null,
     columnKind,
     metrics: BODY_METRICS.filter((metric) => metric.id === 'weight' || columns.some((item) => metricValue(item, metric.id) !== null)),
     weights: measurements.map((item) => ({ day: item.day, value: item.weightKg })),
@@ -459,7 +475,7 @@ export function spanChange(report: ReaderReport, from: string, to: string): Span
 }
 
 export function totalChange(evo: Evolution): SpanChange | null {
-  const first = evo.columns[0]
+  const first = evo.first
   const last = evo.columns.at(-1)
   return first && last && last.day > first.day ? { from: first.day, to: last.day, changes: changesBetween(first, last) } : null
 }
@@ -563,15 +579,26 @@ export const dietDates = (diet: ReaderDiet, today: string): string =>
 
 // «La merienda es lo que más cambia por su cuenta: 3 veces comió otra cosa.»
 export function dietHeadline(report: ReaderReport): string {
-  const cards = MEAL_ORDER.map((meal) => mealCard(report.days, meal)).filter((card) => card.count.meals > 0)
+  // Los mismos días que las tarjetas: solo los de la dieta del menú.
+  const days = report.menu ? report.days.filter((day) => day.dietId === report.menu?.dietId) : report.days
+  const cards = MEAL_ORDER.map((meal) => mealCard(days, meal)).filter((card) => card.count.meals > 0)
   if (cards.length === 0) return 'Aún no hay comidas apuntadas de esta dieta.'
-  const changed = (card: MealCard) => report.days.flatMap((day) => day.meals).filter((meal) => meal.meal === card.meal && meal.state === 'changed').length
+  const changed = (card: MealCard) => days.flatMap((day) => day.meals).filter((meal) => meal.meal === card.meal && meal.state === 'changed').length
   const top = [...cards].sort((a, b) => changed(b) - changed(a))
   if (changed(top[0]) >= 2 && (top.length === 1 || changed(top[0]) > changed(top[1]))) {
     return `${cap(mealWithArticle(top[0].meal))} es lo que más cambia por su cuenta: ${changed(top[0])} veces comió otra cosa.`
   }
-  return followedText(planCount(report.days.flatMap((day) => day.meals)))
+  return followedText(planCount(days.flatMap((day) => day.meals)))
 }
+
+// El objetivo que rige hoy, en cifras: lo que se ajusta en consulta.
+export const targetLine = (target: ReaderTarget | null): string | null =>
+  target &&
+  `Objetivo actual: ${Math.round(target.kcal).toLocaleString('es-ES')} kcal · P ${Math.round(target.protein)} g · H ${Math.round(target.carbs)} g · G ${Math.round(target.fat)} g`
+
+// Sobre cuántos días salen las medias de cada tramo.
+export const averagedText = ({ weekdays, weekend }: Pick<DaysSummary, 'weekdays' | 'weekend'>): string =>
+  `Medias de los días con todo apuntado: L a V ${weekdays.completeDays} de ${weekdays.days}, S y D ${weekend.completeDays} de ${weekend.days}.`
 
 // ---- Fotos ----
 

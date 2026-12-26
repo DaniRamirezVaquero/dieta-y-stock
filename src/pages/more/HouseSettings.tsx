@@ -9,8 +9,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CardTitle } from '@/components/ui/card'
 import { fetchInviteCode, renameHousehold, type Member, type Membership } from '@/lib/household'
-import { ROUTES } from '@/routes/paths'
-import { Link } from 'react-router'
+import { MARGIN_HASH, ROUTES } from '@/routes/paths'
+import { Link, useLocation } from 'react-router'
 import { ShoppingMarginSection } from '../ShoppingMarginSection'
 
 const ROLE_LABEL = { admin: 'Admin', viewer: 'Miembro' } as const
@@ -26,7 +26,9 @@ export function HouseSettings({ membership, userId, members, membersFailed, emai
   const { refreshMembership } = useAuth()
   const isAdmin = membership.role === 'admin'
   const [inviteCode, setInviteCode] = useState<string | null>(null)
-  const [open, setOpen] = useState(false)
+  // Se llega desde «Margen de compra» en la lista: abierto y con el margen a la vista.
+  const wantsMargin = useLocation().hash === MARGIN_HASH
+  const [open, setOpen] = useState(wantsMargin)
   const [renaming, setRenaming] = useState(false)
   const [newName, setNewName] = useState(membership.householdName)
   const [error, setError] = useState<string | null>(null)
@@ -58,7 +60,7 @@ export function HouseSettings({ membership, userId, members, membersFailed, emai
   }
 
   return (
-    <details className="group mt-4 rounded-card bg-card p-3.5 text-card-foreground shadow-recipiente dark:ring-1 dark:ring-border" onToggle={(event: SyntheticEvent<HTMLDetailsElement>) => setOpen(event.currentTarget.open)}>
+    <details open={open} className="group mt-4 rounded-card bg-card p-3.5 text-card-foreground shadow-recipiente dark:ring-1 dark:ring-border" onToggle={(event: SyntheticEvent<HTMLDetailsElement>) => setOpen(event.currentTarget.open)}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-inner focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <SlidersHorizontal aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1"><span className="block text-section">Ajustes</span><span className="block text-label text-muted-foreground">Casa, avisos, salud y sesión</span></span>
@@ -87,7 +89,7 @@ export function HouseSettings({ membership, userId, members, membersFailed, emai
             <p className="text-label text-muted-foreground">Código de invitación</p>
             {inviteCode ? <InviteCode code={inviteCode} copyTextLabel centered /> : <InviteCodeSkeleton />}
           </div>}
-          <div className="border-t border-border pt-2"><ShoppingMarginSection householdId={membership.householdId} /></div>
+          <div className="border-t border-border pt-2"><ShoppingMarginSection householdId={membership.householdId} initialOpen={wantsMargin} /></div>
           {!isAdmin && <p className="border-t border-border pt-2 text-body text-muted-foreground">Solo {members.find((member) => member.role === 'admin')?.displayName ?? 'quien administra la casa'} cambia el nombre y la invitación.</p>}
         </section>
         <section aria-labelledby="settings-account" className="flex flex-col gap-1 border-t border-border pt-3">

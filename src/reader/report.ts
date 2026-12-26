@@ -27,15 +27,8 @@ import { ageOn, targetFor } from '@/lib/targets'
 // la otra persona; aquí se elige, campo a campo, lo que sale. Nada de `missing`, del stock ni de la otra persona.
 // `report.test.ts` lo comprueba con cifras centinela.
 
-// Sin dietas con las que acotar «Evolución», las últimas semanas.
-const FALLBACK_DAYS = 84
-// Medidas de justo antes de la primera dieta, para tener con qué comparar su comienzo.
-const LEAD_DAYS = 14
-
 // Una dieta de las que se enseñan, con su último día.
 export type ShownDiet = { diet: DietSummary; endsOn: string | null; current: boolean }
-
-const firstOf = (days: string[]): string => days.reduce((min, day) => (day < min ? day : min))
 
 // Desde cuándo cuenta el resumen: la última visita marcada hace 3 días o más y, sin ninguna, el inicio de la dieta.
 // Con una dieta elegida, esa dieta entera.
@@ -165,7 +158,6 @@ export function buildReport(input: ReportInput): ReaderReport {
   const timeline = recentDiets(input.diets, today)
   const status = targetFor(profile, input.measurements, now, input.activity, input.periods)
   const { rate, verdict, expectedKgPerWeek } = buildProgressView(profile, input.measurements, input.activity, input.periods, today, now)
-  const since = addDays(firstOf([timeline[0]?.diet.startsOn ?? addDays(today, -FALLBACK_DAYS), period?.from ?? today]), -LEAD_DAYS)
   const stage = activePeriodOn(input.periods, userId, today)
   return {
     v: 1,
@@ -183,7 +175,7 @@ export function buildReport(input: ReportInput): ReaderReport {
     visitFrom: lastVisit(input.measurements, today),
     days,
     measurements: input.measurements
-      .filter((item) => item.measuredOn >= since && item.measuredOn <= today)
+      .filter((item) => item.measuredOn <= today)
       .sort((a, b) => a.measuredOn.localeCompare(b.measuredOn))
       .map((item) => ({
         day: item.measuredOn,

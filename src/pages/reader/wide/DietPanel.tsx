@@ -3,7 +3,7 @@ import { daysBetween, formatDayRecent } from '@/lib/dates'
 import type { ReaderReport } from '@/lib/readerReport'
 import { changeOf, spanChange, totalChange, type BodyMetricId, type DietBlock, type Evolution, type MetricChange, type SpanChange } from '@/lib/readerView'
 import { cn } from '@/lib/utils'
-import { pct } from './evolutionFormat'
+import { kg, pct } from './evolutionFormat'
 import { CardTitle, Muted } from './ui'
 
 const changeText = (changes: MetricChange[], id: BodyMetricId): string => {
@@ -59,11 +59,12 @@ export function DietPanel({ report, evo, block, onClear }: { report: ReaderRepor
       {weight ? (
         <p className="text-[38px] leading-[1.12] font-extrabold tracking-[-0.03em] tabular-nums">
           {weight.text}
-          <span className="text-[17px] font-semibold tracking-normal text-muted-foreground"> kg entre {evo.columnKind === 'visits' ? 'visitas' : 'medidas'}</span>
+          <span className="text-[17px] font-semibold tracking-normal text-muted-foreground"> kg entre {evo.columnKind === 'visits' ? 'visitas' : 'medidas'}{change && block ? ` (${formatDayRecent(change.from, report.today)} a ${formatDayRecent(change.to, report.today)})` : ''}</span>
         </p>
       ) : (
         <p className="text-body text-muted-foreground">No hay dos medidas para comparar en estas fechas.</p>
       )}
+      {block && block.deltaKg !== null && <p className="text-sm text-muted-foreground tabular-nums">Tendencia del peso en la dieta: {kg(block.deltaKg)}</p>}
       <Bar label="Grasa" change={fat} max={max} tone="bg-primary" />
       <Bar label="Músculo" change={muscle} max={max} tone="bg-muted-foreground" />
       <ul className="divide-y border-t">

@@ -55,7 +55,7 @@ describe('cuerpo', () => {
   it('no reparte si la grasa va al revés que el peso', () => {
     const [weight, fat] = BODY_METRICS
     const changes = [metricChange(weight, 83, 82.5), metricChange(fat, 17, 17.4)]
-    expect(bodyHeadline({ fromDay: 'a', toDay: 'b', source: 'measurements', changes })).toBe('Ha bajado 0,5 kg.')
+    expect(bodyHeadline({ fromDay: 'a', toDay: 'b', source: 'measurements', changes, basis: '' })).toBe('Ha bajado 0,5 kg.')
   })
   it('con Tanita, la grasa de las básculas de casa no cuenta', () => {
     const home = { ...report.measurements[0], day: '2026-12-15', source: 'renpho' as const, visit: false, bodyFatPct: 30, waistCm: null, hipCm: null }

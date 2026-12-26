@@ -176,3 +176,6 @@ export function extraMealPath(options: ExtraOptions = {}): string {
   if (options.edit) params.set(EXTRA_EDIT_PARAM, options.edit)
   return withQuery(ROUTES.extraMeal, withScope(params, options.scope ?? 'mine'))
 }
+
+// «Más» con Ajustes abierto en el margen de compra.
+export const MARGIN_HASH = '#margen'

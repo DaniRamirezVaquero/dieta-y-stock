@@ -21,6 +21,8 @@ export type LineDraft = {
   productChosen: boolean
   // Se muestra abierta (con el alimento y los gramos a la vista): lo que falta por decidir, lo que tiene error y lo que se abre con «Cambiar».
   editing: boolean
+  // El alimento elegido es una cosa de casa: no se piden gramos.
+  household?: boolean
 }
 
 // «missing»: faltan los gramos de una unidad; «invalid»: hay gramos pero no valen.
@@ -32,6 +34,7 @@ const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR
 // La decisión que el borrador representa; null si es un alimento sin gramos válidos (la pantalla lo marca).
 export function decisionOf(entry: MatchedLine, draft: LineDraft): LineDecision | null {
   if (draft.action !== 'stock') return { action: draft.action }
+  if (draft.household) return { action: 'stock', foodId: draft.foodId, unitGrams: null, productId: draft.productId, household: true }
   if (entry.line.weightKg !== null) return { action: 'stock', foodId: draft.foodId, unitGrams: null, productId: draft.productId }
   const unitGrams = parseDecimal(draft.gramsText)
   return unitGrams === null || unitGrams <= 0 ? null : { action: 'stock', foodId: draft.foodId, unitGrams, productId: draft.productId }
@@ -46,6 +49,7 @@ export function initialDraft(entry: MatchedLine): LineDraft {
     productId: decision.action === 'stock' ? decision.productId : null,
     productChosen: false,
     editing: false,
+    ...(decision.action === 'stock' && decision.household ? { household: true } : {}),
   }
   // Una línea nueva se abre salvo que venga sugerida con gramos que valen: entonces basta con confirmarla.
   return { ...draft, editing: entry.status === 'new' && !(draft.action === 'stock' && decisionOf(entry, draft)) }
@@ -61,7 +65,7 @@ export function chooseProduct(entry: MatchedLine, draft: LineDraft, product: Mer
     productId: product.id,
     productChosen: true,
     gramsText: grams === null ? draft.gramsText : String(grams),
-    ...(linked ? { action: 'stock' as const, foodId: linked.id } : {}),
+    ...(linked ? { action: 'stock' as const, foodId: linked.id, household: linked.household === true } : {}),
   }
 }
 
@@ -75,6 +79,7 @@ export function lineProblem(entry: MatchedLine, draft: LineDraft): LineProblem |
   if (draft.action !== 'stock') return null
   const decision = decisionOf(entry, draft)
   if (!decision) return { kind: 'missing', message: MISSING_GRAMS }
+  if (draft.household) return null
   if (decision.action === 'stock' && decision.unitGrams !== null) {
     if (decision.unitGrams > MAX_UNIT_GRAMS) {
       return { kind: 'invalid', message: `Una unidad no puede pesar más de ${formatNumber(MAX_UNIT_GRAMS)} g.` }

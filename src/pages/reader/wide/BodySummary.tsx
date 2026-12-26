@@ -1,6 +1,6 @@
 import { formatDecimal } from '@/lib/decimal'
 import type { ReaderReport } from '@/lib/readerReport'
-import { bodyChange, changeOf, longDate, noVisitText, type MetricChange } from '@/lib/readerView'
+import { bodyChange, changeOf, noVisitText, type MetricChange } from '@/lib/readerView'
 import { cn } from '@/lib/utils'
 import { num } from './format'
 import { Card, CardTitle, Muted } from './ui'
@@ -72,6 +72,7 @@ export function BodyPanel({ report }: { report: ReaderReport }) {
               <br />a {num(weight.to)} kg
             </p>
           </div>
+          <Muted className="tabular-nums">{change.basis}</Muted>
           <Split weight={weight} fat={changeOf(change.changes, 'fatKg')} muscle={changeOf(change.changes, 'muscle')} height="h-[30px]" />
           <ul className="mt-auto divide-y">
             {others.map((item) => (
@@ -87,9 +88,6 @@ export function BodyPanel({ report }: { report: ReaderReport }) {
           {notes(report).map((note) => (
             <Muted key={note}>{note}</Muted>
           ))}
-          <p className="sr-only">
-            Del {longDate(change.fromDay)} al {longDate(change.toDay)}
-          </p>
         </>
       )}
     </Card>
@@ -134,6 +132,7 @@ export function BodyStrip({ report }: { report: ReaderReport }) {
           </div>
         ))}
       </div>
+      <Muted className="pt-1 tabular-nums">{change.basis}</Muted>
       {notes(report).map((note) => (
         <Muted key={note} className="pt-1">
           {note}

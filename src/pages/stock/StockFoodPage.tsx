@@ -3,7 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { FloatingNotice } from '@/components/FloatingNotice'
-import { backFrom } from '@/components/useBackTarget'
+import { backFrom, useBackTarget } from '@/components/useBackTarget'
 import { StockFoodSkeleton } from '@/components/screenSkeletons'
 import { ProductThumb } from '@/components/ProductThumb'
 import { Card } from '@/components/ui/card'
@@ -72,6 +72,7 @@ export function StockFoodPage() {
   const [params] = useSearchParams()
   const here = useLocation()
   const from = params.get('sitio')
+  const target = useBackTarget({ to: isLocation(from) ? stockLocationPath(from) : ROUTES.stock, label: 'Stock' })
   const { data, loadError, reload } = useStockData(householdId)
   const { busy, notice, finish, tell, clear } = useFinish(reload)
   const noticeRef = useRef<HTMLDivElement>(null)
@@ -82,7 +83,7 @@ export function StockFoodPage() {
     if (notice && document.activeElement === document.body) noticeRef.current?.focus({ preventScroll: true })
   }, [notice])
 
-  const back = <BackLink to={isLocation(from) ? stockLocationPath(from) : ROUTES.stock} label="Stock" />
+  const back = <BackLink to={target.to} label={target.label} />
   if (!data) return <>{back}{loadError ? <PlanLoadError message={loadError} onRetry={() => void reload()} /> : <StockFoodSkeleton />}</>
 
   const food = data.foods.get(foodId)

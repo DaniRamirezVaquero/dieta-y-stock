@@ -23,6 +23,7 @@ import { isString, usePersistedState } from '@/lib/usePersistedState'
 import { ROUTES, stockFoodPath } from '@/routes/paths'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { FoodStockRow } from './FoodStockRow'
+import { urgentBadge } from './urgentBadge'
 import { HouseholdStock } from './HouseholdStock'
 import { PresenceRow } from './PresenceRow'
 import { StockRow } from './StockRow'
@@ -230,6 +231,7 @@ export function StockPage() {
                     quantity={groupQuantityText(group)}
                     thumbnailUrl={group.food?.mercadonaProduct?.thumbnailUrl ?? null}
                     byEye={group.food?.stockMode === 'by_pack'}
+                    urgent={urgentBadge(group, today)}
                   />
                 ))}
               </ul>

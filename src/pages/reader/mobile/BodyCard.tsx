@@ -62,6 +62,7 @@ export function BodyCard({ change }: { change: BodyChange }) {
           ))}
         </dl>
       )}
+      <p className="text-xs leading-tight text-muted-foreground tabular-nums">{change.basis}</p>
       {change.source === 'trend' && <p className="text-xs leading-tight text-muted-foreground">Solo el peso: sale de la tendencia de los pesajes de casa.</p>}
       {change.changes.some((item) => item.withinNoise) && <p className="text-xs leading-tight text-muted-foreground">≈ dentro del margen de error de la medida</p>}
     </Card>

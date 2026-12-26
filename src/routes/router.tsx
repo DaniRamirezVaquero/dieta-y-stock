@@ -14,7 +14,6 @@ import {
   DishDetailSkeleton,
   DishesSkeleton,
   EditorSkeleton,
-  FoodExclusionsSkeleton,
   FoodsSkeleton,
   HealthSkeleton,
   ImportDietSkeleton,
@@ -39,6 +38,7 @@ import {
   StoreShoppingSkeleton,
   WeekToolsSkeleton,
 } from '@/components/screenSkeletons'
+import { FoodExclusionsFallback } from '@/pages/exclusions/FoodExclusionsFallback'
 import { MorePage } from '@/pages/MorePage'
 import { ShoppingPage } from '@/pages/shopping/ShoppingPage'
 import { PlanPage } from '@/pages/plan/PlanPage'
@@ -100,7 +100,7 @@ export const routes: RouteObject[] = [
                       { path: 'mas/avisos', element: lazyScreen('NotificationsPage', () => import('@/pages/NotificationsPage'), <><BackLink to={ROUTES.more} label="Más" /><PageHeader title="Avisos" subtitle="Qué te avisa el móvil y cuándo." /><NotificationsSkeleton /></>) },
                       { path: 'mas/salud', element: lazyScreen('HealthPage', () => import('@/pages/HealthPage'), <><BackLink to={ROUTES.more} label="Más" /><PageHeader title="Salud" subtitle="Peso, grasa y actividad desde tu móvil." /><HealthSkeleton /></>) },
                       { path: 'mas/perfil/:userId', element: lazyScreen('ProfilePage', () => import('@/pages/ProfilePage'), <ProfileSkeleton />) },
-                      { path: 'mas/perfil/:userId/no-como', element: lazyScreen('FoodExclusionsPage', () => import('@/pages/exclusions/FoodExclusionsPage'), <FoodExclusionsSkeleton />) },
+                      { path: 'mas/perfil/:userId/no-como', element: lazyScreen('FoodExclusionsPage', () => import('@/pages/exclusions/FoodExclusionsPage'), <FoodExclusionsFallback />) },
                       { path: 'mas/progreso', element: lazyScreen('ProgressPage', () => import('@/pages/ProgressPage'), <><PageHeader title="Progreso" /><ProgressSkeleton /></>) },
                       // Antes de :metric: «revision», «fotos» y «como-ha-ido» no son medidas.
                       { path: 'mas/progreso/como-ha-ido', element: lazyScreen('BalancePage', () => import('@/pages/progress/BalancePage'), <><PageHeader title="Cómo ha ido" /><BalanceSkeleton /></>) },

@@ -29,7 +29,7 @@ const GROUP_FIELDS: Record<FoodSettingsGroup, FoodField[]> = {
   open: ['openDays'],
   units: ['units'],
   portion: ['maxServingG', 'portionStepG', 'portionUnit'],
-  purchase: ['purchaseStepG', 'purchaseUnit', 'openUnit'],
+  purchase: ['purchaseStepG', 'purchaseUnit', 'openUnit', 'restockAt', 'restockQty'],
 }
 
 // Si se renombra o quita la unidad elegida para la ración o la compra, esa opción deja de usar unidades.
@@ -222,6 +222,32 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
             value={draft.purchaseStepG}
             onChange={(event) => onChange({ purchaseStepG: event.target.value })}
           />
+        )}
+        {draft.stockMode === 'by_pack' && (
+          <>
+            <Field
+              label="Pedir cuando queden (envases)"
+              hint="Con 1, la compra lo pide al quedar uno o menos, aunque el plan no lo necesite. Vacío: no avisa."
+              inputMode="numeric"
+              autoComplete="off"
+              className="tabular-nums"
+              errorId={invalid('restockAt')}
+              value={draft.restockAt ?? ''}
+              onChange={(event) => onChange({ restockAt: event.target.value })}
+            />
+            {(draft.restockAt ?? '').trim() !== '' && (
+              <Field
+                label="Cuántos envases pedir"
+                placeholder="1"
+                inputMode="numeric"
+                autoComplete="off"
+                className="tabular-nums"
+                errorId={invalid('restockQty')}
+                value={draft.restockQty ?? ''}
+                onChange={(event) => onChange({ restockQty: event.target.value })}
+              />
+            )}
+          </>
         )}
       </FoldGroup>
     </div>

@@ -6,7 +6,7 @@ import { mondayOf } from '@/lib/dates'
 import type { CookingBatch } from '@/lib/planResolve'
 
 export type PersonWithoutTarget = { userId: string; name: string }
-export type NeedNote = 'batch' | 'shake' | 'extra'
+export type NeedNote = 'batch' | 'shake' | 'extra' | 'restock'
 // Para qué comida es una parte de la necesidad: plato (o nombre de la opción si es un alimento suelto; null = batido).
 // `prep`: corte o preparación del alimento en ese plato («en filetes»); ausente si no se guardó.
 export type NeedUse = {
@@ -53,7 +53,7 @@ export type NeedsInput = {
   until?: string
 }
 
-const emptyNeed = (foodId: string): FoodNeed => ({ foodId, grams: 0, scalableGrams: 0, toTaste: false, notes: [], firstDate: null, uses: [] })
+export const emptyNeed = (foodId: string): FoodNeed => ({ foodId, grams: 0, scalableGrams: 0, toTaste: false, notes: [], firstDate: null, uses: [] })
 const earliest = (current: string | null, date: string) => (current === null || date < current ? date : current)
 
 // Suma los gramos al uso de la misma comida y plato (varios comensales o líneas del mismo alimento).

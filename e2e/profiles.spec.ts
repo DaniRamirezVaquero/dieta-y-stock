@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addMeasurementFromProfile, saveProfileGroup } from './helpers.js'
+import { addMeasurementFromProfile, saveProfileGroup, startProfile } from './helpers.js'
 
 const PASSWORD = 'secreto-123'
 
@@ -72,14 +72,16 @@ test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, tes
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más' }).click()
   await expect(page.getByRole('link', { name: 'Progreso de Daniel' })).toContainText('Aún no hay peso')
   await openProfileFromMore(page, 'Daniel')
+  await startProfile(page)
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await fillProfile(page, '1990-05-10', '178')
   await page.getByRole('button', { name: /^Objetivo/ }).click()
   await page.getByRole('button', { name: 'Manual' }).click()
   await saveProfileGroup(page)
-  await expect(page.getByText('Añade una medida para calcular el objetivo.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Apuntar peso' })).toBeVisible()
   await addMeasurement(page, '80', '20')
+  await page.getByRole('button', { name: /Cómo sale/ }).click()
   await expect(page.getByText(/masa magra de 64 kg/)).toBeVisible()
   await expect(page.getByText('1.928').first()).toBeVisible()
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más' }).click()
@@ -98,8 +100,10 @@ test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, tes
 
   await page.getByRole('main').getByRole('link', { name: 'Más' }).click()
   await openProfileFromMore(page, 'Pareja')
+  await startProfile(page)
   await page.getByRole('button', { name: 'Mujer' }).click()
   await fillProfile(page, '1992-03-01', '165')
   await addMeasurement(page, '60', '25')
+  await page.getByRole('button', { name: /Cómo sale/ }).click()
   await expect(page.getByText(/masa magra de 45 kg/)).toBeVisible()
 })

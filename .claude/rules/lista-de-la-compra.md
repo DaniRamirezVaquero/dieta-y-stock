@@ -49,3 +49,4 @@ paths:
 - Mercadona agrupa por categoría raíz (`shoppingAisles.ts`), y va plana si fallan los pasillos.
 - Cambiar el alimento de una fila (`replace_diet_food`) cambia dieta, platos y café/leche, todo o nada (`food_in_dish`); no toca stock, alias ni el alimento del batido.
 - «Dónde guardar» (`shoppingStore.ts`): propone ubicación a lo comprado hoy y mueve en serie; solo lista las excepciones.
+- Editor de fila (#233): solo lleva lo de comprar; tienda y cambio de alimento van en «Detalles» (en toda fila). Ni el editor ni «Detalles» se cierran por tiempo.

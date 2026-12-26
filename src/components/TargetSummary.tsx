@@ -9,6 +9,7 @@ import { daysBetween, formatDayRecent, todayISO } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/paths'
+import { StageNotice } from '@/components/StageNotice'
 import { targetSteps, type Step, type StepOrigin } from '@/components/targetSteps'
 import { WARNING_BOX } from '@/components/targetText'
 import { lowCarbs, lowFat, paceOf, type Recommendation } from '@/lib/recommendedTarget'
@@ -46,8 +47,11 @@ type TargetBreakdownProps = {
   // #72: modo del perfil (ausente = Manual) y, en Recomendado, el cálculo con sus topes y suelos.
   mode?: TargetMode
   recommendation?: Recommendation
-  // Lo que calcularía el Recomendado si no mandara la etapa.
+  // Fin de la etapa activa (null = sin fin) y las kcal que daría el perfil sin ella.
+  periodEndsOn?: string | null
   comparisonKcal?: number
+  // Lo que se puede hacer con el objetivo («Cambiar objetivo»).
+  action?: ReactNode
   // Ruta para apuntar una medida cuando falta un % de grasa fiable.
   measurePath?: string
   // Oferta de pasar a Recomendado.
@@ -218,14 +222,12 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
   // Lo que se abre desde aquí vuelve al perfil.
   const fromHere = backFrom(useLocation().pathname, 'Perfil')
   const { target } = props
-  const { mode = 'manual', periodName, recommendation, comparisonKcal, measurePath, offer, correction, ownProfile = true } = props
+  const { mode = 'manual', periodName, recommendation, periodEndsOn = null, comparisonKcal, measurePath, offer, correction, action, ownProfile = true } = props
   const recommended = mode === 'recommended' && !periodName
   const Icon = periodName ? ClipboardCheck : recommended ? Calculator : SlidersHorizontal
   const badge = periodName ? `Etapa «${periodName}»` : recommended ? 'Recomendado' : 'Manual'
   const belowBasal = mode === 'manual' && !periodName && target.kcal < target.bmrKcal
-  // Plegado cuando lo urgente es otra cosa (bajo el basal u oferta); lo que la persona toque manda.
-  const [toggled, setToggled] = useState<boolean | null>(null)
-  const open = toggled ?? !(belowBasal || offer)
+  const [open, setOpen] = useState(false)
   const stepsId = useId()
 
   return (
@@ -254,7 +256,6 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         <MacroColumn value={target.carbsG} label="hidratos" />
       </div>
       {offer}
-      {correction}
       {belowBasal && (
         <div role="status" className={WARNING_BOX}>
           <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
@@ -295,12 +296,19 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
           )}
         </div>
       )}
+      {correction}
+      {periodName && (
+        <StageNotice endsOn={periodEndsOn}>
+          {comparisonKcal !== undefined && `Después vuelve tu perfil: unas ${formatDecimal(comparisonKcal, 0)} kcal.`}
+        </StageNotice>
+      )}
+      {action}
       <div className="flex flex-col rounded-inner bg-secondary px-2.5 pb-3">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={stepsId}
-          onClick={() => setToggled(!open)}
+          onClick={() => setOpen(!open)}
           className="flex min-h-11 items-center justify-between gap-2 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
         >
           <span className="text-body font-[650]">Cómo sale</span>
@@ -328,20 +336,6 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
       )}
       {recommended && recommendation?.suggestPause && (
         <p role="status" className="text-body">El recorte que cabe queda por debajo de 150 kcal: mejor mantener o hacer una pausa.</p>
-      )}
-      {periodName && comparisonKcal !== undefined && (
-        <div className="flex flex-col gap-1 rounded-inner border border-dashed border-field-border px-3 py-2.5">
-          <p className="flex items-center justify-between gap-2 text-body">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <Calculator className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
-              Sin la etapa, Táper calcularía
-            </span>
-            <span className="shrink-0 font-[750] tabular-nums text-muted-foreground">{formatDecimal(comparisonKcal, 0)} kcal</span>
-          </p>
-          <p className="text-label font-normal text-muted-foreground">
-            Solo para comparar: no cambia tu objetivo. Tu perfil vuelve a mandar cuando acabe la etapa.
-          </p>
-        </div>
       )}
       {target.activity.source === 'insufficient' && (
         <p role="status" className="text-label tabular-nums text-muted-foreground">

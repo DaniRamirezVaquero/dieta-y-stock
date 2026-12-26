@@ -69,3 +69,4 @@ paths:
 - El aviso de basal (solo Manual) sale al guardar «Objetivo» y, desde otro grupo, solo si ese cambio mueve las kcal o el basal.
 - Un perfil nuevo no ofrece modo ni comidas: nace en Recomendado. En E2E, `createManualProfile` y `saveProfileGroup` (`e2e/helpers.ts`).
 - Resumen en «Casa» (#227): `DaySummary` con `folded` solo con dos o más personas; `TargetRow` y `FoldedRow` comparten `useTargetFigures` y `RowHead`.
+- Perfil (#233): «Cómo sale» empieza plegado; «Cambiar objetivo» usa `ProfileFormHandle.openGoal()`; el primer uso está en `FirstSteps`.

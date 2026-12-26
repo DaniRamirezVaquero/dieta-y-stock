@@ -7,13 +7,13 @@ import { FloatingNotice } from '@/components/FloatingNotice'
 import { FoldSection } from '@/components/FoldSection'
 import { WeekToolsSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
-import { formatWeekRange } from '@/lib/dates'
+import { formatWeekRange, todayISO } from '@/lib/dates'
 import type { RotationWeek } from '@/lib/dietLabels'
 import { dietsWithPlanRecords, eligibleDiets } from '@/lib/dietWeekImpact'
 import { rotationWeekOn, setDietWeek, type DietSummary } from '@/lib/diets'
 import { loadPlanWeek, type PlanWeek } from '@/lib/planWeek'
 import { savePlan } from '@/lib/plan'
-import { batchMealsBrokenBy } from '@/lib/planBatches'
+import { batchMealsBrokenBy, type ChoiceChange } from '@/lib/planBatches'
 import { copyWeekChoices } from '@/lib/planCopy'
 import { OPEN_PARAM, planPath, type WeekTool } from '@/routes/paths'
 import { AwayRange } from './AwayRange'
@@ -46,6 +46,7 @@ export function WeekToolsPage() {
   const [copyError, setCopyError] = useState<string | null>(null)
   // El «hecho» de copiar y de la rotación: un solo aviso flotante; los errores se quedan en su herramienta.
   const [notice, setNotice] = useState<string | null>(null)
+  const [undoCopy, setUndoCopy] = useState<{ previous: ChoiceChange[]; dropped: number } | null>(null)
   const [weekError, setWeekError] = useState<string | null>(null)
   const reloadWaiters = useRef<(() => void)[]>([])
 
@@ -101,6 +102,7 @@ export function WeekToolsPage() {
     if (working) return
     setWorking(true)
     setNotice(null)
+    setUndoCopy(null)
     setCopyError(null)
     const source = await loadPlanWeek(householdId, sourceMonday)
     if (!source.data) {
@@ -108,18 +110,39 @@ export function WeekToolsPage() {
       setWorking(false)
       return
     }
-    const changes = copyWeekChoices(source.data.days, current.days)
+    const changes = copyWeekChoices(source.data.days, current.days, todayISO())
     if (changes.length === 0) {
       setNotice(NOTHING_TO_COPY)
       setWorking(false)
       return
     }
     const dropped = batchMealsBrokenBy(current.days, current.records.batches, changes)
+    // Lo que había elegido la casa en cada comida reescrita (null = nada guardado), para «Deshacer».
+    const previous = changes.map((change) => ({
+      date: change.date,
+      meal: change.meal,
+      optionId: current.records.choices.find((choice) => choice.date === change.date && choice.meal === change.meal)?.optionId ?? null,
+    }))
     const saved = await savePlan(householdId, changes, dropped)
     if (saved.error) setCopyError(saved.error.message)
     else {
       const copied = changes.length === 1 ? 'Copiada 1 elección.' : `Copiadas ${changes.length} elecciones.`
       setNotice(copied + leftBatchesText(dropped.length))
+      setUndoCopy({ previous, dropped: dropped.length })
+      reload()
+    }
+    setWorking(false)
+  }
+
+  const handleUndoCopy = async () => {
+    if (!undoCopy) return
+    setWorking(true)
+    setNotice(null)
+    setUndoCopy(null)
+    const { error } = await savePlan(householdId, undoCopy.previous, [])
+    if (error) setCopyError(error.message)
+    else {
+      setNotice('Vuelve a como estaba.' + (undoCopy.dropped > 0 ? ' Las comidas que salieron de su tanda no vuelven a ella.' : ''))
       reload()
     }
     setWorking(false)
@@ -129,6 +152,7 @@ export function WeekToolsPage() {
     if (working) return
     setWorking(true)
     setNotice(null)
+    setUndoCopy(null)
     setWeekError(null)
     const { error } = await setDietWeek(householdId, diet.id, monday, rotation)
     if (error) {
@@ -188,7 +212,14 @@ export function WeekToolsPage() {
           <CopyWeek monday={monday} busy={working} error={copyError} onCopy={handleCopy} />
         </FoldSection>
       </div>
-      <FloatingNotice message={notice} onDismiss={() => setNotice(null)} />
+      <FloatingNotice
+        message={notice}
+        onDismiss={() => {
+          setNotice(null)
+          setUndoCopy(null)
+        }}
+        onUndo={undoCopy ? () => void handleUndoCopy() : undefined}
+      />
     </>
   )
 }

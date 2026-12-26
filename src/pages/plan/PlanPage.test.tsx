@@ -763,8 +763,7 @@ describe('PlanPage «Revisar tanda» como ruta (A4, A12, A22)', () => {
     await user.click(await review())
     const cookOn = screen.getByRole('combobox', { name: 'Cocinar el' })
     expect(within(cookOn).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Sábado 31 oct',
-      'Domingo 1 nov',
+      // Hoy es lunes 2: el sábado y el domingo ya pasaron.
       'Lunes 2 nov',
     ])
     // Se desmarca todo hasta el miércoles: la primera marcada es el jueves.

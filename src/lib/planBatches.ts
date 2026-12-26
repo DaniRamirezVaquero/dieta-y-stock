@@ -33,11 +33,17 @@ export function mealServings(meal: PlannedMeal, peopleCount: number, dishId?: st
 
 const allMeals = (days: PlanDay[]): PlannedMeal[] => days.flatMap((day) => day.meals)
 
-// Platos aptos para tanda que se repiten en ≥ 2 comidas de la semana, con raciones y fuera de otra tanda.
-export function proposeBatches(days: PlanDay[], dishes: Map<string, BatchDish>, peopleCount: number): BatchProposal[] {
+// Platos aptos para tanda que se repiten en ≥ 2 comidas de la semana, con raciones y fuera de otra tanda. Solo de
+// `today` en adelante: lo que ya pasó no se puede cocinar.
+export function proposeBatches(
+  days: PlanDay[],
+  dishes: Map<string, BatchDish>,
+  peopleCount: number,
+  today: string,
+): BatchProposal[] {
   const byDish = new Map<string, PlannedMeal[]>()
   for (const meal of allMeals(days)) {
-    if (!meal.option || meal.batchId !== null) continue
+    if (meal.date < today || !meal.option || meal.batchId !== null) continue
     const dishIds = new Set(meal.option.items.flatMap((item) => (item.dishId ? [item.dishId] : [])))
     for (const dishId of dishIds) {
       if (!dishes.get(dishId)?.batchFriendly || mealServings(meal, peopleCount, dishId) === 0) continue
@@ -90,15 +96,18 @@ export function batchSummary(batch: CookingBatch, days: PlanDay[], dish: BatchDi
   }
 }
 
-// [primera − 2, primera − 1, primera]
-export const cookDayOptions = (firstDate: string): string[] =>
-  Array.from({ length: MAX_COOK_DAYS_AHEAD + 1 }, (_, index) => addDays(firstDate, index - MAX_COOK_DAYS_AHEAD))
+// [primera − 2, primera − 1, primera], sin los días que ya pasaron.
+export const cookDayOptions = (firstDate: string, today: string): string[] =>
+  Array.from({ length: MAX_COOK_DAYS_AHEAD + 1 }, (_, index) => addDays(firstDate, index - MAX_COOK_DAYS_AHEAD)).filter(
+    (date) => date >= today,
+  )
 
 // Días de cocinar válidos para las comidas marcadas (la primera marcada manda, no la primera de la propuesta)
 // y el día elegido, o el primer día válido si el elegido ya no lo es. Sin comidas marcadas, no hay días.
-export function cookDaysFor(chosen: BatchMeal[], cookOn: string): { options: string[]; cookOn: string } {
+export function cookDaysFor(chosen: BatchMeal[], cookOn: string, today: string): { options: string[]; cookOn: string } {
   if (chosen.length === 0) return { options: [], cookOn }
-  const options = cookDayOptions(chosen.reduce((first, meal) => (meal.date < first ? meal.date : first), chosen[0].date))
+  const first = chosen.reduce((found, meal) => (meal.date < found ? meal.date : found), chosen[0].date)
+  const options = cookDayOptions(first, today)
   return { options, cookOn: options.includes(cookOn) ? cookOn : options[0] }
 }
 

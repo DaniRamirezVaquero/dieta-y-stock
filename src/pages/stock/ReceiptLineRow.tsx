@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Field } from '@/components/Field'
 import { MercadonaPicker } from '@/components/MercadonaPicker'
 import { ProductThumb } from '@/components/ProductThumb'
+import { Segmented } from '@/components/Segmented'
 import { FoodSearchSelect } from '@/components/FoodSearchSelect'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,8 +16,8 @@ import type { MatchedLine } from '@/lib/receipt/receiptMatch'
 import { lineGrams } from '@/lib/receipt/receiptMatch'
 import { NOT_CHOSEN, type LineDraft } from '@/lib/receipt/reviewDraft'
 
-const SKIP_LABEL = 'Dejar para luego'
-// Si la línea va al stock con un alimento que ya no está en la lista, el disparador no puede decir «Dejar para luego».
+const SKIP_LABEL = 'No meter en el stock'
+// Si la línea va al stock con un alimento que ya no está en la lista, el disparador no puede decir «No meter en el stock».
 const FOOD_PLACEHOLDER = 'Elige un alimento'
 const SKIP_OPTIONS: ReadonlyArray<SearchOption<string>> = [{ value: NOT_CHOSEN, label: SKIP_LABEL, pinned: true }]
 
@@ -36,6 +37,8 @@ type ReceiptLineRowProps = {
   onEdit: () => void
   // Abre la sub-vista para crear un alimento sin salir del ticket; `name` es lo buscado, si se buscó algo.
   onCreateFood: (name: string) => void
+  // La misma compra ya marcada en la lista (null = nada marcado).
+  marked?: { grams: number; replace: boolean; onChange: (replace: boolean) => void } | null
 }
 
 const CARD = 'flex flex-col rounded-card bg-card p-3 shadow-recipiente dark:ring-1 dark:ring-border'
@@ -69,6 +72,7 @@ export function ReceiptLineRow({
   onIgnore,
   onEdit,
   onCreateFood,
+  marked,
 }: ReceiptLineRowProps) {
   const errorId = useId()
   const productLabelId = useId()
@@ -78,6 +82,19 @@ export function ReceiptLineRow({
   const compact = !ignoredRow && !draft.editing && !error
   const result = resultText(entry, draft, food)
   const suggested = draft.action === 'stock' && entry.status === 'new' && entry.suggestedFoodId === draft.foodId
+
+  const markedChoice = marked && draft.action === 'stock' && (
+    <Segmented
+      label={`Ya lo marcaste en la lista (${formatNumber(marked.grams, 0)} g)`}
+      showLabel
+      options={[
+        { value: 'replace', label: 'Sustituir' },
+        { value: 'both', label: 'Son dos' },
+      ]}
+      value={marked.replace ? 'replace' : 'both'}
+      onChange={(value) => marked.onChange(value === 'replace')}
+    />
+  )
 
   const header = (
     <div className="flex items-start justify-between gap-3">
@@ -115,6 +132,7 @@ export function ReceiptLineRow({
             Cambiar
           </Button>
         </div>
+        {markedChoice}
       </li>
     )
   }
@@ -155,6 +173,7 @@ export function ReceiptLineRow({
         </p>
       )}
       {result && <p className="text-body text-muted-foreground tabular-nums">{result}</p>}
+      {markedChoice}
       <div role="group" aria-labelledby={productLabelId} className="flex flex-col gap-2">
         <p id={productLabelId} className="text-label font-normal text-muted-foreground">
           Producto de Mercadona (opcional)

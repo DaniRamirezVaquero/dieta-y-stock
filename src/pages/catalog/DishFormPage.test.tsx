@@ -115,6 +115,20 @@ describe('DishFormPage', () => {
     expect(screen.getByDisplayValue('Lentejas con pollo y arroz')).toBeInTheDocument()
   })
 
+  it('«Deshacer» devuelve un ingrediente o un paso quitados', async () => {
+    setup('/mas/platos/d1/editar')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Quitar paso 1' }))
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(screen.getByLabelText('Paso 1')).toHaveValue('Cuece las lentejas.')
+
+    await user.click(screen.getByRole('button', { name: 'Quitar Zanahoria' }))
+    expect(screen.getAllByLabelText('Alimento')).toHaveLength(1)
+    await user.click(screen.getAllByRole('button', { name: 'Deshacer' }).at(-1)!)
+    expect(screen.getAllByLabelText('Alimento')).toHaveLength(2)
+  })
+
   it('muestra los pasos del plato y deja añadir, editar y quitar', async () => {
     mocks.saveDish.mockResolvedValue({ data: 'd1', error: null })
     setup('/mas/platos/d1')

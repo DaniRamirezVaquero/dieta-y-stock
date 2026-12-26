@@ -83,7 +83,7 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
 
   // 5. Cantidad que queda
   await page.getByLabel('Cantidad que queda (g)').fill('200')
-  await page.getByRole('button', { name: 'Guardar' }).click()
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(page.getByText('200 g · Nevera')).toBeVisible()
 
   // «Usar» desde la ficha del alimento: gasta primero lo abierto

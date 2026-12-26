@@ -1,8 +1,9 @@
 import { Package, PackageOpen, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
+import { Field } from '@/components/Field'
 import { AmountWithUnit } from '@/components/AmountWithUnit'
 import { StockItemSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
@@ -11,11 +12,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { LOCATION_LABEL, options, type StorageLocation } from '@/lib/catalogLabels'
-import { formatDayRecent, todayISO } from '@/lib/dates'
+import { addDays, daysBetween, formatDayRecent, todayISO } from '@/lib/dates'
 import { parseAmount } from '@/lib/fractions'
 import { amountFieldText, convertText, foodAmountUnits, GRAMS_UNIT, unitNamed, type AmountUnit } from '@/lib/amountUnits'
 import type { Result } from '@/lib/result'
-import { closeStock, moveStock, moveStockPart, moveStockRefrozen, openStock, setStockQuantity, type StockItem } from '@/lib/stock'
+import { closeStock, moveStock, moveStockPart, moveStockRefrozen, openStock, setStockOpenedOn, setStockQuantity, type StockItem } from '@/lib/stock'
 import { partSetup } from '@/lib/stockPart'
 import { asksIfThawed } from '@/lib/thawYield'
 import { exactUnit, stockQuantityText } from '@/lib/stockView'
@@ -30,8 +31,9 @@ const LOCATION_OPTIONS = options(LOCATION_LABEL)
 const MAX_GRAMS = 100000
 const MAX_SERVINGS = 100
 const GRAM_DECIMALS = 100
+const MAX_DAYS_OPEN = 3650
 
-type Action = 'move' | 'part' | 'open' | 'close' | 'quantity' | 'discard'
+type Action = 'move' | 'part' | 'open' | 'close' | 'days' | 'quantity' | 'discard'
 type Failed = { action: Action; message: string }
 
 type PanelProps = {
@@ -64,6 +66,9 @@ function parseQuantity(text: string, item: StockItem, gramsPerUnit: number): num
 
 function StockActions({ item, data, householdId, reload }: PanelProps) {
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const initialDays = item.openedOn === null ? '' : String(Math.max(0, daysBetween(item.openedOn, todayISO())))
+  const [days, setDays] = useState(initialDays)
   const name = stockItemName(item, data)
   const { units, initial } = quantityUnits(item, data)
   const [unitKey, setUnitKey] = useState(initial.key)
@@ -130,11 +135,21 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
         // Se ha separado un envase del lote: lo abierto es otro envase.
         if (openedId === item.id) return false
         // Esta pantalla sigue montada en la ruta nueva: hay que traer el envase nuevo antes de ir a él.
-        void reload().then(() => navigate(stockItemPath(openedId), { replace: true }))
+        void reload().then(() => navigate(stockItemPath(openedId), { replace: true, state }))
         return true
       },
     )
   const close = () => void run('close', () => closeStock(householdId, item.id))
+  const saveDays = (event: React.FormEvent) => {
+    event.preventDefault()
+    const typedDays = days.trim()
+    if (typedDays === initialDays) return setFailed(null)
+    const count = /^\d+$/.test(typedDays) ? Number(typedDays) : null
+    if (count === null || count > MAX_DAYS_OPEN) {
+      return setFailed({ action: 'days', message: 'Pon los días en número, 0 si lo abriste hoy.' })
+    }
+    void run('days', () => setStockOpenedOn(householdId, item.id, addDays(todayISO(), -count)))
+  }
   const changeUnit = (key: string) => {
     const next = units.find((candidate) => candidate.key === key)
     if (!next) return
@@ -199,6 +214,26 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
 
       {item.foodId !== null && item.openedOn !== null && (
         <div className="flex flex-col gap-1.5">
+          <form onSubmit={saveDays} className="flex items-end gap-2" noValidate>
+            <Field
+              className="min-w-0 flex-1"
+              label="Días que lleva abierto"
+              inputMode="numeric"
+              autoComplete="off"
+              value={days}
+              disabled={busy}
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => {
+                setDays(event.target.value)
+                setFailed(null)
+              }}
+            />
+            {/* Nombre propio: en la ficha hay otro «Guardar», el de la cantidad. */}
+            <Button type="submit" disabled={busy} aria-label="Guardar los días">
+              Guardar
+            </Button>
+          </form>
+          {errorOf('days')}
           <Button type="button" variant="outline" disabled={busy} onClick={close}>
             <Package strokeWidth={1.9} aria-hidden />
             Está cerrado
@@ -263,6 +298,8 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
 }
 
 export function StockItemPage() {
+  // Quien llega desde un aviso de una comida vuelve a ella y no a la lista.
+  const origin = (useLocation().state as { back?: { to: string; label: string } } | null)?.back
   const auth = useAuth()
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
   const { itemId = '' } = useParams()
@@ -292,7 +329,7 @@ export function StockItemPage() {
   const food = item.foodId === null ? undefined : data.foods.get(item.foodId)
   return (
     <>
-      <BackLink to={stockLocationPath(item.location)} label="Stock" />
+      <BackLink to={origin?.to ?? stockLocationPath(item.location)} label={origin?.label ?? 'Stock'} />
       <PageHeader
         title={stockItemName(item, data)}
         subtitle={
@@ -311,7 +348,7 @@ export function StockItemPage() {
       {loadError && <PlanLoadError message={loadError} onRetry={retry} />}
       <Card>
         <StockActions
-          key={`${item.id}-${item.quantity}-${item.location}`}
+          key={`${item.id}-${item.quantity}-${item.location}-${item.openedOn}`}
           item={item}
           data={data}
           householdId={householdId}

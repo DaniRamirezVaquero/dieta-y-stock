@@ -1552,6 +1552,9 @@ isOneToOne: false
 "claim_meal_estimate":
 { Args: { "p_daily": number,"p_household": string,"p_model": string }; Returns: Json
                            },
+"set_stock_opened_on":
+{ Args: { "hid": string,"item": string,"on_date": string }; Returns: undefined
+                           },
 "close_stock":
 { Args: { "hid": string,"item": string }; Returns: undefined
                            },

@@ -224,3 +224,9 @@ export async function closeStock(householdId: string, itemId: string): Promise<R
   const { error } = await supabase.rpc('close_stock', { hid: householdId, item: itemId })
   return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data: null, error: null }
 }
+
+// Corrige desde cuándo lleva abierto un envase (`openedOn` en ISO).
+export async function setStockOpenedOn(householdId: string, itemId: string, openedOn: string): Promise<Result<null>> {
+  const { error } = await supabase.rpc('set_stock_opened_on', { hid: householdId, item: itemId, on_date: openedOn })
+  return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data: null, error: null }
+}

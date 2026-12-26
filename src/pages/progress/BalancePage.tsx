@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/useAuth'
 import { BalanceSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
+import { loadBalanceDraft, saveBalanceDraft } from '@/lib/balanceDraft'
 import { addDays, formatDayRecent, todayISO } from '@/lib/dates'
 import type { ExtraMeal } from '@/lib/extraMeals'
 import { fetchExtraMeals } from '@/lib/extraMealsApi'
@@ -59,13 +60,15 @@ function BalanceFlow({ householdId, userId, today, data, meals }: FlowProps) {
   const [proposal] = useState(() => (kcal.state.kind === 'ready' ? kcal.state.proposal : null))
   const [decided, setDecided] = useState(false)
   const steps: Step[] = ['weight', 'plan', 'patterns', 'scale', ...(proposal ? (['proposal'] as const) : []), 'feelings']
-  const [index, setIndex] = useState(0)
+  // Se vuelve al paso en el que se quedó (hoy); la propuesta puede haber desaparecido entretanto.
+  const [index, setIndex] = useState(() => Math.min(loadBalanceDraft(userId, today).step, steps.length - 1))
   const step = steps[index]
   const { from, to } = balanceWindow(today)
   const person = members.find((item) => item.userId === userId)?.color === 'p2' ? 2 : 1
   const leave = () => void navigate(progressPath())
   const go = (next: number) => {
     setIndex(next)
+    saveBalanceDraft(userId, today, { step: next })
     window.scrollTo(0, 0)
   }
   const next = () => go(index + 1)

@@ -1,6 +1,7 @@
 import { ChevronDown, MapPin, Package, PencilLine, TriangleAlert, Utensils } from 'lucide-react'
 import { Fragment, useId, useState } from 'react'
 import { PersonDot } from '@/components/PersonDot'
+import { FloatingNotice } from '@/components/FloatingNotice'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -123,6 +124,8 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [missing, setMissing] = useState<string | null>(null)
+  // Lo recién confirmado, para poder deshacerlo de un toque.
+  const [justConfirmed, setJustConfirmed] = useState<string[] | null>(null)
 
   const shownIds = new Set(people.map((item) => item.member.userId))
   const byId = new Map(people.map((item) => [item.member.userId, item]))
@@ -165,8 +168,23 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
         }
         return result
       },
-      () => setOpen(false),
+      () => {
+        setOpen(false)
+        setJustConfirmed(pending.map((item) => item.userId))
+      },
     )
+  }
+
+  const undoConfirm = (ids: string[]) => {
+    setJustConfirmed(null)
+    setMissing(null)
+    return run(async () => {
+      for (const id of ids) {
+        const result = await undoExtraMeal(householdId, extra.id, id)
+        if (result.error) return result
+      }
+      return { error: null }
+    })
   }
 
   const several = confirmed.length > 1
@@ -399,6 +417,14 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
         <p role="alert" className="text-body text-destructive">
           {error}
         </p>
+      )}
+      {justConfirmed && (
+        <FloatingNotice
+          className="static"
+          message={extra.away ? 'Apuntada.' : 'Apuntada. Sale del stock.'}
+          onDismiss={() => setJustConfirmed(null)}
+          onUndo={() => void undoConfirm(justConfirmed)}
+        />
       )}
     </article>
   )

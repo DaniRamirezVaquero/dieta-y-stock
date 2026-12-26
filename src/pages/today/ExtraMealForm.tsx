@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { BackLink } from '@/components/BackLink'
 import { Field } from '@/components/Field'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
 import { StickySaveBar } from '@/components/StickySaveBar'
@@ -147,17 +148,23 @@ export function ExtraMealForm({ householdId, day, date, editing, userId, times, 
     else root.current?.querySelector('[role="alert"]')?.scrollIntoView?.({ block: 'center' })
   }, [errors])
 
+  // Tras guardar (`outcome`) ya no hay nada que perder.
+  const leaveGuard = <LeaveGuard when={() => form.dirty && outcome === null} question="¿Salir sin guardar la comida?" />
+
   if (newFood.creating) {
     return (
-      <QuickFoodForm
-        initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null, skipNameSearch: newFood.prefill.manual })}
-        backLabel="Volver a la comida"
-        context="Para la comida puntual"
-        busy={newFood.busy}
-        error={newFood.error}
-        onSubmit={(_, input) => void newFood.save(input)}
-        onCancel={newFood.cancel}
-      />
+      <>
+        <QuickFoodForm
+          initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null, skipNameSearch: newFood.prefill.manual })}
+          backLabel="Volver a la comida"
+          context="Para la comida puntual"
+          busy={newFood.busy}
+          error={newFood.error}
+          onSubmit={(_, input) => void newFood.save(input)}
+          onCancel={newFood.cancel}
+        />
+        {leaveGuard}
+      </>
     )
   }
 
@@ -300,6 +307,7 @@ export function ExtraMealForm({ householdId, day, date, editing, userId, times, 
           <Link to={cancelTo}>Cancelar</Link>
         </Button>
       </StickySaveBar>
+      {leaveGuard}
     </div>
   )
 }

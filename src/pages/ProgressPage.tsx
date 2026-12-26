@@ -24,6 +24,7 @@ import { useProgressData, type ProgressData } from '@/pages/progress/useProgress
 import { KcalProposalCard } from '@/pages/progress/KcalProposalCard'
 import { VerdictCard } from '@/pages/progress/VerdictCard'
 import { WeightChart } from '@/pages/progress/WeightChart'
+import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 type ScreenProps = {
   householdId: string
@@ -245,7 +246,7 @@ export function ProgressPage() {
 }
 
 function ProgressScreen(props: ScreenProps) {
-  const { state, changeMeasurements } = useProgressData(props.householdId, props.userId)
+  const { state, changeMeasurements, retry } = useProgressData(props.householdId, props.userId)
   return (
     <>
       {state.status === 'loading' && (
@@ -257,9 +258,7 @@ function ProgressScreen(props: ScreenProps) {
       {state.status === 'failed' && (
         <>
           <PageHeader title="Progreso" />
-          <p role="alert" className="text-body text-destructive">
-            No hemos podido cargar el progreso. Vuelve a intentarlo en un momento.
-          </p>
+          <PlanLoadError message="No hemos podido cargar el progreso. Vuelve a intentarlo en un momento." onRetry={retry} />
         </>
       )}
       {state.status === 'ready' && <ProgressContent {...props} data={state} changeMeasurements={changeMeasurements} />}

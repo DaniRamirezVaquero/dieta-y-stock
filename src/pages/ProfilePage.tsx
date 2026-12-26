@@ -37,6 +37,7 @@ import { PeriodsSection } from '@/pages/profile/PeriodsSection'
 import { ReaderSection } from '@/pages/profile/ReaderSection'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { progressPath, ROUTES } from '@/routes/paths'
+import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 type LoadState =
   | { status: 'loading' }
@@ -293,6 +294,7 @@ export function ProfilePage() {
   const auth = useAuth()
   const { userId = '' } = useParams()
   const [state, setState] = useState<LoadState>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
 
   useEffect(() => {
@@ -338,7 +340,7 @@ export function ProfilePage() {
     return () => {
       ignore = true
     }
-  }, [householdId, userId])
+  }, [householdId, userId, attempt])
 
   if (auth.status !== 'signedIn' || !auth.membership) return null
   const { membership } = auth
@@ -364,9 +366,13 @@ export function ProfilePage() {
       />
       {state.status === 'loading' && <ProfileSkeleton />}
       {state.status === 'failed' && (
-        <p role="alert" className="text-body text-destructive">
-          No hemos podido cargar el perfil. Vuelve a intentarlo en un momento.
-        </p>
+        <PlanLoadError
+          message="No hemos podido cargar el perfil. Vuelve a intentarlo en un momento."
+          onRetry={() => {
+            setState({ status: 'loading' })
+            setAttempt((current) => current + 1)
+          }}
+        />
       )}
       {state.status === 'ready' && member && (
         <ProfileContent

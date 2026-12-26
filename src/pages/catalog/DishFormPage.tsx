@@ -12,6 +12,7 @@ import type { FailureDetail } from '@/lib/result'
 import { ROUTES, dishPath } from '@/routes/paths'
 import { ConfirmDelete } from './ConfirmDelete'
 import { DishEditor } from './DishEditor'
+import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 const LOAD_ERROR = 'No hemos podido cargar el plato. Vuelve a intentarlo en un momento.'
 
@@ -23,6 +24,7 @@ export function DishFormPage() {
   const [foods, setFoods] = useState<Food[] | null>(null)
   const [draft, setDraft] = useState<DishDraft | null>(dishId ? null : emptyDishDraft())
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState<FailureDetail | null>(null)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -51,7 +53,7 @@ export function DishFormPage() {
     return () => {
       ignore = true
     }
-  }, [householdId, dishId])
+  }, [householdId, dishId, attempt])
 
   if (!householdId) return null
 
@@ -59,9 +61,13 @@ export function DishFormPage() {
     return (
       <>
         <BackLink to={ROUTES.dishes} label="Platos" />
-        <p role="alert" className="text-body text-destructive">
-          {loadError}
-        </p>
+        <PlanLoadError
+          message={loadError}
+          onRetry={() => {
+            setLoadError(null)
+            setAttempt((current) => current + 1)
+          }}
+        />
       </>
     )
   }

@@ -95,6 +95,13 @@ export function useMains({ day, meal, lines, batchDishId, eaters, saved: initial
     return grams === undefined ? undefined : grams === null ? '' : amountText(grams, line.fieldUnit ?? null)
   }
 
+  // Descarta todo lo corregido de una persona (cambió lo que no come).
+  const forget = (userId: string) => {
+    const keep = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => !id.startsWith(`${userId}:`)))
+    setTexts(keep)
+    setSaved(keep)
+  }
+
   // Descarta lo corregido de las principales de una línea.
   const clearLine = (line: ProposalLine) => {
     const ids = new Set((line.ingredientIds ?? []).map((ingredientId) => idOf(line.owner ?? '', ingredientId)))
@@ -124,6 +131,7 @@ export function useMains({ day, meal, lines, batchDishId, eaters, saved: initial
     changesOf,
     lineText,
     clearLine,
+    forget,
     check,
     error,
     clearError: () => setError(null),

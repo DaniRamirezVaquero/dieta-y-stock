@@ -52,6 +52,7 @@ function amountText(entry: MatchedLine): string {
 // «= 900 g · Nevera»: lo que entra al stock con lo escrito, si ya se puede calcular.
 function resultText(entry: MatchedLine, draft: LineDraft, food: Food | undefined): string | null {
   if (draft.action !== 'stock' || !food) return null
+  if (food.household) return 'Cosa de casa: se apunta que hay'
   const unitGrams = entry.line.weightKg === null ? parseDecimal(draft.gramsText) : null
   const grams = lineGrams(entry.line, { action: 'stock', foodId: food.id, unitGrams, productId: null })
   if (grams === null || grams <= 0) return null
@@ -115,7 +116,7 @@ export function ReceiptLineRow({
   }
 
   if (compact) {
-    const detail = weighed || !draft.gramsText ? null : `${formatNumber(entry.line.count)} × ${draft.gramsText} g`
+    const detail = food?.household ? 'cosa de casa' : weighed || !draft.gramsText ? null : `${formatNumber(entry.line.count)} × ${draft.gramsText} g`
     const shown = product ?? food?.mercadonaProduct
     return (
       <li data-line={entry.key} className={`${CARD} gap-2`}>
@@ -148,6 +149,7 @@ export function ReceiptLineRow({
         errorId={error ? errorId : undefined}
         placeholder={FOOD_PLACEHOLDER}
         foods={foods}
+        groupBy={foods.some((item) => item.household) ? (item) => (item.household ? 'Cosas de casa' : 'Alimentos') : undefined}
         extraOptions={SKIP_OPTIONS}
         // La línea ya tiene su propio selector de producto de Mercadona.
         mercadona={false}
@@ -155,7 +157,7 @@ export function ReceiptLineRow({
         onChange={onChooseFood}
         onCreate={(prefill) => onCreateFood(prefill.name)}
       />
-      {draft.action === 'stock' && !weighed && (
+      {draft.action === 'stock' && !weighed && !draft.household && (
         <Field
           label="g por unidad"
           inputMode="decimal"

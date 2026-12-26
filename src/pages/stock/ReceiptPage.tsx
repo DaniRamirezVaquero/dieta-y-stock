@@ -85,7 +85,7 @@ export function ReceiptPage() {
   useEffect(() => {
     if (!householdId) return
     let ignore = false
-    Promise.all([fetchFoods(householdId), fetchReceiptAliases(householdId)]).then(([foods, aliases]) => {
+    Promise.all([fetchFoods(householdId, { withHousehold: true }), fetchReceiptAliases(householdId)]).then(([foods, aliases]) => {
       if (ignore) return
       if (!foods.data || !aliases.data) {
         setLoadError(LOAD_FAILED)

@@ -451,10 +451,11 @@ describe('ImportDietPage', () => {
     await pasteAndReview(DIET_JSON)
 
     await userEvent.click(screen.getByRole('button', { name: /Curry en polvo/ }))
-    await userEvent.click(await screen.findByRole('button', { name: /Más ajustes/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Unidades' }))
     await userEvent.click(screen.getByRole('button', { name: 'Añadir unidad' }))
-    await userEvent.type(screen.getByLabelText('Unidad'), 'pizca')
-    await userEvent.type(screen.getByLabelText('Gramos'), '1')
+    await userEvent.type(screen.getByLabelText('Nombre de la unidad'), 'pizca')
+    await userEvent.type(screen.getByLabelText('Gramos de la unidad'), '1')
+    await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
     await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Guardar y elegir las opciones' }))
 
@@ -538,7 +539,7 @@ describe('ImportDietPage', () => {
     expect(screen.queryByRole('region', { name: /Para resolver/ })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Curry en polvo/ }))
-    await userEvent.click(await screen.findByRole('button', { name: /Más ajustes/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Unidades' }))
     await userEvent.click(screen.getByRole('button', { name: 'Quitar cucharada' }))
     await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
 

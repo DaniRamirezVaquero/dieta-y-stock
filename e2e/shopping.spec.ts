@@ -233,8 +233,8 @@ test('compra de toda la dieta: lo que se compra en su semana sale aparte y se ma
   await page.goto('/mas/alimentos')
   await page.getByLabel('Buscar').fill('manzana')
   await page.getByRole('link', { name: /Manzana/ }).first().click()
-  await page.getByRole('button', { name: /Más ajustes/ }).click()
-  await page.getByLabel('Conservación').selectOption({ label: 'Se compra en su semana' })
+  await page.getByRole('button', { name: 'Conservar', exact: true }).click()
+  await page.getByRole('button', { name: 'En su semana' }).click()
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Alimentos' })).toBeVisible()
 

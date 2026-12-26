@@ -12,6 +12,7 @@ import { suggestMercadonaProducts } from '@/lib/mercadona'
 import type { MercadonaProduct } from '@/lib/mercadonaFormat'
 import type { ParsedReceipt } from '@/lib/receipt/parseReceipt'
 import { readReceiptFile } from '@/lib/receipt/receiptFile'
+import { fetchMarkedPurchases, type MarkedPurchase } from '@/lib/receipt/markedPurchases'
 import { matchReceipt, receiptAlias, type ImportPayload, type MatchedLine, type ReceiptAlias } from '@/lib/receipt/receiptMatch'
 import { markReceiptPresence } from '@/lib/receipt/receiptPresence'
 import { fetchReceiptAliases, importReceipt } from '@/lib/receipt/receipts'
@@ -26,6 +27,7 @@ const SHARED_OK = '1'
 const SHARED_MISSING = 'No ha llegado el PDF. Elígelo a mano.'
 const byName = new Intl.Collator('es')
 const PRODUCTS_WARNING = 'No hemos podido cargar los productos de Mercadona.'
+const MARKED_WARNING = 'No hemos podido mirar lo que marcaste en la lista: si ya lo habías apuntado, se sumará.'
 const NO_SUGGESTIONS: ReadonlyMap<string, MercadonaProduct[]> = new Map()
 
 type Catalog = { foods: Food[]; aliases: ReceiptAlias[] }
@@ -40,6 +42,9 @@ type Phase =
       // Productos de Mercadona propuestos por línea (se piden una vez, al leer el ticket).
       suggestions: ReadonlyMap<string, MercadonaProduct[]>
       productsWarning: string | null
+      // Lo ya marcado a mano en la lista por esos días.
+      marked: MarkedPurchase[]
+      markedWarning: string | null
       saving: boolean
       saveError: string | null
       alreadyImported: boolean
@@ -110,7 +115,10 @@ export function ReceiptPage() {
       // Solo las líneas nuevas (sin alias) piden propuestas, y todas en una sola llamada. Si falla, la revisión sigue sin ellas.
       const known = new Set(loaded.aliases.map((alias) => alias.alias))
       const fresh = result.data.lines.map((line) => line.description).filter((description) => !known.has(receiptAlias(description)))
-      const proposals = await suggestMercadonaProducts(fresh)
+      const [proposals, marked] = await Promise.all([
+        suggestMercadonaProducts(fresh),
+        householdId ? fetchMarkedPurchases(householdId, result.data.purchasedOn) : null,
+      ])
       const suggestions = proposals.data ?? NO_SUGGESTIONS
       const matched = matchReceipt(result.data.lines, loaded.aliases, loaded.foods, suggestions)
       setPhase({
@@ -119,12 +127,14 @@ export function ReceiptPage() {
         matched,
         suggestions,
         productsWarning: proposals.error ? PRODUCTS_WARNING : null,
+        marked: marked?.data ?? [],
+        markedWarning: marked?.error ? MARKED_WARNING : null,
         saving: false,
         saveError: null,
         alreadyImported: false,
       })
     },
-    [],
+    [householdId],
   )
 
   useEffect(() => {
@@ -182,6 +192,8 @@ export function ReceiptPage() {
           matched={phase.matched}
           suggestions={phase.suggestions}
           productsWarning={phase.productsWarning}
+          marked={phase.marked}
+          markedWarning={phase.markedWarning}
           foods={foodsForReview}
           saving={phase.saving}
           saveError={phase.saveError}

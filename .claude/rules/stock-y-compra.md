@@ -39,7 +39,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 ## Paquetes de carnicería
 
 - Solo `store = 'butcher'` y al congelador. `add_stock` acepta `entry.packs` (peso y etiqueta: comida o texto ≤ 24). `pack_no` = menor libre del hogar; no se recalcula si cambia el plan. `proposePacks` es puro; `freeNumbers` replica el reparto del servidor.
-- En «Dónde guardar» primero se crea lo nuevo y luego `undo_purchase` (para no perder la compra si falla).
+- En «Dónde guardar», meter los paquetes y quitar lo marcado es **una** RPC (`repack_purchase`): en dos llamadas, reintentar tras un fallo duplicaba los paquetes.
 
 ## Pantallas
 

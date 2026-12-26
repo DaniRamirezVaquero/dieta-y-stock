@@ -11,6 +11,7 @@ import { pickOption } from '@/test/pickOption'
 import { ReceiptPage } from './ReceiptPage'
 
 const mocks = vi.hoisted(() => ({
+  fetchMarkedPurchases: vi.fn(),
   useAuth: vi.fn(),
   fetchFoods: vi.fn(),
   fetchReceiptAliases: vi.fn(),
@@ -37,6 +38,10 @@ vi.mock('@/lib/mercadona', () => ({
   fetchProductEan: vi.fn(),
 }))
 vi.mock('@/lib/receipt/receipts', () => ({ fetchReceiptAliases: mocks.fetchReceiptAliases, importReceipt: mocks.importReceipt }))
+vi.mock('@/lib/receipt/markedPurchases', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/receipt/markedPurchases')>()),
+  fetchMarkedPurchases: mocks.fetchMarkedPurchases,
+}))
 vi.mock('@/lib/foodPresence', () => ({ setFoodPresence: mocks.setFoodPresence }))
 vi.mock('@/lib/receipt/receiptFile', () => ({ readReceiptFile: mocks.readReceiptFile }))
 vi.mock('@/lib/receipt/sharedTicket', () => ({ takeSharedTicket: mocks.takeSharedTicket }))
@@ -82,6 +87,7 @@ async function upload() {
 describe('ReceiptPage', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchMarkedPurchases.mockResolvedValue({ data: [], error: null })
     mocks.useAuth.mockReturnValue({ status: 'signedIn', membership: { householdId: 'h1' } })
     mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
     mocks.fetchReceiptAliases.mockResolvedValue(ok(ALIASES))
@@ -101,6 +107,36 @@ describe('ReceiptPage', () => {
     expect(screen.getByText(/Sábado 24 oct · 3 líneas/)).toBeInTheDocument()
     expect(screen.getByText('Sugerido')).toBeInTheDocument()
     expect(screen.queryByText(/Puede que falte/)).not.toBeInTheDocument()
+  })
+
+  it('lo ya marcado en la lista lo sustituye el ticket, salvo que se diga que son dos', async () => {
+    mocks.fetchMarkedPurchases.mockResolvedValue(ok([{ itemId: 's1', foodId: FOODS.arroz.id, grams: 2000 }]))
+    mocks.readReceiptFile.mockResolvedValue(ok({ ...RECEIPT, lines: RECEIPT.lines.filter((line) => line.description === 'ARROZ REDONDO') }))
+    setup()
+    await upload()
+
+    const group = screen.getByRole('group', { name: 'Ya lo marcaste en la lista (2000 g)' })
+    await userEvent.click(screen.getByRole('button', { name: /Añadir .* al stock/ }))
+
+    await waitFor(() => expect(mocks.importReceipt).toHaveBeenCalled())
+    expect(mocks.fetchMarkedPurchases).toHaveBeenCalledWith('h1', '2026-10-24')
+    expect(group).toBeDefined()
+    expect(mocks.importReceipt.mock.calls[0][1].lines).toContainEqual(
+      expect.objectContaining({ food_id: FOODS.arroz.id, replaces: ['s1'] }),
+    )
+  })
+
+  it('con «Son dos» no sustituye nada', async () => {
+    mocks.fetchMarkedPurchases.mockResolvedValue(ok([{ itemId: 's1', foodId: FOODS.arroz.id, grams: 2000 }]))
+    mocks.readReceiptFile.mockResolvedValue(ok({ ...RECEIPT, lines: RECEIPT.lines.filter((line) => line.description === 'ARROZ REDONDO') }))
+    setup()
+    await upload()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Son dos' }))
+    await userEvent.click(screen.getByRole('button', { name: /Añadir .* al stock/ }))
+
+    await waitFor(() => expect(mocks.importReceipt).toHaveBeenCalled())
+    for (const line of mocks.importReceipt.mock.calls[0][1].lines) expect(line).not.toHaveProperty('replaces')
   })
 
   it('crea un alimento desde una línea: nombre prellenado, vuelve a la línea y las demás no cambian', async () => {

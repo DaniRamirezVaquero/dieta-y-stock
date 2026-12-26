@@ -2,6 +2,7 @@ import { Segmented } from '@/components/Segmented'
 import { bodyChange, bodyHeadline, daysSummary, detailLimitText, followedText, offPlanItems, planHeadline, rangeText, sinceText } from '@/lib/readerView'
 import { FeedbackCard } from '../shared/FeedbackCard'
 import { BodyStrip } from './BodySummary'
+import { WeekendCompare } from './WeekendCompare'
 import { DayDetail } from './DayDetail'
 import { DayMatrix, type MatrixConfig } from './DayMatrix'
 import { DayRows } from './DayRows'
@@ -26,7 +27,7 @@ export function CombinedScreen({ report, scope, layout, day, onDay, mode, onMode
   const followed = summary.all.meals > 0 ? `${summary.all.onPlan} de ${summary.all.meals} comidas según el plan` : null
   const sub =
     period &&
-    [portrait ? `${sinceText(period)}${followed ? `: ${followed}` : ''}` : `${sinceText(period)}: ${rangeText(period)}${followed ? `. ${followed}` : ''}`, detailLimitText(report)].filter(Boolean).join('. ')
+    [`${sinceText(period)}: ${rangeText(period)}${followed ? `. ${followed}` : ''}`, detailLimitText(report)].filter(Boolean).join('. ')
   const pick = (date: string) => {
     onMode('day')
     onDay(date)
@@ -69,6 +70,11 @@ export function CombinedScreen({ report, scope, layout, day, onDay, mode, onMode
               </div>
               <DayDetail day={chosen} variant="meals" />
             </Card>
+            <Card className="flex flex-col gap-1.5 py-2.5">
+              <CardTitle>{offPlanLabel(items.length)}</CardTitle>
+              <OffPlanList items={items} onPick={pick} className="grid-cols-2" roomy />
+            </Card>
+            <WeekendCompare report={report} />
           </>
         )}
         <FeedbackCard report={report} />

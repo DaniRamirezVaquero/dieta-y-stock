@@ -1,4 +1,5 @@
 import { Eye } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ProductThumb } from '@/components/ProductThumb'
 import { Badge } from '@/components/ui/badge'
@@ -14,10 +15,12 @@ type FoodStockRowProps = {
   thumbnailUrl: string | null
   // El alimento se usa a ojo por envase: la fila lo dice.
   byEye?: boolean
+  // El abierto que corre prisa, si lo hay.
+  urgent?: ReactNode
 }
 
 // Recipiente de un alimento: foto, nombre y sitios a la izquierda, total a la derecha. El enlace ocupa toda la fila.
-export function FoodStockRow({ to, name, places, quantity, thumbnailUrl, byEye = false }: FoodStockRowProps) {
+export function FoodStockRow({ to, name, places, quantity, thumbnailUrl, byEye = false, urgent }: FoodStockRowProps) {
   return (
     <li className="rounded-card bg-card shadow-recipiente dark:ring-1 dark:ring-border">
       <Link
@@ -28,6 +31,7 @@ export function FoodStockRow({ to, name, places, quantity, thumbnailUrl, byEye =
         <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <span className="text-body font-[650]">{name}</span>
           <span className="text-label font-normal text-muted-foreground">{places}</span>
+          {urgent}
           {byEye && (
             <Badge>
               <Eye aria-hidden />A ojo

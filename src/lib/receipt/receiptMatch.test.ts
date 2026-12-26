@@ -16,6 +16,7 @@ import {
   type LineDecision,
   type ReceiptAlias,
 } from './receiptMatch'
+import { initialDraft, lineProblem } from './reviewDraft'
 
 function food(id: string, name: string, extra: Partial<Food> = {}): Food {
   return {
@@ -261,5 +262,20 @@ describe('importPayload', () => {
       food_id: 'platano',
       quantity: 856,
     })
+  })
+})
+
+describe('cosas de casa en el ticket', () => {
+  const paper = food('papel', 'Papel higiénico', { household: true, stockMode: 'presence' })
+  const line: ReceiptLine = { description: 'PAPEL HIGIENICO', count: 2, weightKg: null, amountCents: 600 }
+
+  it('empareja sin pedir gramos y manda las unidades', () => {
+    const matched = matchReceipt([line], [], [paper])
+    expect(matched[0].decision).toMatchObject({ action: 'stock', foodId: 'papel', household: true })
+    const draft = initialDraft(matched[0])
+    expect(draft.editing).toBe(false)
+    expect(lineProblem(matched[0], draft)).toBeNull()
+    const payload = importPayload({ code: 'x', purchasedOn: '2026-10-24' }, matched, new Map(), '2026-10-19')
+    expect(payload.lines[0]).toEqual({ alias: matched[0].key, action: 'stock', food_id: 'papel', quantity: 2 })
   })
 })

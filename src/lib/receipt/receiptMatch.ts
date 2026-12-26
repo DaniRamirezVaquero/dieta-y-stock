@@ -9,7 +9,8 @@ export type ReceiptAlias = { alias: string; foodId: string | null; unitGrams: nu
 
 export type LineDecision =
   // unitGrams es null solo en las líneas a peso (los gramos salen del peso). productId: el producto de Mercadona elegido.
-  | { action: 'stock'; foodId: string; unitGrams: number | null; productId: string | null }
+  // household: una cosa de casa, que no lleva gramos.
+  | { action: 'stock'; foodId: string; unitGrams: number | null; productId: string | null; household?: boolean }
   | { action: 'ignore' }
   | { action: 'skip' }
 
@@ -78,6 +79,8 @@ const round2 = (value: number) => Math.round(value * GRAM_DECIMALS) / GRAM_DECIM
 // Gramos que entran al stock: el peso en las líneas a peso, o unidades × gramos por unidad.
 export function lineGrams(line: ReceiptLine, decision: LineDecision): number | null {
   if (decision.action !== 'stock') return null
+  // Lo de casa no se pesa: las unidades bastan (la importación no mete stock).
+  if (decision.household) return line.count
   if (line.weightKg !== null) return round2(line.weightKg * GRAMS_PER_KG)
   if (decision.unitGrams === null) return null
   return round2(line.count * decision.unitGrams)
@@ -93,6 +96,7 @@ export function matchReceipt(
   const byAlias = new Map(aliases.map((alias) => [alias.alias, alias]))
   const byId = new Map(foods.map((food) => [food.id, food]))
   const productId = (food: Food | undefined) => food?.mercadonaProduct?.id ?? null
+  const household = (food: Food | undefined) => (food?.household ? { household: true } : {})
   return lines.map((line) => {
     const key = receiptAlias(line.description)
     const known = byAlias.get(key)
@@ -103,7 +107,7 @@ export function matchReceipt(
         line,
         status: 'known',
         suggestedFoodId: null,
-        decision: { action: 'stock', foodId: known.foodId, unitGrams: known.unitGrams, productId: productId(byId.get(known.foodId)) },
+        decision: { action: 'stock', foodId: known.foodId, unitGrams: known.unitGrams, productId: productId(byId.get(known.foodId)), ...household(byId.get(known.foodId)) },
       }
     }
     const suggestion = suggestFood(line.description, foods)
@@ -113,6 +117,7 @@ export function matchReceipt(
         foodId: suggestion.id,
         unitGrams: line.weightKg === null ? defaultUnitGrams(suggestion) : null,
         productId: productId(suggestion),
+        ...household(suggestion),
       }
       return { key, line, status: 'new', suggestedFoodId: suggestion.id, decision }
     }
@@ -125,6 +130,7 @@ export function matchReceipt(
         foodId: linked.id,
         unitGrams: line.weightKg === null ? productGrams(product) : null,
         productId: product.id,
+        ...household(linked),
       }
       return { key, line, status: 'new', suggestedFoodId: linked.id, decision }
     }

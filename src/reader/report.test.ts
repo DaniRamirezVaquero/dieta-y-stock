@@ -68,6 +68,8 @@ function report(confirmations: MealConfirmation[], extraInput: Partial<ReportInp
     history: confirmations,
     photoCount: 0,
     reviews: [],
+    exclusions: [],
+    foods: data.foods,
     ...extraInput,
   })
 }
@@ -124,6 +126,18 @@ describe('buildReport', () => {
   it('no enseña nada de la otra persona ni del stock, ni quién confirmó la comida', () => {
     const result = report([meal('breakfast', eaten({ autoConfirmed: true })), meal('lunch', eaten()), meal('dinner')])
     expect(JSON.stringify(result)).not.toMatch(LEAK)
+  })
+
+  it('lleva lo que la persona no come, nunca lo de la otra', () => {
+    const exclusions = [
+      { userId: 'u1', foodId: 'f-salmon', substituteFoodId: 'f-pavo' },
+      { userId: 'u1', foodId: 'f-yogur', substituteFoodId: null },
+      { userId: 'u2', foodId: 'f-pollo', substituteFoodId: null },
+    ]
+    expect(report([], { exclusions }).exclusions).toEqual([
+      { food: 'Salmón', substitute: 'Pavo' },
+      { food: 'Yogur natural', substitute: null },
+    ])
   })
 
   it('una comida apuntada sola es igual que una confirmada a mano', () => {

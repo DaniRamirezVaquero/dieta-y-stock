@@ -2,6 +2,7 @@ import type { DailyActivity } from '@/lib/activity'
 import { addDays, todayISO } from '@/lib/dates'
 import { dietForMeal } from '@/lib/dayMenu'
 import type { DayView } from '@/lib/dayView'
+import type { FoodExclusion } from '@/lib/foodExclusions'
 import { dietTimeline, rotationWeekOn, type Diet, type DietSummary } from '@/lib/diets'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import type { Measurement, Profile } from '@/lib/profiles'
@@ -15,6 +16,7 @@ import {
   VISIT_MIN_AGE_DAYS,
   type ReaderDay,
   type ReaderDiet,
+  type ReaderExclusion,
   type ReaderMealState,
   type ReaderMenu,
   type ReaderPeriod,
@@ -131,6 +133,20 @@ export type ReportInput = {
   photoCount: number
   // Las revisiones «Cómo ha ido» de la persona, de la más reciente a la más antigua.
   reviews: ProgressReview[]
+  // Lo que no come cada persona de la casa y el catálogo para nombrarlo: solo sale lo de `userId`.
+  exclusions: FoodExclusion[]
+  foods: ReadonlyArray<{ id: string; name: string }>
+}
+
+function exclusionsOut({ exclusions, foods, userId }: ReportInput): ReaderExclusion[] {
+  const names = new Map(foods.map((food) => [food.id, food.name]))
+  return exclusions
+    .filter((item) => item.userId === userId)
+    .flatMap((item) => {
+      const food = names.get(item.foodId)
+      return food ? [{ food, substitute: item.substituteFoodId === null ? null : (names.get(item.substituteFoodId) ?? null) }] : []
+    })
+    .sort((a, b) => a.food.localeCompare(b.food, 'es'))
 }
 
 // La última contestada y la anterior, campo a campo.
@@ -192,5 +208,6 @@ export function buildReport(input: ReportInput): ReaderReport {
     menu: input.shownDiet ? menuOut(input.shownDiet, today, period?.ended) : null,
     photoCount: input.photoCount,
     feedback: feedbackOut(input.reviews),
+    exclusions: exclusionsOut(input),
   }
 }

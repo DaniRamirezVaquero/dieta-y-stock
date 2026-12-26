@@ -9,6 +9,7 @@ export const READABLE_TABLES: ReadonlySet<string> = new Set([
   'diets',
   'dishes',
   'extra_meals',
+  'food_exclusions',
   'food_presence',
   'foods',
   'household_members',

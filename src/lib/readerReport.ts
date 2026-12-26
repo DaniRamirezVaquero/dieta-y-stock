@@ -100,7 +100,11 @@ export type ReaderReport = {
   photoCount: number
   // La última revisión «Cómo ha ido» contestada y la anterior; vacía sin ninguna.
   feedback: ReaderFeedback[]
+  // Issue 244: lo que la persona no come (la dieta es de la casa; su plato cambia). Ausente en una función antigua.
+  exclusions?: ReaderExclusion[]
 }
+// Nombres de alimentos; `substitute` null = no toma nada en su lugar.
+export type ReaderExclusion = { food: string; substitute: string | null }
 // Hambre, energía y digestión: 1 poca, 2 normal, 3 mucha; null = sin contestar.
 export type ReaderFeedback = { day: string; hunger: number | null; energy: number | null; digestion: number | null; note: string | null }
 export type ReaderPhoto = { day: string; pose: Pose; url: string }

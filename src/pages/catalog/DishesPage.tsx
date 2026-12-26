@@ -13,6 +13,7 @@ import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { fetchDishes, summarizeDish, type Dish } from '@/lib/dishes'
 import { matchesQuery } from '@/lib/text'
 import { ROUTES, dishPath } from '@/routes/paths'
+import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 function DishRow({ dish }: { dish: Dish }) {
   return (
@@ -38,6 +39,7 @@ export function DishesPage() {
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
   const version = useDataVersion()
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!householdId) return
@@ -50,7 +52,7 @@ export function DishesPage() {
     return () => {
       ignore = true
     }
-  }, [householdId, version])
+  }, [householdId, version, attempt])
 
   if (!householdId) return null
 
@@ -72,9 +74,13 @@ export function DishesPage() {
       />
       {!dishes && !failed && <DishesSkeleton />}
       {failed && (
-        <p role="alert" className="text-body text-destructive">
-          No hemos podido cargar los platos. Vuelve a intentarlo en un momento.
-        </p>
+        <PlanLoadError
+          message="No hemos podido cargar los platos. Vuelve a intentarlo en un momento."
+          onRetry={() => {
+            setFailed(false)
+            setAttempt((current) => current + 1)
+          }}
+        />
       )}
       {dishes && dishes.length === 0 && (
         <Card>

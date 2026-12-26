@@ -325,8 +325,7 @@ describe('propuesta de salida y tanda', () => {
     const proposals = proposeBatches(
       resolveWeek(MONDAY, [diet], records()),
       new Map([[dish.id, dish]]),
-      1,
-    )
+      1, '2026-01-01')
     // Con una sola persona y fuera de la tanda ese día, esa comida no entra en la propuesta.
     expect(proposals[0].meals.map((meal) => meal.date)).not.toContain(DAY)
   })

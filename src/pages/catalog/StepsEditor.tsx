@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
+import { FloatingNotice } from '@/components/FloatingNotice'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -15,6 +16,17 @@ type StepsEditorProps = {
 // Lista editable de pasos breves: añadir, editar y quitar. Los pasos en blanco se descartan al guardar.
 export function StepsEditor({ steps, onChange, errorId }: StepsEditorProps) {
   const baseId = useId()
+  // El último paso quitado con algo escrito: se puede volver a poner en su sitio.
+  const [removed, setRemoved] = useState<{ text: string; index: number } | null>(null)
+  const remove = (index: number) => {
+    if (steps[index].trim() !== '') setRemoved({ text: steps[index], index })
+    onChange(steps.filter((_, i) => i !== index))
+  }
+  const restore = () => {
+    if (!removed) return
+    onChange(steps.toSpliced(removed.index, 0, removed.text))
+    setRemoved(null)
+  }
   const update = (index: number, value: string) => onChange(steps.map((step, i) => (i === index ? value : step)))
 
   return (
@@ -30,7 +42,7 @@ export function StepsEditor({ steps, onChange, errorId }: StepsEditorProps) {
               size="icon"
               variant="outline"
               aria-label={`Quitar paso ${index + 1}`}
-              onClick={() => onChange(steps.filter((_, i) => i !== index))}
+              onClick={() => remove(index)}
             >
               <Trash2 strokeWidth={1.9} aria-hidden />
             </Button>
@@ -57,6 +69,7 @@ export function StepsEditor({ steps, onChange, errorId }: StepsEditorProps) {
       >
         {steps.length >= DISH_STEPS_MAX ? `Máximo ${DISH_STEPS_MAX} pasos` : 'Añadir paso'}
       </Button>
+      {removed && <FloatingNotice message="Paso quitado." onDismiss={() => setRemoved(null)} onUndo={restore} />}
     </div>
   )
 }

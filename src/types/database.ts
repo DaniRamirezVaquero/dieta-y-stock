@@ -1650,6 +1650,9 @@ isOneToOne: false
 "record_notification_result":
 { Args: { "failed": number,"gone": (string)[],"log_id": number,"sent": number }; Returns: undefined
                            },
+"repack_purchase":
+{ Args: { "entry": Json,"hid": string,"item": string }; Returns: undefined
+                           },
 "replace_diet_food":
 { Args: { "from_food": string,"hid": string,"to_food": string }; Returns: number
                            },

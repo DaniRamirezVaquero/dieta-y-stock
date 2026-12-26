@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   deleteDish: vi.fn(),
 }))
 
+vi.mock('@/lib/stock', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchStock: async () => ({ data: [], error: null }) }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/foods', async (importOriginal) => ({
@@ -80,6 +81,7 @@ function setup(path: string) {
       { path: '/mas/alimentos', element: <p>Lista de alimentos</p> },
       { path: '/mas/platos/nuevo', element: <DishFormPage /> },
       { path: '/mas/platos/:dishId', element: <DishFormPage /> },
+      { path: '/mas/platos/:dishId/editar', element: <DishFormPage /> },
     ],
     { initialEntries: [path] },
   )
@@ -100,6 +102,32 @@ describe('DishFormPage', () => {
     expect(screen.getAllByLabelText('Alimento')).toHaveLength(2)
     expect(screen.getByLabelText('Apto para tanda')).toBeChecked()
     expect(screen.getByText('≈ 80 g')).toBeInTheDocument()
+  })
+
+  it('con cambios sin guardar pregunta antes de salir', async () => {
+    setup('/mas/platos/d1/editar')
+    const user = userEvent.setup()
+    await user.type(await screen.findByDisplayValue('Lentejas con pollo'), ' y arroz')
+
+    await user.click(screen.getByRole('link', { name: /Lentejas con pollo|Platos/ }))
+
+    expect(screen.getByRole('alertdialog', { name: '¿Salir sin guardar el plato?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Seguir aquí' }))
+    expect(screen.getByDisplayValue('Lentejas con pollo y arroz')).toBeInTheDocument()
+  })
+
+  it('«Deshacer» devuelve un ingrediente o un paso quitados', async () => {
+    setup('/mas/platos/d1/editar')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Quitar paso 1' }))
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(screen.getByLabelText('Paso 1')).toHaveValue('Cuece las lentejas.')
+
+    await user.click(screen.getByRole('button', { name: 'Quitar Zanahoria' }))
+    expect(screen.getAllByLabelText('Alimento')).toHaveLength(1)
+    await user.click(screen.getAllByRole('button', { name: 'Deshacer' }).at(-1)!)
+    expect(screen.getAllByLabelText('Alimento')).toHaveLength(2)
   })
 
   it('muestra los pasos del plato y deja añadir, editar y quitar', async () => {

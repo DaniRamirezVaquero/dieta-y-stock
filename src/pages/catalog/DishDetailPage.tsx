@@ -12,6 +12,7 @@ import { Card, CardTitle } from '@/components/ui/card'
 import { dishRecipeLines, dishTotalServingText } from '@/lib/dishRecipe'
 import { fetchDish, type Dish } from '@/lib/dishes'
 import { ROUTES, editDishPath } from '@/routes/paths'
+import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 const LOAD_ERROR = 'No hemos podido cargar el plato. Vuelve a intentarlo en un momento.'
 
@@ -23,6 +24,7 @@ export function DishDetailPage() {
   const { dishId } = useParams<{ dishId: string }>()
   const [dish, setDish] = useState<Dish | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!householdId || !dishId) return
@@ -36,7 +38,7 @@ export function DishDetailPage() {
     return () => {
       ignore = true
     }
-  }, [householdId, dishId])
+  }, [householdId, dishId, attempt])
 
   if (!householdId) return null
 
@@ -44,9 +46,13 @@ export function DishDetailPage() {
     return (
       <>
         <BackLink to={ROUTES.dishes} label="Platos" />
-        <p role="alert" className="text-body text-destructive">
-          {loadError}
-        </p>
+        <PlanLoadError
+          message={loadError}
+          onRetry={() => {
+            setLoadError(null)
+            setAttempt((current) => current + 1)
+          }}
+        />
       </>
     )
   }

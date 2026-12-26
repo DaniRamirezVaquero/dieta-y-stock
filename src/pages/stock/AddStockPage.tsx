@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'rea
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { AddStockSkeleton } from '@/components/screenSkeletons'
@@ -116,6 +117,7 @@ export function AddStockPage() {
   const [createError, setCreateError] = useState<FailureDetail | null>(null)
   // Alimento ya guardado cuya lectura falló (ligado a lo guardado): reintentar con lo mismo no lo vuelve a crear.
   const pendingFood = useRef<PendingFood | null>(null)
+  const leaving = useRef(false)
   const [announcement, setAnnouncement] = useState('')
   const focusAfterReturn = useRef(false)
   useEffect(() => {
@@ -332,10 +334,14 @@ export function AddStockPage() {
       setError({ message: result.error.message })
       return
     }
+    leaving.current = true
     navigate(stockLocationPath(destination))
   }
 
   const back = <BackLink to={ROUTES.stock} label="Stock" />
+  // Lo que pone la app (el alimento que llega de la ficha, el «1» de un paquete) no cuenta como escrito.
+  const dirty = (quantity !== '' && !prefilled) || (foodId !== NOT_CHOSEN && foodId !== presetFoodId) || dishId !== NOT_CHOSEN
+  const leaveGuard = <LeaveGuard when={() => (dirty || creating) && !leaving.current} question="¿Salir sin añadirlo al stock?" />
   // La región viva va siempre en primer lugar y en las dos vistas: así sigue montada y lo que aparece se anuncia.
   const live = (
     <p key="live" role="status" aria-live="polite" className="sr-only">
@@ -366,6 +372,7 @@ export function AddStockPage() {
           onSubmit={(_, input) => void handleCreateFood(input)}
           onCancel={cancelCreating}
         />
+        {leaveGuard}
       </>
     )
   }

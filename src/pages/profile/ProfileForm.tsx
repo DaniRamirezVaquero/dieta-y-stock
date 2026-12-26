@@ -1,4 +1,4 @@
-import { useState, useId, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, useId, type FormEvent, type ReactNode } from 'react'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { Segmented } from '@/components/Segmented'
@@ -101,10 +101,12 @@ type ProfileFormProps = {
   stage?: { name: string; endsOn: string | null; kcal: number } | null
   // La corrección de kcal vigente: cambiar de modo la quita.
   correctionKcal?: number
+  // Avisa de si hay algo escrito sin guardar, para preguntar antes de salir.
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 // #186: el perfil guardado se ve resumido por grupos y cada uno se edita en su sitio; uno nuevo pide solo lo necesario.
-export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed, statusFor, stage = null, correctionKcal = 0 }: ProfileFormProps) {
+export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed, statusFor, stage = null, correctionKcal = 0, onDirtyChange }: ProfileFormProps) {
   const errorId = useId()
   const healthHintId = useId()
   const [form, setForm] = useState<FormState>(() => formOf(profile))
@@ -170,6 +172,12 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
   const values = mode === 'recommended' ? recommendedValues() : draft
   const asking = confirming === JSON.stringify(values)
   const dirty = changesKey(form) !== changesKey(formOf(profile))
+  // Con el perfil ya guardado solo se escribe dentro de un grupo abierto.
+  const unsaved = dirty && (open !== null || !profile)
+  useEffect(() => {
+    onDirtyChange?.(unsaved)
+    return () => onDirtyChange?.(false)
+  }, [unsaved, onDirtyChange])
 
   // Pasar a Manual desde Recomendado congela lo vigente; lo guardado en Manual no se toca.
   function chooseMode(next: TargetMode) {

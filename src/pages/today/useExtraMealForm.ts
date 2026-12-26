@@ -116,7 +116,8 @@ export function useExtraMealForm({ householdId, day, date: loadedDate, editing, 
   const [now] = useState(() => dayClock(new Date(), cutoff))
   const today = todayInMadrid(now)
   const [created, setCreated] = useState<Food[]>([])
-  const [state, setState] = useState(() => initialState(day, loadedDate, editing, userId, today, now))
+  const [initial] = useState(() => initialState(day, loadedDate, editing, userId, today, now))
+  const [state, setState] = useState(initial)
   const [errors, setErrors] = useState<ExtraDraftError[]>([])
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -199,7 +200,10 @@ export function useExtraMealForm({ householdId, day, date: loadedDate, editing, 
     })
   }, [day, extraId, foods, loadedDate, now, state.away, state.date, state.people, state.selected])
 
+  const dirty = JSON.stringify(state) !== JSON.stringify(initial)
+
   return {
+    dirty,
     today,
     state,
     foods,

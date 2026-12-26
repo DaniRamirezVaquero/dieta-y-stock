@@ -22,6 +22,12 @@ const byDateDesc = (a: Measurement, b: Measurement): number => b.measuredOn.loca
 export function useProgressData(householdId: string | undefined, userId: string) {
   const [state, setState] = useState<ProgressState>({ status: 'loading' })
 
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => {
+    setState({ status: 'loading' })
+    setAttempt((current) => current + 1)
+  }, [])
+
   useEffect(() => {
     if (!householdId) return
     let ignore = false
@@ -49,12 +55,12 @@ export function useProgressData(householdId: string | undefined, userId: string)
     return () => {
       ignore = true
     }
-  }, [householdId, userId])
+  }, [householdId, userId, attempt])
 
   // Recibe una función para no depender de la lista capturada al render (guardados casi simultáneos).
   const changeMeasurements = useCallback((update: (current: Measurement[]) => Measurement[]) => {
     setState((current) => (current.status === 'ready' ? { ...current, measurements: update(current.measurements).sort(byDateDesc) } : current))
   }, [])
 
-  return { state, changeMeasurements }
+  return { state, changeMeasurements, retry }
 }

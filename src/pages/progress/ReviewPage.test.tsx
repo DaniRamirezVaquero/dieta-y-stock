@@ -69,7 +69,7 @@ describe('ReviewPage', () => {
   it('cada paso se puede saltar: sin nada apuntado no guarda medidas y fija la próxima revisión a 14 días', async () => {
     const router = setup()
 
-    expect(await screen.findByRole('heading', { name: 'Revisión · Tanita' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Revisión · Báscula' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
     expect(await screen.findByRole('heading', { name: 'Revisión · Perímetros' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
@@ -177,6 +177,63 @@ describe('ReviewPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('no es un número')
     expect(mocks.saveMeasurement).not.toHaveBeenCalled()
+  })
+
+  it('una cifra fuera de rango se avisa en el paso de la báscula y no avanza', async () => {
+    setup()
+
+    await userEvent.type(await screen.findByLabelText('Peso (kg)'), '785')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('¿Querías decir 78,5?')
+    expect(screen.getByRole('heading', { name: 'Revisión · Báscula' })).toBeInTheDocument()
+  })
+
+  it('la flecha vuelve al paso anterior sin perder lo escrito', async () => {
+    setup()
+
+    await userEvent.type(await screen.findByLabelText('Peso (kg)'), '77,6')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Paso anterior' }))
+
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue('77,6')
+  })
+
+  it('al volver atrás, lo que se borra deja de estar guardado', async () => {
+    setup()
+
+    await userEvent.type(await screen.findByLabelText('Peso (kg)'), '77,6')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.type(screen.getByLabelText('Cintura (cm)'), '90')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Paso anterior' }))
+    await userEvent.clear(screen.getByLabelText('Cintura (cm)'))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(mocks.saveMeasurement.mock.calls[1][2]).toMatchObject({ weightKg: 77.6, waistCm: null })
+    expect(mocks.saveMeasurement.mock.calls[1][4]).toBe('new')
+  })
+
+  it('salir con medidas sin guardar pregunta antes', async () => {
+    const router = setup()
+
+    await userEvent.type(await screen.findByLabelText('Peso (kg)'), '77,6')
+    await userEvent.click(screen.getByRole('link', { name: 'Salir de la revisión' }))
+
+    expect(await screen.findByText('¿Salir de la revisión sin guardar las medidas?')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/mas/progreso/revision')
+  })
+
+  it('la báscula parte de la última usada y la medida se guarda con ella', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [{ ...SAVED, id: 'm0', measuredOn: addDays(TODAY, -14), source: 'renpho' }], error: null })
+    setup()
+
+    expect(await screen.findByRole('button', { name: 'RENPHO' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.type(screen.getByLabelText('Peso (kg)'), '77,6')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(mocks.saveMeasurement.mock.calls[0][2]).toMatchObject({ source: 'renpho', weightKg: 77.6 })
   })
 
   it('la revisión es de la propia persona: la de otra vuelve a Progreso', async () => {

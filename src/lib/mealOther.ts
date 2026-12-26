@@ -1,3 +1,4 @@
+import { dishOf, personalEntry } from '@/lib/foodExclusions'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines } from '@/lib/dayPortions'
 import type { DietItem } from '@/lib/diets'
@@ -73,9 +74,11 @@ export function dishServing(view: DayView, person: DayPerson, entry: MenuEntry, 
       items: [{ id: 'other', dishId, foodId: null, name: dish.name, amount: null, unitName: null, unitGrams: null }],
     },
   }
+  // El plato en la versión de quien lo come (foodExclusions.ts).
+  const own = personalEntry(synthetic, person.exclusions, view.catalog)
   const scaled = scaledMains(view, person, entry, synthetic)
   const lines: OtherLine[] = []
-  for (const ingredient of dish.ingredients) {
+  for (const ingredient of dishOf(own, view.catalog, dishId)?.ingredients ?? []) {
     if (!isMainRole(ingredient.role)) continue
     const fallback =
       ingredient.amount !== null
@@ -92,7 +95,7 @@ export function dishServing(view: DayView, person: DayPerson, entry: MenuEntry, 
     })
   }
   const diners = dinersOf(view)
-  for (const line of fixedLines(synthetic, view.catalog)) {
+  for (const line of fixedLines(own, view.catalog)) {
     if (line.isStaple || line.grams === null) continue
     lines.push({
       key: `${lines.length}`,
@@ -194,7 +197,11 @@ export function recommendedGrams(view: DayView, person: DayPerson, entry: MenuEn
       ],
     },
   }
-  const grams = scaledMains(withDish, person, entry, synthetic)?.get(RECOMMENDED_ID)
+  // El alimento lo ha elegido la persona a mano: aquí no se le cambia aunque lo tenga como «no lo como».
+  const chooser = person.exclusions?.own.has(food.id)
+    ? { ...person, exclusions: { ...person.exclusions, own: new Map([...person.exclusions.own].filter(([id]) => id !== food.id)) } }
+    : person
+  const grams = scaledMains(withDish, chooser, entry, synthetic)?.get(RECOMMENDED_ID)
   if (grams === undefined || !Number.isFinite(grams) || grams <= 0) return null
   // Con unidad de ración (huevo, lata…), en unidades enteras; si no, en gramos enteros.
   const unit = food.units.find((candidate) => candidate.id === food.portionUnitId)

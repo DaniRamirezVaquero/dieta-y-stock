@@ -2,6 +2,7 @@ import type { DayView } from '@/lib/dayView'
 import type { Diet } from '@/lib/diets'
 import { isMainRole, type Dish } from '@/lib/dishes'
 import type { ExtraMeal } from '@/lib/extraMeals'
+import { dishOf } from '@/lib/foodExclusions'
 import type { Food } from '@/lib/foods'
 import type { MealAddition } from '@/lib/mealAdditions'
 import type { MealType } from '@/lib/dietLabels'
@@ -50,8 +51,8 @@ function reservations({ days, batches, stock, swaps, today }: SurplusInput): Map
   for (const { view } of days) {
     for (const person of view.people) {
       if (person.portions !== null) continue
-      for (const item of person.menu.flatMap((entry) => entry.option?.items ?? [])) {
-        const ingredients = item.dishId ? (view.catalog.dishes.get(item.dishId)?.ingredients ?? []) : []
+      for (const [entry, item] of person.menu.flatMap((entry) => (entry.option?.items ?? []).map((item) => [entry, item] as const))) {
+        const ingredients = item.dishId ? (dishOf(entry, view.catalog, item.dishId)?.ingredients ?? []) : []
         for (const ingredient of ingredients) if (isMainRole(ingredient.role)) reserve(ingredient.foodId, Number.POSITIVE_INFINITY)
       }
     }

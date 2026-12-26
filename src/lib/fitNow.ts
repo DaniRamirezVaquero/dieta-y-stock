@@ -165,17 +165,19 @@ export type FitInput = {
   foods: ReadonlyMap<string, Food>
   // El alimento del batido de esa persona: no se propone.
   shakeFoodId: string | null
+  // Lo que esa persona no come (issue 244): no se propone.
+  excluded?: { has: (foodId: string) => boolean }
   today: string
 }
 
 // Hasta 3 alternativas (cada una cabe por sí sola), la de más proteína primero, y lo que sobra pero aún no se puede.
-export function fitNow({ shortfall, surplus, candidates, foods, shakeFoodId, today }: FitInput): { proposals: Proposal[]; notReady: NotReady[] } {
+export function fitNow({ shortfall, surplus, candidates, foods, shakeFoodId, excluded, today }: FitInput): { proposals: Proposal[]; notReady: NotReady[] } {
   const proposals: Array<Proposal & { deadline: string }> = []
   const notReady: NotReady[] = []
   for (const foodId of candidates) {
     const food = foods.get(foodId)
     const left = surplus.get(foodId)
-    if (!food || !left || foodId === shakeFoodId) continue
+    if (!food || !left || foodId === shakeFoodId || excluded?.has(foodId)) continue
     // Si falta proteína, solo lo que es fuente de ella: cubrirla con grasa o hidratos va contra el objetivo.
     if (shortfall.proteinLow && !isProteinSource(food)) continue
     if (left.usableG <= 0) {

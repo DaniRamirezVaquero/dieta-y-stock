@@ -62,6 +62,7 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
           candidates: fit.state.data.candidates,
           foods: view.catalog.foods,
           shakeFoodId: person.profile?.shakeFoodId ?? null,
+          excluded: person.exclusions?.own,
           today: fit.today,
         }).proposals.filter((proposal) => proposal.proteinG >= SHORTFALL_SHOW_G)
       : []

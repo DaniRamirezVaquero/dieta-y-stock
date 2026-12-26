@@ -1,3 +1,4 @@
+import { personalEntry } from '@/lib/foodExclusions'
 import type { LightDinner, LightItem } from '@/lib/compensationApply'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { estimatedServingG, SHORTFALL_SHOW_G } from '@/lib/dayPortions'
@@ -153,7 +154,8 @@ function fromStock(view: DayView, budgetKcal: number, missingProtein: number): L
 // Las cantidades de la ración normal de una opción: las de sus platos para esa persona y las de sus alimentos.
 function ownLines(view: DayView, person: DayPerson, entry: MenuEntry, option: DietOption): { foodId: string; grams: number }[] | null {
   const lines: { foodId: string; grams: number }[] = []
-  for (const item of option.items) {
+  // Los sueltos en su versión de quien cena; los platos ya los personaliza `dishServing`.
+  for (const item of personalEntry({ ...entry, option }, person.exclusions, view.catalog).option?.items ?? []) {
     if (item.dishId !== null) {
       const serving = dishServing(view, person, entry, item.dishId)
       if (!serving) return null
@@ -225,6 +227,8 @@ export type LightDinnerRequest = {
 export function proposeLightDinner({ view, person, entry, budgetKcal, missingProtein }: LightDinnerRequest): LightDinner | null {
   const own = ownDinner(view, person, entry, budgetKcal, missingProtein)
   if (own) return own
-  const items = fromStock(view, budgetKcal, missingProtein)
+  // De la despensa, nada de lo que no come (issue 244).
+  const foods = new Map([...view.catalog.foods].filter(([id]) => !person.exclusions?.own.has(id)))
+  const items = fromStock({ ...view, catalog: { ...view.catalog, foods } }, budgetKcal, missingProtein)
   return items.length > 0 ? { name: plateName(view, items), items } : null
 }

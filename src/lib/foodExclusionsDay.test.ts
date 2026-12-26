@@ -1,8 +1,13 @@
 // Issue 244, de punta a punta: lo que una persona no come en cantidades, compra, confirmación, avisos y ficha.
 import { describe, expect, it } from 'vitest'
 import { DAY, dayData } from '@/test/dayData'
-import { dishItem, FOODS, ingredient, LENTEJAS_CON_POLLO, main, makeDiet, makeDish, option, slot } from '@/test/dayFixtures'
+import { dishItem, FOODS, ingredient, LENTEJAS_CON_POLLO, main, makeDiet, makeDish, option, slot, standardDiet } from '@/test/dayFixtures'
+import { cutLines } from './compensationLines'
 import { buildCookingCard } from './cookingCard'
+import { fitNow } from './fitNow'
+import { dishServing } from './mealOther'
+import { foodsOfMeal } from './stockView'
+import { exclusionPreview, exclusionUse, mealChanges } from './foodExclusionsView'
 import { buildDayView, mealGroups, personEntry } from './dayView'
 import { consumptionProposal } from './mealConsumption'
 import { mealNeedsFor } from './mealNeeds'
@@ -99,5 +104,79 @@ describe('ficha de cocina', () => {
     expect(needsOf(view([excluding(FOODS.zanahoria.id, null)], extra)).get(FOODS.zanahoria.id)!.grams).toBe(300)
     const both = [excluding(FOODS.zanahoria.id, null, 'u1'), excluding(FOODS.zanahoria.id, null)]
     expect(needsOf(view(both, extra)).has(FOODS.zanahoria.id)).toBe(false)
+  })
+})
+
+describe('lo que se propone', () => {
+  const only = (userId: string, day: ReturnType<typeof view>) => day.people.find((person) => person.member.userId === userId)!
+
+  it('«qué encaja ahora» no propone lo que no come', () => {
+    const surplus = new Map([[FOODS.pavo.id, { foodId: FOODS.pavo.id, surplusG: 500, usableG: 500, deadline: null, frozenG: 0, expiredOn: null }]])
+    const input = {
+      shortfall: { proteinMissingG: 30, proteinLow: true, proteinG: 150, kcal: 2000, kcalMissing: 500, kcalLow: true, kcalRoom: 600, pending: [] },
+      surplus,
+      candidates: new Set([FOODS.pavo.id]),
+      foods: view().catalog.foods,
+      shakeFoodId: null,
+      today: DAY,
+    }
+    expect(fitNow(input).proposals).toHaveLength(1)
+    const excluded = only('u2', view([excluding(FOODS.pavo.id, null)])).exclusions!.own
+    expect(fitNow({ ...input, excluded }).proposals).toEqual([])
+  })
+
+  it('las líneas que se pueden aligerar son las de su plato', () => {
+    const day = view([excluding(FOODS.pollo.id, FOODS.pavo.id)])
+    const person = only('u2', day)
+    const entry = person.menu.find((item) => item.meal === 'lunch')!
+    const lines = cutLines(entry, person.portions!.meals.lunch!, day.catalog)
+    expect(lines.map((line) => line.foodId)).toContain(FOODS.pavo.id)
+  })
+
+  it('«otra cosa» con un plato de la casa lleva su versión', () => {
+    const day = view([excluding(FOODS.zanahoria.id, FOODS.patata.id)])
+    const person = only('u2', day)
+    const entry = person.menu.find((item) => item.meal === 'dinner')!
+    const serving = dishServing(day, person, entry, LENTEJAS_CON_POLLO.id)!
+    expect(serving.lines.map((line) => line.foodId)).toContain(FOODS.patata.id)
+    expect(serving.lines.map((line) => line.foodId)).not.toContain(FOODS.zanahoria.id)
+  })
+
+  it('los avisos de envases abiertos miran lo que de verdad se come', () => {
+    const day = view([excluding(FOODS.zanahoria.id, null, 'u1'), excluding(FOODS.zanahoria.id, null)])
+    const house = day.menu.find((item) => item.meal === 'lunch')!
+    expect([...foodsOfMeal(house, day)]).not.toContain(FOODS.zanahoria.id)
+  })
+})
+
+describe('para la interfaz', () => {
+  const diet = standardDiet()
+
+  it('mealChanges dice qué se quita y qué va en su lugar', () => {
+    const day = view([excluding(FOODS.pollo.id, FOODS.pavo.id), excluding(FOODS.zanahoria.id, null)])
+    expect(mealChanges(day, 'u2', 'lunch')).toEqual({
+      removed: [FOODS.zanahoria.name],
+      replaced: [{ from: FOODS.pollo.name, to: FOODS.pavo.name }],
+    })
+    expect(mealChanges(day, 'u1', 'lunch')).toEqual({ removed: [], replaced: [] })
+  })
+
+  it('exclusionUse cuenta los platos y dice si es principal', () => {
+    const day = view()
+    expect(exclusionUse([diet], day.catalog, FOODS.pollo.id)).toEqual({ dishCount: 1, isMain: true })
+    expect(exclusionUse([diet], day.catalog, FOODS.yogur.id)).toEqual({ dishCount: 1, isMain: false })
+    expect(exclusionUse([diet], day.catalog, FOODS.whey.id)).toEqual({ dishCount: 0, isMain: false })
+  })
+
+  it('exclusionPreview da los gramos antes y después y la diferencia', () => {
+    const day = view()
+    const [preview] = exclusionPreview({ view: day, userId: 'u2', diets: [diet], foodId: FOODS.pollo.id, substituteFoodId: FOODS.pavo.id })
+    expect(preview).toMatchObject({ meal: 'lunch', name: LENTEJAS_CON_POLLO.name })
+    expect(preview.fromGrams).toBeGreaterThan(0)
+    expect(preview.toGrams).toBeGreaterThan(0)
+    expect(preview.kcalDiff).not.toBeNull()
+    const [removed] = exclusionPreview({ view: day, userId: 'u2', diets: [diet], foodId: FOODS.yogur.id, substituteFoodId: null })
+    expect(removed).toMatchObject({ meal: 'snack', fromGrams: 125, toGrams: null })
+    expect(removed.kcalDiff).toBeCloseTo(-75, 5)
   })
 })

@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DISHES, FOODS, LENTEJAS_CON_POLLO } from '@/test/dayFixtures'
 import type { StockItem } from '@/lib/stock'
+import { addDays, todayISO } from '@/lib/dates'
 import { StockItemPage } from './StockItemPage'
 import { chooseUnit } from '@/test/chooseUnit'
 
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   moveStockPart: vi.fn(),
   openStock: vi.fn(),
   closeStock: vi.fn(),
+  setStockOpenedOn: vi.fn(),
   setStockQuantity: vi.fn(),
 }))
 
@@ -31,6 +33,7 @@ vi.mock('@/lib/stock', () => ({
   moveStockRefrozen: mocks.moveStockRefrozen,
   openStock: mocks.openStock,
   closeStock: mocks.closeStock,
+  setStockOpenedOn: mocks.setStockOpenedOn,
   setStockQuantity: mocks.setStockQuantity,
 }))
 vi.mock('@/lib/foods', () => ({ fetchFoods: mocks.fetchFoods }))
@@ -71,6 +74,41 @@ function setup(stock: StockItem[] | null, url = '/stock/s1') {
   render(<RouterProvider router={router} />)
   return router
 }
+
+describe('StockItemPage: días abierto', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.useAuth.mockReturnValue({ status: 'signedIn', membership: { householdId: 'h1' } })
+    mocks.fetchFoodPresence.mockResolvedValue({ data: new Map(), error: null })
+    mocks.fetchFoods.mockResolvedValue(ok([...Object.values(FOODS), LECHE]))
+    mocks.fetchDishes.mockResolvedValue(ok([]))
+    mocks.setStockOpenedOn.mockResolvedValue(ok(null))
+  })
+
+  it('corrige los días que lleva abierto', async () => {
+    setup([item({ openedOn: addDays(todayISO(), -7) })])
+
+    const field = await screen.findByLabelText('Días que lleva abierto')
+    expect(field).toHaveValue('7')
+    await userEvent.clear(field)
+    await userEvent.type(field, '2')
+    await userEvent.click(within(field.closest('form')!).getByRole('button', { name: 'Guardar' }))
+
+    expect(mocks.setStockOpenedOn).toHaveBeenCalledWith('h1', 's1', addDays(todayISO(), -2))
+  })
+
+  it('no guarda algo que no sea un número de días', async () => {
+    setup([item({ openedOn: todayISO() })])
+
+    const field = await screen.findByLabelText('Días que lleva abierto')
+    await userEvent.clear(field)
+    await userEvent.type(field, '1,5')
+    await userEvent.click(within(field.closest('form')!).getByRole('button', { name: 'Guardar' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Pon los días en número')
+    expect(mocks.setStockOpenedOn).not.toHaveBeenCalled()
+  })
+})
 
 describe('StockItemPage', () => {
   beforeEach(() => {

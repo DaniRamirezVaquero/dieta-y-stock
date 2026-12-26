@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(30);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -83,7 +83,22 @@ select throws_ok(format('select public.close_stock(%L, %L)', pg_temp.t('hid'), p
 select throws_ok(format('select public.close_stock(%L, %L)', pg_temp.t('hid_c'), pg_temp.t('abierto2')),
   'P0001', 'not_member', 'no cierra envases de otra casa');
 
--- 18-21. claim_due_notifications: el abierto solo avisa si el alimento tiene open_days
+-- set_stock_opened_on: corrige la fecha de un envase abierto
+select throws_ok(format('select public.set_stock_opened_on(%L, %L, current_date)', pg_temp.t('hid'), pg_temp.t('abierto2')),
+  'P0001', 'not_found', 'un envase cerrado no tiene fecha que corregir');
+select public.open_stock(pg_temp.t('hid'), pg_temp.t('abierto2'));
+select lives_ok(format('select public.set_stock_opened_on(%L, %L, current_date - 2)', pg_temp.t('hid'), pg_temp.t('abierto2')),
+  'corrige los días abierto');
+select is((select opened_on from public.stock_items where id = pg_temp.t('abierto2')), current_date - 2, 'queda la fecha nueva');
+select throws_ok(format('select public.set_stock_opened_on(%L, %L, current_date + 2)', pg_temp.t('hid'), pg_temp.t('abierto2')),
+  'P0001', 'invalid_stock', 'no se abre en el futuro');
+select throws_ok(format('select public.set_stock_opened_on(%L, %L, current_date)', pg_temp.t('hid_c'), pg_temp.t('abierto2')),
+  'P0001', 'not_member', 'no corrige envases de otra casa');
+select ok(not has_function_privilege('anon', 'public.set_stock_opened_on(uuid, uuid, date)', 'execute')
+  and has_function_privilege('authenticated', 'public.set_stock_opened_on(uuid, uuid, date)', 'execute'),
+  'set_stock_opened_on: authenticated sí, anon no');
+
+-- claim_due_notifications: el abierto solo avisa si el alimento tiene open_days
 select set_config('test.salsa', public.save_food(pg_temp.t('hid'), pg_temp.food('Aceitunas'), '[]')::text, true);
 select set_config('test.salsa_item', pg_temp.add(pg_temp.t('hid'), pg_temp.t('salsa'), 300, 'pantry')::text, true);
 select public.open_stock(pg_temp.t('hid'), pg_temp.t('salsa_item'));

@@ -1,13 +1,13 @@
-import { useEffect, useState, useId, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, useId, type FormEvent, type ReactNode, type Ref } from 'react'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { Segmented } from '@/components/Segmented'
 import { SelectField } from '@/components/SelectField'
+import { StageNotice } from '@/components/StageNotice'
 import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ACTIVITY_MIN_DAYS, ACTIVITY_WINDOW_DAYS } from '@/lib/activity'
-import { formatDay } from '@/lib/dates'
 import { formatDecimal, formatSigned, parseDecimal } from '@/lib/decimal'
 import { DEFAULT_LUNCH_SHARE_PCT, DEFAULT_PROTEIN_MIN_G_PER_KG, FAT_G_PER_KG, GOAL_ADJUSTMENT_PCT, PROTEIN_G_PER_KG, type Profile } from '@/lib/profiles'
 import {
@@ -87,6 +87,9 @@ function formOf(profile: Profile | null): FormState {
 const changesKey = (form: FormState): string =>
   JSON.stringify(form.mode === 'recommended' ? { ...form, adjustment: '', protein: '', fat: '' } : form)
 
+// «Cambiar objetivo», desde la tarjeta del objetivo.
+export type ProfileFormHandle = { openGoal: () => void }
+
 type ProfileFormProps = {
   userId: string
   profile: Profile | null
@@ -98,7 +101,11 @@ type ProfileFormProps = {
   // #72: el objetivo (sin etapas) que saldría con ese borrador; sin ella no hay vista del cálculo ni aviso de basal.
   statusFor?: (draft: Profile) => TargetStatus
   // La etapa que manda hoy, si la hay: lo que se cambie aquí cuenta cuando acabe.
-  stage?: { name: string; endsOn: string | null; kcal: number } | null
+  stage?: { endsOn: string | null; kcal: number } | null
+  onSeeStage?: () => void
+  // Primer uso: título de la tarjeta de un perfil nuevo, que recibe el foco.
+  title?: string
+  ref?: Ref<ProfileFormHandle>
   // La corrección de kcal vigente: cambiar de modo la quita.
   correctionKcal?: number
   // Avisa de si hay algo escrito sin guardar, para preguntar antes de salir.
@@ -106,7 +113,9 @@ type ProfileFormProps = {
 }
 
 // #186: el perfil guardado se ve resumido por grupos y cada uno se edita en su sitio; uno nuevo pide solo lo necesario.
-export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed, statusFor, stage = null, correctionKcal = 0, onDirtyChange }: ProfileFormProps) {
+export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed, statusFor, stage = null, onSeeStage, title, ref, correctionKcal = 0, onDirtyChange }: ProfileFormProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => titleRef.current?.focus(), [])
   const errorId = useId()
   const healthHintId = useId()
   const [form, setForm] = useState<FormState>(() => formOf(profile))
@@ -216,6 +225,17 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     show(open === group ? null : group)
   }
 
+  // Abre «Objetivo» y le da el foco; con cambios sin guardar en otro grupo, avisa en ese.
+  useImperativeHandle(ref, () => ({
+    openGoal() {
+      if (open !== 'goal') toggle('goal')
+      if (open && open !== 'goal' && dirty) return
+      const header = document.getElementById('profile-group-goal')
+      header?.focus({ preventScroll: true })
+      header?.scrollIntoView?.({ block: 'start' })
+    },
+  }))
+
   // Manual por debajo del basal: se pregunta, nunca se bloquea. Desde otro grupo, solo si ese cambio mueve el objetivo.
   function needsConfirmation(): boolean {
     if (mode !== 'manual' || !status || status.target.kcal >= status.target.bmrKcal) return false
@@ -313,10 +333,18 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     goal: () => (
       <>
         {stage && (
-          <p role="status" className="rounded-inner bg-warning-soft px-3 py-2.5 text-body text-warning-foreground [overflow-wrap:anywhere]">
-            Ahora manda la etapa «{stage.name}»{stage.endsOn ? `, hasta el ${formatDay(stage.endsOn)}` : ''}: {formatDecimal(stage.kcal, 0)} kcal. Lo que
-            cambies aquí contará cuando acabe.
-          </p>
+          <StageNotice
+            endsOn={stage.endsOn}
+            action={
+              onSeeStage && (
+                <Button type="button" variant="outline" className="min-h-11" onClick={onSeeStage}>
+                  Ver la etapa
+                </Button>
+              )
+            }
+          >
+            Lo que cambies aquí cuenta cuando acabe. Hasta entonces, {formatDecimal(stage.kcal, 0)} kcal.
+          </StageNotice>
         )}
         {goalSelector}
         <Segmented label="Cómo se calcula" showLabel inPanel options={MODE_OPTIONS} value={mode} onChange={chooseMode} />
@@ -326,7 +354,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
           </p>
         )}
         {mode === 'recommended' ? (
-          <RecommendedPanel status={status} sexChosen={sex !== ''} />
+          <RecommendedPanel status={status} sexChosen={sex !== ''} withoutStage={stage !== null} />
         ) : (
           <>
             <div className="grid grid-cols-3 gap-2">
@@ -358,6 +386,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
             <div className="flex flex-col gap-1">
               {status && status.target.weightKg && (
                 <p className="text-body font-[650] tabular-nums">
+                  {stage && 'Sin etapa: '}
                   {signedPct(round(status.adjustmentPct, 1))} · unas {formatDecimal(status.target.kcal, 0)} kcal/día · ritmo estimado{' '}
                   {formatDecimal(Math.abs(paceOf(status.target.tdeeKcal, status.target.kcal, status.target.weightKg)), 2)} %/semana
                 </p>
@@ -410,6 +439,11 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     return (
       <form onSubmit={handleSubmit} className="flex flex-col gap-2">
         <Card>
+          {title && (
+            <h3 ref={titleRef} tabIndex={-1} className="text-section focus:outline-none">
+              {title}
+            </h3>
+          )}
           <p className="text-body text-muted-foreground">Con estos datos calculamos tu objetivo diario.</p>
           {sexField}
           {birthAndHeight}

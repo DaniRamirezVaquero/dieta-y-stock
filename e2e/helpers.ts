@@ -84,7 +84,7 @@ export async function importDietStartingToday(page: Page, startsOn: string) {
 
 // Añade una medida desde «Progreso» (la lista de medidas ya no está en el perfil) y vuelve al perfil.
 export async function addMeasurementFromProfile(page: Page, weight: string, bodyFat: string) {
-  await page.getByRole('link', { name: /Progreso: peso, medidas/ }).click()
+  await page.getByRole('link', { name: 'Progreso', exact: true }).click()
   await page.getByRole('button', { name: 'Historial de medidas' }).click()
   await page.getByRole('button', { name: '+ Nueva medida' }).click()
   await page.getByLabel('Peso (kg)').fill(weight)
@@ -93,6 +93,11 @@ export async function addMeasurementFromProfile(page: Page, weight: string, body
   await expect(page.getByRole('button', { name: '+ Nueva medida' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('button', { name: /^Datos personales/ })).toBeVisible()
+}
+
+// Abre el formulario de un perfil nuevo (paso 1 del primer uso).
+export async function startProfile(page: Page) {
+  await page.getByRole('button', { name: 'Rellenar' }).click()
 }
 
 // Guarda el grupo abierto del perfil (#186).

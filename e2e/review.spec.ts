@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createHousehold, signUp, TEST_PNG, createManualProfile } from './helpers.js'
+import { createHousehold, signUp, TEST_PNG, createManualProfile, startProfile } from './helpers.js'
 
 // Fase 43 C: el asistente de revisión (báscula → perímetros → fotos) y las fotos privadas de «Progreso».
 test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se compara y se borra', async ({ page }, testInfo) => {
@@ -9,12 +9,13 @@ test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se comp
   // El perfil hace falta para programar la fecha de la próxima revisión.
   await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Perfil de Revisora' }).click()
+  await startProfile(page)
   await page.getByRole('button', { name: 'Mujer' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')
   await page.getByLabel('Altura (cm)').fill('165')
   await createManualProfile(page)
-  await page.getByRole('link', { name: /Progreso: peso, medidas/ }).click()
+  await page.getByRole('link', { name: 'Progreso', exact: true }).click()
 
   await page.getByRole('link', { name: /Programa tu primera revisión/ }).click()
   await expect(page.getByRole('heading', { name: 'Revisión · Báscula' })).toBeVisible()

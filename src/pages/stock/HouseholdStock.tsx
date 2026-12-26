@@ -30,7 +30,7 @@ type HouseholdStockProps = {
   onHave: (food: Food, have: boolean) => void
 }
 
-// Stock › Casa: sin sitios ni cantidades, solo si hay o no hay. «No hay» lo apunta en la lista de la compra.
+// Stock › Hogar: sin sitios ni cantidades, solo si hay o no hay. «No hay» lo apunta en la lista de la compra.
 export function HouseholdStock({ data, query, busy, onHave }: HouseholdStockProps) {
   const foods = householdProducts(data, query)
   if (foods.length === 0) {

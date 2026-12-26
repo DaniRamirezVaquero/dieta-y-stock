@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -98,6 +98,17 @@ select throws_ok(
     'quantity', 600, 'location', 'freezer', 'kind', 'purchase', 'list_week', '2026-10-26',
     'packs', jsonb_build_array(jsonb_build_object('grams', 600, 'cut', 'c')))) $$);
 select is(pg_temp.total('atun'), 1000::numeric, 'reintentar no mete los paquetes otra vez');
+
+-- Dos líneas del mismo alimento: lo gastado de lo marcado se descuenta entre las dos.
+select set_config('test.two', pg_temp.mark('atun', 1000)::text, true);
+select public.set_stock_quantity(pg_temp.hid_a(), pg_temp.t('two'), 200, 'consume');
+reset role;
+update public.stock_items set created_at = now() - interval '2 hours' where id = pg_temp.t('two');
+select pg_temp.login('22222222-2222-2222-2222-222222222222');
+select public.import_receipt(pg_temp.hid_a(), pg_temp.receipt('R5', '2026-10-26',
+  pg_temp.line('atun a', 'atun', 500, pg_temp.t('two'))
+  || jsonb_build_array(jsonb_build_object('alias', 'atun b', 'action', 'stock', 'food_id', pg_temp.t('atun'), 'quantity', 500))));
+select is(pg_temp.total('atun'), 1200::numeric, 'de 1000 marcados y comprados en dos líneas no entra nada más');
 
 select * from finish();
 rollback;

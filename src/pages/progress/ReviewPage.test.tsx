@@ -199,6 +199,21 @@ describe('ReviewPage', () => {
     expect(screen.getByLabelText('Peso (kg)')).toHaveValue('77,6')
   })
 
+  it('al volver atrás, lo que se borra deja de estar guardado', async () => {
+    setup()
+
+    await userEvent.type(await screen.findByLabelText('Peso (kg)'), '77,6')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.type(screen.getByLabelText('Cintura (cm)'), '90')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Paso anterior' }))
+    await userEvent.clear(screen.getByLabelText('Cintura (cm)'))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(mocks.saveMeasurement.mock.calls[1][2]).toMatchObject({ weightKg: 77.6, waistCm: null })
+    expect(mocks.saveMeasurement.mock.calls[1][4]).toBe('new')
+  })
+
   it('salir con medidas sin guardar pregunta antes', async () => {
     const router = setup()
 

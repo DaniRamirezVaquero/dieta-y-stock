@@ -10,6 +10,7 @@ import { focusInvalid } from '@/lib/forms'
 import type { FailureDetail } from '@/lib/result'
 import { ROUTES, dishPath } from '@/routes/paths'
 import { ConfirmDelete } from './ConfirmDelete'
+import { dishStockCascade } from './foodStockCascade'
 import { DishEditor } from './DishEditor'
 
 const LOAD_ERROR = 'No hemos podido cargar el plato. Vuelve a intentarlo en un momento.'
@@ -125,7 +126,13 @@ export function DishFormPage() {
       onSubmit={handleSubmit}
       after={
         draft.id && (
-          <ConfirmDelete label="Borrar plato" name={draft.name} busy={deleting} onConfirm={() => void handleDelete()} />
+          <ConfirmDelete
+            label="Borrar plato"
+            name={draft.name}
+            busy={deleting}
+            loadCascade={() => dishStockCascade(householdId, draft.id as string)}
+            onConfirm={() => void handleDelete()}
+          />
         )
       }
     />

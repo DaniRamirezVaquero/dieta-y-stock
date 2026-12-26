@@ -101,7 +101,9 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const todayMeasurement = measurements.find((item) => item.measuredOn === today) ?? null
-  const [visit, setVisit] = useState(todayMeasurement?.visit ?? false)
+  // La medida de hoy tal como estaba al empezar: al volver atrás y borrar una cifra ya guardada, no se conserva.
+  const [baseline] = useState(todayMeasurement)
+  const [visit, setVisit] = useState(baseline?.visit ?? false)
   const [device, setDevice] = useState<ReviewDevice>(() => lastDevice(measurements))
   // Lo escrito tal como se guardó: si no coincide, salir de la revisión pregunta antes.
   const [savedText, setSavedText] = useState<string | null>(null)
@@ -128,8 +130,10 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       setError(NOT_A_NUMBER)
       return false
     }
-    const result = buildReviewDraft(todayMeasurement, tanitaInput, girthInput, today, fallbackWeight, visit, device)
-    if (result.kind === 'nothing') return true
+    const result = buildReviewDraft(baseline, tanitaInput, girthInput, today, fallbackWeight, visit, device)
+    // Todo borrado tras haber guardado: la medida vuelve a como estaba.
+    const restore = result.kind === 'nothing' && savedId !== null ? baseline : null
+    if (result.kind === 'nothing' && !restore) return true
     if (result.kind === 'needsWeight') {
       // Si solo faltaba el peso para la marca de visita, un segundo «Saltar» sigue sin guardarla.
       const onlyVisit = [...Object.values(tanitaInput), ...Object.values(girthInput)].every((value) => value === null)
@@ -138,12 +142,13 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       setError('Para guardar estas medidas apunta también tu peso de hoy.')
       return false
     }
-    const valid = validateMeasurement(result.draft, today)
+    const draft = result.kind === 'draft' ? result.draft : (restore as Measurement)
+    const valid = validateMeasurement(draft, today)
     if (valid.error) {
       setError(valid.error.message)
       return false
     }
-    const { data, error: failure } = await saveMeasurement(householdId, userId, result.draft, today, result.existingId ?? undefined)
+    const { data, error: failure } = await saveMeasurement(householdId, userId, draft, today, savedId ?? baseline?.id)
     if (failure) {
       setError(failure.message)
       return false
@@ -169,7 +174,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     if (skip) {
       setTanita({ weight: '', bodyFat: '', muscle: '', water: '', visceral: '', bone: '' })
       // Saltar el paso no marca (ni desmarca) la visita.
-      setVisit(todayMeasurement?.visit ?? false)
+      setVisit(baseline?.visit ?? false)
     } else {
       // Cada paso se valida al salir de él: un dedazo se corrige donde se ha escrito.
       const problem = tanitaProblem()
@@ -184,7 +189,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
   function tanitaProblem(): string | null {
     const input = tanitaValues()
     if (hasNaN(Object.values(input))) return NOT_A_NUMBER
-    const result = buildReviewDraft(todayMeasurement, input, null, today, PROBE_WEIGHT_KG, visit, device)
+    const result = buildReviewDraft(baseline, input, null, today, PROBE_WEIGHT_KG, visit, device)
     if (result.kind !== 'draft') return null
     const { error: invalid } = validateMeasurement(result.draft, today)
     return invalid ? invalid.message + weightHint(input.weightKg) : null

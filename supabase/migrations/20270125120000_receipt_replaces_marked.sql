@@ -19,6 +19,7 @@ declare
   rid uuid;
   place public.storage_location;
   marked record;
+  surplus jsonb := '{}';
 begin
   if not (select private.is_household_member(hid)) then
     raise exception 'not_member';
@@ -63,7 +64,7 @@ begin
         end if;
         -- replaces: ids de envases marcados a mano en la lista que esta línea sustituye.
         if line ? 'replaces' then
-          if jsonb_typeof(line->'replaces') <> 'array' or jsonb_array_length(line->'replaces') > 20 then
+          if jsonb_typeof(line->'replaces') <> 'array' or jsonb_array_length(line->'replaces') > 200 then
             raise exception 'invalid_receipt';
           end if;
           perform value::uuid from jsonb_array_elements_text(line->'replaces');
@@ -111,6 +112,9 @@ begin
       -- Lo ya marcado en la lista es la misma compra: manda el ticket. Un envase intacto se quita (y lo del ticket
       -- va a donde se había guardado); de uno ya abierto o gastado se conserva y solo entra la diferencia.
       -- Lo de otro ticket (mismo instante que su fila en receipts) no se toca.
+      -- Lo gastado de lo marcado que no cupo en una línea anterior del mismo alimento se resta de esta.
+      qty := qty - coalesce((surplus->>food::text)::numeric, 0);
+      surplus := surplus - food::text;
       for marked in
         select s.id, s.location,
           s.opened_on is null and not exists (
@@ -137,7 +141,10 @@ begin
           qty := qty - marked.bought;
         end if;
       end loop;
-      continue when qty <= 0;
+      if qty <= 0 then
+        surplus := surplus || jsonb_build_object(food::text, -qty);
+        continue;
+      end if;
       -- add_stock valida la cantidad y la semana; la compra entra como hecha de la lista de esa semana.
       perform public.add_stock(hid, jsonb_build_object(
         'food_id', food,

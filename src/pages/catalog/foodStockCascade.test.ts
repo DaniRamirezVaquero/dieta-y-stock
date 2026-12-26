@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchStock } from '@/lib/stock'
-import { foodStockCascade } from './foodStockCascade'
+import { dishStockCascade, foodStockCascade } from './foodStockCascade'
 
 vi.mock('@/lib/stock', () => ({ fetchStock: vi.fn() }))
 
@@ -29,5 +29,17 @@ describe('foodStockCascade', () => {
     vi.mocked(fetchStock).mockResolvedValue({ data: null, error: { message: 'x' } } as never)
 
     expect((await foodStockCascade('h1', 'f1'))?.warning).toMatch(/también se borran/)
+  })
+})
+
+describe('dishStockCascade', () => {
+  it('cuenta las raciones guardadas que se borrarían', async () => {
+    stock({ dishId: 'd1', quantity: 3 } as never, { dishId: 'd1', quantity: 1 } as never, { dishId: 'd2', quantity: 2 } as never)
+
+    expect(await dishStockCascade('h1', 'd1')).toEqual({
+      warning: 'También se borran 4 raciones del stock y su historial.',
+      confirmLabel: 'Borrar plato y stock',
+    })
+    expect(await dishStockCascade('h1', 'd3')).toBeNull()
   })
 })

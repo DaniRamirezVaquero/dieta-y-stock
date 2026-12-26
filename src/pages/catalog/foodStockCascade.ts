@@ -20,3 +20,18 @@ export async function foodStockCascade(householdId: string, foodId: string): Pro
     confirmLabel: 'Borrar alimento y stock',
   }
 }
+
+// Lo mismo al borrar un plato con raciones cocinadas guardadas.
+export async function dishStockCascade(householdId: string, dishId: string): Promise<Cascade | null> {
+  const { data, error } = await fetchStock(householdId)
+  if (error) {
+    return {
+      warning: 'No hemos podido mirar el stock: si hay raciones guardadas, también se borran.',
+      confirmLabel: 'Borrar plato y stock',
+    }
+  }
+  const servings = data.filter((item) => item.dishId === dishId).reduce((total, item) => total + item.quantity, 0)
+  if (servings <= 0) return null
+  const count = servings === 1 ? '1 ración' : `${formatNumber(servings)} raciones`
+  return { warning: `También se borran ${count} del stock y su historial.`, confirmLabel: 'Borrar plato y stock' }
+}

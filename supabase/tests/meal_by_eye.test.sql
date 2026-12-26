@@ -1,7 +1,7 @@
 -- Fase 35b (C): «Se acabó» de un alimento por envase al confirmar, y su deshacer.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -149,6 +149,15 @@ select public.set_stock_quantity(pg_temp.hid(), pg_temp.t('bricks'), 1000, 'adju
 select is(pg_temp.qty(pg_temp.t('bricks')), 1000::numeric, '8: recontado a mano');
 select pg_temp.undo(-6, 'lunch');
 select is(pg_temp.qty(pg_temp.t('bricks')), 1000::numeric, '8: tras un recuento deshacer no lo toca');
+
+-- 9. Multipack: «Se acabó» gasta una unidad suelta, no el pack
+select set_config('test.nata', public.save_food(pg_temp.hid(), jsonb_build_object('name', 'Nata', 'category', 'other',
+  'kcal_100g', 200, 'protein_100g', 3, 'carbs_100g', 3, 'fat_100g', 19, 'default_store', 'mercadona',
+  'default_location', 'pantry', 'is_pantry_staple', false, 'stock_mode', 'by_pack', 'purchase_unit', 'pack',
+  'open_unit', 'brik'), '[{"name": "pack", "grams": 600}, {"name": "brik", "grams": 200}]')::text, true);
+select set_config('test.natas', pg_temp.pack(pg_temp.t('nata'), 600, false)::text, true);
+select pg_temp.conf(-7, 'lunch', jsonb_build_array(pg_temp.t('nata')));
+select is(pg_temp.qty(pg_temp.t('natas')), 400::numeric, '9: baja un brik');
 
 select * from finish();
 rollback;

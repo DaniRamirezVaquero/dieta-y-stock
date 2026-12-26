@@ -1,5 +1,5 @@
 import type { Pack } from '@/lib/foodPack'
-import { foodPack } from '@/lib/foodPack'
+import { countingPack } from '@/lib/foodPack'
 import type { Food } from '@/lib/foods'
 import { roundToQuarter } from '@/lib/fractions'
 import { formatNumber } from '@/lib/nutrition'
@@ -11,7 +11,7 @@ const PACK_TOLERANCE = 0.005
 // Envases restantes con el formato de compra del alimento.
 export function packCountText(item: StockItem, food: Food | undefined): string | null {
   if (!food || food.stockMode !== 'by_pack' || item.dishId !== null) return null
-  const pack = foodPack(food)
+  const pack = countingPack(food)
   if (!pack || pack.grams <= 0) return null
   const exactCount = item.quantity / pack.grams
   const count = roundToQuarter(exactCount)

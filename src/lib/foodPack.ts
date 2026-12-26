@@ -25,6 +25,13 @@ export function isLooseFood(food: Food | undefined): boolean {
   return unit !== undefined && PIECE_UNIT.test(unit.name)
 }
 
+// Lo que se cuenta como «uno» de lo que va por envases: la unidad suelta del multipack (la lata) y, sin ella, el envase.
+// Espejo del «Se acabó» de private.confirm_meal_core.
+export function countingPack(food: Food | undefined): Pack | null {
+  const inner = food?.openUnitId ? food.units.find((candidate) => candidate.id === food.openUnitId) : undefined
+  return inner ? { grams: inner.grams, name: inner.name } : foodPack(food)
+}
+
 // Bug 49 B: lo que se abre al gastar de un lote cerrado. Con unidad suelta (la lata del pack) es esa unidad; sin ella,
 // el envase entero. Espejo de la unidad que usan private.consume_food y private.open_stock_item.
 export function foodOpenGrams(food: Food | undefined): number | undefined {

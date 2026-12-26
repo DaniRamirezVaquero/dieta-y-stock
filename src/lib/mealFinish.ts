@@ -1,5 +1,5 @@
 import type { Food } from '@/lib/foods'
-import { foodPack } from '@/lib/foodPack'
+import { countingPack } from '@/lib/foodPack'
 import type { StockItem } from '@/lib/stock'
 import { pluralizeUnit } from '@/lib/text'
 import { PACK_TOLERANCE_G } from '@/lib/thawAmount'
@@ -9,7 +9,7 @@ import { PACK_TOLERANCE_G } from '@/lib/thawAmount'
 export type PackCount = { count: number; name: string }
 
 export function packCount(items: StockItem[], food: Food | undefined): PackCount | null {
-  const pack = foodPack(food)
+  const pack = countingPack(food)
   if (!food || !pack || pack.grams <= 0) return null
   const count = items
     .filter((item) => item.foodId === food.id && item.quantity > 0)

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { addMeasurementFromProfile, createHousehold, signUp, pickOption, createManualProfile } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, signUp, pickOption, createManualProfile, startProfile } from './helpers.js'
 
 const DIET_JSON = readFileSync('src/test/fixtures/dieta-hoy.json', 'utf-8')
 // La misma dieta con la cena libre (el fixture lo usan otros specs).
@@ -35,6 +35,7 @@ async function expand(page: Page, dish: string) {
 }
 
 async function fillProfile(page: Page) {
+  await startProfile(page)
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')

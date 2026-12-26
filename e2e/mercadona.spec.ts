@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp, pickOption, createManualProfile } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp, pickOption, createManualProfile, startProfile } from './helpers.js'
 
 // Si se define, el test deja capturas del ticket, de la ficha y de la lista (claro y oscuro, a 390 px).
 const SHOTS_DIR = process.env.SHOTS_DIR
@@ -29,6 +29,7 @@ async function saveFood(page: Page) {
 async function addMeasurementAndProfile(page: Page) {
   await page.goto('/mas')
   await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
+  await startProfile(page)
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')

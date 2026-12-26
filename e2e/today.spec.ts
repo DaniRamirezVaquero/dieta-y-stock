@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { addMeasurementFromProfile, createHousehold, PASSWORD, pickOption, signUp, createManualProfile, saveProfileGroup } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, PASSWORD, pickOption, signUp, createManualProfile, saveProfileGroup, startProfile } from './helpers.js'
 
 const DIET_JSON = readFileSync('src/test/fixtures/dieta-hoy.json', 'utf-8')
 // La dieta de prueba con una media mañana de yogur, para probar el batido que la sustituye.
@@ -123,6 +123,7 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
 
   await page.goto('/mas')
   await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
+  await startProfile(page)
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await fillProfile(page, '1990-05-10', '178')
@@ -150,6 +151,7 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await signIn(page, partnerEmail)
   await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Perfil de Laura' }).click()
+  await startProfile(page)
   await page.getByRole('button', { name: 'Mujer' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await fillProfile(page, '1992-03-01', '165')
@@ -248,6 +250,7 @@ async function setupBatidoDay(page: Page, testInfo: { project: { name: string } 
   // El batido se activa aquí y no en el seed: con él activado el comodín cambiaría los demás E2E.
   await page.goto('/mas')
   await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
+  await startProfile(page)
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await fillProfile(page, '1990-05-10', '178')

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { FloatingNotice } from '@/components/FloatingNotice'
+import { backFrom } from '@/components/useBackTarget'
 import { StockFoodSkeleton } from '@/components/screenSkeletons'
 import { ProductThumb } from '@/components/ProductThumb'
 import { Card } from '@/components/ui/card'
@@ -12,8 +13,9 @@ import { moveStock, moveStockRefrozen, openStock, type StockItem } from '@/lib/s
 import { asksIfThawed } from '@/lib/thawYield'
 import { groupByFood, stockQuantityText } from '@/lib/stockView'
 import { packCountText } from '@/lib/stockPacks'
-import { ROUTES, newStockPath, stockLocationPath } from '@/routes/paths'
+import { ROUTES, foodPath, newStockPath, stockLocationPath } from '@/routes/paths'
 import { cn } from '@/lib/utils'
+import { TEXT_LINK } from '../today/textLink'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { finishItemRequest, lotLeft } from './finishItem'
 import { FoodTotal } from './FoodTotal'
@@ -68,6 +70,7 @@ export function StockFoodPage() {
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
   const { foodId = '' } = useParams()
   const [params] = useSearchParams()
+  const here = useLocation()
   const from = params.get('sitio')
   const { data, loadError, reload } = useStockData(householdId)
   const { busy, notice, finish, tell, clear } = useFinish(reload)
@@ -148,6 +151,10 @@ export function StockFoodPage() {
             {byPresence ? (present ? 'Hay en casa.' : 'No hay en casa.') : 'Ya no queda en casa.'}
           </p>
         )}
+        {/* La ficha (cómo se gasta, cuánto dura abierto, paquete) sin pasar por Más; al volver, aquí. */}
+        <Link to={foodPath(food.id)} state={backFrom(`${here.pathname}${here.search}`, food.name)} className={cn(TEXT_LINK, 'self-start')}>
+          Editar alimento
+        </Link>
       </Card>
       {loadError && <PlanLoadError message={loadError} onRetry={() => void reload()} />}
       {group && householdId && food.stockMode === 'weighed' && (

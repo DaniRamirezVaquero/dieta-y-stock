@@ -1,6 +1,7 @@
-import { ArrowLeft, Plus, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
+import { BackLink } from '@/components/BackLink'
 import { useAuth } from '@/auth/useAuth'
 import { Field } from '@/components/Field'
 import { PhotosSkeleton } from '@/components/screenSkeletons'
@@ -274,6 +275,7 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
 
   return (
     <>
+      <BackLink to={progressPath(userId)} label="Progreso" />
       <PageHeader
         title="Fotos"
         subtitle="Solo las ves tú, y tu nutricionista si le das acceso"
@@ -284,13 +286,6 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
         }
       />
       <div className="flex flex-col gap-3">
-        <Link
-          to={progressPath(userId)}
-          className="inline-flex min-h-11 items-center gap-1.5 self-start text-body font-[650] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-        >
-          <ArrowLeft className="size-5" strokeWidth={1.9} aria-hidden />
-          Progreso
-        </Link>
         <Segmented label="Postura" options={POSES.map((item) => ({ value: item, label: POSE_LABEL[item] }))} value={pose} onChange={setPose} />
         {days.length === 0 ? (
           <Card>

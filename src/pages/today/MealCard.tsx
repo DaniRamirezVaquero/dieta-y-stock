@@ -1,6 +1,7 @@
 import { Check, CookingPot, GlassWater, Pencil, TriangleAlert } from 'lucide-react'
 import { Fragment, useImperativeHandle, useRef, type Ref } from 'react'
 import { Link } from 'react-router'
+import { backFrom } from '@/components/useBackTarget'
 import { PersonDot } from '@/components/PersonDot'
 import { useHeightTransition } from '@/components/useHeightTransition'
 import { MISSING_TEXT } from '@/components/TargetSummary'
@@ -27,7 +28,7 @@ import { rotates, rotationOption } from '@/lib/planRotation'
 import { shakeMarkKey } from '@/lib/shakeMarks'
 import { pendingShake } from '@/lib/shakeMove'
 import type { CookingBatch } from '@/lib/planResolve'
-import { cookingCardPath, profilePath, type DayScope } from '@/routes/paths'
+import { cookingCardPath, profilePath, ROUTES, type DayScope } from '@/routes/paths'
 import { AddedRows, AddShakeButton, LoggedAddedRows } from './AddedRows'
 import { CollapsedActions } from './CollapsedActions'
 import { ConfirmLid } from './ConfirmLid'
@@ -153,7 +154,7 @@ function ShakeRow({ shake, alone, note }: { shake: Pick<ShakePortion, 'grams'>; 
 function MissingTarget({ member, status }: { member: DayPerson['member']; status: DayPerson['status'] }) {
   if (status.status === 'ready') return null
   return (
-    <Link to={profilePath(member.userId)} className="inline-flex min-h-11 items-center gap-1.5 text-body underline">
+    <Link to={profilePath(member.userId)} state={backFrom(ROUTES.today, 'Hoy')} className="inline-flex min-h-11 items-center gap-1.5 text-body underline">
       <TriangleAlert className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />
       {MISSING_TEXT[status.status]}
     </Link>

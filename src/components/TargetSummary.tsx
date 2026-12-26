@@ -1,6 +1,7 @@
 import { Calculator, ChevronDown, ChevronUp, ClipboardCheck, Plus, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { backFrom } from '@/components/useBackTarget'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ACTIVITY_MIN_DAYS, ACTIVITY_STALE_NOTICE_DAYS, ACTIVITY_WINDOW_DAYS } from '@/lib/activity'
@@ -218,6 +219,8 @@ function MacroColumn({ value, label }: { value: number; label: string }) {
 }
 
 export function TargetBreakdown(props: TargetBreakdownProps) {
+  // Lo que se abre desde aquí vuelve al perfil.
+  const fromHere = backFrom(useLocation().pathname, 'Perfil')
   const { target } = props
   const { mode = 'manual', periodName, recommendation, periodEndsOn = null, comparisonKcal, measurePath, offer, correction, action, ownProfile = true } = props
   const recommended = mode === 'recommended' && !periodName
@@ -285,7 +288,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
           </p>
           {measurePath && (
             <Button asChild variant="outline" className="min-h-11 self-start">
-              <Link to={measurePath}>
+              <Link to={measurePath} state={fromHere}>
                 <Plus aria-hidden />
                 Añadir una medida
               </Link>
@@ -338,7 +341,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         <p role="status" className="text-label tabular-nums text-muted-foreground">
           {insufficientText(target.activity.days, ACTIVITY_LEVEL_LABEL[props.activityLevel])}{' '}
           {ownProfile && (
-            <Link to={ROUTES.health} className="text-primary underline">
+            <Link to={ROUTES.health} state={fromHere} className="text-primary underline">
               Ver Salud
             </Link>
           )}
@@ -350,7 +353,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
           <p role="status" className="text-label tabular-nums text-muted-foreground">
             {staleActivityText(daysBetween(target.activity.lastDay, todayISO()))}{' '}
             {ownProfile && (
-              <Link to={ROUTES.health} className="text-primary underline">
+              <Link to={ROUTES.health} state={fromHere} className="text-primary underline">
                 Ver Salud
               </Link>
             )}

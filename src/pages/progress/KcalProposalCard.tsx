@@ -1,5 +1,6 @@
 import { Check, Info, Pause, Scale, Utensils } from 'lucide-react'
 import { useEffect } from 'react'
+import { backFrom } from '@/components/useBackTarget'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
@@ -11,7 +12,7 @@ import type { Measurement, Profile } from '@/lib/profiles'
 import type { TargetPeriod } from '@/lib/targetPeriods'
 import { cn } from '@/lib/utils'
 import { Link } from 'react-router'
-import { profilePath } from '@/routes/paths'
+import { profilePath, progressPath } from '@/routes/paths'
 import { useKcalProposal, type KcalProfileChange } from './useKcalProposal'
 
 type Props = {
@@ -123,7 +124,7 @@ export function KcalProposalReady({ profileHref, proposal, today, saving, error,
           <>
             Queda en{' '}
             {profileHref ? (
-              <Link to={profileHref} className="text-primary underline">
+              <Link to={profileHref} state={backFrom(progressPath(), 'Progreso')} className="text-primary underline">
                 el perfil
               </Link>
             ) : (

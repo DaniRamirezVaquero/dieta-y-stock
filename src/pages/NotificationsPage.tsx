@@ -1,6 +1,8 @@
+import { Link } from 'react-router'
 import { BellOff, Check, Smartphone, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@/auth/useAuth'
+import { backFrom } from '@/components/useBackTarget'
 import { BackLink } from '@/components/BackLink'
 import { NotificationsSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
@@ -18,7 +20,8 @@ import {
 import { PreferencesForm } from '@/pages/notifications/PreferencesForm'
 import { isNativeApp } from '@/platform/native'
 import { PUSH_DENIED, PUSH_DENIED_NATIVE, pushPlatform, type PushPlatform, type PushState } from '@/platform/push'
-import { ROUTES } from '@/routes/paths'
+import { TEXT_LINK } from '@/pages/today/textLink'
+import { profilePath, ROUTES } from '@/routes/paths'
 
 export const UNSUPPORTED_TEXT = 'Este navegador no recibe avisos. Instala la app en Android desde Chrome (menú › Instalar app).'
 // Solo en un APK sin el plugin de avisos (el de la fase 12a): hay que rehacerlo.
@@ -293,7 +296,15 @@ export function NotificationsPage({
             onDisable={disable}
             onRecheck={() => void recheck()}
           />
-          <PreferencesForm initial={state.settings} onSave={save} />
+          <PreferencesForm
+            initial={state.settings}
+            onSave={save}
+            scheduleLink={
+              <Link to={profilePath(userId)} state={backFrom(ROUTES.notifications, 'Avisos')} className={TEXT_LINK}>
+                Según tu horario de comidas
+              </Link>
+            }
+          />
         </div>
       )}
     </>

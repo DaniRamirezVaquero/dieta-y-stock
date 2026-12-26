@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   fetchFoods: vi.fn(),
   fetchDishes: vi.fn(),
   replaceDietFood: vi.fn(),
+  setFoodPresence: vi.fn(),
 }))
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
@@ -33,6 +34,7 @@ vi.mock('@/lib/foods', () => ({ fetchFoods: mocks.fetchFoods }))
 vi.mock('@/lib/foodPresence', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/foodPresence')>()),
   fetchFoodPresence: mocks.fetchFoodPresence,
+  setFoodPresence: mocks.setFoodPresence,
 }))
 vi.mock('@/lib/dishes', () => ({ fetchDishes: mocks.fetchDishes }))
 vi.mock('@/lib/replaceFood', () => ({ replaceDietFood: mocks.replaceDietFood }))
@@ -224,6 +226,51 @@ describe('StockFoodPage', () => {
     expect(await screen.findByText('Hay en casa.')).toBeInTheDocument()
     expect(screen.queryByText('Ya no queda en casa.')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Añadir al stock' })).not.toBeInTheDocument()
+  })
+
+  it('«No queda nada» pregunta y deja a cero todos los envases como consumidos', async () => {
+    mocks.setStockQuantity.mockResolvedValue(ok(null))
+    setup(FOODS.pollo.id)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'No queda nada' }))
+    expect(mocks.setStockQuantity).not.toHaveBeenCalled()
+    expect(screen.getByRole('group', { name: /Se vacían los 2 envases\. No se puede deshacer\./ })).toBeInTheDocument()
+    mocks.fetchStock.mockResolvedValue(ok([]))
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, se acabó' }))
+
+    expect(mocks.setStockQuantity.mock.calls).toEqual([
+      ['h1', 'a', 0, 'consume'],
+      ['h1', 'b', 0, 'consume'],
+    ])
+    expect(await screen.findByText(`${FOODS.pollo.name}: ya no queda nada.`)).toBeInTheDocument()
+    expect(screen.getByText('Ya no queda en casa.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'No queda nada' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
+  })
+
+  it('«No queda nada» que falla a medias lo cuenta y enseña lo que sigue en casa', async () => {
+    mocks.setStockQuantity.mockResolvedValueOnce(ok(null)).mockResolvedValueOnce({ data: null, error: { message: 'No se ha podido guardar.' } })
+    setup(FOODS.pollo.id)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'No queda nada' }))
+    mocks.fetchStock.mockResolvedValue(ok([item({ id: 'b', quantity: 310, location: 'freezer' })]))
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, se acabó' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar.')
+    expect(screen.getByText('310')).toHaveTextContent('310 g')
+  })
+
+  it('en un alimento de «hay / no hay», «No queda nada» es un toque y se deshace', async () => {
+    const fruta = { ...FOODS.zanahoria, id: 'f-fruta', name: 'Fruta', stockMode: 'presence' as const }
+    mocks.fetchFoods.mockResolvedValue(ok([fruta]))
+    mocks.fetchFoodPresence.mockResolvedValue(ok(new Map([[fruta.id, { foodId: fruta.id, inStock: true, listWeek: null }]])))
+    mocks.setFoodPresence.mockResolvedValue(ok(null))
+    setup(fruta.id)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'No queda nada' }))
+    expect(mocks.setFoodPresence).toHaveBeenCalledWith('h1', fruta.id, false)
+    await userEvent.click(await screen.findByRole('button', { name: 'Deshacer' }))
+    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', fruta.id, true)
   })
 
   it('un alimento que no existe lo dice', async () => {

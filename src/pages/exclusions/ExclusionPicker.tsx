@@ -9,7 +9,7 @@ const OTHERS = 'Otros alimentos'
 const ROLE_TEXT = { main_protein: ' · es la proteína', main_carb: ' · es el hidrato' } as const
 
 // Lo de la dieta primero, con en cuántos platos sale; lo ya marcado no aparece.
-export function pickerOptions(data: Extract<ExclusionDataState, { status: 'ready' }>, userId: string): SearchOption<string>[] {
+function pickerOptions(data: Extract<ExclusionDataState, { status: 'ready' }>, userId: string): SearchOption<string>[] {
   const marked = new Set(data.exclusions.filter((item) => item.userId === userId).map((item) => item.foodId))
   return [...data.view.catalog.foods.values()]
     .filter((food) => !food.household && !marked.has(food.id))

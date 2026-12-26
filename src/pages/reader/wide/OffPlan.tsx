@@ -15,10 +15,10 @@ export function OffPlanList({ items, onPick, className, roomy = false }: { items
           <button type="button" onClick={() => onPick(item.date)} className={cn('grid w-full grid-cols-[26px_minmax(0,1fr)_auto] items-center gap-x-2.5 text-left', FOCUS, roomy ? 'min-h-[54px]' : 'min-h-[47px]')}>
             <Chip state={item.state} />
             <span className="min-w-0">
-              <span className="block truncate text-sm font-[650]" title={item.name}>
+              <span className="block text-sm leading-[1.3] font-[650] [overflow-wrap:anywhere]">
                 {item.name}
               </span>
-              <span className="block truncate text-[12.5px] leading-tight text-muted-foreground tabular-nums">
+              <span className="block text-[12.5px] leading-tight text-muted-foreground tabular-nums">
                 {shortWeekday(item.date)} · {item.where}
               </span>
             </span>

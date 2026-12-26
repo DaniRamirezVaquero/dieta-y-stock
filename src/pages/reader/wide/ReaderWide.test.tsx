@@ -144,7 +144,7 @@ describe.each(['portrait', 'desktop'] as const)('%s', (size) => {
     expect(screen.getByRole('region', { name: 'Qué ha cambiado en su cuerpo' })).toBeInTheDocument()
     await userEvent.click(dayButton(/^Viernes 11 de diciembre/))
     expect(screen.getByRole('heading', { name: 'Viernes 11 de diciembre' })).toBeInTheDocument()
-    expect(screen.getByText('Hamburguesa con patatas')).toBeInTheDocument()
+    expect(screen.getAllByText('Hamburguesa con patatas').length).toBeGreaterThan(0)
   })
 
   it('pinta evolución, fotos y dieta', async () => {

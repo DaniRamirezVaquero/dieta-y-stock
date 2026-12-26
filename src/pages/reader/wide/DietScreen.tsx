@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { WEEKDAY_LABEL } from '@/lib/dietLabels'
 import type { ReaderReport } from '@/lib/readerReport'
-import { dietDates, dietHeadline, dietView, STATE_LABEL, type DietCell, type DietView, type MealCard } from '@/lib/readerView'
+import { targetLine, dietDates, dietHeadline, dietView, STATE_LABEL, type DietCell, type DietView, type MealCard } from '@/lib/readerView'
 import { cn } from '@/lib/utils'
 import { MARKS } from '../shared/marks'
 import type { ReaderLayout } from '../useReaderLayout'
@@ -152,6 +152,7 @@ export function DietScreen({ report, go, scope, layout }: ScreenProps & { layout
   return (
     <>
       <Header report={report} lines={[dietHeadline(report)]} sub={subtitle(report)} scope={scope} compact={portrait} />
+      {targetLine(report.target) && <p className="text-body font-[650] tabular-nums">{targetLine(report.target)}</p>}
       {view.cards.length > 0 && (
         <div className="grid grid-cols-3 gap-3.5">
           {view.cards.map((card) => (

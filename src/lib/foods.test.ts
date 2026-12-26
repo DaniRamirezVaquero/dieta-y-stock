@@ -162,9 +162,14 @@ describe('foods', () => {
       }
       expect(openDays({ openDays: '' })).toBeNull()
       expect(openDays({ openDays: ' 4 ' })).toBe(4)
-      expect(messageOf(validDraft({ openDays: '0' }))).toBe('«Abierto dura» va de 1 a 365 días.')
-      expect(messageOf(validDraft({ openDays: '400' }))).toBe('«Abierto dura» va de 1 a 365 días.')
-      expect(messageOf(validDraft({ openDays: '2,5' }))).toBe('«Abierto dura» va de 1 a 365 días.')
+      expect(messageOf(validDraft({ openDays: '0' }))).toBe('Los días que dura abierto van de 1 a 365.')
+      expect(messageOf(validDraft({ openDays: '400' }))).toBe('Los días que dura abierto van de 1 a 365.')
+      expect(messageOf(validDraft({ openDays: '2,5' }))).toBe('Los días que dura abierto van de 1 a 365.')
+    })
+
+    it('con «¿Caduca una vez abierto?» marcada faltan los días', () => {
+      expect(messageOf(validDraft({ openDays: '', openExpires: true }))).toBe('Pon cuántos días dura abierto o desmarca la casilla.')
+      expect(validateFoodDraft(validDraft({ openDays: '', openExpires: true, stockMode: 'presence' })).error).toBeNull()
     })
 
     it('manda thaw_needed según el borrador', () => {

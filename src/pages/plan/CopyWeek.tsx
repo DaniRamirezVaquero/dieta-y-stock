@@ -24,7 +24,7 @@ export function CopyWeek({ monday, busy, error, onCopy }: CopyWeekProps) {
         value={current}
         onChange={setSource}
         options={sources.map((week) => ({ value: week, label: `Semana del ${formatWeekRange(week)}` }))}
-        hint="Cambia las opciones elegidas de esta semana; lo marcado fuera no se toca."
+        hint="Cambia las opciones elegidas de hoy en adelante; lo marcado fuera no se toca."
       />
       <Button type="button" disabled={busy} onClick={() => onCopy(current)}>
         Copiar elecciones

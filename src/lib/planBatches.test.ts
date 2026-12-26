@@ -31,7 +31,7 @@ describe('optionHasDish / mealServings', () => {
 
 describe('proposeBatches', () => {
   it('propone el plato apto repetido, cocinando el día de la primera comida', () => {
-    const proposals = proposeBatches(week(), DISHES, 2)
+    const proposals = proposeBatches(week(), DISHES, 2, '2026-01-01')
     expect(proposals).toHaveLength(1)
     expect(proposals[0].dish.id).toBe(CURRY.id)
     expect(proposals[0].meals).toHaveLength(13)
@@ -46,7 +46,7 @@ describe('proposeBatches', () => {
       ],
       batches: [{ id: 'b', dishId: CURRY.id, cookOn: MONDAY, meals: [{ date: MONDAY, meal: 'lunch' }] }],
     }
-    const meals = proposeBatches(week(records), DISHES, 2)[0].meals
+    const meals = proposeBatches(week(records), DISHES, 2, '2026-01-01')[0].meals
     expect(meals).toHaveLength(11)
     expect(meals.some((meal) => meal.date === MONDAY && meal.meal === 'lunch')).toBe(false)
     expect(meals.some((meal) => meal.date === '2026-11-03' && meal.meal === 'lunch')).toBe(false)
@@ -69,19 +69,19 @@ describe('proposeBatches', () => {
       batches: [],
     }
     // Queda el curry solo en la cena del lunes y la del domingo: 2 comidas → propuesta; con una más fuera, ninguna.
-    expect(proposeBatches(week(everythingSalad), DISHES, 2)[0].meals).toHaveLength(2)
+    expect(proposeBatches(week(everythingSalad), DISHES, 2, '2026-01-01')[0].meals).toHaveLength(2)
     const oneLess = {
       ...everythingSalad,
       personChoices: [], choices: [...everythingSalad.choices, { date: '2026-11-08', meal: 'dinner' as const, optionId: 'o-ens-d' }],
     }
-    expect(proposeBatches(week(oneLess), DISHES, 2)).toEqual([])
-    expect(proposeBatches(week(), new Map([[ENSALADA.id, ENSALADA]]), 2)).toEqual([])
+    expect(proposeBatches(week(oneLess), DISHES, 2, '2026-01-01')).toEqual([])
+    expect(proposeBatches(week(), new Map([[ENSALADA.id, ENSALADA]]), 2, '2026-01-01')).toEqual([])
   })
   it('cuenta una vez un plato repetido dentro de la misma opción', () => {
     const doubled = weekDiet()
     doubled.slots[1].options[0] = option('o-curry', 'Doble curry', [CURRY.id, CURRY.id])
     const days = resolveWeek(MONDAY, [doubled], EMPTY)
-    expect(proposeBatches(days, DISHES, 2)[0].meals).toHaveLength(13)
+    expect(proposeBatches(days, DISHES, 2, '2026-01-01')[0].meals).toHaveLength(13)
   })
   it('ignora los elementos que no son platos', () => {
     const diet = weekDiet()
@@ -92,7 +92,7 @@ describe('proposeBatches', () => {
         ...option('o-curry', 'Curry', [CURRY.id]).items,
       ],
     }
-    expect(proposeBatches(resolveWeek(MONDAY, [diet], EMPTY), DISHES, 2)[0].meals).toHaveLength(13)
+    expect(proposeBatches(resolveWeek(MONDAY, [diet], EMPTY), DISHES, 2, '2026-01-01')[0].meals).toHaveLength(13)
   })
   it('ordena varias propuestas por el día de la primera comida', () => {
     const sopa = { id: 'd-sopa', name: 'Sopa', batchFriendly: true, fridgeDays: 3 }
@@ -100,7 +100,7 @@ describe('proposeBatches', () => {
     diet.slots[0] = slot('s-bk-tue', 'breakfast', 1, 2, [option('o-sopa-1', 'Sopa', [sopa.id])])
     diet.slots.push(slot('s-bk-wed', 'breakfast', 1, 3, [option('o-sopa-2', 'Sopa', [sopa.id])]))
     const days = resolveWeek(MONDAY, [diet], EMPTY)
-    const proposals = proposeBatches(days, new Map([...DISHES, [sopa.id, sopa]]), 2)
+    const proposals = proposeBatches(days, new Map([...DISHES, [sopa.id, sopa]]), 2, '2026-01-01')
     expect(proposals.map((proposal) => proposal.dish.id)).toEqual([CURRY.id, sopa.id])
     expect(proposals[1].cookOn).toBe('2026-11-03')
   })
@@ -109,7 +109,7 @@ describe('proposeBatches', () => {
     const diet = weekDiet()
     diet.slots[1].options[0] = option('o-curry', 'Mixta', [CURRY.id, sopa.id])
     const days = resolveWeek(MONDAY, [diet], EMPTY)
-    const proposals = proposeBatches(days, new Map([...DISHES, [sopa.id, sopa]]), 2)
+    const proposals = proposeBatches(days, new Map([...DISHES, [sopa.id, sopa]]), 2, '2026-01-01')
     expect(proposals.map((proposal) => proposal.dish.id)).toEqual([CURRY.id, sopa.id])
   })
 })
@@ -170,7 +170,7 @@ describe('batchSummary', () => {
 
 describe('cookDayOptions', () => {
   it('ofrece desde dos días antes hasta el mismo día', () => {
-    expect(cookDayOptions('2026-11-04')).toEqual(['2026-11-02', '2026-11-03', '2026-11-04'])
+    expect(cookDayOptions('2026-11-04', '2026-01-01')).toEqual(['2026-11-02', '2026-11-03', '2026-11-04'])
   })
 })
 
@@ -179,24 +179,24 @@ describe('cookDaysFor', () => {
 
   it('parte de la primera comida marcada, no de la primera de la propuesta', () => {
     const chosen = [meal('2026-11-05'), meal('2026-11-06')]
-    expect(cookDaysFor(chosen, '2026-11-05')).toEqual({
+    expect(cookDaysFor(chosen, '2026-11-05', '2026-01-01')).toEqual({
       options: ['2026-11-03', '2026-11-04', '2026-11-05'],
       cookOn: '2026-11-05',
     })
   })
   it('conserva el día elegido si sigue siendo válido', () => {
-    expect(cookDaysFor([meal('2026-11-05'), meal('2026-11-06')], '2026-11-04').cookOn).toBe('2026-11-04')
+    expect(cookDaysFor([meal('2026-11-05'), meal('2026-11-06')], '2026-11-04', '2026-01-01').cookOn).toBe('2026-11-04')
   })
   it('si el día elegido queda fuera, pasa al primer día válido', () => {
-    const result = cookDaysFor([meal('2026-11-05'), meal('2026-11-06')], '2026-11-02')
+    const result = cookDaysFor([meal('2026-11-05'), meal('2026-11-06')], '2026-11-02', '2026-01-01')
     expect(result.options).not.toContain('2026-11-02')
     expect(result.cookOn).toBe('2026-11-03')
   })
   it('no depende del orden de las comidas', () => {
-    expect(cookDaysFor([meal('2026-11-06'), meal('2026-11-05')], '2026-11-05').options[2]).toBe('2026-11-05')
+    expect(cookDaysFor([meal('2026-11-06'), meal('2026-11-05')], '2026-11-05', '2026-01-01').options[2]).toBe('2026-11-05')
   })
   it('sin comidas marcadas no hay días', () => {
-    expect(cookDaysFor([], '2026-11-02')).toEqual({ options: [], cookOn: '2026-11-02' })
+    expect(cookDaysFor([], '2026-11-02', '2026-01-01')).toEqual({ options: [], cookOn: '2026-11-02' })
   })
 })
 
@@ -259,5 +259,15 @@ describe('splitServings', () => {
     const meals = week().flatMap((day) => day.meals).filter((meal) => meal.meal === 'lunch')
     const split = splitServings(meals, '2026-11-02', 3, 2)
     expect(split).toEqual({ servings: 14, fresh: 2, fridge: 4, freezer: 8 })
+  })
+})
+
+describe('lo que ya pasó', () => {
+  it('no se propone ni se cocina', () => {
+    const all = proposeBatches(week(), DISHES, 2, '2026-01-01')[0].meals
+    const last = all[all.length - 1].date
+
+    expect(proposeBatches(week(), DISHES, 2, last).flatMap((item) => item.meals).every((meal) => meal.date >= last)).toBe(true)
+    expect(cookDayOptions('2026-11-04', '2026-11-03')).toEqual(['2026-11-03', '2026-11-04'])
   })
 })

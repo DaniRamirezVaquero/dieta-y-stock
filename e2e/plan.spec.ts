@@ -16,6 +16,8 @@ const awayChip = (page: Page, meal: string) => mealCard(page, meal).getByRole('b
 
 test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({ page }, testInfo) => {
   const stamp = `${testInfo.project.name}-${Date.now()}`
+  // Lunes por la mañana: lo ya pasado no se propone para tanda ni se copia, así que la prueba no depende del día.
+  await page.clock.setFixedTime(new Date(`${currentMonday()}T09:00:00`))
   await signUp(page, `plan+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
 

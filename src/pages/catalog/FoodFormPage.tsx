@@ -25,6 +25,7 @@ import { ROUTES, foodPath } from '@/routes/paths'
 import { ConfirmDelete } from './ConfirmDelete'
 import { FoodEquivalents } from './FoodEquivalents'
 import { FoodFields } from './FoodFields'
+import { foodStockCascade } from './foodStockCascade'
 import type { FoodNotice } from './foodNotice'
 import { SimilarFoodsNotice } from './SimilarFoodsNotice'
 import { useHouseholdFoods } from './useHouseholdFoods'
@@ -184,7 +185,13 @@ export function FoodFormPage() {
         />
         <FoodEquivalents foodId={draft.id} name={draft.name} change={groupChange} onChange={setGroupChange} />
         {draft.id && (
-          <ConfirmDelete label="Borrar alimento" name={draft.name} busy={deleting} onConfirm={() => void handleDelete()} />
+          <ConfirmDelete
+            label="Borrar alimento"
+            name={draft.name}
+            busy={deleting}
+            onConfirm={() => void handleDelete()}
+            loadCascade={() => foodStockCascade(householdId, draft.id as string)}
+          />
         )}
       </form>
       <LeaveGuard when={() => dirty && !leaving.current} question={LEAVE_QUESTION} />

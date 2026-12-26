@@ -7,7 +7,7 @@ type Loaded = { key: string; missing: MissingShopping }
 
 // Lo que falta comprar para hoy y mañana. `reloadKey` fuerza otra carga (al confirmar una comida cambia el stock);
 // al volver de «Compra» la pantalla se monta de nuevo y se recuenta, así que lo comprado deja de avisar. Si falla,
-// se queda sin aviso: la fila de «Hoy» sigue con lo demás.
+// se queda sin aviso: la lista de «Hoy» sigue con lo demás.
 export function useMissingShopping(
   householdId: string | null,
   today: string,

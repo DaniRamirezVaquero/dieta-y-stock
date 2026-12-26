@@ -1,5 +1,6 @@
-import { GlassWater } from 'lucide-react'
+import { Beef, GlassWater } from 'lucide-react'
 import { useContext, useEffect } from 'react'
+import { Notice } from '@/components/Notice'
 import { FitNowNoticeSkeleton } from '@/components/screenSkeletons'
 import { Button } from '@/components/ui/button'
 import { todayISO } from '@/lib/dates'
@@ -12,8 +13,10 @@ import { shakeAdditionOf } from '@/lib/mealAdditionsView'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { proteinLow } from '@/lib/proteinForecast'
 import { proteinSuggestions } from '@/lib/proteinSuggestions'
+import { cn } from '@/lib/utils'
 import { FitNowContext } from './fitNowContext'
 import { FitNowProposals } from './FitNowProposals'
+import { MEAL_NOTICE_CLASS } from './mealNoticeClass'
 import { proteinLowTitle } from './proteinLowTitle'
 import { ProteinSuggestions } from './ProteinSuggestions'
 import { doseText, type AdditionApi } from './useAdditions'
@@ -32,6 +35,7 @@ type Props = {
 
 // Aviso del mismo día (fase 36 C): la previsión de proteína queda por debajo del objetivo. Propone el batido (o subir el
 // que ya llevaba el plan) y, si ni así llega, qué añadir de lo que hay en casa. Un solo botón principal: el aviso usa «outline».
+// Es una fila de la tarjeta de comida, sin caja propia.
 export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, date, now, additions }: Props) {
   const { userId, displayName } = person.member
   const fit = useContext(FitNowContext)
@@ -64,31 +68,37 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
   const self = userId === fit?.userId
   const lead = self ? (dose ? 'O come ahora' : 'Come ahora') : dose ? 'O puede comer ahora' : 'Puede comer ahora'
 
+  const reaches = stillMissing
+    ? `a ~${formatDecimal(low.targetG - low.missingAfterShakeG, 0)}`
+    : `a ${self ? 'tu' : 'su'} objetivo`
+  const detail = [
+    `${self ? 'Tu' : 'Su'} objetivo es ${formatDecimal(low.targetG, 0)}.`,
+    dose ? `Con el batido ${self ? 'llegas' : 'llega'} ${reaches}.` : null,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
-    <div role="status" className="flex flex-col gap-2.5 rounded-card bg-warning-soft p-3 text-body text-warning-foreground">
-      <p className="flex items-start gap-2">
-        <GlassWater className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
-        <span>
-          <strong>{proteinLowTitle({ self, isToday: date === todayISO(now), name: displayName, forecastG: low.forecastG })}</strong> (objetivo {formatDecimal(low.targetG, 0)}).
-        </span>
-      </p>
-      {dose && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={additions.busy}
-          className="h-auto min-h-11 justify-start py-2 text-left whitespace-normal text-foreground"
-          onClick={() => {
-            const who = { name: displayName, meal }
-            const input = { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' as const, proposed: true }
-            if (low.upgrade) additions.raiseShake(who, input, current, doseText(dose.grams))
-            else additions.add(who, input, 'Batido')
-          }}
-        >
-          <GlassWater strokeWidth={1.9} aria-hidden />
-          {low.upgrade ? 'Subir el batido' : 'Añadir batido'} · {doseText(dose.grams)}
-        </Button>
-      )}
+    <div role="group" aria-label="Aviso de proteína" data-meal-notice className={cn('flex flex-col gap-2.5 text-body', MEAL_NOTICE_CLASS)}>
+      <Notice icon={Beef} title={proteinLowTitle({ self, isToday: date === todayISO(now), name: displayName, forecastG: low.forecastG })} detail={detail}>
+        {dose && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={additions.busy}
+            className="h-auto min-h-11 justify-start py-2 text-left whitespace-normal text-foreground"
+            onClick={() => {
+              const who = { name: displayName, meal }
+              const input = { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' as const, proposed: true }
+              if (low.upgrade) additions.raiseShake(who, input, current, doseText(dose.grams))
+              else additions.add(who, input, 'Batido')
+            }}
+          >
+            <GlassWater strokeWidth={1.9} aria-hidden />
+            {low.upgrade ? 'Subir el batido' : 'Añadir batido'} · {doseText(dose.grams)}
+          </Button>
+        )}
+      </Notice>
       {surplusLoading && <FitNowNoticeSkeleton />}
       {fit && proposals.length > 0 && (
         <div className="flex flex-col gap-2">

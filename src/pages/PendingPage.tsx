@@ -1,14 +1,17 @@
-import { CalendarRange, ChevronRight, CircleCheck } from 'lucide-react'
-import { Fragment, useEffect, useState } from 'react'
+import { CalendarRange, ChevronRight, CircleCheck, Flame } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
+import { Notice } from '@/components/Notice'
 import { PendingMealsSkeleton, PendingSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { addDays, formatDayLong, mondayOf, todayISO } from '@/lib/dates'
+import { compensationState } from '@/lib/compensationState'
+import { formatDecimal } from '@/lib/decimal'
 import { shownWarnings } from '@/lib/shownWarnings'
 import { withAutoAway } from '@/lib/mealAutoAway'
 import { MEAL_LABEL, MEAL_ORDER } from '@/lib/dietLabels'
@@ -29,6 +32,8 @@ import { useThawDone } from './today/useThawDone'
 import { useThawReminders } from './today/useThawReminders'
 
 const PENDING_FAILED = 'No se han podido cargar las comidas pendientes.'
+// Al llegar a una sección desde un aviso de «Hoy», su título no queda pegado al borde.
+const SECTION_CLASS = 'scroll-mt-(--notice-top) text-section'
 
 const dayName = (date: string, today: string) => (date === addDays(today, -1) ? 'Ayer' : formatDayLong(date))
 
@@ -113,7 +118,7 @@ function MealsSection({ state, userId, sayWhenDone, ...row }: SectionProps) {
   if (meals.length === 0 && !(onlyOthers && sayWhenDone)) return null
   return (
     <section className="flex flex-col gap-3" aria-labelledby="pending-meals">
-      <h2 id="pending-meals" className="text-section">
+      <h2 id="pending-meals" className={SECTION_CLASS}>
         Por confirmar
       </h2>
       {onlyOthers && <p className="text-body text-muted-foreground">No te falta ninguna comida por confirmar.</p>}
@@ -228,12 +233,24 @@ export function PendingPage() {
     day.status === 'ready' ? day.confirmations.reduce((count, item) => count + item.logs.length, 0) : 0,
   )
   const missingCount = missing.today.length + missing.tomorrow.length
+  // El exceso de kcal que «Hoy» propone aligerar: aquí se dice y se lleva allí.
+  const offer = day.status === 'ready' && userId ? compensationState(day, userId, today, now).offer : null
+  const hasWarnings = warnings.length > 0 || offer !== null
+  // Al llegar con #sección, se va a ella una vez, cuando lo de encima ya está pintado.
+  const arrived = useRef(false)
+  useEffect(() => {
+    if (arrived.current || !location.hash || meals.status === 'loading' || !missingLoaded) return
+    const target = document.getElementById(location.hash.slice(1))
+    if (!target) return
+    arrived.current = true
+    target.scrollIntoView?.({ block: 'start' })
+  })
   // «Casa» en una casa de varios: se dice a quién le falta cada comida.
   const wholeHouse = choosable && !mine
   // Nada que descongelar ni revisar, y nada por confirmar en la vista.
   const upToDate =
     thaw.length === 0 &&
-    warnings.length === 0 &&
+    !hasWarnings &&
     missingLoaded &&
     missingCount === 0 &&
     meals.status === 'ready' &&
@@ -266,7 +283,7 @@ export function PendingPage() {
           {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
           {thaw.length > 0 && householdId && (
             <section className="flex flex-col gap-2" aria-labelledby="pending-thaw">
-              <h2 id="pending-thaw" className="text-section">
+              <h2 id="pending-thaw" className={SECTION_CLASS}>
                 Descongelar
               </h2>
               <ThawNotice reminders={thaw} today={today} householdId={householdId} onMoved={handleMoved} />
@@ -277,21 +294,34 @@ export function PendingPage() {
           <MealsSection
             state={meals}
             userId={onlyUserId}
-            sayWhenDone={thaw.length > 0 || warnings.length > 0 || missingCount > 0}
+            sayWhenDone={thaw.length > 0 || hasWarnings || missingCount > 0}
             today={today}
             scope={scope}
             people={wholeHouse ? shown : []}
           />
-          {warnings.length > 0 && (
+          {hasWarnings && (
             <section className="flex flex-col gap-2" aria-labelledby="pending-warnings">
-              <h2 id="pending-warnings" className="text-section">
+              <h2 id="pending-warnings" className={SECTION_CLASS}>
                 Avisos de la dieta
               </h2>
-              <DayWarnings warnings={warnings} userId={userId}
-                isToday
-                // La tarjeta de otra persona solo se ve en «Casa».
-                mealLink={(meal, personId) => todayPath(today, today, meal, personId === userId ? scope : 'house')}
-              />
+              <div className="rounded-card bg-card px-3 shadow-recipiente dark:ring-1 dark:ring-border">
+                {offer && (
+                  <Notice
+                    icon={Flame}
+                    title={`Hoy vas a pasarte ~${formatDecimal(offer.forecastKcal - offer.targetKcal, 0)} kcal`}
+                    detail="Puedes aligerarlo en Hoy"
+                    to={todayPath(today, today, undefined, scope)}
+                    className={warnings.length > 0 ? 'rounded-none border-b border-border py-2.5' : 'py-2.5'}
+                  />
+                )}
+                <DayWarnings
+                  warnings={warnings}
+                  userId={userId}
+                  isToday
+                  // La tarjeta de otra persona solo se ve en «Casa».
+                  mealLink={(meal, personId) => todayPath(today, today, meal, personId === userId ? scope : 'house')}
+                />
+              </div>
             </section>
           )}
           {/* Siempre visible: el viaje puede quedar fuera de los días que se enseñan arriba. */}

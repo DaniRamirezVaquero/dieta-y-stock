@@ -33,7 +33,7 @@ test('importa una dieta, resuelve un nombre, la ve vigente y reimporta reutiliza
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
 
   // Catálogo inicial
-  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Alimentos' }).click()
   await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()
@@ -110,7 +110,7 @@ test('un plato que la dieta nombra y no existe se crea solo y se cambia por uno 
   const stamp = `${testInfo.project.name}-${Date.now()}`
   await signUp(page, `plato-falta+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
-  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Alimentos' }).click()
   await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()
@@ -179,7 +179,7 @@ test('un «o» de un elemento se importa como alternativa y se elige al terminar
   const stamp = `${testInfo.project.name}-${Date.now()}`
   await signUp(page, `alternativas+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
-  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Alimentos' }).click()
   await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()

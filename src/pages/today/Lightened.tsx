@@ -1,10 +1,12 @@
 import { Feather, Snowflake } from 'lucide-react'
+import { Notice } from '@/components/Notice'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import type { MealType } from '@/lib/dietLabels'
 import type { DayPerson } from '@/lib/dayView'
 import { confirmMealPath, FOR_ME } from '@/routes/paths'
+import { MEAL_NOTICE_CLASS } from './mealNoticeClass'
 import type { CompensationActions } from './useCompensation'
 
 // Lo de «Hoy» para una comida aligerada (issue 108).
@@ -66,13 +68,13 @@ export function ThawedLeftover({ people, meal, light }: NoteProps) {
   const own = ownSubstitution(people, meal, light)
   if (!own || own.thawed.length === 0) return null
   return (
-    <p role="status" className="flex items-start gap-2 rounded-card bg-warning-soft px-3 py-2.5 text-body text-warning-foreground">
-      <Snowflake className="size-5 shrink-0" strokeWidth={1.9} aria-hidden />
-      <span className="min-w-0 break-words">
-        <strong className="font-bold">Ya descongelado: {own.thawed.join(', ').toLocaleLowerCase('es')}.</strong> Gástalo mañana o
-        vuelve a congelarlo.
-      </span>
-    </p>
+    <div data-meal-notice className={MEAL_NOTICE_CLASS}>
+      <Notice
+        icon={Snowflake}
+        title={`Ya descongelado: ${own.thawed.join(', ').toLocaleLowerCase('es')}`}
+        detail="Gástalo mañana o vuelve a congelarlo."
+      />
+    </div>
   )
 }
 

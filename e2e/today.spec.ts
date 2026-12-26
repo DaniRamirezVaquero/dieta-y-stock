@@ -302,7 +302,7 @@ test('Si la previsión de proteína no llega al mínimo, «Hoy» propone el bati
   await page.getByRole('button', { name: /^(Confirmar|Guardar)$/ }).click()
   await expandMeals(page)
 
-  const warning = page.getByRole('status').filter({ hasText: /Hoy vas a quedarte en/ })
+  const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Hoy vas a quedarte en/ })
   await expect(warning).toBeVisible()
   await shotBoth(page, testInfo, 'aviso-batido')
   await warning.getByRole('button', { name: /^(Añadir|Subir el) batido/ }).click()
@@ -333,7 +333,7 @@ test('Si aun con el batido falta proteína, el aviso sugiere lo que hay en casa 
   await setupBatidoDay(page, testInfo, { target: '2', min: '2', pollo: true })
   await skipBreakfast(page)
 
-  const warning = page.getByRole('status').filter({ hasText: /Hoy vas a quedarte en/ })
+  const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Hoy vas a quedarte en/ })
   await expect(warning.getByText(/Aun así faltan/)).toBeVisible()
   const suggestion = warning.getByRole('button', { name: /de pechuga de pollo en la merienda/ })
   await expect(suggestion).toBeVisible()
@@ -348,7 +348,7 @@ test('Sin batido en el plan, el aviso propone «Añadir batido» y la comida lo 
   await setupBatidoDay(page, testInfo, { target: '1.6', min: '1.6', pollo: false })
   await skipBreakfast(page)
 
-  const warning = page.getByRole('status').filter({ hasText: /Hoy vas a quedarte en/ })
+  const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Hoy vas a quedarte en/ })
   await expect(warning).toBeVisible()
   await shotBoth(page, testInfo, 'anadir-batido')
   await warning.getByRole('button', { name: /^Añadir batido/ }).click()

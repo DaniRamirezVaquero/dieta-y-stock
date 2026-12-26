@@ -14,7 +14,7 @@ test('admin crea la casa y la pareja se une como consulta', async ({ page }, tes
   await signUp(page, `admin+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
 
-  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByText('Ajustes').click()
   await expect(page.getByText('Admin', { exact: true })).toBeVisible()
   const codeText = (await page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/).textContent()) ?? ''
@@ -36,7 +36,7 @@ test('admin crea la casa y la pareja se une como consulta', async ({ page }, tes
   await page.getByRole('button', { name: 'Unirme' }).click()
   await expect(page.getByRole('link', { name: 'Hoy', exact: true })).toHaveAttribute('aria-current', 'page')
 
-  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByText('Ajustes').click()
   await expect(page.getByText('Miembro', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Código para invitar')).toHaveCount(0)

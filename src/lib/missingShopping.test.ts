@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchMissingShopping, missingDetail, missingFragments, parseMissingShopping, type MissingItem } from './missingShopping'
+import { fetchMissingShopping, missingDetail, missingFragment, parseMissingShopping, type MissingItem } from './missingShopping'
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: mocks.rpc } }))
@@ -55,13 +55,10 @@ describe('missingShopping', () => {
     ).toEqual([{ name: 'Leche', meal: 'breakfast', mode: 'presence', haveGrams: 0, needGrams: null }])
   })
 
-  it('singular y plural, hoy antes que mañana, y sin pendientes no hay fragmento', () => {
-    expect(missingFragments({ today: [], tomorrow: [] })).toEqual([])
-    expect(missingFragments({ today: [item('A')], tomorrow: [item('B'), item('C'), item('D')] })).toEqual([
-      'falta 1 cosa para hoy',
-      'faltan 3 cosas para mañana',
-    ])
-    expect(missingFragments({ today: [], tomorrow: [item('A')] })).toEqual(['falta 1 cosa para mañana'])
+  it('singular y plural, y sin pendientes no hay título', () => {
+    expect(missingFragment(0, 'hoy')).toBeNull()
+    expect(missingFragment(1, 'hoy')).toBe('falta 1 cosa para hoy')
+    expect(missingFragment(3, 'mañana')).toBe('faltan 3 cosas para mañana')
   })
 
   it('el detalle usa las palabras de la notificación', () => {

@@ -212,6 +212,9 @@
     --warning-foreground: #7A3D08;
     --person-1: #2F6B4F;
     --person-2: #8A3F6B;
+    /* Dónde se pega la línea de avisos de «Hoy»: bajo la zona segura o, si la hay, bajo la franja de importación
+       (`--import-bar-height`, la mide ImportStatusBar). El `scroll-mt` de las comidas parte de aquí. */
+    --notice-top: max(calc(8px + max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px))), var(--import-bar-height, 0px));
     --chart-1: #2F6B4F;
     --chart-2: #8A3F6B;
     --chart-3: #A9560F;

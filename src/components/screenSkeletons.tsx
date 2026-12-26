@@ -500,6 +500,8 @@ export const ProfileSkeleton = () => (
     <Shell>
       <Bar className="h-9 w-36" />
       <Lines rows={3} />
+      <ButtonShape />
+      <SoftBar className="h-24 w-full rounded-inner" />
     </Shell>
     <Heading />
     <Shell>

@@ -19,3 +19,7 @@ export const SHEET_OVERLAY =
 // La hoja: entra desde abajo y sale más rápido de lo que entra.
 export const SHEET_MOTION =
   'ease-enter data-[state=open]:animate-in data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:duration-200 motion-safe:data-[state=open]:slide-in-from-bottom motion-safe:data-[state=closed]:slide-out-to-bottom motion-reduce:data-[state=open]:fade-in-0 motion-reduce:data-[state=closed]:fade-out-0'
+
+// Desplazamiento pedido por la persona: suave, salvo con «reducir movimiento».
+export const scrollBehavior = (): ScrollBehavior =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'

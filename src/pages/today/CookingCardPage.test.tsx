@@ -83,13 +83,14 @@ describe('CookingCardPage', () => {
     setup(`/ficha/${DAY}/lunch`)
 
     await screen.findByRole('heading', { level: 1, name: 'Lentejas con pollo' })
-    expect(screen.getByRole('status')).toHaveTextContent(/Pechuga de pollo: tienes un envase abierto en la nevera/)
+    expect(screen.getByText('Envase abierto de pechuga de pollo')).toBeInTheDocument()
+    expect(screen.getByText(/^En la nevera · /)).toBeInTheDocument()
   })
 
   it('sin stock la ficha no lleva avisos', async () => {
     setup(`/ficha/${DAY}/lunch`)
     await screen.findByRole('heading', { level: 1, name: 'Lentejas con pollo' })
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Envase abierto/)).not.toBeInTheDocument()
   })
 
   it('con opciones distintas enseña una ficha por opción, con quien la come', async () => {

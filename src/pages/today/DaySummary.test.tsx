@@ -92,8 +92,8 @@ describe('DaySummary', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(toggle.querySelector('.lucide-chevron-down')).toHaveClass('rotate-180')
     const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
-    expect(panel).toContainElement(screen.getAllByRole('status')[0])
-    expect(screen.getAllByRole('status')[0]).toHaveTextContent(/Ese día Daniel va a quedarse en ~\d+ g de proteína/)
+    expect(panel).toContainElement(screen.getAllByRole('listitem').at(-1)!)
+    expect(panel).toHaveTextContent(/Ese día Daniel va a quedarse en ~\d+ g de proteína/)
 
     await user.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')

@@ -134,7 +134,7 @@ test('culillos: «Usar todo» al confirmar y «¿Se acabó?» en el aviso del ab
   // Del envase usado no queda nada; el de 20 g pregunta si se acabó.
   const ask = lunch.getByRole('button', { name: '¿Se acabó?' })
   await expect(ask).toHaveCount(1)
-  await expect(lunch.getByText(/quedan 20\sg/)).toBeVisible()
+  await expect(lunch.getByText(/Quedan 20\sg/)).toBeVisible()
   if (shots) {
     await shoot(page, 'hoy-se-acabo', '/', async () => {
       await expand(page, 'Lentejas con verduras y pollo')

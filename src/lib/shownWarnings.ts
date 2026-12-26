@@ -15,6 +15,6 @@ export function shownWarnings(view: DayView, confirmations: MealConfirmation[], 
   })
 }
 
-// Lo que pide atención en la fila de «Hoy»: que la dieta traiga menos proteína a propósito no pide hacer nada, y se queda
+// Lo que pide atención en la lista de «Hoy»: que la dieta traiga menos proteína a propósito no pide hacer nada, y se queda
 // en «Pendientes».
 export const needsAttention = (warning: DayWarning): boolean => !(warning.kind === 'shortfall' && warning.reason === 'capped')

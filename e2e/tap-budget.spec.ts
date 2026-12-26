@@ -116,7 +116,7 @@ async function setup(page: Page, testInfo: { project: { name: string } }, prefix
   // Preparación (no cuenta): casa, catálogo, perfil con medida y la dieta de ejemplo desde el lunes.
   await signUp(page, `${prefix}+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
-  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Alimentos' }).click()
   await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()

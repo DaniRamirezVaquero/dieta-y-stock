@@ -3,7 +3,7 @@ import { failure, type Result } from '@/lib/result'
 import { supabase } from '@/lib/supabase'
 
 // Lo que falta comprar para hoy (almuerzo y cena) y para mañana: el mismo cálculo y alcance que la notificación de
-// «falta» (private.missing_items en el servidor, ver missing_shopping). Hoy lo enseña en su fila de avisos y
+// «falta» (private.missing_items en el servidor, ver missing_shopping). Hoy lo enseña en su lista de avisos y
 // «Pendientes» enseña el detalle.
 export type MissingItem = {
   name: string
@@ -54,16 +54,11 @@ export async function fetchMissingShopping(
   return { data: parseMissingShopping(data), error: null }
 }
 
-// «falta 1 cosa para mañana» / «faltan 3 cosas para hoy»: solo el número, sin nombres.
+// «falta 1 cosa para mañana» / «faltan 3 cosas para hoy»: el título del aviso de «Hoy».
 export function missingFragment(count: number, when: 'hoy' | 'mañana'): string | null {
   if (count === 0) return null
   return count === 1 ? `falta 1 cosa para ${when}` : `faltan ${count} cosas para ${when}`
 }
-
-export const missingFragments = (missing: MissingShopping): string[] =>
-  [missingFragment(missing.today.length, 'hoy'), missingFragment(missing.tomorrow.length, 'mañana')].filter(
-    (text): text is string => text !== null,
-  )
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 

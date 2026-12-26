@@ -26,7 +26,7 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await signUp(page, `stock+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
 
-  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Alimentos' }).click()
   await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()
@@ -131,8 +131,8 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
 
   await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
   // Sin «Abierto dura» no es un aviso: solo una nota discreta
-  const note = page.getByRole('status').filter({ hasText: /Salmón: usa el abierto en la nevera/ }).first()
-  await expect(note).toBeVisible()
+  await expect(page.getByText('Envase abierto de salmón').first()).toBeVisible()
+  await expect(page.getByText(/^En la nevera\. Usa ese antes de abrir otro\./).first()).toBeVisible()
   await takeShots(page, 'hoy-nota-abierto', scheme)
 
   // Con «Abierto dura» sí avisa, con su fecha límite
@@ -144,8 +144,8 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect(page).toHaveURL(/\/mas\/alimentos$/)
   await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
-  const notice = page.getByRole('status').filter({ hasText: /Salmón: tienes un envase abierto en la nevera · abierto hoy · gástalo/ }).first()
-  await expect(notice).toBeVisible()
+  await expect(page.getByText('Envase abierto de salmón').first()).toBeVisible()
+  await expect(page.getByText(/^En la nevera · abierto hoy · gástalo/).first()).toBeVisible()
   await takeShots(page, 'hoy-aviso', scheme)
 
   // El plato preparado de la comida avisa en «Hoy» (la ficha exige perfil y la cubre su test unitario)
@@ -157,7 +157,7 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
 
   await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
-  const prepared = page.getByRole('link', { name: 'Tienes 2 raciones preparadas en la nevera' })
+  const prepared = page.getByRole('link', { name: 'Tienes 2 raciones preparadas En la nevera' })
   await expect(prepared.first()).toBeVisible()
   await takeShots(page, 'hoy-aviso-plato', scheme)
 
@@ -206,7 +206,7 @@ test('revisar la despensa: bajar, «Se acabó» y guardar sin entrar en ninguna 
   const stamp = `${testInfo.project.name}-${Date.now()}`
   await signUp(page, `stock-revisar+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
-  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Alimentos' }).click()
   await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()

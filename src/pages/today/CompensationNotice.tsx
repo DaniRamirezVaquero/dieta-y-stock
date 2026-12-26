@@ -1,5 +1,6 @@
-import { Feather, TriangleAlert, Undo2 } from 'lucide-react'
+import { Feather, Flame, Undo2 } from 'lucide-react'
 import type { Ref } from 'react'
+import { Notice } from '@/components/Notice'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { remainingKcal, type CompensatedMeal, type Compensation } from '@/lib/compensation'
@@ -67,7 +68,7 @@ function OfferedMeal({ meal, person, catalog, times, date }: { meal: Compensated
       >
         {name}
       </span>
-      {meal.dropped && <Badge>Se quita entera</Badge>}
+      {meal.dropped && <Badge className="bg-card">Se quita entera</Badge>}
       {meal.light && <span className="text-body font-[650]">Cena ligera</span>}
       {meal.light?.items.map((item) => {
         const { units, unitName } = lineUnits(catalog, item.foodId, item.grams)
@@ -109,26 +110,23 @@ function Offer({ offer, compensation, view, person, date, now, times, onRejected
   const count = offer.meals.length
   const many = count >= COUNTED_MEALS
   const light = offer.meals.some((meal) => meal.light)
+  // Lo que la propuesta tiene de particular; lo corriente ya lo dicen la lista y el botón.
   const intro = light
-    ? 'Aligerar no basta, así que la cena pasa a una ligera con lo que hay en casa:'
+    ? ' Aligerar no basta, así que la cena pasa a una ligera con lo que hay en casa:'
     : !fits
-      ? 'Aligerar lo que queda no llega a cuadrarlo, pero lo acerca:'
+      ? ' Aligerar lo que queda no llega a cuadrarlo, pero lo acerca:'
       : many
-        ? `Puedes aligerar las ${count} comidas que quedan:`
-        : 'Puedes aligerar lo que queda:'
+        ? ` Puedes aligerar las ${count} comidas que quedan:`
+        : ''
   const action = light ? 'Aligerar y cenar ligero' : many ? `Aligerar las ${count} comidas` : 'Aligerar lo que queda'
   return (
-    <div className="flex flex-col gap-2.5 rounded-card bg-warning-soft p-3 text-warning-foreground">
-      <p className="flex items-start gap-2 text-body">
-        <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
-        <span className="min-w-0 break-words tabular-nums">
-          <strong className="font-bold">
-            Hoy vas a pasarte ~{kcal(offer.forecastKcal - offer.targetKcal)} kcal
-          </strong>{' '}
-          (acabarías en {kcal(offer.forecastKcal)}; objetivo {kcal(offer.targetKcal)}). {intro}
-        </span>
-      </p>
-      <div className="rounded-inner bg-card px-3 py-0.5 text-foreground">
+    <div className="flex flex-col gap-3 rounded-card bg-card p-3.5 text-foreground shadow-recipiente dark:ring-1 dark:ring-border">
+      <Notice
+        icon={Flame}
+        title={`Hoy vas a pasarte ~${kcal(offer.forecastKcal - offer.targetKcal)} kcal`}
+        detail={`Acabarías en ${kcal(offer.forecastKcal)} y tu objetivo es ${kcal(offer.targetKcal)}.${intro}`}
+      />
+      <div className="rounded-inner bg-secondary px-2.5 py-0.5">
         <ul>
           {offer.meals.map((meal) => (
             <OfferedMeal key={meal.meal} meal={meal} person={person} catalog={view.catalog} times={times} date={date} />
@@ -164,7 +162,7 @@ function Offer({ offer, compensation, view, person, date, now, times, onRejected
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 text-foreground"
+          className="min-h-11"
           disabled={compensation.busy}
           onClick={async () => {
             if (await compensation.reject()) onRejected()
@@ -195,11 +193,7 @@ function Status({ compensation, view, person, date, now, others }: Props) {
   if (noLongerNeeded) text = 'Ya no hace falta aligerar: puedes deshacerlo.'
   return (
     <div className="flex items-center gap-2 rounded-card bg-secondary py-2 pr-1.5 pl-3 dark:ring-1 dark:ring-border">
-      <Feather className="size-5 shrink-0" strokeWidth={1.9} aria-hidden />
-      <p className="min-w-0 flex-1 py-1 text-body break-words tabular-nums">
-        <strong className="font-bold">{title}</strong>
-        <span className="block text-muted-foreground">{text}</span>
-      </p>
+      <Notice icon={Feather} level="note" onCard title={title} detail={text} className="min-w-0 flex-1 py-1" />
       {undoable.length > 0 && (
         <Button
           type="button"
@@ -216,13 +210,30 @@ function Status({ compensation, view, person, date, now, others }: Props) {
   )
 }
 
-// El aviso de «Hoy» sobre lo que queda del día: la propuesta, o lo ya aceptado. La región viva está siempre montada.
+// El aviso de «Hoy» sobre lo que queda del día: la propuesta, o lo ya aceptado. La región viva está siempre montada y
+// solo dice qué hay, sin leer la lista entera.
 export function CompensationNotice(props: Props) {
   const { compensation, ref } = props
   const { offer, accepted, uncompensatedKcal, error } = compensation
+  const answered = !offer && (accepted !== null || uncompensatedKcal > 0)
+  const announcement = offer
+    ? 'Hay una propuesta para aligerar lo que queda.'
+    : accepted
+      ? 'Comidas aligeradas.'
+      : uncompensatedKcal > 0
+        ? 'No se puede compensar todo el exceso.'
+        : ''
   return (
-    <div ref={ref} tabIndex={-1} role="status" className="flex flex-col gap-2 outline-none empty:hidden">
-      {offer ? <Offer {...props} offer={offer} /> : (accepted || uncompensatedKcal > 0) && <Status {...props} />}
+    <div
+      ref={ref}
+      tabIndex={-1}
+      // Sin nada que enseñar no ocupa hueco, pero la región viva sigue montada.
+      className={offer || answered || error ? 'flex scroll-mt-[calc(var(--notice-top)+56px)] flex-col gap-2 outline-none' : 'sr-only'}
+    >
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      {offer ? <Offer {...props} offer={offer} /> : answered && <Status {...props} />}
       {error && (
         <p role="alert" className="text-body text-destructive">
           {error}

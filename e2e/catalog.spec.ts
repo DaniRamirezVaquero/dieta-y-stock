@@ -7,7 +7,7 @@ test('carga el catálogo, busca, abre un plato, crea y borra alimentos', async (
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
 
   // Catálogo vacío → carga inicial
-  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Alimentos' }).click()
   await expect(page.getByText('Aún no tienes alimentos')).toBeVisible()
   await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()

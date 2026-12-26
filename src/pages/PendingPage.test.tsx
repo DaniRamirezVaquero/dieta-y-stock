@@ -283,8 +283,9 @@ describe('PendingPage', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     expect(headings).toEqual(['Descongelar', 'Por confirmar', 'Avisos de la dieta'])
     const section = screen.getByRole('heading', { level: 2, name: 'Avisos de la dieta' }).closest('section') as HTMLElement
-    expect(within(section).getAllByRole('status')[0]).toHaveTextContent(/^Te faltan \d+ g de proteína hoy\./)
-    expect(within(section).getAllByRole('status')[0]).toHaveClass('bg-warning-soft')
+    // Contenido estático: en filas, sin regiones «status».
+    expect(within(section).queryByRole('status')).not.toBeInTheDocument()
+    expect(within(section).getAllByRole('listitem')[0]).toHaveTextContent(/^Te faltan \d+ g de proteína hoy/)
     expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
   })
 
@@ -293,6 +294,21 @@ describe('PendingPage', () => {
     setup()
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Avisos de la dieta' })).toBeInTheDocument()
+    await vi.waitFor(() => expect(mocks.fetchPendingMeals).toHaveBeenCalled())
+    expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+  })
+
+  it('el exceso de kcal que «Hoy» propone aligerar sale en «Avisos de la dieta», con enlace a «Hoy»', async () => {
+    const logs = [{ userId: 'u1', status: 'free' as const, awaySize: null, macros: { kcal: 1600, protein: 90, carbs: 0, fat: 0 } }]
+    mocks.fetchDayData.mockResolvedValue({
+      data: calmDay({ confirmations: [{ date: '2026-11-03', meal: 'breakfast', missing: [], logs }] }),
+      error: null,
+    })
+    setup()
+
+    const link = await screen.findByRole('link', { name: /^Hoy vas a pasarte ~[\d.]+ kcal Puedes aligerarlo en Hoy$/ })
+    expect(link).toHaveAttribute('href', '/')
+    expect(screen.getByRole('heading', { level: 2, name: 'Avisos de la dieta' })).toBeInTheDocument()
     await vi.waitFor(() => expect(mocks.fetchPendingMeals).toHaveBeenCalled())
     expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
   })

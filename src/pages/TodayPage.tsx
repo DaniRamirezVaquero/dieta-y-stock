@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { InviteCode } from '@/components/InviteCode'
 import { FloatingNotice } from '@/components/FloatingNotice'
-import { slideIn } from '@/components/motion'
+import { scrollBehavior, slideIn } from '@/components/motion'
 import { useSlideDirection } from '@/components/slideDirection'
 import { useFirstLoad } from '@/components/useFirstLoad'
 import { TodaySkeleton, TodaySubtitleSkeleton } from '@/components/Skeleton'
@@ -219,7 +219,8 @@ export function TodayPage() {
       : null
   const isToday = date === today
   const me = day.status === 'ready' ? shown.find((person) => person.member.userId === userId) : undefined
-  // El aviso va justo encima de la primera comida que queda; sin ninguna, al final.
+  // El aviso va justo encima de la primera comida que queda (o debajo, si es la de «Ahora», para que se vea al abrir);
+  // sin ninguna, al final.
   const noticeMeal = day.status === 'ready' && me ? firstPendingMeal(day, me, confirmations, date) : null
   const notice =
     day.status === 'ready' && me && compensation && (compensation.offer || noticeMeal || compensation.uncompensatedKcal > 0) ? (
@@ -270,6 +271,24 @@ export function TodayPage() {
   // Puede fallar si las confirmaciones cambian la real; el scroll final corrige unos píxeles.
   const estimatedMeal = requestedMeal ?? (isToday ? currentMeal(MEAL_ORDER, now, mealTimes) : null)
   const estimatedIndex = estimatedMeal ? MEAL_ORDER.indexOf(estimatedMeal) : null
+  // Los avisos de la lista que se arreglan en esta misma pantalla. Cada toque es una petición nueva, aunque se repita.
+  const [goTo, setGoTo] = useState<{ meal: MealType } | null>(null)
+  const openMeal = (meal: MealType) => {
+    if (!isMealOpen(meal)) toggleMeal(meal)
+    setGoTo({ meal })
+  }
+  useEffect(() => {
+    if (!goTo) return
+    const card = document.getElementById(`meal-${date}-${goTo.meal}`)
+    card?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    card?.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true })
+    // Solo al pedirlo: cambiar de día no repite el viaje.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo])
+  const goToCompensation = () => {
+    compensationNotice.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    compensationNotice.current?.focus({ preventScroll: true })
+  }
   const thaw = useThawReminders({
     householdId,
     userId,
@@ -291,6 +310,9 @@ export function TodayPage() {
         scope={scope}
         userId={mine ? userId : null}
         selfId={userId}
+        offer={notice ? (compensation?.offer ?? null) : null}
+        onLighten={goToCompensation}
+        onMeal={openMeal}
       />
     ) : null
 
@@ -328,7 +350,9 @@ export function TodayPage() {
         </Button>
       )}
       {/* Sin dieta para hoy sigue quedando lo pendiente de días anteriores. */}
-      {day.status === 'ready' && day.menu.length === 0 && pendingRow && <div className="mb-2 empty:hidden">{pendingRow}</div>}
+      {day.status === 'ready' && day.menu.length === 0 && pendingRow && (
+        <div className="mb-2 flex flex-col gap-2 empty:hidden">{pendingRow}</div>
+      )}
       {day.status === 'ready' && day.menu.length === 0 && (
         <NoDietCard hasDiets={day.hasDiets} isToday={date === today} back={todayLink} />
       )}
@@ -387,7 +411,9 @@ export function TodayPage() {
               }
               const entry = day.menu.find((candidate) => candidate.meal === row.meal)
               if (!entry) return []
-              const before = entry.meal === noticeMeal && notice ? [notice] : []
+              const here = entry.meal === noticeMeal && notice ? [notice] : []
+              const before = entry.meal === nowMeal ? [] : here
+              const after = entry.meal === nowMeal ? here : []
               // Quitada para quienes se ven y sin nada más en ella (batido o añadidos): solo dice que no hace falta.
               const dropped = shown.every(
                 (person) =>
@@ -410,6 +436,7 @@ export function TodayPage() {
                     mine={mine}
                     confirmable={isConfirmable(date, entry.meal, now, mealTimes)}
                   />,
+                  ...after,
                 ]
               }
               return [
@@ -449,6 +476,7 @@ export function TodayPage() {
                 onToggle={() => toggleMeal(entry.meal)}
                 light={light}
               />,
+              ...after,
               ]
             })}
             {noticeMeal === null && notice}

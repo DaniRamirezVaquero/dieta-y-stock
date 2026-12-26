@@ -1,10 +1,11 @@
-import { TriangleAlert } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Beef } from 'lucide-react'
 import { Link } from 'react-router'
+import { Notice } from '@/components/Notice'
+import { Button } from '@/components/ui/button'
 import { formatDecimal } from '@/lib/decimal'
-import type { DayWarning } from '@/lib/dayWarnings'
+import { shakeReason, type DayWarning } from '@/lib/dayWarnings'
 import type { ShortfallReason } from '@/lib/dayPortions'
-import { MEAL_LABEL, mealWithArticle, type MealType } from '@/lib/dietLabels'
+import { mealWithArticle, type MealType } from '@/lib/dietLabels'
 import { proteinLowTitle } from './proteinLowTitle'
 
 type Voice = {
@@ -21,49 +22,6 @@ function reasonText(reason: ShortfallReason, hasShake: boolean, { self, isToday 
   return `Los platos ya llevan la ración máxima${hasShake ? ' y ya cuenta el batido' : ''}. Consulta con ${self ? 'tu' : 'su'} nutricionista o añade proteína a mano.`
 }
 
-function warningContent(warning: DayWarning, voice: Voice, mealLink?: MealLink): ReactNode {
-  const { self, isToday } = voice
-  if (warning.kind === 'shortfall') {
-    const missing = `${formatDecimal(warning.grams, 0)} g de proteína ${isToday ? 'hoy' : 'ese día'}`
-    return (
-      <>
-        {self ? (
-          <strong>Te faltan {missing}.</strong>
-        ) : (
-          <>
-            A <strong>{warning.name}</strong> le faltan {missing}.
-          </>
-        )}{' '}
-        {reasonText(warning.reason, warning.hasShake, voice)}
-      </>
-    )
-  }
-  if (warning.kind === 'protein_low') {
-    return (
-      <>
-        <strong>{proteinLowTitle({ ...voice, name: warning.name, forecastG: warning.forecastG })}</strong> (objetivo{' '}
-        {formatDecimal(warning.targetG, 0)}).
-        {mealLink && (
-          <>
-            {/* En su propia línea: dentro del párrafo, sus 44 px abrían el interlineado. */}
-            <Link to={mealLink(warning.meal, warning.userId)} className="-mb-2 flex min-h-11 w-fit items-center font-[650] underline">
-              Ver {mealWithArticle(warning.meal)}
-            </Link>
-          </>
-        )}
-      </>
-    )
-  }
-  const day = isToday ? 'hoy' : 'ese día'
-  const why =
-    warning.reason === 'free' ? `${mealWithArticle(warning.meal)} de ${day} es libre` : `la dieta no tiene ${MEAL_LABEL[warning.meal].toLowerCase()} ${day}`
-  return (
-    <>
-      <strong>{self ? 'Tu batido' : `El batido de ${warning.name}`} no se ha añadido:</strong> {why}.
-    </>
-  )
-}
-
 type MealLink = (meal: MealType, userId: string) => string
 
 type Props = {
@@ -75,20 +33,50 @@ type Props = {
   mealLink?: MealLink
 }
 
-// Bloques de aviso de la dieta del día (sin controles, así que cada uno es una región «status»).
+function content(warning: DayWarning, voice: Voice) {
+  const { self, isToday } = voice
+  if (warning.kind === 'shortfall') {
+    const missing = `${formatDecimal(warning.grams, 0)} g de proteína ${isToday ? 'hoy' : 'ese día'}`
+    return {
+      icon: Beef,
+      // La dieta trae menos a propósito: no pide hacer nada.
+      level: warning.reason === 'capped' ? ('note' as const) : ('attention' as const),
+      title: self ? `Te faltan ${missing}` : `A ${warning.name} le faltan ${missing}`,
+      detail: reasonText(warning.reason, warning.hasShake, voice),
+    }
+  }
+  if (warning.kind === 'protein_low') {
+    return {
+      icon: Beef,
+      level: 'attention' as const,
+      title: proteinLowTitle({ ...voice, name: warning.name, forecastG: warning.forecastG }),
+      detail: `${self ? 'Tu' : 'Su'} objetivo es ${formatDecimal(warning.targetG, 0)}.`,
+    }
+  }
+  const reason = shakeReason(warning, isToday)
+  return {
+    icon: Beef,
+    level: 'attention' as const,
+    title: `${self ? 'Tu batido' : `El batido de ${warning.name}`} no se ha añadido`,
+    detail: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`,
+  }
+}
+
+// Los avisos de la dieta del día, en filas; el recipiente lo pone quien la usa.
 export function DayWarnings({ warnings, userId, isToday, mealLink }: Props) {
   return (
-    <>
+    <ul className="flex flex-col divide-y divide-border">
       {warnings.map((warning) => (
-        <p
-          key={warning.key}
-          role="status"
-          className="flex items-start gap-2 rounded-card bg-warning-soft p-3 text-body text-warning-foreground"
-        >
-          <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
-          <span>{warningContent(warning, { self: warning.userId === userId, isToday }, mealLink)}</span>
-        </p>
+        <li key={warning.key} className="py-2.5">
+          <Notice {...content(warning, { self: warning.userId === userId, isToday })}>
+            {warning.kind === 'protein_low' && mealLink && (
+              <Button asChild variant="outline" className="min-h-11 text-foreground">
+                <Link to={mealLink(warning.meal, warning.userId)}>Ver {mealWithArticle(warning.meal)}</Link>
+              </Button>
+            )}
+          </Notice>
+        </li>
       ))}
-    </>
+    </ul>
   )
 }

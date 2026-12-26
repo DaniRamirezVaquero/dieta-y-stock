@@ -36,6 +36,7 @@ import { fromGramsOf, isDropped, lineKeyOf } from './compensationView'
 import { FreeMealSizes } from './FreeMealSizes'
 import { InsteadOf, LightenedBar, ThawedLeftover, type Lightened } from './Lightened'
 import { MealConfirmation } from './MealConfirmation'
+import { MEAL_NOTICE_CLASS } from './mealNoticeClass'
 import { MealSwitch } from './MealSwitch'
 import { MealToggle } from './MealToggle'
 import { missingWithoutAddedShake, recalculatedDose } from '@/lib/proteinForecast'
@@ -603,7 +604,7 @@ export function MealCard({
   const struckDish = !emptyNoPlan && stamped && !entry.isFree && people.every((item) => notPlanned(item.member.userId))
 
   const cardClass = cn(
-    'relative flex scroll-mb-24 scroll-mt-[calc(76px+max(env(safe-area-inset-top),var(--safe-area-inset-top,0px)))] flex-col gap-2.5 rounded-card p-3.5',
+    'relative flex scroll-mb-24 scroll-mt-[calc(var(--notice-top)+68px)] flex-col gap-2.5 rounded-card p-3.5',
     finished ? 'bg-secondary dark:ring-1 dark:ring-border' : 'bg-card dark:ring-1 dark:ring-border',
     // Terminada va sin sombra; solo el anillo de «Ahora» se conserva.
     isNow ? 'shadow-ahora' : finished ? 'shadow-none' : 'shadow-recipiente',
@@ -697,7 +698,13 @@ export function MealCard({
           {mixed && !finished && <WhoEatsWhat groups={groups} />}
           {/* Sin comer no se gasta nada: los avisos de stock son de la casa y viven en «Pendientes». */}
           {/* De un día pasado, igual que ya confirmada: «usa el abierto» era para antes de cocinar. */}
-          {!uneaten && <StockNotices notices={complete || date < todayISO(now) ? afterMealNotices(notices) : notices} finish={finishPack} />}
+          {!uneaten && <StockNotices
+              notices={complete || date < todayISO(now) ? afterMealNotices(notices) : notices}
+              finish={finishPack}
+              onCard={finished}
+              className={cn(MEAL_NOTICE_CLASS, 'py-0')}
+              inMeal
+            />}
           {date >= todayISO(now) &&
             people
               // Con la propuesta de aligerar delante, su proteína espera (ver `shownWarnings`).

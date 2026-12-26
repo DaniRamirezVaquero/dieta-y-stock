@@ -43,31 +43,32 @@ function setup(notices: StockNotice[], finish?: Parameters<typeof StockNotices>[
 describe('StockNotices', () => {
   it('no pinta nada sin avisos', () => {
     setup([])
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(document.body.textContent).toBe('')
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('el envase abierto no depende del género del alimento', () => {
     setup([opened({ foodName: 'Pechuga de pollo', location: 'fridge', text: 'abierto hace 5 días', low: false })])
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Pechuga de pollo: tienes un envase abierto en la nevera · abierto hace 5 días',
-    )
+    expect(screen.getByText('Envase abierto de pechuga de pollo')).toBeInTheDocument()
+    expect(screen.getByText('En la nevera · abierto hace 5 días · gástalo antes del jueves')).toBeInTheDocument()
   })
 
   it('si la nevera no llega, el abierto del congelador dice solo lo que falta', () => {
     setup([opened({ foodName: 'Pollo', location: 'freezer', perishable: false, deadline: null, deadlineText: null, low: false, missing: 150 })])
-    expect(screen.getByRole('status')).toHaveTextContent('Pollo: usa el abierto en el congelador · faltan 150 g')
+    expect(screen.getByText('En el congelador. Usa ese antes de abrir otro. Faltan 150 g.')).toBeInTheDocument()
   })
 
   it('un abierto que no se estropea es una nota discreta, sin color de aviso', () => {
     setup([opened({ perishable: false, deadline: null, deadlineText: null, low: false })])
-    expect(screen.getByRole('status')).toHaveTextContent('Arroz: usa el abierto en la despensa')
-    expect(screen.getByRole('status').closest('div')).not.toHaveClass('bg-warning-soft')
+    expect(screen.getByText('En la despensa. Usa ese antes de abrir otro.')).toBeInTheDocument()
+    expect(document.querySelector('.bg-warning-soft')).toBeNull()
   })
 
   it('con fecha límite lo dice', () => {
     setup([opened({ low: false })])
-    expect(screen.getByRole('status')).toHaveTextContent('Arroz: tienes un envase abierto en la despensa · abierto hoy · gástalo antes del jueves')
+    expect(screen.getByText('Envase abierto de arroz')).toBeInTheDocument()
+    expect(screen.getByText('En la despensa · abierto hoy · gástalo antes del jueves')).toBeInTheDocument()
+    expect(document.querySelector('.bg-warning-soft')).not.toBeNull()
   })
 
   it('si queda poco lo dice y ofrece darlo por acabado', async () => {
@@ -75,7 +76,7 @@ describe('StockNotices', () => {
     const notice = opened()
     setup([notice], { ...idle, onFinish })
 
-    expect(screen.getByRole('status')).toHaveTextContent('abierto hoy · gástalo antes del jueves · quedan 30 g')
+    expect(screen.getByText(/abierto hoy · gástalo antes del jueves · quedan 30\sg/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '¿Se acabó?' }))
     expect(onFinish).not.toHaveBeenCalled()
     expect(screen.getByRole('group')).toHaveAccessibleName(/Lo que queda \(30\sg\).*No se puede deshacer/)
@@ -104,7 +105,7 @@ describe('StockNotices', () => {
 
   it('con un solo envase de plato enlaza a él', () => {
     setup([prepared()])
-    expect(screen.getByRole('link', { name: 'Tienes 3 raciones preparadas en el congelador' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Tienes 3 raciones preparadas En el congelador' })).toHaveAttribute(
       'href',
       '/stock/p1',
     )
@@ -112,7 +113,7 @@ describe('StockNotices', () => {
 
   it('con varios envases enlaza a la lista del sitio y el singular concuerda', () => {
     setup([prepared({ servings: 1, itemIds: ['p1', 'p2'] })])
-    const link = screen.getByRole('link', { name: 'Tienes 1 ración preparada en el congelador' })
+    const link = screen.getByRole('link', { name: 'Tienes 1 ración preparada En el congelador' })
     expect(link).toHaveAttribute('href', '/stock?sitio=freezer')
   })
 

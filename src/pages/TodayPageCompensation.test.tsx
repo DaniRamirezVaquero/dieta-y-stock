@@ -86,8 +86,9 @@ afterEach(() => vi.useRealTimers())
 describe('TodayPage · aligerar un exceso', () => {
   it('ofrece aligerar; «Hoy no» lo calla con un «Deshacer»', async () => {
     setup(excess())
-    expect(await screen.findByText(/Hoy vas a pasarte ~/)).toBeInTheDocument()
-    expect(screen.getByText('El día queda en')).toBeInTheDocument()
+    // El título sale en la lista de arriba y en la propuesta.
+    expect(await screen.findByText('El día queda en')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Hoy vas a pasarte ~/ })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Hoy no' }))
     expect(saveCompensation).toHaveBeenLastCalledWith('h1', 'u1', DAY, { choice: 'rejected' })
     expect(await screen.findByText('Vale, hoy se queda como está.')).toBeInTheDocument()
@@ -98,7 +99,9 @@ describe('TodayPage · aligerar un exceso', () => {
   it('con la propuesta delante no pide a la vez añadir proteína', async () => {
     const short = dayData().profiles.map((profile) => (profile.userId === 'u1' ? { ...profile, proteinGPerKg: 3.5 } : profile))
     setup(excess(1600, { profiles: short }))
-    expect(await screen.findByText(/Hoy vas a pasarte ~/)).toBeInTheDocument()
+    // El título sale en la lista de arriba y en la propuesta.
+    expect(await screen.findByText('El día queda en')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Hoy vas a pasarte ~/ })).toBeInTheDocument()
     for (const toggle of document.querySelectorAll<HTMLElement>('article button[aria-expanded="false"]')) await userEvent.click(toggle)
     expect(screen.queryByText(/Hoy vas a quedarte en/)).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /falta proteína/i })).not.toBeInTheDocument()
@@ -189,7 +192,7 @@ describe('TodayPage · cena ligera', () => {
     expect(screen.getByRole('heading', { name: 'Yogur proteico natural' })).toBeInTheDocument()
     expect(screen.getByText('Cena ligera')).toBeInTheDocument()
     expect(screen.getByText('En lugar de: Salmón con patata. Lo que no uses sigue en tu stock.')).toBeInTheDocument()
-    expect(await screen.findByText('Ya descongelado: salmón.')).toBeInTheDocument()
+    expect(await screen.findByText('Ya descongelado: salmón')).toBeInTheDocument()
     const dinner = document.getElementById(`meal-${DAY}-dinner`)!
     await userEvent.click(within(dinner).getByRole('button', { name: 'Volver a lo normal' }))
     const saved = vi.mocked(saveCompensation).mock.lastCall![3].compensation

@@ -202,9 +202,9 @@
       "name": "Aviso",
       "kind": "custom",
       "refersTo": "alert-warning",
-      "description": "Algo pide atención.",
-      "html": "<div class=\"ds-alert\" role=\"status\"><b>Descongela esta noche</b> la merluza para la cena de mañana.</div>",
-      "css": ".ds-alert{padding:11px 12px;border-radius:20px;background:#FBEBD9;color:#7A3D08;font:400 13.5px/1.4 Figtree,system-ui,sans-serif}"
+      "description": "Círculo con icono, título y detalle; en calabaza si pide hacer algo y neutro si solo informa.",
+      "html": "<div class=\"ds-alert\"><span class=\"ds-alert-icon\" aria-hidden=\"true\">❄</span><span><b>Descongela merluza</b><small>Para la cena de mañana</small></span></div>",
+      "css": ".ds-alert{display:flex;gap:10px;padding:10px 12px;border-radius:20px;background:#FFFFFF;color:#17211B;font:650 15px/1.3 Figtree,system-ui,sans-serif;box-shadow:0 2px 8px -2px rgba(16,24,20,.10)}.ds-alert-icon{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;border-radius:999px;background:#FBEBD9;color:#A9560F}.ds-alert small{display:block;font:400 12.5px/1.4 Figtree,system-ui,sans-serif;color:#4C5A50}"
     },
     {
       "name": "Confirmar en el sitio",

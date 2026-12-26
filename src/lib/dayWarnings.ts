@@ -1,5 +1,5 @@
 import { SHORTFALL_SHOW_G, type DayPortions, type ShortfallReason } from '@/lib/dayPortions'
-import type { MealType } from '@/lib/dietLabels'
+import { MEAL_LABEL, mealWithArticle, type MealType } from '@/lib/dietLabels'
 import { isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { belowProteinTarget } from '@/lib/targetTolerance'
@@ -93,7 +93,22 @@ function shakeText({ self, others }: ReturnType<typeof peopleOf>): string {
   return others.length === 0 ? 'batido sin añadir' : `batido sin añadir a ${list(['ti', ...others.map((name) => `a ${name}`)])}`
 }
 
-// Resumen en minúscula para la fila de «Hoy» («te falta proteína · batido sin añadir a Ana»). Que el plan no llegue o que
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const oneOf = (self: boolean, name: string) => ({ self, others: self ? [] : [name] })
+
+// El título del aviso de una persona, con la misma voz que el resumen.
+export const proteinTitle = (self: boolean, name: string): string => capitalize(proteinText(oneOf(self, name)))
+export const shakeTitle = (self: boolean, name: string): string => capitalize(shakeText(oneOf(self, name)))
+
+// Por qué no se ha podido añadir el batido: «el almuerzo de hoy es libre».
+export function shakeReason(warning: Extract<DayWarning, { kind: 'shake' }>, isToday: boolean): string {
+  const day = isToday ? 'hoy' : 'ese día'
+  return warning.reason === 'free'
+    ? `${mealWithArticle(warning.meal)} de ${day} es libre`
+    : `la dieta no tiene ${MEAL_LABEL[warning.meal].toLowerCase()} ${day}`
+}
+
+// Resumen en minúscula de los avisos de otro día («te falta proteína · batido sin añadir a Ana»). Que el plan no llegue o que
 // el día vaya a quedarse corto es lo mismo para quien lo lee: falta proteína. El batido sin añadir de quien ya sale
 // por la proteína no se repite: es su causa, y «Pendientes» lo explica.
 export function warningsFragment(warnings: DayWarning[], selfId: string | null): string | null {

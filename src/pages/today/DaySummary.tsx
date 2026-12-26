@@ -99,7 +99,7 @@ function WarningsToggle({ warnings, userId }: { warnings: DayWarning[]; userId: 
         <span className="min-w-0 flex-1">{capitalize(fragment)}</span>
         <ChevronDown className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')} strokeWidth={1.9} aria-hidden />
       </button>
-      <div id={panelId} hidden={!open} className="flex flex-col gap-2 pb-1">
+      <div id={panelId} hidden={!open} className="flex flex-col pb-1">
         {open && <DayWarnings warnings={warnings} userId={userId} isToday={false} />}
       </div>
     </div>
@@ -296,7 +296,7 @@ type Props = {
 }
 
 export function DaySummary({ view, people, menu, confirmations, date, now, isToday, userId = null }: Props) {
-  // Hoy los avisos van a la fila flotante y a «Pendientes»; en un día futuro, dentro de la tarjeta (con la misma
+  // Hoy los avisos van a la lista de avisos y a «Pendientes»; en un día futuro, dentro de la tarjeta (con la misma
   // previsión que las tarjetas de comida). Lo pasado ya no se puede arreglar: no avisa.
   const warnings = date > todayISO(now) ? todayWarnings({ ...view, people, menu }, confirmations, date, now) : []
 

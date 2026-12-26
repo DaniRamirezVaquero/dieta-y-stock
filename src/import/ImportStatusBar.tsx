@@ -1,5 +1,5 @@
 import { CircleCheck, LoaderCircle, TriangleAlert, X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { ProgressBar } from '@/components/ProgressBar'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -14,7 +14,26 @@ const BAR_CLASS = 'relative overflow-hidden rounded-card p-1.5 pl-3 shadow-recip
 
 // Pegajosa y con fondo sólido: «Hoy» desplaza la pantalla hasta la comida actual y la franja no debe quedar fuera de la vista.
 function Sticky({ children }: { children: ReactNode }) {
-  return <div className="sticky top-0 z-10 -mx-4 -mt-2 mb-2 bg-background px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">{children}</div>
+  const ref = useRef<HTMLDivElement>(null)
+  // Su alto real, para que lo demás que se pega arriba quede debajo y no tapado.
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const root = document.documentElement.style
+    const measure = () => root.setProperty('--import-bar-height', `${node.offsetHeight}px`)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => {
+      observer.disconnect()
+      root.removeProperty('--import-bar-height')
+    }
+  }, [])
+  return (
+    <div ref={ref} className="sticky top-0 z-10 -mx-4 -mt-2 mb-2 bg-background px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+      {children}
+    </div>
+  )
 }
 
 const linkClass = (primary: boolean) => cn(buttonVariants({ variant: primary ? 'default' : 'outline' }), 'shrink-0')

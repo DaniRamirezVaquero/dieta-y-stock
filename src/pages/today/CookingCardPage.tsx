@@ -198,6 +198,7 @@ function CookingCardContent({ day, date, meal }: ContentProps) {
       />
       <div className="flex flex-col gap-2">
         <StockNotices
+          className="rounded-card bg-card px-3 shadow-recipiente dark:ring-1 dark:ring-border"
           notices={stockNotices(
             entry,
             day,

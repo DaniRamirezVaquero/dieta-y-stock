@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Compensation } from '@/lib/compensation'
 import type { DayWarning } from '@/lib/dayWarnings'
 import type { MissingItem, MissingShopping } from '@/lib/missingShopping'
 import type { PendingMeal } from '@/lib/pendingMeals'
@@ -33,221 +35,189 @@ const shortfall = (name: string): DayWarning => ({
 })
 const shake = (name: string): DayWarning => ({ key: `${name}-shake`, userId: name, name, kind: 'shake', meal: 'snack', reason: 'free' })
 
-function setup(
-  pending: PendingMeal[] | null,
-  thaw: ThawReminder[],
-  reloadKey = 0,
-  warnings: DayWarning[] = [],
-  who: { scope: 'mine' | 'house'; userId: string | null } = { scope: 'mine', userId: null },
-  missing: MissingShopping = missingOf([], []),
-) {
+const offer = { forecastKcal: 2510, targetKcal: 2200, afterKcal: 2200, meals: [] } as unknown as Compensation
+const protein = (userId: string, name: string): DayWarning => ({
+  key: `${userId}-low`, userId, name, kind: 'protein_low', meal: 'snack', forecastG: 96, targetG: 140,
+})
+
+type Extra = {
+  warnings?: DayWarning[]
+  who?: { scope: 'mine' | 'house'; userId: string | null }
+  missing?: MissingShopping
+  offer?: Compensation | null
+  today?: string
+}
+
+const onLighten = vi.fn()
+const onMeal = vi.fn()
+
+function setup(pending: PendingMeal[] | null, thaw: ThawReminder[], extra: Extra = {}) {
+  const { warnings = [], who = { scope: 'mine', userId: null }, missing = missingOf([], []), offer = null, today = '2026-11-13' } = extra
   mocks.fetchPendingMeals.mockResolvedValue(pending ? { data: pending, error: null } : { data: null, error: { message: 'x' } })
   mocks.fetchMissingShopping.mockResolvedValue({ data: missing, error: null })
   const ui = (key: number) => (
     <MemoryRouter>
-      <PendingSummary householdId="h1" today="2026-11-13" thaw={thaw} warnings={warnings} reloadKey={key} selfId="u1" {...who} />
+      <PendingSummary
+        householdId="h1"
+        today={today}
+        thaw={thaw}
+        warnings={warnings}
+        offer={offer}
+        onLighten={onLighten}
+        onMeal={onMeal}
+        reloadKey={key}
+        selfId="u1"
+        {...who}
+      />
     </MemoryRouter>
   )
-  const view = render(ui(reloadKey))
+  const view = render(ui(0))
   return { rerender: (key: number) => view.rerender(ui(key)) }
+}
+
+const list = () => screen.findByRole('region', { name: 'Avisos de hoy' })
+const rows = async () => within(await list()).getAllByRole('listitem').map((item) => item.textContent)
+
+// La línea fija depende de IntersectionObserver: se maneja a mano.
+let intersect: (past: boolean) => void = () => {}
+class FakeObserver {
+  constructor(callback: IntersectionObserverCallback) {
+    intersect = (past) =>
+      act(() => callback([{ isIntersecting: !past, boundingClientRect: { top: past ? -300 : 100 } } as IntersectionObserverEntry], this as never))
+  }
+  observe() {}
+  disconnect() {}
 }
 
 describe('PendingSummary', () => {
   beforeEach(() => {
     mocks.fetchPendingMeals.mockReset()
     mocks.fetchMissingShopping.mockReset()
+    onLighten.mockReset()
+    onMeal.mockReset()
+    vi.stubGlobal('IntersectionObserver', FakeObserver)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('un aviso por fila, por urgencia, con tres a la vista y el resto en «Ver los N avisos»', async () => {
+    setup([meal('2026-11-12')], thawOf('Salmón'), { offer, warnings: [protein('u1', 'Dani')], missing: missingOf(['Leche'], []) })
+    await screen.findByRole('link', { name: 'Ver los 5 avisos' })
+    expect(await rows()).toEqual([
+      'Descongela salmón Para el almuerzo de hoy',
+      'Falta 1 cosa para hoy Leche',
+      'Hoy vas a pasarte ~310 kcal Puedes aligerar lo que queda',
+    ])
+    expect(screen.getByRole('link', { name: 'Ver los 5 avisos' })).toHaveAttribute('href', '/pendientes')
   })
 
-  const split = [meal('2026-11-11', 'u1'), meal('2026-11-12', 'u2')]
+  it('con tres o menos salen todos, sin «Ver los N»', async () => {
+    setup([meal('2026-11-12'), meal('2026-11-11')], thawOf('Salmón'))
+    expect(await screen.findByRole('link', { name: '2 comidas por confirmar De días anteriores' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Ver los/ })).not.toBeInTheDocument()
+  })
+
+  it('cada fila lleva a su arreglo', async () => {
+    setup([meal('2026-11-12')], thawOf('Salmón'), { missing: missingOf(['Leche'], []) })
+    expect(await screen.findByRole('link', { name: /Descongela salmón/ })).toHaveAttribute('href', '/pendientes#pending-thaw')
+    expect(await screen.findByRole('link', { name: /Falta 1 cosa/ })).toHaveAttribute('href', '/compra?semana=2026-11-09&alcance=dieta')
+    expect(await screen.findByRole('link', { name: /por confirmar/ })).toHaveAttribute('href', '/pendientes#pending-meals')
+  })
+
+  it('el exceso y la proteína se arreglan en la misma pantalla, también al segundo toque', async () => {
+    setup([], [], { offer, warnings: [protein('u1', 'Dani')] })
+    await userEvent.click(await screen.findByRole('button', { name: /pasarte ~310 kcal/ }))
+    expect(onLighten).toHaveBeenCalledTimes(1)
+    const row = screen.getByRole('button', { name: 'Te falta proteína Vas a quedarte en ~96 g de 140' })
+    await userEvent.click(row)
+    await userEvent.click(row)
+    expect(onMeal).toHaveBeenNthCalledWith(2, 'snack')
+  })
+
+  it('de otra persona, en tercera persona', async () => {
+    setup([], [], { warnings: [protein('u2', 'Ana')], who: { scope: 'house', userId: null } })
+    expect(await screen.findByRole('button', { name: 'Falta proteína a Ana Va a quedarse en ~96 g de 140' })).toBeInTheDocument()
+  })
+
+  it('lo que falta sin cubrir y el batido llevan a sus avisos de «Pendientes», sin repetir persona', async () => {
+    setup([], [], { warnings: [shortfall('Dani'), shake('Dani'), shake('Ana')] })
+    expect(await screen.findByRole('link', { name: 'Falta proteína a Dani Le faltan 41 g hoy' })).toHaveAttribute('href', '/pendientes#pending-warnings')
+    expect(screen.getByRole('link', { name: /Batido sin añadir a Ana La merienda de hoy es libre/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Batido sin añadir a Dani/ })).not.toBeInTheDocument()
+  })
+
+  it('hoy y mañana van en una sola fila, con dos nombres como mucho', async () => {
+    setup([], [], { missing: missingOf(['Pimiento rojo', 'Leche', 'Huevos'], ['Pan']) })
+    expect(await rows()).toEqual(['Faltan 3 cosas para hoy Pimiento rojo, leche y 1 más · mañana, 1 cosa'])
+  })
+
+  it('solo mañana, en la semana de mañana', async () => {
+    // Domingo: mañana ya es la semana siguiente.
+    setup([], [], { today: '2026-11-15', missing: missingOf([], ['Pechuga', 'Huevos']), who: { scope: 'house', userId: null } })
+    const row = await screen.findByRole('link', { name: 'Faltan 2 cosas para mañana Pechuga y huevos' })
+    expect(row).toHaveAttribute('href', '/compra?semana=2026-11-16&alcance=dieta')
+    expect(mocks.fetchMissingShopping).toHaveBeenCalledWith('h1', '2026-11-15', null)
+  })
 
   it('en «Mi día» cuenta solo las comidas de quien mira', async () => {
-    setup(split, [], 0, [], { scope: 'mine', userId: 'u1' })
-
-    expect(await screen.findByRole('link', { name: '1 comida por confirmar de días anteriores · Ver pendientes' })).toHaveAttribute(
-      'href',
-      '/pendientes',
-    )
+    setup([meal('2026-11-11', 'u1'), meal('2026-11-12', 'u2')], [], { who: { scope: 'mine', userId: 'u1' } })
+    expect(await screen.findByRole('link', { name: /^1 comida por confirmar/ })).toBeInTheDocument()
   })
 
-  it('en «Casa» cuenta todas y lleva a «Pendientes» en «Casa»', async () => {
-    setup(split, [], 0, [], { scope: 'house', userId: null })
-
-    expect(await screen.findByRole('link', { name: '2 comidas por confirmar de días anteriores · Ver pendientes' })).toHaveAttribute(
-      'href',
-      '/pendientes?vista=casa',
-    )
-  })
-
-  it('con algo que descongelar y comidas por confirmar, nombra lo que hay que sacar en la fila de calabaza', async () => {
-    setup([meal('2026-11-11'), meal('2026-11-12')], thawOf('Lentejas con verduras y pollo'))
-    const link = await screen.findByRole('link', {
-      name: 'Descongela lentejas con verduras y pollo · 2 comidas por confirmar de días anteriores · Ver pendientes',
-    })
-    expect(link).toHaveAttribute('href', '/pendientes')
-    expect(link).toHaveClass('bg-warning-soft', 'text-warning-foreground', 'min-h-12')
-    expect(link.querySelector('strong')).toHaveTextContent('Descongela lentejas con verduras y pollo')
-  })
-
-  it('flota encima de la lista: sticky, por encima de las tarjetas, con sombra flotante', async () => {
-    setup([], thawOf('Salmón'))
-    const link = await screen.findByRole('link', { name: /Descongela salmón/ })
-    expect(link).toHaveClass('sticky', 'z-10', 'shadow-flotante')
-    expect(link.className).toContain('safe-area-inset-top')
-  })
-
-  it('con dos cosas las nombra', async () => {
-    setup([meal('2026-11-12')], thawOf('Salmón', 'Gambas'))
-    expect(
-      await screen.findByRole('link', { name: 'Descongela salmón y gambas · 1 comida por confirmar de días anteriores · Ver pendientes' }),
-    ).toBeInTheDocument()
-  })
-
-  it('con más, nombra la primera y cuenta el resto', async () => {
-    setup([], thawOf('Salmón', 'Gambas', 'Pollo'))
-    expect(await screen.findByRole('link', { name: 'Descongela salmón y 2 más · Ver pendientes' })).toBeInTheDocument()
-  })
-
-  it('solo descongelar: no menciona las comidas', async () => {
-    setup([], thawOf('Salmón'))
-    const link = await screen.findByRole('link', { name: 'Descongela salmón · Ver pendientes' })
-    expect(link).toHaveClass('bg-warning-soft')
-  })
-
-  it('solo comidas por confirmar: recipiente neutro y flotante, sin icono de «hecho»', async () => {
-    setup([meal('2026-11-12'), meal('2026-11-11'), meal('2026-11-10')], [])
-    const link = await screen.findByRole('link', { name: '3 comidas por confirmar de días anteriores · Ver pendientes' })
-    expect(link).toHaveClass('bg-card', 'sticky', 'shadow-flotante')
-    expect(link).not.toHaveClass('bg-warning-soft')
-    expect(link.querySelector('.lucide-circle-check')).toBeNull()
-    expect(link.querySelector('.lucide-list-todo')).not.toBeNull()
-  })
-
-  it('una comida por confirmar, en singular', async () => {
-    setup([meal('2026-11-12')], [])
-    expect(await screen.findByRole('link', { name: '1 comida por confirmar de días anteriores · Ver pendientes' })).toBeInTheDocument()
+  it('en «Casa» cuenta todas y conserva la vista', async () => {
+    setup([meal('2026-11-11', 'u1'), meal('2026-11-12', 'u2')], [], { who: { scope: 'house', userId: null } })
+    expect(await screen.findByRole('link', { name: /^2 comidas por confirmar/ })).toHaveAttribute('href', '/pendientes?vista=casa#pending-meals')
   })
 
   it('sin pendientes no sale nada', async () => {
     setup([], [])
     await vi.waitFor(() => expect(mocks.fetchPendingMeals).toHaveBeenCalled())
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
 
-  it('si no se pueden cargar las comidas, sale solo lo de descongelar', async () => {
+  it('si no se pueden cargar las comidas o la compra, sale lo demás', async () => {
     setup(null, thawOf('Salmón'))
-    expect(await screen.findByRole('link', { name: 'Descongela salmón · Ver pendientes' })).toBeInTheDocument()
+    mocks.fetchMissingShopping.mockResolvedValue({ data: null, error: { message: 'x' } })
+    expect(await rows()).toEqual(['Descongela salmón Para el almuerzo de hoy'])
   })
 
   it('recuenta al cambiar reloadKey', async () => {
-    const { rerender } = setup([meal('2026-11-12')], [])
-    await screen.findByRole('link', { name: /1 comida por confirmar/ })
+    const { rerender } = setup([meal('2026-11-12')], [], { missing: missingOf([], ['Pechuga']) })
+    await screen.findByRole('link', { name: /por confirmar/ })
     mocks.fetchPendingMeals.mockResolvedValue({ data: [], error: null })
+    mocks.fetchMissingShopping.mockResolvedValue({ data: missingOf([], []), error: null })
     rerender(1)
-    await vi.waitFor(() => expect(screen.queryByRole('link')).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.queryByRole('region')).not.toBeInTheDocument())
   })
 
-  describe('avisos de la dieta', () => {
-    it('solo macros: calabaza, icono de aviso y primer fragmento en negrita con mayúscula', async () => {
-      setup([], [], 0, [shortfall('Dani')])
-      const link = await screen.findByRole('link', { name: 'Falta proteína a Dani · Ver pendientes' })
-      expect(link).toHaveClass('bg-warning-soft', 'text-warning-foreground')
-      expect(link.querySelector('.lucide-triangle-alert')).not.toBeNull()
-      expect(link.querySelector('.lucide-list-todo')).toBeNull()
-      expect(link.querySelector('strong')).toHaveTextContent('Falta proteína a Dani')
+  describe('línea fija', () => {
+    it('está inerte y vacía mientras la lista se ve', async () => {
+      setup([], thawOf('Salmón'))
+      const section = await list()
+      const line = section.previousElementSibling as HTMLElement
+      expect(line).toHaveAttribute('inert')
+      expect(line).toBeEmptyDOMElement()
     })
 
-    it('con dos personas las nombra en orden', async () => {
-      setup([], [], 0, [shortfall('Dani'), shortfall('Ana')])
-      expect(await screen.findByRole('link', { name: 'Falta proteína a Dani y Ana · Ver pendientes' })).toBeInTheDocument()
+    it('al salir la lista por arriba resume el más urgente y al tocarla sube y enfoca la primera fila', async () => {
+      const scroll = vi.fn()
+      Element.prototype.scrollIntoView = scroll
+      setup([meal('2026-11-12')], thawOf('Salmón'))
+      await screen.findByRole('link', { name: /por confirmar/ })
+      intersect(true)
+      const line = screen.getByRole('button', { name: /^Descongela salmón y 1 aviso más ?\. Subir a los avisos$/ })
+      expect(line.parentElement).not.toHaveAttribute('inert')
+      await userEvent.click(line)
+      expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
+      expect(screen.getByRole('link', { name: /^Descongela salmón Para/ })).toHaveFocus()
+      intersect(false)
+      expect(screen.queryByRole('button', { name: /Subir a los avisos/ })).not.toBeInTheDocument()
     })
 
-    it('solo batido: «batido sin añadir a Dani»', async () => {
-      setup([], [], 0, [shake('Dani')])
-      const link = await screen.findByRole('link', { name: 'Batido sin añadir a Dani · Ver pendientes' })
-      expect(link).toHaveClass('bg-warning-soft')
-    })
-
-    it('proteína y comidas: la proteína primero, en negrita, y las comidas detrás', async () => {
-      setup([meal('2026-11-12')], [], 0, [shortfall('Dani')])
-      const link = await screen.findByRole('link', { name: 'Falta proteína a Dani · 1 comida por confirmar de días anteriores · Ver pendientes' })
-      expect(link.querySelector('strong')).toHaveTextContent(/^Falta proteína a Dani$/)
-      expect(link).toHaveClass('bg-warning-soft')
-    })
-
-    it('descongelar, proteína y comidas: el copo manda y todo va unido con «·»', async () => {
-      setup([meal('2026-11-12'), meal('2026-11-11')], thawOf('Salmón'), 0, [shortfall('Dani')])
-      const link = await screen.findByRole('link', {
-        name: 'Descongela salmón · falta proteína a Dani · 2 comidas por confirmar de días anteriores · Ver pendientes',
-      })
-      expect(link.querySelector('.lucide-snowflake')).not.toBeNull()
-      expect(link.querySelector('strong')).toHaveTextContent('Descongela salmón')
-    })
-
-    it('con avisos y sin comidas ni descongelar sigue saliendo', async () => {
-      setup([], [], 0, [shortfall('Dani')])
-      expect(await screen.findByRole('link')).toHaveAttribute('href', '/pendientes')
-    })
-  })
-  describe('lo que falta comprar', () => {
-    it('solo falta para mañana: línea corta con el número, sin nombres, en calabaza', async () => {
-      setup([], [], 0, [], { scope: 'mine', userId: 'u1' }, missingOf([], ['Pechuga', 'Huevos', 'Leche']))
-      const link = await screen.findByRole('link', { name: 'Faltan 3 cosas para mañana · Ver pendientes' })
-      expect(link).toHaveAttribute('href', '/pendientes')
-      expect(link).toHaveClass('bg-warning-soft', 'text-warning-foreground')
-      expect(link).not.toHaveTextContent(/Pechuga|Huevos|Leche/)
-      expect(mocks.fetchMissingShopping).toHaveBeenCalledWith('h1', '2026-11-13', 'u1')
-    })
-
-    it('singular y hoy antes que mañana', async () => {
-      setup([], [], 0, [], { scope: 'mine', userId: 'u1' }, missingOf(['Pechuga'], ['Huevos', 'Leche']))
-      expect(
-        await screen.findByRole('link', { name: 'Falta 1 cosa para hoy · faltan 2 cosas para mañana · Ver pendientes' }),
-      ).toBeInTheDocument()
-    })
-
-    it('en «Casa» cuenta lo de la casa (sin persona) y lleva a «Pendientes» en «Casa»', async () => {
-      setup([], [], 0, [], { scope: 'house', userId: null }, missingOf([], ['Pechuga']))
-      const link = await screen.findByRole('link', { name: 'Falta 1 cosa para mañana · Ver pendientes' })
-      expect(link).toHaveAttribute('href', '/pendientes?vista=casa')
-      expect(mocks.fetchMissingShopping).toHaveBeenCalledWith('h1', '2026-11-13', null)
-    })
-
-    it('convive con descongelar y comidas: descongelar primero, luego la compra y las comidas', async () => {
-      setup([meal('2026-11-12')], thawOf('Salmón'), 0, [], { scope: 'mine', userId: null }, missingOf([], ['Pechuga', 'Huevos']))
-      expect(
-        await screen.findByRole('link', {
-          name: 'Descongela salmón · faltan 2 cosas para mañana · 1 comida por confirmar de días anteriores · Ver pendientes',
-        }),
-      ).toBeInTheDocument()
-    })
-
-    it('al marcarlo comprado (entra en stock y se recuenta) el aviso desaparece', async () => {
-      const { rerender } = setup([], [], 0, [], { scope: 'mine', userId: 'u1' }, missingOf([], ['Pechuga']))
-      await screen.findByRole('link', { name: /Falta 1 cosa para mañana/ })
-      mocks.fetchMissingShopping.mockResolvedValue({ data: missingOf([], []), error: null })
-      rerender(1)
-      await vi.waitFor(() => expect(screen.queryByRole('link')).not.toBeInTheDocument())
-    })
-
-    it('se vuelve a contar cuando cambia lo que hay en casa', async () => {
-      mocks.fetchPendingMeals.mockResolvedValue({ data: [], error: null })
-      mocks.fetchMissingShopping.mockResolvedValue({ data: missingOf([], []), error: null })
-      const ui = (stockKey: string) => (
-        <MemoryRouter>
-          <PendingSummary householdId="h1" today="2026-11-13" thaw={[]} warnings={[]} reloadKey={0} stockKey={stockKey} scope="mine" userId="u1" selfId="u1" />
-        </MemoryRouter>
-      )
-      const { rerender } = render(ui('2|700'))
-      await vi.waitFor(() => expect(mocks.fetchMissingShopping).toHaveBeenCalledTimes(1))
-      mocks.fetchMissingShopping.mockResolvedValue({ data: missingOf([], ['Huevos']), error: null })
-      rerender(ui('1|500'))
-      expect(await screen.findByRole('link', { name: 'Falta 1 cosa para mañana · Ver pendientes' })).toBeInTheDocument()
-    })
-
-    it('si no se puede cargar lo que falta, la fila se queda con lo demás', async () => {
-      setup([meal('2026-11-12')], [])
-      mocks.fetchMissingShopping.mockResolvedValue({ data: null, error: { message: 'x' } })
-      expect(await screen.findByRole('link', { name: '1 comida por confirmar de días anteriores · Ver pendientes' })).toBeInTheDocument()
+    it('con un solo aviso no lleva «+N»', async () => {
+      setup([], thawOf('Salmón'))
+      await list()
+      intersect(true)
+      expect(screen.getByRole('button', { name: /^Descongela salmón ?\. Subir a los avisos$/ })).not.toHaveTextContent('+')
     })
   })
 })

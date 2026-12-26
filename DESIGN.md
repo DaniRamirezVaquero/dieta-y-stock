@@ -125,9 +125,10 @@ components:
     padding: "2px 8px"
   alert-warning:
     backgroundColor: "{colors.calabaza-soft}"
-    textColor: "{colors.calabaza-ink}"
-    rounded: "{rounded.card}"
-    padding: "11px 12px"
+    textColor: "{colors.calabaza}"
+    rounded: "{rounded.pill}"
+    width: "36px"
+    height: "36px"
   segmented:
     backgroundColor: "{colors.surface-tint}"
     rounded: "{rounded.control}"
@@ -266,7 +267,7 @@ La profundidad es corta y suave: los recipientes flotan apenas sobre el fondo hu
 ### Shadow Vocabulary
 - **Recipiente** (`box-shadow: 0 2px 8px -2px rgba(16,24,20,.10), 0 1px 2px rgba(16,24,20,.06)`): tarjetas, filas de stock y filas de la lista.
 - **Ahora** (`box-shadow: 0 0 0 2px var(--primary), 0 6px 16px -6px rgba(16,24,20,.18)`): la comida que toca ahora. Es la única tarjeta con anillo.
-- **Flotante** (`box-shadow: 0 6px 18px -6px rgba(0,0,0,.25)`): barra de navegación inferior.
+- **Flotante** (`box-shadow: 0 6px 18px -6px rgba(0,0,0,.25)`): barra de navegación inferior, avisos flotantes y la línea fija de avisos de «Hoy».
 - **Elemento elegido** (`box-shadow: 0 1px 3px rgba(0,0,0,.12)`): segmento activo del control segmentado.
 
 ### Named Rules
@@ -332,13 +333,19 @@ Recipiente con la hora y el tipo de comida en Label, etiquetas a la derecha (tan
 **El batido se ofrece una vez:** si la tarjeta ya lleva el aviso de proteína baja con su botón, el panel de esa persona no repite «Batido». En el panel el botón es texto albahaca con `Plus` («Batido · 25 g»), corto para caber en media pantalla a 360 px. Si la fila de lo añadido no cabe, la cantidad y su «⋯» bajan de línea; «Batido» nunca se parte. En una tarjeta terminada (teñida), los paneles por persona y las etiquetas pasan a `surface` para no fundirse con ella.
 
 ### Aviso
-Bloque `calabaza-soft` con radio de 20px y texto `calabaza-ink` de 13,5px, con un icono de 20px a la izquierda. Lo importante va en negrita («**Descongela esta noche** la merluza…»). Lleva `role="status"`.
+Una sola anatomía (`Notice`): círculo de 36px con un icono de 20px, título en Body 650, detalle en Label `ink-muted` y, si hace algo, el botón debajo del texto o la fila entera pulsable (≥ 44px, con `ChevronRight`). Dos niveles: **atención** (círculo `calabaza-soft` con el icono en `calabaza`, `alert-warning`) cuando pide hacer algo, y **nota** (círculo `surface-tint`; sobre una tarjeta terminada, `surface`) cuando solo informa. El recipiente no se tiñe. Iconos: copo (descongelar), cesta (compra), llama (exceso de kcal), `Beef` (proteína y batido), lista (comidas por confirmar), `PackageOpen` (envase abierto), olla (raciones preparadas), `CalendarCheck` (revisión). Lo estático no lleva `role="status"`: la región viva es solo para lo que cambia y dice una frase corta.
 
-**Fila de pendientes en «Hoy»:** el aviso hacia «Pendientes» (qué descongelar, cuántas cosas faltan por comprar, los avisos de la dieta de hoy —«te falta proteína», «os falta proteína a ti y a usuario 2», «batido sin añadir a usuario 2»— y cuántas comidas de días anteriores faltan por confirmar, unidos con « · » y el de más prioridad en negrita) es una fila flotante, `sticky` arriba (8px + zona segura superior), `z-10`, con sombra flotante y fondo opaco (`calabaza-soft` si hay que descongelar o hay avisos de la dieta, `surface` si solo hay comidas), para que no se pueda pasar por alto al desplazarse. Nombra lo que hay que sacar («Descongela lentejas y 2 más»), usa el icono de copo, de aviso o de lista, por ese orden (nunca el de «hecho») y lleva «Ver pendientes» para lectores de pantalla. `scroll-mt` de la tarjeta de comida deja sitio debajo de ella.
+**Lista de avisos de «Hoy»:** un recipiente `surface` («Avisos de hoy») con una fila por asunto, separadas por `border`, por urgencia: descongelar, compra (una sola fila para hoy y mañana, con dos nombres y «y N más»), exceso de kcal, proteína y batido (una por persona) y comidas de días anteriores (nota). Cada fila lleva a su arreglo: la sección de «Pendientes», la lista de la compra de esa semana, la propuesta de aligerar o la tarjeta de la comida (estas dos, en la misma pantalla). Título y detalle, máximo dos líneas. Se ven tres; con más, «Ver los N avisos» lleva a «Pendientes».
 
-**A quién habla un aviso:** a quien mira, de tú y sin su nombre («Hoy vas a quedarte en ~96 g de proteína»); de otra persona, por su nombre y en tercera persona («Hoy usuario 2 va a quedarse en…»). «Hoy» solo se dice de hoy: en otro día, «ese día». Lo mismo se dice con las mismas palabras en la fila, la tarjeta y «Pendientes». Los avisos de «hecho» comparten sitio: el nuevo sustituye al anterior.
+**Línea fija:** cuando la lista sale por arriba, una línea de 48px (`surface`, sombra flotante) pegada en `--notice-top` (bajo la zona segura o bajo la franja de importación) resume el más urgente en una sola línea, con «+N» y una flecha; al tocarla sube a la lista y enfoca su primera fila. Oculta está `inert` y no ocupa sitio. El `scroll-mt` de la tarjeta de comida parte de la misma variable y deja sitio debajo.
 
-**Avisos de la dieta:** en «Hoy» no son bloques sueltos: van en la fila flotante y, completos, en la sección «Avisos de la dieta» de «Pendientes» (bloques `calabaza-soft` con `TriangleAlert`). Lo que no pide hacer nada (la dieta trae menos proteína a propósito) queda solo en «Pendientes». Con la propuesta de aligerar delante, el aviso de proteína de esa persona espera a que responda. En días futuros (los pasados no avisan), una línea desplegable dentro de la tarjeta de kcal (botón de 44 px, `TriangleAlert`, resumen, chevron que gira, `aria-expanded`) que empieza contraída.
+**Dentro de la tarjeta de comida** (envase abierto, raciones preparadas, proteína, lo ya descongelado) son filas entre líneas finas `border`, sin caja propia.
+
+**Propuesta de aligerar:** recipiente `surface` con su cabecera de aviso (llama), la lista en un panel `surface-tint` y sus botones. Si la primera comida pendiente es la de «Ahora», va debajo de ella; si no, encima. Ya respondida, es una nota con «Deshacer».
+
+**A quién habla un aviso:** a quien mira, de tú y sin su nombre («Hoy vas a quedarte en ~96 g de proteína»); de otra persona, por su nombre y en tercera persona («Hoy usuario 2 va a quedarse en…»). «Hoy» solo se dice de hoy: en otro día, «ese día». Lo mismo se dice con la misma voz en la lista, la tarjeta y «Pendientes». Los avisos de «hecho» comparten sitio: el nuevo sustituye al anterior.
+
+**Avisos de la dieta:** en «Hoy» van en la lista de avisos y, completos, en la sección «Avisos de la dieta» de «Pendientes» (un recipiente `surface` con filas `Notice`; «Ver la merienda» es un botón de contorno), junto con el exceso de kcal, que enlaza a «Hoy». Lo que no pide hacer nada (la dieta trae menos proteína a propósito) queda solo en «Pendientes» y en nivel nota. Con la propuesta de aligerar delante, el aviso de proteína de esa persona espera a que responda. En días futuros (los pasados no avisan), una línea desplegable dentro de la tarjeta de kcal (botón de 44 px, `TriangleAlert`, resumen, chevron que gira, `aria-expanded`) que empieza contraída.
 
 **Lo que comí de verdad** (estado actual; lo sustituye «Confirmar comida» en «Patrones aprobados»): al confirmar, quien «Comió» tiene dentro de su panel «Lo que comí» (o «comió»): una fila por principal, con el nombre a la izquierda y a la derecha el campo de cantidad de 150 px (`QuantityField`: cifra y chip de unidad —«g» o la unidad de ración— en un solo campo, con «= N g» debajo), sin apilar la unidad, y el fondo `surface` sobre el panel tintado. Las kcal del panel cambian al escribir. En «Sale del stock» esas líneas son texto, no campos, dentro de un panel `muted` (`rounded-inner`) por persona titulado «Lo principal», sin huecos de campo y con «Cambiar arriba» (`ArrowUp`, texto albahaca, ≥ 44 px) que sube a su tarjeta y enfoca el campo; no se ofrece si arriba no hay campo para ellas (olla, tanda, ración preparada). Debajo, las filas editables bajo «Lo demás se cambia aquí» (solo si hay panel). En las filas de solo lectura en unidad casera va debajo «Ver gramos» (botón con la cifra, ≥ 44 px), que cambia en el sitio a «= 45 g» y vuelve al tocarlo; sin popover ni subrayado. Plegada, el panel enseña solo lo principal que falta o deja culillo. Lo que solo cuenta en kcal (tanda, ración preparada) se dice en Label `ink-muted`, una vez si vale para todas; lo «a ojo» dice «A ojo: no resta del stock» bajo el nombre de cada fila (salvo si se marcó como acabado).
 

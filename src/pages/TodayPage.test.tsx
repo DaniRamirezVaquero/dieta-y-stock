@@ -618,8 +618,9 @@ describe('TodayPage', () => {
     await expandAll()
 
     const lunch = (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
-    expect(within(lunch).getByRole('status')).toHaveTextContent('Pechuga de pollo: usa el abierto en la despensa')
-    expect(within(lunch).getByRole('status')).not.toHaveTextContent('tienes un envase abierto')
+    expect(within(lunch).getByText('Envase abierto de pechuga de pollo')).toBeInTheDocument()
+    expect(within(lunch).getByText('En la despensa. Usa ese antes de abrir otro.')).toBeInTheDocument()
+    expect(lunch.querySelector('.bg-warning-soft')).toBeNull()
   })
 
   it('avisa en la comida que lo usa del envase abierto y no en las demás', async () => {
@@ -630,10 +631,10 @@ describe('TodayPage', () => {
     await expandAll()
 
     const lunch = (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
-    const notice = within(lunch).getByRole('status')
-    expect(notice).toHaveTextContent(/Pechuga de pollo: tienes un envase abierto en la nevera · abierto hace \d+ días · ya pasó su fecha/)
+    expect(within(lunch).getByText('Envase abierto de pechuga de pollo')).toBeInTheDocument()
+    expect(within(lunch).getByText(/^En la nevera · abierto hace \d+ días · ya pasó su fecha/)).toBeInTheDocument()
     const dinner = screen.getByRole('heading', { name: 'Salmón con patata' }).closest('article') as HTMLElement
-    expect(within(dinner).queryByRole('status')).not.toBeInTheDocument()
+    expect(within(dinner).queryByText(/Envase abierto/)).not.toBeInTheDocument()
   })
 
   it('avisa de las raciones preparadas del plato de la comida', async () => {
@@ -644,7 +645,7 @@ describe('TodayPage', () => {
     setup()
     await expandAll()
 
-    const notice = await screen.findByRole('link', { name: 'Tienes 3 raciones preparadas en el congelador' })
+    const notice = await screen.findByRole('link', { name: 'Tienes 3 raciones preparadas En el congelador' })
     expect(notice).toHaveAttribute('href', '/stock/s2')
   })
 
@@ -1881,21 +1882,24 @@ describe('TodayPage', () => {
       mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: PROTEIN_SHORT_PROFILES }), error: null })
       setup(`/?dia=${iso(today)}`)
 
-      const row = await screen.findByRole('link', { name: /^Os falta proteína a ti y a Laura · 2 comidas por confirmar de días anteriores · Ver pendientes$/ })
-      expect(row).toHaveAttribute('href', '/pendientes?vista=casa')
+      const row = await screen.findByRole('link', { name: '2 comidas por confirmar De días anteriores' })
+      expect(row).toHaveAttribute('href', '/pendientes?vista=casa#pending-meals')
+      expect(screen.getByRole('link', { name: /^Te falta proteína/ })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /^Falta proteína a Laura/ })).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Ayer · cena' })).not.toBeInTheDocument()
     })
 
-    it('hoy los avisos de la dieta van en la fila flotante y no como bloques bajo las kcal', async () => {
+    it('hoy los avisos de la dieta van en la lista de avisos y no como bloques bajo las kcal', async () => {
       const now = new Date()
       const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
       mocks.fetchDayData.mockResolvedValue({ data: dayData({ profiles: PROTEIN_SHORT_PROFILES }), error: null })
       setup(`/?dia=${iso}`)
 
-      const row = await screen.findByRole('link', { name: 'Os falta proteína a ti y a Laura · Ver pendientes' })
-      expect(row).toHaveClass('bg-warning-soft')
-      expect(row.querySelector('.lucide-triangle-alert')).not.toBeNull()
-      expect(screen.queryByText(/le faltan \d+ g/)).not.toBeInTheDocument()
+      const list = await screen.findByRole('region', { name: 'Avisos de hoy' })
+      const mine = within(list).getByRole('link', { name: /^Te falta proteína Te faltan \d+ g hoy$/ })
+      expect(mine).toHaveAttribute('href', '/pendientes?vista=casa#pending-warnings')
+      expect(within(list).getByRole('link', { name: /^Falta proteína a Laura Le faltan \d+ g hoy$/ })).toBeInTheDocument()
+      expect(screen.queryByText(/de proteína hoy/)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /^Falta proteína/ })).not.toBeInTheDocument()
     })
 
@@ -1904,7 +1908,7 @@ describe('TodayPage', () => {
       mocks.fetchDayData.mockResolvedValue({ data: dayData({ diets: [], dietsById: new Map() }), error: null })
       setup('/')
 
-      expect(await screen.findByRole('link', { name: /^1 comida por confirmar de días anteriores/ })).toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: /^1 comida por confirmar/ })).toBeInTheDocument()
       expect(screen.getByText('Aún no hay dieta para este día')).toBeInTheDocument()
     })
 
@@ -1958,7 +1962,7 @@ describe('TodayPage', () => {
       setup('/')
 
       const row = await screen.findByRole('link', { name: /Descongela salmón/ }, { timeout: 3000 })
-      expect(row).toHaveAttribute('href', '/pendientes?vista=casa')
+      expect(row).toHaveAttribute('href', '/pendientes?vista=casa#pending-thaw')
       expect(mocks.fetchMealNeeds).toHaveBeenCalledWith('h1', DAY, TOMORROW)
     })
 

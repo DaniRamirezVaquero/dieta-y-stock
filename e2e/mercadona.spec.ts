@@ -50,7 +50,7 @@ test('Mercadona: vincular en la ficha, macros, lista con el producto y ticket co
   )
   await signUp(page, `mercadona+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
-  await page.getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Alimentos' }).click()
   await page.getByRole('button', { name: 'Cargar alimentos y platos' }).click()
   await expect(page.getByText('Pechuga de pollo')).toBeVisible()

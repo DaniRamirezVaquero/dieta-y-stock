@@ -29,7 +29,7 @@ export function VisitsTable({ evo, metric, onMetric, span, today }: TableProps) 
             </th>
           ))}
           <th scope="col" className="pr-2 text-right font-[650]">
-            Cambio
+            {evo.first && evo.first.day !== evo.columns[0]?.day ? `Desde ${formatDayRecent(evo.first.day, today)}` : 'Cambio'}
           </th>
         </tr>
       </thead>

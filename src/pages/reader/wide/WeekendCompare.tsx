@@ -1,4 +1,4 @@
-import { daysSummary, planPct, weekendHeadline, type PlanCount } from '@/lib/readerView'
+import { averagedText, daysSummary, planPct, weekendHeadline, type PlanCount } from '@/lib/readerView'
 import type { ReaderReport } from '@/lib/readerReport'
 import type { Macros } from '@/lib/nutrition'
 import { whole } from './format'
@@ -29,6 +29,7 @@ export function WeekendCompare({ report }: { report: ReaderReport }) {
       <div>
         <CardTitle>{weekendHeadline(summary) ?? 'Entre semana y fin de semana'}</CardTitle>
         {parts.length > 0 && <Muted className="mt-1">Según el plan: {parts.join(' y ')}</Muted>}
+        <Muted className="mt-1">{averagedText(summary)}</Muted>
       </div>
       <div className="mt-auto">
         <div aria-hidden className={`${COLUMNS} pb-1 text-[13px] text-muted-foreground`}>

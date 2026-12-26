@@ -92,7 +92,7 @@ function Totals({ day }: { day: ReaderDay }) {
 }
 
 const Dish = ({ text }: { text: string }) => (
-  <p className="line-clamp-3 text-sm leading-[1.3] font-semibold text-pretty [overflow-wrap:anywhere]" title={text}>
+  <p className="text-sm leading-[1.3] font-semibold text-pretty [overflow-wrap:anywhere]">
     {text}
   </p>
 )
@@ -117,7 +117,7 @@ export function DayDetail({ day, variant }: { day: ReaderDay; variant: 'columns'
                   <span className="whitespace-nowrap">{item.kcal}</span>
                 </p>
                 <Dish text={item.dish} />
-                {item.planned && <p className="line-clamp-2 text-[12.5px] leading-[1.3] text-muted-foreground" title={item.planned}>{item.planned}</p>}
+                {item.planned && <p className="text-[12.5px] leading-[1.3] text-muted-foreground [overflow-wrap:anywhere]">{item.planned}</p>}
               </div>
             </li>
           ))}
@@ -134,12 +134,12 @@ export function DayDetail({ day, variant }: { day: ReaderDay; variant: 'columns'
             <div className="flex items-center gap-1.5">
               <Chip state={item.state} />
               <div className="min-w-0">
-                <p className="truncate text-[13px] leading-tight font-[650]">{item.title}</p>
+                <p className="text-[13px] leading-tight font-[650] [overflow-wrap:anywhere]">{item.title}</p>
                 <p className="truncate text-xs leading-tight text-muted-foreground">{STATE_LABEL[item.state]}</p>
               </div>
             </div>
             <Dish text={item.dish} />
-            {item.planned && <p className="line-clamp-3 text-[12.5px] leading-[1.3] text-muted-foreground" title={item.planned}>{item.planned}</p>}
+            {item.planned && <p className="text-[12.5px] leading-[1.3] text-muted-foreground [overflow-wrap:anywhere]">{item.planned}</p>}
             {item.kcal && <Muted>{item.kcal}</Muted>}
           </li>
         ))}

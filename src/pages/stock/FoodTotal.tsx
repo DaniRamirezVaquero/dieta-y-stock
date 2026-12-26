@@ -2,7 +2,7 @@ import { Badge } from '@/components/ui/badge'
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { formatDecimal } from '@/lib/decimal'
 import { foodPack } from '@/lib/foodPack'
-import { groupQuantityText, openedText, openState, type FoodStockGroup } from '@/lib/stockView'
+import { groupQuantityText, openDeadlineText, openedText, openState, type FoodStockGroup } from '@/lib/stockView'
 import { LOCATION_ICON } from './locationView'
 
 const PLACE_ORDER: StorageLocation[] = ['fridge', 'freezer', 'pantry']
@@ -44,6 +44,7 @@ function Place({ group, location, today }: { group: FoodStockGroup; location: St
       {openedOn !== undefined && (
         <Badge variant={state?.perishable && state.urgent ? 'warning' : 'default'} className="bg-card data-[variant=warning]:bg-warning-soft">
           {openedText(openedOn, today)}
+          {state?.urgent && state.deadline !== null && ` · ${openDeadlineText(state.deadline, today)}`}
         </Badge>
       )}
       {/* Con un abierto y nada más, la etiqueta basta; con varios, se dice que no todo está abierto. */}

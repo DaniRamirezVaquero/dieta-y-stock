@@ -149,9 +149,17 @@ test('resolver varios días: un rango atrás cierra las comidas sin stock, se sa
   // Hacia delante: «Fuera varios días» en Plan
   await page.goto('/plan/semana?abrir=fuera')
   await expect(page.getByLabel('Hasta')).toBeVisible()
-  const forward = new Date()
-  forward.setDate(forward.getDate() + 2)
-  const forwardIso = `${forward.getFullYear()}-${String(forward.getMonth() + 1).padStart(2, '0')}-${String(forward.getDate()).padStart(2, '0')}`
+  // Lunes a miércoles de la semana que viene, con la fecha del navegador: el aviso cuenta los días de la semana que se
+  // mira, así que un rango que cruce de semana (domingo) enseñaría menos.
+  const [mondayIso, forwardIso] = await page.evaluate(() => {
+    const day = new Date()
+    day.setDate(day.getDate() + 8 - (day.getDay() || 7))
+    const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const monday = iso(day)
+    day.setDate(day.getDate() + 2)
+    return [monday, iso(day)]
+  })
+  await page.getByLabel('Desde').fill(mondayIso)
   await page.getByLabel('Hasta').fill(forwardIso)
   await page.getByRole('button', { name: 'Marcar fuera' }).click()
   // Vuelve al plan, al primer día marcado, con quién falta y «Deshacer».

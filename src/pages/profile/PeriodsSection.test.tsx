@@ -98,7 +98,7 @@ describe('PeriodsSection', () => {
     await user.click(screen.getByRole('button', { name: '+ Nueva etapa' }))
     await user.type(screen.getByLabelText('Nombre'), 'Limpieza de enero')
     await user.type(screen.getByLabelText('Ajuste de kcal (%)'), '-30')
-    expect(screen.getByRole('status')).toHaveTextContent(/kcal · H \d+ g · P \d+ g · G \d+ g/)
+    expect(screen.getByRole('status')).toHaveTextContent(/kcal · P \d+ g · G \d+ g · H \d+ g/)
     await user.click(screen.getByRole('button', { name: 'Guardar etapa' }))
     expect(mocks.save).toHaveBeenCalledTimes(1)
     expect(mocks.save.mock.calls[0][2]).toMatchObject({ name: 'Limpieza de enero', goalAdjustmentPct: -30, endsOn: null })

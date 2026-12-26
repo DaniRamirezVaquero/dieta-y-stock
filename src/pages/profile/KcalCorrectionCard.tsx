@@ -1,10 +1,11 @@
-import { Undo2 } from 'lucide-react'
+import { ChevronRight, Undo2 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { Card, CardTitle } from '@/components/ui/card'
 import { formatDayRecent } from '@/lib/dates'
 import { formatDecimal, formatSigned } from '@/lib/decimal'
 import { saveKcalCorrection, type Profile } from '@/lib/profiles'
+import { progressPath } from '@/routes/paths'
 
 type Props = {
   householdId: string
@@ -31,16 +32,23 @@ export function KcalCorrectionCard({ householdId, profile, today, canEdit, onCha
   }
 
   return (
-    <Card>
-      <CardTitle>Corrección de kcal</CardTitle>
+    <div className="flex flex-col gap-2 rounded-inner bg-secondary px-3 py-2.5">
+      <h3 className="text-section">Corrección de kcal</h3>
       <p className="text-quantity tabular-nums">
         {formatSigned(correction, 0)}
         <small className="text-label font-normal text-muted-foreground"> kcal al día</small>
       </p>
       <p className="text-label font-normal text-muted-foreground">
         {profile.kcalCorrectionOn ? `Aceptada el ${formatDayRecent(profile.kcalCorrectionOn, today)} desde una propuesta de «Progreso». ` : 'Viene de una propuesta de «Progreso». '}
-        Se suma a tu objetivo ({formatDecimal(Math.abs(correction), 0)} kcal {correction < 0 ? 'menos' : 'más'}). Al quitarla, el objetivo vuelve al de tu perfil.
+        Ya está sumada al objetivo ({formatDecimal(Math.abs(correction), 0)} kcal {correction < 0 ? 'menos' : 'más'}). Al quitarla, el objetivo vuelve al de tu perfil.
       </p>
+      <Link
+        to={progressPath(profile.userId)}
+        className="flex min-h-11 items-center gap-1 self-start rounded-control text-body font-semibold text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+      >
+        Ver por qué en Progreso
+        <ChevronRight className="size-5 shrink-0" strokeWidth={1.9} aria-hidden />
+      </Link>
       {error && (
         <p role="alert" className="text-body text-destructive">
           {error}
@@ -52,6 +60,6 @@ export function KcalCorrectionCard({ householdId, profile, today, canEdit, onCha
           Quitar la corrección
         </Button>
       )}
-    </Card>
+    </div>
   )
 }

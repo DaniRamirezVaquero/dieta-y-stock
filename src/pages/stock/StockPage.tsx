@@ -43,7 +43,7 @@ const SECTION_PARAM = 'apartado'
 type Section = 'food' | 'house'
 const SECTION_OPTIONS = [
   { value: 'food', label: 'Alimentos' },
-  { value: 'house', label: 'Casa' },
+  { value: 'house', label: 'Hogar' },
 ] as const
 const HOUSE_PARAM_VALUE = 'casa'
 
@@ -173,7 +173,7 @@ export function StockPage() {
         }
       />
       <div className={cn('flex flex-col gap-2', firstLoad && 'stagger-in')}>
-        <SearchBox label={inHouse ? 'Buscar en Casa' : '¿Tengo…?'} value={search} onChange={setSearch} />
+        <SearchBox label={inHouse ? 'Buscar en Hogar' : '¿Tengo…?'} value={search} onChange={setSearch} />
         <Segmented
           label="Apartado"
           options={SECTION_OPTIONS}

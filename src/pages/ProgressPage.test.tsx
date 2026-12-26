@@ -167,18 +167,18 @@ describe('ProgressPage', () => {
     setup('u1')
 
     expect(await screen.findByRole('heading', { name: 'Vas al ritmo de tu objetivo' })).toBeInTheDocument()
-    expect(screen.getByText(/Peso de tendencia/)).toBeInTheDocument()
+    expect(screen.getByText(/kg de tendencia/)).toBeInTheDocument()
     expect(screen.getByText(/^−0,4\d kg\/sem$/)).toBeInTheDocument()
     expect(screen.getByText(/El peso de un día varía hasta 1–1,5 kg/)).toBeInTheDocument()
     expect(screen.queryByText(/antes de la regla/)).not.toBeInTheDocument()
   })
 
-  it('sin 6 pesajes cuenta cuántos hay y no pinta la línea de tendencia', async () => {
+  it('sin 14 días de historia dice cuántos lleva y no pinta la línea de tendencia', async () => {
     mocks.fetchMeasurements.mockResolvedValue({ data: sorted([measure(0), measure(2), measure(5), measure(9)]), error: null })
     setup('u1')
 
     expect(await screen.findByRole('heading', { name: 'Aún faltan datos para ver el ritmo' })).toBeInTheDocument()
-    expect(screen.getByText(/4 de 6 pesajes/)).toBeInTheDocument()
+    expect(screen.getByText(/Llevas 10 días desde el primer pesaje/)).toBeInTheDocument()
     expect(screen.getByText('La línea sale con más datos')).toBeInTheDocument()
   })
 
@@ -229,7 +229,7 @@ describe('ProgressPage', () => {
     const fat = within(tanita).getByRole('link', { name: /% graso/ })
     expect(fat).toHaveAttribute('href', '/mas/progreso/grasa?persona=u1')
     expect(within(fat).getByText('≈ −0,4 pt')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: /Casa/ })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Báscula de casa/ })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: /Perímetros/ })).toBeInTheDocument()
   })
 

@@ -17,6 +17,9 @@ const X_LABELS_Y = CHART.height - 10
 
 // Ejes de una gráfica de «Progreso»: líneas y cifras del eje vertical y tres fechas abajo. Las marcas van dentro.
 export function ChartFrame({ scale, start, end, today, ariaLabel, digits = 0, children }: ChartFrameProps) {
+  // Con marcas de medio kilo, sin decimales se repetirían («77, 78, 78, 79»): los que pida el paso.
+  const needed = scale.ticks.some((tick) => !Number.isInteger(tick)) ? (scale.ticks.some((tick) => !Number.isInteger(Math.round(tick * 1e6) / 1e5)) ? 2 : 1) : 0
+  const decimals = Math.max(digits, needed)
   const middleDay = addDays(start, Math.round(daysBetween(start, end) / 2))
   const labels = start === end ? [{ day: end, anchor: 'end' as const }] : [
     { day: start, anchor: 'start' as const },
@@ -29,7 +32,7 @@ export function ChartFrame({ scale, start, end, today, ariaLabel, digits = 0, ch
         <g key={tick}>
           <line x1={CHART.left} x2={CHART.width - CHART.right} y1={scale.y(tick)} y2={scale.y(tick)} className="stroke-border" strokeWidth={1} />
           <text x={CHART.left - 6} y={scale.y(tick) + 4} textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">
-            {formatDecimal(tick, digits)}
+            {decimals > 0 ? tick.toLocaleString('es-ES', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : formatDecimal(tick, 0)}
           </text>
         </g>
       ))}

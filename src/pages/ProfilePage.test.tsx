@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
-vi.mock('./profile/ProteinWeekCard', () => ({ ProteinWeekCard: () => <p>Media de la semana</p> }))
 
 import { ProfilePage } from './ProfilePage'
 import { ACTIVITY_HINT_WITH_HEALTH } from './profile/ProfileForm'
@@ -152,7 +151,7 @@ describe('ProfilePage', () => {
 
   it('no sale en el perfil de otra persona, ni siendo admin', async () => {
     setup('u1', 'u2')
-    expect(await screen.findByRole('heading', { name: 'Peso y medidas' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Objetivo diario' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Tu nutricionista' })).not.toBeInTheDocument()
     expect(mocks.fetchMyReader).not.toHaveBeenCalled()
   })
@@ -258,7 +257,7 @@ describe('ProfilePage', () => {
 
     expect(await screen.findByText('Solo Daniel puede cambiar sus datos.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Objetivo/ })).not.toBeInTheDocument()
-    for (const title of ['Objetivo', 'Comidas y batido', 'Actividad', 'Tus datos']) {
+    for (const title of ['Objetivo', 'Comidas y batido', 'Actividad', 'Datos personales']) {
       expect(screen.getByRole('heading', { name: new RegExp(`^${title}(?! diario)`) })).toBeInTheDocument()
     }
     expect(screen.getByText(/Cómo sale/)).toBeInTheDocument()
@@ -277,24 +276,24 @@ describe('ProfilePage', () => {
     expect(screen.getByRole('button', { name: /^Objetivo/ })).toHaveTextContent('Ajuste −20 % · proteína 2 g/kg · grasa 0,8 g/kg')
     expect(screen.getByRole('button', { name: /^Comidas y batido/ })).toHaveTextContent('Sin batido')
     expect(screen.getByRole('button', { name: /^Actividad/ })).toHaveTextContent('Sin actividad real')
-    expect(screen.getByRole('button', { name: /^Tus datos/ })).toHaveTextContent('Hombre · 10 may 1990 · 178 cm')
+    expect(screen.getByRole('button', { name: /^Datos personales/ })).toHaveTextContent('Hombre · 10 may 1990 · 178 cm')
     expect(screen.queryByRole('textbox', { name: 'Altura (cm)' })).not.toBeInTheDocument()
   })
 
   it('con cambios sin guardar pide guardar o cancelar antes de abrir otro grupo', async () => {
     setup('u1', 'u1')
 
-    await openGroup('Tus datos')
+    await openGroup('Datos personales')
     await userEvent.type(screen.getByLabelText('Altura (cm)'), '1')
     await openGroup('Actividad')
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Guarda o cancela los cambios de «Tus datos»')
+    expect(screen.getByRole('alert')).toHaveTextContent('Guarda o cancela los cambios de «Datos personales»')
     expect(screen.queryByLabelText('Actividad')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     await openGroup('Actividad')
     expect(screen.getByLabelText('Actividad')).toBeInTheDocument()
-    await openGroup('Tus datos')
+    await openGroup('Datos personales')
     expect(screen.getByLabelText('Altura (cm)')).toHaveValue('178')
     expect(mocks.saveProfile).not.toHaveBeenCalled()
   })
@@ -317,7 +316,7 @@ describe('ProfilePage', () => {
     await userEvent.selectOptions(screen.getByLabelText('Actividad'), 'moderate')
     mocks.saveProfile.mockResolvedValueOnce({ data: { ...PROFILE, activityLevel: 'moderate' }, error: null })
     await saveGroup()
-    await openGroup('Tus datos')
+    await openGroup('Datos personales')
     await userEvent.clear(screen.getByLabelText('Altura (cm)'))
     await userEvent.type(screen.getByLabelText('Altura (cm)'), '178,5')
     await saveGroup()
@@ -350,19 +349,12 @@ describe('ProfilePage', () => {
     )
   })
 
-  it('la tarjeta de la media de 7 días sale con el objetivo listo', async () => {
-    setup('u1', 'u1')
-
-    // El título lo pone la propia tarjeta (aquí sustituida).
-    expect(await screen.findByText('Media de la semana')).toBeInTheDocument()
-  })
-
   it('la casilla «Usar mi actividad real» se guarda con el perfil', async () => {
     mocks.saveProfile.mockResolvedValue({ data: PROFILE, error: null })
     setup('u1', 'u1')
 
     await openGroup('Actividad')
-    const box = await screen.findByRole('checkbox', { name: 'Usar mi actividad real (Health Connect)' })
+    const box = await screen.findByRole('checkbox', { name: 'Usar la actividad real (Health Connect)' })
     expect(box).not.toBeChecked()
     await userEvent.click(box)
     await saveGroup()
@@ -373,7 +365,7 @@ describe('ProfilePage', () => {
   it('con la casilla marcada, la ayuda de «Actividad» dice que es el respaldo', async () => {
     setup('u1', 'u1')
     await openGroup('Actividad')
-    const box = await screen.findByRole('checkbox', { name: 'Usar mi actividad real (Health Connect)' })
+    const box = await screen.findByRole('checkbox', { name: 'Usar la actividad real (Health Connect)' })
     expect(screen.queryByText(ACTIVITY_HINT_WITH_HEALTH)).toBeNull()
     await userEvent.click(box)
     expect(screen.getByText(ACTIVITY_HINT_WITH_HEALTH)).toBeInTheDocument()

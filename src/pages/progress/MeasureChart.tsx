@@ -29,6 +29,8 @@ export function MeasureChart({ metric, points, second = [], revisions, today, na
   const color = person === 1 ? 'stroke-person-1' : 'stroke-person-2'
   const unit = UNIT_ARIA[metric.unit]
   return (
+    <>
+    {unit && <p className="text-label font-normal text-muted-foreground">En {unit}</p>}
     <ChartFrame
       scale={scale}
       start={first.day}
@@ -80,5 +82,6 @@ export function MeasureChart({ metric, points, second = [], revisions, today, na
         </circle>
       ))}
     </ChartFrame>
+    </>
   )
 }

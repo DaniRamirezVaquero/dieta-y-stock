@@ -67,7 +67,7 @@ export function ReviewOverview({ draft, catalog }: { draft: ImportDraft; catalog
           </InfoBlock>
         )}
         {meals.length > 0 && (
-          <InfoBlock title="Comidas" where="Lo que lleva cada día se corrige después en la ficha de la dieta.">
+          <InfoBlock title="Comidas" where="Después solo se editan los platos, en Más › Platos.">
             <div className="flex flex-col gap-1">
               {meals.map((meal) => (
                 <p key={meal} className="text-body tabular-nums">

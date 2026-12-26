@@ -82,7 +82,7 @@ export function HouseholdItemForm({ householdId, name, productId = null, initial
           onChange={setQuantity}
         />
       </div>
-      <p className="text-label font-normal text-muted-foreground">Sin macros. En Stock › Casa sale como «hay / no hay».</p>
+      <p className="text-label font-normal text-muted-foreground">Sin macros. En Stock › Hogar sale como «hay / no hay».</p>
       {error && (
         <p id={errorId} role="alert" className="text-body text-destructive">
           {error}

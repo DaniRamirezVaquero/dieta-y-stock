@@ -1,7 +1,6 @@
-import { Calculator, ChevronDown, ChevronRight, ChevronUp, ClipboardCheck, Plus, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { Calculator, ChevronDown, ChevronUp, ClipboardCheck, Plus, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ACTIVITY_MIN_DAYS, ACTIVITY_STALE_NOTICE_DAYS, ACTIVITY_WINDOW_DAYS } from '@/lib/activity'
@@ -12,7 +11,7 @@ import { ROUTES } from '@/routes/paths'
 import { targetSteps, type Step, type StepOrigin } from '@/components/targetSteps'
 import { WARNING_BOX } from '@/components/targetText'
 import { lowCarbs, lowFat, paceOf, type Recommendation } from '@/lib/recommendedTarget'
-import { ACTIVITY_FACTOR, MEASURED_REST_FACTOR, type ActivityLevel, type DailyTarget, type TargetMode, type TargetStatus } from '@/lib/targets'
+import { ACTIVITY_FACTOR, MEASURED_REST_FACTOR, type ActivityLevel, type DailyTarget, type TargetMode } from '@/lib/targets'
 
 export const ACTIVITY_LEVEL_LABEL: Record<ActivityLevel, string> = {
   sedentary: 'Sedentario',
@@ -26,47 +25,6 @@ export const MISSING_TEXT = {
   missingProfile: 'Falta el perfil',
   missingMeasurement: 'Añade una medida',
 } as const
-
-function Macros({ target }: { target: DailyTarget }) {
-  return (
-    <p className="text-label tabular-nums text-muted-foreground">
-      <abbr title="proteína">P</abbr> {target.proteinG} g · <abbr title="grasa">G</abbr> {target.fatG} g ·{' '}
-      <abbr title="hidratos">H</abbr> {target.carbsG} g
-    </p>
-  )
-}
-
-type TargetPanelProps = {
-  name: string
-  person: 1 | 2
-  status: TargetStatus
-  href: string
-}
-
-// Panel por persona de «Más»: enlace a su perfil con el objetivo del día.
-export function TargetPanel({ name, person, status, href }: TargetPanelProps) {
-  return (
-    <Link
-      to={href}
-      className="flex min-h-11 flex-col gap-1.5 rounded-inner bg-secondary p-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-    >
-      <span className="flex items-center justify-between gap-1">
-        <PersonDot name={name} person={person} />
-        <ChevronRight className="size-5 text-muted-foreground" strokeWidth={1.9} aria-hidden />
-      </span>
-      {status.status === 'ready' ? (
-        <>
-          <p className="text-quantity">
-            {formatDecimal(status.target.kcal, 0)} <small className="text-label font-normal text-muted-foreground">kcal</small>
-          </p>
-          <Macros target={status.target} />
-        </>
-      ) : (
-        <p className="text-body text-muted-foreground">{MISSING_TEXT[status.status]}</p>
-      )}
-    </Link>
-  )
-}
 
 type TargetBreakdownProps = {
   target: DailyTarget
@@ -93,6 +51,10 @@ type TargetBreakdownProps = {
   measurePath?: string
   // Oferta de pasar a Recomendado.
   offer?: ReactNode
+  // La corrección de kcal aceptada, con su «Quitar».
+  correction?: ReactNode
+  // Falso al mirar el perfil de otra persona: «Salud» es la de quien mira y no se enlaza.
+  ownProfile?: boolean
 }
 
 const NBSP = ' '
@@ -200,7 +162,7 @@ function Formula({ tokens, stage }: { tokens: FormulaToken[]; stage: boolean }) 
 }
 
 const ORIGIN = {
-  stage: { Icon: ClipboardCheck, label: 'Pauta', tone: 'bg-foreground text-background' },
+  stage: { Icon: ClipboardCheck, label: 'Etapa', tone: 'bg-foreground text-background' },
   manual: { Icon: SlidersHorizontal, label: 'Manual', tone: 'bg-foreground text-background' },
   app: { Icon: Calculator, label: 'Táper', tone: 'bg-card' },
 } satisfies Record<StepOrigin, unknown>
@@ -253,10 +215,10 @@ function MacroColumn({ value, label }: { value: number; label: string }) {
 
 export function TargetBreakdown(props: TargetBreakdownProps) {
   const { target } = props
-  const { mode = 'manual', periodName, recommendation, comparisonKcal, measurePath, offer } = props
+  const { mode = 'manual', periodName, recommendation, comparisonKcal, measurePath, offer, correction, ownProfile = true } = props
   const recommended = mode === 'recommended' && !periodName
   const Icon = periodName ? ClipboardCheck : recommended ? Calculator : SlidersHorizontal
-  const badge = periodName ? `Pauta · etapa «${periodName}»` : recommended ? 'Recomendado' : 'Manual'
+  const badge = periodName ? `Etapa «${periodName}»` : recommended ? 'Recomendado' : 'Manual'
   const belowBasal = mode === 'manual' && !periodName && target.kcal < target.bmrKcal
   // Plegado cuando lo urgente es otra cosa (bajo el basal u oferta); lo que la persona toque manda.
   const [toggled, setToggled] = useState<boolean | null>(null)
@@ -289,6 +251,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         <MacroColumn value={target.carbsG} label="hidratos" />
       </div>
       {offer}
+      {correction}
       {belowBasal && (
         <div role="status" className={WARNING_BOX}>
           <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
@@ -380,9 +343,11 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
       {target.activity.source === 'insufficient' && (
         <p role="status" className="text-label tabular-nums text-muted-foreground">
           {insufficientText(target.activity.days, ACTIVITY_LEVEL_LABEL[props.activityLevel])}{' '}
-          <Link to={ROUTES.health} className="text-primary underline">
-            Ver Salud
-          </Link>
+          {ownProfile && (
+            <Link to={ROUTES.health} className="text-primary underline">
+              Ver Salud
+            </Link>
+          )}
         </p>
       )}
       {target.activity.source === 'measured' &&
@@ -390,9 +355,11 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         daysBetween(target.activity.lastDay, todayISO()) > ACTIVITY_STALE_NOTICE_DAYS && (
           <p role="status" className="text-label tabular-nums text-muted-foreground">
             {staleActivityText(daysBetween(target.activity.lastDay, todayISO()))}{' '}
-            <Link to={ROUTES.health} className="text-primary underline">
-              Ver Salud
-            </Link>
+            {ownProfile && (
+              <Link to={ROUTES.health} className="text-primary underline">
+                Ver Salud
+              </Link>
+            )}
           </p>
         )}
       {target.activity.source === 'unavailable' && (

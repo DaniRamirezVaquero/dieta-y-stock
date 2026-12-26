@@ -51,7 +51,7 @@ export function ShoppingMarginSection({ householdId }: { householdId: string }) 
       {open && <form onSubmit={handleSave} className="flex flex-col gap-3 border-t border-border pt-3">
       <CardTitle>Margen de compra</CardTitle>
       <Field
-        label="% de más sobre lo que depende de vuestro objetivo"
+        label="Comprar un poco más de lo justo (%)"
         hint={`Entre 0 y ${SHOPPING_MARGIN_MAX}. Con 0 la lista pide justo lo que marca el plan.`}
         inputMode="numeric"
         className="h-11 tabular-nums"

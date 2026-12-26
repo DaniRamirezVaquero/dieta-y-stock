@@ -6,9 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import type { DailyActivity } from '@/lib/activity'
 import { formatDateRange } from '@/lib/dates'
-import { buildFoodReport, num, type FoodPeriod, type FoodReport, type PatternKind } from '@/lib/foodProgress'
+import { buildFoodReport, FOOD_PERIOD_DAYS, lowProtein, num, type FoodPeriod, type FoodReport, type PatternKind } from '@/lib/foodProgress'
 import { loadFoodRange } from '@/lib/foodProgressData'
 import type { RangeLoad } from '@/lib/mealRangeLoad'
+import { countShakeDays } from '@/lib/proteinWeek'
+import { fetchShakeDays } from '@/lib/proteinWeekData'
 import { cn } from '@/lib/utils'
 import { ProteinChart, Spark } from './FoodCharts'
 
@@ -26,12 +28,14 @@ type Props = {
   person: 1 | 2
   today: string
   activity: DailyActivity[] | null
+  // El alimento del batido de la persona; con él se cuentan los días en que lo tomó.
+  shakeFoodId?: string | null
 }
 
 type State = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; range: RangeLoad }
 
 // Pestaña «Comida» de «Progreso» (fase 38 dentro de la 43): lo comido en 7 días o 4 semanas, solo con los días completos.
-export function FoodTab({ householdId, userId, name, person, today, activity }: Props) {
+export function FoodTab({ householdId, userId, name, person, today, activity, shakeFoodId = null }: Props) {
   const [period, setPeriod] = useState<FoodPeriod>('week')
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -56,6 +60,25 @@ export function FoodTab({ householdId, userId, name, person, today, activity }: 
     [state, activity, userId, today, period, now],
   )
 
+  const [stockShakes, setStockShakes] = useState<string[]>([])
+  const from = report?.from
+  const to = report?.to
+  useEffect(() => {
+    if (!shakeFoodId || !from || !to) return
+    let active = true
+    // Si falla, se cuentan solo los batidos que quedaron en la confirmación.
+    void fetchShakeDays(householdId, userId, shakeFoodId, from, to).then((result) => {
+      if (active) setStockShakes(result.data ?? [])
+    })
+    return () => {
+      active = false
+    }
+  }, [householdId, userId, shakeFoodId, from, to])
+  const shakes =
+    state.status === 'ready' && report
+      ? countShakeDays({ confirmations: state.range.confirmations, shakeDays: stockShakes, userId, shakeFoodId, from: report.from, to: report.to })
+      : 0
+
   return (
     <>
       <Segmented label="Periodo" options={PERIODS} value={period} onChange={setPeriod} />
@@ -79,12 +102,14 @@ export function FoodTab({ householdId, userId, name, person, today, activity }: 
           </Button>
         </Card>
       )}
-      {report && <FoodReportView report={report} name={name} person={person} period={period} />}
+      {report && (
+        <FoodReportView report={report} name={name} person={person} period={period} shakes={shakeFoodId !== null || shakes > 0 ? shakes : null} />
+      )}
     </>
   )
 }
 
-function FoodReportView({ report, name, person, period }: { report: FoodReport; name: string; person: 1 | 2; period: FoodPeriod }) {
+function FoodReportView({ report, name, person, period, shakes }: { report: FoodReport; name: string; person: 1 | 2; period: FoodPeriod; shakes: number | null }) {
   const { averages, target, completeCount } = report
   const range = formatDateRange(report.from, report.to)
   const dense = period === 'month'
@@ -101,7 +126,7 @@ function FoodReportView({ report, name, person, period }: { report: FoodReport; 
       </Card>
     )
   }
-  const lows = report.days.filter((day) => day.state === 'complete' && day.eaten && Math.round(day.eaten.protein) < Math.round(target.proteinMinG)).length
+  const lows = report.days.filter((day) => day.state === 'complete' && day.eaten && lowProtein(day.eaten.protein, target.proteinG)).length
   const minShown = Math.round(target.proteinMinG) < Math.round(target.proteinG)
   const incomplete = report.incompleteDays.length
   return (
@@ -119,12 +144,17 @@ function FoodReportView({ report, name, person, period }: { report: FoodReport; 
             <small className="text-[13px] font-semibold text-muted-foreground"> g de media</small>
           </p>
         </div>
+        {shakes !== null && (
+          <p className="text-label font-normal text-muted-foreground tabular-nums">
+            Con batido {shakes} de {FOOD_PERIOD_DAYS[period]} días
+          </p>
+        )}
         <ProteinChart
           days={report.days}
           target={target}
           person={person}
           dense={dense}
-          ariaLabel={`Proteína de ${name}, ${range}, frente a un objetivo de ${num(target.proteinG)} g${minShown ? ` y un mínimo de ${num(target.proteinMinG)} g` : ''}; ${plural(lows, 'día bajo el mínimo', 'días bajo el mínimo')}${incomplete > 0 ? ` y ${plural(incomplete, 'día incompleto', 'días incompletos')}` : ''}`}
+          ariaLabel={`Proteína de ${name}, ${range}, frente a un objetivo de ${num(target.proteinG)} g${minShown ? ` y un mínimo de ${num(target.proteinMinG)} g` : ''}; ${plural(lows, 'día por debajo del objetivo', 'días por debajo del objetivo')}${incomplete > 0 ? ` y ${plural(incomplete, 'día incompleto', 'días incompletos')}` : ''}`}
         />
         <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label font-normal text-muted-foreground">
           <li className="inline-flex items-center gap-1.5">
@@ -169,7 +199,7 @@ function FoodReportView({ report, name, person, period }: { report: FoodReport; 
       </Card>
 
       <Card>
-        <h2 className="text-section">Lo que se repite</h2>
+        <h2 className="text-section">Días con poca proteína</h2>
         <ul className="flex flex-col gap-2.5">
           {report.patterns.map((pattern, index) => {
             const Icon = PATTERN_ICON[pattern.kind]

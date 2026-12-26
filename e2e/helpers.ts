@@ -92,7 +92,7 @@ export async function addMeasurementFromProfile(page: Page, weight: string, body
   await page.getByRole('button', { name: 'Guardar medida' }).click()
   await expect(page.getByRole('button', { name: '+ Nueva medida' })).toBeVisible()
   await page.goBack()
-  await expect(page.getByRole('button', { name: /^Tus datos/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Datos personales/ })).toBeVisible()
 }
 
 // Guarda el grupo abierto del perfil (#186).

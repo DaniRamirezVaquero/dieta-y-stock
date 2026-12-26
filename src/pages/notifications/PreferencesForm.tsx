@@ -104,7 +104,7 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
   return (
     <div className="flex flex-col gap-2">
       <Card>
-        <CardTitle>Falta para mañana</CardTitle>
+        <CardTitle>Cuando falta algo</CardTitle>
         <CheckboxRow
           label="Avisarme si falta algo"
           checked={missingEnabled}

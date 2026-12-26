@@ -16,7 +16,7 @@ import { unitProblem } from '@/lib/unitProblems'
 export type FoodUnit = { id: string; name: string; grams: number }
 
 // Campos del formulario a los que puede apuntar un error de validación.
-export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'units' | 'openDays' | 'openUnit' | 'thawYield' | 'packName' | 'packGrams'
+export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'restockAt' | 'restockQty' | 'units' | 'openDays' | 'openUnit' | 'thawYield' | 'packName' | 'packGrams'
 
 export type Food = {
   id: string
@@ -56,6 +56,9 @@ export type Food = {
   purchaseUnitId: string | null
   // Bug 49 B: unidad suelta dentro del envase (la lata de un pack): gastar una entera no deja el pack «abierto». Opcional: sin ella, el envase entero es lo que se abre.
   openUnitId?: string | null
+  // #248: con `restockAt` envases o menos en casa, la compra pide `restockQty` (solo «por envases»). null = sin mínimo.
+  restockAt?: number | null
+  restockQty?: number | null
   units: FoodUnit[]
   // Producto de Mercadona vinculado (formato de compra, foto y macros por EAN), o null.
   mercadonaProduct: MercadonaProduct | null
@@ -108,6 +111,9 @@ export type FoodDraft = {
   purchaseUnit: string
   // Bug 49 B: nombre de la unidad suelta dentro del envase ('' = ninguna).
   openUnit?: string
+  // Mínimo en casa, en envases ('' = sin mínimo).
+  restockAt?: string
+  restockQty?: string
   // Producto entero (no solo el id) para pintarlo sin recargar; solo se guarda al pulsar «Guardar».
   mercadonaProduct: MercadonaProduct | null
   // Fase 34 C: los otros productos que sirven, como estaban al abrir la ficha. Se escriben al momento desde la ficha
@@ -136,7 +142,7 @@ export { UNIT_GRAMS_MAX }
 const GONE_MESSAGE = 'Ya no existe. Vuelve a la lista y recarga.'
 
 const FOOD_COLUMNS =
-  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, thaw_yield, opened_location, is_household, household_unit, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, equivalence_group, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
+  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, thaw_yield, opened_location, is_household, household_unit, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, restock_at, restock_qty, equivalence_group, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
 
 type FoodRow = {
   id: string
@@ -164,6 +170,8 @@ type FoodRow = {
   purchase_step_g: number | null
   purchase_unit_id: string | null
   open_unit_id?: string | null
+  restock_at?: number | null
+  restock_qty?: number | null
   equivalence_group?: string | null
   food_units: FoodUnit[]
   mercadona_products: ProductRowInput | null
@@ -198,6 +206,8 @@ function toFood(row: FoodRow): Food {
     purchaseStepG: row.purchase_step_g,
     purchaseUnitId: row.purchase_unit_id,
     openUnitId: row.open_unit_id ?? null,
+    restockAt: row.restock_at ?? null,
+    restockQty: row.restock_qty ?? null,
     equivalenceGroup: row.equivalence_group ?? null,
     units: [...row.food_units].sort((a, b) => a.grams - b.grams),
     mercadonaProduct: row.mercadona_products ? toMercadonaProduct(row.mercadona_products) : null,
@@ -250,6 +260,8 @@ export function emptyFoodDraft(): FoodDraft {
     purchaseStepG: '',
     purchaseUnit: '',
     openUnit: '',
+    restockAt: '',
+    restockQty: '',
     mercadonaProduct: null,
     units: [],
   }
@@ -289,6 +301,8 @@ export function foodToDraft(food: Food): FoodDraft {
     purchaseStepG: food.purchaseStepG === null ? '' : formatNumber(food.purchaseStepG),
     purchaseUnit: food.units.find((unit) => unit.id === food.purchaseUnitId)?.name ?? '',
     openUnit: food.units.find((unit) => unit.id === food.openUnitId)?.name ?? '',
+    restockAt: food.restockAt == null ? '' : formatNumber(food.restockAt),
+    restockQty: food.restockQty == null ? '' : formatNumber(food.restockQty),
     mercadonaProduct: food.mercadonaProduct,
     extraProducts: food.extraProducts ?? [],
     units: food.units.map((unit) => ({ key: unit.id, id: unit.id, name: unit.name, grams: formatNumber(unit.grams) })),
@@ -430,6 +444,24 @@ function validateOpenUnit(draft: FoodDraft, units: UnitInput[], purchaseUnit: st
   return { data: unit.name, error: null }
 }
 
+const RESTOCK_MAX = 99
+
+// Mínimo en casa: envases enteros; sin «cuándo» (o sin ir por envases) no hay mínimo y sin «cuántos» se pide uno.
+function validateRestock(draft: FoodDraft): Result<{ at: number | ''; qty: number | '' }> {
+  const atText = (draft.restockAt ?? '').trim()
+  if (draft.stockMode !== 'by_pack' || atText === '') return { data: { at: '', qty: '' }, error: null }
+  const at = Number(atText)
+  if (!Number.isInteger(at) || at < 0 || at > RESTOCK_MAX) {
+    return failure(`Los envases para avisar van de 0 a ${RESTOCK_MAX}.`, 'restockAt')
+  }
+  const qtyText = (draft.restockQty ?? '').trim()
+  const qty = qtyText === '' ? 1 : Number(qtyText)
+  if (!Number.isInteger(qty) || qty < 1 || qty > RESTOCK_MAX) {
+    return failure(`Los envases a pedir van de 1 a ${RESTOCK_MAX}.`, 'restockQty')
+  }
+  return { data: { at, qty }, error: null }
+}
+
 export function validateFoodDraft(draft: FoodDraft, options: { envaseOptional?: boolean } = {}): Result<SaveFoodInput> {
   const name = draft.name.trim()
   if (name.length === 0) return failure('Escribe el nombre del alimento.', 'name')
@@ -482,6 +514,9 @@ export function validateFoodDraft(draft: FoodDraft, options: { envaseOptional?: 
   const openUnit = validateOpenUnit(checked, units.data, purchase.data.unit)
   if (openUnit.error) return openUnit
 
+  const restock = validateRestock(draft)
+  if (restock.error) return restock
+
   return {
     data: {
       food: {
@@ -508,6 +543,8 @@ export function validateFoodDraft(draft: FoodDraft, options: { envaseOptional?: 
         purchase_step_g: purchase.data.stepG,
         purchase_unit: purchase.data.unit,
         open_unit: openUnit.data,
+        restock_at: restock.data.at,
+        restock_qty: restock.data.qty,
         ...(draft.mercadonaTouched ? { mercadona_product_id: draft.mercadonaProduct?.id ?? '' } : {}),
       },
       units: units.data.map((unit) => ({ ...unit })),

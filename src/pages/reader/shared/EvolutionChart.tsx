@@ -18,6 +18,28 @@ const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10]
 const MAX_TICKS = 5
 const PAD_Y = 14
 const PAD_RIGHT = 12
+// Alto de la fila de meses bajo la gráfica y hueco mínimo entre dos rótulos.
+const AXIS_H = 18
+const MONTH_GAP = 46
+const MONTH_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+// El primer día de cada mes del periodo, saltando los que se montarían.
+function monthTicks(evo: Pick<Evolution, 'from' | 'to'>, width: number, left: number): Array<{ x: number; label: string }> {
+  const ticks: Array<{ x: number; label: string }> = []
+  let year = Number(evo.from.slice(0, 4))
+  let month = Number(evo.from.slice(5, 7))
+  for (;;) {
+    const day = `${year}-${String(month).padStart(2, '0')}-01`
+    if (day > evo.to) return ticks
+    if (day >= evo.from) {
+      const x = dayX(evo, width, left, day)
+      const previous = ticks.at(-1)
+      if (x + 24 <= width && (!previous || x - previous.x >= MONTH_GAP)) ticks.push({ x, label: MONTH_SHORT[month - 1] })
+    }
+    month = (month % 12) + 1
+    if (month === 1) year += 1
+  }
+}
 
 // Las líneas del eje: de 3 a 6 cifras redondas que envuelven los valores.
 export function axisTicks(values: readonly number[]): number[] {
@@ -49,12 +71,17 @@ export function EvolutionChart({ evo, metric, width, height, span, left = 40 }: 
   const text = (value: number) => `${formatDecimal(value, 1)} ${metric.unit}`
   return (
     <svg
-      viewBox={`0 0 ${width} ${height}`}
+      viewBox={`0 0 ${width} ${height + AXIS_H}`}
       className="block w-full"
       role="img"
       aria-label={`${metric.label}: de ${text(first.value)} el ${formatDayRecent(first.day, evo.to)} a ${text(last.value)} el ${formatDayRecent(last.day, evo.to)}`}
     >
       {span && <rect x={x(span.from)} y={0} width={Math.max(2, x(span.to < evo.to ? addDays(span.to, 1) : evo.to) - x(span.from))} height={height} className="fill-primary/10" />}
+      {monthTicks(evo, width, left).map((tick) => (
+        <text key={tick.x} x={tick.x} y={height + 13} className="fill-muted-foreground text-[12px]">
+          {tick.label}
+        </text>
+      ))}
       {ticks.map((tick) => (
         <g key={tick}>
           <line x1={left} x2={width - PAD_RIGHT} y1={y(tick)} y2={y(tick)} className="stroke-border" strokeWidth={1} />

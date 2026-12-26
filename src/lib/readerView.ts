@@ -418,6 +418,8 @@ export type Evolution = {
   to: string
   // Las columnas de la tabla: las visitas marcadas o, si aún hay menos de dos, las medidas completas.
   columns: ReaderMeasurement[]
+  // La primera de todo el historial, aunque ya no quepa en la tabla: de ella salen «Desde …» y la columna «Cambio».
+  first: ReaderMeasurement | null
   columnKind: 'visits' | 'measurements'
   // Solo las que tienen algún valor.
   metrics: BodyMetric[]
@@ -432,12 +434,14 @@ export function evolution(report: ReaderReport): Evolution | null {
   const body = bodySeries(measurements)
   const visits = body.filter((item) => item.visit)
   const columnKind = visits.length >= 2 ? 'visits' : 'measurements'
-  const columns = (columnKind === 'visits' ? visits : body).slice(-EVOLUTION_COLUMNS)
+  const series = columnKind === 'visits' ? visits : body
+  const columns = series.slice(-EVOLUTION_COLUMNS)
   const trend = weightTrend(measurements)
   return {
     from: [measurements[0].day, report.diets[0]?.from ?? measurements[0].day].reduce((a, b) => (a < b ? a : b)),
     to: today,
     columns,
+    first: series[0] ?? null,
     columnKind,
     metrics: BODY_METRICS.filter((metric) => metric.id === 'weight' || columns.some((item) => metricValue(item, metric.id) !== null)),
     weights: measurements.map((item) => ({ day: item.day, value: item.weightKg })),
@@ -471,7 +475,7 @@ export function spanChange(report: ReaderReport, from: string, to: string): Span
 }
 
 export function totalChange(evo: Evolution): SpanChange | null {
-  const first = evo.columns[0]
+  const first = evo.first
   const last = evo.columns.at(-1)
   return first && last && last.day > first.day ? { from: first.day, to: last.day, changes: changesBetween(first, last) } : null
 }

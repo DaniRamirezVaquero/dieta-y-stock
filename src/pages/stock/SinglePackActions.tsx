@@ -12,10 +12,12 @@ type Props = {
   busy: boolean
   onMove: (to: StorageLocation) => void
   onOpen: () => void
+  // Lo suelto (al peso o por piezas) no tiene envase que abrir.
+  canOpen: boolean
 }
 
 // Con un solo envase no hay duda de a cuál va: trasladarlo y abrirlo se hacen sin entrar en él (#126).
-export function SinglePackActions({ item, busy, onMove, onOpen }: Props) {
+export function SinglePackActions({ item, canOpen, busy, onMove, onOpen }: Props) {
   return (
     <Card>
       <Segmented
@@ -25,7 +27,7 @@ export function SinglePackActions({ item, busy, onMove, onOpen }: Props) {
         value={item.location}
         onChange={(to) => !busy && to !== item.location && onMove(to)}
       />
-      {item.openedOn === null && (
+      {item.openedOn === null && canOpen && (
         <Button type="button" variant="outline" disabled={busy} onClick={onOpen}>
           <PackageOpen strokeWidth={1.9} aria-hidden />
           Marcar abierto

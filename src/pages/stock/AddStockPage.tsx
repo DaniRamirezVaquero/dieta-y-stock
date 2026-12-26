@@ -35,7 +35,7 @@ import type { SearchOption } from '@/lib/optionSearch'
 import { parseDecimal } from '@/lib/nutrition'
 import type { FailureDetail, Result } from '@/lib/result'
 import { addStock } from '@/lib/stock'
-import { foodPack } from '@/lib/foodPack'
+import { foodPack, isLooseFood } from '@/lib/foodPack'
 import { displayUnit } from '@/lib/stockView'
 import { packEntryText } from '@/lib/stockPacks'
 import { ROUTES, stockLocationPath } from '@/routes/paths'
@@ -487,7 +487,7 @@ export function AddStockPage() {
                   onChange={(next) => setDrafts(PACKS_KEY, next)}
                 />
               )}
-              {kind === 'food' && <CheckboxRow label="Ya está abierto" checked={opened} onChange={setOpened} />}
+              {kind === 'food' && !isLooseFood(food) && <CheckboxRow label="Ya está abierto" checked={opened} onChange={setOpened} />}
             </>
           )}
           <StickySaveBar>

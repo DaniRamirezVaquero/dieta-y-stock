@@ -228,7 +228,8 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
                 setFailed(null)
               }}
             />
-            <Button type="submit" disabled={busy}>
+            {/* Nombre propio: en la ficha hay otro «Guardar», el de la cantidad. */}
+            <Button type="submit" disabled={busy} aria-label="Guardar los días">
               Guardar
             </Button>
           </form>

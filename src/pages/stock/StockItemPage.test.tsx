@@ -92,7 +92,7 @@ describe('StockItemPage: días abierto', () => {
     expect(field).toHaveValue('7')
     await userEvent.clear(field)
     await userEvent.type(field, '2')
-    await userEvent.click(within(field.closest('form')!).getByRole('button', { name: 'Guardar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar los días' }))
 
     expect(mocks.setStockOpenedOn).toHaveBeenCalledWith('h1', 's1', addDays(todayISO(), -2))
   })
@@ -103,7 +103,7 @@ describe('StockItemPage: días abierto', () => {
     const field = await screen.findByLabelText('Días que lleva abierto')
     await userEvent.clear(field)
     await userEvent.type(field, '1,5')
-    await userEvent.click(within(field.closest('form')!).getByRole('button', { name: 'Guardar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar los días' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent('Pon los días en número')
     expect(mocks.setStockOpenedOn).not.toHaveBeenCalled()

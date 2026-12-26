@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createHousehold, signUp, TEST_PNG, createManualProfile, startProfile } from './helpers.js'
 
-// Fase 43 C: el asistente de revisión (Tanita → perímetros → fotos) y las fotos privadas de «Progreso».
+// Fase 43 C: el asistente de revisión (báscula → perímetros → fotos) y las fotos privadas de «Progreso».
 test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se compara y se borra', async ({ page }, testInfo) => {
   await signUp(page, `review+${testInfo.project.name}-${Date.now()}@test.local`)
   await createHousehold(page, 'Casa de revisión', 'Revisora')
@@ -18,7 +18,7 @@ test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se comp
   await page.getByRole('link', { name: 'Progreso', exact: true }).click()
 
   await page.getByRole('link', { name: /Programa tu primera revisión/ }).click()
-  await expect(page.getByRole('heading', { name: 'Revisión · Tanita' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Revisión · Báscula' })).toBeVisible()
   await page.getByLabel('Peso (kg)').fill('62,4')
   await page.getByLabel('% graso').fill('27,1')
   await page.getByRole('button', { name: 'Siguiente' }).click()
@@ -37,7 +37,7 @@ test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se comp
 
   // De vuelta en «Progreso»: la próxima revisión a 14 días, los perímetros nuevos y la foto.
   await expect(page.getByRole('heading', { name: 'Progreso' })).toBeVisible()
-  await expect(page.getByText(/En 14 días · Tanita, perímetros y fotos/)).toBeVisible()
+  await expect(page.getByText(/En 14 días · Báscula, perímetros y fotos/)).toBeVisible()
   const biceps = page.getByRole('link', { name: /Bíceps/ })
   await expect(biceps).toContainText('D 28,2')
   await expect(biceps).toContainText('I 27,6')

@@ -370,7 +370,7 @@ describe('MeasureDetailPage', () => {
       mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, nextReviewOn: addDays(TODAY, 11) }], error: null })
       setup('u1')
 
-      expect(await screen.findByText(/En 11 días · Tanita, perímetros y fotos/)).toBeInTheDocument()
+      expect(await screen.findByText(/En 11 días · Báscula, perímetros y fotos/)).toBeInTheDocument()
     })
 
     it('el día de la revisión lo dice', async () => {

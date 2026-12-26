@@ -230,7 +230,7 @@ export function PlanPage() {
     )
   }
 
-  const proposals = proposeBatches(current.days, current.dishes, current.people.length)
+  const proposals = proposeBatches(current.days, current.dishes, current.people.length, today)
   const reviewing = batchDishId ? proposals.find((proposal) => proposal.dish.id === batchDishId) : undefined
   if (batchDishId && !reviewing) return <Navigate replace to={{ search: `?semana=${monday}` }} />
   if (reviewing) {

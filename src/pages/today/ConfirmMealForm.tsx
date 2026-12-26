@@ -362,35 +362,53 @@ export function ConfirmMealForm(props: FormProps) {
       .map(({ line }) => line.key),
   )
 
-  const setAll = (choice: Choice) => {
-    setStates((current) => Object.fromEntries(Object.entries(current).map(([id, state]) => [id, { ...state, choice }])))
-    resetEdits()
-  }
   const allChoice: Choice | 'mixed' = (() => {
     const first = Object.values(states)[0]?.choice
     return first && Object.values(states).every((state) => state.choice === first) ? first : 'mixed'
   })()
+  const setAll = (choice: Choice) => {
+    const changed = Object.entries(states).filter(([, state]) => state.choice !== choice)
+    setStates((current) => Object.fromEntries(Object.entries(current).map(([id, state]) => [id, { ...state, choice }])))
+    if (changed.length === 0) return
+    // La olla solo se recalcula si cambia quién come de ella.
+    resetEdits(new Set(changed.map(([id]) => id)), choice === 'eaten' || changed.some(([, state]) => state.choice === 'eaten'))
+  }
   const setPerson = (userId: string, next: PersonState) => {
+    const before = states[userId] ?? ATE_PLAN
     setStates((current) => ({ ...current, [userId]: next }))
-    resetEdits()
+    // Cambiar el tamaño de lo de fuera, o tocar lo ya elegido, no mueve ninguna cantidad.
+    if (before.choice === next.choice) return
+    resetEdits(new Set([userId]), before.choice === 'eaten' || next.choice === 'eaten')
   }
   // Lo escrito en «¿Qué comiste?» no toca las cantidades de nadie.
   const setEstimate = (userId: string, estimate: EstimateDraft) =>
     setStates((current) => ({ ...current, [userId]: { ...(current[userId] ?? ATE_PLAN), estimate } }))
-  // Al cambiar quién come, las cantidades escritas y su aviso dejan de valer.
   const dropLineEdit = (key: string) => {
     setEdits((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== key)))
     setSavedLines((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== key)))
   }
-  const resetEdits = () => {
-    setEdits({})
+  // Al cambiar quién come, dejan de valer las cantidades escritas de quien cambia (y las de la olla compartida, si
+  // cambia quién come de ella). Las de la otra persona se quedan como estaban.
+  const resetEdits = (changed: ReadonlySet<string>, potChanged: boolean) => {
+    const stale = new Set(
+      planned.filter((line) => (line.owner === null ? potChanged : changed.has(line.owner))).map((line) => line.key),
+    )
+    // Lo guardado es de quien se edita: si es quien cambia, ninguna de sus líneas vale.
+    const savedStale = editing !== undefined && changed.has(editing.userId)
     // Lo apuntado sin batido sigue sin él: solo cuenta si se marca.
     const shakeOut = editedShake && !editedShake.taken ? editedShake : null
-    setSavedLines(shakeOut ? { [shakeOut.key]: 0 } : {})
-    setSavedByEye({})
-    setByEyeEdits({})
-    culillos.reset()
-    rows.clearLines()
+    const keep = <T,>(record: Record<string, T>, drop: (key: string) => boolean) =>
+      Object.fromEntries(Object.entries(record).filter(([key]) => !drop(key)))
+    const ofChanged = (key: string) => changed.has(key.slice(key.lastIndexOf(':') + 1))
+    setEdits((current) => keep(current, (key) => stale.has(key)))
+    setSavedLines((current) => ({
+      ...keep(current, (key) => savedStale || stale.has(key)),
+      ...(shakeOut ? { [shakeOut.key]: 0 } : {}),
+    }))
+    setSavedByEye((current) => keep(current, ofChanged))
+    setByEyeEdits((current) => keep(current, ofChanged))
+    stale.forEach((key) => culillos.drop(key))
+    rows.clearLines(stale)
     if (shakeOut) rows.mark([lineKey(shakeOut.key)])
     setPlanError(null)
     mains.clearError()
@@ -410,7 +428,7 @@ export function ConfirmMealForm(props: FormProps) {
       else next.delete(userId)
       return next
     })
-    resetEdits()
+    if ((states[userId] ?? ATE_PLAN).choice === 'eaten') resetEdits(new Set([userId]), true)
   }
   const setLine = (key: string, text: string) => {
     setEdits((current) => ({ ...current, [key]: text }))

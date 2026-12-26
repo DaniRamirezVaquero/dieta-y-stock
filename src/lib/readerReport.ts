@@ -55,11 +55,13 @@ export type ReaderDiet = {
   meals: number
   onPlan: number
 }
-export type ReaderMenuMeal = { week: RotationWeek; weekday: Weekday; meal: MealType; free: boolean; options: string[] }
+export type ReaderMenuMeal = { week: RotationWeek; weekday: Weekday; meal: MealType; free: boolean; options: string[]; note?: string }
 // `currentWeek`: null en una dieta que ya terminó.
 export type ReaderMenu = { dietId: string; weeks: RotationWeek; currentWeek: RotationWeek | null; meals: ReaderMenuMeal[] }
 export type ReaderPerson = {
   name: string
+  // Su color en la casa. Ausente en una función antigua.
+  color?: 'p1' | 'p2'
   age: number | null
   heightCm: number | null
   goal: BodyGoal | null
@@ -104,7 +106,13 @@ export type ReaderReport = {
   exclusions?: ReaderExclusion[]
 }
 // Nombres de alimentos; `substitute` null = no toma nada en su lugar.
-export type ReaderExclusion = { food: string; substitute: string | null }
+export type ReaderExclusion = {
+  food: string
+  substitute: string | null
+  // En cuántos platos de la dieta que se ve sale, y si es su proteína o su hidrato.
+  dishCount?: number
+  main?: 'protein' | 'carbs' | null
+}
 // Hambre, energía y digestión: 1 poca, 2 normal, 3 mucha; null = sin contestar.
 export type ReaderFeedback = { day: string; hunger: number | null; energy: number | null; digestion: number | null; note: string | null }
 export type ReaderPhoto = { day: string; pose: Pose; url: string }

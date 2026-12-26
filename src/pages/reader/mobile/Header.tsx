@@ -14,7 +14,7 @@ export function Header({ report, onSignOut }: { report: ReaderReport; onSignOut:
     <header className="flex min-h-11 items-center justify-between gap-2">
       <div className="min-w-0">
         <div className="flex items-center gap-[7px] text-[15px] leading-tight font-bold">
-          <span aria-hidden className="size-[9px] flex-none rounded-full bg-person-1" />
+          <span aria-hidden className={cn('size-[9px] flex-none rounded-full', report.person.color === 'p2' ? 'bg-person-2' : 'bg-person-1')} />
           <span className="truncate">{name}</span>
           {body && <span className="flex-none text-[13px] font-normal text-muted-foreground tabular-nums">{body}</span>}
         </div>

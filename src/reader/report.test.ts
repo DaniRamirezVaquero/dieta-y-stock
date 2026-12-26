@@ -70,6 +70,7 @@ function report(confirmations: MealConfirmation[], extraInput: Partial<ReportInp
     reviews: [],
     exclusions: [],
     foods: data.foods,
+    dishes: data.dishes,
     ...extraInput,
   })
 }
@@ -135,8 +136,8 @@ describe('buildReport', () => {
       { userId: 'u2', foodId: 'f-pollo', substituteFoodId: null },
     ]
     expect(report([], { exclusions }).exclusions).toEqual([
-      { food: 'Salmón', substitute: 'Pavo' },
-      { food: 'Yogur natural', substitute: null },
+      { food: 'Salmón', substitute: 'Pavo', dishCount: 1, main: 'protein' },
+      { food: 'Yogur natural', substitute: null, dishCount: 1, main: null },
     ])
   })
 

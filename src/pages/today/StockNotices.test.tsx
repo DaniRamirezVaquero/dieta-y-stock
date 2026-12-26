@@ -103,6 +103,14 @@ describe('StockNotices', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('No se ha podido guardar.')
   })
 
+  it('el envase abierto lleva a su ficha y «¿Se acabó?» queda fuera del enlace', () => {
+    setup([opened()], idle)
+
+    const link = screen.getByRole('link', { name: /Envase abierto de arroz/ })
+    expect(link).toHaveAttribute('href', '/stock/s1')
+    expect(link).not.toContainElement(screen.getByRole('button', { name: '¿Se acabó?' }))
+  })
+
   it('con un solo envase de plato enlaza a él', () => {
     setup([prepared()])
     expect(screen.getByRole('link', { name: 'Tienes 3 raciones preparadas En el congelador' })).toHaveAttribute(

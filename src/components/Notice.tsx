@@ -1,6 +1,6 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Children, type ReactNode } from 'react'
+import { Link, type To } from 'react-router'
 import { cn } from '@/lib/utils'
 
 // «attention» pide hacer algo (calabaza); «note» solo informa.
@@ -11,9 +11,11 @@ type Props = {
   level?: NoticeLevel
   title: ReactNode
   detail?: ReactNode
-  // Acción debajo del texto. Con `to` u `onClick` la fila entera es la acción y no lleva hijos.
+  // Acción debajo del texto. Con `to` u `onClick` la fila es la acción y los hijos, si los hay, quedan fuera de ella.
   children?: ReactNode
-  to?: string
+  to?: To
+  // `state` de la navegación de `to`.
+  state?: unknown
   onClick?: () => void
   // Sobre una tarjeta terminada (teñida), el círculo neutro va en superficie.
   onCard?: boolean
@@ -23,7 +25,7 @@ type Props = {
 }
 
 // La pieza común de los avisos: círculo con icono, título, detalle y, si lo hay, qué hacer.
-export function Notice({ icon: Icon, level = 'attention', title, detail, children, to, onClick, onCard, clamp, className }: Props) {
+export function Notice({ icon: Icon, level = 'attention', title, detail, children, to, state, onClick, onCard, clamp, className }: Props) {
   const circle = (
     <span
       className={cn(
@@ -47,10 +49,9 @@ export function Notice({ icon: Icon, level = 'attention', title, detail, childre
   )
 
   if (to !== undefined || onClick) {
-    const rowClass = cn(
-      'flex min-h-11 w-full items-center gap-2.5 rounded-inner text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring',
-      className,
-    )
+    const rowClass =
+      'flex min-h-11 w-full items-center gap-2.5 rounded-inner text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring'
+    const extra = Children.toArray(children)
     const content = (
       <>
         {circle}
@@ -58,14 +59,24 @@ export function Notice({ icon: Icon, level = 'attention', title, detail, childre
         <ChevronRight className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
       </>
     )
-    return to !== undefined ? (
-      <Link to={to} onClick={onClick} className={rowClass}>
-        {content}
-      </Link>
-    ) : (
-      <button type="button" onClick={onClick} className={rowClass}>
-        {content}
-      </button>
+    const rowClassName = cn(rowClass, extra.length === 0 && className)
+    const row =
+      to !== undefined ? (
+        <Link to={to} state={state} onClick={onClick} className={rowClassName}>
+          {content}
+        </Link>
+      ) : (
+        <button type="button" onClick={onClick} className={rowClassName}>
+          {content}
+        </button>
+      )
+    if (extra.length === 0) return row
+    return (
+      <div className={cn('flex flex-col gap-2', className)}>
+        {row}
+        {/* Alineados con el texto: el círculo (36 px) y el hueco (10 px). */}
+        <div className="flex flex-col items-start gap-2 pl-[46px]">{extra}</div>
+      </div>
     )
   }
 

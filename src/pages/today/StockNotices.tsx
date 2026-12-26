@@ -1,10 +1,11 @@
 import { CookingPot, PackageOpen } from 'lucide-react'
+import { useLocation } from 'react-router'
 import { ConfirmFinish } from '@/components/ConfirmFinish'
 import { Notice } from '@/components/Notice'
 import { formatDecimal } from '@/lib/decimal'
 import { LOCATION_IN, type StockNotice } from '@/lib/stockView'
 import { cn } from '@/lib/utils'
-import { stockItemPath, stockLocationPath } from '@/routes/paths'
+import { ROUTES, stockItemPath, stockLocationPath } from '@/routes/paths'
 import type { FinishPack } from './useFinishPack'
 
 type Prepared = Extract<StockNotice, { kind: 'prepared' }>
@@ -28,8 +29,10 @@ function openedDetail(notice: Opened, ask: boolean): string {
   return `${where}. Usa ese antes de abrir otro.${extra.join('')}`
 }
 
-// El envase abierto. Si queda poco y la pantalla lo permite, se puede dar por acabado de un toque.
+// Lleva a la ficha del envase, para corregir lo que esté mal, y de ahí se vuelve aquí. Si queda poco y la pantalla lo permite, se puede dar por acabado de un toque.
 function OpenedNotice({ notice, finish, onCard }: { notice: Opened; finish?: FinishPack; onCard?: boolean }) {
+  const { pathname, search } = useLocation()
+  const back = { to: `${pathname}${search}`, label: pathname === ROUTES.today ? 'Hoy' : 'Comida' }
   const ask = notice.low && finish !== undefined
   const error = finish?.error?.itemId === notice.itemId ? finish.error.message : null
   return (
@@ -37,6 +40,8 @@ function OpenedNotice({ notice, finish, onCard }: { notice: Opened; finish?: Fin
       icon={PackageOpen}
       level={notice.perishable ? 'attention' : 'note'}
       onCard={onCard}
+      to={stockItemPath(notice.itemId)}
+      state={{ back }}
       title={`Envase abierto de ${lowerFirst(notice.foodName)}`}
       detail={openedDetail(notice, ask)}
       className="py-3"

@@ -42,7 +42,7 @@ test('con «Usar mi actividad real» el objetivo usa la media de actividad', asy
   await page.getByRole('link', { name: /Perfil de (Daniel|Dani)/ }).click()
 
   await page.getByRole('button', { name: /^Actividad/ }).click()
-  const box = page.getByRole('checkbox', { name: 'Usar mi actividad real (Health Connect)' })
+  const box = page.getByRole('checkbox', { name: 'Usar la actividad real (Health Connect)' })
   await expect(box).toBeVisible()
   await box.setChecked(true)
   await takeShots(page, 'perfil-casilla', testInfo.project.name)
@@ -67,7 +67,7 @@ test('con la casilla y sin datos suficientes el objetivo lo explica y enlaza a S
   await page.getByRole('link', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: /Perfil de Ana/ }).click()
   await page.getByRole('button', { name: /^Actividad/ }).click()
-  await page.getByRole('checkbox', { name: 'Usar mi actividad real (Health Connect)' }).setChecked(true)
+  await page.getByRole('checkbox', { name: 'Usar la actividad real (Health Connect)' }).setChecked(true)
   await saveProfileGroup(page)
 
   await page.reload()

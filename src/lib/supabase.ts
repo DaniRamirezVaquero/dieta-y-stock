@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import { withDataCache } from './dataCache'
+// Antes de crear el cliente: supabase-js consume el hash de la URL y hay que leerlo primero.
+import './recoveryLink'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY

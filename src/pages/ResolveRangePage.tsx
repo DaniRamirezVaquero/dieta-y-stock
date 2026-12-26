@@ -147,7 +147,7 @@ export function ResolveRangePage() {
   return (
     <>
       <BackLink to={back} label="Pendientes" />
-      <PageHeader title={dates && dates.length === 1 ? `Resolver el ${formatDayInline(dates[0])}` : 'Resolver varios días'} />
+      <PageHeader title={dates && dates.length === 1 ? `Apuntar el ${formatDayInline(dates[0])}` : 'Apuntar varios días'} />
       <Card>
         <div className="grid grid-cols-1 gap-2">
           <Field label="Desde" type="date" max={today} value={from} onChange={(event) => setFrom(event.target.value)} />

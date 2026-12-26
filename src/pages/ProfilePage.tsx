@@ -34,7 +34,6 @@ import { TargetOffer } from '@/pages/profile/TargetOffer'
 import { shouldOfferRecommended } from '@/lib/recommendedTarget'
 import { PeriodsSection } from '@/pages/profile/PeriodsSection'
 import { ReaderSection } from '@/pages/profile/ReaderSection'
-import { ProteinWeekCard } from '@/pages/profile/ProteinWeekCard'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { progressPath, ROUTES } from '@/routes/paths'
 
@@ -156,8 +155,28 @@ function ProfileContent({
     return error ? error.message : null
   }
 
+  const correction =
+    profile && (profile.kcalCorrection ?? 0) !== 0 ? (
+      <KcalCorrectionCard
+        householdId={membership.householdId}
+        profile={profile}
+        today={today}
+        canEdit={canEdit}
+        onChange={(changes) => onProfileSaved({ ...profile, ...changes })}
+      />
+    ) : null
+
   return (
     <>
+      {member.userId !== meId && canEdit && (
+        <p role="note" className="pb-3 text-body text-muted-foreground [overflow-wrap:anywhere]">
+          Estás viendo y editando lo de {member.displayName}.
+        </p>
+      )}
+      <Card className="gap-0 py-1">
+        <LinkRow icon={TrendingDown} label="Progreso: peso, medidas e historial" to={progressPath(member.userId)} />
+      </Card>
+
       <Section title="Objetivo diario">
         {status.status === 'ready' && profile ? (
           <TargetBreakdown
@@ -177,6 +196,8 @@ function ProfileContent({
             recommendation={status.recommendation}
             comparisonKcal={status.period ? status.recommendation.kcal : undefined}
             measurePath={progressPath(member.userId)}
+            ownProfile={member.userId === meId}
+            correction={correction}
             offer={
               offered && recommended?.status === 'ready' ? (
                 <TargetOffer
@@ -199,27 +220,10 @@ function ProfileContent({
                 ? 'Falta el perfil: rellénalo para calcular el objetivo.'
                 : 'Añade una medida para calcular el objetivo.'}
             </p>
+            {correction}
           </Card>
         )}
       </Section>
-
-      {profile && (profile.kcalCorrection ?? 0) !== 0 && (
-        <div className="pt-[18px]">
-          <KcalCorrectionCard
-            householdId={membership.householdId}
-            profile={profile}
-            today={today}
-            canEdit={canEdit}
-            onChange={(changes) => onProfileSaved({ ...profile, ...changes })}
-          />
-        </div>
-      )}
-
-      {status.status === 'ready' && profile && (
-        <div className="pt-[18px]">
-          <ProteinWeekCard householdId={membership.householdId} profile={profile} target={status.target} />
-        </div>
-      )}
 
       <PeriodsSection
         householdId={membership.householdId}
@@ -237,6 +241,8 @@ function ProfileContent({
           <ProfileForm
             key={formVersion}
             statusFor={statusFor}
+            stage={status.status === 'ready' && status.period ? { name: status.period.name, endsOn: status.period.endsOn, kcal: status.target.kcal } : null}
+            correctionKcal={profile?.kcalCorrection ?? 0}
             userId={member.userId}
             profile={profile}
             onSubmit={handleProfileSubmit}
@@ -262,12 +268,6 @@ function ProfileContent({
           />
         </Section>
       )}
-
-      <Section title="Peso y medidas">
-        <Card className="gap-0 py-1">
-          <LinkRow icon={TrendingDown} label="Progreso: peso, medidas e historial" to={progressPath(member.userId)} />
-        </Card>
-      </Section>
 
       {/* El acceso lo da cada persona a lo suyo: ni el admin lo ve en el perfil de otra. */}
       {member.userId === meId && <ReaderSection userId={meId} otherName={otherName} measurements={measurements} />}

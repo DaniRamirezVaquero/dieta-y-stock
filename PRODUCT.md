@@ -56,6 +56,7 @@ Parte de una dieta pautada por un profesional, no de recetas propias ni de un re
 - **Voz:** tuteo cercano y breve, como una nota en la nevera. Los controles nombran la acción («Hemos comido esto», «Descongela esta noche la merluza»). Los errores dicen qué ha pasado y cómo arreglarlo. Todos los textos van en español.
 - **Dirección visual elegida por el usuario (31-10-2026):** propuesta **«Táper»** con la paleta **«Huerta»**. Referencia: `docs/diseno/propuestas-estilo.html` (las demás propuestas y paletas de ese archivo quedan descartadas). Es una decisión vinculante; los detalles visuales se fijarán en DESIGN.md.
 - Cada persona tiene un color propio, siempre acompañado de su nombre.
+- **Mismas palabras para lo mismo:** «Casa» es el hogar (en Stock, los productos sin macros van en «Hogar»; en Medidas, «Báscula de casa»); «Etapa» (no «Pauta · etapa»); «día completo» (todas las comidas apuntadas); «Confirmar» una comida y «Apuntar» peso, medidas o varios días; el peso que se resume es siempre el de tendencia y se dice («kg de tendencia»), con el periodo junto al ritmo o al porcentaje.
 
 ## Evidence on Hand
 

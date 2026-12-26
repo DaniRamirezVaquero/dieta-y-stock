@@ -252,7 +252,7 @@ export function PeriodsSection({ householdId, userId, canEdit, periods, profile,
     const status = targetFor(profile, measurements, new Date(), activity, [fake])
     if (status.status !== 'ready') return null
     const { target } = status
-    return `${formatDecimal(target.kcal, 0)} kcal · H ${target.carbsG} g · P ${target.proteinG} g · G ${target.fatG} g`
+    return `${formatDecimal(target.kcal, 0)} kcal · P ${target.proteinG} g · G ${target.fatG} g · H ${target.carbsG} g`
   }
 
   // El ajuste vigente del perfil, sin etapas (en Recomendado, el calculado hoy).

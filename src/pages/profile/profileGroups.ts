@@ -39,7 +39,7 @@ export const GROUPS: ReadonlyArray<{ id: GroupId; title: string }> = [
   { id: 'goal', title: 'Objetivo' },
   { id: 'meals', title: 'Comidas y batido' },
   { id: 'activity', title: 'Actividad' },
-  { id: 'data', title: 'Tus datos' },
+  { id: 'data', title: 'Datos personales' },
 ]
 
 function shakeLine(profile: Profile, proteinFoods: ProteinFood[]): string {

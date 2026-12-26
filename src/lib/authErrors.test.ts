@@ -10,6 +10,8 @@ describe('authErrorMessage', () => {
     [{ message: 'invalid_code' }, 'Ese código no existe. Revísalo con quien administra la casa.'],
     [{ message: 'household_full' }, 'Esta casa ya tiene dos personas.'],
     [{ message: 'already_member' }, 'Ya perteneces a una casa.'],
+    [{ code: 'over_email_send_rate_limit' }, 'Se han pedido demasiados correos seguidos. Espera un poco y vuelve a intentarlo.'],
+    [{ code: 'same_password' }, 'La contraseña nueva tiene que ser distinta de la anterior.'],
   ])('traduce %j', (error, expected) => {
     expect(authErrorMessage(error)).toBe(expected)
   })

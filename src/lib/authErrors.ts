@@ -8,6 +8,8 @@ const KNOWN_ERRORS: ReadonlyArray<readonly [string, string]> = [
   ['Invalid login credentials', 'El email o la contraseña no coinciden.'],
   ['user_already_exists', 'Ya hay una cuenta con ese email. Entra con tu contraseña.'],
   ['weak_password', 'La contraseña necesita al menos 6 caracteres.'],
+  ['same_password', 'La contraseña nueva tiene que ser distinta de la anterior.'],
+  ['over_email_send_rate_limit', 'Se han pedido demasiados correos seguidos. Espera un poco y vuelve a intentarlo.'],
   ['password_too_long', 'La contraseña es demasiado larga.'],
   ['email_address_invalid', 'Ese email no es válido.'],
   ['invalid_code', 'Ese código no existe. Revísalo con quien administra la casa.'],

@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, TrendingDown, TrendingUp, TriangleAlert, Utensils } from 'lucide-react'
-import { Fragment, useContext, useId, useState } from 'react'
+import { Fragment, useContext, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PersonDot } from '@/components/PersonDot'
 import { useCountUp } from '@/components/useCountUp'
@@ -137,6 +137,15 @@ type RowProps = {
   now: Date
 }
 
+// El «día queda por debajo» de quien tiene plan.
+function KcalGapNote({ gap }: { gap: number }) {
+  return (
+    <p className="text-label font-normal tabular-nums text-muted-foreground">
+      El día queda {formatDecimal(gap, 0)} kcal por debajo del objetivo
+    </p>
+  )
+}
+
 // Mejora 100: «Proteína por comida» con 4 puntos (desayuno, almuerzo, merienda, cena) bajo los macros.
 // Confirmada cuenta con lo registrado; sin confirmar, con lo previsto. Sin peso no sale la línea.
 function ProteinMealsLine({ entry, menu, confirmations, date }: { entry: DayPerson; menu: DayView['menu']; confirmations: MealConfirmation[]; date: string }) {
@@ -188,14 +197,10 @@ function ProteinMealsLine({ entry, menu, confirmations, date }: { entry: DayPers
   )
 }
 
-// Plegada: kcal y la proteína frente a su objetivo. Un toque abre las tres barras de macros (el estado se recuerda).
-function TargetRow({ view, entry, portions, menu, people, confirmations, date, now }: RowProps) {
-  const { member, person } = entry
-  // Fase 62: la etapa que fija el objetivo de ese día, si la hay.
-  const period = entry.status.status === 'ready' ? entry.status.period : null
-  const [open, setOpen] = usePersistedState(`today:macros-open:${member.userId}`, false, { parse: asBoolean })
-  const panelId = useId()
-  const eaten = eatenOn({ menu, people, extraMeals: view.extraMeals }, confirmations, date, now, member.userId)
+// Lo que se pinta de quien tiene objetivo, igual en las dos vistas.
+function useTargetFigures({ view, entry, portions, menu, people, confirmations, date, now }: RowProps) {
+  const userId = entry.member.userId
+  const eaten = eatenOn({ menu, people, extraMeals: view.extraMeals }, confirmations, date, now, userId)
   const eatenKcal = eaten?.kcal ?? 0
   // Lo que se ve cuenta hasta el total nuevo; el lector de pantalla oye el final.
   const countedKcal = useCountUp(eatenKcal)
@@ -205,36 +210,59 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
   // Día sin plan (mejora 104): la barra empieza vacía, sin cebreada del plan; el objetivo sigue de referencia.
   const noPlan = isNoPlanDay(entry, menu)
   const kcalGap = noPlan ? null : planKcalGap(planned, target)
-  const estimated = estimatedEatenOn(view, confirmations, date, now, member.userId)
-  const minimum = unrecordedCount(confirmations, member.userId) > 0
+  const estimated = estimatedEatenOn(view, confirmations, date, now, userId)
+  const estimatedKcal = estimated && estimated.kcal > 0 ? estimated.kcal : null
+  const minimum = unrecordedCount(confirmations, userId) > 0
+  return { eaten, eatenKcal, countedKcal, target, planned, noPlan, kcalGap, estimatedKcal, minimum }
+}
+
+type Figures = ReturnType<typeof useTargetFigures>
+
+// Cabecera de la fila: nombre, kcal, chevron y barra.
+function RowHead({ entry, figures, open }: { entry: DayPerson; figures: Figures; open: boolean }) {
+  const { member, person } = entry
+  const { eatenKcal, countedKcal, target, planned, noPlan, minimum } = figures
   return (
     <>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 w-full flex-col justify-center gap-1.5 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-      >
-        <span className="flex items-center justify-between gap-2">
-          <PersonDot name={member.displayName} person={person} />
-          <span className="flex items-center gap-1 tabular-nums">
-            {/* A la vista, solo las cifras (lo comido manda); el lector de pantalla oye la frase entera. */}
-            <span className="sr-only">
-              comido {minimum ? 'al menos ' : ''}{formatDecimal(eatenKcal, 0)} / {formatDecimal(target.kcal, 0)} kcal
-            </span>
-            <span aria-hidden data-kcal className="text-section whitespace-nowrap">
-              {minimum ? '≥ ' : ''}{formatDecimal(countedKcal, 0)}{' '}
-              <span className="text-label text-muted-foreground">/ {formatDecimal(target.kcal, 0)} kcal</span>
-            </span>
-            <ChevronDown
-              className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
-              strokeWidth={1.9}
-              aria-hidden
-            />
+      <span className="flex items-center justify-between gap-2">
+        <PersonDot name={member.displayName} person={person} />
+        <span className="flex items-center gap-1 tabular-nums">
+          {/* A la vista, solo las cifras (lo comido manda); el lector de pantalla oye la frase entera. */}
+          <span className="sr-only">
+            comido {minimum ? 'al menos ' : ''}{formatDecimal(eatenKcal, 0)} / {formatDecimal(target.kcal, 0)} kcal
           </span>
+          <span aria-hidden data-kcal className="text-section whitespace-nowrap">
+            {minimum ? '≥ ' : ''}{formatDecimal(countedKcal, 0)}{' '}
+            <span className="text-label text-muted-foreground">/ {formatDecimal(target.kcal, 0)} kcal</span>
+          </span>
+          <ChevronDown
+            className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
+            strokeWidth={1.9}
+            aria-hidden
+          />
         </span>
-        <EatenBar person={person} eaten={eatenKcal} planned={noPlan ? 0 : planned.kcal} target={target.kcal} />
+      </span>
+      <EatenBar person={person} eaten={eatenKcal} planned={noPlan ? 0 : planned.kcal} target={target.kcal} />
+    </>
+  )
+}
+
+const ROW_BUTTON =
+  'flex min-h-11 w-full flex-col justify-center gap-1.5 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring'
+
+// «Mi día»: kcal y los macros en una línea. Un toque abre las tres barras de macros (el estado se recuerda).
+function TargetRow(props: RowProps) {
+  const { entry, menu, confirmations, date } = props
+  // Fase 62: la etapa que fija el objetivo de ese día, si la hay.
+  const period = entry.status.status === 'ready' ? entry.status.period : null
+  const [open, setOpen] = usePersistedState(`today:macros-open:${entry.member.userId}`, false, { parse: asBoolean })
+  const panelId = useId()
+  const figures = useTargetFigures(props)
+  const { eaten, target, planned, noPlan, kcalGap, estimatedKcal } = figures
+  return (
+    <>
+      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)} className={ROW_BUTTON}>
+        <RowHead entry={entry} figures={figures} open={open} />
         <span className={MACRO_LINE}>
           <MacroParts intake={eaten ?? ZERO_MACROS} target={target} />{' '}
           {noPlan ? (
@@ -242,21 +270,55 @@ function TargetRow({ view, entry, portions, menu, people, confirmations, date, n
           ) : (
             <span className="whitespace-nowrap">plan {formatDecimal(planned.kcal, 0)} kcal</span>
           )}
-          {estimated && estimated.kcal > 0 && (
-            <span className="whitespace-nowrap">~{formatDecimal(estimated.kcal, 0)} kcal estimadas</span>
+          {estimatedKcal !== null && (
+            <span className="whitespace-nowrap">~{formatDecimal(estimatedKcal, 0)} kcal estimadas</span>
           )}
         </span>
         <ProteinMealsLine entry={entry} menu={menu} confirmations={confirmations} date={date} />
         {period && <span className={cn(MACRO_LINE, 'truncate')}>Etapa: {period.name}</span>}
       </button>
       <div id={panelId} hidden={!open} className={cn(open && 'flex flex-col gap-3')}>
-        {open && (
-          <MacroBars person={person} eaten={eaten} planned={planned} target={target} hidePlan={noPlan} />
+        {open && <MacroBars person={entry.person} eaten={eaten} planned={planned} target={target} hidePlan={noPlan} />}
+        {open && kcalGap !== null && <KcalGapNote gap={kcalGap} />}
+      </div>
+    </>
+  )
+}
+
+// «Casa»: por persona, nombre y kcal, barra y proteína; lo demás (`children` incluido) al tocarla. Se abre plegada.
+function FoldedRow({ children, ...props }: RowProps & { children: ReactNode }) {
+  const { entry, menu, confirmations, date } = props
+  const period = entry.status.status === 'ready' ? entry.status.period : null
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+  const figures = useTargetFigures(props)
+  const { eaten, target, planned, noPlan, kcalGap, estimatedKcal } = figures
+  return (
+    <>
+      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)} className={ROW_BUTTON}>
+        <RowHead entry={entry} figures={figures} open={open} />
+        {!open && (
+          <span className="flex items-baseline justify-between gap-2 text-label font-normal tabular-nums text-muted-foreground">
+            Proteína
+            <span>
+              <b className="text-foreground">{formatDecimal(eaten?.protein ?? 0, 0)}</b> / {formatDecimal(target.protein, 0)} g
+            </span>
+          </span>
         )}
-        {open && kcalGap !== null && (
-          <p className="text-label font-normal tabular-nums text-muted-foreground">
-            El día queda {formatDecimal(kcalGap, 0)} kcal por debajo del objetivo
-          </p>
+      </button>
+      <div id={panelId} hidden={!open} className={cn(open && 'flex flex-col gap-1.5')}>
+        {open && (
+          <>
+            <MacroBars person={entry.person} eaten={eaten} planned={planned} target={target} hidePlan={noPlan} />
+            <p className={cn(MACRO_LINE, 'pt-1.5')}>
+              <span>{noPlan ? 'Día sin plan' : `Plan del día: ${formatDecimal(planned.kcal, 0)} kcal`}</span>
+              {estimatedKcal !== null && <span>~{formatDecimal(estimatedKcal, 0)} kcal estimadas</span>}
+            </p>
+            {kcalGap !== null && <KcalGapNote gap={kcalGap} />}
+            <ProteinMealsLine entry={entry} menu={menu} confirmations={confirmations} date={date} />
+            {period && <p className={cn(MACRO_LINE, 'truncate')}>Etapa: {period.name}</p>}
+            {children}
+          </>
         )}
       </div>
     </>
@@ -293,9 +355,11 @@ type Props = {
   isToday: boolean
   // Quien mira: a esa persona se le habla de tú.
   userId?: string | null
+  // Vista «Casa»: cada persona, plegada.
+  folded?: boolean
 }
 
-export function DaySummary({ view, people, menu, confirmations, date, now, isToday, userId = null }: Props) {
+export function DaySummary({ view, people, menu, confirmations, date, now, isToday, userId = null, folded = false }: Props) {
   // Hoy los avisos van a la lista de avisos y a «Pendientes»; en un día futuro, dentro de la tarjeta (con la misma
   // previsión que las tarjetas de comida). Lo pasado ya no se puede arreglar: no avisa.
   const warnings = date > todayISO(now) ? todayWarnings({ ...view, people, menu }, confirmations, date, now) : []
@@ -305,35 +369,38 @@ export function DaySummary({ view, people, menu, confirmations, date, now, isTod
       <ul className="flex flex-col divide-y divide-border">
         {people.map((entry) => {
           const { member, person, status, portions } = entry
-          return (
-            <li key={member.userId} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
-              {portions ? (
-                <TargetRow
-                  view={view}
-                  entry={entry}
-                  portions={portions}
-                  menu={menu}
-                  people={people}
-                  confirmations={confirmations}
-                  date={date}
-                  now={now}
-                />
-              ) : (
-                <>
-                  <div className="flex items-center justify-between gap-2">
-                    <PersonDot name={member.displayName} person={person} />
-                    {status.status !== 'ready' && (
-                      <Link to={profilePath(member.userId)} className="inline-flex min-h-11 items-center text-body underline">
-                        {MISSING_TEXT[status.status]}
-                      </Link>
-                    )}
-                  </div>
-                  <IntakeLine view={view} confirmations={confirmations} date={date} now={now} userId={member.userId} />
-                </>
-              )}
+          const rest = (
+            <>
               <UnrecordedNote confirmations={confirmations} userId={member.userId} />
               {isToday && <FitNowButton view={view} entry={entry} confirmations={confirmations} date={date} />}
               {isToday && entry.trend && <TrendLink trend={entry.trend} userId={member.userId} />}
+            </>
+          )
+          const row = portions && { view, entry, portions, menu, people, confirmations, date, now }
+          return (
+            <li key={member.userId} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+              {row && folded ? (
+                <FoldedRow {...row}>{rest}</FoldedRow>
+              ) : (
+                <>
+                  {row ? (
+                    <TargetRow {...row} />
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-2">
+                        <PersonDot name={member.displayName} person={person} />
+                        {status.status !== 'ready' && (
+                          <Link to={profilePath(member.userId)} className="inline-flex min-h-11 items-center text-body underline">
+                            {MISSING_TEXT[status.status]}
+                          </Link>
+                        )}
+                      </div>
+                      <IntakeLine view={view} confirmations={confirmations} date={date} now={now} userId={member.userId} />
+                    </>
+                  )}
+                  {rest}
+                </>
+              )}
             </li>
           )
         })}

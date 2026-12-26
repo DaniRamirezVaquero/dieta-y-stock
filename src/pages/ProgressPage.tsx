@@ -95,7 +95,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
           onChange={onView}
         />
         {tab === 'comida' ? (
-          <FoodTab householdId={householdId} userId={userId} name={member.displayName} person={person} today={today} activity={activity} />
+          <FoodTab householdId={householdId} userId={userId} name={member.displayName} person={person} today={today} activity={activity} shakeFoodId={profile?.shakeFoodId ?? null} />
         ) : (
           <>
           <VerdictCard verdict={progress.verdict} rate={progress.rate} />

@@ -37,9 +37,8 @@ describe('MorePage', () => {
     setup()
     const link = await screen.findByRole('link', { name: 'Progreso de Daniel' })
     expect(link).toHaveAttribute('href', '/mas/progreso?persona=u1')
-    expect(link).toHaveTextContent('80 kg')
-    expect(link).toHaveTextContent('últimas 4 semanas')
-    expect(link).toHaveTextContent('Aún faltan datos')
+    expect(link).toHaveTextContent('80 kg de tendencia')
+        expect(link).toHaveTextContent('Aún faltan datos')
   })
 
   it('enlaza al perfil y objetivo de quien se ve', async () => {
@@ -55,23 +54,23 @@ describe('MorePage', () => {
   })
 
   it.each([
-    ['Bajando', 82, 80],
-    ['Subiendo', 78, 80],
-    ['Estable', 80, 80],
-  ])('describe la tendencia como %s', async (direction, older, newer) => {
+    ['a la baja', 82, 80, /−\d+(,\d)? kg\/sem en 14 días/],
+    ['al alza', 78, 80, /\+\d+(,\d)? kg\/sem en 14 días/],
+    ['plano', 80, 80, /0 kg\/sem en 14 días/],
+  ])('enseña el ritmo %s de los últimos 14 días', async (_direction, older, newer, rate) => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 19, 12) })
     const offsets = [-13, -10, -7, -4, -2, 0]
     const samples = offsets.map((offset, index) => measurement('u1', addDays(todayISO(), offset), older + (newer - older) * index / (offsets.length - 1)))
     mocks.fetchMeasurements.mockResolvedValue({ data: samples, error: null })
     setup()
-    expect(await screen.findByRole('link', { name: 'Progreso de Daniel' })).toHaveTextContent(direction)
+    expect(await screen.findByRole('link', { name: 'Progreso de Daniel' })).toHaveTextContent(rate)
   })
 
   it('sin medidas muestra un estado vacío y ofrece apuntar el peso si puede editar', async () => {
     mocks.fetchMeasurements.mockResolvedValue({ data: [], error: null })
     setup()
     expect(await screen.findByText('Aún no hay peso')).toBeInTheDocument()
-    expect(screen.getByText('Con la primera medida calculamos su objetivo diario y empezamos a ver la tendencia.')).toBeInTheDocument()
+    expect(screen.getByText('Con la primera medida calculamos el objetivo diario y empezamos a ver la tendencia.')).toBeInTheDocument()
     expect(screen.getByText('Próxima revisión:').parentElement).toHaveTextContent('sin fecha')
     expect(screen.getByRole('link', { name: 'Apuntar el primer peso' })).toHaveAttribute('href', '/mas/progreso?persona=u1&pesar=1')
   })
@@ -110,7 +109,7 @@ describe('MorePage', () => {
   it('viewer no ve código ni Cambiar nombre tras abrir Ajustes', async () => {
     setup('viewer')
     await openSettings()
-    await screen.findByText('Solo Daniel cambia los ajustes de la casa.')
+    await screen.findByText('Solo Daniel cambia el nombre y la invitación.')
     expect(screen.queryByText('Código para invitar')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cambiar nombre' })).not.toBeInTheDocument()
     expect(mocks.fetchInviteCode).not.toHaveBeenCalled()
@@ -136,7 +135,7 @@ describe('MorePage', () => {
     mocks.setShoppingMargin.mockResolvedValue({ data: 12, error: null })
     setup(); await openSettings()
     await userEvent.click(screen.getByText('Margen de compra', { exact: true }))
-    const field = await screen.findByLabelText(/% de más sobre lo que depende/)
+    const field = await screen.findByLabelText(/Comprar un poco más de lo justo/)
     await waitFor(() => expect(field).toHaveValue('5'))
     await userEvent.clear(field); await userEvent.type(field, '12'); await userEvent.click(screen.getByRole('button', { name: 'Guardar margen' }))
     expect(mocks.setShoppingMargin).toHaveBeenCalledWith('h1', 12)

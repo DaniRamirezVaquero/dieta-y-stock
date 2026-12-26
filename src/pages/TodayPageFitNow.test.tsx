@@ -79,7 +79,9 @@ describe('Qué encaja ahora en «Hoy»', () => {
     const big = { id: 'e1', date: DAY, time: '16:00', name: null, away: false, createdBy: null, people: [{ userId: 'u1', source: 'estimate' as const, items: [], macros: { kcal: 4000, protein: 0, carbs: 0, fat: 0 }, estimate: null, missing: [], confirmedAt: null }] }
     mocks.fetchDayData.mockImplementation(async () => ({ data: { ...day(), extraMeals: [big] }, error: null }))
     setup('/?vista=casa')
-    const [button, ...others] = await screen.findAllByRole('button', { name: 'Qué encaja ahora' })
+    // Plegadas, no hay botón a la vista: sale al desplegar a cada persona.
+    for (const header of await screen.findAllByRole('button', { name: /comido/ })) await userEvent.click(header)
+    const [button, ...others] = screen.getAllByRole('button', { name: 'Qué encaja ahora' })
     expect(others).toHaveLength(0)
     expect(within(button.closest('li')!).getAllByText('Laura').length).toBeGreaterThan(0)
   })

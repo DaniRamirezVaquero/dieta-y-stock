@@ -13,8 +13,8 @@ export function FeedbackCard({ report }: { report: ReaderReport }) {
       <p className="text-label font-normal text-muted-foreground">Contestado el {longDate(latest.day)}</p>
       <dl className="flex gap-2">
         {FEELINGS.map(({ key, label }) => {
-          const value = levelText(latest[key])
-          const before = levelText(previous?.[key] ?? null)
+          const value = levelText(key, latest[key])
+          const before = levelText(key, previous?.[key] ?? null)
           return (
             <div key={key} className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-inner bg-secondary p-2.5">
               <dt className="text-label font-normal text-muted-foreground">{label}</dt>

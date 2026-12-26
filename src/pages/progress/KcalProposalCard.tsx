@@ -10,6 +10,8 @@ import { PROPOSAL_INTERVAL_DAYS, type KcalProposal } from '@/lib/kcalProposal'
 import type { Measurement, Profile } from '@/lib/profiles'
 import type { TargetPeriod } from '@/lib/targetPeriods'
 import { cn } from '@/lib/utils'
+import { Link } from 'react-router'
+import { profilePath } from '@/routes/paths'
 import { useKcalProposal, type KcalProfileChange } from './useKcalProposal'
 
 type Props = {
@@ -71,6 +73,8 @@ function Formula({ proposal }: { proposal: KcalProposal }) {
 }
 
 type ReadyProps = {
+  // Dónde se ve y se quita lo aceptado.
+  profileHref?: string
   proposal: KcalProposal
   today: string
   saving: boolean
@@ -82,7 +86,7 @@ type ReadyProps = {
   note?: string
 }
 
-export function KcalProposalReady({ proposal, today, saving, error, onAccept, onDecline, stacked = false, note }: ReadyProps) {
+export function KcalProposalReady({ profileHref, proposal, today, saving, error, onAccept, onDecline, stacked = false, note }: ReadyProps) {
   return (
     <Card>
       <CardTitle>Propuesta de ajuste</CardTitle>
@@ -117,7 +121,15 @@ export function KcalProposalReady({ proposal, today, saving, error, onAccept, on
       <p className="text-label font-normal text-muted-foreground">
         {note ?? (
           <>
-            Queda en tu perfil, con su fecha, y lo puedes quitar. Si dices que no, la próxima propuesta llega como pronto el{' '}
+            Queda en{' '}
+            {profileHref ? (
+              <Link to={profileHref} className="text-primary underline">
+                el perfil
+              </Link>
+            ) : (
+              'el perfil'
+            )}
+            , con su fecha, y se puede quitar. Si dices que no, la próxima propuesta llega como pronto el{' '}
             {formatDayRecent(addDays(today, PROPOSAL_INTERVAL_DAYS), today)}.
           </>
         )}
@@ -146,7 +158,7 @@ export function KcalProposalCard({ canEdit, onReady, ...input }: Props) {
         <NoteRow
           icon={Utensils}
           title="Registra más días para poder proponerte algo"
-          detail={`${state.logged} de ${state.window} días con todas las comidas apuntadas; hacen falta ${state.needed}.`}
+          detail={`${state.logged} de ${state.window} días completos; hacen falta ${state.needed}.`}
         />
       )
     case 'fits':
@@ -155,7 +167,7 @@ export function KcalProposalCard({ canEdit, onReady, ...input }: Props) {
       return <NoteRow icon={Info} title="No te proponemos bajar kcal" detail="El peso apenas baja, pero tu cuerpo sí cambia: mira la cintura." />
     case 'ready': {
       const { proposal } = state
-      return <KcalProposalReady proposal={proposal} today={today} saving={saving} error={error} onAccept={() => void accept(proposal)} onDecline={() => void decline()} />
+      return <KcalProposalReady profileHref={profilePath(input.userId)} proposal={proposal} today={today} saving={saving} error={error} onAccept={() => void accept(proposal)} onDecline={() => void decline()} />
     }
     default:
       return null

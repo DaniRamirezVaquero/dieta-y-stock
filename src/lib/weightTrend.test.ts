@@ -106,11 +106,11 @@ const base = { expected: expectedRate(2650, -10, 78), adjustmentPct: -10, change
 
 describe('veredicto', () => {
   it('sin pesajes lo dice', () => {
-    expect(progressVerdict({ ...base, rate: { status: 'short', weighIns: 0, trendKg: null } }).kind).toBe('noData')
+    expect(progressVerdict({ ...base, rate: { status: 'short', weighIns: 0, trendKg: null, reason: { kind: 'weighIns' } } }).kind).toBe('noData')
   })
 
   it('sin ritmo fiable cuenta cuántos pesajes llevas', () => {
-    const verdict = progressVerdict({ ...base, rate: { status: 'short', weighIns: 4, trendKg: 62 } })
+    const verdict = progressVerdict({ ...base, rate: { status: 'short', weighIns: 4, trendKg: 62, reason: { kind: 'weighIns' } } })
 
     expect(verdict.kind).toBe('short')
     expect(verdict.detail).toContain('4 de 6 pesajes')

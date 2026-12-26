@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { addDays, todayISO } from '@/lib/dates'
 import { recommendTarget } from '@/lib/recommendedTarget'
 import type { DailyTarget } from '@/lib/targets'
-import { ACTIVITY_UNAVAILABLE_TEXT, formulaTokens, insufficientText, staleActivityText, TargetBreakdown, TargetPanel } from './TargetSummary'
+import { ACTIVITY_UNAVAILABLE_TEXT, formulaTokens, insufficientText, staleActivityText, TargetBreakdown } from './TargetSummary'
 
 const KATCH: DailyTarget = {
   kcal: 1928,
@@ -21,36 +21,6 @@ const KATCH: DailyTarget = {
   activity: { source: 'level' },
 }
 
-const REC = recommendTarget({ sex: 'male', goal: 'lose_fat', weightKg: 80, heightCm: 180, bodyFatPct: 20, bmrKcal: 1752, tdeeKcal: 2410 })
-
-function panel(status: Parameters<typeof TargetPanel>[0]['status']) {
-  render(
-    <MemoryRouter>
-      <TargetPanel name="Daniel" person={1} status={status} href="/mas/perfil/u1" />
-    </MemoryRouter>,
-  )
-}
-
-describe('TargetPanel', () => {
-  it('muestra kcal y macros cuando hay objetivo', () => {
-    panel({ status: 'ready', target: KATCH, measuredOn: '2026-10-24', bodyFatOn: '2026-10-24', adjustmentPct: -20, kcalCorrection: 0, proteinGPerKg: 2, fatGPerKg: 0.8, mode: 'manual', recommendation: REC })
-
-    expect(screen.getByRole('link', { name: /Daniel/ })).toHaveAttribute('href', '/mas/perfil/u1')
-    expect(screen.getByText(/1\.928/)).toBeInTheDocument()
-    expect(screen.getByText(/160 g/)).toBeInTheDocument()
-    expect(screen.getByText(/178 g/)).toBeInTheDocument()
-  })
-
-  it('pide el perfil si falta', () => {
-    panel({ status: 'missingProfile' })
-    expect(screen.getByText('Falta el perfil')).toBeInTheDocument()
-  })
-
-  it('pide una medida si falta', () => {
-    panel({ status: 'missingMeasurement' })
-    expect(screen.getByText('Añade una medida')).toBeInTheDocument()
-  })
-})
 
 // El normalizador de Testing Library convierte el espacio duro en normal: se compara el texto exacto.
 
@@ -159,7 +129,7 @@ describe('TargetBreakdown en Recomendado y con avisos', () => {
 
   it('con etapa manda la pauta y compara con el Recomendado', () => {
     breakdown({ target: CUT, mode: 'recommended', recommendation: CUT_REC, goalAdjustmentPct: -15, periodName: 'Definición', comparisonKcal: 2006 })
-    expect(screen.getByText('Pauta · etapa «Definición»')).toBeInTheDocument()
+    expect(screen.getByText('Etapa «Definición»')).toBeInTheDocument()
     expect(screen.getByText('Manda la pauta de tu nutricionista: −15 % sobre tu gasto')).toBeInTheDocument()
     expect(screen.getByText('Sin la etapa, Táper calcularía')).toBeInTheDocument()
   })

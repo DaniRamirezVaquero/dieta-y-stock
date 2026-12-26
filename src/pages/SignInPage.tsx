@@ -25,6 +25,7 @@ export function SignInPage() {
       passwordAutoComplete="current-password"
       footer={{ text: '¿No tienes cuenta?', linkLabel: 'Créala', to: ROUTES.signUp }}
       onSubmit={handleSubmit}
+      onForgotPassword={(email) => void navigate(ROUTES.recoverPassword, { state: { email } })}
     />
   )
 }

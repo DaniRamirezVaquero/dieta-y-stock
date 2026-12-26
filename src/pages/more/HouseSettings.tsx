@@ -88,11 +88,11 @@ export function HouseSettings({ membership, userId, members, membersFailed, emai
             {inviteCode ? <InviteCode code={inviteCode} copyTextLabel centered /> : <InviteCodeSkeleton />}
           </div>}
           <div className="border-t border-border pt-2"><ShoppingMarginSection householdId={membership.householdId} /></div>
-          {!isAdmin && <p className="border-t border-border pt-2 text-body text-muted-foreground">Solo {members.find((member) => member.role === 'admin')?.displayName ?? 'quien administra la casa'} cambia los ajustes de la casa.</p>}
+          {!isAdmin && <p className="border-t border-border pt-2 text-body text-muted-foreground">Solo {members.find((member) => member.role === 'admin')?.displayName ?? 'quien administra la casa'} cambia el nombre y la invitación.</p>}
         </section>
         <section aria-labelledby="settings-account" className="flex flex-col gap-1 border-t border-border pt-3">
           <CardTitle id="settings-account" className="flex items-center gap-2 pb-1"><UserRound aria-hidden className="size-4" />Tu cuenta</CardTitle>
-          <Link to={ROUTES.notifications} className="flex min-h-12 items-center gap-3 rounded-inner px-1 focus-visible:outline-2 focus-visible:outline-ring"><Bell aria-hidden className="size-5 text-muted-foreground" /><span className="min-w-0 flex-1"><b>Avisos</b><small className="block text-label text-muted-foreground">Descongelar y antes de cocinar</small></span><ChevronRight aria-hidden className="size-5 text-muted-foreground" /></Link>
+          <Link to={ROUTES.notifications} className="flex min-h-12 items-center gap-3 rounded-inner px-1 focus-visible:outline-2 focus-visible:outline-ring"><Bell aria-hidden className="size-5 text-muted-foreground" /><span className="min-w-0 flex-1"><b>Avisos</b><small className="block text-label text-muted-foreground">Comida, compra, batido, peso y revisión</small></span><ChevronRight aria-hidden className="size-5 text-muted-foreground" /></Link>
           <Link to={ROUTES.health} className="flex min-h-12 items-center gap-3 rounded-inner px-1 focus-visible:outline-2 focus-visible:outline-ring"><HeartPulse aria-hidden className="size-5 text-muted-foreground" /><span className="min-w-0 flex-1"><b>Salud</b><small className="block text-label text-muted-foreground">Health Connect</small></span><ChevronRight aria-hidden className="size-5 text-muted-foreground" /></Link>
           <p className="break-all py-2 text-label text-muted-foreground">Has entrado como {email ?? '—'}</p>
           <Button type="button" variant="destructive" className="w-full" onClick={() => void signOut()}>Cerrar sesión</Button>

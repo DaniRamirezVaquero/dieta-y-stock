@@ -42,9 +42,9 @@ function weightTitle(summary: WeightSummary, today: string): string {
   return `Has ${summary.changeKg < 0 ? 'bajado' : 'subido'} ${formatDecimal(Math.abs(summary.changeKg), 1)} kg ${since}`
 }
 
-type WeightProps = { summary: WeightSummary | null; rate: WeeklyRate; expectedKgPerWeek: number | null; points: TrendPoint[]; today: string; person: 1 | 2 }
+type WeightProps = { verdictTitle: string; summary: WeightSummary | null; rate: WeeklyRate; expectedKgPerWeek: number | null; points: TrendPoint[]; today: string; person: 1 | 2 }
 
-export function WeightStep({ summary, rate, expectedKgPerWeek, points, today, person }: WeightProps) {
+export function WeightStep({ verdictTitle, summary, rate, expectedKgPerWeek, points, today, person }: WeightProps) {
   const { from } = balanceWindow(today)
   return (
     <>
@@ -62,7 +62,7 @@ export function WeightStep({ summary, rate, expectedKgPerWeek, points, today, pe
         )}
         {rate.status === 'ok' ? (
           <p>
-            Vas a <b className="tabular-nums">{formatSigned(rate.kgPerWeek, 2)} kg por semana</b>
+            <b>{verdictTitle}.</b> En las últimas 2 semanas vas a <b className="tabular-nums">{formatSigned(rate.kgPerWeek, 2)} kg por semana</b>
             {expectedKgPerWeek === null ? '.' : expectedKgPerWeek === 0 ? '; tu objetivo es mantenerte.' : `; tu objetivo espera unos ${formatSigned(expectedKgPerWeek, 2)}.`}
           </p>
         ) : (
@@ -100,6 +100,7 @@ export function PlanStep({ summary }: { summary: DaysSummary }) {
           Has seguido el plan en {all.onPlan} de {all.meals} {all.meals === 1 ? 'comida' : 'comidas'}
         </h2>
         <Big value={String(countPct(all))} unit="%" />
+        <Small>En las últimas 4 semanas.</Small>
         <Row label="Entre semana" pct={countPct(weekdays)} value={pctText(weekdays)} />
         <Row label="Fin de semana" pct={countPct(weekend)} value={pctText(weekend)} />
       </Card>
@@ -205,7 +206,7 @@ export function ScaleStep({ report, today, person }: { report: ScaleReport; toda
         <h2 className="text-title text-balance">Aún no puedo cruzar tu báscula con lo que comes</h2>
         <p>Hacen falta más pesajes y más días con todo apuntado. En estas 4 semanas hay:</p>
         <Row label="Pesajes" pct={bar(report.weighIns, SCALE_MIN_WEIGH_INS)} value={`${report.weighIns}/${SCALE_MIN_WEIGH_INS}`} />
-        <Row label="Días enteros" pct={bar(report.fullDays, SCALE_MIN_FULL_DAYS)} value={`${report.fullDays}/${SCALE_MIN_FULL_DAYS}`} />
+        <Row label="Días completos" pct={bar(report.fullDays, SCALE_MIN_FULL_DAYS)} value={`${report.fullDays}/${SCALE_MIN_FULL_DAYS}`} />
         <Small>Pésate por las mañanas y apunta las comidas; la próxima vez habrá más.</Small>
       </Card>
     )

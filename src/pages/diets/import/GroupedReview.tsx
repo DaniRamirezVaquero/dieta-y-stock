@@ -7,7 +7,7 @@ export function GroupedReview({ grouped }: { grouped: GroupedFoods[] }) {
   return (
     <InfoBlock
       title={`Juntado en un genérico (${grouped.length})`}
-      where="La dieta dejaba elegir: al comer coges lo que haya. Se cambia en la ficha de la dieta, opción por opción."
+      where="La dieta dejaba elegir: al comer coges lo que haya. Para cambiarlo, vuelve a importar antes de guardar."
     >
       <ul className="flex flex-col gap-1.5">
         {grouped.map(({ generic, from }) => (

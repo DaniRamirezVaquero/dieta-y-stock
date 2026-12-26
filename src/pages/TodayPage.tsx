@@ -383,6 +383,7 @@ export function TodayPage() {
                 now={now}
                 isToday={isToday}
                 userId={userId}
+                folded={!mine && shown.length > 1}
               />
             </div>
             {hasResolvableMeal({ menu: day.menu, people: day.people, confirmations }, date, now, shownIds) && (

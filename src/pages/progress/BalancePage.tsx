@@ -85,6 +85,7 @@ function BalanceFlow({ householdId, userId, today, data, meals }: FlowProps) {
         <Steps index={index} total={steps.length} />
         {step === 'weight' && (
           <WeightStep
+            verdictTitle={progress.verdict.title}
             summary={weightSummary(progress.series, today)}
             rate={progress.rate}
             expectedKgPerWeek={progress.expectedKgPerWeek}

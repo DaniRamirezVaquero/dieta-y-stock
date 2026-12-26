@@ -52,7 +52,7 @@ test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, tes
   await page.getByLabel('Nombre de la casa').fill('Casa de Daniel')
   await page.getByLabel('Tu nombre').fill('Daniel')
   await page.getByRole('button', { name: 'Crear mi casa' }).click()
-  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más' }).click()
   await page.getByText('Ajustes').click()
   const code = (await page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/).textContent()) ?? ''
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
@@ -63,13 +63,13 @@ test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, tes
   await page.getByLabel('Código de la casa').fill(code)
   await page.getByLabel('Tu nombre').fill('Pareja')
   await page.getByRole('button', { name: 'Unirme' }).click()
-  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más' }).click()
   await page.getByText('Ajustes').click()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
 
   // Daniel: sin perfil → perfil → medida → objetivo
   await signIn(page, adminEmail)
-  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más' }).click()
   await expect(page.getByRole('link', { name: 'Progreso de Daniel' })).toContainText('Aún no hay peso')
   await openProfileFromMore(page, 'Daniel')
   await page.getByRole('button', { name: 'Hombre' }).click()
@@ -82,13 +82,13 @@ test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, tes
   await addMeasurement(page, '80', '20')
   await expect(page.getByText(/masa magra de 64 kg/)).toBeVisible()
   await expect(page.getByText('1.928').first()).toBeVisible()
-  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más' }).click()
   await page.getByText('Ajustes').click()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
 
   // La pareja: lee el perfil de Daniel y edita el suyo
   await signIn(page, viewerEmail)
-  await page.getByRole('link', { name: 'Más', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más' }).click()
   await selectPerson(page, 'Daniel')
   await expect(page.getByRole('link', { name: 'Progreso de Daniel' })).toContainText('1.928')
   await openProfileFromMore(page, 'Daniel')

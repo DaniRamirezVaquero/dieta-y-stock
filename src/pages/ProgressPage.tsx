@@ -1,6 +1,8 @@
-import { ArrowLeft, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router'
+import { Navigate, useSearchParams, useLocation } from 'react-router'
+import { useBackTarget } from '@/components/useBackTarget'
+import { BackLink } from '@/components/BackLink'
 import { useAuth } from '@/auth/useAuth'
 import { ProgressSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
@@ -42,6 +44,7 @@ type ScreenProps = {
 type Panel = 'photos' | 'history' | null
 
 function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData; changeMeasurements: (update: (current: ProgressData['measurements']) => ProgressData['measurements']) => void }) {
+  const back = useBackTarget({ to: ROUTES.more, label: 'Más' })
   const { householdId, userId, meId, isAdmin, onPerson, changeMeasurements, view: tab, onView } = props
   const { members, measurements, activity, periods } = data
   // El perfil cambia aquí al aceptar o aparcar una propuesta de kcal (fase 43 E).
@@ -66,16 +69,10 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
 
   return (
     <>
+      <BackLink to={back.to} label={back.label} />
       <PageHeader
         title="Progreso"
         person={person}
-        action={
-          <Button asChild variant="outline" size="icon">
-            <Link to={ROUTES.more} aria-label="Volver a Más">
-              <ArrowLeft strokeWidth={1.9} aria-hidden />
-            </Link>
-          </Button>
-        }
       />
       <div className="flex flex-col gap-3">
         {members.length > 1 && (
@@ -213,8 +210,11 @@ function useWeighIntent(requested: boolean, householdId: string | undefined, use
 }
 
 export function ProgressPage() {
+  const back = useBackTarget({ to: ROUTES.more, label: 'Más' })
   const auth = useAuth()
   const [params, setParams] = useSearchParams()
+  // Cambiar de persona o de pestaña no olvida a dónde volver.
+  const { state: backState } = useLocation()
   const meId = auth.status === 'signedIn' ? auth.session.user.id : ''
   const userId = params.get(PERSON_PARAM) ?? meId
   const view: ProgressView = params.get(TAB_PARAM) === 'comida' ? 'comida' : 'peso'
@@ -225,6 +225,7 @@ export function ProgressPage() {
   if (waiting) {
     return (
       <>
+        <BackLink to={back.to} label={back.label} />
         <PageHeader title="Progreso" />
         <ProgressSkeleton />
       </>
@@ -237,26 +238,29 @@ export function ProgressPage() {
       userId={userId}
       meId={meId}
       isAdmin={auth.membership.role === 'admin'}
-      onPerson={(next) => setParams(withView({ [PERSON_PARAM]: next }, view), { replace: true })}
+      onPerson={(next) => setParams(withView({ [PERSON_PARAM]: next }, view), { replace: true, state: backState })}
       view={view}
-      onView={(next) => setParams(withView({ [PERSON_PARAM]: userId }, next), { replace: true })}
+      onView={(next) => setParams(withView({ [PERSON_PARAM]: userId }, next), { replace: true, state: backState })}
       openWeigh={openWeigh}
     />
   )
 }
 
 function ProgressScreen(props: ScreenProps) {
+  const back = useBackTarget({ to: ROUTES.more, label: 'Más' })
   const { state, changeMeasurements, retry } = useProgressData(props.householdId, props.userId)
   return (
     <>
       {state.status === 'loading' && (
         <>
+          <BackLink to={back.to} label={back.label} />
           <PageHeader title="Progreso" />
           <ProgressSkeleton />
         </>
       )}
       {state.status === 'failed' && (
         <>
+          <BackLink to={back.to} label={back.label} />
           <PageHeader title="Progreso" />
           <PlanLoadError message="No hemos podido cargar el progreso. Vuelve a intentarlo en un momento." onRetry={retry} />
         </>

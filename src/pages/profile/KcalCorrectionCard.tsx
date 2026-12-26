@@ -1,11 +1,12 @@
 import { ChevronRight, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { backFrom } from '@/components/useBackTarget'
 import { Button } from '@/components/ui/button'
 import { formatDayRecent } from '@/lib/dates'
 import { formatDecimal, formatSigned } from '@/lib/decimal'
 import { saveKcalCorrection, type Profile } from '@/lib/profiles'
-import { progressPath } from '@/routes/paths'
+import { profilePath, progressPath } from '@/routes/paths'
 
 type Props = {
   householdId: string
@@ -44,6 +45,7 @@ export function KcalCorrectionCard({ householdId, profile, today, canEdit, onCha
       </p>
       <Link
         to={progressPath(profile.userId)}
+        state={backFrom(profilePath(profile.userId), 'Perfil')}
         className="flex min-h-11 items-center gap-1 self-start rounded-control text-body font-semibold text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
       >
         Ver por qué en Progreso

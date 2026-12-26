@@ -96,7 +96,7 @@ test('cada persona edita lo suyo y el objetivo se calcula', async ({ page }, tes
   await expect(page.getByRole('button', { name: 'Guardar perfil' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '+ Nueva medida' })).toHaveCount(0)
 
-  await page.getByRole('link', { name: 'Volver a Más' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Más' }).click()
   await openProfileFromMore(page, 'Pareja')
   await page.getByRole('button', { name: 'Mujer' }).click()
   await fillProfile(page, '1992-03-01', '165')

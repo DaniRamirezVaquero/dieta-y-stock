@@ -1,5 +1,7 @@
+import { backFrom, useBackTarget } from '@/components/useBackTarget'
+import { BackLink } from '@/components/BackLink'
 import { ProfileSkeleton } from '@/components/screenSkeletons'
-import { ArrowLeft, TrendingDown } from 'lucide-react'
+import { TrendingDown } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
@@ -7,7 +9,6 @@ import { LeaveGuard } from '@/components/LeaveGuard'
 import { LinkRow } from '@/components/LinkRow'
 import { PageHeader } from '@/components/PageHeader'
 import { TargetBreakdown } from '@/components/TargetSummary'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { addDays, defaultDayCutoff, todayISO } from '@/lib/dates'
 import { fetchFoods } from '@/lib/foods'
@@ -27,6 +28,7 @@ import { DEFAULT_MEAL_TIMES, type MealTimes } from '@/lib/mealSchedule'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import { targetFor } from '@/lib/targets'
 import { rememberDayCutoff } from '@/pages/today/useAppNow'
+import { TEXT_LINK } from '@/pages/today/textLink'
 import { MealTimesForm } from '@/pages/profile/MealTimesForm'
 import { proteinFoodsOf, type ProteinFood } from '@/pages/profile/mealSettings'
 import { ProfileForm, ProfileReadOnly } from '@/pages/profile/ProfileForm'
@@ -36,7 +38,7 @@ import { shouldOfferRecommended } from '@/lib/recommendedTarget'
 import { PeriodsSection } from '@/pages/profile/PeriodsSection'
 import { ReaderSection } from '@/pages/profile/ReaderSection'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
-import { progressPath, ROUTES } from '@/routes/paths'
+import { profilePath, progressPath, ROUTES } from '@/routes/paths'
 import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 type LoadState =
@@ -185,7 +187,7 @@ function ProfileContent({
         </p>
       )}
       <Card className="gap-0 py-1">
-        <LinkRow icon={TrendingDown} label="Progreso: peso, medidas e historial" to={progressPath(member.userId)} />
+        <LinkRow icon={TrendingDown} label="Progreso: peso, medidas e historial" to={progressPath(member.userId)} state={backFrom(profilePath(member.userId), 'Perfil')} />
       </Card>
 
       <Section title="Objetivo diario">
@@ -261,6 +263,13 @@ function ProfileContent({
             proteinFoods={proteinFoods}
             foodsFailed={foodsFailed}
             onDirtyChange={onProfileDirty}
+            healthLink={
+              member.userId === meId ? (
+                <Link to={ROUTES.health} state={backFrom(profilePath(meId), 'Perfil')} className={TEXT_LINK}>
+                  Conectar Health Connect
+                </Link>
+              ) : undefined
+            }
           />
         ) : (
           <>
@@ -293,6 +302,7 @@ function ProfileContent({
 export function ProfilePage() {
   const auth = useAuth()
   const { userId = '' } = useParams()
+  const back = useBackTarget({ to: ROUTES.more, label: 'Más' })
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
@@ -353,16 +363,10 @@ export function ProfilePage() {
 
   return (
     <>
+      <BackLink to={back.to} label={back.label} />
       <PageHeader
         title={member?.displayName ?? 'Perfil'}
         person={member ? (member.color === 'p2' ? 2 : 1) : undefined}
-        action={
-          <Button asChild variant="outline" size="icon">
-            <Link to={ROUTES.more} aria-label="Volver a Más">
-              <ArrowLeft strokeWidth={1.9} aria-hidden />
-            </Link>
-          </Button>
-        }
       />
       {state.status === 'loading' && <ProfileSkeleton />}
       {state.status === 'failed' && (

@@ -222,6 +222,19 @@ describe('computeNeeds', () => {
       expect(grams(compute([both[1]], { batches: [batch], from: '2026-11-09' }), FOODS.pollo.id) ?? 0).toBe(0)
     })
 
+    it('una olla ya cocinada no se vuelve a pedir por las comidas de la semana siguiente', () => {
+      const batch: CookingBatch = {
+        id: 'b9',
+        dishId: lunchDish.id,
+        cookOn: '2026-11-08',
+        meals: [{ date: '2026-11-08', meal: 'lunch' }, { date: '2026-11-09', meal: 'lunch' }],
+      }
+      const both = days(['2026-11-08', '2026-11-09'], [batch])
+      const cooked = compute([both[1]], { batches: [batch], from: '2026-11-08', until: '2026-11-08', prepared: new Map([[lunchDish.id, 2]]) })
+      expect(grams(cooked, FOODS.pollo.id) ?? 0).toBe(0)
+      expect(cooked.coveredMeals).toEqual([])
+    })
+
     it('lo añadido a una comida también se pide', () => {
       const additions = [{ id: 'a1', date: DAY, meal: 'lunch' as const, userId: 'u1', foodId: FOODS.pan.id, grams: 100, kind: 'protein' as const }]
       expect(grams(compute([view(dayData({ additions }))]), FOODS.pan.id)).toBe((grams(compute([view()]), FOODS.pan.id) ?? 0) + 100)

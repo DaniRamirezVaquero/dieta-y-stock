@@ -3,7 +3,7 @@ import { buildDayView, eatingAtHome, type DayView } from '@/lib/dayView'
 import { mealWeight } from '@/lib/dayPortions'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import type { DietOption } from '@/lib/diets'
-import { computeNeeds } from '@/lib/shoppingNeeds'
+import { computeNeeds, type FoodNeed } from '@/lib/shoppingNeeds'
 import { availableByFood, preparedByDish, usableStock } from '@/lib/stockView'
 import type { DayData } from '@/lib/today'
 
@@ -79,30 +79,26 @@ export function optionInfo(
     })
   }
 
-  // Las comidas de antes, las de este día incluidas, gastan primero lo preparado y lo de casa.
-  const previousMeals = { ...view, menu: view.menu.filter((entry) => MEAL_ORDER.indexOf(entry.meal) < MEAL_ORDER.indexOf(meal)) }
-  const used = computeNeeds({
-    days: date < today ? [] : [...earlier, { date, view: previousMeals }],
-    batches: data.plan.batches,
-    prepared: preparedByDish(data.stock),
-    today,
-  })
-  const thisMeal = { ...view, menu: view.menu.filter((entry) => entry.meal === meal), extraMeals: [] }
-  const { needs } = computeNeeds({
-    days: [{ date, view: thisMeal }],
-    batches: data.plan.batches,
-    prepared: used.preparedLeft,
-    today,
-  })
+  // Lo que pide esta comida = lo de hoy hasta ella menos lo de antes: así la olla de una tanda, o un plato preparado,
+  // se cuentan una sola vez.
+  const upTo = (includesThis: boolean) => {
+    const last = MEAL_ORDER.indexOf(meal) - (includesThis ? 0 : 1)
+    return { ...view, menu: view.menu.filter((entry) => MEAL_ORDER.indexOf(entry.meal) <= last) }
+  }
+  const needsOf = (days: Array<{ date: string; view: DayView }>) =>
+    computeNeeds({ days, batches: data.plan.batches, prepared: preparedByDish(data.stock), today, from: date < today ? date : today }).needs
+  const used = date < today ? new Map<string, FoodNeed>() : needsOf([...earlier, { date, view: upTo(false) }])
+  const needs = date < today ? needsOf([{ date, view: upTo(true) }]) : needsOf([...earlier, { date, view: upTo(true) }])
   const available = availableByFood(usableStock(data.stock, view.catalog.foods, today))
   const missing: Array<{ name: string; main: boolean }> = []
   for (const [foodId, need] of needs) {
     const food = view.catalog.foods.get(foodId)
-    const grams = need.uses.filter((use) => use.date === date && use.meal === meal).reduce((sum, use) => sum + use.grams, 0)
+    const before = used.get(foodId)
+    const grams = need.grams - (before?.grams ?? 0)
     if (!food || grams <= 0) continue
-    const left = Math.max(0, (available.get(foodId) ?? 0) - (used.needs.get(foodId)?.grams ?? 0))
+    const left = Math.max(0, (available.get(foodId) ?? 0) - (before?.grams ?? 0))
     const have = food.stockMode === 'presence' ? (data.presence.get(foodId)?.inStock ? Infinity : 0) : left
-    if (have + 0.5 < grams) missing.push({ name: food.name, main: need.scalableGrams > 0 })
+    if (have + 0.5 < grams) missing.push({ name: food.name, main: need.scalableGrams - (before?.scalableGrams ?? 0) > 0 })
   }
   missing.sort((a, b) => Number(b.main) - Number(a.main) || a.name.localeCompare(b.name, 'es'))
   const stock: OptionStock =
@@ -124,10 +120,14 @@ export function dayOptionInfo(
     const source = current && day < mondayOf(date) ? current : data
     earlier.push({ date: day, view: buildDayView(source, day) })
   }
+  // Las tandas de la semana en curso también cuentan al mirar una futura.
+  const known = new Set(data.plan.batches.map((batch) => batch.id))
+  const batches = [...data.plan.batches, ...(current?.plan.batches.filter((batch) => !known.has(batch.id)) ?? [])]
+  const viewed: DayData = { ...data, plan: { ...data.plan, batches } }
   const result = new Map<string, OptionInfo>()
   for (const { meal, options } of meals) {
     if (!MEAL_ORDER.includes(meal)) continue
-    for (const option of options) result.set(`${meal}|${option.id}`, optionInfo(data, date, meal, option, today, earlier))
+    for (const option of options) result.set(`${meal}|${option.id}`, optionInfo(viewed, date, meal, option, today, earlier))
   }
   return result
 }

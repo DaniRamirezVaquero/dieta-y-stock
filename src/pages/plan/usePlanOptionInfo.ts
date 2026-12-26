@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { addDays, mondayOf, todayISO } from '@/lib/dates'
 import type { DietOption } from '@/lib/diets'
+import { fetchExtraMeals } from '@/lib/extraMealsApi'
+import { fetchMealAdditions } from '@/lib/mealAdditions'
 import { dayOptionInfo, type OptionInfo } from '@/lib/planOptionInfo'
 import type { PlanWeek } from '@/lib/planWeek'
 import { fetchDayData, type DayData } from '@/lib/today'
@@ -24,8 +26,21 @@ export function usePlanOptionInfo(householdId: string | undefined, monday: strin
         // Lo de hoy (lo ya comido y, si la semana es futura, lo que se comerá antes) sale de la semana en curso.
         const today = todayISO()
         const needsToday = today !== monday && today < addDays(monday, 7)
-        const [viewed, current] = await Promise.all([fetchDayData(householdId, monday), needsToday ? fetchDayData(householdId, today) : null])
-        return { data: viewed.data, current: current?.data ?? null }
+        const sunday = addDays(monday, 6)
+        const from = today > monday && today <= sunday ? today : monday
+        // `fetchDayData` solo trae lo añadido y lo puntual de un día; aquí hacen falta los de toda la semana que queda.
+        const [viewed, current, additions, extraMeals] = await Promise.all([
+          fetchDayData(householdId, monday),
+          needsToday ? fetchDayData(householdId, today) : null,
+          fetchMealAdditions(householdId, from, sunday).catch(() => null),
+          fetchExtraMeals(householdId, from, sunday).catch(() => null),
+        ])
+        const data = viewed.data && {
+          ...viewed.data,
+          additions: additions?.data ?? viewed.data.additions ?? [],
+          extraMeals: extraMeals?.data ?? viewed.data.extraMeals ?? [],
+        }
+        return { data, current: current?.data ?? null }
       })
       .then(({ data, current }) => {
         if (ignore || !data) return

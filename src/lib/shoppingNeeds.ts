@@ -9,7 +9,15 @@ export type PersonWithoutTarget = { userId: string; name: string }
 export type NeedNote = 'batch' | 'shake' | 'extra'
 // Para qué comida es una parte de la necesidad: plato (o nombre de la opción si es un alimento suelto; null = batido).
 // `prep`: corte o preparación del alimento en ese plato («en filetes»); ausente si no se guardó.
-export type NeedUse = { date: string; meal: MealType; dishName: string | null; grams: number; prep?: string | null }
+export type NeedUse = {
+  date: string
+  meal: MealType
+  dishName: string | null
+  grams: number
+  prep?: string | null
+  // Añadido a esa comida: va en ella aunque sea de una tanda.
+  added?: boolean
+}
 export type FoodNeed = {
   foodId: string
   grams: number
@@ -50,7 +58,7 @@ const earliest = (current: string | null, date: string) => (current === null || 
 
 // Suma los gramos al uso de la misma comida y plato (varios comensales o líneas del mismo alimento).
 function withUse(uses: NeedUse[], use: NeedUse): NeedUse[] {
-  const same = uses.findIndex((other) => other.date === use.date && other.meal === use.meal && other.dishName === use.dishName && (other.prep ?? null) === (use.prep ?? null))
+  const same = uses.findIndex((other) => other.date === use.date && other.meal === use.meal && other.dishName === use.dishName && (other.prep ?? null) === (use.prep ?? null) && Boolean(other.added) === Boolean(use.added))
   if (same === -1) return [...uses, use]
   return uses.map((other, index) => (index === same ? { ...other, grams: other.grams + use.grams } : other))
 }
@@ -72,7 +80,7 @@ class Accumulator {
   }
 
   // `buyFor`: el día para el que hay que tenerlo, si no es el de la comida (una tanda, el de cocinar).
-  add(foodId: string, grams: number, date: string, use: Pick<NeedUse, 'meal' | 'dishName' | 'prep'>, note?: NeedNote, scalable = false, buyFor = date) {
+  add(foodId: string, grams: number, date: string, use: Pick<NeedUse, 'meal' | 'dishName' | 'prep' | 'added'>, note?: NeedNote, scalable = false, buyFor = date) {
     this.update(
       foodId,
       buyFor,
@@ -150,7 +158,7 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
         const grams = shake && replacesShake(addition, shake) ? addition.grams - shake.grams : addition.grams
         const isShake = addition.kind === 'shake'
         const name = isShake ? null : (view.catalog.foods.get(addition.foodId)?.name ?? null)
-        acc.add(addition.foodId, grams, date, { meal: entry.meal, dishName: name }, isShake ? 'shake' : undefined)
+        acc.add(addition.foodId, grams, date, { meal: entry.meal, dishName: name, added: true }, isShake ? 'shake' : undefined)
       }
     }
   }
@@ -160,10 +168,11 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
     const dishIds = [...new Set(entry.option.items.flatMap((item) => (item.dishId === null ? [] : [item.dishId])))]
     const coveredDishes = new Set<string>()
     for (const dishId of dishIds) {
-      if (isAfter(date) || (servingsLeft.get(dishId) ?? 0) < present.length) continue
+      // Lo de después de la lista solo mira lo preparado si es de una tanda (puede que ya esté cocinada).
+      if ((isAfter(date) && !batchOfMeal(dishId, date, entry.meal)) || (servingsLeft.get(dishId) ?? 0) < present.length) continue
       servingsLeft.set(dishId, (servingsLeft.get(dishId) ?? 0) - present.length)
       coveredDishes.add(dishId)
-      coveredMeals.push({ date, meal: entry.meal, dishId })
+      if (!isAfter(date)) coveredMeals.push({ date, meal: entry.meal, dishId })
     }
     const dishOfIngredient = new Map<string, string>()
     for (const dishId of dishIds) {
@@ -199,7 +208,8 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
       if (line.alwaysAtHome || (line.dishId !== null && coveredDishes.has(line.dishId))) continue
       if (line.basis === 'batch' && potsOut.has(line.dishId)) continue
       if (line.isStaple || line.grams === null) {
-        if (!isAfter(date)) acc.markToTaste(line.foodId, date)
+        const pot = line.basis === 'batch' ? batchOfDish(line.dishId) : undefined
+        if (counts(date, pot)) acc.markToTaste(line.foodId, pot?.cookOn ?? date)
         continue
       }
       const use = { meal: entry.meal, dishName: dishName(line.dishId), prep: prepOf(line.dishId, line.foodId) }

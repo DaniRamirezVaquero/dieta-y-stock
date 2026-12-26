@@ -25,6 +25,16 @@ function stockAtStart(statics: ShoppingStatic, stock: ShoppingStock, today: stri
   })
   const foods = new Map(statics.data.foods.map((food) => [food.id, food]))
   const eaten = new Map([...needs].map(([foodId, need]) => [foodId, need.grams]))
+  // Con un equivalente aceptado, lo comido sale antes de él.
+  for (const swap of statics.data.swaps ?? []) {
+    if (!swap.accepted) continue
+    const wanted = eaten.get(swap.foodId) ?? 0
+    const has = stock.stock.reduce((sum, item) => (item.foodId === swap.useFoodId ? sum + item.quantity : sum), 0)
+    const moved = Math.min(wanted, has)
+    if (moved <= 0) continue
+    eaten.set(swap.foodId, wanted - moved)
+    eaten.set(swap.useFoodId, (eaten.get(swap.useFoodId) ?? 0) + moved)
+  }
   const mine = new Set(statics.range.mondays)
   const left = usableStock(stock.stock, foods, today).map((item) => {
     if (item.foodId === null || (item.listWeek !== null && mine.has(item.listWeek))) return item
@@ -33,7 +43,8 @@ function stockAtStart(statics: ShoppingStatic, stock: ShoppingStock, today: stri
     eaten.set(item.foodId, (eaten.get(item.foodId) ?? 0) - used)
     return { ...item, quantity: item.quantity - used }
   })
-  return { stock: left.filter((item) => item.quantity > 0), prepared: preparedLeft }
+    // Lo abierto que caduca antes de que empiece la lista tampoco estará.
+  return { stock: usableStock(left.filter((item) => item.quantity > 0), foods, start), prepared: preparedLeft }
 }
 
 // La lista de la compra a partir de lo cargado: la misma cuenta para la pantalla y para el MCP.

@@ -40,7 +40,7 @@ export function withFoodGrams(
   const amounts = needs.map(() => new Map<string, number>())
   for (const [foodId, need] of foodNeeds) {
     for (const use of need.uses) {
-      const cook = cookingMeal(use.date, use.meal)
+      const cook = use.added ? undefined : cookingMeal(use.date, use.meal)
       if (cook === null) continue
       const target = cook ?? { date: use.date, meal: use.meal }
       const index = needs.findIndex((meal) => carries(meal, target.date, target.meal, foodId))

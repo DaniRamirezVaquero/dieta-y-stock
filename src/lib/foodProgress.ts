@@ -79,7 +79,8 @@ function isTraining(activity: DailyActivity[] | null, userId: string, date: stri
   const sorted = rows.map(active).sort((a, b) => a - b)
   const middle = sorted.length >> 1
   const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
-  return active(today) >= median * TRAINING_FACTOR
+  // Con el reloj a ratos, la mitad de los días pueden quedar por debajo del basal: no se puede saber.
+  return median > 0 ? active(today) >= median * TRAINING_FACTOR : null
 }
 
 function buildDay(

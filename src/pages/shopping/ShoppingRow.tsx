@@ -1,9 +1,8 @@
 import { Ban, Info, SlidersHorizontal, TriangleAlert, Utensils, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
+import { AmountWithUnit } from '@/components/AmountWithUnit'
 import { ChoiceInput } from '@/components/ChoiceInput'
-import { Field } from '@/components/Field'
-import { NativeSelect } from '@/components/NativeSelect'
 import { ProductThumb } from '@/components/ProductThumb'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
@@ -12,11 +11,12 @@ import type { Food } from '@/lib/foods'
 import { DEFAULT_HOUSEHOLD_UNIT, formatWanted } from '@/lib/householdUnits'
 import { productFormatText } from '@/lib/mercadonaFormat'
 import { cookedUses } from '@/lib/needUses'
-import { formatNumber, parseDecimal } from '@/lib/nutrition'
+import { convertText, GRAMS_UNIT, toGrams } from '@/lib/amountUnits'
+import { parseAmount } from '@/lib/fractions'
+import { formatNumber } from '@/lib/nutrition'
 import { purchaseAmountParts, purchaseAmountText, purchaseFormat, roundPurchase } from '@/lib/purchaseRounding'
 import { type ShoppingRow as Row } from '@/lib/shoppingList'
 import type { ListScope } from '@/lib/shoppingRange'
-import { LOCATION_IN } from '@/lib/stockView'
 import { pluralizeUnit } from '@/lib/text'
 import { ROUTES } from '@/routes/paths'
 import { cn } from '@/lib/utils'
@@ -30,9 +30,7 @@ import { useAutoClose } from './useAutoClose'
 
 const LOCATION_OPTIONS = options(LOCATION_LABEL)
 const STORE_OPTIONS = options(STORE_LABEL)
-const GRAMS = 'g'
 const MAX_GRAMS = 100000
-const GRAM_DECIMALS = 100
 const TO_TASTE_TEXT = 'a gusto'
 // Foto del producto, para reconocerlo en el lineal.
 const THUMB_SIZE = 36
@@ -158,7 +156,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   const showDetails = panel === 'details'
   const showWanted = panel === 'wanted' && onSetWanted !== undefined
   const [quantity, setQuantity] = useState('')
-  const [unit, setUnit] = useState(GRAMS)
+  const [unit, setUnit] = useState(GRAMS_UNIT.key)
   const [location, setLocation] = useState<StorageLocation>(food.location)
   const [formError, setFormError] = useState<string | null>(null)
   // Comercio elegido mientras se guarda (se ve al momento; si falla, vuelve al del alimento).
@@ -182,22 +180,24 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
     if (!editing) {
       editorOrigin.current = origin.current
       setQuantity(formatNumber(proposal.units ?? proposal.grams, 2).replace('.', ','))
-      setUnit(proposal.unitName ?? GRAMS)
+      setUnit(proposal.unitName ?? GRAMS_UNIT.key)
       setLocation(food.location)
       setFormError(null)
     }
     onPanel(editing ? null : 'edit')
   }
 
-  // Cerrar el editor (a mano, por tiempo o porque se abre otro panel) se lleva sus avisos: sin él no se sabría a qué se refieren.
-  const wasEditing = useRef(false)
+  // Cerrar el editor o «Detalles» (a mano o porque se abre otro panel) se lleva sus avisos: sin él no se sabría a qué se
+  // refieren.
+  const previousPanel = useRef<RowPanel | null>(null)
   useEffect(() => {
-    if (wasEditing.current && !editing) {
+    const previous = previousPanel.current
+    if ((previous === 'edit' || previous === 'details') && previous !== panel) {
       onDismissError()
       setFormError(null)
     }
-    wasEditing.current = editing
-  }, [editing, onDismissError])
+    previousPanel.current = panel
+  }, [panel, onDismissError])
 
   const closeEditor = () => onPanel(null)
 
@@ -220,9 +220,17 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
     }
   }
 
-  const typed = parseDecimal(quantity)
-  const unitGrams = units.find((candidate) => candidate.name === unit)?.grams ?? 1
-  const typedGrams = typed === null ? 0 : Math.round(typed * unitGrams * GRAM_DECIMALS) / GRAM_DECIMALS
+  const unitChoices = [GRAMS_UNIT, ...units.map((candidate) => ({ key: candidate.name, label: candidate.name, grams: candidate.grams }))]
+  const chosenUnit = unitChoices.find((candidate) => candidate.key === unit) ?? GRAMS_UNIT
+  const typed = parseAmount(quantity)
+  const typedGrams = typed === null ? 0 : toGrams(typed, chosenUnit)
+
+  // Al cambiar de unidad se mantienen los gramos.
+  function changeUnit(key: string) {
+    const next = unitChoices.find((candidate) => candidate.key === key) ?? GRAMS_UNIT
+    setQuantity((text) => convertText(text, chosenUnit, next))
+    setUnit(next.key)
+  }
 
   async function changeStore(store: StoreKind) {
     if (!onChangeStore || store === food.store || pendingStore !== null) return
@@ -241,7 +249,6 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
     if (await onBuy(grams, location)) onPanel(null)
   }
 
-  const unitOptions = [GRAMS, ...units.map((candidate) => candidate.name)].map((name) => ({ value: name, label: name }))
   const orientation = row.presence && !row.household ? presenceText(row.presence.pieces, food, scope) : null
   const ownNotes = orientation ? [orientation, ...noteLines(row)] : noteLines(row)
   const product = food.mercadonaProduct
@@ -249,11 +256,11 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   const amount = row.toBuy ? purchaseAmountParts(row.toBuy) : { value: TO_TASTE_TEXT, unit: '' }
   const notes = [...ownNotes, ...(marginOnly ? [`Lo de casa cubre el plan; ${marginAmount(marginPct)}`] : [])]
   const format = product ? packageText(productFormatText(product)) : ''
-  // Lo que no cabe en una lista de la compra: se mira en «Detalles». En «Comprado» solo quedan el envase y la tienda.
+  // Lo que no cabe en una lista de la compra: se mira en «Detalles». En «Comprado» solo queda el envase.
   const facts: RowFact[] = [
     { label: 'Envase', value: format },
     ...(storeLabel
-      ? [{ label: 'Se compra en', value: storeLabel }]
+      ? []
       : [
           { label: 'En casa', value: row.inStock > 0 ? gramsText(row.inStock) : '' },
           { label: 'Ya comprado', value: row.bought > 0 && !row.checked ? gramsText(row.bought) : '' },
@@ -263,14 +270,14 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
     .filter((fact) => fact.value !== '')
     .map((fact) => ({ ...fact, value: keepUnits(fact.value) }))
   const shownError = error?.message ?? formError
-  // Se oculta solo a los 5 s sin tocarlo. No con ajustes a medias (cantidad, unidad o sitio cambiados), un guardado en
-  // curso o un aviso por leer; el foco, si estaba dentro, vuelve al botón que lo abrió.
-  const proposed = formatNumber(proposal.units ?? proposal.grams, 2).replace('.', ',')
-  const dirty = editing && (quantity !== proposed || unit !== (proposal.unitName ?? GRAMS) || location !== food.location)
-  const panelBox = showUses ? usesBoxRef : showDetails ? detailsBoxRef : showWanted ? wantedBoxRef : editorRef
-  useAutoClose(panelBox, panel !== null, dirty || busy || pendingStore !== null || (editing && shownError !== null && shownError !== undefined), () => {
-    const origin = showUses ? usesRef : showDetails ? detailsRef : showWanted ? wantedRef : editorOrigin
-    const hadFocus = panelBox.current?.contains(document.activeElement) ?? false
+  const swappable = onSwap !== undefined && swapChoices !== undefined && !row.household
+  // Allí se cambian también la tienda y el alimento: sale aunque la fila no tenga datos.
+  const hasDetails = facts.length > 0 || onChangeStore !== undefined || swappable
+  // «Comidas» y la cantidad de casa se ocultan solas a los 5 s sin tocarlas; el editor y «Detalles», no.
+  const timedBox = showUses ? usesBoxRef : wantedBoxRef
+  useAutoClose(timedBox, showUses || showWanted, busy, () => {
+    const origin = showUses ? usesRef : wantedRef
+    const hadFocus = timedBox.current?.contains(document.activeElement) ?? false
     onPanel(null)
     if (hadFocus) origin.current?.focus()
   })
@@ -281,7 +288,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   const removeLabel = row.household ? `Quitar ${row.name} de la lista` : `Quitar lo añadido de ${row.name}`
 
   const actions: SwipeAction[] = []
-  if (facts.length > 0) {
+  if (hasDetails) {
     actions.push({
       ref: detailsRef,
       text: 'Detalles',
@@ -435,8 +442,27 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
             </Button>
           </div>
         )}
-        {facts.length > 0 && showDetails && (
-          <RowDetails ref={detailsBoxRef} id={detailsId} name={row.name} facts={facts} />
+        {hasDetails && showDetails && (
+          <RowDetails ref={detailsBoxRef} id={detailsId} name={row.name} facts={facts}>
+            {onChangeStore && (
+              <div aria-busy={pendingStore !== null}>
+                <Segmented
+                  label="Dónde se compra"
+                  showLabel
+                  inPanel
+                  twoColumns
+                  options={STORE_OPTIONS}
+                  value={pendingStore ?? food.store}
+                  onChange={(store) => void changeStore(store)}
+                />
+              </div>
+            )}
+            {swappable && (
+              <div className={cn('flex flex-col', onChangeStore && 'border-t border-border pt-3')}>
+                <SwapFood food={food} choices={swapChoices} onSwap={onSwap} onCreateFood={onCreateFood} />
+              </div>
+            )}
+          </RowDetails>
         )}
         {hasUses && showUses && (
           <div id={usesId} ref={usesBoxRef} tabIndex={-1} role="group" aria-label={`Para qué comidas es ${row.name}`} className="mb-2 rounded-inner bg-secondary p-2.5">
@@ -460,56 +486,28 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
         )}
         {editing && (
           <div id={editorId} ref={editorRef} tabIndex={-1} role="group" aria-label={`Ajuste de ${row.name}`} className="mb-2 flex flex-col gap-3 rounded-inner bg-secondary p-2.5">
-            <div className="flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <Field
-                  label="Cantidad"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  className="tabular-nums"
-                  value={quantity}
-                  onChange={(event) => setQuantity(event.target.value)}
-                />
-              </div>
-              <div className="w-32 shrink-0">
-                <NativeSelect label="Unidad" options={unitOptions} value={unit} onChange={setUnit} />
-              </div>
-            </div>
-            {unit !== GRAMS && typedGrams > 0 && (
-              <p className="text-label font-normal tabular-nums text-muted-foreground">= {formatNumber(typedGrams, 2)} g</p>
-            )}
+            <AmountWithUnit label="Cantidad" value={quantity} onChange={setQuantity} unit={chosenUnit} units={unitChoices} onUnitChange={changeUnit} />
             <Segmented label="Dónde lo guardas" showLabel inPanel options={LOCATION_OPTIONS} value={location} onChange={setLocation} />
-            <p className="text-label font-normal text-muted-foreground">Va {LOCATION_IN[location]}.</p>
             <Button type="button" disabled={busy} onClick={() => void buy()}>
               {checked ? 'Comprar más' : 'Comprado'}
             </Button>
-            {/* Lo añadido a mano se quita desde aquí: junto a las comidas se borraba sin querer. */}
-            {removable && (
-              <Button type="button" variant="ghost" disabled={busy} aria-label={removeLabel} onClick={onRemove}>
-                <X strokeWidth={1.9} aria-hidden />
-                Quitar lo añadido
-              </Button>
-            )}
-            {skippable && (
-              <Button type="button" variant="ghost" disabled={busy} aria-label={skipLabel} onClick={onSkip}>
-                <Ban strokeWidth={1.9} aria-hidden />
-                Esta vez no
-              </Button>
-            )}
-            {onChangeStore && (
-              <div className="border-t border-border pt-3" aria-busy={pendingStore !== null}>
-                <Segmented
-                  label="Dónde se compra"
-                  showLabel
-                  inPanel
-                  twoColumns
-                  options={STORE_OPTIONS}
-                  value={pendingStore ?? food.store}
-                  onChange={(store) => void changeStore(store)}
-                />
+            {(skippable || removable) && (
+              <div className="flex flex-wrap justify-center gap-2">
+                {skippable && (
+                  <Button type="button" variant="ghost" disabled={busy} aria-label={skipLabel} onClick={onSkip}>
+                    <Ban strokeWidth={1.9} aria-hidden />
+                    Esta vez no
+                  </Button>
+                )}
+                {/* Lo añadido a mano se quita desde aquí: junto a las comidas se borraba sin querer. */}
+                {removable && (
+                  <Button type="button" variant="ghost" disabled={busy} aria-label={removeLabel} onClick={onRemove}>
+                    <X strokeWidth={1.9} aria-hidden />
+                    Quitar lo añadido
+                  </Button>
+                )}
               </div>
             )}
-            {onSwap && swapChoices && !row.household && <SwapFood food={food} choices={swapChoices} onSwap={onSwap} onCreateFood={onCreateFood} />}
           </div>
         )}
         {shownError && (

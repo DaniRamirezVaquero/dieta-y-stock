@@ -56,8 +56,8 @@ test('importa una dieta, resuelve un nombre, la ve vigente y reimporta reutiliza
   await expect(page.getByText('¿Salir sin guardar los cambios?')).toBeVisible()
   await page.getByRole('button', { name: 'Seguir aquí' }).click()
   await page.getByRole('button', { name: 'Guardar opciones' }).click()
-  await expect(page.getByText('Opciones guardadas.')).toBeVisible()
-  await page.getByRole('link', { name: 'Volver a la dieta' }).click()
+  // Viniendo de importar, se vuelve a la ficha con «Dieta guardada»
+  await expect(page.getByText('Dieta guardada')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Dieta de ejemplo' })).toBeVisible()
   await expect(page.getByText('Semana 2').first()).toBeVisible()
   await expect(page.getByText('Comida libre').first()).toBeVisible()
@@ -216,8 +216,7 @@ test('un «o» de un elemento se importa como alternativa y se elige al terminar
   await expect(page.getByRole('radio', { name: /Kéfir/ })).toBeChecked()
   await page.getByRole('radio', { name: /Yogur griego natural/ }).check()
   await page.getByRole('button', { name: 'Guardar opciones' }).click()
-  await expect(page.getByText('Opciones guardadas.')).toBeVisible()
-  await page.getByRole('link', { name: 'Volver a la dieta' }).click()
+  await expect(page.getByText('Dieta guardada')).toBeVisible()
   await expect(page.getByText(/Yogur griego natural/)).toBeVisible()
   await expect(page.getByText(/Kéfir/)).toHaveCount(0)
 

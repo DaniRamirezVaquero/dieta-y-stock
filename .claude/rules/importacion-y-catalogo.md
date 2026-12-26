@@ -51,3 +51,4 @@ Alimentos, ficha y platos en `alimentos-y-platos.md`.
 - Los textos de la tarjeta «Vigencia» salen de `dietImportValidity.ts`. El nombre propuesto lleva el rango de un ciclo y se rehace al cambiar fecha o semanas solo si sigue siendo el propuesto.
 - El borrador guarda `fileTitle` y `fileWeeks`. Bajar de `fileWeeks` avisa y `toImportPayload` deja fuera las comidas que sobran; una semana por encima de `fileWeeks` sigue siendo error (fichero incoherente).
 
+- Final de la importación (#227): `dietArrival.ts` lleva el `state` (`fromImport` / `dietSaved`) con el que la ficha enseña `DietSavedCard`; las fechas de la compra salen de `listRange` y las medidas que faltan, de `targetFor`.

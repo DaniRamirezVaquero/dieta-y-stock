@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { BrandMark } from '@/components/BrandMark'
+import { AuthShell } from '@/components/AuthShell'
 import { Field, PasswordField } from '@/components/Field'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,8 @@ type CredentialsFormProps = {
   passwordAutoComplete: 'current-password' | 'new-password'
   passwordHint?: string
   footer: { text: string; linkLabel: string; to: string }
+  // Solo en «Entrar»: recibe el email que haya escrito.
+  onForgotPassword?: (email: string) => void
   // Devuelve el texto del error, o null si todo ha ido bien.
   onSubmit: (email: string, password: string) => Promise<string | null>
 }
@@ -27,6 +29,7 @@ export function CredentialsForm({
   passwordHint,
   footer,
   onSubmit,
+  onForgotPassword,
 }: CredentialsFormProps) {
   const errorId = useId()
   const [email, setEmail] = useState('')
@@ -46,8 +49,7 @@ export function CredentialsForm({
   const invalidId = error ? errorId : undefined
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col px-4 pt-16 pb-6">
-      <BrandMark />
+    <AuthShell>
       <PageHeader title={title} subtitle={subtitle} />
       <Card>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -76,9 +78,16 @@ export function CredentialsForm({
               {error}
             </p>
           )}
-          <Button type="submit" disabled={submitting} className="w-full">
-            {submitting ? submittingLabel : submitLabel}
-          </Button>
+          <div className="flex flex-col gap-1">
+            <Button type="submit" disabled={submitting} className="w-full">
+              {submitting ? submittingLabel : submitLabel}
+            </Button>
+            {onForgotPassword && (
+              <Button type="button" variant="link" className="w-full hover:no-underline" onClick={() => onForgotPassword(email.trim())}>
+                He olvidado la contraseña
+              </Button>
+            )}
+          </div>
         </form>
       </Card>
       <p className="pt-4 text-center text-body text-muted-foreground">
@@ -87,6 +96,6 @@ export function CredentialsForm({
           {footer.linkLabel}
         </Link>
       </p>
-    </main>
+    </AuthShell>
   )
 }

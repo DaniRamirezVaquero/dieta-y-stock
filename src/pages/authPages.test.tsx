@@ -76,6 +76,30 @@ describe('SignInPage', () => {
   })
 })
 
+describe('SignInPage: contraseña olvidada', () => {
+  it('lleva a recuperarla con el email ya escrito', async () => {
+    const router = createMemoryRouter(
+      [
+        { path: '/entrar', element: <SignInPage /> },
+        { path: '/recuperar', element: <p>Recuperar</p> },
+      ],
+      { initialEntries: ['/entrar'] },
+    )
+    render(<RouterProvider router={router} />)
+
+    await userEvent.type(screen.getByLabelText('Email'), ' a@b.com ')
+    await userEvent.click(screen.getByRole('button', { name: 'He olvidado la contraseña' }))
+
+    expect(screen.getByText('Recuperar')).toBeInTheDocument()
+    expect(router.state.location.state).toEqual({ email: 'a@b.com' })
+  })
+
+  it('no aparece al crear la cuenta', () => {
+    renderPage(<SignUpPage />, '/crear-cuenta')
+    expect(screen.queryByRole('button', { name: 'He olvidado la contraseña' })).not.toBeInTheDocument()
+  })
+})
+
 describe('SignUpPage', () => {
   beforeEach(() => Object.values(mocks).forEach((mock) => mock.mockReset()))
 

@@ -37,6 +37,8 @@ export const ROUTES = {
   extraMeal: '/comida-puntual',
   signIn: '/entrar',
   signUp: '/crear-cuenta',
+  recoverPassword: '/recuperar',
+  newPassword: '/recuperar/nueva',
   welcome: '/bienvenida',
   // Fase 59: la vista del nutricionista y el enlace con el que entra.
   reader: '/lector',

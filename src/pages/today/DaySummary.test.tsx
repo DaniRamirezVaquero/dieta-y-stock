@@ -552,3 +552,65 @@ describe('totales honestos (issue #112)', () => {
     expect(screen.queryByText(/al menos/)).not.toBeInTheDocument()
   })
 })
+
+describe('DaySummary en «Casa»: plegado por persona', () => {
+  const casa = (list = people(), confirmations: MealConfirmation[] = [], view = dayView()) =>
+    render(
+      <MemoryRouter>
+        <DaySummary view={view} people={list} menu={view.menu} confirmations={confirmations} date={DAY} now={END_OF_DAY} isToday folded />
+      </MemoryRouter>,
+    )
+  const toggle = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) })
+  const withTrend = () =>
+    people().map((person) => ({ ...person, trend: { trendKg: 78.4, kgPerWeek: -0.4 } }))
+
+  it('plegado solo dice nombre, kcal, barra y proteína', () => {
+    casa(withTrend())
+
+    const button = toggle('Daniel')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).toHaveClass('min-h-11')
+    expect(button).toHaveTextContent(/comido 0 \/ [\d.]+ kcal/)
+    expect(button).toHaveTextContent(/Proteína\s*0 \/ \d+ g/)
+    expect(button.querySelector('[data-bar]')).not.toBeNull()
+    expect(screen.queryByText('Hidratos')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Plan del día/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Proteína por comida')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Ver progreso/ })).not.toBeInTheDocument()
+  })
+
+  it('al tocar se despliega lo suyo, y solo lo suyo', async () => {
+    const user = userEvent.setup()
+    casa(withTrend())
+
+    await user.click(toggle('Daniel'))
+
+    expect(toggle('Daniel')).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle('Laura')).toHaveAttribute('aria-expanded', 'false')
+    const panel = document.getElementById(toggle('Daniel').getAttribute('aria-controls') ?? '') as HTMLElement
+    for (const text of ['Proteína', 'Hidratos', 'Grasa', 'Proteína por comida']) expect(panel).toHaveTextContent(text)
+    expect(panel).toHaveTextContent(/Plan del día: [\d.]+ kcal/)
+    expect(screen.getAllByRole('link', { name: /Ver progreso/ })).toHaveLength(1)
+    // La proteína ya está en sus barras: la línea de la plegada no se repite.
+    expect(toggle('Daniel')).not.toHaveTextContent('Proteína')
+
+    await user.click(toggle('Daniel'))
+    expect(screen.queryByText('Hidratos')).not.toBeInTheDocument()
+  })
+
+  it('las comidas sin registrar van dentro; quien no tiene objetivo se queda como estaba', async () => {
+    const list = buildDayView(dayData({ profiles: [DANIEL_PROFILE] }), DAY).people
+    const unrecorded: MealConfirmation = {
+      date: DAY,
+      meal: 'lunch',
+      missing: [],
+      logs: [{ userId: 'u1', status: 'unrecorded', awaySize: null, macros: null }],
+    }
+    casa(list, [unrecorded])
+
+    expect(screen.queryByText('1 comida sin registrar no cuenta')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    await userEvent.click(toggle('Daniel'))
+    expect(screen.getByText('1 comida sin registrar no cuenta')).toBeInTheDocument()
+  })
+})

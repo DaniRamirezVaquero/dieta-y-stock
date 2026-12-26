@@ -20,6 +20,8 @@ export type CardLine = {
   // Sin ración para esa persona, la cantidad es null y se enseña un guion.
   perPerson: Array<{ userId: string; quantity: ShownQuantity | null }> | null
   note: 'batch' | 'to_taste' | null
+  // Issue 244: «en vez de X» (alguien no come X).
+  replaces?: string
 }
 export type PotShare = Array<{ userId: string; pct: number }>
 export type CookingCard = {
@@ -85,60 +87,108 @@ function mainLines(entry: MenuEntry, portions: DayPortions[]): CardLine[] {
       total: first.units === null ? quantityText(grams, null, grams) : quantityText(units, first.unitName, grams),
       perPerson: eaten.map((item) => ({ userId: item.userId, quantity: item.portion ? portionText(item.portion) : null })),
       note: null,
+      ...(first.replaces ? { replaces: first.replaces } : {}),
     }
   })
 }
 
-// Lo fijo se fusiona por alimento y base: lo de cada ración suma entre sí, igual que lo de la tanda.
-function fixedCardLines(fixed: FixedLine[], diners: number): CardLine[] {
-  const merged = new Map<string, { line: FixedLine; amount: number | null; grams: number | null }>()
+type Merged = { line: FixedLine; amount: number | null; grams: number | null }
+
+const keyOf = (line: FixedLine): string => {
+  if (line.amount === null) return `${line.foodId}-to_taste`
+  // La equivalencia forma parte de la clave: el mismo nombre con otros gramos por unidad no se funde.
+  return `${line.foodId}-${line.basis === 'batch' ? 'batch' : 'serving'}-${line.unitName ?? 'g'}-${line.unitGrams ?? ''}`
+}
+
+function mergeFixed(fixed: FixedLine[]): Map<string, Merged> {
+  const merged = new Map<string, Merged>()
   for (const line of fixed) {
-    const kind = line.amount === null ? 'to_taste' : line.basis === 'batch' ? 'batch' : 'serving'
-    // La equivalencia forma parte de la clave: el mismo nombre con otros gramos por unidad no se funde.
-    const key =
-      kind === 'to_taste' ? `${line.foodId}-to_taste` : `${line.foodId}-${kind}-${line.unitName ?? 'g'}-${line.unitGrams ?? ''}`
+    const key = keyOf(line)
     const previous = merged.get(key)
     merged.set(key, {
-      line,
+      line: line.replaces ? line : (previous?.line ?? line),
       amount: line.amount === null ? null : (previous?.amount ?? 0) + line.amount,
       grams: line.grams === null ? null : (previous?.grams ?? 0) + line.grams,
     })
   }
-  return [...merged.entries()].map(([key, { line, amount, grams }]): CardLine => {
-    const base = { key, foodId: line.foodId, name: line.foodName, perPerson: null }
-    if (amount === null) return { ...base, total: { text: TO_TASTE_TEXT, gramsText: null }, note: 'to_taste' }
-    // Sin gramos definidos para la unidad no hay equivalencia que enseñar (mejora 129).
-    const equivalence = line.unitName !== null && line.unitGrams === null ? null : grams
-    if (line.basis === 'batch') return { ...base, total: quantityText(amount, line.unitName, equivalence), note: 'batch' }
+  return merged
+}
+
+// Sin gramos definidos para la unidad no hay equivalencia que enseñar (mejora 129).
+const fixedText = ({ line, amount, grams }: Merged, times: number): ShownQuantity => {
+  if (amount === null) return { text: TO_TASTE_TEXT, gramsText: null }
+  const equivalence = line.unitName !== null && line.unitGrams === null ? null : grams
+  return quantityText(amount * times, line.unitName, equivalence === null ? null : equivalence * times)
+}
+
+const same = (a: Merged | undefined, b: Merged | undefined) => a?.amount === b?.amount && a?.grams === b?.grams && Boolean(a) === Boolean(b)
+
+// Lo fijo se fusiona por alimento y base: lo de cada ración suma entre sí, igual que lo de la tanda (que es común). Si
+// no es igual para todos (alguien no lo come), sale lo de cada persona.
+function fixedCardLines(people: Array<{ userId: string; lines: FixedLine[] }>): CardLine[] {
+  const each = people.map((person) => ({ userId: person.userId, merged: mergeFixed(person.lines) }))
+  const keys = [...new Set(each.flatMap((person) => [...person.merged.keys()]))]
+  return keys.map((key): CardLine => {
+    const eaten = each.map((person) => ({ userId: person.userId, item: person.merged.get(key) }))
+    const items = eaten.flatMap((person) => (person.item ? [person.item] : []))
+    const { line } = items.find((item) => item.line.replaces) ?? items[0]
+    const base = { key, foodId: line.foodId, name: line.foodName, ...(line.replaces ? { replaces: line.replaces } : {}) }
+    if (line.amount === null) return { ...base, perPerson: null, total: fixedText(items[0], 1), note: 'to_taste' }
+    if (line.basis === 'batch') return { ...base, perPerson: null, total: fixedText(items[0], 1), note: 'batch' }
+    const sum: Merged = {
+      line,
+      amount: items.reduce((total, item) => total + (item.amount ?? 0), 0),
+      grams: items.every((item) => item.grams === null) ? null : items.reduce((total, item) => total + (item.grams ?? 0), 0),
+    }
+    const equal = eaten.every((person) => same(person.item, eaten[0].item))
     return {
       ...base,
-      total: quantityText(amount * diners, line.unitName, equivalence === null ? null : equivalence * diners),
+      total: fixedText(sum, 1),
+      perPerson: equal ? null : eaten.map((person) => ({ userId: person.userId, quantity: person.item ? fixedText(person.item, 1) : null })),
       note: null,
     }
   })
 }
 
-// Peso de cada persona en la olla: sus principales y lo que llevan los platos por ración, más su parte de lo de la tanda.
-// Los alimentos sueltos de la opción (pan, yogur) no van en la olla.
-function potWeights(entry: MenuEntry, portions: DayPortions[], catalog: Catalog): number[] {
-  const dishFixed = dishFixedLines(entry, catalog)
-  const gramsOf = (lines: FixedLine[]) => lines.reduce((sum, line) => sum + (line.grams ?? 0), 0)
-  const perServing = gramsOf(dishFixed.filter((line) => line.basis !== 'batch'))
-  const batch = gramsOf(dishFixed.filter((line) => line.basis === 'batch'))
-  return portions.map(
-    (person) =>
-      mainsOf(person, entry.meal).reduce((sum, main) => sum + (main.loose ? 0 : main.grams), 0) + perServing + batch / portions.length,
+// Lo de los platos que alguno no come (issue 244): quien sí lo come se lo pone aparte, en su plato.
+function notForAll(entries: MenuEntry[], catalog: Catalog): Set<string> {
+  return new Set(
+    entries.flatMap((entry) =>
+      [...(entry.dishes ?? [])].flatMap(([dishId, dish]) =>
+        (catalog.dishes.get(dishId)?.ingredients ?? [])
+          .filter((before) => before.basis !== 'batch' && dish.ingredients.find((now) => now.id === before.id)?.foodId !== before.foodId)
+          .map((before) => before.foodId),
+      ),
+    ),
   )
 }
 
+// Peso de cada persona en la olla: sus principales y lo que llevan los platos por ración, más su parte de lo de la tanda.
+// No van en la olla los alimentos sueltos de la opción (pan, yogur) ni lo que se hace o se pone aparte: el sustituto de
+// alguien y lo que alguno no come.
+function potWeights(entries: MenuEntry[], portions: DayPortions[], catalog: Catalog): number[] {
+  const gramsOf = (lines: FixedLine[]) => lines.reduce((sum, line) => sum + (line.grams ?? 0), 0)
+  const apart = notForAll(entries, catalog)
+  return portions.map((person, index) => {
+    const dishFixed = dishFixedLines(entries[index], catalog).filter(
+      (line) => line.basis === 'batch' || (!line.replaces && !apart.has(line.foodId)),
+    )
+    const perServing = gramsOf(dishFixed.filter((line) => line.basis !== 'batch'))
+    const batch = gramsOf(dishFixed.filter((line) => line.basis === 'batch'))
+    return mainsOf(person, entries[index].meal).reduce((sum, main) => sum + (main.loose || main.replaces || apart.has(main.foodId) ? 0 : main.grams), 0) + perServing + batch / portions.length
+  })
+}
+
 // Ingredientes sumados para los comensales, reparto de la olla y pasos de cada plato de la comida.
-export function buildCookingCard(entry: MenuEntry, portions: DayPortions[], catalog: Catalog): CookingCard {
-  const pcts = percentages(potWeights(entry, portions, catalog))
+// `entries`: la versión de la comida de cada persona de `portions` (`personEntry`); sin ellas, todas comen `entry`.
+export function buildCookingCard(entry: MenuEntry, portions: DayPortions[], catalog: Catalog, entries: MenuEntry[] = portions.map(() => entry)): CookingCard {
+  const pcts = percentages(potWeights(entries, portions, catalog))
+  const fixed = portions.map((person, index) => ({ userId: person.userId, lines: fixedLines(entries[index], catalog) }))
   const dishes = (entry.option?.items ?? []).flatMap((item) => (item.dishId === null ? [] : (catalog.dishes.get(item.dishId) ?? [])))
 
   return {
     title: entry.option?.name ?? '',
-    lines: [...mainLines(entry, portions), ...fixedCardLines(fixedLines(entry, catalog), portions.length)],
+    lines: [...mainLines(entry, portions), ...fixedCardLines(fixed)],
     potShare: portions.map((person, index) => ({ userId: person.userId, pct: pcts[index] })),
     steps: dishes.map((dish) => ({ dishId: dish.id, dish: dish.name, steps: dish.steps })),
   }

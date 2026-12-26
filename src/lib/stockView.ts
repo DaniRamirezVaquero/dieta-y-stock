@@ -2,7 +2,7 @@ import type { StorageLocation } from '@/lib/catalogLabels'
 import { addDays, daysBetween, formatDayRecent, isoWeekday } from '@/lib/dates'
 import { WEEKDAY_LABEL } from '@/lib/dietLabels'
 import type { MenuEntry } from '@/lib/dayMenu'
-import { optionGroups, type DayView } from '@/lib/dayView'
+import { optionGroups, personEntry, type DayView } from '@/lib/dayView'
 import { foodPack } from '@/lib/foodPack'
 import { coverageOutsideFreezer } from '@/lib/freezerCoverage'
 import type { Food } from '@/lib/foods'
@@ -172,7 +172,9 @@ function eatenEntries(entry: MenuEntry, view: DayView): MenuEntry[] {
   const present = view.people.filter((person) => !person.awayMeals.includes(entry.meal))
   if (present.length === 0) return []
   const groups = optionGroups(entry, present)
-  return groups.length > 0 ? groups.map((group) => group.entry) : [entry]
+  // Cada persona la suya: lo que no come no cuenta (foodExclusions.ts).
+  const entries = groups.flatMap((group) => group.people.map((person) => personEntry(group.entry, person, view.catalog)))
+  return entries.length > 0 ? entries : [entry]
 }
 
 // Alimentos que se comen en esa comida: las principales de sus platos y lo fijo que no es un básico. No depende de

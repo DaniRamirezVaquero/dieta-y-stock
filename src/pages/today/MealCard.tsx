@@ -9,6 +9,7 @@ import { missingBadgeText } from '@/lib/mealConfirmationText'
 import type { MealConfirmation as Confirmation, MealLog } from '@/lib/mealLogs'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines, type Catalog } from '@/lib/dayPortions'
+import { changeLines, mealChanges } from '@/lib/foodExclusionsView'
 import { isNoPlanDay, optionGroups, shownEntry } from '@/lib/dayView'
 import { afterMealNotices, type StockNotice } from '@/lib/stockView'
 import { todayISO } from '@/lib/dates'
@@ -22,8 +23,8 @@ import { CollapsedActions } from './CollapsedActions'
 import { ConfirmLid } from './ConfirmLid'
 import { ConfirmedMenu, useConfirmedActions } from './ConfirmedMeal'
 import { eatsNothing, isDropped } from './compensationView'
-import { FixedSummary } from './FixedSummary'
-import { fixedText } from './fixedText'
+import { fixedByPerson } from './fixedByPerson'
+import { FixedSummary, sharedFixedText } from './FixedSummary'
 import { FreeMealSizes } from './FreeMealSizes'
 import { InsteadOf, ThawedLeftover, type Lightened } from './Lightened'
 import { MealConfirmation } from './MealConfirmation'
@@ -264,11 +265,20 @@ export function MealCard({
     />
   )
   // Lo fijo solo se lista aquí cuando no hay ficha donde leerlo (desayunos y meriendas).
-  const fixed = !mixed && !emptyNoPlan && !nobodyAte && !hasDishIn(shown) ? fixedLines(shown, catalog) : []
+  // Con plato la receta está en la ficha: aquí solo lo que no comen todos (issue 244).
+  const fixed =
+    !mixed && !emptyNoPlan && !nobodyAte
+      ? fixedByPerson(shown, present, catalog).filter((line) => !hasDishIn(shown) || line.only !== undefined)
+      : []
   const scalable = people.some((item) => (item.portions?.meals[entry.meal]?.mains.length ?? 0) > 0)
   const fixedList =
     !scalable && !mixed && !emptyNoPlan && !nobodyAte && !hasDishIn(shown)
-      ? [...fixed.map(fixedText), ...unscaledNames(shown, catalog)]
+      ? [...fixed.map(sharedFixedText), ...unscaledNames(shown, catalog)]
+      : []
+  // En «Mi día», plegada: que el nombre del plato no haga pensar que le toca lo que no come.
+  const myChanges =
+    mine && !open && !finished && !emptyNoPlan && !entry.isFree && present.length === 1
+      ? changeLines(mealChanges(view, present[0].member.userId, entry.meal))
       : []
 
   return (
@@ -287,6 +297,11 @@ export function MealCard({
         menu={actions.items.length > 0 ? <ConfirmedMenu actions={actions} /> : undefined}
       />
       {actions.undo}
+      {myChanges.map((line) => (
+        <p key={line} className="text-label font-normal break-words text-muted-foreground">
+          {line}
+        </p>
+      ))}
       {!open && showRows && <PersonRows rows={rows} mine={mine} />}
       {!open && unmarked}
       {quickCollapsed && (

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { Segmented } from '@/components/Segmented'
@@ -41,11 +41,13 @@ type FoodMoreSettingsProps = {
   draft: FoodDraft
   onChange: (change: Partial<FoodDraft>) => void
   invalid: (field: FoodField) => string | undefined
+  // Un grupo más al final («Quién no lo come»).
+  extra?: ReactNode
 }
 
 // Lo que casi nunca se toca al crear un alimento, en cinco grupos plegables con un resumen de lo que hay dentro.
 // Al crear vienen abiertos «Conservar» y «Al abrirlo»; al editar, todos cerrados.
-export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsProps) {
+export function FoodMoreSettings({ draft, onChange, invalid, extra }: FoodMoreSettingsProps) {
   const [opened, setOpened] = useState<Partial<Record<FoodSettingsGroup, boolean>>>(() =>
     draft.id === undefined ? { keep: true, open: true } : {},
   )
@@ -250,6 +252,7 @@ export function FoodMoreSettings({ draft, onChange, invalid }: FoodMoreSettingsP
           </>
         )}
       </FoldGroup>
+      {extra}
     </div>
   )
 }

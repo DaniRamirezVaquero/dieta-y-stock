@@ -2,6 +2,7 @@ import { MEAL_LABEL, mealWithArticle, type MealType } from '@/lib/dietLabels'
 import type { MenuEntry } from '@/lib/dayMenu'
 import type { DietItem } from '@/lib/diets'
 import { isMainRole, type Dish } from '@/lib/dishes'
+import { dishOf, personalEntry, type PersonExclusions } from '@/lib/foodExclusions'
 import { proportionPlan, type Follower } from '@/lib/dishProportion'
 import { portionRange, solveMains, type MainInput, type SolveResult } from '@/lib/dishSolver'
 import type { Food } from '@/lib/foods'
@@ -32,6 +33,8 @@ export type PersonInput = {
   shakeAddition?: ShakeAddition | null
   // Comidas que esta persona hace fuera ese día: ahí no se crea la comida del batido ni se avisa de que falta.
   awayMeals?: MealType[]
+  // Issue 244: lo que no come (foodExclusions.ts).
+  exclusions?: PersonExclusions
 }
 export type MainPortion = {
   ingredientId: string
@@ -45,6 +48,8 @@ export type MainPortion = {
   countsKcal?: boolean
   // Un alimento suelto de la opción con papel: no va en la olla y su clave es `loose:<alimento>`.
   loose?: boolean
+  // Issue 244: nombre del alimento al que sustituye para esa persona.
+  replaces?: string
 }
 export type FixedLine = {
   foodId: string
@@ -66,6 +71,8 @@ export type FixedLine = {
   // Un alimento principal «a gusto» (sin cantidad, no básico) cuenta con una ración habitual estimada en los macros
   // del día (bug 75): gramos de esa estimación, o null si no aplica. No cambia stock, compra ni «a gusto» en pantalla.
   estimatedG: number | null
+  // Issue 244: nombre del alimento al que sustituye para esa persona.
+  replaces?: string
 }
 // replacedByShake: el batido ocupa el sitio de la opción del plan (sin principales ni fijos, macros = los del batido).
 export type MealPortion = { meal: MealType; mains: MainPortion[]; macros: Macros; replacedByShake?: boolean }
@@ -109,7 +116,7 @@ const MACROS_SOLVED = ['protein', 'carbs'] as const
 type Pair = { protein: number; carbs: number }
 // `followers`: en un plato de proporción fija, los periféricos que se escalan con esta principal; su `food` ya trae
 // los macros de la ración entera (fase 53 C).
-type MainSpec = Omit<MainInput, 'food'> & { food: Food; ingredientId: string; followers?: Follower[]; referenceG?: number; dishId: string; loose?: boolean }
+type MainSpec = Omit<MainInput, 'food'> & { food: Food; ingredientId: string; followers?: Follower[]; referenceG?: number; dishId: string; loose?: boolean; replaces?: string }
 type Composed = { meal: MealType; mains: MainSpec[]; fixed: Macros; free: boolean; replaced?: boolean; created?: boolean }
 type ShakePlan = ShakePortion & { macros: Macros }
 type Capped = { protein: boolean; carbs: boolean }
@@ -146,7 +153,7 @@ export function dishFixedLines(entry: MenuEntry, catalog: Catalog): FixedLine[] 
 function entryLines(entry: MenuEntry, catalog: Catalog, includeLoose: boolean): FixedLine[] {
   return (entry.option?.items ?? []).flatMap((item): FixedLine[] => {
     if (item.dishId !== null) {
-      const dish = catalog.dishes.get(item.dishId)
+      const dish = dishOf(entry, catalog, item.dishId)
       return dish ? dishLines(dish, catalog) : []
     }
     // Con papel es una principal (mainsOf), no una línea fija.
@@ -167,6 +174,7 @@ function entryLines(entry: MenuEntry, catalog: Catalog, includeLoose: boolean): 
         basis: 'serving',
         counts: item.amount !== null,
         estimatedG: item.amount === null && !food.isStaple ? estimatedServingG(food) : null,
+        ...(item.replaces ? { replaces: item.replaces } : {}),
       },
     ]
   })
@@ -194,6 +202,7 @@ function dishLines(dish: Dish, catalog: Catalog): FixedLine[] {
           basis: ingredient.basis,
           counts: ingredient.countsKcal && ingredient.amount !== null,
           estimatedG: null,
+          ...(ingredient.replaces ? { replaces: ingredient.replaces } : {}),
         },
       ]
     })
@@ -202,11 +211,11 @@ function dishLines(dish: Dish, catalog: Catalog): FixedLine[] {
 // Cada plato suma 100 en su papel; con varios platos con el mismo papel, el % de cada principal se reparte entre ellos
 // según lo que aporta cada plato (g del macro de ese papel en el punto medio del rango de sus principales), no a partes
 // iguales: así un huevo que solo acompaña un plato pesa menos que un pescado. Los rangos siguen siendo el tope.
-function mainsOf(items: DietItem[], catalog: Catalog): MainSpec[] {
+function mainsOf(entry: MenuEntry, catalog: Catalog): MainSpec[] {
   const looseSeen = new Map<string, number>()
-  const specs = items.flatMap((item): MainSpec[] => {
+  const specs = (entry.option?.items ?? []).flatMap((item): MainSpec[] => {
     if (item.dishId !== null) {
-      const dish = catalog.dishes.get(item.dishId)
+      const dish = dishOf(entry, catalog, item.dishId)
       return dish ? dishMains(dish, catalog) : []
     }
     return looseMains(item, catalog, looseSeen)
@@ -231,6 +240,7 @@ function looseMains(item: DietItem, catalog: Catalog, seen: Map<string, number>)
       food,
       share: 100,
       loose: true,
+      ...(item.replaces ? { replaces: item.replaces } : {}),
       ...portionRange({ role: item.mainRole, minAmount: null, maxAmount: null }, food),
     },
   ]
@@ -253,6 +263,7 @@ function dishMains(dish: Dish, catalog: Catalog): MainSpec[] {
           max: proportion.max,
           followers: proportion.followers,
           referenceG: proportion.referenceG,
+          ...(ingredient.replaces ? { replaces: ingredient.replaces } : {}),
         },
       ]
     }
@@ -268,6 +279,7 @@ function dishMains(dish: Dish, catalog: Catalog): MainSpec[] {
         food,
         share: ingredient.share,
         ...portionRange(ingredient, food),
+        ...(ingredient.replaces ? { replaces: ingredient.replaces } : {}),
       },
     ]
   })
@@ -340,7 +352,7 @@ function composeMeals(menu: MenuEntry[], catalog: Catalog, diners: Diners): Comp
     .filter((entry) => entry.isFree || entry.option !== null)
     .map((entry) => ({
       meal: entry.meal,
-      mains: mainsOf(entry.option?.items ?? [], catalog),
+      mains: mainsOf(entry, catalog),
       fixed: entry.isFree
         ? ZERO_MACROS
         : fixedMacros(fixedLines(entry, catalog), catalog, typeof diners === 'number' ? diners : diners(entry.meal)),
@@ -562,6 +574,7 @@ function roundMeal(meal: Composed, plan: Plan, shake: ShakePlan | null): MealPor
       units: rounded.units,
       unitName: unit?.name ?? null,
       ...(main.loose ? { loose: true } : {}),
+      ...(main.replaces ? { replaces: main.replaces } : {}),
     }
   })
   // Los periféricos de un plato de proporción fija salen detrás de las principales, a la escala de la ración redondeada
@@ -576,6 +589,7 @@ function roundMeal(meal: Composed, plan: Plan, shake: ShakePlan | null): MealPor
       units: null,
       unitName: null,
       countsKcal: follower.ingredient.countsKcal,
+      ...(follower.ingredient.replaces ? { replaces: follower.ingredient.replaces } : {}),
     })),
   )
   const fromMains = meal.mains.reduce(
@@ -605,7 +619,8 @@ export function computeDayPortions(
   diners: Diners,
   { forceShake = false }: { forceShake?: boolean } = {},
 ): DayPortions {
-  const composed = composeMeals(menu, catalog, diners)
+  const own = person.exclusions ? menu.map((entry) => personalEntry(entry, person.exclusions, catalog)) : menu
+  const composed = composeMeals(own, catalog, diners)
   const dayTarget = targetMacros(person.target)
   const lunchShare = person.profile.lunchSharePct
 

@@ -21,6 +21,8 @@ export type BatchCook = {
   eatenNow: number
   leftovers: number
   suggested: StorageLocation
+  // Issue 244: alimentos que entran en la olla en lugar de los de la receta.
+  substitutes?: string[]
 }
 export type BatchPlan = { cook: BatchCook; servingsOf: Map<string, number> }
 
@@ -95,7 +97,10 @@ export function cookedBatch(
 ): CookedLeftovers | null {
   if (!cook) return null
   const cooked = { dishId: cook.dishId, servings: cook.servings, location }
-  const foodIds = new Set((catalog.dishes.get(cook.dishId)?.ingredients ?? []).map((ingredient) => ingredient.foodId))
+  const foodIds = new Set([
+    ...(catalog.dishes.get(cook.dishId)?.ingredients ?? []).map((ingredient) => ingredient.foodId),
+    ...(cook.substitutes ?? []),
+  ])
   const foods = [...foodIds].flatMap((foodId) => catalog.foods.get(foodId) ?? []).filter((food) => !food.isStaple)
   if (foods.length > 0 && foods.every(isByEye)) return cooked
   const grams = lines.reduce(

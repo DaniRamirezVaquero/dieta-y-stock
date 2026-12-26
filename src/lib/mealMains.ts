@@ -17,6 +17,8 @@ export type MainField = {
   lineKey: string | null
   // Por qué solo cuenta en los macros.
   kcalOnly: 'batch' | 'prepared' | 'byEye' | null
+  // Issue 244: a qué alimento sustituye.
+  replaces?: string
 }
 
 // Por debajo de esta diferencia (g) lo escrito es lo propuesto.
@@ -47,6 +49,7 @@ export function mainFields({ portion, userId, lines, catalog, batchDishId }: Fie
       unit: fieldUnit(catalog.foods.get(main.foodId), main.grams),
       lineKey: line?.key ?? null,
       kcalOnly: line ? null : reason,
+      ...(main.replaces ? { replaces: main.replaces } : {}),
     }
   })
 }

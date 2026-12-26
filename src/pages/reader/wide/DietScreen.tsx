@@ -3,6 +3,7 @@ import { WEEKDAY_LABEL } from '@/lib/dietLabels'
 import type { ReaderReport } from '@/lib/readerReport'
 import { targetLine, dietDates, dietHeadline, dietView, STATE_LABEL, type DietCell, type DietView, type MealCard } from '@/lib/readerView'
 import { cn } from '@/lib/utils'
+import { ExcludedList } from '../shared/ExcludedList'
 import { MARKS } from '../shared/marks'
 import type { ReaderLayout } from '../useReaderLayout'
 import { Header } from './Header'
@@ -64,6 +65,11 @@ function Cell({ cell, meal, onPick, dense }: { cell: DietCell; meal: string; onP
       <span className="line-clamp-3 text-[13.5px] leading-tight font-semibold text-pretty [overflow-wrap:anywhere]" title={planned}>
         {planned}
       </span>
+      {cell.note && (
+        <span className="line-clamp-2 text-[12.5px] leading-tight text-muted-foreground [overflow-wrap:anywhere]" title={cell.note}>
+          {cell.note}
+        </span>
+      )}
       {cell.isToday && <span className="text-[12.5px] leading-tight font-[650] text-primary">Toca hoy</span>}
       {Icon && (
         <span className={cn('flex gap-1 text-[12.5px] leading-tight', off === 'unrecorded' ? 'text-muted-foreground' : 'text-warning-foreground')} title={note ?? undefined}>
@@ -76,7 +82,7 @@ function Cell({ cell, meal, onPick, dense }: { cell: DietCell; meal: string; onP
   const date = cell.date
   if (!date) return <div className={className}>{content}</div>
   return (
-    <button type="button" className={cn(className, FOCUS)} onClick={() => onPick(date)} aria-label={`${meal} del ${WEEKDAY_LABEL[cell.weekday].toLowerCase()}: ${planned}${note ? `. ${STATE_LABEL[off!]}: ${note}` : ''}. Ver ese día`}>
+    <button type="button" className={cn(className, FOCUS)} onClick={() => onPick(date)} aria-label={`${meal} del ${WEEKDAY_LABEL[cell.weekday].toLowerCase()}: ${planned}${cell.note ? `. ${cell.note}` : ''}${note ? `. ${STATE_LABEL[off!]}: ${note}` : ''}. Ver ese día`}>
       {content}
     </button>
   )
@@ -130,6 +136,15 @@ function Weeks({ view, portrait, onPick }: { view: DietView; portrait: boolean; 
   )
 }
 
+function Excluded({ report }: { report: ReaderReport }) {
+  if (!report.exclusions?.length) return null
+  return (
+    <Card className="flex flex-col gap-1">
+      <ExcludedList report={report} />
+    </Card>
+  )
+}
+
 function subtitle(report: ReaderReport): string | null {
   const { menu, today } = report
   if (!menu) return null
@@ -153,6 +168,7 @@ export function DietScreen({ report, go, scope, layout }: ScreenProps & { layout
     <>
       <Header report={report} lines={[dietHeadline(report)]} sub={subtitle(report)} scope={scope} compact={portrait} />
       {targetLine(report.target) && <p className="text-body font-[650] tabular-nums">{targetLine(report.target)}</p>}
+      <Excluded report={report} />
       {view.cards.length > 0 && (
         <div className="grid grid-cols-3 gap-3.5">
           {view.cards.map((card) => (

@@ -58,6 +58,7 @@ export const stockFoodPath = (foodId: string, location?: StorageLocation) =>
 export const newStockPath = (foodId?: string) => `${ROUTES.newStock}${foodId ? `?alimento=${foodId}` : ''}`
 export const stockLocationPath = (location: StorageLocation) => `${ROUTES.stock}?sitio=${location}`
 export const profilePath = (userId: string) => `/mas/perfil/${userId}`
+export const exclusionsPath = (userId: string) => `/mas/perfil/${userId}/no-como`
 // «Progreso» de una persona (sin ella, la de quien mira) y el detalle de una de sus medidas.
 export const PERSON_PARAM = 'persona'
 // Pestañas de «Progreso»: «Peso» (por defecto) y «Comida» (`?vista=comida`).

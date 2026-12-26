@@ -9,6 +9,7 @@ import { fieldUnit, gramsFromText, unitLabel, type FieldUnit } from '@/lib/mealU
 import { MAX_GRAMS } from '@/lib/mealConsumption'
 import { fieldMaximum, proposedText, unitWord, writtenGrams, type MainField } from '@/lib/mealMains'
 import { cn } from '@/lib/utils'
+import { lowerFirst } from '@/lib/foodExclusionsView'
 import { AmountField } from './AmountField'
 import { FruitChips, type FruitChoices } from './FruitChips'
 import { RemovedNote, RowButtons, useRestoreFocus, type RowEdit } from './RowActions'
@@ -126,7 +127,12 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
   return (
     <li data-main-line={field.lineKey ?? undefined} className="flex min-h-[52px] flex-col justify-center gap-1 py-1.5">
       <div className="flex items-center gap-2">
-        <RowName htmlFor={id} name={field.name} byEyeId={byEye ? byEyeId : undefined} />
+        <RowName
+          htmlFor={id}
+          name={field.name}
+          byEyeId={byEye ? byEyeId : undefined}
+          instead={field.replaces ? `En vez de ${lowerFirst(field.replaces)}` : undefined}
+        />
         {edit && <RowButtons name={`${field.name} · ${name}`} edit={edit} />}
         <AmountField
           ref={inputRef}
@@ -260,12 +266,13 @@ export function MainsEditor({ name, own, fields, foods, textOf, error, onText, e
 }
 
 // El nombre de una fila y, si es «a ojo», debajo que no resta.
-function RowName({ htmlFor, name, byEyeId }: { htmlFor: string; name: string; byEyeId: string | undefined }) {
+function RowName({ htmlFor, name, byEyeId, instead }: { htmlFor: string; name: string; byEyeId: string | undefined; instead?: string }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <label htmlFor={htmlFor} className="text-[14.5px] font-[650] break-words">
         {name}
       </label>
+      {instead && <span className="text-label font-normal break-words text-muted-foreground">{instead}</span>}
       {byEyeId && (
         <span id={byEyeId} className="text-label font-normal text-muted-foreground">
           {BY_EYE}

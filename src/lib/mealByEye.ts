@@ -1,7 +1,7 @@
 import { fixedLines, type Catalog } from '@/lib/dayPortions'
 import type { MenuEntry } from '@/lib/dayMenu'
 import type { DayView } from '@/lib/dayView'
-import { mealGroups } from '@/lib/dayView'
+import { mealGroups, personEntry } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import { addMacros, macrosOfGrams, subtractMacros, type Macros } from '@/lib/nutrition'
 import { isPresent } from '@/lib/foodPresence'
@@ -64,13 +64,15 @@ export function byEyeRows(view: DayView, meal: MealType, eaters: string[], exclu
       row.people.set(userId, person)
       grouped.set(foodId, row)
     }
-    for (const line of fixedLines(group.entry, view.catalog)) {
-      const food = view.catalog.foods.get(line.foodId)
-      if (!food || (food.stockMode !== 'presence' && food.stockMode !== 'by_pack') || line.isStaple || food.isStaple || line.grams === null || excluded.has(food.id)) continue
-      const unit = line.unitName && line.amount !== null && line.amount > 0 ? { name: line.unitName, gramsPer: line.grams / line.amount } : null
-      // Las tandas se reparten entre todos los que confirman esta comida, igual que diners de ConfirmMealForm.
-      const grams = line.grams / (line.basis === 'batch' ? Math.max(1, eaters.length) : 1)
-      for (const person of group.people) add(person.member.userId, food.id, grams, unit)
+    for (const person of group.people) {
+      for (const line of fixedLines(personEntry(group.entry, person, view.catalog), view.catalog)) {
+        const food = view.catalog.foods.get(line.foodId)
+        if (!food || (food.stockMode !== 'presence' && food.stockMode !== 'by_pack') || line.isStaple || food.isStaple || line.grams === null || excluded.has(food.id)) continue
+        const unit = line.unitName && line.amount !== null && line.amount > 0 ? { name: line.unitName, gramsPer: line.grams / line.amount } : null
+        // Las tandas se reparten entre todos los que confirman esta comida, igual que diners de ConfirmMealForm.
+        const grams = line.grams / (line.basis === 'batch' ? Math.max(1, eaters.length) : 1)
+        add(person.member.userId, food.id, grams, unit)
+      }
     }
     for (const person of group.people) {
       for (const main of person.portions?.meals[meal]?.mains ?? []) {

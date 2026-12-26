@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Food } from '@/lib/foods'
+import { lowerFirst } from '@/lib/foodExclusionsView'
 import { formatDecimal } from '@/lib/decimal'
 import { forWhomText } from '@/lib/mealConfirmationText'
 import { allocationText } from '@/lib/mealAllocation'
@@ -95,6 +96,7 @@ export function LineRow(props: LineRowProps) {
       <div className="flex min-w-0 flex-[1_1_5rem] flex-col justify-center self-center">
         <span className="text-[14.5px] font-[650] break-words">{line.name}</span>
         <span id={infoId} className="text-label font-normal text-muted-foreground">
+          {line.replaces ? `En vez de ${lowerFirst(line.replaces)} · ` : ''}
           {forWhom ? `${forWhom.charAt(0).toUpperCase()}${forWhom.slice(1)} · ` : ''}
           {allocation.short > 0 && allocation.text !== 'No hay en casa'
             ? `${allocation.text} · faltan ${formatDecimal(allocation.short)} ${quantityLabel(line, allocation.short)}`

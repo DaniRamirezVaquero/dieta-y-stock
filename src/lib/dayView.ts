@@ -1,6 +1,8 @@
 import { applyCompensation, applyToPerson, type Lightening } from '@/lib/compensationApply'
 import type { CompensationRecord } from '@/lib/compensationRecord'
 import { acceptedSwaps } from '@/lib/foodEquivalence'
+import { personalEntry, sameVariant, type PersonExclusions } from '@/lib/foodExclusions'
+import { personExclusions } from '@/lib/foodExclusionsDay'
 import { buildDayMenu, dietForMeal, personMenu, plannedOption, type MenuEntry } from '@/lib/dayMenu'
 import { computeDayPortions, type Catalog, type DayPortions } from '@/lib/dayPortions'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
@@ -26,6 +28,8 @@ export type DayPerson = {
   person: 1 | 2
   status: TargetStatus
   portions: DayPortions | null
+  // Issue 244: lo que no come. `menu` y `planMenu` ya vienen personalizados con ello.
+  exclusions?: PersonExclusions
   // Comidas del día que esta persona hace fuera (plan): no tienen cantidades.
   awayMeals: MealType[]
   // Lo que come esta persona: el menú de la casa con sus opciones propias. Con «el batido sustituye a la comida», la
@@ -136,7 +140,7 @@ function computeAtHome(view: DayView, person: DayPerson, meal: MealType, menu: M
   const menuOf = (item: DayPerson) => (item.member.userId === userId && isFromSlot(optionOf(menu, meal)) ? menu : item.planMenu)
   return computeDayPortions(
     menuFor(menu, away),
-    { userId, target: person.status.target, profile: person.profile, shakeAddition: shakeAdditionOf(person), awayMeals: away },
+    { userId, target: person.status.target, profile: person.profile, shakeAddition: shakeAdditionOf(person), awayMeals: away, exclusions: person.exclusions },
     view.catalog,
     dinersOf(menu, person.planMenu, ready.map(menuOf)),
   )
@@ -146,7 +150,7 @@ function computeAtHome(view: DayView, person: DayPerson, meal: MealType, menu: M
 // `menu` permite calcularlas con otra opción en esa comida (fase 20). null sin objetivo (perfil o medida).
 export function homePortions(view: DayView, person: DayPerson, meal: MealType, menu: MenuEntry[] = person.planMenu): DayPortions | null {
   const portions = computeAtHome(view, person, meal, menu)
-  return portions && lighten(view, { ...person, menu, portions }).portions
+  return portions && lighten(view, { ...person, menu: menu.map((entry) => personalEntry(entry, person.exclusions, view.catalog)), portions }).portions
 }
 
 // La persona tal como queda si come en casa en `meal`: quien la tenía «Fuera» no tiene cantidades en `portions`.
@@ -173,7 +177,7 @@ export function shakeDoseAt(view: DayView, person: DayPerson, to: ShakeMeal): { 
   const ready = view.people.filter((item) => item.portions !== null || item.member.userId === userId)
   const portions = computeDayPortions(
     menuFor(person.planMenu, person.awayMeals),
-    { userId, target: person.status.target, profile, shakeAddition: { meal: to, foodId, grams: 0 }, awayMeals: person.awayMeals },
+    { userId, target: person.status.target, profile, shakeAddition: { meal: to, foodId, grams: 0 }, awayMeals: person.awayMeals, exclusions: person.exclusions },
     view.catalog,
     dinersOf(person.planMenu, person.planMenu, ready.map((item) => item.planMenu)),
     { forceShake: true },
@@ -182,6 +186,19 @@ export function shakeDoseAt(view: DayView, person: DayPerson, to: ShakeMeal): { 
 }
 
 export type MealGroup = { entry: MenuEntry; people: DayPerson[] }
+
+// La versión de esa comida que come `person`: la suya si es la misma opción; si no, la de `entry` con lo que no come.
+export function personEntry(entry: MenuEntry, person: DayPerson, catalog: Catalog): MenuEntry {
+  const own = optionOf(person.menu, entry.meal)
+  return own && own.option?.id === entry.option?.id ? own : personalEntry(entry, person.exclusions, catalog)
+}
+
+// Si todo el grupo come lo mismo, la entrada del grupo es su versión; si no, la de la dieta (cada uno, `personEntry`).
+function sharedEntry(entry: MenuEntry, people: DayPerson[]): MenuEntry {
+  const [first, ...rest] = people.map((person) => optionOf(person.menu, entry.meal))
+  if (!first?.option?.base || first.option.id !== entry.option?.id) return entry
+  return rest.every((other) => other && sameVariant(first, other)) ? first : entry
+}
 
 // Reparte `people` según la opción que come cada uno en la comida de `house`; la de la casa va primero y el resto en
 // el orden del bloque. Solo salen las opciones que come alguien; una comida libre o sin opción no tiene grupos.
@@ -197,7 +214,7 @@ export function optionGroups(house: MenuEntry, people: DayPerson[]): MealGroup[]
   const ordered = [...inSlot, ...replaced.filter((option, index) => replaced.findIndex((item) => item.id === option.id) === index)]
   return ordered.flatMap((option): MealGroup[] => {
     const eating = people.filter((person) => (optionOf(person.menu, house.meal)?.option?.id ?? houseId) === option.id)
-    return eating.length > 0 ? [{ entry: { ...house, option }, people: eating }] : []
+    return eating.length > 0 ? [{ entry: sharedEntry({ ...house, option }, eating), people: eating }] : []
   })
 }
 
@@ -227,8 +244,9 @@ const REPLACED_OPTION_ID = 'replaced-by-shake'
 function withoutReplaced(menu: MenuEntry[], portions: DayPortions | null): MenuEntry[] {
   return menu.map((entry) => {
     if (!entry.option || !portions?.meals[entry.meal]?.replacedByShake) return entry
-    const option = { ...entry.option, id: REPLACED_OPTION_ID, name: 'Batido', description: null, items: [], itemGroups: [] }
-    return { ...entry, option }
+    // Sin `base` ni `dishes`: no es la opción de la dieta, así que no hay «Sin …» que contar.
+    const option = { ...entry.option, id: REPLACED_OPTION_ID, name: 'Batido', description: null, items: [], itemGroups: [], base: undefined }
+    return { ...entry, option, dishes: undefined }
   })
 }
 
@@ -248,12 +266,14 @@ export function buildDayView(data: DayData, date: string): DayView {
     foods: new Map(data.foods.map((food) => [food.id, food])),
     dishes: new Map(data.dishes.map((dish) => [dish.id, dish])),
   }
+  const exclusionsOf = personExclusions(data, dietMenu, date, catalog)
   const statuses = data.members.map((member) => {
     const profile = data.profiles.find((item) => item.userId === member.userId) ?? null
     const measurements = data.measurements.filter((item) => item.userId === member.userId)
     return { member, profile, status: targetFor(profile, measurements, localNoon(date), data.activity, data.periods) }
   })
-  const menuOf = (houseMenu: MenuEntry[], userId: string) => personMenu(houseMenu, data.plan.personChoices, date, userId)
+  const menuOf = (houseMenu: MenuEntry[], userId: string) =>
+    personMenu(houseMenu, data.plan.personChoices, date, userId).map((entry) => personalEntry(entry, exclusionsOf(userId), catalog))
   const readyMenus = statuses.filter((item) => item.status.status === 'ready').map((item) => menuOf(dietMenu, item.member.userId))
 
   // Primero las cantidades sobre el menú de la dieta: de ahí sale si el batido de alguien crea su comida (mejora 103).
@@ -265,7 +285,7 @@ export function buildDayView(data: DayData, date: string): DayView {
       status.status === 'ready' && profile
         ? computeDayPortions(
             menuFor(own, awayMeals),
-            { userId: member.userId, target: status.target, profile, shakeAddition: shakeAdditionOf({ additions }), awayMeals },
+            { userId: member.userId, target: status.target, profile, shakeAddition: shakeAdditionOf({ additions }), awayMeals, exclusions: exclusionsOf(member.userId) },
             catalog,
             dinersOf(own, own, readyMenus),
           )
@@ -290,6 +310,7 @@ export function buildDayView(data: DayData, date: string): DayView {
       person: member.color === 'p2' ? 2 : 1,
       status,
       portions,
+      exclusions: exclusionsOf(member.userId),
       awayMeals,
       menu: withoutReplaced(own, portions),
       planMenu: own,

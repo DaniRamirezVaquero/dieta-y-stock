@@ -779,6 +779,7 @@ export function ShoppingPage() {
     list.stores.reduce((sum, group) => sum + group.rows.length, 0) +
     list.freshWeeks.reduce((sum, week) => sum + week.rows.length, 0)
   const nothingPending = pending.length === 0 && pendingWeeks.length === 0
+  const personNames = new Map(statics.views.flatMap(({ view }) => view.people.map(({ member }) => [member.userId, member.displayName] as const)))
   const renderRow = (row: Row, pendingGroup = true, withStore = !pendingGroup) => {
     const food = foods.get(row.foodId)
     const key = rowKey(row)
@@ -809,6 +810,7 @@ export function ShoppingPage() {
         onCreateFood={createFromRow}
         onUseEquivalent={row.swap ? (use) => void setEquivalent(row.foodId, row.swap!, use, key) : undefined}
         onBuy={(grams, location) => buyFromEditor(row, grams, location)}
+        personNames={personNames}
       />
     ) : null
   }

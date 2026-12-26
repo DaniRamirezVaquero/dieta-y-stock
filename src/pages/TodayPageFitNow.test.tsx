@@ -69,9 +69,15 @@ const openSheet = async () => {
 describe('Qué encaja ahora en «Hoy»', () => {
   it('el aviso de proteína enseña lo que sobra en lugar de la lista de siempre', async () => {
     setup()
+    // Sale plegado: las opciones, al desplegarlo.
+    const toggle = await screen.findByRole('button', { name: /Te faltan ~\d+ g de proteína/ })
+    expect(screen.queryByText(/algo que sobra en casa/)).not.toBeInTheDocument()
+    await userEvent.click(toggle)
     expect(await screen.findByText(/algo que sobra en casa/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Añadir .* de Pavo: .* Sobran 300 g$/ })).toBeInTheDocument()
-    expect(screen.queryByText(/faltan ~/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^(Aun así faltan|Faltan) ~/)).not.toBeInTheDocument()
+    // El batido y lo de casa no valen lo mismo: cada uno dice lo que deja por cubrir.
+    expect(screen.getByRole('button', { name: /^Añadir .* de Pavo: .*(Faltarían \d+ g|Ya no faltaría nada)\./ })).toBeInTheDocument()
   })
 
   it('en «Casa» solo quien se queda corta lleva botón', async () => {

@@ -103,7 +103,7 @@ describe('TodayPage · aligerar un exceso', () => {
     expect(await screen.findByText('El día queda en')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: /^Hoy vas a pasarte ~/ })).toBeInTheDocument()
     for (const toggle of document.querySelectorAll<HTMLElement>('article button[aria-expanded="false"]')) await userEvent.click(toggle)
-    expect(screen.queryByText(/Hoy vas a quedarte en/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/faltan ~\d+ g de proteína/)).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /falta proteína/i })).not.toBeInTheDocument()
   })
 

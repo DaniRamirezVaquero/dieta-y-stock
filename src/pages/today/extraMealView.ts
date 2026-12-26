@@ -16,11 +16,9 @@ const minutesOf = (time: string): number => {
 export const timeText = (time: string): string => time.replace(/^0/, '')
 
 // El título de la tarjeta: el nombre y, sin él, lo escrito por la primera persona que lo escribió (en «Hoy» no queda
-// una tarjeta sin título). `fromText` dice que el título ya es lo escrito, así que la fila no lo repite.
-export function extraCardTitle(extra: Pick<ExtraMeal, 'name' | 'people'>): { title: string; fromText: boolean } {
-  if (extra.name) return { title: extra.name, fromText: false }
-  const text = extra.people.find((person) => person.estimate?.text)?.estimate?.text
-  return text ? { title: text, fromText: true } : { title: EXTRA_DEFAULT_TITLE, fromText: false }
+// una tarjeta sin título).
+export function extraCardTitle(extra: Pick<ExtraMeal, 'name' | 'people'>): string {
+  return extra.name || extra.people.find((person) => person.estimate?.text)?.estimate?.text || EXTRA_DEFAULT_TITLE
 }
 
 type NowInput = {

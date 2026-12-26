@@ -135,17 +135,17 @@ describe('TodayPage · comida puntual', () => {
     const at = (text: string) => order.findIndex((value) => value.includes(text))
     expect(at('Almuerzo')).toBeLessThan(at('Merienda de cumpleaños'))
     expect(at('Merienda de cumpleaños')).toBeLessThan(at('Merienda · 18:00'))
-    expect(within(card('e1')).getByText('Puntual')).toBeInTheDocument()
+    expect(within(card('e1')).getByText(/^Puntual · /)).toBeInTheDocument()
   })
 
-  it('«Fuera» lleva su etiqueta junto a «Puntual»', async () => {
+  it('«Fuera» es la fila de su persona', async () => {
     withExtras([extra('e1', [estimate('u1')], { away: true })])
     setup()
     await screen.findByText('Almuerzo · 14:30')
-    expect(within(card('e1')).getByText('Fuera')).toBeInTheDocument()
+    expect(within(card('e1')).getByRole('listitem')).toHaveTextContent('Como fuera')
   })
 
-  it('en «Mi día» no sale la puntual de otra persona; en «Casa», sí, con «Solo»', async () => {
+  it('en «Mi día» no sale la puntual de otra persona; en «Casa», sí, con su única fila', async () => {
     withExtras([extra('e1', [foods('u2')], { name: 'Algo de Laura' })])
     setup()
     await screen.findByText('Almuerzo · 14:30')
@@ -153,7 +153,7 @@ describe('TodayPage · comida puntual', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Casa' }))
     expect(await screen.findByText('Algo de Laura')).toBeInTheDocument()
-    expect(within(card('e1')).getByText(/Solo/)).toBeInTheDocument()
+    expect(within(card('e1')).getByRole('listitem')).toHaveTextContent('Laura')
   })
 
   it('pendiente: se despliega con lo que lleva y «He comido esto» la confirma y recarga el día', async () => {
@@ -211,10 +211,10 @@ describe('TodayPage · comida puntual', () => {
     setup(`?dia=${FUTURE}`)
     await screen.findByText('Almuerzo · 14:30')
     const one = within(card('e1'))
-    expect(one.getByText(/se apunta ese día/)).toBeInTheDocument()
     await userEvent.click(one.getByRole('button', { name: /Merienda de cumpleaños/ }))
     expect(one.queryByRole('button', { name: 'He comido esto' })).not.toBeInTheDocument()
     expect(one.getByText(/lista de la compra/)).toBeInTheDocument()
+    expect(one.getByText('Se podrá marcar como hecha ese día.')).toBeInTheDocument()
   })
 
   it('confirmada: una fila por persona con su origen, sin «Editar», y suma a lo comido', async () => {
@@ -222,7 +222,7 @@ describe('TodayPage · comida puntual', () => {
     setup()
     await screen.findByText('Almuerzo · 14:30')
     const one = within(card('e1'))
-    expect(one.getByText(/comió/)).toHaveTextContent('Daniel · comió · 165 kcal')
+    expect(one.getByRole('listitem')).toHaveTextContent(/^Comí · 165 kcal$/)
     expect(one.queryByRole('button', { name: 'He comido esto' })).not.toBeInTheDocument()
     expect(screen.getByText(/^comido 165 \/ /)).toBeInTheDocument()
     await menu(one)
@@ -235,7 +235,8 @@ describe('TodayPage · comida puntual', () => {
     setup()
     await screen.findByText('Almuerzo · 14:30')
     const one = within(card('e1'))
-    expect(one.getByText('Fuera')).toBeInTheDocument()
+    expect(one.getByRole('listitem')).toHaveTextContent(/^Fuera · 640 kcal estimadas$/)
+    await userEvent.click(one.getByRole('button', { name: /Merienda de cumpleaños/ }))
     expect(one.getByText(/640 kcal estimadas/)).toBeInTheDocument()
     expect(one.getByText('Un cruasán a la plancha y un café con leche grande')).toBeInTheDocument()
   })
@@ -306,12 +307,14 @@ describe('TodayPage · comida puntual', () => {
     expect(await within(card('e1')).findByRole('alert')).toHaveTextContent('No se ha podido borrar.')
   })
 
-  it('texto largo: el título se corta a dos líneas y la etiqueta no se parte', async () => {
+  it('texto largo: el título se lee entero, igual plegada y abierta', async () => {
     const long = 'Merienda del cumpleaños de la abuela en casa de los tíos con tarta de queso, chocolate y algo salado'
     withExtras([extra('e1', [foods('u1')], { name: long })])
     setup()
     await screen.findByText('Almuerzo · 14:30')
-    expect(within(card('e1')).getByText(long)).toHaveClass('line-clamp-2')
-    expect(within(card('e1')).getByText('Puntual')).toHaveClass('whitespace-nowrap')
+    const title = within(card('e1')).getByRole('heading', { name: long })
+    expect(title).toHaveClass('break-words')
+    await userEvent.click(within(card('e1')).getByRole('button', { name: /Merienda del cumpleaños/ }))
+    expect(within(card('e1')).getByRole('heading', { name: long })).toBe(title)
   })
 })

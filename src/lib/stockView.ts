@@ -181,11 +181,11 @@ export function foodsOfMeal(entry: MenuEntry, view: DayView): Set<string> {
   return new Set(eatenEntries(entry, view).flatMap((eaten) => [...mealFoodIds(eaten, view.catalog)]))
 }
 
-// Con la comida ya confirmada solo queda lo que aún pide algo: lo que se estropea abierto y «¿Se acabó?». «Usa el
-// abierto» y «tienes raciones preparadas» son para antes de cocinar.
-export const afterMealNotices = (notices: StockNotice[]): StockNotice[] =>
+// Pasada la hora de cocinar, «usa el abierto» y «tienes raciones preparadas» sobran: queda lo que se estropea abierto
+// y «¿Se acabó?». Ya comida (`eaten`), solo «¿Se acabó?»: las fechas eran para acordarse de usarlo antes.
+export const afterMealNotices = (notices: StockNotice[], eaten = false): StockNotice[] =>
   notices
-    .filter((notice) => notice.kind === 'opened' && (notice.perishable || notice.low))
+    .filter((notice) => notice.kind === 'opened' && (notice.low || (!eaten && notice.perishable)))
     .map((notice) => ({ ...notice, missing: null }))
 
 // Avisos de una comida derivados del stock actual: envases abiertos de lo que lleva y platos ya preparados.

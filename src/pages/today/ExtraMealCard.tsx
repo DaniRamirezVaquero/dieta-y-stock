@@ -1,22 +1,21 @@
-import { ChevronDown, MapPin, Package, PencilLine, TriangleAlert, Utensils } from 'lucide-react'
-import { Fragment, useId, useState } from 'react'
-import { PersonDot } from '@/components/PersonDot'
+import { Package, PencilLine, TriangleAlert, Utensils } from 'lucide-react'
+import { useId, useState } from 'react'
 import { FloatingNotice } from '@/components/FloatingNotice'
+import { Notice } from '@/components/Notice'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { formatDecimal } from '@/lib/decimal'
-import { EXTRA_AWAY_TAG, EXTRA_TAG, extraDateKind, type ExtraMeal, type ExtraMealPerson } from '@/lib/extraMeals'
+import { EXTRA_TAG, extraDateKind, type ExtraMeal, type ExtraMealPerson } from '@/lib/extraMeals'
 import { confirmExtraMeal, deleteExtraMeal, undoExtraMeal } from '@/lib/extraMealsApi'
 import type { Catalog } from '@/lib/dayPortions'
-import type { Macros } from '@/lib/nutrition'
 import { cn } from '@/lib/utils'
-import { namesText } from '@/lib/mealConfirmationText'
 import { extraMealPath, type DayScope } from '@/routes/paths'
+import { ExtraPanel } from './ExtraPanel'
+import { extraState } from './extraMealRows'
 import { extraCardTitle, timeText } from './extraMealView'
-import { MacroParts } from './MacroParts'
-import { Quantity } from './Quantity'
-import { UneatenLine, UneatenSeal } from './Uneaten'
+import { MEAL_NOTICE_CLASS } from './mealNoticeClass'
+import { MealToggle } from './MealToggle'
+import { PersonCircle } from './PersonCircle'
+import { PersonRows } from './PersonRows'
 import type { DayPerson } from './useDayPortions'
 
 type Props = {
@@ -31,66 +30,6 @@ type Props = {
   scope: DayScope
   // Se cambió algo (confirmar, deshacer, borrar): «Hoy» recarga el día.
   onChanged: () => void
-}
-
-const SOFT_COLOR = { 1: 'bg-person-1/15 text-person-1', 2: 'bg-person-2/15 text-person-2' } as const
-
-const kcalText = (macros: Macros | null, estimated: boolean) =>
-  macros ? `${formatDecimal(macros.kcal, 0)} kcal${estimated ? ' estimadas' : ''}` : null
-
-// «412 kcal · P 11 · H 52 · G 17»; con estimación, «≈ 640 kcal estimadas · …».
-function MacrosLine({ macros, estimated }: { macros: Macros; estimated: boolean }) {
-  return (
-    <small className="text-label font-normal tabular-nums text-muted-foreground">
-      {estimated ? (
-        <b className="font-[650] text-foreground">≈ {formatDecimal(macros.kcal, 0)} kcal estimadas</b>
-      ) : (
-        `${formatDecimal(macros.kcal, 0)} kcal`
-      )}
-      {[
-        ['P', macros.protein],
-        ['H', macros.carbs],
-        ['G', macros.fat],
-      ].map(([letter, value]) => (
-        <Fragment key={letter}>
-          {' · '}
-          {letter} {formatDecimal(Number(value), 0)}
-        </Fragment>
-      ))}
-    </small>
-  )
-}
-
-type PanelProps = { person: ExtraMealPerson; dayPerson: DayPerson; catalog: Catalog; withTag: boolean }
-
-// Lo que lleva una persona, pendiente: sus alimentos con gramos o lo que escribió con sus cifras.
-function PersonPanel({ person, dayPerson, catalog, withTag }: PanelProps) {
-  const estimated = person.source === 'estimate'
-  const text = person.estimate?.text ?? null
-  return (
-    <div role="group" aria-label={dayPerson.member.displayName} className="flex min-w-0 flex-col gap-1.5 rounded-inner bg-secondary p-2.5">
-      <PersonDot name={dayPerson.member.displayName} person={dayPerson.person} />
-      {estimated ? (
-        <>
-          {withTag && (
-            <Badge className="self-start bg-card">
-              <PencilLine strokeWidth={1.9} aria-hidden />
-              Estimado
-            </Badge>
-          )}
-          <span className={cn('text-body break-words', withTag && 'line-clamp-2')}>{text ?? 'A ojo'}</span>
-        </>
-      ) : (
-        person.items.map((item) => (
-          <div key={item.foodId} className="flex items-baseline justify-between gap-1">
-            <span className="min-w-0 text-body break-words">{catalog.foods.get(item.foodId)?.name ?? 'Alimento'}</span>
-            <Quantity grams={item.grams} units={null} unitName={null} />
-          </div>
-        ))
-      )}
-      {person.macros && <MacrosLine macros={person.macros} estimated={estimated} />}
-    </div>
-  )
 }
 
 // De dónde sale lo de esta comida, en una línea.
@@ -115,7 +54,7 @@ function deleteText(extra: ExtraMeal): string {
 }
 
 // La comida puntual en «Hoy» (fase 48): un hueco con su hora entre las comidas del plan. Pendiente se confirma a mano con
-// «He comido esto»; confirmada, una fila por persona con su origen. Nunca ofrece «Comí otra cosa» ni «Comí fuera».
+// «He comido esto»; plegada, una fila por persona con su círculo. Nunca ofrece «Comí otra cosa» ni «Comí fuera».
 export function ExtraMealCard({ extra, people, catalog, householdId, today, isNow, scope, onChanged }: Props) {
   const titleId = useId()
   const bodyId = useId()
@@ -135,12 +74,10 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
   const pending = shown.filter((person) => person.confirmedAt === null)
   const finished = pending.length === 0
   const future = extraDateKind(extra.date, today) === 'future'
-  const { title, fromText } = extraCardTitle(extra)
-  const expanded = !finished && open
-  // En «Casa», una puntual de una sola persona lo dice.
-  const soloLabel = people.length > 1 && extra.people.length === 1 ? byId.get(extra.people[0].userId) : undefined
-  // Fuera y ya apuntada: terminada como una comida del plan comida fuera (mismo sello, misma línea, mismo resumen).
-  const awayDone = extra.away && finished && confirmed.length > 0
+  const title = extraCardTitle(extra)
+  const mine = scope === 'mine'
+  // En «Casa», una puntual de una sola persona es su única fila.
+  const solo = people.length > 1 && extra.people.length === 1
   const editable = extra.people.every((person) => person.confirmedAt === null)
 
   const run = async (action: () => Promise<{ error: { message: string } | null }>, after?: () => void) => {
@@ -187,109 +124,62 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
     })
   }
 
-  const several = confirmed.length > 1
+  const rows = shown.flatMap((person) => {
+    const dayPerson = byId.get(person.userId)
+    if (!dayPerson) return []
+    const { userId, displayName } = dayPerson.member
+    return [{ userId, name: displayName, person: dayPerson.person, state: extraState(person, extra.away, mine) }]
+  })
+  const showRows = confirmed.length > 0 || extra.away || solo
+
+  // En «Casa», cada persona en su línea del menú; debajo, lo de toda la comida.
   const items: RowMenuItem[] = [
-    ...(editable ? [{ label: 'Editar comida', srName: '', to: extraMealPath({ date: extra.date, edit: extra.id, scope }) }] : []),
     ...confirmed.map((person): RowMenuItem => {
-      const name = names.get(person.userId) ?? ''
+      const dayPerson = byId.get(person.userId) as DayPerson
+      const several = people.length > 1
       return {
-        label: several ? `Deshacer lo de ${name}` : 'Deshacer',
-        srName: '',
+        label: 'Deshacer',
+        srName: several ? `lo de ${dayPerson.member.displayName}` : '',
+        ...(several && {
+          group: {
+            id: person.userId,
+            label: dayPerson.member.displayName,
+            icon: <PersonCircle person={dayPerson.person} kind={extraState(person, extra.away, mine).kind} />,
+          },
+        }),
         onSelect: () => void run(() => undoExtraMeal(householdId, extra.id, person.userId)),
       }
     }),
+    ...(editable ? [{ label: 'Editar comida', srName: '', to: extraMealPath({ date: extra.date, edit: extra.id, scope }) }] : []),
     { label: 'Borrar comida', srName: '', destructive: true, onSelect: () => setDeleting(true) },
   ]
 
-  const tag = (className?: string) => (
-    <>
-      <Badge className={className}>{EXTRA_TAG}</Badge>
-      {extra.away && !awayDone && (
-        <Badge className={className}>
-          <MapPin strokeWidth={1.9} aria-hidden />
-          {EXTRA_AWAY_TAG}
-        </Badge>
-      )}
-    </>
-  )
-  const label = (
-    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-label tabular-nums text-muted-foreground">
-      <span>{timeText(extra.time)}</span>
-      {isNow && <span className="text-primary">· Ahora</span>}
-      {tag(finished ? 'bg-card' : undefined)}
-      {soloLabel && (
-        <span className="inline-flex items-center gap-1.5 font-[650]">
-          · Solo <PersonDot name={soloLabel.member.displayName} person={soloLabel.person} />
-        </span>
-      )}
-    </span>
-  )
-  const heading = (
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      {label}
-      <span
-        id={titleId}
-        className={cn('min-w-0 break-words', expanded ? 'text-[19px] leading-tight font-bold' : 'line-clamp-2 text-body font-[650]')}
-      >
-        {title}
-      </span>
-      {awayDone && (
-        <UneatenLine
-          kind="away"
-          text={`${namesText(confirmed.map((person) => names.get(person.userId) ?? ''))} · ${
-            confirmed.every((person) => person.source === 'estimate') ? 'no sale del stock' : 'sale del stock'
-          }`}
-        />
-      )}
-      {future && !expanded && (
-        <small className="text-label font-normal text-muted-foreground">
-          {shown.map((person) => names.get(person.userId)).join(' y ')} · se apunta ese día
-        </small>
-      )}
-    </span>
-  )
-
   const origin = originText(pending, names, future)
   const OriginIcon = origin.icon
-  const columns = pending.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
-  const hasPanel = !deleting && expanded
 
   return (
     <article
       aria-labelledby={titleId}
       data-extra-meal={extra.id}
       className={cn(
-        'flex flex-col gap-2.5 rounded-card p-3.5',
+        'relative flex flex-col gap-2.5 rounded-card p-3.5',
         finished ? 'bg-secondary dark:ring-1 dark:ring-border' : 'bg-card dark:ring-1 dark:ring-border',
         isNow ? 'shadow-ahora' : finished ? 'shadow-none' : 'shadow-recipiente',
       )}
     >
-      <div className="flex items-start gap-1">
-        {finished ? (
-          <div className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
-            {awayDone && <UneatenSeal kind="away" />}
-            {heading}
-          </div>
-        ) : (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={expanded ? bodyId : undefined}
-            onClick={() => setOpen((value) => !value)}
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-          >
-            {heading}
-            <ChevronDown
-              className={cn('size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none', expanded && 'rotate-180')}
-              strokeWidth={1.9}
-              aria-hidden
-            />
-          </button>
-        )}
-        <RowMenu name="la comida puntual" label="Más acciones de esta comida" items={items} />
-      </div>
+      {finished && <span className="sr-only">Confirmada</span>}
+      <MealToggle
+        expanded={open}
+        label={`${EXTRA_TAG} · ${timeText(extra.time)}`}
+        isNow={isNow}
+        title={title}
+        titleId={titleId}
+        controls={bodyId}
+        onToggle={() => setOpen((value) => !value)}
+        menu={<RowMenu name="la comida puntual" label="Más acciones de esta comida" items={items} />}
+      />
 
-      {deleting ? (
+      {deleting && (
         <div role="group" aria-label="Borrar comida" className="flex flex-col gap-2 rounded-inner bg-card p-3">
           <b className="text-body font-[650] break-words">¿Borrar «{title}»?</b>
           <p className="text-label font-normal text-muted-foreground">{deleteText(extra)}</p>
@@ -307,111 +197,51 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
             </Button>
           </div>
         </div>
-      ) : awayDone ? (
-        <ul className="flex flex-col gap-1">
-          {confirmed.map((person) => {
-            const dayPerson = byId.get(person.userId)
-            if (!dayPerson) return null
-            const estimated = person.source === 'estimate'
-            const kcal = kcalText(person.macros, estimated)
-            const text = estimated && !fromText ? person.estimate?.text : null
-            return (
-              <li key={person.userId} className="flex flex-col">
-                <span className="flex flex-wrap items-center gap-x-1.5 text-body tabular-nums text-muted-foreground">
-                  {confirmed.length > 1 && (
-                    <>
-                      <PersonDot name={dayPerson.member.displayName} person={dayPerson.person} />
-                      <span aria-hidden>·</span>
-                    </>
-                  )}
-                  {kcal && <span className={cn('whitespace-nowrap', estimated && 'font-bold text-foreground')}>{kcal}</span>}
-                  {estimated && person.macros && (
-                    <>
-                      {' '}
-                      <MacroParts macros={person.macros} />
-                    </>
-                  )}
-                </span>
-                {text && <span className="text-label font-normal break-words text-muted-foreground">{text}</span>}
-              </li>
-            )
-          })}
-        </ul>
-      ) : (
-        confirmed.length > 0 && (
-          <div>
-            <span className="sr-only">Confirmada</span>
-            <ul className="flex flex-col gap-2">
-              {confirmed.map((person) => {
-                const dayPerson = byId.get(person.userId)
-                if (!dayPerson) return null
-                const Icon = extra.away ? MapPin : Utensils
-                const estimated = person.source === 'estimate'
-                const kcal = kcalText(person.macros, estimated)
-                const text = estimated && !fromText ? person.estimate?.text : null
-                return (
-                  <li key={person.userId} className="flex items-start gap-2">
-                    <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full', SOFT_COLOR[dayPerson.person])}>
-                      <Icon className="size-4" strokeWidth={2.2} aria-hidden />
-                    </span>
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-body tabular-nums text-muted-foreground">
-                        <span className="font-[650] text-foreground">{dayPerson.member.displayName}</span>
-                        {'\u00a0· '}
-                        {extra.away ? 'fuera' : 'comió'}
-                        {kcal && (
-                          <>
-                            {'\u00a0· '}
-                            <span className={cn('whitespace-nowrap', estimated && 'font-bold text-foreground')}>{kcal}</span>
-                            {estimated && person.macros && (
-                              <>
-                                {'\u2002'}
-                                <MacroParts macros={person.macros} />
-                              </>
-                            )}
-                          </>
-                        )}
-                      </span>
-                      {text && <span className="text-label font-normal break-words text-muted-foreground">{text}</span>}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        )
       )}
+      {!deleting && !open && showRows && <PersonRows rows={rows} mine={mine} />}
 
-      {hasPanel && (
+      {!deleting && open && (
         <div id={bodyId} className="flex flex-col gap-2.5">
-          <div className={cn('grid gap-2', columns)}>
-            {pending.map((person) => {
+          <div className={cn('grid gap-2', shown.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+            {shown.map((person) => {
               const dayPerson = byId.get(person.userId)
               return dayPerson ? (
-                <PersonPanel key={person.userId} person={person} dayPerson={dayPerson} catalog={catalog} withTag={pending.length > 1} />
+                <ExtraPanel
+                  key={person.userId}
+                  person={person}
+                  dayPerson={dayPerson}
+                  state={extraState(person, extra.away, mine)}
+                  catalog={catalog}
+                  title={title}
+                  mine={mine}
+                  tinted={finished}
+                />
               ) : null
             })}
           </div>
-          <p className="flex items-start gap-2 text-label font-normal text-muted-foreground">
-            <OriginIcon className="mt-0.5 size-4 shrink-0" strokeWidth={1.9} aria-hidden />
-            {origin.text}
-          </p>
-          {future ? (
-            <p className="text-label font-normal text-muted-foreground">Se podrá marcar como hecha ese día.</p>
-          ) : (
-            <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void confirm()}>
-              <Utensils aria-hidden />
-              {busy ? 'Confirmando…' : pending.length > 1 ? 'Hemos comido esto' : 'He comido esto'}
-            </Button>
+          {!finished && (
+            <>
+              <p className="flex items-start gap-2 text-label font-normal text-muted-foreground">
+                <OriginIcon className="mt-0.5 size-4 shrink-0" strokeWidth={1.9} aria-hidden />
+                {origin.text}
+              </p>
+              {future ? (
+                <p className="text-label font-normal text-muted-foreground">Se podrá marcar como hecha ese día.</p>
+              ) : (
+                <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void confirm()}>
+                  <Utensils aria-hidden />
+                  {busy ? 'Confirmando…' : pending.length > 1 ? 'Hemos comido esto' : 'He comido esto'}
+                </Button>
+              )}
+            </>
           )}
         </div>
       )}
 
       {missing && (
-        <p role="status" className="flex items-start gap-2 rounded-inner bg-warning-soft p-2.5 text-body text-warning-foreground">
-          <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
-          <span className="min-w-0 break-words">No había en casa: {missing}.</span>
-        </p>
+        <div role="status" data-meal-notice className={MEAL_NOTICE_CLASS}>
+          <Notice icon={TriangleAlert} onCard={finished} title={`No había en casa: ${missing}.`} />
+        </div>
       )}
       {error && (
         <p role="alert" className="text-body text-destructive">

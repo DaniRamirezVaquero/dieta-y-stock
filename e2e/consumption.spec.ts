@@ -22,7 +22,7 @@ function isoDaysAgo(days: number): string {
 }
 
 const mealCard = (page: Page, dish: string) =>
-  // Por texto, no por título: confirmada, la tarjeta enseña el plato en la cabecera y no repite el h2.
+  // Por texto, no por título: con platos distintos el plato va en la fila de cada persona, no en el h2.
   page.locator('article').filter({ hasText: dish })
 
 // Las comidas de «Hoy» arrancan plegadas (salvo la actual): se despliega la del plato antes de usarla.
@@ -30,7 +30,8 @@ async function expand(page: Page, dish: string) {
   await expect(page.locator('article').first()).toBeVisible()
   // Recién confirmada, la tarjeta está un instante bajo la tapa antes de recogerse.
   await expect(page.locator('[data-confirm-lid]')).toHaveCount(0)
-  const toggle = page.locator('article button[aria-expanded="false"]').filter({ hasText: dish })
+  // El botón de la cabecera cubre hora y título sin contener texto; el «⋯» y «Cambiar …» también llevan aria-expanded.
+  const toggle = mealCard(page, dish).locator('button[aria-expanded="false"]:not([aria-haspopup])').filter({ hasNotText: /^Cambiar/ })
   if ((await toggle.count()) > 0) await toggle.click()
 }
 
@@ -135,7 +136,7 @@ test('culillos: «Usar todo» al confirmar y «¿Se acabó?» en el aviso del ab
   // Del envase usado no queda nada; el de 20 g pregunta si se acabó.
   const ask = lunch.getByRole('button', { name: '¿Se acabó?' })
   await expect(ask).toHaveCount(1)
-  await expect(lunch.getByText(/Quedan 20\sg/)).toBeVisible()
+  await expect(lunch.getByText(/quedan 20\sg/)).toBeVisible()
   if (shots) {
     await shoot(page, 'hoy-se-acabo', '/', async () => {
       await expand(page, 'Lentejas con verduras y pollo')
@@ -226,7 +227,7 @@ test('consumo: confirmar una comida baja el stock, se deshace y una comida fuera
   await breakfast.getByRole('link', { name: 'Fuera', exact: true }).click()
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expand(page, 'Tostada con pavo')
-  await expect(breakfast.getByText(/fuera de casa/i)).toBeVisible()
+  await expect(breakfast.getByText('fuera (normal)', { exact: true })).toBeVisible()
 
   // «Otra cosa»: la merienda se cambia por pechuga del stock; entra con la cantidad recomendada (mejora 84), se corrige
   // a 100 g y bajan 100 g del stock con sus kcal reales
@@ -239,7 +240,7 @@ test('consumo: confirmar una comida baja el stock, se deshace y una comida fuera
   await page.getByRole('button', { name: 'Confirmar' }).click()
   const snack = mealCard(page, 'Yogur natural')
   await expand(page, 'Yogur natural')
-  await expect(snack.getByText(/otra cosa/i)).toBeVisible()
+  await expect(snack.getByText('otra cosa', { exact: true })).toBeVisible()
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(page.getByRole('link', { name: /Pechuga de pollo/ }).getByText('400 g')).toBeVisible()
 })

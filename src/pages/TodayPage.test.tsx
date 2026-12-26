@@ -78,7 +78,7 @@ const signedIn = (role: 'admin' | 'viewer') => ({
 // Plegadas por defecto (salvo «Ahora»): despliega todas para leer su contenido.
 async function expandAll() {
   await screen.findByText('Desayuno · 8:00')
-  for (const toggle of document.querySelectorAll<HTMLElement>('article button[aria-expanded="false"]')) {
+  for (const toggle of document.querySelectorAll<HTMLElement>('article button[aria-expanded="false"]:not([aria-haspopup])')) {
     await userEvent.click(toggle)
   }
 }
@@ -538,15 +538,17 @@ describe('TodayPage', () => {
     setup()
     await expandAll()
 
-    const lunch = (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
-    expect(within(lunch).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Daniel: Lentejas con pollo',
-      'Laura: Salmón para una',
-    ])
-    expect(within(lunch).getByText('Salmón')).toBeInTheDocument()
-    expect(within(lunch).getByText('Lentejas')).toBeInTheDocument()
-    // Lo fijo de las lentejas solo en el panel de quien las come.
-    expect(within(lunch).getAllByText(/Por persona: Zanahoria/)).toHaveLength(1)
+    const lunch = document.getElementById(`meal-${DAY}-lunch`) as HTMLElement
+    // La cabecera se queda en la hora: cada plato va en el panel de quien lo come.
+    expect(within(lunch).queryByRole('heading')).not.toBeInTheDocument()
+    const daniel = within(within(lunch).getByRole('group', { name: 'Daniel' }))
+    const laura = within(within(lunch).getByRole('group', { name: 'Laura' }))
+    expect(daniel.getByText('Lentejas con pollo')).toBeInTheDocument()
+    expect(daniel.getByText('Lentejas')).toBeInTheDocument()
+    expect(laura.getByText('Salmón para una')).toBeInTheDocument()
+    expect(laura.getByText('Salmón')).toBeInTheDocument()
+    // Con ficha, lo fijo no se lista en «Hoy».
+    expect(within(lunch).queryByText(/Por persona/)).not.toBeInTheDocument()
   })
 
   it('quien no tiene medida sigue viendo lo fijo de su opción', async () => {
@@ -571,7 +573,7 @@ describe('TodayPage', () => {
     setup()
     await expandAll()
 
-    const lunch = (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
+    const lunch = document.getElementById(`meal-${DAY}-lunch`) as HTMLElement
     expect(within(lunch).getByText(/Por persona: Yogur natural 200/)).toBeInTheDocument()
   })
 
@@ -593,8 +595,9 @@ describe('TodayPage', () => {
     await expandAll()
 
     const lunch = (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
-    expect(within(lunch).getByText('Come fuera')).toBeInTheDocument()
-    expect(within(lunch).getAllByText('Come fuera')).toHaveLength(1)
+    const laura = within(within(lunch).getByRole('group', { name: 'Laura' }))
+    expect(laura.getByText('fuera · estaba planificado')).toBeInTheDocument()
+    expect(laura.getByText('No sale del stock')).toBeInTheDocument()
     const dinnerGrams = async () => {
       const dinner = screen.getByRole('heading', { name: 'Salmón con patata' }).closest('article') as HTMLElement
       return [...dinner.querySelectorAll('.text-quantity')].map((node) => node.textContent)
@@ -635,6 +638,51 @@ describe('TodayPage', () => {
     expect(within(lunch).getByText(/^En la nevera · abierto hace \d+ días · ya pasó su fecha/)).toBeInTheDocument()
     const dinner = screen.getByRole('heading', { name: 'Salmón con patata' }).closest('article') as HTMLElement
     expect(within(dinner).queryByText(/Envase abierto/)).not.toBeInTheDocument()
+  })
+
+  describe('con la comida ya confirmada', () => {
+    const logs = ['u1', 'u2'].map((userId) => ({ userId, status: 'eaten' as const, awaySize: null, macros: null }))
+    const confirmed = { confirmations: [{ date: DAY, meal: 'lunch' as const, missing: [], logs }] }
+    const lunchCard = async () => {
+      await expandAll()
+      return (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(`${DAY}T16:00:00`))
+    })
+
+    it('no ofrece «Ver ficha», ni suelta ni en el «⋯»', async () => {
+      mocks.fetchDayData.mockResolvedValue({ data: dayData(confirmed), error: null })
+      setup()
+      const lunch = await lunchCard()
+
+      expect(within(lunch).queryByRole('link', { name: 'Ver ficha' })).not.toBeInTheDocument()
+      await userEvent.click(within(lunch).getByRole('button', { name: 'Más acciones de esta comida' }))
+      expect(within(lunch).queryByRole('menuitem', { name: 'Ver ficha' })).not.toBeInTheDocument()
+    })
+
+    it('ya no avisa de un abierto pasado de fecha del que queda de sobra', async () => {
+      const opened = { id: 's1', foodId: FOODS.pollo.id, dishId: null, location: 'fridge' as const, openedOn: '2026-01-01', listWeek: null, createdAt: '2026-01-01T10:00:00Z', quantity: 2000 }
+      const foods = Object.values(FOODS).map((food) => (food.id === FOODS.pollo.id ? { ...food, openDays: 3 } : food))
+      mocks.fetchDayData.mockResolvedValue({ data: dayData({ ...confirmed, stock: [opened], foods }), error: null })
+      setup()
+      const lunch = await lunchCard()
+
+      expect(within(lunch).queryByText(/Envase abierto/)).not.toBeInTheDocument()
+    })
+
+    it('del que queda poco sigue preguntando «¿Se acabó?», sin fechas ni consejos de antes de cocinar', async () => {
+      const foods = Object.values(FOODS).map((food) => (food.id === FOODS.zanahoria.id ? { ...food, openDays: 3 } : food))
+      mocks.fetchDayData.mockResolvedValue({ data: dayData({ ...confirmed, stock: [{ ...lowCarrot, openedOn: '2026-01-01' }], foods }), error: null })
+      setup()
+      const lunch = await lunchCard()
+
+      expect(within(lunch).getByRole('button', { name: '¿Se acabó?' })).toBeInTheDocument()
+      expect(within(lunch).getByText('En la nevera · quedan 30\u00a0g', { normalizer: (text) => text })).toBeInTheDocument()
+      expect(within(lunch).queryByText(/ya pasó su fecha|abierto hace|Usa ese/)).not.toBeInTheDocument()
+    })
   })
 
   it('avisa de las raciones preparadas del plato de la comida', async () => {
@@ -724,8 +772,9 @@ describe('TodayPage', () => {
     setup()
     await expandAll()
 
-    expect(await screen.findByText('Batido · Daniel')).toBeInTheDocument()
-    expect(screen.queryByText('Batido · Laura')).not.toBeInTheDocument()
+    const panels = (name: string) => screen.getAllByRole('group', { name })
+    expect(panels('Daniel').some((panel) => panel.textContent?.includes('Batido'))).toBe(true)
+    expect(panels('Laura').some((panel) => panel.textContent?.includes('Batido'))).toBe(false)
   })
 
   it('sin dieta para el día enlaza a importar', async () => {
@@ -871,7 +920,7 @@ describe('TodayPage', () => {
     setup()
 
     await expandAll()
-    const midMorning = (await screen.findByRole('heading', { name: 'Batido' })).closest('article') as HTMLElement
+    const midMorning = document.getElementById(`meal-${DAY}-mid_morning`) as HTMLElement
     expect(midMorning).toHaveTextContent(/Media mañana/)
     expect(midMorning).toHaveTextContent(/Batido\s*\d+ g/)
     expect(midMorning).not.toHaveTextContent('Batido en la merienda')
@@ -900,13 +949,13 @@ describe('TodayPage', () => {
     expect(lunch.textContent).not.toMatch(/kcal\s*P \d+/)
   })
 
-  it('lo fijo se rotula «Por persona» y no usa «tanda»', async () => {
+  it('con ficha, lo fijo se lee en «Ver ficha» y no en la tarjeta', async () => {
     setup()
     await expandAll()
 
     const lunch = (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
-    expect(lunch).toHaveTextContent(/Por persona: .*Zanahoria 1 ud/)
-    expect(lunch).not.toHaveTextContent('(tanda)')
+    expect(lunch).not.toHaveTextContent(/Por persona|Zanahoria|\(tanda\)/)
+    expect(within(lunch).getByRole('link', { name: 'Ver ficha' })).toBeInTheDocument()
   })
 
   it('con una sola persona hay un único panel a todo el ancho', async () => {
@@ -1011,7 +1060,7 @@ describe('TodayPage', () => {
 
   describe('comidas plegables', () => {
     const toggles = () =>
-      [...document.querySelectorAll<HTMLElement>('article button[aria-expanded]')].map((button) => [
+      [...document.querySelectorAll<HTMLElement>('article button[aria-expanded]:not([aria-haspopup])')].map((button) => [
         button.closest('article')?.id.replace(`meal-${DAY}-`, ''),
         button.getAttribute('aria-expanded'),
       ])
@@ -1026,7 +1075,8 @@ describe('TodayPage', () => {
       expect(openOnes()).toEqual(['lunch'])
       const snack = document.getElementById(`meal-${DAY}-snack`) as HTMLElement
       expect(within(snack).getByRole('button', { name: /Merienda/ })).toHaveAttribute('aria-expanded', 'false')
-      expect(within(snack).queryByRole('heading')).not.toBeInTheDocument()
+      expect(within(snack).getByRole('heading')).toBeInTheDocument()
+      expect(snack.querySelector('.text-quantity')).toBeNull()
     })
 
     it('la tarjeta «Ahora» conserva su anillo plegada', async () => {
@@ -1040,7 +1090,7 @@ describe('TodayPage', () => {
 
       expect(lunch).toHaveAttribute('aria-current', 'time')
       expect(lunch).toHaveClass('shadow-ahora')
-      expect(within(lunch).getByRole('button', { name: /Almuerzo/ })).toHaveTextContent('Ahora')
+      expect(within(lunch).getByRole('button', { name: /Almuerzo/ })).toHaveAccessibleName(/Ahora/)
     })
 
     it('en otro día todas empiezan plegadas', async () => {
@@ -1070,14 +1120,14 @@ describe('TodayPage', () => {
       expect(card.querySelector('button[aria-expanded]')).toBe(header)
       expect(header).toHaveFocus()
       expect(header).toHaveAttribute('aria-expanded', 'true')
-      expect(document.getElementById(header.getAttribute('aria-controls') ?? '')).toContainElement(
-        within(card).getByRole('heading', { name: 'Lentejas con pollo' }),
-      )
+      expect(document.getElementById(header.getAttribute('aria-controls') ?? '')).not.toBeNull()
+      const title = within(card).getByRole('heading', { name: 'Lentejas con pollo' })
 
       await user.click(header)
       expect(header).toHaveFocus()
       expect(header).toHaveAttribute('aria-expanded', 'false')
-      expect(within(card).queryByRole('heading')).not.toBeInTheDocument()
+      // La cabecera es la misma: el título no se mueve ni se vuelve a montar.
+      expect(within(card).getByRole('heading', { name: 'Lentejas con pollo' })).toBe(title)
     })
 
     it('si «Ahora» avanza, no se mueve lo que ya había: la nueva no se abre sola', async () => {
@@ -1433,13 +1483,13 @@ describe('TodayPage', () => {
       it('sale resuelta sola, con «Cambiar» en vez de «Deshacer»', async () => {
         setup()
         await screen.findByText('Desayuno · 8:00')
-        // Plegada dice «Fuera» y no lleva la marca de comida confirmada: nadie comió ese plato.
-        expect(lunchToggle()).toHaveTextContent('Fuera')
-        expect(lunchToggle().querySelector('.lucide-circle-check')).toBeNull()
+        // Plegada ya dice que estaban fuera (en «Mi día», solo lo mío) y el plato va tachado.
+        expect(within(lunchCard()).getAllByText(/estaba planificado/)).toHaveLength(2)
+        expect(within(lunchCard()).getByRole('heading')).toHaveClass('line-through')
         await expandAll()
 
         const card = within(lunchCard())
-        expect(card.getByText(/estaba planificado/)).toBeInTheDocument()
+        expect(card.getAllByText(/estaba planificado/)).toHaveLength(2)
         await openMenu(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }))
         // El nombre accesible dice de qué comida es: puede haber varios «Cambiar» en el día.
         expect(card.getByRole('menuitem', { name: 'Cambiar cómo fue: almuerzo' })).toHaveAttribute('href', `/comida/${DAY}/lunch?como=fuera`)
@@ -1460,7 +1510,7 @@ describe('TodayPage', () => {
         await screen.findByText('Desayuno · 8:00')
 
         expect(lunchCard()).not.toHaveAttribute('aria-current')
-        expect(lunchToggle()).toHaveTextContent('Fuera')
+        expect(lunchCard()).toHaveTextContent('fuera · estaba planificado')
       })
 
       it('antes de su hora sigue sin resolver; al llegar, se resuelve sola', async () => {
@@ -1475,7 +1525,7 @@ describe('TodayPage', () => {
         })
 
         // Era la de «Ahora», así que sigue abierta y cambia en el sitio.
-        expect(within(lunchCard()).getByText(/estaba planificado/)).toBeInTheDocument()
+        expect(within(lunchCard()).getAllByText(/estaba planificado/)).toHaveLength(2)
       })
 
       it('con más de 7 días se ve, pero ya no se puede cambiar', async () => {
@@ -1483,10 +1533,9 @@ describe('TodayPage', () => {
         setup()
         await expandAll()
 
-        expect(within(lunchCard()).getByText(/estaba planificado/)).toBeInTheDocument()
-        // Solo queda «Ver ficha» en el «⋯»: ni «Cambiar» ni «Deshacer».
-        await openMenu(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }))
-        expect(within(lunchCard()).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Ver ficha'])
+        expect(within(lunchCard()).getAllByText(/estaba planificado/)).toHaveLength(2)
+        // Sin nada que hacer (ni «Cambiar», ni «Deshacer», ni ficha), tampoco hay «⋯».
+        expect(within(lunchCard()).queryByRole('button', { name: /^Más acciones de/ })).not.toBeInTheDocument()
       })
 
       it('una confirmación real manda sobre la derivada', async () => {
@@ -1555,7 +1604,7 @@ describe('TodayPage', () => {
         expect(screen.getAllByText(/Día sin plan/).some((el) => el.textContent?.includes('Daniel'))).toBe(true)
         const card = within(lunch())
         expect(card.getByRole('heading', { name: 'Lentejas con pollo' })).toBeInTheDocument()
-        expect(card.getByText('Día sin plan')).toBeInTheDocument()
+        expect(within(card.getByRole('group', { name: 'Daniel' })).getByText('sin plan')).toBeInTheDocument()
         expect(card.queryByText('Come fuera')).not.toBeInTheDocument()
         expect(card.queryByRole('link', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
         expect(card.getByRole('link', { name: 'Confirmar lo de Laura' })).toHaveAttribute(
@@ -1608,7 +1657,7 @@ describe('TodayPage', () => {
       await screen.findByText('Desayuno · 8:00')
 
       expect(within(lunchCard()).getByText(/comió/)).toBeInTheDocument()
-      expect(within(lunchCard()).getByText(/fuera de casa \(normal\)/)).toBeInTheDocument()
+      expect(within(lunchCard()).getByText('fuera (normal)')).toBeInTheDocument()
       expect(within(lunchCard()).queryByRole('link', { name: 'Hemos comido esto' })).not.toBeInTheDocument()
     })
 
@@ -1618,8 +1667,8 @@ describe('TodayPage', () => {
       await screen.findByText('Desayuno · 8:00')
 
       expect(lunchToggle()).toHaveAttribute('aria-expanded', 'false')
-      expect(lunchToggle()).toHaveTextContent('Almuerzo · 14:30Lentejas con pollo')
-      expect(within(lunchCard()).queryByRole('heading')).not.toBeInTheDocument()
+      expect(lunchToggle()).toHaveAccessibleName('Almuerzo · 14:30 Lentejas con pollo')
+      expect(within(lunchCard()).getAllByRole('listitem')).toHaveLength(2)
       expect(within(lunchCard()).queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
       expect(within(lunchCard()).queryByText(/Falt(ó|aron)/)).not.toBeInTheDocument()
     })
@@ -1633,15 +1682,15 @@ describe('TodayPage', () => {
       setup()
       await screen.findByText('Desayuno · 8:00')
 
-      expect(lunchToggle()).toHaveTextContent('Sin registrar')
-      expect(lunchToggle().querySelector('.lucide-circle-dashed')).not.toBeNull()
-      expect(lunchToggle().querySelector('.lucide-circle-check')).toBeNull()
+      expect(lunchCard()).toHaveTextContent('sin registrar')
+      expect(lunchCard().querySelectorAll('.lucide-circle-dashed')).toHaveLength(2)
+      expect(lunchCard().querySelector('.lucide-circle-check')).toBeNull()
     })
 
     it.each([
-      ['away', 'Fuera', 'Daniel y Laura · no sale del stock'],
-      ['unrecorded', 'Sin registrar', 'Daniel y Laura · no cuenta en el día'],
-    ] as const)('si nadie la comió (%s), la tarjeta queda terminada: tinte, sin sombra, plato tachado y «⋯»', async (status, badge, line) => {
+      ['away', 'fuera (normal)', 'No sale del stock'],
+      ['unrecorded', 'sin registrar', 'No cuenta en el día'],
+    ] as const)('si nadie la comió (%s), la tarjeta queda terminada: tinte, sin sombra, plato tachado y «⋯»', async (status, row, note) => {
       const user = userEvent.setup()
       const logs = lunchLogs.map((log) => ({ ...log, status, awaySize: status === 'away' ? ('normal' as const) : null, macros: null }))
       mocks.fetchDayData.mockResolvedValue({
@@ -1652,24 +1701,24 @@ describe('TodayPage', () => {
       await screen.findByText('Desayuno · 8:00')
 
       expect(lunchCard()).toHaveClass('bg-secondary', 'shadow-none')
-      expect(within(lunchCard()).getByText(badge)).toBeInTheDocument()
-      expect(within(lunchCard()).getByText(line)).toBeInTheDocument()
-      expect(within(lunchCard()).getByText('Lentejas con pollo')).toHaveClass('line-through')
+      expect(within(lunchCard()).getAllByText(row)).toHaveLength(2)
+      // «No sale del stock» solo dentro del panel abierto.
+      expect(within(lunchCard()).queryByText(note)).not.toBeInTheDocument()
+      expect(within(lunchCard()).getByRole('heading', { name: 'Lentejas con pollo' })).toHaveClass('line-through')
 
-      // Desplegada no repite el título ni el menú, y «Deshacer» sigue en el único «⋯».
+      // Desplegada, cada fila pasa a ser el panel de esa persona, con un único «⋯».
       await expandLunch(user)
-      expect(within(lunchCard()).queryByRole('heading')).not.toBeInTheDocument()
-      // «Sin registrar» ya lo dice la cabecera: no se repite en el cuerpo.
-      if (status === 'unrecorded') expect(within(lunchCard()).getAllByText(/sin registrar/i)).toHaveLength(1)
+      expect(within(lunchCard()).queryByRole('listitem')).not.toBeInTheDocument()
+      expect(within(lunchCard()).getAllByRole('group')).toHaveLength(2)
+      expect(within(lunchCard()).getAllByText(row)).toHaveLength(2)
+      expect(within(lunchCard()).getAllByText(note)).toHaveLength(2)
       expect(within(lunchCard()).getAllByRole('button', { name: /^Más acciones de/ })).toHaveLength(1)
-      // La cabecera ya nombra a quiénes afecta: el resumen de abajo no los repite.
-      expect(within(lunchCard()).getAllByText(/Daniel/)).toHaveLength(1)
-      // Sin comer el plato no se enseña el plan (gramos, «Por persona…», avisos de stock) ni «Ver ficha» suelto.
+      // Sin comer el plato no se enseña el plan (gramos, «Por persona…», avisos de stock) ni «Ver ficha».
       expect(lunchCard().querySelector('.text-quantity')).toBeNull()
       expect(within(lunchCard()).queryByRole('link', { name: 'Ver ficha' })).not.toBeInTheDocument()
       expect(within(lunchCard()).queryByRole('status')).not.toBeInTheDocument()
       await openMenu(user)
-      expect(within(lunchCard()).getByRole('menuitem', { name: 'Ver ficha' })).toHaveAttribute('href', `/ficha/${DAY}/lunch?vista=casa`)
+      expect(within(lunchCard()).queryByRole('menuitem', { name: 'Ver ficha' })).not.toBeInTheDocument()
       await user.click(within(lunchCard()).getByRole('menuitem', { name: 'Deshacer lo de Daniel' }))
       expect(mocks.undoMealConfirmation).toHaveBeenCalledWith('h1', DAY, 'lunch', 'u1')
     })
@@ -1706,11 +1755,9 @@ describe('TodayPage', () => {
     })
 
     it.each([
-      // Apuntado a mano: lo dice la fila de cada persona, sin etiqueta que lo repita.
-      ['apuntada', false, 0],
-      // Resuelta sola por el plan: no hay filas y lo dice la etiqueta.
-      ['resuelta sola', true, 1],
-    ])('una libre fuera %s lo dice una sola vez plegada', async (_case, auto, badges) => {
+      ['apuntada', false, 'fuera (normal)'],
+      ['resuelta sola', true, 'fuera · estaba planificado'],
+    ])('una libre fuera %s se ve terminada, con una fila por persona', async (_case, auto, row) => {
       const diet = makeDiet('d1', '2026-10-26', [slot('lunch', [], { isFree: true })])
       const logs = lunchLogs.map((log) => ({ ...log, status: 'away' as const, auto, awaySize: auto ? null : ('normal' as const) })) as MealLog[]
       mocks.fetchDayData.mockResolvedValue({
@@ -1720,8 +1767,9 @@ describe('TodayPage', () => {
       setup()
 
       const card = (await screen.findByText('Comida libre')).closest('article') as HTMLElement
-      expect(within(card).queryAllByText('Fuera')).toHaveLength(badges)
-      expect(within(card).queryAllByText(/fuera de casa/).length > 0).toBe(!auto)
+      expect(within(card).getAllByText(row)).toHaveLength(2)
+      expect(card).toHaveClass('bg-secondary')
+      expect(within(card).getByRole('heading')).not.toHaveClass('line-through')
     })
 
     it('tocarla la despliega y otra vez la pliega; el menú sigue a mano', async () => {
@@ -1802,9 +1850,7 @@ describe('TodayPage', () => {
       await screen.findByText('Desayuno · 8:00')
 
       const badge = within(lunchCard()).getByText('Faltó zanahoria').closest('[data-slot="badge"]')
-      // Etiqueta → columna del texto → botón de la cabecera (no hijo directo del botón, al lado del título).
-      expect(badge?.parentElement?.parentElement).toBe(badge?.closest('button'))
-      expect(badge?.parentElement?.parentElement?.tagName).toBe('BUTTON')
+      expect(badge?.previousElementSibling).toBe(within(lunchCard()).getByRole('heading'))
     })
 
     it('todos fuera de casa: la fila dice «Fuera de casa»', async () => {
@@ -1815,7 +1861,7 @@ describe('TodayPage', () => {
       })
       setup()
       await expandAll()
-      expect(lunchCard()).toHaveTextContent('fuera de casa (ligera)')
+      expect(lunchCard()).toHaveTextContent('fuera (ligera)')
     })
 
     it('Deshacer no pregunta: llama al wrapper, avisa y recarga el día', async () => {

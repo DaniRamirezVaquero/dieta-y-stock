@@ -58,6 +58,9 @@ function show(options: { view?: typeof day; mine?: boolean; confirmation?: MealC
 const ok = { data: [], error: null }
 const ESTIMATED = { kcal: 1120, protein: 44, carbs: 150, fat: 38 }
 
+// Las píldoras de tamaño; el panel de cada persona también es un grupo, con su nombre.
+const PILLS = /^Cómo fue/
+
 describe('FreeMealSizes', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -124,12 +127,12 @@ describe('FreeMealSizes', () => {
 
   it('antes de su hora no hay píldoras', () => {
     show({ now: new Date(`${DAY}T20:00:00`) })
-    expect(screen.queryByRole('group')).toBeNull()
+    expect(screen.queryByRole('group', { name: PILLS })).toBeNull()
   })
 
   it('con varias personas, un grupo por persona y cada uno guarda lo suyo', async () => {
     show({ mine: false })
-    expect(screen.getAllByRole('group')).toHaveLength(2)
+    expect(screen.getAllByRole('group', { name: PILLS })).toHaveLength(2)
     expect(screen.getByRole('group', { name: 'Cómo fue la cena libre de Laura' })).toBeInTheDocument()
     await userEvent.click(screen.getAllByRole('button', { name: 'Copiosa' })[1])
     await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalled())
@@ -137,9 +140,9 @@ describe('FreeMealSizes', () => {
     expect(mocks.confirmMeal.mock.calls[0][1].logs[0].userId).toBe('u2')
   })
 
-  it('quien tiene otro registro en la libre no sale', () => {
+  it('quien tiene otro registro en la libre no tiene píldoras', () => {
     show({ mine: false, confirmation: confirmationOf(logOf('u1', 'eaten')) })
-    expect(screen.getAllByRole('group')).toHaveLength(1)
+    expect(screen.getAllByRole('group', { name: PILLS })).toHaveLength(1)
     expect(screen.getByRole('group', { name: 'Cómo fue la cena libre de Laura' })).toBeInTheDocument()
   })
 
@@ -154,8 +157,8 @@ describe('FreeMealSizes', () => {
 
   it('pasados 7 días solo enseña lo marcado, sin píldoras', () => {
     show({ now: new Date('2026-11-12T10:00:00'), confirmation: confirmationOf(logOf('u1', 'free', 'heavy')) })
-    expect(screen.queryByRole('group')).toBeNull()
-    expect(screen.getByText(/libre \(copiosa\)/)).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: PILLS })).toBeNull()
+    expect(screen.getByText(/libre \(copiosa\)/i)).toBeInTheDocument()
   })
 
   describe('con estimación escrita', () => {
@@ -258,7 +261,7 @@ describe('FreeMealSizes', () => {
 
     it('pasados 7 días muestra lo apuntado como estimado, con lo escrito debajo', () => {
       show({ now: new Date('2026-11-12T10:00:00'), confirmation: confirmationOf(estimated) })
-      expect(screen.getByText('libre')).toBeInTheDocument()
+      expect(screen.getByText('Libre')).toBeInTheDocument()
       expect(screen.getByText('1.120 kcal estimadas')).toBeInTheDocument()
       expect(screen.getByText('Dos raciones de pizza')).toBeInTheDocument()
     })

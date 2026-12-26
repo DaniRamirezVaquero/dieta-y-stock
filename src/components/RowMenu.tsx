@@ -12,12 +12,24 @@ export type RowMenuItem = {
   destructive?: boolean
   // Lo que oye el lector tras la palabra visible; por defecto el nombre de la fila (vacío = nada).
   srName?: string
+  // Las acciones seguidas del mismo grupo van en una línea, con su nombre delante (p. ej. una línea por persona).
+  group?: { id: string; label: string; icon?: ReactNode }
   // Abre un grupo nuevo: una línea por encima.
   separatorBefore?: boolean
   // Una segunda línea, que explica lo que hace.
   hint?: string
   // Tras elegirlo, el foco vuelve al botón del menú (si lo elegido no abre nada).
   returnFocus?: boolean
+}
+
+// Parte la lista en tramos: cada grupo seguido y las acciones sueltas.
+function sectionsOf(items: RowMenuItem[]) {
+  return items.reduce<{ group: RowMenuItem['group']; items: RowMenuItem[] }[]>((sections, item) => {
+    const last = sections.at(-1)
+    if (last && last.group?.id === item.group?.id) last.items.push(item)
+    else sections.push({ group: item.group, items: [item] })
+    return sections
+  }, [])
 }
 
 type Props = {
@@ -73,6 +85,41 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
   const toggle = () => setOpen((current) => !current)
   const popup = { 'aria-haspopup': 'menu' as const, 'aria-expanded': open, 'aria-controls': open ? menuId : undefined }
 
+  const entry = (item: RowMenuItem, grouped: boolean) => {
+    const className = cn(
+      'flex min-h-11 items-center rounded-control text-left text-body font-[650] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none',
+      grouped ? 'justify-center px-2 whitespace-nowrap text-primary' : 'px-3 break-words',
+      item.hint && 'flex-col items-start justify-center py-2',
+      item.destructive && !grouped && 'text-destructive',
+    )
+    const text = (
+      <>
+        {item.label}
+        {(item.srName ?? name) !== '' && <span className="sr-only"> {item.srName ?? name}</span>}
+        {item.hint && <span className="text-label font-normal text-muted-foreground">{item.hint}</span>}
+      </>
+    )
+    return item.to ? (
+      <Link key={item.label} to={item.to} role="menuitem" className={className} onClick={() => setOpen(false)}>
+        {text}
+      </Link>
+    ) : (
+      <button
+        key={item.label}
+        type="button"
+        role="menuitem"
+        className={className}
+        onClick={() => {
+          if (item.returnFocus) close()
+          else setOpen(false)
+          item.onSelect?.()
+        }}
+      >
+        {text}
+      </button>
+    )
+  }
+
   return (
     <div ref={root} className="relative shrink-0" onKeyDown={onKeyDown}>
       {custom ? (
@@ -100,46 +147,26 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
           aria-label={label}
           className="absolute right-0 top-full z-20 mt-1 flex w-max max-w-[min(18rem,calc(100vw-3rem))] min-w-40 flex-col rounded-inner bg-card p-1 shadow-flotante ring-1 ring-border origin-top-right animate-in fade-in-0 duration-150 ease-enter motion-safe:zoom-in-95"
         >
-          {items.map((item) => {
-            const className = cn(
-              'flex min-h-11 items-center rounded-control px-3 text-left text-body font-[650] break-words hover:bg-muted focus-visible:bg-muted focus-visible:outline-none',
-              item.hint && 'flex-col items-start justify-center py-2',
-              item.destructive && 'text-destructive',
-            )
-            const text = (
-              <>
-                {item.label}
-                {(item.srName ?? name) !== '' && <span className="sr-only"> {item.srName ?? name}</span>}
-                {item.hint && <span className="text-label font-normal text-muted-foreground">{item.hint}</span>}
-              </>
-            )
-            const element = item.to ? (
-              <Link key={item.label} to={item.to} role="menuitem" className={className} onClick={() => setOpen(false)}>
-                {text}
-              </Link>
+          {sectionsOf(items).map(({ group, items: entries }, index, sections) =>
+            group ? (
+              <div key={group.id} role="group" aria-label={group.label} className="flex items-center gap-2 pl-2">
+                {group.icon}
+                <span className="mr-auto min-w-0 pr-3 text-body font-bold break-words">{group.label}</span>
+                {entries.map((item) => entry(item, true))}
+              </div>
             ) : (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                className={className}
-                onClick={() => {
-                  if (item.returnFocus) close()
-                  else setOpen(false)
-                  item.onSelect?.()
-                }}
-              >
-                {text}
-              </button>
-            )
-            if (!item.separatorBefore) return element
-            return (
-              <Fragment key={item.label}>
-                <div role="separator" className="mx-3 my-1 h-px bg-border" />
-                {element}
+              <Fragment key={entries[0].label}>
+                {entries.map((item, position) => (
+                  <Fragment key={item.label}>
+                    {(item.separatorBefore || (position === 0 && sections[index - 1]?.group)) && (
+                      <div role="separator" className="mx-3 my-1 h-px bg-border" />
+                    )}
+                    {entry(item, false)}
+                  </Fragment>
+                ))}
               </Fragment>
-            )
-          })}
+            ),
+          )}
         </div>
       )}
     </div>

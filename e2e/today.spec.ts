@@ -59,7 +59,7 @@ async function expandMeals(page: Page) {
   while ((await toggles.count()) > 0) await toggles.first().click()
 }
 
-// Por texto, no por título: confirmada, la tarjeta no repite el h2.
+// Por texto, no por título: con platos distintos el plato va en la fila de cada persona, no en el h2.
 const mealCard = (page: Page, dish: string) => page.locator('article').filter({ hasText: dish })
 
 // Suma de las cantidades de una persona en una comida (todas en gramos en los platos de estas pruebas).
@@ -162,22 +162,23 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   await page.getByRole('link', { name: 'Hoy', exact: true }).click()
   await expandMeals(page)
   // «Hoy» abre en «Mi día»: Laura solo ve lo suyo
-  await expect(mealCard(page, 'Salmón a la plancha con patatas cocidas').getByText('Laura')).toBeVisible()
-  await expect(page.getByText('Daniel', { exact: true })).toHaveCount(0)
+  await expect(mealCard(page, 'Salmón a la plancha con patatas cocidas').getByRole('group', { name: 'Laura', exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Daniel', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Casa', exact: true }).click()
   await expandMeals(page)
   const dinner = mealCard(page, 'Salmón a la plancha con patatas cocidas')
   const lunchCard = mealCard(page, 'Lentejas con verduras y pollo')
-  await expect(dinner.getByText('Daniel')).toBeVisible()
-  await expect(dinner.getByText('Laura')).toBeVisible()
+  await expect(dinner.getByRole('group', { name: 'Daniel', exact: true })).toBeVisible()
+  await expect(dinner.getByRole('group', { name: 'Laura', exact: true })).toBeVisible()
   const daniel = (await totalQuantity(lunchCard, 'Daniel')) + (await totalQuantity(dinner, 'Daniel'))
   const laura = (await totalQuantity(lunchCard, 'Laura')) + (await totalQuantity(dinner, 'Laura'))
   // Con el tope a la redistribución (fase 30) el total de Daniel puede quedar por debajo: basta con que sean distintos.
   expect(daniel).not.toBe(laura)
 
   // El batido solo es de Daniel
-  await expect(page.getByText('Batido · Daniel')).toBeVisible()
-  await expect(page.getByText('Batido · Laura')).toHaveCount(0)
+  const panels = (name: string) => page.locator('article').getByRole('group', { name, exact: true })
+  await expect(panels('Daniel').getByText('+ Batido')).toBeVisible()
+  await expect(panels('Laura').getByText('+ Batido')).toHaveCount(0)
 
   // La ficha de cocina del almuerzo
   const lunch = mealCard(page, 'Lentejas con verduras y pollo')

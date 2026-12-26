@@ -20,7 +20,7 @@ import type { CookingBatch } from '@/lib/planResolve'
 import { cookingCardPath, type DayScope } from '@/routes/paths'
 import { CollapsedActions } from './CollapsedActions'
 import { ConfirmLid } from './ConfirmLid'
-import { ConfirmedMenu, useConfirmedActions, type ConfirmedActions } from './ConfirmedMeal'
+import { ConfirmedMenu, useConfirmedActions } from './ConfirmedMeal'
 import { eatsNothing, isDropped } from './compensationView'
 import { FixedSummary } from './FixedSummary'
 import { fixedText } from './fixedText'
@@ -216,11 +216,6 @@ export function MealCard({
       onChanged()
     },
   })
-  // Sin comer el plato, «Ver ficha» pasa al «⋯» de la cabecera.
-  const headerActions: ConfirmedActions =
-    nobodyAte && hasDish
-      ? { ...actions, items: [...actions.items, { label: 'Ver ficha', srName: '', to: cookingCardPath(date, entry.meal, scope) }] }
-      : actions
 
   // Plegada, los círculos solo salen si hay algo que decir; entonces salen los de todos los que se ven.
   const worthSaying = (item: DayPerson) =>
@@ -289,7 +284,7 @@ export function MealCard({
         missingBadge={confirmation ? missingBadgeText(confirmation.missing, catalog) : null}
         controls={bodyId}
         onToggle={toggle}
-        menu={headerActions.items.length > 0 ? <ConfirmedMenu actions={headerActions} /> : undefined}
+        menu={actions.items.length > 0 ? <ConfirmedMenu actions={actions} /> : undefined}
       />
       {actions.undo}
       {!open && showRows && <PersonRows rows={rows} mine={mine} />}
@@ -354,9 +349,10 @@ export function MealCard({
           {/* De un día pasado, igual que ya confirmada: «usa el abierto» era para antes de cocinar. */}
           {!nobodyAte && (
             <StockNotices
-              notices={finished || date < todayISO(now) ? afterMealNotices(notices) : notices}
+              notices={finished || date < todayISO(now) ? afterMealNotices(notices, finished) : notices}
               finish={finishPack}
               onCard={finished}
+              eaten={finished}
               className={cn(MEAL_NOTICE_CLASS, 'py-0')}
               inMeal
             />
@@ -379,7 +375,7 @@ export function MealCard({
               ))}
           {unmarked}
           <MissingNotice missing={confirmation?.missing ?? []} catalog={catalog} onCard={finished} />
-          {hasDish && !nobodyAte && (
+          {hasDish && !finished && (
             <Button asChild variant="outline" className="w-full">
               <Link to={cookingCardPath(date, entry.meal, scope)}>
                 <CookingPot strokeWidth={1.9} aria-hidden />

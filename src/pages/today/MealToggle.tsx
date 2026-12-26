@@ -61,10 +61,10 @@ export function MealToggle({ expanded, label, isNow, title, titleId, struck = fa
       />
       <div className="-mr-1 flex h-11 shrink-0 items-center">
         {menu && <div className="relative z-10">{menu}</div>}
-        {/* Sin posición propia queda bajo el botón: tocarlo también pliega y despliega. */}
+        {/* Tocarlo también pliega y despliega: el toque lo atraviesa hasta el botón (girado se pinta por encima). */}
         <span className="flex w-7 justify-center">
           <ChevronDown
-            className={cn('size-5 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none', expanded && 'rotate-180')}
+            className={cn('pointer-events-none size-5 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none', expanded && 'rotate-180')}
             strokeWidth={1.9}
             aria-hidden
           />

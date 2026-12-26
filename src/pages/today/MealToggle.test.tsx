@@ -40,6 +40,12 @@ describe('MealToggle', () => {
     expect(screen.getByRole('button')).toHaveAccessibleName('Comida · 14:00 · Ahora')
   })
 
+  // Abierta, el chevron gira y eso lo pinta por encima del botón: no puede quedarse con el toque.
+  it('el chevron no intercepta el toque, ni plegada ni abierta', () => {
+    const { container } = setup({ expanded: true })
+    expect(container.querySelector('.lucide-chevron-down')).toHaveClass('pointer-events-none')
+  })
+
   it('el «⋯» va antes del chevron', () => {
     const { container } = setup({ menu: <button type="button">Más</button> })
     const menu = screen.getByRole('button', { name: 'Más' })

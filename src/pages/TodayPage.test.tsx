@@ -640,6 +640,51 @@ describe('TodayPage', () => {
     expect(within(dinner).queryByText(/Envase abierto/)).not.toBeInTheDocument()
   })
 
+  describe('con la comida ya confirmada', () => {
+    const logs = ['u1', 'u2'].map((userId) => ({ userId, status: 'eaten' as const, awaySize: null, macros: null }))
+    const confirmed = { confirmations: [{ date: DAY, meal: 'lunch' as const, missing: [], logs }] }
+    const lunchCard = async () => {
+      await expandAll()
+      return (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(`${DAY}T16:00:00`))
+    })
+
+    it('no ofrece «Ver ficha», ni suelta ni en el «⋯»', async () => {
+      mocks.fetchDayData.mockResolvedValue({ data: dayData(confirmed), error: null })
+      setup()
+      const lunch = await lunchCard()
+
+      expect(within(lunch).queryByRole('link', { name: 'Ver ficha' })).not.toBeInTheDocument()
+      await userEvent.click(within(lunch).getByRole('button', { name: 'Más acciones de esta comida' }))
+      expect(within(lunch).queryByRole('menuitem', { name: 'Ver ficha' })).not.toBeInTheDocument()
+    })
+
+    it('ya no avisa de un abierto pasado de fecha del que queda de sobra', async () => {
+      const opened = { id: 's1', foodId: FOODS.pollo.id, dishId: null, location: 'fridge' as const, openedOn: '2026-01-01', listWeek: null, createdAt: '2026-01-01T10:00:00Z', quantity: 2000 }
+      const foods = Object.values(FOODS).map((food) => (food.id === FOODS.pollo.id ? { ...food, openDays: 3 } : food))
+      mocks.fetchDayData.mockResolvedValue({ data: dayData({ ...confirmed, stock: [opened], foods }), error: null })
+      setup()
+      const lunch = await lunchCard()
+
+      expect(within(lunch).queryByText(/Envase abierto/)).not.toBeInTheDocument()
+    })
+
+    it('del que queda poco sigue preguntando «¿Se acabó?», sin fechas ni consejos de antes de cocinar', async () => {
+      const foods = Object.values(FOODS).map((food) => (food.id === FOODS.zanahoria.id ? { ...food, openDays: 3 } : food))
+      mocks.fetchDayData.mockResolvedValue({ data: dayData({ ...confirmed, stock: [{ ...lowCarrot, openedOn: '2026-01-01' }], foods }), error: null })
+      setup()
+      const lunch = await lunchCard()
+
+      expect(within(lunch).getByRole('button', { name: '¿Se acabó?' })).toBeInTheDocument()
+      expect(within(lunch).getByText('En la nevera · quedan 30\u00a0g', { normalizer: (text) => text })).toBeInTheDocument()
+      expect(within(lunch).queryByText(/ya pasó su fecha|abierto hace|Usa ese/)).not.toBeInTheDocument()
+    })
+  })
+
   it('avisa de las raciones preparadas del plato de la comida', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(`${DAY}T07:00:00`))
@@ -1489,9 +1534,8 @@ describe('TodayPage', () => {
         await expandAll()
 
         expect(within(lunchCard()).getAllByText(/estaba planificado/)).toHaveLength(2)
-        // Solo queda «Ver ficha» en el «⋯»: ni «Cambiar» ni «Deshacer».
-        await openMenu(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }))
-        expect(within(lunchCard()).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Ver ficha'])
+        // Sin nada que hacer (ni «Cambiar», ni «Deshacer», ni ficha), tampoco hay «⋯».
+        expect(within(lunchCard()).queryByRole('button', { name: /^Más acciones de/ })).not.toBeInTheDocument()
       })
 
       it('una confirmación real manda sobre la derivada', async () => {
@@ -1669,12 +1713,12 @@ describe('TodayPage', () => {
       expect(within(lunchCard()).getAllByText(row)).toHaveLength(2)
       expect(within(lunchCard()).getAllByText(note)).toHaveLength(2)
       expect(within(lunchCard()).getAllByRole('button', { name: /^Más acciones de/ })).toHaveLength(1)
-      // Sin comer el plato no se enseña el plan (gramos, «Por persona…», avisos de stock) ni «Ver ficha» suelto.
+      // Sin comer el plato no se enseña el plan (gramos, «Por persona…», avisos de stock) ni «Ver ficha».
       expect(lunchCard().querySelector('.text-quantity')).toBeNull()
       expect(within(lunchCard()).queryByRole('link', { name: 'Ver ficha' })).not.toBeInTheDocument()
       expect(within(lunchCard()).queryByRole('status')).not.toBeInTheDocument()
       await openMenu(user)
-      expect(within(lunchCard()).getByRole('menuitem', { name: 'Ver ficha' })).toHaveAttribute('href', `/ficha/${DAY}/lunch?vista=casa`)
+      expect(within(lunchCard()).queryByRole('menuitem', { name: 'Ver ficha' })).not.toBeInTheDocument()
       await user.click(within(lunchCard()).getByRole('menuitem', { name: 'Deshacer lo de Daniel' }))
       expect(mocks.undoMealConfirmation).toHaveBeenCalledWith('h1', DAY, 'lunch', 'u1')
     })

@@ -15,6 +15,7 @@ import {
   options,
   type IngredientRole,
 } from '@/lib/catalogLabels'
+import { cn } from '@/lib/utils'
 import { isMainRole, PREP_MAX_LENGTH, setRangeUnit, withFoodRangeUnit, type IngredientDraft } from '@/lib/dishes'
 import type { Food } from '@/lib/foods'
 import { formatNumber, gramsOf, parseDecimal } from '@/lib/nutrition'
@@ -44,11 +45,13 @@ type IngredientEditorProps = {
   sameRoleCount: number
   onChange: (ingredient: IngredientDraft) => void
   onRemove: () => void
+  // Este ingrediente es el que falla al guardar (sin alimento o repetido).
+  errorId?: string
   // Abre la sub-vista para crear un alimento sin salir del plato.
   onCreateFood: (prefill: FoodPrefill) => void
 }
 
-export function IngredientEditor({ ingredient, foods, sameRoleCount, onChange, onRemove, onCreateFood }: IngredientEditorProps) {
+export function IngredientEditor({ ingredient, foods, sameRoleCount, onChange, onRemove, onCreateFood, errorId }: IngredientEditorProps) {
   const food = foods.find((candidate) => candidate.id === ingredient.foodId)
   const hasQuantity = ingredient.role === 'peripheral' || ingredient.role === 'staple'
   const unit = food?.units.find((candidate) => candidate.id === ingredient.unitId)
@@ -99,7 +102,10 @@ export function IngredientEditor({ ingredient, foods, sameRoleCount, onChange, o
       : undefined
 
   return (
-    <div data-ingredient={ingredient.key} className="flex flex-col gap-2 rounded-inner bg-secondary p-2.5">
+    <div
+      data-ingredient={ingredient.key}
+      className={cn('flex flex-col gap-2 rounded-inner bg-secondary p-2.5', errorId && 'ring-2 ring-destructive')}
+    >
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 truncate text-section">
           {food?.name ?? 'Nuevo ingrediente'}
@@ -118,6 +124,7 @@ export function IngredientEditor({ ingredient, foods, sameRoleCount, onChange, o
         onChange={chooseFood}
         onCreate={onCreateFood}
         hint={categoryHint}
+        errorId={errorId}
       />
       <NativeSelect
         label="Papel"

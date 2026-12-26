@@ -54,6 +54,11 @@ export function DishFields({ draft, foods, onChange, invalid, onCreateFood }: Di
     onChange({ ingredients: untouched ? removed.before : rebalanceShares(draft.ingredients.toSpliced(removed.index, 0, removed.item)) })
     setRemoved(null)
   }
+  // El ingrediente al que se refiere el error: el que no tiene alimento o el que lo repite.
+  const failing = (ingredient: IngredientDraft, index: number) =>
+    !ingredient.foodId || draft.ingredients.findIndex((item) => item.foodId === ingredient.foodId) !== index
+      ? invalid('ingredients')
+      : undefined
   const sameRoleCount = (role: IngredientRole) => draft.ingredients.filter((item) => item.role === role).length
 
   return (
@@ -125,7 +130,7 @@ export function DishFields({ draft, foods, onChange, invalid, onCreateFood }: Di
       />
       <div className="flex flex-col gap-2">
         <h2 className="text-section">Ingredientes</h2>
-        {draft.ingredients.map((ingredient) => (
+        {draft.ingredients.map((ingredient, index) => (
           <IngredientEditor
             key={ingredient.key}
             ingredient={ingredient}
@@ -134,6 +139,7 @@ export function DishFields({ draft, foods, onChange, invalid, onCreateFood }: Di
             onChange={updateIngredient}
             onCreateFood={(prefill) => onCreateFood(ingredient.key, prefill)}
             onRemove={() => removeIngredient(ingredient)}
+            errorId={failing(ingredient, index)}
           />
         ))}
         {SHARE_GROUPS.filter((group) => sameRoleCount(group.role) > 1).map((group) => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { BackLink } from '@/components/BackLink'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { PageHeader } from '@/components/PageHeader'
@@ -259,6 +260,8 @@ export function ConfirmMealForm(props: FormProps) {
   // Quienes acaban de confirmar que comieron: «Hoy» hace el gesto en esa tarjeta.
   const eatenBy = useRef<string[]>([])
   const movedRef = useRef<Set<string>>(new Set())
+  // Algo escrito a mano (no lo que vive en hojas aparte): salir sin confirmar pregunta antes.
+  const typedRef = useRef(false)
 
   // Lo que escribe quien come fuera se guarda en el móvil por si Android cierra la app al ir a la de Gemini.
   useEffect(() => {
@@ -1032,7 +1035,13 @@ export function ConfirmMealForm(props: FormProps) {
     )
   }
   return (
-    <>
+    <div
+      className="contents"
+      onInput={(event) => {
+        if (event.currentTarget.contains(event.target as Node)) typedRef.current = true
+      }}
+    >
+      <LeaveGuard when={() => typedRef.current && !confirmedRef.current} question="¿Salir sin confirmar la comida?" />
       <BackLink to={back} label="Hoy" />
       <PageHeader title={title} subtitle={`${MEAL_LABEL[meal]} · ${formatDayInline(date)}${editing ? ' · editando lo apuntado' : ''}`} />
       <div className="flex flex-col gap-2">
@@ -1184,6 +1193,6 @@ export function ConfirmMealForm(props: FormProps) {
         onOpenChange={(open) => !open && setSwap(null)}
         onPick={pick}
       />
-    </>
+    </div>
   )
 }

@@ -97,6 +97,16 @@ describe('ConfirmMealPage · editar, «otra cosa» directa, ✕ y cambiar', () =
     mocks.replaceMealConfirmation.mockResolvedValue({ data: [], error: null })
   })
 
+  it('con una cantidad escrita, salir pregunta antes', async () => {
+    const user = userEvent.setup()
+    const router = setup(`/comida/${DAY}/lunch`)
+    await expandStock(user)
+    await user.type(mainField(), '1')
+    await user.click(screen.getByRole('link', { name: 'Hoy' }))
+    expect(await screen.findByText('¿Salir sin confirmar la comida?')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`/comida/${DAY}/lunch`)
+  })
+
   it('con ?como=otra todos empiezan en «Otra cosa»', async () => {
     setup(`/comida/${DAY}/lunch?como=otra`)
     expect(await chosen('Daniel')).toBe('other')

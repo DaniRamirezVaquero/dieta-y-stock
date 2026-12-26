@@ -1,5 +1,6 @@
 ---
 paths:
+  - "src/routes/appUpdate*"
   - "android/**"
   - "capacitor.config.*"
   - "scripts/build-apk.mjs"
@@ -21,3 +22,7 @@ paths:
 - Solo vertical (fase 44 B): `orientation: 'portrait'` en el manifiesto de la PWA (`vite.config.ts`) y `android:screenOrientation="portrait"` en `MainActivity`. Lo del APK es nativo: hay que recompilar (`npm run android:apk`) y reinstalar; la PWA instalada lo coge sola cuando Chrome actualiza el manifiesto.
 - Imprimir desde el APK (fase 56): la WebView no implementa `window.print()`, así que hay un plugin propio, `PagePrintPlugin.java` (`PagePrint`, registrado en `MainActivity` **antes** de `super.onCreate`), que pasa `createPrintDocumentAdapter` a `PrintManager` con A4: usa el mismo CSS `@media print` que el navegador. Su única puerta es `src/platform/print.ts`: `printSupport()` da `browser`, `native` u `outdated` (APK sin el plugin, según `Capacitor.isPluginAvailable`; la pantalla desactiva el botón y pide actualizar) y `printPage(nombre)` no lanza nunca. Un plugin propio va así, en `android/app/src/main/java/es/dietaystock/app/`; `cap sync` no lo registra solo. Despliegue: fusionar (Vercel) y recompilar y reinstalar el APK.
 - Marca (mejora 57): nombre «Táper», `appId` sin cambiar. Los iconos y el arranque del APK (adaptativo con `values-night`, capa monocroma, `drawable/splash.xml`) salen de `npm run generate-brand-assets`; cambiarlos obliga a rehacer y reinstalar el APK.
+
+## Versiones nuevas
+
+- `routes/appUpdate.ts`: busca versión al volver a la app y recarga cuando el service worker nuevo toma el control (enseguida si no se ha tocado nada; si no, al pasar a una pestaña principal). Sin esto, el APK y la PWA seguían con la versión guardada hasta una apertura posterior.

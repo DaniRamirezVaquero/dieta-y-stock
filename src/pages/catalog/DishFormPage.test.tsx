@@ -102,6 +102,18 @@ describe('DishFormPage', () => {
     expect(screen.getByText('≈ 80 g')).toBeInTheDocument()
   })
 
+  it('con cambios sin guardar pregunta antes de salir', async () => {
+    setup('/mas/platos/d1')
+    const user = userEvent.setup()
+    await user.type(await screen.findByDisplayValue('Lentejas con pollo'), ' y arroz')
+
+    await user.click(screen.getByRole('link', { name: /Lentejas con pollo|Platos/ }))
+
+    expect(screen.getByRole('alertdialog', { name: '¿Salir sin guardar el plato?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Seguir aquí' }))
+    expect(screen.getByDisplayValue('Lentejas con pollo y arroz')).toBeInTheDocument()
+  })
+
   it('muestra los pasos del plato y deja añadir, editar y quitar', async () => {
     mocks.saveDish.mockResolvedValue({ data: 'd1', error: null })
     setup('/mas/platos/d1')

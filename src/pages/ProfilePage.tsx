@@ -1,8 +1,9 @@
 import { ProfileSkeleton } from '@/components/screenSkeletons'
 import { ArrowLeft, TrendingDown } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { LinkRow } from '@/components/LinkRow'
 import { PageHeader } from '@/components/PageHeader'
 import { TargetBreakdown } from '@/components/TargetSummary'
@@ -109,6 +110,15 @@ function ProfileContent({
   // Cambia al aceptar la oferta, para que el formulario vuelva a partir de lo guardado.
   const [formVersion, setFormVersion] = useState(0)
   const savedMode = profile?.targetMode ?? 'manual'
+  // Un solo aviso de salida para los dos formularios: el router no admite dos.
+  const unsaved = useRef({ profile: false, period: false })
+  const onProfileDirty = useCallback((dirty: boolean) => {
+    unsaved.current.profile = dirty
+  }, [])
+  const onPeriodDirty = useCallback((dirty: boolean) => {
+    unsaved.current.period = dirty
+  }, [])
+  const hasUnsaved = useCallback(() => unsaved.current.profile || unsaved.current.period, [])
   // El objetivo de un borrador, sin etapas; al cambiar de modo la corrección 43E se reinicia.
   const statusFor = (draft: Profile) =>
     targetFor(
@@ -234,6 +244,7 @@ function ProfileContent({
         measurements={measurements}
         activity={activity}
         onChange={onPeriodsChange}
+        onDirtyChange={onPeriodDirty}
       />
 
       <Section title="Perfil">
@@ -248,6 +259,7 @@ function ProfileContent({
             onSubmit={handleProfileSubmit}
             proteinFoods={proteinFoods}
             foodsFailed={foodsFailed}
+            onDirtyChange={onProfileDirty}
           />
         ) : (
           <>
@@ -271,6 +283,8 @@ function ProfileContent({
 
       {/* El acceso lo da cada persona a lo suyo: ni el admin lo ve en el perfil de otra. */}
       {member.userId === meId && <ReaderSection userId={meId} otherName={otherName} measurements={measurements} />}
+
+      <LeaveGuard when={hasUnsaved} question="¿Salir sin guardar los cambios?" />
     </>
   )
 }

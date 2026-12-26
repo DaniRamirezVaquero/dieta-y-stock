@@ -4,6 +4,8 @@ import { BackButton } from '@/components/BackLink'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { FloatingNotice } from '@/components/FloatingNotice'
+import { LeaveConfirm } from '@/components/LeaveConfirm'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { OwnOptionFormSkeleton } from '@/components/screenSkeletons'
 import { NativeSelect } from '@/components/NativeSelect'
 import { SEARCH_SELECT_TRIGGER } from '@/components/SearchSelect'
@@ -145,6 +147,10 @@ export function OwnOptionForm({
   // Los alimentos sueltos que ya traía la opción: en almuerzo y cena se pueden conservar o quitar, no añadir.
   const [keptKeys] = useState(() => new Set((initial?.items ?? []).map((item) => item.key)))
   const [notice, setNotice] = useState<string | null>(null)
+  // Salir con algo escrito pregunta antes: por la ruta (LeaveGuard) o cerrando la sub-vista de «Plan».
+  const [opened] = useState(() => JSON.stringify([initial?.name ?? '', initial?.items ?? [], initial?.allDays ?? false, initial?.lightDinner ?? false]))
+  const [asking, setAsking] = useState(false)
+  const leaving = useRef(false)
   const nextKey = useRef(1)
   const heading = useRef<HTMLHeadingElement>(null)
   const form = useRef<HTMLFormElement>(null)
@@ -390,72 +396,91 @@ export function OwnOptionForm({
   const itemsError = message('items')
   const optionName = name.trim()
 
+  const dirty = JSON.stringify([name, items, allDays, light]) !== opened
+  // Guardando no se pregunta: quien guarda navega o cierra al terminar.
+  const leaveGuard = (
+    <LeaveGuard
+      when={() => (dirty || (dishDraft !== null && !dishIsEmpty(dishDraft))) && !saving && !leaving.current}
+      question="¿Salir sin guardar la opción?"
+    />
+  )
+  const cancel = () => {
+    if (dirty && !saving) setAsking(true)
+    else onCancel()
+  }
+
   if (newFood.creating) {
     return (
-      <QuickFoodForm
-        initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null, skipNameSearch: newFood.prefill.manual })}
-        backLabel="Volver a la opción nueva"
-        context="Para la opción nueva"
-        busy={newFood.busy}
-        error={newFood.error}
-        onSubmit={(_, input) => void newFood.save(input)}
-        onCancel={newFood.cancel}
-      />
+      <>
+        <QuickFoodForm
+          initial={quickFoodDraft({ name: newFood.prefill.name, mercadonaProduct: newFood.prefill.product ?? null, skipNameSearch: newFood.prefill.manual })}
+          backLabel="Volver a la opción nueva"
+          context="Para la opción nueva"
+          busy={newFood.busy}
+          error={newFood.error}
+          onSubmit={(_, input) => void newFood.save(input)}
+          onCancel={newFood.cancel}
+        />
+        {leaveGuard}
+      </>
     )
   }
 
   if (dishDraft && catalog) {
     return (
-      <DishEditor
-        householdId={householdId}
-        foods={catalog.foods}
-        onFoodAdded={addFood}
-        draft={dishDraft}
-        setDraft={(update) => setDishDraft((current) => current && update(current))}
-        top={
-          <>
-            <BackButton onClick={askLeaveDish} label="Volver a la opción" />
-            <header className="pb-4">
-              <h1 className="text-display">{editing ? 'Editar plato' : 'Nuevo plato'}</h1>
-              <p className="text-body text-muted-foreground [overflow-wrap:anywhere]">
-                {optionName ? `Para la opción «${optionName}»` : 'Para la opción nueva'}
-              </p>
-            </header>
-          </>
-        }
-        error={dishError}
-        saving={dishSaving}
-        submitLabel="Guardar plato y volver"
-        savingLabel="Guardando…"
-        onSubmit={(event) => void submitDish(event)}
-        saveBarExtra={
-          <Button type="button" variant="outline" onClick={askLeaveDish}>
-            Cancelar
-          </Button>
-        }
-        after={
-          discarding && (
-            <div
-              ref={dishDiscard}
-              tabIndex={-1}
-              role="group"
-              aria-label="Descartar plato"
-              className="flex flex-col gap-2 rounded-inner bg-secondary p-2.5 outline-none"
-            >
-              <p className="text-body font-[650]">{editing ? '¿Descartar los cambios del plato?' : '¿Descartar el plato?'}</p>
-              <p className="text-label font-normal text-muted-foreground">Lo escrito no se guardará.</p>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="destructive" className="flex-1 whitespace-nowrap" onClick={leaveDish}>
-                  Descartar plato
-                </Button>
-                <Button type="button" variant="outline" className="flex-1 whitespace-nowrap" onClick={() => setDiscarding(false)}>
-                  Seguir editando
-                </Button>
+      <>
+        <DishEditor
+          householdId={householdId}
+          foods={catalog.foods}
+          onFoodAdded={addFood}
+          draft={dishDraft}
+          setDraft={(update) => setDishDraft((current) => current && update(current))}
+          top={
+            <>
+              <BackButton onClick={askLeaveDish} label="Volver a la opción" />
+              <header className="pb-4">
+                <h1 className="text-display">{editing ? 'Editar plato' : 'Nuevo plato'}</h1>
+                <p className="text-body text-muted-foreground [overflow-wrap:anywhere]">
+                  {optionName ? `Para la opción «${optionName}»` : 'Para la opción nueva'}
+                </p>
+              </header>
+            </>
+          }
+          error={dishError}
+          saving={dishSaving}
+          submitLabel="Guardar plato y volver"
+          savingLabel="Guardando…"
+          onSubmit={(event) => void submitDish(event)}
+          saveBarExtra={
+            <Button type="button" variant="outline" onClick={askLeaveDish}>
+              Cancelar
+            </Button>
+          }
+          after={
+            discarding && (
+              <div
+                ref={dishDiscard}
+                tabIndex={-1}
+                role="group"
+                aria-label="Descartar plato"
+                className="flex flex-col gap-2 rounded-inner bg-secondary p-2.5 outline-none"
+              >
+                <p className="text-body font-[650]">{editing ? '¿Descartar los cambios del plato?' : '¿Descartar el plato?'}</p>
+                <p className="text-label font-normal text-muted-foreground">Lo escrito no se guardará.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="destructive" className="flex-1 whitespace-nowrap" onClick={leaveDish}>
+                    Descartar plato
+                  </Button>
+                  <Button type="button" variant="outline" className="flex-1 whitespace-nowrap" onClick={() => setDiscarding(false)}>
+                    Seguir editando
+                  </Button>
+                </div>
               </div>
-            </div>
-          )
-        }
-      />
+            )
+          }
+        />
+        {leaveGuard}
+      </>
     )
   }
 
@@ -464,7 +489,7 @@ export function OwnOptionForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <BackButton onClick={onCancel} label={backLabel} />
+      <BackButton onClick={cancel} label={backLabel} />
       <header>
         <h1 ref={heading} tabIndex={-1} className="text-display outline-none">
           {title}
@@ -545,7 +570,11 @@ export function OwnOptionForm({
                     type="button"
                     variant="outline"
                     className="min-w-fit flex-1 whitespace-nowrap"
-                    onClick={() => onEditExisting(existing)}
+                    onClick={() => {
+                      // Elegir la que ya existe descarta lo escrito a propósito.
+                      leaving.current = true
+                      onEditExisting(existing)
+                    }}
                   >
                     Editar la existente
                   </Button>
@@ -696,7 +725,7 @@ export function OwnOptionForm({
               {saving ? savingLabel : submitLabel}
             </Button>
             {cancelButton && (
-              <Button type="button" variant="outline" onClick={onCancel}>
+              <Button type="button" variant="outline" onClick={cancel}>
                 Cancelar
               </Button>
             )}
@@ -704,6 +733,18 @@ export function OwnOptionForm({
           {footer}
         </form>
       )}
+      {asking && (
+        <LeaveConfirm
+          question="¿Salir sin guardar la opción?"
+          onStay={() => setAsking(false)}
+          onLeave={() => {
+            leaving.current = true
+            onCancel()
+          }}
+          className="sticky bottom-24 z-10"
+        />
+      )}
+      {leaveGuard}
     </div>
   )
 }

@@ -66,6 +66,7 @@ const title = () => screen.getByRole('heading', { name: 'Cómo ha ido' })
 
 describe('BalancePage', () => {
   beforeEach(() => {
+    localStorage.clear()
     Object.values(mocks).forEach((mock) => mock.mockReset())
     accept.mockReset().mockResolvedValue(true)
     decline.mockReset().mockResolvedValue(true)
@@ -94,6 +95,17 @@ describe('BalancePage', () => {
     expect(screen.getByRole('heading', { name: 'Semana a semana' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Volver' }))
     expect(screen.getByRole('img', { name: 'Paso 3 de 5' })).toBeInTheDocument()
+  })
+
+  it('al volver a entrar el mismo día sigue en el paso y con lo que se escribió', async () => {
+    localStorage.setItem(
+      'taper:balance-draft:' + DANIEL.userId,
+      JSON.stringify({ day: TODAY, step: 4, answers: { hunger: 1, energy: null, digestion: null, note: 'A medias' } }),
+    )
+    setup()
+
+    await screen.findByRole('img', { name: 'Paso 5 de 5' })
+    expect(screen.getByRole('textbox', { name: /Nota/ })).toHaveValue('A medias')
   })
 
   it('en el primer paso, atrás sale a Progreso', async () => {

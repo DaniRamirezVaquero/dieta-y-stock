@@ -4,17 +4,27 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { Field } from '@/components/Field'
 import { ReviewSkeleton } from '@/components/screenSkeletons'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { PageHeader } from '@/components/PageHeader'
+import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatDayInline, todayISO } from '@/lib/dates'
 import { parseDecimal } from '@/lib/decimal'
 import { GIRTH_FIELDS, type GirthKey } from '@/lib/girths'
+import { formatNumber } from '@/lib/nutrition'
 import { compressImage } from '@/lib/imageCompress'
 import { saveMeasurement, saveNextReview, validateMeasurement, type Measurement } from '@/lib/profiles'
 import { POSE_INLINE, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
 import { savePhoto } from '@/lib/progressPhotosData'
-import { buildReviewDraft, defaultNextReview, type GirthsInput, type TanitaInput } from '@/lib/review'
+import {
+  buildReviewDraft,
+  defaultNextReview,
+  lastDevice,
+  type GirthsInput,
+  type ReviewDevice,
+  type TanitaInput,
+} from '@/lib/review'
 import { PERSON_PARAM, progressPath } from '@/routes/paths'
 import { cn } from '@/lib/utils'
 import { VisitCheckbox } from '@/pages/profile/VisitCheckbox'
@@ -23,7 +33,7 @@ import { useProgressData } from './useProgressData'
 
 type Step = 'tanita' | 'girths' | 'photos' | 'done'
 const STEP_INDEX: Record<Step, number> = { tanita: 1, girths: 2, photos: 3, done: 3 }
-const STEP_TITLE: Record<Step, string> = { tanita: 'Tanita', girths: 'Perímetros', photos: 'Fotos', done: 'Listo' }
+const STEP_TITLE: Record<Step, string> = { tanita: 'Báscula', girths: 'Perímetros', photos: 'Fotos', done: 'Listo' }
 
 type TanitaKey = 'weight' | 'bodyFat' | 'muscle' | 'water' | 'visceral' | 'bone'
 const TANITA_FIELDS: ReadonlyArray<{ key: TanitaKey; label: string }> = [
@@ -34,6 +44,23 @@ const TANITA_FIELDS: ReadonlyArray<{ key: TanitaKey; label: string }> = [
   { key: 'visceral', label: 'Visceral' },
   { key: 'bone', label: 'Masa ósea (kg)' },
 ]
+
+const PREVIOUS_STEP: Record<Step, Step | null> = { tanita: null, girths: 'tanita', photos: 'girths', done: 'photos' }
+const DEVICE_OPTIONS: ReadonlyArray<{ value: ReviewDevice; label: string }> = [
+  { value: 'tanita', label: 'Tanita' },
+  { value: 'renpho', label: 'RENPHO' },
+]
+const NOT_A_NUMBER = 'Hay una cifra que no es un número. Usa solo cifras, con coma o punto.'
+// Un peso cualquiera dentro de rango, para validar el resto de cifras cuando aún no se ha apuntado el peso.
+const PROBE_WEIGHT_KG = 70
+const HEADER_BUTTON =
+  'inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring'
+
+// «785» → «¿Querías decir 78,5?»: la coma olvidada es el error habitual.
+function weightHint(weight: number | null): string {
+  if (weight === null || weight < 300) return ''
+  return ` ¿Querías decir ${formatNumber(weight / 10, 1)}?`
+}
 
 // Vacío → null; texto que no es un número → NaN, para que la validación lo rechace.
 const optionalNumber = (text: string): number | null => (text.trim() === '' ? null : (parseDecimal(text) ?? Number.NaN))
@@ -75,10 +102,15 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
   const fileInput = useRef<HTMLInputElement>(null)
   const todayMeasurement = measurements.find((item) => item.measuredOn === today) ?? null
   const [visit, setVisit] = useState(todayMeasurement?.visit ?? false)
+  const [device, setDevice] = useState<ReviewDevice>(() => lastDevice(measurements))
+  // Lo escrito tal como se guardó: si no coincide, salir de la revisión pregunta antes.
+  const [savedText, setSavedText] = useState<string | null>(null)
+  const typed = JSON.stringify([tanita, girths])
+  const dirty = [...Object.values(tanita), ...Object.values(girths)].some((value) => value.trim() !== '') && typed !== savedText
 
   // Guarda lo apuntado en los pasos 1 y 2 en una sola medida del día; si no se apuntó nada, no hay medida.
-  async function commitMeasurements(withGirths: boolean): Promise<boolean> {
-    const tanitaInput: TanitaInput = {
+  function tanitaValues(): TanitaInput {
+    return {
       weightKg: optionalNumber(tanita.weight),
       bodyFatPct: optionalNumber(tanita.bodyFat),
       muscleMassKg: optionalNumber(tanita.muscle),
@@ -86,13 +118,17 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       visceralFat: optionalNumber(tanita.visceral),
       boneMassKg: optionalNumber(tanita.bone),
     }
+  }
+
+  async function commitMeasurements(withGirths: boolean): Promise<boolean> {
+    const tanitaInput = tanitaValues()
     const girthInput = Object.fromEntries(GIRTH_FIELDS.map(({ key }) => [key, withGirths ? optionalNumber(girths[key]) : null])) as GirthsInput
     const fallbackWeight = optionalNumber(extraWeight)
     if (hasNaN([...Object.values(tanitaInput), ...Object.values(girthInput), fallbackWeight])) {
-      setError('Hay una cifra que no es un número. Usa solo cifras, con coma o punto.')
+      setError(NOT_A_NUMBER)
       return false
     }
-    const result = buildReviewDraft(todayMeasurement, tanitaInput, girthInput, today, fallbackWeight, visit)
+    const result = buildReviewDraft(todayMeasurement, tanitaInput, girthInput, today, fallbackWeight, visit, device)
     if (result.kind === 'nothing') return true
     if (result.kind === 'needsWeight') {
       // Si solo faltaba el peso para la marca de visita, un segundo «Saltar» sigue sin guardarla.
@@ -123,7 +159,9 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     setError(null)
     const ok = await commitMeasurements(!skip)
     setBusy(false)
-    if (ok) setStep('photos')
+    if (!ok) return
+    setSavedText(typed)
+    setStep('photos')
   }
 
   function leaveTanita(skip: boolean) {
@@ -132,8 +170,29 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       setTanita({ weight: '', bodyFat: '', muscle: '', water: '', visceral: '', bone: '' })
       // Saltar el paso no marca (ni desmarca) la visita.
       setVisit(todayMeasurement?.visit ?? false)
+    } else {
+      // Cada paso se valida al salir de él: un dedazo se corrige donde se ha escrito.
+      const problem = tanitaProblem()
+      if (problem) {
+        setError(problem)
+        return
+      }
     }
     setStep('girths')
+  }
+
+  function tanitaProblem(): string | null {
+    const input = tanitaValues()
+    if (hasNaN(Object.values(input))) return NOT_A_NUMBER
+    const result = buildReviewDraft(todayMeasurement, input, null, today, PROBE_WEIGHT_KG, visit, device)
+    if (result.kind !== 'draft') return null
+    const { error: invalid } = validateMeasurement(result.draft, today)
+    return invalid ? invalid.message + weightHint(input.weightKg) : null
+  }
+
+  function goBack(to: Step) {
+    setError(null)
+    setStep(to)
   }
 
   function nextPose(from: Pose, done: Pose[]) {
@@ -177,6 +236,8 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
 
   const subtitle = step === 'done' ? `${formatDayInline(today)}` : `Paso ${STEP_INDEX[step]} de 3 · ${step === 'girths' ? 'solo lo que midas' : formatDayInline(today)}`
 
+  const previous = PREVIOUS_STEP[step]
+
   return (
     <>
       <PageHeader
@@ -184,13 +245,15 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
         subtitle={subtitle}
         person={undefined}
         action={
-          <Link
-            to={progressPath(userId)}
-            aria-label="Salir de la revisión"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-          >
-            <ArrowLeft className="size-5" strokeWidth={1.9} aria-hidden />
-          </Link>
+          previous ? (
+            <button type="button" aria-label="Paso anterior" disabled={busy} onClick={() => goBack(previous)} className={HEADER_BUTTON}>
+              <ArrowLeft className="size-5" strokeWidth={1.9} aria-hidden />
+            </button>
+          ) : (
+            <Link to={progressPath(userId)} aria-label="Salir de la revisión" className={HEADER_BUTTON}>
+              <ArrowLeft className="size-5" strokeWidth={1.9} aria-hidden />
+            </Link>
+          )
         }
       />
       <div className="flex flex-col gap-3">
@@ -199,13 +262,15 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
           <>
             <VisitCheckbox checked={visit} onChange={setVisit} />
             <Card>
-              <p className="text-label font-normal text-muted-foreground">Lo que marca la Tanita hoy, {name}. Lo vacío no se guarda.</p>
+              <Segmented label="Báscula" options={DEVICE_OPTIONS} value={device} onChange={setDevice} />
+              <p className="text-label font-normal text-muted-foreground">Lo que marca la báscula hoy, {name}. Lo vacío no se guarda.</p>
               <div className="grid grid-cols-2 gap-2">
                 {TANITA_FIELDS.map(({ key, label }) => (
                   <Field key={key} label={label} type="text" inputMode="decimal" className="tabular-nums" value={tanita[key]} onChange={(event) => setTanita((current) => ({ ...current, [key]: event.target.value }))} />
                 ))}
               </div>
             </Card>
+            <Alert error={error} />
             <Actions skipLabel="Saltar" nextLabel="Siguiente" busy={busy} onSkip={() => leaveTanita(true)} onNext={() => leaveTanita(false)} />
           </>
         )}
@@ -292,6 +357,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
           </>
         )}
       </div>
+      <LeaveGuard when={() => dirty} question="¿Salir de la revisión sin guardar las medidas?" />
     </>
   )
 }
@@ -318,7 +384,7 @@ function Actions({ skipLabel, nextLabel, busy, onSkip, onNext }: { skipLabel: st
   )
 }
 
-// El asistente de la revisión de cada 2 semanas: Tanita → perímetros → 3 fotos. Cada paso se puede saltar.
+// El asistente de la revisión de cada 2 semanas: báscula → perímetros → 3 fotos. Cada paso se puede saltar.
 export function ReviewPage() {
   const auth = useAuth()
   const [params] = useSearchParams()

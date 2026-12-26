@@ -163,9 +163,9 @@ describe('para la interfaz', () => {
 
   it('exclusionUse cuenta los platos y dice si es principal', () => {
     const day = view()
-    expect(exclusionUse([diet], day.catalog, FOODS.pollo.id)).toEqual({ dishCount: 1, isMain: true })
-    expect(exclusionUse([diet], day.catalog, FOODS.yogur.id)).toEqual({ dishCount: 1, isMain: false })
-    expect(exclusionUse([diet], day.catalog, FOODS.whey.id)).toEqual({ dishCount: 0, isMain: false })
+    expect(exclusionUse([diet], day.catalog, FOODS.pollo.id)).toEqual({ dishCount: 1, isMain: true, role: 'main_protein', mainCount: 1 })
+    expect(exclusionUse([diet], day.catalog, FOODS.yogur.id)).toEqual({ dishCount: 1, isMain: false, role: null, mainCount: 0 })
+    expect(exclusionUse([diet], day.catalog, FOODS.whey.id)).toEqual({ dishCount: 0, isMain: false, role: null, mainCount: 0 })
   })
 
   it('exclusionPreview da los gramos antes y después y la diferencia', () => {

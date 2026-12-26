@@ -15,7 +15,8 @@ export function mealChanges(view: DayView, userId: string, meal: MealType): Entr
   return entry ? entryChanges(entry, view.catalog) : { removed: [], replaced: [] }
 }
 
-type Appearance = { key: string; name: string; isMain: boolean; diet: Diet; slot: DietSlot; option: DietOption }
+export type MainRole = 'main_protein' | 'main_carb'
+type Appearance = { key: string; name: string; isMain: boolean; role: MainRole | null; diet: Diet; slot: DietSlot; option: DietOption }
 
 const itemName = (item: DietItem, catalog: Catalog) => (item.dishId === null ? item.name : (catalog.dishes.get(item.dishId)?.name ?? item.name))
 
@@ -29,14 +30,17 @@ function appearances(diets: Diet[], catalog: Catalog, foodId: string): Appearanc
     if (slot.isFree) continue
     for (const option of slot.options.filter((item) => !item.archived)) {
       for (const item of option.items) {
-        const ofItem = item.dishId === null
-          ? (item.foodId === foodId ? [Boolean(item.mainRole)] : [])
-          : (catalog.dishes.get(item.dishId)?.ingredients ?? []).filter((ingredient) => ingredient.foodId === foodId).map((ingredient) => isMainRole(ingredient.role))
+        const ofItem: Array<MainRole | null> = item.dishId === null
+          ? (item.foodId === foodId ? [(item.mainRole as MainRole | null | undefined) ?? null] : [])
+          : (catalog.dishes.get(item.dishId)?.ingredients ?? [])
+              .filter((ingredient) => ingredient.foodId === foodId)
+              .map((ingredient) => (isMainRole(ingredient.role) ? (ingredient.role as MainRole) : null))
         if (ofItem.length === 0) continue
         const key = item.dishId ?? `${slot.meal}:${option.name}`
         const previous = found.get(key)
-        const isMain = ofItem.some(Boolean) || (previous?.isMain ?? false)
-        found.set(key, previous ? { ...previous, isMain } : { key, name: itemName(item, catalog), isMain, diet, slot, option })
+        const role = ofItem.find((value) => value !== null) ?? previous?.role ?? null
+        const isMain = role !== null
+        found.set(key, previous ? { ...previous, isMain, role } : { key, name: itemName(item, catalog), isMain, role, diet, slot, option })
       }
     }
   }
@@ -44,9 +48,28 @@ function appearances(diets: Diet[], catalog: Catalog, foodId: string): Appearanc
 }
 
 // En cuántos platos sale y si en alguno es principal (entonces el sustituto es obligatorio).
-export function exclusionUse(diets: Diet[], catalog: Catalog, foodId: string): { dishCount: number; isMain: boolean } {
+export function exclusionUse(diets: Diet[], catalog: Catalog, foodId: string): { dishCount: number; isMain: boolean; role: MainRole | null; mainCount: number } {
   const found = appearances(diets, catalog, foodId)
-  return { dishCount: found.length, isMain: found.some((item) => item.isMain) }
+  const mains = found.filter((item) => item.isMain)
+  return { dishCount: found.length, isMain: mains.length > 0, role: mains[0]?.role ?? null, mainCount: mains.length }
+}
+
+export const lowerFirst = (text: string): string => text.charAt(0).toLocaleLowerCase('es') + text.slice(1)
+
+const joined = (names: string[], last: string) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} ${last} ${names[names.length - 1]}` : (names[0] ?? ''))
+
+// «Sin champiñones ni cebolla» y «Con pechuga de pollo en vez de salmón».
+export function changeLines({ removed, replaced }: EntryChanges): string[] {
+  return [
+    ...(removed.length > 0 ? [`Sin ${joined(removed.map(lowerFirst), 'ni')}`] : []),
+    ...replaced.map(({ from, to }) => `Con ${lowerFirst(to)} en vez de ${lowerFirst(from)}`),
+  ]
+}
+
+export const kcalDiffText = (diff: number): string => {
+  const rounded = Math.round(diff)
+  if (rounded === 0) return 'Mismas kcal'
+  return `${Math.abs(rounded)} kcal ${rounded < 0 ? 'menos' : 'más'}`
 }
 
 export type ExclusionPreview = {
@@ -61,6 +84,7 @@ export type ExclusionPreview = {
   // Diferencia de la comida entera (después − antes); null sin objetivo y sin cantidades.
   kcalDiff: number | null
   proteinDiff: number | null
+  carbsDiff: number | null
 }
 
 type PreviewInput = {
@@ -116,6 +140,7 @@ export function exclusionPreview({ view, userId, diets, foodId, substituteFoodId
       toGrams: substituted === null ? null : substituted - (already ?? 0),
       kcalDiff: diff('kcal'),
       proteinDiff: diff('protein'),
+      carbsDiff: diff('carbs'),
     }
   })
 }

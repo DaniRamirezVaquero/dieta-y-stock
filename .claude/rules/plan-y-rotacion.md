@@ -52,3 +52,4 @@ paths:
 - Quien cargue un `DayData` debe traer `fetchFoodExclusions` y fallar si falla: sin ellas se apuntaría y compraría lo que no come.
 - «Para la nevera» no las usa.
 
+- Pantallas: la lista vive en `/mas/perfil/:userId/no-como` (en el perfil solo una fila de altura fija); la hoja es `pages/exclusions/ExclusionFlow` y la usan la lista, la ficha del alimento («Quién no lo come») y «No lo como nunca…» al confirmar. Un principal exige sustituto y no se marca algo que ya es sustituto de otra suya.

@@ -39,7 +39,10 @@ export function SearchOptionRows<T extends string>({ section, separated, value, 
               >
                 {option.icon === 'plus' && <Plus className="size-5 shrink-0" strokeWidth={1.9} aria-hidden />}
                 {media}
-                <span className="min-w-0 flex-1">{option.label}</span>
+                <span className="min-w-0 flex-1">
+                  {option.label}
+                  {option.detail && <span className="block text-label font-normal text-muted-foreground">{option.detail}</span>}
+                </span>
                 {selected && <Check className="size-5 shrink-0 text-primary" strokeWidth={1.9} aria-hidden />}
               </button>
             </li>

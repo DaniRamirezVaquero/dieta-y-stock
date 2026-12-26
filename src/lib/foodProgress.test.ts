@@ -8,7 +8,7 @@ import { buildFoodReport, type Part } from './foodProgress'
 
 const TODAY = '2026-12-17'
 const USER = 'u1'
-const TARGET = { kcal: 2000, proteinG: 140, proteinMinG: 120, carbsG: 200, fatG: 66 }
+const TARGET = { kcal: 2000, bmrKcal: 1700, proteinG: 140, proteinMinG: 120, carbsG: 200, fatG: 66 }
 const MEALS: MealType[] = ['lunch', 'dinner']
 
 // Una vista mínima: dos comidas que piden confirmación y una persona con objetivo.
@@ -114,7 +114,7 @@ describe('buildFoodReport', () => {
 
   it('entreno común solo si hay Health Connect y todos los días por debajo del objetivo eran de entreno', () => {
     const rows = (days: number[]): DailyActivity[] =>
-      Array.from({ length: 10 }, (_, i) => ({ userId: USER, day: D(1 + i), activeKcal: days.includes(1 + i) ? 900 : 300, totalKcal: null, steps: null }))
+      Array.from({ length: 10 }, (_, i) => ({ userId: USER, day: D(1 + i), activeKcal: null, totalKcal: days.includes(1 + i) ? 3200 : 2100, steps: null }))
     const confirmations = [...day(D(5), 100), ...day(D(6), 100)]
     const train = report(confirmations, { activity: rows([5, 6]), period: 'month' })
     const mixed = report(confirmations, { activity: rows([5]), period: 'month' })

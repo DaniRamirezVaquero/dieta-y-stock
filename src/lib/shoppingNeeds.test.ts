@@ -207,6 +207,26 @@ describe('computeNeeds', () => {
       expect(result.byWeek.get('2026-11-09')?.get(FOODS.zanahoria.id)).toBeUndefined()
     })
 
+    it('una tanda que se come la semana siguiente se compra entera para el día de cocinar', () => {
+      const batch: CookingBatch = {
+        id: 'b9',
+        dishId: lunchDish.id,
+        cookOn: '2026-11-08',
+        meals: [{ date: '2026-11-08', meal: 'lunch' }, { date: '2026-11-09', meal: 'lunch' }],
+      }
+      const both = days(['2026-11-08', '2026-11-09'], [batch])
+      const whole = compute(both, { batches: [batch], until: '2026-11-08' })
+      expect(grams(whole, FOODS.pollo.id)).toBeCloseTo(2 * (grams(compute([both[0]]), FOODS.pollo.id) as number))
+      expect(whole.byWeek.get('2026-11-09')).toBeUndefined()
+      // Y la semana siguiente ya no lo vuelve a pedir.
+      expect(grams(compute([both[1]], { batches: [batch], from: '2026-11-09' }), FOODS.pollo.id) ?? 0).toBe(0)
+    })
+
+    it('lo añadido a una comida también se pide', () => {
+      const additions = [{ id: 'a1', date: DAY, meal: 'lunch' as const, userId: 'u1', foodId: FOODS.pan.id, grams: 100, kind: 'protein' as const }]
+      expect(grams(compute([view(dayData({ additions }))]), FOODS.pan.id)).toBe((grams(compute([view()]), FOODS.pan.id) ?? 0) + 100)
+    })
+
     it('un plato preparado cubre solo las comidas que alcanza, también entre semanas', () => {
       const result = compute(days(['2026-11-06', '2026-11-09']), { prepared: new Map([[lunchDish.id, 2]]) })
       expect(result.coveredMeals).toHaveLength(1)

@@ -488,22 +488,6 @@ export const ProfileSkeleton = () => (
 
 // --- Apartados dentro de una tarjeta ya pintada ---
 
-export const ProteinWeekSkeleton = () => (
-  <SkeletonFrame variant="protein-week">
-    <div className="flex flex-col gap-3">
-      <Bar className="h-11 w-40" />
-      <div className="grid grid-cols-3 gap-2.5">
-        {range(3).map((figure) => (
-          <span key={figure} className="flex flex-col gap-1">
-            <SoftBar className="h-4 w-3/4" />
-            <Bar className="h-6 w-1/2" />
-          </span>
-        ))}
-      </div>
-    </div>
-  </SkeletonFrame>
-)
-
 export const AwayRulesSkeleton = () => (
   <SkeletonFrame variant="away-rules">
     <Lines rows={2} />

@@ -45,7 +45,7 @@ export function WeightChart({ series, today, person, name, period, onPeriodChang
         >
           {shown.map((point) => (
             <g key={point.day}>
-              <circle cx={scale.x(point.day)} cy={scale.y(point.weightKg)} r={3} className="fill-muted-foreground/40">
+              <circle cx={scale.x(point.day)} cy={scale.y(point.weightKg)} r={3} className="fill-muted-foreground/70">
                 <title>{`${formatDayRecent(point.day, today)}: ${formatDecimal(point.weightKg)} kg${point.tanita ? ' (Tanita)' : ''}`}</title>
               </circle>
               {point.tanita && <circle cx={scale.x(point.day)} cy={scale.y(point.weightKg)} r={5} fill="none" className="stroke-foreground" strokeWidth={1.5} />}
@@ -58,7 +58,7 @@ export function WeightChart({ series, today, person, name, period, onPeriodChang
             <>
               <circle cx={scale.x(last.day)} cy={scale.y(last.trendKg)} r={4.5} className={cn(fillColor, 'stroke-card')} strokeWidth={2} />
               <text x={scale.x(last.day) - 8} y={scale.y(last.trendKg) - 10} textAnchor="end" className="fill-foreground text-[12px] font-bold tabular-nums">
-                {formatDecimal(last.trendKg)}
+                {formatDecimal(last.trendKg)} kg
               </text>
             </>
           )}
@@ -68,8 +68,8 @@ export function WeightChart({ series, today, person, name, period, onPeriodChang
       )}
       <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label font-normal text-muted-foreground">
         <li className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="size-2 rounded-full bg-muted-foreground/40" />
-          Pesaje del día
+          <span aria-hidden className="size-2 rounded-full bg-muted-foreground/70" />
+          Pesaje del día (kg)
         </li>
         <li className="inline-flex items-center gap-1.5">
           {showTrend ? (

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
-import { FEELINGS, LEVEL_LABEL, levelText, NOTE_MAX, type Level, type ProgressReview, type ReviewAnswers } from '@/lib/progressFeelings'
+import { FEELINGS, levelText, NOTE_MAX, type Level, type ProgressReview, type ReviewAnswers } from '@/lib/progressFeelings'
 import { saveProgressReview, skipProgressReview } from '@/lib/progressReviews'
 import { cn } from '@/lib/utils'
 
@@ -41,8 +41,8 @@ export function FeelingsStep({ householdId, userId, today, current, previous, on
     <>
       <Card className="gap-4">
         <h2 className="text-title text-balance">¿Cómo te has encontrado?</h2>
-        {FEELINGS.map(({ key, label }) => {
-          const before = levelText(previous?.[key] ?? null)
+        {FEELINGS.map(({ key, label, levels }) => {
+          const before = levelText(key, previous?.[key] ?? null)
           return (
             <div key={key} className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -62,7 +62,7 @@ export function FeelingsStep({ householdId, userId, today, current, previous, on
                       answers[key] === level ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
                     )}
                   >
-                    {LEVEL_LABEL[level]}
+                    {levels[level]}
                   </button>
                 ))}
               </div>

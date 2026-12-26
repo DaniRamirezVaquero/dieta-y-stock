@@ -189,7 +189,7 @@ describe('PendingPage', () => {
       expect(lunch).toHaveTextContent('FaltanDanielyLaura')
       expect(lunch).toHaveAttribute('href', '/?dia=2026-11-02&comida=lunch&vista=casa')
       expect(screen.getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/?vista=casa')
-      expect(screen.getByRole('link', { name: 'Resolver varios días' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Apuntar varios días' })).toHaveAttribute(
         'href',
         '/pendientes/varios-dias?vista=casa',
       )
@@ -230,7 +230,7 @@ describe('PendingPage', () => {
 
     expect(await screen.findByText('Todo al día')).toBeInTheDocument()
     expect(screen.getByText('¿Varios días sin apuntar?')).toBeInTheDocument()
-    const link = screen.getByRole('link', { name: 'Resolver varios días' })
+    const link = screen.getByRole('link', { name: 'Apuntar varios días' })
     expect(link).toHaveAttribute('href', '/pendientes/varios-dias?quien=yo')
   })
 

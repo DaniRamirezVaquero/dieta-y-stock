@@ -6,7 +6,9 @@ import { SelectField } from '@/components/SelectField'
 import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { formatDecimal, parseDecimal } from '@/lib/decimal'
+import { ACTIVITY_MIN_DAYS, ACTIVITY_WINDOW_DAYS } from '@/lib/activity'
+import { formatDay } from '@/lib/dates'
+import { formatDecimal, formatSigned, parseDecimal } from '@/lib/decimal'
 import { DEFAULT_LUNCH_SHARE_PCT, DEFAULT_PROTEIN_MIN_G_PER_KG, FAT_G_PER_KG, GOAL_ADJUSTMENT_PCT, PROTEIN_G_PER_KG, type Profile } from '@/lib/profiles'
 import {
   DEFAULT_FAT_G_PER_KG,
@@ -40,8 +42,8 @@ import { RecommendedPanel } from './RecommendedPanel'
 // El factor mide el día entero: unas horas de gimnasio no compensan un día sentado.
 const ACTIVITY_HINT = 'Cuenta todo el día, no solo el gimnasio.'
 export const ACTIVITY_HINT_WITH_HEALTH = 'Se usa mientras falten datos de actividad.'
-const HEALTH_ACTIVITY_LABEL = 'Usar mi actividad real (Health Connect)'
-export const HEALTH_ACTIVITY_HINT = 'Con datos de al menos 4 de los últimos 7 días; si no, se usa el nivel de actividad.'
+const HEALTH_ACTIVITY_LABEL = 'Usar la actividad real (Health Connect)'
+export const HEALTH_ACTIVITY_HINT = `Con datos de al menos ${ACTIVITY_MIN_DAYS} de los últimos ${ACTIVITY_WINDOW_DAYS} días; si no, se usa el nivel de actividad.`
 const SEX_HINT = 'Elige una opción: la fórmula de tu gasto cambia según el sexo.'
 export const SEX_MISSING = 'Falta elegir el sexo.'
 
@@ -95,10 +97,14 @@ type ProfileFormProps = {
   foodsFailed?: boolean
   // #72: el objetivo (sin etapas) que saldría con ese borrador; sin ella no hay vista del cálculo ni aviso de basal.
   statusFor?: (draft: Profile) => TargetStatus
+  // La etapa que manda hoy, si la hay: lo que se cambie aquí cuenta cuando acabe.
+  stage?: { name: string; endsOn: string | null; kcal: number } | null
+  // La corrección de kcal vigente: cambiar de modo la quita.
+  correctionKcal?: number
 }
 
 // #186: el perfil guardado se ve resumido por grupos y cada uno se edita en su sitio; uno nuevo pide solo lo necesario.
-export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed, statusFor }: ProfileFormProps) {
+export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed, statusFor, stage = null, correctionKcal = 0 }: ProfileFormProps) {
   const errorId = useId()
   const healthHintId = useId()
   const [form, setForm] = useState<FormState>(() => formOf(profile))
@@ -298,8 +304,19 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
   const fields: Record<GroupId, () => ReactNode> = {
     goal: () => (
       <>
+        {stage && (
+          <p role="status" className="rounded-inner bg-warning-soft px-3 py-2.5 text-body text-warning-foreground [overflow-wrap:anywhere]">
+            Ahora manda la etapa «{stage.name}»{stage.endsOn ? `, hasta el ${formatDay(stage.endsOn)}` : ''}: {formatDecimal(stage.kcal, 0)} kcal. Lo que
+            cambies aquí contará cuando acabe.
+          </p>
+        )}
         {goalSelector}
         <Segmented label="Cómo se calcula" showLabel inPanel options={MODE_OPTIONS} value={mode} onChange={chooseMode} />
+        {correctionKcal !== 0 && savedMode !== null && mode !== savedMode && (
+          <p role="status" className="text-label font-normal text-muted-foreground tabular-nums">
+            Al cambiar de modo se quita tu corrección de {formatSigned(correctionKcal, 0)} kcal.
+          </p>
+        )}
         {mode === 'recommended' ? (
           <RecommendedPanel status={status} sexChosen={sex !== ''} />
         ) : (
@@ -449,7 +466,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
                   <p className="text-body font-[650] tabular-nums">¿Guardar {formatDecimal(status.target.kcal, 0)} kcal al día?</p>
                   <p className="text-body tabular-nums">
                     Son {formatDecimal(status.target.bmrKcal - status.target.kcal, 0)} menos que tu basal ({formatDecimal(status.target.bmrKcal, 0)}), lo
-                    que gasta tu cuerpo en reposo. Verás un aviso en tu objetivo mientras siga así.
+                    que gasta tu cuerpo en reposo.{stage ? '' : ' Verás un aviso en tu objetivo mientras siga así.'}
                   </p>
                   <div className="flex gap-2">
                     <Button type="button" className="min-h-11 flex-1" disabled={saving} onClick={() => void save()}>

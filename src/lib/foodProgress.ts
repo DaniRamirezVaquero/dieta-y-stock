@@ -11,7 +11,7 @@ import { plannedMealMacros } from '@/lib/mealIntake'
 import type { Macros } from '@/lib/nutrition'
 import { completeDaysOf } from '@/lib/proteinWeekData'
 import { needsConfirmation } from '@/lib/pendingMeals'
-import { targetFit } from '@/lib/targetTolerance'
+import { belowProteinTarget, targetFit } from '@/lib/targetTolerance'
 import type { DailyTarget } from '@/lib/targets'
 
 // Pestaña «Comida» de «Progreso» (fase 38, absorbida por la 43). Todo es lógica pura sobre lo que ya lee `loadRange`:
@@ -59,6 +59,9 @@ export type FoodReport = {
   patterns: Pattern[]
   meals: MealShare[]
 }
+
+// Se juzga la cifra redondeada que se lee.
+export const lowProtein = (protein: number, targetG: number): boolean => belowProteinTarget(Math.round(protein), Math.round(targetG))
 
 // Cifra redondeada con separador de miles: 1988 → «1.988».
 export const num = (value: number): string => formatDecimal(Math.round(value), 0)
@@ -148,7 +151,7 @@ function averageTarget(days: FoodDay[], fallback: FoodDay[]): FoodTargets | null
   }
 }
 
-// Qué tienen en común los días bajo el mínimo: solo lo que comparten todos.
+// Qué tienen en común los días por debajo del objetivo: solo lo que comparten todos.
 function commonText(low: FoodDay[]): string {
   const items: string[] = []
   if (low.every((day) => day.away.length > 0)) {
@@ -163,7 +166,7 @@ function commonText(low: FoodDay[]): string {
 
 function lowDaysPatterns(low: FoodDay[], withMonth: boolean): Pattern[] {
   const names = low.map((day) => `${dayName(day.date, withMonth)}, ${Math.round(day.eaten?.protein ?? 0)} g`)
-  const lead = low.length === 1 ? '1 día bajo el mínimo' : `${low.length} días bajo el mínimo`
+  const lead = low.length === 1 ? '1 día por debajo del objetivo' : `${low.length} días por debajo del objetivo`
   const patterns: Pattern[] = [
     { kind: 'low', parts: [{ text: lead, bold: true }, { text: ` (${low.length > NAMED_DAYS ? joinNames(names) : names.join('; ')}). ${commonText(low)}` }] },
   ]
@@ -226,11 +229,11 @@ export function buildFoodReport(input: {
           fat: average(done.map((day) => (day.eaten as Macros).fat)),
         }
 
-  // Bajo el mínimo: la cifra redondeada que se lee, como la insignia del perfil.
-  const low = done.filter((day) => day.target !== null && Math.round((day.eaten as Macros).protein) < day.target.proteinMinG)
+  // La misma vara que «Hoy» (objetivo −8 %); el mínimo queda solo de referencia.
+  const low = done.filter((day) => day.target !== null && lowProtein((day.eaten as Macros).protein, day.target.proteinG))
   const patterns: Pattern[] = []
   if (low.length > 0) patterns.push(...lowDaysPatterns(low, withMonth))
-  else if (done.some((day) => day.target !== null)) patterns.push({ kind: 'ok', parts: [{ text: 'Ningún día bajo el mínimo de proteína', bold: true }, { text: ' en este periodo.' }] })
+  else if (done.some((day) => day.target !== null)) patterns.push({ kind: 'ok', parts: [{ text: 'Ningún día por debajo del objetivo de proteína', bold: true }, { text: ' en este periodo.' }] })
   if (incompleteDays.length === 1) {
     patterns.push({ kind: 'incomplete', parts: [{ text: 'El ' }, { text: dayName(incompleteDays[0], withMonth), bold: true }, { text: ' tiene comidas sin apuntar: no cuenta en las medias.' }] })
   } else if (incompleteDays.length > 1) {

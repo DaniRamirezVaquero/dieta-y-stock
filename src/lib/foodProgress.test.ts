@@ -81,11 +81,11 @@ describe('buildFoodReport', () => {
     expect(text(result.patterns.at(-1)?.parts ?? [])).toMatch(/^6 días tienen comidas sin apuntar \(vie 11, sáb 12, dom 13, lun 14 y 2 más\): no cuentan en las medias\.$/)
   })
 
-  it('nombra los días bajo el mínimo y lo que tienen en común, y si el plan llegaba', () => {
+  it('nombra los días por debajo del objetivo y lo que tienen en común, y si el plan llegaba', () => {
     const result = report([...day(D(11), 118, 'away'), ...day(D(13), 112, 'away'), ...day(D(12), 135)])
     const [low, plan] = result.patterns.map((pattern) => text(pattern.parts))
 
-    expect(low).toBe('2 días bajo el mínimo (vie 11, 118 g; dom 13, 112 g). Los dos con la cena fuera.')
+    expect(low).toBe('2 días por debajo del objetivo (vie 11, 118 g; dom 13, 112 g). Los dos con la cena fuera.')
     expect(plan).toBe('En esos 2 días el plan sí llegaba: se comió menos de lo previsto.')
   })
 
@@ -106,13 +106,13 @@ describe('buildFoodReport', () => {
     expect(text(result.patterns.at(-1)?.parts ?? [])).toBe('El lun 14 tiene comidas sin apuntar: no cuenta en las medias.')
   })
 
-  it('dice que no hay nada en común si los días bajo el mínimo no comparten nada', () => {
+  it('dice que no hay nada en común si los días por debajo del objetivo no comparten nada', () => {
     const result = report([...day(D(11), 100, 'away'), ...day(D(12), 100)])
 
     expect(text(result.patterns[0].parts)).toMatch(/Sin nada en común claro\.$/)
   })
 
-  it('entreno común solo si hay Health Connect y todos los días bajo el mínimo eran de entreno', () => {
+  it('entreno común solo si hay Health Connect y todos los días por debajo del objetivo eran de entreno', () => {
     const rows = (days: number[]): DailyActivity[] =>
       Array.from({ length: 10 }, (_, i) => ({ userId: USER, day: D(1 + i), activeKcal: days.includes(1 + i) ? 900 : 300, totalKcal: null, steps: null }))
     const confirmations = [...day(D(5), 100), ...day(D(6), 100)]
@@ -125,8 +125,8 @@ describe('buildFoodReport', () => {
     expect(text(none.patterns[0].parts)).toMatch(/Sin nada en común claro\.$/)
   })
 
-  it('sin días bajo el mínimo lo dice', () => {
-    expect(text(report(day(D(10), 140)).patterns[0].parts)).toBe('Ningún día bajo el mínimo de proteína en este periodo.')
+  it('sin días por debajo del objetivo lo dice', () => {
+    expect(text(report(day(D(10), 140)).patterns[0].parts)).toBe('Ningún día por debajo del objetivo de proteína en este periodo.')
   })
 
   it('reparte la proteína por comida (media de los días completos)', () => {

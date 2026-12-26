@@ -23,7 +23,7 @@ async function fillProfile(page: Page, birthDate: string, height: string) {
   await page.getByLabel('Nacimiento').fill(birthDate)
   await page.getByLabel('Altura (cm)').fill(height)
   await page.getByRole('button', { name: 'Guardar perfil' }).click()
-  await expect(page.getByRole('button', { name: /^Tus datos/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Datos personales/ })).toBeVisible()
 }
 
 async function addMeasurement(page: Page, weight: string, bodyFat: string) {

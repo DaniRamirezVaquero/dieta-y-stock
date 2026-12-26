@@ -68,7 +68,7 @@ export function MenuPreview({ draft, catalog }: { draft: ImportDraft; catalog: C
     <Card id={MENU_PREVIEW_ID} tabIndex={-1} className="gap-1 outline-none">
       <Fold title="Ver el menú" summary={summary}>
         <p className="text-label font-normal text-muted-foreground">
-          Así lo ha entendido la importación. Si algo no cuadra, vuelve a pegar o corrígelo después en la ficha de la dieta.
+          Así lo ha entendido la importación. Si algo no cuadra, vuelve a pegar antes de guardar. Después solo se editan los platos y se cambia un alimento desde Compra.
         </p>
         {preview.weeks.map((week) => (
           <WeekFold key={week.week} week={week} showWeek={draft.rotationWeeks > 1} />

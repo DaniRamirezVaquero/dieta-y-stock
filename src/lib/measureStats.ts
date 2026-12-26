@@ -69,7 +69,7 @@ export const METRICS: readonly MetricDef[] = [
 
 export const metricById = (id: string): MetricDef | undefined => METRICS.find((metric) => metric.id === id)
 
-export const GROUP_TITLE: Record<MetricGroup, string> = { tanita: 'Tanita', home: 'Casa', girth: 'Perímetros' }
+export const GROUP_TITLE: Record<MetricGroup, string> = { tanita: 'Tanita', home: 'Báscula de casa', girth: 'Perímetros' }
 
 const inGroup = (measurement: Measurement, group: MetricGroup): boolean =>
   group === 'tanita' ? measurement.source === 'tanita' : group === 'home' ? measurement.source !== 'tanita' : true

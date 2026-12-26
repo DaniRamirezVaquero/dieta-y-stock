@@ -294,7 +294,7 @@ test('Si la previsión de proteína no llega al mínimo, «Hoy» propone el bati
   // Hoy: sin nada comido no hay previsión; con el desayuno saltado, sí.
   await page.getByRole('link', { name: 'Hoy', exact: true }).click()
   await expandMeals(page)
-  await expect(page.getByText(/Hoy vas a quedarte en/)).toHaveCount(0)
+  await expect(page.getByText(/Te faltan ~\d+ g de proteína/)).toHaveCount(0)
   const breakfast = mealCard(page, 'Tostada con pavo')
   // Por el formulario: así no queda otro «Deshacer» a la vista además del del batido.
   await breakfast.getByRole('link', { name: /^H(e|emos) comido esto$/ }).click()
@@ -305,21 +305,22 @@ test('Si la previsión de proteína no llega al mínimo, «Hoy» propone el bati
   await page.getByRole('button', { name: /^(Confirmar|Guardar)$/ }).click()
   await expandMeals(page)
 
-  const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Hoy vas a quedarte en/ })
+  const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Te faltan ~\d+ g de proteína/ })
   await expect(warning).toBeVisible()
+  await warning.getByRole('button', { name: /Cómo solucionarlo/ }).click()
   await shotBoth(page, testInfo, 'aviso-batido')
   await warning.getByRole('button', { name: /^(Añadir|Subir el) batido/ }).click()
   await expect(page.getByText(/^Batido (añadido|subido a .*) en /)).toBeVisible()
   // El batido queda en la tarjeta de esa comida, con su «⋯», y el aviso ya no sale.
   await expect(page.getByText('+ Batido')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Opciones de Batido' })).toBeVisible()
-  await expect(page.getByText(/Hoy vas a quedarte en/)).toHaveCount(0)
+  await expect(page.getByText(/Te faltan ~\d+ g de proteína/)).toHaveCount(0)
   await shotBoth(page, testInfo, 'comida-con-batido')
 
   // «Deshacer» lo quita y el aviso vuelve.
   await page.getByRole('button', { name: 'Deshacer' }).click()
   await expect(page.getByRole('button', { name: 'Opciones de Batido' })).toHaveCount(0)
-  await expect(page.getByText(/Hoy vas a quedarte en/)).toBeVisible()
+  await expect(page.getByText(/Te faltan ~\d+ g de proteína/)).toBeVisible()
 })
 
 // Desayuno saltado: de ahí sale la previsión (sin nada comido no se prevé).
@@ -336,7 +337,7 @@ test('Si aun con el batido falta proteína, el aviso sugiere lo que hay en casa 
   await setupBatidoDay(page, testInfo, { target: '2', min: '2', pollo: true })
   await skipBreakfast(page)
 
-  const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Hoy vas a quedarte en/ })
+  const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Te faltan ~\d+ g de proteína/ })
   await expect(warning.getByText(/Aun así faltan/)).toBeVisible()
   const suggestion = warning.getByRole('button', { name: /de pechuga de pollo en la merienda/ })
   await expect(suggestion).toBeVisible()
@@ -351,7 +352,7 @@ test('Sin batido en el plan, el aviso propone «Añadir batido» y la comida lo 
   await setupBatidoDay(page, testInfo, { target: '1.6', min: '1.6', pollo: false })
   await skipBreakfast(page)
 
-  const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Hoy vas a quedarte en/ })
+  const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Te faltan ~\d+ g de proteína/ })
   await expect(warning).toBeVisible()
   await shotBoth(page, testInfo, 'anadir-batido')
   await warning.getByRole('button', { name: /^Añadir batido/ }).click()

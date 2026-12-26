@@ -37,6 +37,7 @@ paths:
 ## Proteína y batido
 
 - Un solo disparador, `proteinLow` (previsión bajo el objetivo −8 %): propone batido y, si no sirve, alimentos de casa (`proteinSuggestions`).
+- El aviso sale plegado («Te faltan ~N g de proteína · Cómo solucionarlo»); al desplegarlo:
 - En el aviso, el batido va bajo «Llegas al mínimo» (o «Te acercas más») y lo de casa bajo «Si no te apetece…», cada uno con lo que aporta y lo que seguiría faltando hasta el objetivo: no son equivalentes.
 - Dosis (`shakeDose.ts`): de 5 en 5 g de polvo entre 20 y 40 g de proteína; con < 10 g por cubrir no se propone. Siempre en gramos. No hay dosis en el perfil (`shake_dose_g` sin usar).
 - **Lo añadido (`meal_additions`) es plan de la persona y NO entra en `computeDayPortions`** (si entrase, bajaría las principales). Viaja en `DayPerson.additions`/`addedMacros`. Toda escritura llama a `markPlanChanged()`. Un batido por persona y día.

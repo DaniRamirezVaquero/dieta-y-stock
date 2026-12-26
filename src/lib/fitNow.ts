@@ -8,6 +8,7 @@ import type { MealConfirmation } from '@/lib/mealLogs'
 import { formatNumber, macrosOfGrams } from '@/lib/nutrition'
 import { hasLog } from '@/lib/pendingMeals'
 import type { FoodSurplus } from '@/lib/surplus'
+import { isProteinSource } from '@/lib/proteinSource'
 import { belowProteinTarget, targetFit, TARGET_TOLERANCE_PCT } from '@/lib/targetTolerance'
 import { pluralizeUnit } from '@/lib/text'
 
@@ -16,8 +17,6 @@ import { pluralizeUnit } from '@/lib/text'
 export const FIT_MAX = 3
 export const FIT_UNITS_MAX = 2
 export const FIT_GRAMS = { min: 20, max: 250, step: 10 } as const
-// Por 100 g: desde aquí un alimento se dosifica para cubrir la proteína que falta; por debajo, una ración corta.
-const PROTEIN_SOURCE_PER_100G = 8
 const PLAIN_PORTION_G = 100
 const SOON_DAYS = 7
 
@@ -87,12 +86,11 @@ function doseFor(food: Food, usableG: number, shortfall: Shortfall): Pick<Propos
   const perGramKcal = food.kcal / 100
   const maxServing = food.maxServingG ?? Number.POSITIVE_INFINITY
   const kcalGrams = perGramKcal > 0 ? shortfall.kcalRoom / perGramKcal : Number.POSITIVE_INFINITY
-  const isProteinSource = food.protein >= PROTEIN_SOURCE_PER_100G
   // Gramos que taparían lo que falta.
   const wanted =
-    shortfall.proteinLow && isProteinSource
+    shortfall.proteinLow
       ? shortfall.proteinG / perGramProtein
-      : !shortfall.proteinLow && shortfall.kcalLow && perGramKcal > 0
+      : shortfall.kcalLow && perGramKcal > 0
         ? shortfall.kcal / perGramKcal
         : null
 
@@ -178,6 +176,8 @@ export function fitNow({ shortfall, surplus, candidates, foods, shakeFoodId, tod
     const food = foods.get(foodId)
     const left = surplus.get(foodId)
     if (!food || !left || foodId === shakeFoodId) continue
+    // Si falta proteína, solo lo que es fuente de ella: cubrirla con grasa o hidratos va contra el objetivo.
+    if (shortfall.proteinLow && !isProteinSource(food)) continue
     if (left.usableG <= 0) {
       if (left.surplusG > 0 && left.frozenG > 0) notReady.push({ foodId, foodName: food.name, kind: 'frozen', reason: frozenText(food.name) })
       else if (left.expiredOn !== null) notReady.push({ foodId, foodName: food.name, kind: 'expired', reason: expiredText(left.expiredOn, today) })
@@ -186,8 +186,7 @@ export function fitNow({ shortfall, surplus, candidates, foods, shakeFoodId, tod
     const dose = doseFor(food, left.usableG, shortfall)
     if (!dose) continue
     const macros = macrosOfGrams(food, dose.grams)
-    // Si solo falta proteína, lo que casi no la tiene no ayuda.
-    if (!shortfall.kcalLow && macros.protein < SHORTFALL_SHOW_G) continue
+    if (shortfall.proteinLow && macros.protein < SHORTFALL_SHOW_G) continue
     proposals.push({
       foodId,
       foodName: food.name,

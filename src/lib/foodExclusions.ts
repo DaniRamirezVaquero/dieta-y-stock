@@ -24,14 +24,18 @@ const EMPTY: ExclusionMap = new Map()
 export const exclusionMap = (list: readonly FoodExclusion[], userId: string): ExclusionMap =>
   new Map(list.filter((item) => item.userId === userId).map((item) => [item.foodId, item.substituteFoodId]))
 
-// Lo que excluyen todos los de `userIds`; el sustituto, el del primero que ponga uno.
+// Lo que excluyen todos los de `userIds`; el sustituto, el del primero que ponga uno que todos ellos comen.
 export function potExclusions(userIds: readonly string[], byUser: ReadonlyMap<string, ExclusionMap>): ExclusionMap {
   const [first, ...rest] = userIds.map((userId) => byUser.get(userId) ?? EMPTY)
   if (!first) return EMPTY
   return new Map(
     [...first.keys()]
       .filter((foodId) => rest.every((map) => map.has(foodId)))
-      .map((foodId) => [foodId, [first, ...rest].map((map) => map.get(foodId) ?? null).find((id) => id !== null) ?? null]),
+      .map((foodId) => {
+        const all = [first, ...rest]
+        const substitute = all.map((map) => map.get(foodId) ?? null).find((id) => id !== null && all.every((map) => !map.has(id)))
+        return [foodId, substitute ?? null]
+      }),
   )
 }
 

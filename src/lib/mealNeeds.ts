@@ -97,7 +97,7 @@ const sorted = (ids: Iterable<string>): string[] => [...new Set(ids)].sort()
 export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds, additions = [], exclusions, members = [] }: MealNeedsInput): MealNeed[] {
   return dates.flatMap((date) => {
     const menu = buildDayMenu(dietsById, diets, date, plannedOption(plan.choices, date))
-    const exclusionsOf = personExclusions({ members, plan, exclusions }, menu, date, catalog)
+    const exclusionsOf = personExclusions({ members, plan, exclusions, diets, dietsById }, menu, date, catalog)
     return menu.flatMap((entry): MealNeed[] => {
       if (entry.isFree) return []
       const dinerIds = memberIds.filter(

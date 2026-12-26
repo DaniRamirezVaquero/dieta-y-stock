@@ -28,6 +28,7 @@ import { FoodFields } from './FoodFields'
 import { foodStockCascade } from './foodStockCascade'
 import type { FoodNotice } from './foodNotice'
 import { SimilarFoodsNotice } from './SimilarFoodsNotice'
+import { StockAtHome } from './StockAtHome'
 import { useHouseholdFoods } from './useHouseholdFoods'
 
 const LEAVE_QUESTION = '¿Salir sin guardar el alimento?'
@@ -162,6 +163,7 @@ export function FoodFormPage() {
     <>
       <BackLink to={backTo} label={backLabel} />
       <PageHeader title={draft.id ? 'Editar alimento' : 'Nuevo alimento'} />
+      {draft.id && <StockAtHome householdId={householdId} foodId={draft.id} />}
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <FoodFields
           draft={draft}

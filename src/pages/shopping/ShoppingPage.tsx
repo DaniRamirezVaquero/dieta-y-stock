@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
+import { backFrom } from '@/components/useBackTarget'
+import { TEXT_LINK } from '@/pages/today/textLink'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { FoldSection } from '@/components/FoldSection'
@@ -43,7 +45,7 @@ import { recall, remember } from '@/lib/screenMemory'
 import { useBackgroundRefresh } from '@/lib/useDataVersion'
 import { replaceDietFood } from '@/lib/replaceFood'
 import { addStock, undoPurchase } from '@/lib/stock'
-import { ROUTES, profilePath, storeShoppingPath } from '@/routes/paths'
+import { MARGIN_HASH, ROUTES, profilePath, storeShoppingPath } from '@/routes/paths'
 import { ENTER_MS, LEAVE_MS, SETTLE_MS } from '@/lib/shoppingSettle'
 import { asBoolean, isString, listOf, oneOf, usePersistedState } from '@/lib/usePersistedState'
 import { cn } from '@/lib/utils'
@@ -994,6 +996,11 @@ export function ShoppingPage() {
                   setFoldedStores((now) => (folded ? now.filter((store) => store !== group.store) : [...now, group.store]))
                 }
               >
+                {group.store === 'mercadona' && (
+                  <Link to={ROUTES.receipt} state={backFrom(ROUTES.shopping, 'Compra')} className={cn(TEXT_LINK, 'px-3.5')}>
+                    Tengo el ticket
+                  </Link>
+                )}
                 {group.aisles ? (
                   group.aisles.map((aisle) => (
                     <section key={aisle.id ?? 'other'} aria-label={aisle.name} className="pt-2 first:pt-1">
@@ -1109,6 +1116,11 @@ export function ShoppingPage() {
                 ))}
               </ul>
             </FoldSection>
+          )}
+          {marginPct !== null && (
+            <Link to={`${ROUTES.more}${MARGIN_HASH}`} className={cn(TEXT_LINK, 'self-start tabular-nums')}>
+              Margen de compra: {marginPct} %
+            </Link>
           )}
           {storeBar}
         </div>

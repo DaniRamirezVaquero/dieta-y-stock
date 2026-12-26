@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import { useEffect, useId, useState, type FormEvent, type SyntheticEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type SyntheticEvent } from 'react'
 import { Field } from '@/components/Field'
 import { CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -7,13 +7,17 @@ import { fetchShoppingMargin, setShoppingMargin } from '@/lib/household'
 import { SHOPPING_MARGIN_DEFAULT, SHOPPING_MARGIN_MAX } from '@/lib/shoppingList'
 
 // Margen de la compra: lo puede cambiar cualquier miembro (es un ajuste de la compra, no de la casa).
-export function ShoppingMarginSection({ householdId }: { householdId: string }) {
+export function ShoppingMarginSection({ householdId, initialOpen = false }: { householdId: string; initialOpen?: boolean }) {
   const errorId = useId()
   const [text, setText] = useState(String(SHOPPING_MARGIN_DEFAULT))
   const [saved, setSaved] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initialOpen)
+  const ref = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (initialOpen) ref.current?.scrollIntoView?.({ block: 'center' })
+  }, [initialOpen])
 
   useEffect(() => {
     let ignore = false
@@ -42,7 +46,7 @@ export function ShoppingMarginSection({ householdId }: { householdId: string }) 
   }
 
   return (
-    <details className="group" onToggle={(event: SyntheticEvent<HTMLDetailsElement>) => setOpen(event.currentTarget.open)}>
+    <details ref={ref} open={open} className="group" onToggle={(event: SyntheticEvent<HTMLDetailsElement>) => setOpen(event.currentTarget.open)}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-inner px-1 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1"><b className="block">Margen de compra</b><small className="block text-label text-muted-foreground">Se compra un poco más de lo justo</small></span>
         <span className="text-body font-[650] tabular-nums">{text} %</span>

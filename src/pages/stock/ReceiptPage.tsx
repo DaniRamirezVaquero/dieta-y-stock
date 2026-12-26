@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
+import { useBackTarget } from '@/components/useBackTarget'
 import { ReceiptSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -69,6 +70,7 @@ export function ReceiptPage() {
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
+  const target = useBackTarget({ to: ROUTES.stock, label: 'Stock' })
   const sharedRef = useRef(params.get(SHARED_PARAM))
   const sharedHandled = useRef(false)
   // Candado del guardado: dos envíos seguidos no mandan dos llamadas.
@@ -164,7 +166,7 @@ export function ReceiptPage() {
     })
   }
 
-  const back = <BackLink to={ROUTES.stock} label="Stock" />
+  const back = <BackLink to={target.to} label={target.label} />
   if (!householdId) return null
   if (!catalog) {
     return (

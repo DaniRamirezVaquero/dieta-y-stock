@@ -244,8 +244,9 @@ const REPLACED_OPTION_ID = 'replaced-by-shake'
 function withoutReplaced(menu: MenuEntry[], portions: DayPortions | null): MenuEntry[] {
   return menu.map((entry) => {
     if (!entry.option || !portions?.meals[entry.meal]?.replacedByShake) return entry
-    const option = { ...entry.option, id: REPLACED_OPTION_ID, name: 'Batido', description: null, items: [], itemGroups: [] }
-    return { ...entry, option }
+    // Sin `base` ni `dishes`: no es la opción de la dieta, así que no hay «Sin …» que contar.
+    const option = { ...entry.option, id: REPLACED_OPTION_ID, name: 'Batido', description: null, items: [], itemGroups: [], base: undefined }
+    return { ...entry, option, dishes: undefined }
   })
 }
 

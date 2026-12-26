@@ -150,15 +150,32 @@ function fixedCardLines(people: Array<{ userId: string; lines: FixedLine[] }>): 
   })
 }
 
+// Lo de los platos que alguno no come (issue 244): quien sí lo come se lo pone aparte, en su plato.
+function notForAll(entries: MenuEntry[], catalog: Catalog): Set<string> {
+  return new Set(
+    entries.flatMap((entry) =>
+      [...(entry.dishes ?? [])].flatMap(([dishId, dish]) =>
+        (catalog.dishes.get(dishId)?.ingredients ?? [])
+          .filter((before) => before.basis !== 'batch' && dish.ingredients.find((now) => now.id === before.id)?.foodId !== before.foodId)
+          .map((before) => before.foodId),
+      ),
+    ),
+  )
+}
+
 // Peso de cada persona en la olla: sus principales y lo que llevan los platos por ración, más su parte de lo de la tanda.
-// Los alimentos sueltos de la opción (pan, yogur) no van en la olla.
+// No van en la olla los alimentos sueltos de la opción (pan, yogur) ni lo que se hace o se pone aparte: el sustituto de
+// alguien y lo que alguno no come.
 function potWeights(entries: MenuEntry[], portions: DayPortions[], catalog: Catalog): number[] {
   const gramsOf = (lines: FixedLine[]) => lines.reduce((sum, line) => sum + (line.grams ?? 0), 0)
+  const apart = notForAll(entries, catalog)
   return portions.map((person, index) => {
-    const dishFixed = dishFixedLines(entries[index], catalog)
+    const dishFixed = dishFixedLines(entries[index], catalog).filter(
+      (line) => line.basis === 'batch' || (!line.replaces && !apart.has(line.foodId)),
+    )
     const perServing = gramsOf(dishFixed.filter((line) => line.basis !== 'batch'))
     const batch = gramsOf(dishFixed.filter((line) => line.basis === 'batch'))
-    return mainsOf(person, entries[index].meal).reduce((sum, main) => sum + (main.loose ? 0 : main.grams), 0) + perServing + batch / portions.length
+    return mainsOf(person, entries[index].meal).reduce((sum, main) => sum + (main.loose || main.replaces || apart.has(main.foodId) ? 0 : main.grams), 0) + perServing + batch / portions.length
   })
 }
 

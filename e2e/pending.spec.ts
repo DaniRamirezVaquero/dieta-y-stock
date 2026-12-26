@@ -110,7 +110,7 @@ test('resolver varios días: un rango atrás cierra las comidas sin stock, se sa
   // Del botón de día completo de «Hoy» al formulario con ese día
   await page.goto(`/?dia=${isoDaysAgo(2)}`)
   await page.getByRole('link', { name: 'Resolver las comidas pendientes del día' }).click()
-  await expect(page.getByRole('heading', { name: /^Resolver el / })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Apuntar el / })).toBeVisible()
   await expect(page.getByLabel('Desde')).toHaveValue(isoDaysAgo(2))
   await expect(page.getByLabel('Hasta')).toHaveValue(isoDaysAgo(2))
   await expect(page.getByText(new RegExp(`^${MEALS_PER_DAY} comidas del `))).toBeVisible()

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   fetchDiets: vi.fn(),
   fetchDiet: vi.fn(),
   fetchPlanRecords: vi.fn(),
+  fetchManualAway: vi.fn(),
   fetchMembers: vi.fn(),
   fetchDishes: vi.fn(),
   fetchMealConfirmations: vi.fn(),
@@ -15,13 +16,13 @@ vi.mock('@/lib/diets', async (importOriginal) => ({
   fetchDiets: mocks.fetchDiets,
   fetchDiet: mocks.fetchDiet,
 }))
-vi.mock('@/lib/plan', () => ({ fetchPlanRecords: mocks.fetchPlanRecords }))
+vi.mock('@/lib/plan', () => ({ fetchPlanRecords: mocks.fetchPlanRecords, fetchManualAway: mocks.fetchManualAway }))
 vi.mock('@/lib/household', () => ({ fetchMembers: mocks.fetchMembers }))
 vi.mock('@/lib/dishes', () => ({ fetchDishes: mocks.fetchDishes }))
 vi.mock('@/lib/mealLogs', () => ({ fetchMealConfirmations: mocks.fetchMealConfirmations }))
 
 import type { PlanRecords } from './planResolve'
-import { applyAway, applyChoiceChanges, applyPersonChoices, loadPlanWeek, restoreMeal, withRecords } from './planWeek'
+import { applyAway, applyChoiceChanges, applyManualAway, applyPersonChoices, loadPlanWeek, restoreMeal, withRecords } from './planWeek'
 
 const MONDAY = '2026-11-02'
 const ok = (data: unknown) => ({ data, error: null })
@@ -40,6 +41,7 @@ const withMeal = (id: string, startsOn: string) =>
 beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset())
   mocks.fetchMealConfirmations.mockResolvedValue(ok([]))
+  mocks.fetchManualAway.mockResolvedValue(ok([]))
   mocks.fetchPlanRecords.mockResolvedValue(ok({ personChoices: [], choices: [], away: [], batches: [] }))
   mocks.fetchMembers.mockResolvedValue(
     ok([
@@ -111,7 +113,7 @@ describe('loadPlanWeek', () => {
     mocks.fetchDiet.mockResolvedValue(ok(null))
     expect((await loadPlanWeek('h1', MONDAY)).data?.diets).toEqual([])
   })
-  it.each(['fetchDiets', 'fetchPlanRecords', 'fetchMembers', 'fetchDishes', 'fetchDiet'] as const)(
+  it.each(['fetchDiets', 'fetchPlanRecords', 'fetchMembers', 'fetchDishes', 'fetchDiet', 'fetchManualAway'] as const)(
     'falla si %s falla',
     async (name) => {
       mocks[name].mockResolvedValue(fail)
@@ -132,6 +134,22 @@ describe('withRecords', () => {
     expect(next.days[0].meals[0].option?.id).toBe('o-a-2')
     expect(week.days[0].meals[0].option?.id).toBe('o-a')
     expect(mocks.fetchDiet).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('applyManualAway', () => {
+  const entry = { date: MONDAY, meal: 'lunch' as const, userId: 'u1' }
+
+  it('quita y repone lo marcado a mano; lo que cubre una regla sigue fuera', async () => {
+    const loaded = (await loadPlanWeek('h1', MONDAY)).data!
+    const week = { ...withRecords(loaded, { ...loaded.records, away: [entry] }), manualAway: [entry] }
+    const removed = applyManualAway(week, [entry], false)
+    expect(removed.manualAway).toEqual([])
+    expect(removed.records.away).toEqual([])
+    expect(applyManualAway(removed, [entry], true).records.away).toEqual([entry])
+
+    const covered = { ...week, records: { ...week.records, ruleAway: [entry] } }
+    expect(applyManualAway(covered, [entry], false).records.away).toEqual([entry])
   })
 })
 

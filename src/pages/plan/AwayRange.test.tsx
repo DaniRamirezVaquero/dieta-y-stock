@@ -15,19 +15,19 @@ const PEOPLE = [
 ]
 
 // Dentro de su plegable, como en «Semana»: él pone el título y el botón de abrir.
-function Harness({ people, onChanged }: { people: typeof PEOPLE; onChanged: () => void }) {
+function Harness({ people, onMarked }: { people: typeof PEOPLE; onMarked: () => void }) {
   const [open, setOpen] = useState(false)
   return (
     <FoldSection id="away" title="Fuera varios días" open={open} onToggle={() => setOpen((now) => !now)}>
-      <AwayRange open={open} householdId="h1" people={people} onChanged={onChanged} />
+      <AwayRange open={open} householdId="h1" people={people} onMarked={onMarked} />
     </FoldSection>
   )
 }
 
 function setup(people = PEOPLE) {
-  const onChanged = vi.fn()
-  render(<Harness people={people} onChanged={onChanged} />)
-  return { user: userEvent.setup({ advanceTimers: () => undefined }), onChanged }
+  const onMarked = vi.fn()
+  render(<Harness people={people} onMarked={onMarked} />)
+  return { user: userEvent.setup({ advanceTimers: () => undefined }), onMarked }
 }
 const open = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Fuera varios días' }))
 const setField = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
@@ -35,7 +35,7 @@ const setTo = (_user: ReturnType<typeof userEvent.setup>, value: string) => setF
 
 beforeEach(() => {
   mocks.setAwayRange.mockReset()
-  mocks.setAwayRange.mockResolvedValue({ data: null, error: null })
+  mocks.setAwayRange.mockResolvedValue({ data: [], error: null })
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 10, 24, 12))
 })
@@ -55,42 +55,31 @@ describe('AwayRange', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('marca fuera a las dos personas y avisa', async () => {
-    const { user, onChanged } = setup()
-    await open(user)
-    await setTo(user, '2026-11-30')
-    await user.click(screen.getByRole('button', { name: 'Marcar fuera' }))
-
-    expect(mocks.setAwayRange).toHaveBeenCalledWith(
-      'h1',
-      ['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'],
-      ['u1', 'u2'],
-      true,
-    )
-    expect(screen.getByRole('status')).toHaveTextContent('Del 24 nov al 30 nov, Dani y Ana comen fuera.')
-    expect(onChanged).toHaveBeenCalledTimes(1)
-  })
-
-  it('con una sola persona elegida, el aviso va en singular', async () => {
-    const { user } = setup()
+  it('marca fuera a las dos personas y entrega lo marcado, con solo las filas nuevas', async () => {
+    const added = [{ date: '2026-11-24', meal: 'lunch', userId: 'u1' }]
+    mocks.setAwayRange.mockResolvedValue({ data: added, error: null })
+    const { user, onMarked } = setup()
     await open(user)
     await setTo(user, '2026-11-26')
+    await user.click(screen.getByRole('button', { name: 'Marcar fuera' }))
+
+    expect(mocks.setAwayRange).toHaveBeenCalledWith('h1', ['2026-11-24', '2026-11-25', '2026-11-26'], ['u1', 'u2'])
+    expect(onMarked).toHaveBeenCalledWith({ from: '2026-11-24', to: '2026-11-26', names: ['Dani', 'Ana'], added })
+  })
+
+  it('solo marca a quien queda elegido', async () => {
+    const { user } = setup()
+    await open(user)
     await user.click(screen.getByRole('checkbox', { name: 'Dani' }))
     await user.click(screen.getByRole('button', { name: 'Marcar fuera' }))
 
-    expect(mocks.setAwayRange.mock.calls[0][2]).toEqual(['u2'])
-    expect(screen.getByRole('status')).toHaveTextContent('Del 24 nov al 26 nov, Ana come fuera.')
+    expect(mocks.setAwayRange).toHaveBeenCalledWith('h1', ['2026-11-24'], ['u2'])
   })
 
-  it('quita las ausencias y lo dice', async () => {
-    const { user, onChanged } = setup()
+  it('ya no hay «Quitar ausencias»', async () => {
+    const { user } = setup()
     await open(user)
-    await setTo(user, '2026-11-25')
-    await user.click(screen.getByRole('button', { name: 'Quitar ausencias' }))
-
-    expect(mocks.setAwayRange).toHaveBeenCalledWith('h1', ['2026-11-24', '2026-11-25'], ['u1', 'u2'], false)
-    expect(screen.getByRole('status')).toHaveTextContent('ausencias quitadas')
-    expect(onChanged).toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Quitar ausencias' })).not.toBeInTheDocument()
   })
 
   it('«Hasta» empieza igual que «Desde» y lo sigue mientras nadie lo toque', async () => {
@@ -111,11 +100,11 @@ describe('AwayRange', () => {
     await open(user)
     await user.click(screen.getByRole('button', { name: 'Marcar fuera' }))
 
-    expect(mocks.setAwayRange).toHaveBeenCalledWith('h1', ['2026-11-24'], ['u1', 'u2'], true)
+    expect(mocks.setAwayRange).toHaveBeenCalledWith('h1', ['2026-11-24'], ['u1', 'u2'])
   })
 
   it('con una fecha vacía lo dice por causa y lleva el foco a «Desde»', async () => {
-    const { user, onChanged } = setup()
+    const { user, onMarked } = setup()
     await open(user)
     setField('Desde', '')
     await user.click(screen.getByRole('button', { name: 'Marcar fuera' }))
@@ -123,7 +112,7 @@ describe('AwayRange', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Elige las dos fechas.')
     expect(screen.getByLabelText('Desde')).toHaveFocus()
     expect(mocks.setAwayRange).not.toHaveBeenCalled()
-    expect(onChanged).not.toHaveBeenCalled()
+    expect(onMarked).not.toHaveBeenCalled()
   })
 
   it('un rango de más de 31 días lo dice y lleva el foco a «Hasta»', async () => {
@@ -146,16 +135,13 @@ describe('AwayRange', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('«Desde» va después de «Hasta».')
   })
 
-  it('al abrir el panel lo acerca a la vista y «Quitar ausencias» va aparte, bajo una línea', async () => {
+  it('al abrir el panel lo acerca a la vista', async () => {
     const scroll = vi.fn()
     Element.prototype.scrollIntoView = scroll
     const { user } = setup()
     await open(user)
 
     expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
-    const remove = screen.getByRole('button', { name: 'Quitar ausencias' })
-    expect(remove).toHaveClass('min-h-11')
-    expect(remove.parentElement).toHaveClass('border-t')
   })
 
   it('con 0 personas elegidas no guarda', async () => {
@@ -172,13 +158,13 @@ describe('AwayRange', () => {
 
   it('si falla el guardado, enseña el error y no recarga', async () => {
     mocks.setAwayRange.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar.' } })
-    const { user, onChanged } = setup()
+    const { user, onMarked } = setup()
     await open(user)
     await setTo(user, '2026-11-25')
     await user.click(screen.getByRole('button', { name: 'Marcar fuera' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent('No se ha podido guardar.')
-    expect(onChanged).not.toHaveBeenCalled()
+    expect(onMarked).not.toHaveBeenCalled()
   })
 
   it('con una sola persona en la casa no pregunta quién', async () => {

@@ -32,6 +32,20 @@ describe('OptionInfoLine', () => {
     expect(screen.getByText(/Falta Pollo y 1 más/)).toBeInTheDocument()
   })
 
+  it('dice de quien falta que es cada semana', () => {
+    const info: OptionInfo = { macros: macros(), stock: null }
+    render(
+      <OptionInfoLine
+        info={info}
+        people={[{ userId: 'u1', name: 'Dani', person: 1 }, { userId: 'u2', name: 'Ana', person: 2 }]}
+        awayUserIds={['u1', 'u2']}
+        awayTexts={{ u1: 'Fuera cada viernes' }}
+      />,
+    )
+    expect(screen.getByText('Fuera cada viernes')).toBeInTheDocument()
+    expect(screen.getByText('Fuera en esta comida')).toBeInTheDocument()
+  })
+
   it('avisa de una opción muy baja sin ocultar sus datos', () => {
     const info: OptionInfo = { macros: macros({ protein: 0, kcal: 16, lowProtein: true, lowKcal: true }), stock: null }
     render(<OptionInfoLine info={info} userId="u1" />)

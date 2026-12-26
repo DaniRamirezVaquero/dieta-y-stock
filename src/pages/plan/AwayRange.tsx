@@ -2,9 +2,10 @@ import { useId, useRef, useState } from 'react'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
-import { formatDayRecent, todayInMadrid } from '@/lib/dates'
+import { todayInMadrid } from '@/lib/dates'
 import { RANGE_ERROR_TEXT, rangeDates, type RangeError } from '@/lib/mealRange'
 import { setAwayRange } from '@/lib/plan'
+import type { PlanAway } from '@/lib/planResolve'
 import type { PlanPerson } from '@/lib/planWeek'
 import { useOnOpenedByPerson } from '@/lib/useOnOpenedByPerson'
 
@@ -13,16 +14,15 @@ type AwayRangeProps = {
   open: boolean
   householdId: string
   people: PlanPerson[]
-  // Se llama tras guardar, para recargar el plan.
-  onChanged: () => void
+  // Se llama tras guardar: la pantalla vuelve al plan.
+  onMarked: (marked: MarkedAway) => void
 }
 
-function whoText(names: string[]): string {
-  return names.length === 1 ? `${names[0]} come` : `${names.slice(0, -1).join(', ')} y ${names.at(-1)} comen`
-}
+// Lo que se acaba de marcar; `added` son solo las filas nuevas, las que «Deshacer» borra.
+export type MarkedAway = { from: string; to: string; names: string[]; added: PlanAway[] }
 
 // Ausencias de varios días hacia delante: esas comidas ni se planifican ni se compran.
-export function AwayRange({ open, householdId, people, onChanged }: AwayRangeProps) {
+export function AwayRange({ open, householdId, people, onMarked }: AwayRangeProps) {
   const today = todayInMadrid()
   const [from, setFrom] = useState(today)
   // «Hasta» sigue a «Desde» mientras nadie lo toque.
@@ -30,7 +30,6 @@ export function AwayRange({ open, householdId, people, onChanged }: AwayRangePro
   const to = toValue ?? from
   const [excluded, setExcluded] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const errorId = useId()
@@ -50,9 +49,8 @@ export function AwayRange({ open, householdId, people, onChanged }: AwayRangePro
 
   const chosen = people.filter((person) => !excluded.includes(person.userId))
 
-  const apply = async (away: boolean) => {
+  const mark = async () => {
     if (busyRef.current) return
-    setMessage(null)
     setError(null)
     const checked = rangeDates(from, to, { min: today })
     if ('error' in checked) {
@@ -63,14 +61,11 @@ export function AwayRange({ open, householdId, people, onChanged }: AwayRangePro
     if (chosen.length === 0) return setError('Elige al menos a una persona.')
     busyRef.current = true
     setBusy(true)
-    const result = await setAwayRange(householdId, dates, chosen.map((person) => person.userId), away)
+    const result = await setAwayRange(householdId, dates, chosen.map((person) => person.userId))
     busyRef.current = false
     setBusy(false)
     if (result.error) return setError(result.error.message)
-    const range = `Del ${formatDayRecent(from, today)} al ${formatDayRecent(to, today)}`
-    const names = chosen.map((person) => person.name)
-    setMessage(away ? `${range}, ${whoText(names)} fuera.` : `${range}, ausencias quitadas de ${names.join(' y ')}.`)
-    onChanged()
+    onMarked({ from: dates[0], to: dates[dates.length - 1], names: chosen.map((person) => person.name), added: result.data })
   }
 
   return (
@@ -109,20 +104,12 @@ export function AwayRange({ open, householdId, people, onChanged }: AwayRangePro
         </fieldset>
       )}
       <p className="text-body text-muted-foreground">Esos días no se planifican ni se compran.</p>
-      <Button type="button" disabled={busy} onClick={() => void apply(true)}>
+      <Button type="button" disabled={busy} onClick={() => void mark()}>
         Marcar fuera
       </Button>
       <p id={errorId} role="alert" className="text-body text-destructive empty:hidden">
         {error}
       </p>
-      <p role="status" className="text-body text-muted-foreground tabular-nums empty:hidden">
-        {message}
-      </p>
-      <div className="border-t border-border pt-2">
-        <Button type="button" variant="ghost" className="min-h-11 w-full" disabled={busy} onClick={() => void apply(false)}>
-          Quitar ausencias
-        </Button>
-      </div>
     </div>
   )
 }

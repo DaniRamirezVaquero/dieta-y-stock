@@ -10,13 +10,15 @@ type OptionInfoLineProps = {
   // En la elección de la casa: una línea por persona, y quién está fuera en esa comida.
   people?: PlanPerson[]
   awayUserIds?: string[]
+  // Qué decir de quien falta, si no es «Fuera en esta comida» (p. ej. «Fuera cada viernes»).
+  awayTexts?: Record<string, string>
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 // Bajo el nombre de una opción: si hay en casa lo que pide y la proteína y kcal de la ración de cada persona. Una
 // opción muy por debajo de lo que le toca a la comida lo dice, pero no se bloquea.
-export function OptionInfoLine({ info, userId, people = [], awayUserIds = [] }: OptionInfoLineProps) {
+export function OptionInfoLine({ info, userId, people = [], awayUserIds = [], awayTexts }: OptionInfoLineProps) {
   // La info llega después que el plan: mientras tanto se reserva su alto para que la tarjeta no salte.
   if (!info) {
     return (
@@ -46,7 +48,7 @@ export function OptionInfoLine({ info, userId, people = [], awayUserIds = [] }: 
                 <span className="max-w-32">
                   <PersonDot name={person.name} person={person.person} small />
                 </span>
-                {awayUserIds.includes(person.userId) ? <span>Fuera en esta comida</span> : macros && <Macros macros={macros} />}
+                {awayUserIds.includes(person.userId) ? <span>{awayTexts?.[person.userId] ?? 'Fuera en esta comida'}</span> : macros && <Macros macros={macros} />}
               </span>
             )
           })}

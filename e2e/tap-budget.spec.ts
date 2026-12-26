@@ -31,7 +31,7 @@ const BUDGET = {
   saltadaPlegada: 1, // «Saltada», con «Deshacer» en el aviso
   // Plan: lo semanal.
   cambiarOpcionPlan: 2, // el día + la opción
-  marcarFueraPlan: 4, // el día + el «⋯» de la comida + «Quién está fuera» + la casilla de la persona
+  marcarFueraPlan: 3, // el día + el «⋯» de la comida + «<nombre> fuera»
   // Compra: marcar es lo caliente; el resto, semanal. La tienda va abierta, como queda tras desplegarla una
   // vez (se recuerda entre visitas; en la primera visita solo Mercadona nace abierta).
   marcarComprado: 1, // la casilla de la fila
@@ -212,8 +212,7 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
     .locator('[data-slot=card]')
     .filter({ has: page.getByRole('heading', { name: 'Cena', exact: true }) })
   await taps.tap(wednesdayDinner.getByRole('button', { name: /^Más acciones: cena/ }))
-  await taps.tap(page.getByRole('menuitem', { name: 'Quién está fuera' }))
-  await taps.check(wednesdayDinner.getByRole('checkbox', { name: 'Daniel fuera' }))
+  await taps.tap(page.getByRole('menuitem', { name: 'Daniel fuera' }))
   await expect(wednesdayDinner.getByRole('button', { name: /(en casa|fuera)$/i })).toHaveText('Daniel fuera')
   taps.within('marcarFueraPlan')
 

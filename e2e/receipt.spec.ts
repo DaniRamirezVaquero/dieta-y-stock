@@ -40,7 +40,7 @@ async function createFoodFromLine(page: Page, description: string, name: string,
   await page.getByLabel('Grasa en gramos').fill('0,5')
   await page.getByRole('button', { name: 'Guardar y usar' }).click()
   await expect(page.getByRole('heading', { name: 'Revisa el ticket' })).toBeVisible()
-  await expect(line.getByRole('button', { name: /^Alimento / })).not.toHaveAccessibleName('Alimento Dejar para luego')
+  await expect(line.getByRole('button', { name: /^Alimento / })).not.toHaveAccessibleName('Alimento No meter en el stock')
   await line.getByLabel('g por unidad').fill(grams)
 }
 

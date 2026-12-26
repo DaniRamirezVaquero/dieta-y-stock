@@ -39,6 +39,7 @@ paths:
 ## Ticket de Mercadona
 
 - `src/lib/receipt/` es puro; escribe solo `import_receipt` (atómica, evita duplicados por código de factura; alias en `receipt_aliases`). **Nada de la sección de pago sale del parser.** El PDF real no se commitea (el fixture está anonimizado).
+- El ticket **sustituye** a lo marcado a mano esos días (`markedPurchases.ts`, `replaces` por línea en `import_receipt`): un envase intacto se quita; de uno ya gastado solo entra la diferencia. Lo que vino de otro ticket se reconoce por tener la misma hora que su fila en `receipts`.
 - Web Share Target: `public/share-target.js` importado por el SW; solo en build y con la PWA instalada.
 
 ## Pantallas

@@ -41,3 +41,4 @@ paths:
 - Cantidades y stock por opción (`planOptionInfo.ts`) salen de construir el día como si la casa comiera esa opción. En tests de `PlanPage`, mockear `@/lib/today` y dejar `@/lib/dishes` parcial.
 - «Para la nevera» (`/plan/imprimir`, `fridgeSheet.ts`): solo lo que dice la dieta (nunca elecciones ni ausencias), almuerzo y cena. CSS de impresión en `index.css` (`@media print` después de la paleta oscura). `printPage` en `src/platform/print.ts`.
 - El seed no trae cambios de semana (dieta de 1 semana): para probar, importar `src/test/fixtures/dieta-ejemplo.json`.
+- **Solo lectura** (`planDone.ts`): un día pasado, o una comida de hoy con registro de todos los que comen en casa, se pinta con `DoneMealCard` y se corrige en «Hoy» (`todayPath`, máximo `CONFIRM_MAX_DAYS_BACK`). A medias sigue editable. En tests y E2E que tocan una comida, fija el reloj o usa una semana futura.

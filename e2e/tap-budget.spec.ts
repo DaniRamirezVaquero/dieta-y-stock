@@ -31,7 +31,7 @@ const BUDGET = {
   saltadaPlegada: 1, // «Saltada», con «Deshacer» en el aviso
   // Plan: lo semanal.
   cambiarOpcionPlan: 2, // el día + la opción
-  marcarFueraPlan: 3, // el día + el chip «En casa» + la casilla de la persona
+  marcarFueraPlan: 4, // el día + el «⋯» de la comida + «Quién está fuera» + la casilla de la persona
   // Compra: marcar es lo caliente; el resto, semanal. La tienda va abierta, como queda tras desplegarla una
   // vez (se recuerda entre visitas; en la primera visita solo Mercadona nace abierta).
   marcarComprado: 1, // la casilla de la fila
@@ -194,7 +194,10 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   taps.within('fueraDeCasa')
 
   // Plan · Cambiar la opción de un día.
-  await page.goto('/plan')
+  // Dentro de dos semanas (la misma de la dieta): lo pasado o confirmado se ve de solo lectura.
+  const later = new Date(`${currentMonday()}T12:00:00Z`)
+  later.setUTCDate(later.getUTCDate() + 14)
+  await page.goto(`/plan?semana=${later.toISOString().slice(0, 10)}`)
   taps = new Taps()
   await taps.tap(page.getByRole('button', { name: /^Lunes/ }))
   const mondayLunch = page.getByRole('group', { name: /^Almuerzo del Lunes/ }).getByRole('radio', { name: /^Pollo al curry con arroz/ })
@@ -208,7 +211,8 @@ test('presupuesto de toques en Hoy y Plan', async ({ page }, testInfo) => {
   const wednesdayDinner = page
     .locator('[data-slot=card]')
     .filter({ has: page.getByRole('heading', { name: 'Cena', exact: true }) })
-  await taps.tap(wednesdayDinner.getByRole('button', { name: /(en casa|fuera)$/i }))
+  await taps.tap(wednesdayDinner.getByRole('button', { name: /^Más acciones: cena/ }))
+  await taps.tap(page.getByRole('menuitem', { name: 'Quién está fuera' }))
   await taps.check(wednesdayDinner.getByRole('checkbox', { name: 'Daniel fuera' }))
   await expect(wednesdayDinner.getByRole('button', { name: /(en casa|fuera)$/i })).toHaveText('Daniel fuera')
   taps.within('marcarFueraPlan')

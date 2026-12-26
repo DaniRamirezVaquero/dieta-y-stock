@@ -219,22 +219,34 @@ export function TodaySubtitleSkeleton() {
   )
 }
 
-// Tarjeta de comida del Plan (PlanMealCard): título con chip y opciones con su radio.
+// «Dieta actual, semana N…» de Plan mientras carga: reserva su fila para que la semana no salte.
+export function PlanDietLineSkeleton() {
+  const shown = useDelayed()
+  return (
+    <span aria-hidden className="-mt-3.5 mb-0.5 flex h-11 items-center">
+      {shown && <SoftBar className="h-4 w-60 animate-pulse motion-reduce:animate-none" />}
+    </span>
+  )
+}
+
+// Tarjeta de comida del Plan (PlanMealCard): título con su «⋯» y opciones con su radio.
 export function PlanMealSkeleton() {
   return (
     <Shell>
       <div className="-my-1.5 flex min-h-11 items-center justify-between gap-2">
         <Bar className="h-[21px] w-24" />
-        <SoftBar className="h-6 w-20 rounded-full" />
+        <SoftBar className="h-4 w-5 rounded-full" />
       </div>
       {[0, 1].map((option) => (
         <div key={option} className="flex min-h-11 items-start gap-3 py-2">
           <span aria-hidden className="mt-0.5 size-[22px] shrink-0 rounded-full border-2 border-border" />
           <span className="flex min-w-0 flex-1 flex-col">
             <Bar className="h-[22px] w-3/5" />
-            {/* Proteína, kcal y stock de la opción: una línea de text-label reservada. */}
-            <span data-skeleton-option-info className="flex h-[17px] items-center">
-              <SoftBar className="h-4 w-3/5" />
+            {/* Stock y una línea de proteína y kcal por persona: tres líneas de text-label reservadas. */}
+            <span data-skeleton-option-info className="flex h-[51px] flex-col justify-around">
+              <SoftBar className="h-3 w-1/3" />
+              <SoftBar className="h-3 w-4/5" />
+              <SoftBar className="h-3 w-4/5" />
             </span>
           </span>
         </div>

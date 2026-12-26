@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   fetchPlanRecords: vi.fn(),
   fetchMembers: vi.fn(),
   fetchDishes: vi.fn(),
+  fetchMealConfirmations: vi.fn(),
 }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/diets', async (importOriginal) => ({
@@ -17,6 +18,7 @@ vi.mock('@/lib/diets', async (importOriginal) => ({
 vi.mock('@/lib/plan', () => ({ fetchPlanRecords: mocks.fetchPlanRecords }))
 vi.mock('@/lib/household', () => ({ fetchMembers: mocks.fetchMembers }))
 vi.mock('@/lib/dishes', () => ({ fetchDishes: mocks.fetchDishes }))
+vi.mock('@/lib/mealLogs', () => ({ fetchMealConfirmations: mocks.fetchMealConfirmations }))
 
 import type { PlanRecords } from './planResolve'
 import { applyAway, applyChoiceChanges, applyPersonChoices, loadPlanWeek, restoreMeal, withRecords } from './planWeek'
@@ -37,6 +39,7 @@ const withMeal = (id: string, startsOn: string) =>
 
 beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset())
+  mocks.fetchMealConfirmations.mockResolvedValue(ok([]))
   mocks.fetchPlanRecords.mockResolvedValue(ok({ personChoices: [], choices: [], away: [], batches: [] }))
   mocks.fetchMembers.mockResolvedValue(
     ok([

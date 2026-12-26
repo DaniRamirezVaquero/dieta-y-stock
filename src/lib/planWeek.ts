@@ -1,9 +1,11 @@
 import { LOAD_FAILED } from '@/lib/catalogErrors'
 import { addDays } from '@/lib/dates'
 import { fetchDietsWithDetail } from '@/lib/dietLoad'
-import type { Diet } from '@/lib/diets'
+import type { Diet, DietSummary } from '@/lib/diets'
 import { fetchDishes } from '@/lib/dishes'
+import { fetchFoods } from '@/lib/foods'
 import { fetchMembers } from '@/lib/household'
+import { fetchMealConfirmations, type MealConfirmation } from '@/lib/mealLogs'
 import { fetchPlanRecords, type PersonChoiceChange } from '@/lib/plan'
 import { MIN_BATCH_MEALS, type BatchDish, type ChoiceChange } from '@/lib/planBatches'
 import {
@@ -21,6 +23,11 @@ export type PlanWeek = {
   monday: string
   days: PlanDay[]
   diets: Diet[] // las relevantes, para el subtítulo
+  // Todas las de la casa: de ahí salen «Dieta actual» y la última dieta. Ausente = las relevantes.
+  summaries?: DietSummary[]
+  // Lo confirmado de la semana y los nombres de los alimentos de «otra cosa».
+  confirmations?: MealConfirmation[]
+  foodNames?: Map<string, string>
   records: PlanRecords
   people: PlanPerson[]
   dishes: Map<string, BatchDish>
@@ -99,13 +106,14 @@ export function restoreMeal(current: PlanRecords, previous: PlanRecords, target:
 }
 
 export async function loadPlanWeek(householdId: string, monday: string): Promise<Result<PlanWeek>> {
-  const [summaries, records, members, dishes] = await Promise.all([
+  const [summaries, records, members, dishes, confirmations] = await Promise.all([
     fetchDietsWithDetail(householdId, (all) => relevantDietIds(all, monday)),
     fetchPlanRecords(householdId, monday),
     fetchMembers(householdId),
     fetchDishes(householdId),
+    fetchMealConfirmations(householdId, monday, addDays(monday, 6)),
   ])
-  if (summaries.error || records.error || members.error || dishes.error) return failure(LOAD_FAILED)
+  if (summaries.error || records.error || members.error || dishes.error || confirmations.error) return failure(LOAD_FAILED)
 
   const diets = summaries.data.details
   if (!diets) return failure(LOAD_FAILED)
@@ -114,9 +122,18 @@ export async function loadPlanWeek(householdId: string, monday: string): Promise
   const nextDietStart =
     summaries.data.diets.map((summary) => summary.startsOn).filter((startsOn) => startsOn > sunday).sort()[0] ?? null
 
+  // El catálogo solo hace falta para nombrar lo comido en vez del plan; sin él se dice «otra cosa».
+  const ateOtherFood = confirmations.data.some((item) =>
+    item.logs.some((log) => log.detail?.other.some((other) => other.kind === 'food')),
+  )
+  const foods = ateOtherFood ? (await fetchFoods(householdId)).data : null
+
   return {
     data: {
       monday,
+      summaries: summaries.data.diets,
+      confirmations: confirmations.data,
+      foodNames: new Map((foods ?? []).map((food) => [food.id, food.name])),
       nextDietStart,
       diets,
       records: records.data,

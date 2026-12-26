@@ -15,8 +15,8 @@ import type { MatchedLine } from '@/lib/receipt/receiptMatch'
 import { lineGrams } from '@/lib/receipt/receiptMatch'
 import { NOT_CHOSEN, type LineDraft } from '@/lib/receipt/reviewDraft'
 
-const SKIP_LABEL = 'Dejar para luego'
-// Si la línea va al stock con un alimento que ya no está en la lista, el disparador no puede decir «Dejar para luego».
+const SKIP_LABEL = 'No meter en el stock'
+// Si la línea va al stock con un alimento que ya no está en la lista, el disparador no puede decir «No meter en el stock».
 const FOOD_PLACEHOLDER = 'Elige un alimento'
 const SKIP_OPTIONS: ReadonlyArray<SearchOption<string>> = [{ value: NOT_CHOSEN, label: SKIP_LABEL, pinned: true }]
 

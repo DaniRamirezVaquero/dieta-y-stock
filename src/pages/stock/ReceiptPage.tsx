@@ -53,7 +53,7 @@ function summaryText({ stocked, ignored, skipped }: ReceiptSummary): string {
   const parts = [
     stocked > 0 && `${stocked} ${stocked === 1 ? 'producto' : 'productos'} al stock`,
     ignored > 0 && `${ignored} ${ignored === 1 ? 'ignorado' : 'ignorados'}`,
-    skipped > 0 && `${skipped} para luego`,
+    skipped > 0 && `${skipped} sin meter`,
   ].filter(Boolean)
   return parts.join(' · ')
 }

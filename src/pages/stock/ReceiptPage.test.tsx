@@ -338,7 +338,7 @@ describe('ReceiptPage', () => {
     expect(within(suggested).getByText(/Pechuga de pollo · 1 × 450 g/)).toBeInTheDocument()
     expect(within(suggested).queryByLabelText('Alimento')).not.toBeInTheDocument()
     const open = screen.getByText('DEO ROLL.ON').closest('li') as HTMLElement
-    expect(within(open).getByRole('button', { name: /^Alimento/ })).toHaveAccessibleName('Alimento Dejar para luego')
+    expect(within(open).getByRole('button', { name: /^Alimento/ })).toHaveAccessibleName('Alimento No meter en el stock')
     
     expect(screen.getByRole('heading', { name: 'Por decidir (3)' })).toBeInTheDocument()
   })
@@ -346,10 +346,10 @@ describe('ReceiptPage', () => {
   it('avisa de cuántas líneas quedan sin decidir', async () => {
     setup()
     await upload()
-    expect(document.body).toHaveTextContent('1 línea sin decidir: no entra al stock y te la volveremos a preguntar.')
+    expect(document.body).toHaveTextContent('1 línea sin decidir no entra al stock. Si la quieres, añádela en Stock.')
     const row = screen.getByText('PECHUGA 2 UND').closest('li') as HTMLElement
-    await pickOption(within(row).getByRole('button', { name: /^Alimento/ }), 'Dejar para luego')
-    expect(document.body).toHaveTextContent('2 líneas sin decidir: no entran al stock y te las volveremos a preguntar.')
+    await pickOption(within(row).getByRole('button', { name: /^Alimento/ }), 'No meter en el stock')
+    expect(document.body).toHaveTextContent('2 líneas sin decidir no entran al stock. Si las quieres, añádelas en Stock.')
   })
 
   it('un doble envío manda una sola llamada y no pisa «Ticket añadido»', async () => {

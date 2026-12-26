@@ -4,7 +4,6 @@ import type { AddedItem } from '@/lib/mealDetail'
 import { MAX_GRAMS } from '@/lib/mealConsumption'
 import { formatNumber } from '@/lib/nutrition'
 
-const isLineKey = (key: string) => key.startsWith('line:')
 
 type Input = { removed?: string[]; added?: AddedItem[] }
 
@@ -34,7 +33,8 @@ export function useRowEdits({ removed: initialRemoved = [], added: initialAdded 
     mark,
     unmark,
     // Al cambiar quién come, lo quitado de «Sale del stock» deja de valer (las principales conservan lo suyo).
-    clearLines: () => setRemoved((current) => new Set([...current].filter((key) => !isLineKey(key)))),
+    clearLines: (lines: ReadonlySet<string>) =>
+      setRemoved((current) => new Set([...current].filter((key) => !lines.has(key.replace(/^line:/, '')) || !key.startsWith('line:')))),
     textOf,
     gramsOf,
     setText: (key: string, text: string) => setTexts((current) => ({ ...current, [key]: text })),

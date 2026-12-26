@@ -8,7 +8,7 @@ import type { Food } from '@/lib/foods'
 import { formatNumber } from '@/lib/nutrition'
 import type { StockItem } from '@/lib/stock'
 import { reviewStep, stepQuantity } from '@/lib/stockReview'
-import { displayUnit, stockQuantityText } from '@/lib/stockView'
+import { afterFinishing, displayUnit, stockQuantityText } from '@/lib/stockView'
 import { cn } from '@/lib/utils'
 import { OpenedBadge } from './OpenedBadge'
 import { REVIEW_THUMB_SIZE } from './PresenceReviewRow'
@@ -45,6 +45,9 @@ export function ReviewRow({ item, name, food, draft, showLocation, today, disabl
   const label = step === null ? '' : stepLabel(item, food, step)
   const up = step === null ? quantity : stepQuantity(quantity, step, 1, isDish)
   const shown = (value: number) => stockQuantityText({ ...item, quantity: value }, food)
+  // De un lote cerrado de lo que va a ojo, «Se acabó» gasta uno, igual que en la ficha del alimento.
+  const left = food?.stockMode === 'by_pack' ? afterFinishing({ ...item, quantity }, food) : 0
+  const finishText = left > 0 ? 'Se acabó uno' : 'Se acabó'
 
   return (
     <li
@@ -123,11 +126,11 @@ export function ReviewRow({ item, name, food, draft, showLocation, today, disabl
               type="button"
               variant="ghost"
               disabled={disabled || quantity === 0}
-              aria-label={`Se acabó: ${name}`}
-              onClick={() => onChange(0)}
+              aria-label={`${finishText}: ${name}`}
+              onClick={() => onChange(left)}
             >
               <PackageX strokeWidth={1.9} aria-hidden />
-              Se acabó
+              {finishText}
             </Button>
           )}
         </span>

@@ -361,8 +361,8 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
             <p className="text-body text-muted-foreground">
               <span className="tabular-nums">{undecided}</span>{' '}
               {undecided === 1
-                ? 'línea sin decidir: no entra al stock y te la volveremos a preguntar.'
-                : 'líneas sin decidir: no entran al stock y te las volveremos a preguntar.'}
+                ? 'línea sin decidir no entra al stock. Si la quieres, añádela en Stock.'
+                : 'líneas sin decidir no entran al stock. Si las quieres, añádelas en Stock.'}
             </p>
           )}
           <Button type="submit" data-primary disabled={saving}>

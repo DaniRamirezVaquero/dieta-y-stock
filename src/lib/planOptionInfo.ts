@@ -1,9 +1,10 @@
-import { buildDayView, eatingAtHome } from '@/lib/dayView'
+import { addDays, mondayOf } from '@/lib/dates'
+import { buildDayView, eatingAtHome, type DayView } from '@/lib/dayView'
 import { mealWeight } from '@/lib/dayPortions'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import type { DietOption } from '@/lib/diets'
 import { computeNeeds } from '@/lib/shoppingNeeds'
-import { availableByFood, preparedByDish } from '@/lib/stockView'
+import { availableByFood, preparedByDish, usableStock } from '@/lib/stockView'
 import type { DayData } from '@/lib/today'
 
 // Por debajo de esta parte de lo que le toca a la comida, una opción se marca como «muy baja». Sale del objetivo del día
@@ -44,13 +45,16 @@ function withOption(data: DayData, date: string, meal: MealType, option: DietOpt
 }
 
 // Cantidades de la ración de cada persona con objetivo y si hay en casa lo que pide. Reutiliza el motor del día
-// (`buildDayView`) y la necesidad de la lista de la compra (`computeNeeds`): no hay cálculo paralelo.
+// (`buildDayView`) y la necesidad de la lista de la compra (`computeNeeds`): no hay cálculo paralelo. «Hay en casa»
+// cuenta como la lista: sin lo abierto y caducado y sin lo que gastan las comidas de antes (`earlier`: los días desde
+// hoy hasta la víspera).
 export function optionInfo(
   data: DayData,
   date: string,
   meal: MealType,
   option: DietOption,
   today: string,
+  earlier: Array<{ date: string; view: DayView }> = [],
 ): OptionInfo {
   const view = buildDayView(withOption(data, date, meal, option), date)
   const dayMeals = view.menu.filter((entry) => !entry.isFree).map((entry) => entry.meal)
@@ -75,19 +79,29 @@ export function optionInfo(
     })
   }
 
-  const { needs } = computeNeeds({
-    days: [{ date, view }],
+  // Las comidas de antes, las de este día incluidas, gastan primero lo preparado y lo de casa.
+  const previousMeals = { ...view, menu: view.menu.filter((entry) => MEAL_ORDER.indexOf(entry.meal) < MEAL_ORDER.indexOf(meal)) }
+  const used = computeNeeds({
+    days: date < today ? [] : [...earlier, { date, view: previousMeals }],
     batches: data.plan.batches,
     prepared: preparedByDish(data.stock),
     today,
   })
-  const available = availableByFood(data.stock)
+  const thisMeal = { ...view, menu: view.menu.filter((entry) => entry.meal === meal), extraMeals: [] }
+  const { needs } = computeNeeds({
+    days: [{ date, view: thisMeal }],
+    batches: data.plan.batches,
+    prepared: used.preparedLeft,
+    today,
+  })
+  const available = availableByFood(usableStock(data.stock, view.catalog.foods, today))
   const missing: Array<{ name: string; main: boolean }> = []
   for (const [foodId, need] of needs) {
     const food = view.catalog.foods.get(foodId)
     const grams = need.uses.filter((use) => use.date === date && use.meal === meal).reduce((sum, use) => sum + use.grams, 0)
     if (!food || grams <= 0) continue
-    const have = food.stockMode === 'presence' ? (data.presence.get(foodId)?.inStock ? Infinity : 0) : (available.get(foodId) ?? 0)
+    const left = Math.max(0, (available.get(foodId) ?? 0) - (used.needs.get(foodId)?.grams ?? 0))
+    const have = food.stockMode === 'presence' ? (data.presence.get(foodId)?.inStock ? Infinity : 0) : left
     if (have + 0.5 < grams) missing.push({ name: food.name, main: need.scalableGrams > 0 })
   }
   missing.sort((a, b) => Number(b.main) - Number(a.main) || a.name.localeCompare(b.name, 'es'))
@@ -97,11 +111,23 @@ export function optionInfo(
 }
 
 // Una entrada por opción de cada comida del día (las libres no tienen).
-export function dayOptionInfo(data: DayData, date: string, meals: Array<{ meal: MealType; options: DietOption[] }>, today: string): Map<string, OptionInfo> {
+export function dayOptionInfo(
+  data: DayData,
+  date: string,
+  meals: Array<{ meal: MealType; options: DietOption[] }>,
+  today: string,
+  // De dónde salen los días entre hoy y `date` cuando no están en `data` (una semana que aún no ha empezado).
+  current: DayData | null = null,
+): Map<string, OptionInfo> {
+  const earlier: Array<{ date: string; view: DayView }> = []
+  for (let day = today; day < date; day = addDays(day, 1)) {
+    const source = current && day < mondayOf(date) ? current : data
+    earlier.push({ date: day, view: buildDayView(source, day) })
+  }
   const result = new Map<string, OptionInfo>()
   for (const { meal, options } of meals) {
     if (!MEAL_ORDER.includes(meal)) continue
-    for (const option of options) result.set(`${meal}|${option.id}`, optionInfo(data, date, meal, option, today))
+    for (const option of options) result.set(`${meal}|${option.id}`, optionInfo(data, date, meal, option, today, earlier))
   }
   return result
 }

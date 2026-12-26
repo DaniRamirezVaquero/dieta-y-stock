@@ -81,12 +81,14 @@ type MealNeedsInput = {
   plan: PlanRecords
   catalog: Catalog
   memberIds: string[]
+  // Lo añadido a una comida también se avisa si falta.
+  additions?: ReadonlyArray<{ date: string; meal: MealType; userId: string; foodId: string }>
 }
 
 const sorted = (ids: Iterable<string>): string[] => [...new Set(ids)].sort()
 
 // Las comidas de las fechas dadas con lo que llevan, sin las libres ni las que nadie come en casa.
-export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds }: MealNeedsInput): MealNeed[] {
+export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds, additions = [] }: MealNeedsInput): MealNeed[] {
   return dates.flatMap((date) => {
     const menu = buildDayMenu(dietsById, diets, date, plannedOption(plan.choices, date))
     return menu.flatMap((entry): MealNeed[] => {
@@ -112,7 +114,11 @@ export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds
       )
       const fromBatch = (own: MenuEntry) =>
         batch !== undefined && (own.option?.id === entry.option?.id || optionHasDish(own.option, batch.dishId))
-      const foodIds = sorted(entries.flatMap((own) => (fromBatch(own) ? [] : [...eatenFoodIds(own, catalog)])))
+      const added = additions.filter((item) => item.date === date && item.meal === entry.meal && dinerIds.includes(item.userId))
+      const foodIds = sorted([
+        ...entries.flatMap((own) => (fromBatch(own) ? [] : [...eatenFoodIds(own, catalog)])),
+        ...added.map((item) => item.foodId),
+      ])
       const dishIds = sorted(
         entries.flatMap((own) => (own.option?.items ?? []).flatMap((item) => (item.dishId === null ? [] : [item.dishId]))),
       )

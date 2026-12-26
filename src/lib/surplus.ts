@@ -5,8 +5,6 @@ import type { ExtraMeal } from '@/lib/extraMeals'
 import type { Food } from '@/lib/foods'
 import type { MealAddition } from '@/lib/mealAdditions'
 import type { MealType } from '@/lib/dietLabels'
-import type { MealConfirmation } from '@/lib/mealLogs'
-import { hasLog } from '@/lib/pendingMeals'
 import type { CookingBatch } from '@/lib/planResolve'
 import { computeNeeds } from '@/lib/shoppingNeeds'
 import type { StockItem } from '@/lib/stock'
@@ -33,8 +31,6 @@ export type SurplusInput = {
   days: Array<{ date: string; view: DayView }>
   batches: CookingBatch[]
   stock: StockItem[]
-  additions: MealAddition[]
-  confirmations: MealConfirmation[]
   foods: ReadonlyMap<string, Food>
   // Alimento pedido → equivalente de casa aceptado (mejora 87).
   swaps?: ReadonlyMap<string, string>
@@ -45,7 +41,7 @@ export type SurplusInput = {
 const countable = (food: Food) => food.stockMode !== 'presence' && !food.isStaple && !food.household
 
 // Lo que el plan reserva de cada alimento; Infinity = entero (va «a gusto», sin cantidad).
-function reservations({ days, batches, stock, additions, confirmations, swaps, today }: SurplusInput): Map<string, number> {
+function reservations({ days, batches, stock, swaps, today }: SurplusInput): Map<string, number> {
   const { needs } = computeNeeds({ days, batches, prepared: preparedByDish(stock), today })
   const reserved = new Map<string, number>()
   const reserve = (foodId: string, grams: number) => reserved.set(foodId, (reserved.get(foodId) ?? 0) + grams)
@@ -59,11 +55,6 @@ function reservations({ days, batches, stock, additions, confirmations, swaps, t
         for (const ingredient of ingredients) if (isMainRole(ingredient.role)) reserve(ingredient.foodId, Number.POSITIVE_INFINITY)
       }
     }
-  }
-  const dates = new Set(days.map((day) => day.date))
-  for (const addition of additions) {
-    if (!dates.has(addition.date) || hasLog(confirmations, addition.date, addition.meal, addition.userId)) continue
-    reserve(addition.foodId, addition.grams)
   }
   // Lo que el alimento pedido no cubre puede salir del equivalente aceptado.
   for (const [from, to] of swaps ?? []) {

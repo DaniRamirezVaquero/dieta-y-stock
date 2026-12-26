@@ -254,6 +254,16 @@ export function stockNotices(
   return [...opened, ...prepared]
 }
 
+// Un abierto que ya pasó su fecha no cuenta como que hay, en ningún sitio (misma regla que el aviso: `openState`; el
+// día límite sí cuenta). Lo del congelador no se estropea.
+export function usableStock(items: StockItem[], foods: ReadonlyMap<string, Pick<Food, 'openDays'>>, today: string): StockItem[] {
+  return items.filter((item) => {
+    if (item.foodId === null || item.openedOn === null || item.location === 'freezer') return true
+    const { deadline } = openState(item.openedOn, foods.get(item.foodId)?.openDays ?? null, today)
+    return deadline === null || deadline >= today
+  })
+}
+
 // Gramos en casa por alimento. Sin los envases comprados para las semanas de compra de `exceptListWeeks`: eso ya
 // cuenta como comprado.
 export function availableByFood(items: StockItem[], exceptListWeeks?: ReadonlySet<string>): Map<string, number> {

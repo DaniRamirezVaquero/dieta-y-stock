@@ -125,3 +125,18 @@ export function awaySummary(names: string[], awayNames: string[]): string {
   const list = awayNames.length === 1 ? awayNames[0] : `${awayNames.slice(0, -1).join(', ')} y ${awayNames.at(-1)}`
   return `${list} fuera`
 }
+
+const DAY_MONTH = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long' })
+const WEEKDAY_DAY_MONTH = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+
+// «11 de enero».
+export const dayMonthText = (date: string): string => DAY_MONTH.format(new Date(`${date}T12:00:00`))
+
+// «lunes 11 de enero».
+export const weekdayDayMonthText = (date: string): string =>
+  WEEKDAY_DAY_MONTH.format(new Date(`${date}T12:00:00`)).replace(',', '')
+
+export function daysLeftText(days: number): string {
+  if (days === 0) return 'Hoy es el último día.'
+  return days === 1 ? 'Queda 1 día.' : `Quedan ${days} días.`
+}

@@ -130,17 +130,18 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
 
   await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
-  // Sin «Abierto dura» no es un aviso: solo una nota discreta
+  // Sin días de abierto no es un aviso: solo una nota discreta
   await expect(page.getByText('Envase abierto de salmón').first()).toBeVisible()
   await expect(page.getByText(/^En la nevera\. Usa ese antes de abrir otro\./).first()).toBeVisible()
   await takeShots(page, 'hoy-nota-abierto', scheme)
 
-  // Con «Abierto dura» sí avisa, con su fecha límite
+  // Con días de abierto sí avisa, con su fecha límite
   await page.goto('/mas/alimentos')
   await page.getByRole('link', { name: /Salmón/ }).first().click()
   await expect(page.getByRole('heading', { name: 'Editar alimento', level: 1 })).toBeVisible()
-  await page.getByRole('button', { name: /Más ajustes/ }).click()
-  await page.getByLabel('Abierto dura (días)').fill('3')
+  await page.getByRole('button', { name: 'Al abrirlo', exact: true }).click()
+  await page.getByRole('checkbox', { name: '¿Caduca una vez abierto?' }).check()
+  await page.getByLabel('Días que dura abierto').fill('3')
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect(page).toHaveURL(/\/mas\/alimentos$/)
   await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
@@ -173,8 +174,8 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await page.goto('/mas/alimentos')
   await page.getByRole('link', { name: /Salmón/ }).first().click()
   await expect(page.getByRole('heading', { name: 'Editar alimento', level: 1 })).toBeVisible()
-  await page.getByRole('button', { name: /Más ajustes/ }).click()
-  await expect(page.getByRole('heading', { name: 'Se compra por' })).toBeVisible()
+  await page.getByRole('button', { name: 'Compra', exact: true }).click()
+  await expect(page.getByLabel('Se compra por')).toBeVisible()
   await takeShots(page, 'alimento-compra', scheme)
 })
 

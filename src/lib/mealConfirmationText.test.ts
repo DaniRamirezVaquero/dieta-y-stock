@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
 import { DISHES, FOOD_MAP, FOODS, LENTEJAS_CON_POLLO } from '@/test/dayFixtures'
-import { AUTO_AWAY_TEXT, AUTO_CONFIRMED_TEXT, confirmationSummary, forWhomText, isEstimated, logText, missingBadgeText } from './mealConfirmationText'
+import { AUTO_AWAY_TEXT, AUTO_CONFIRMED_TEXT, confirmationSummary, forWhomText, isEstimated, logText, missingBadgeText, ownConfirmation } from './mealConfirmationText'
 
 const people = [{ member: { userId: 'u1', displayName: 'Daniel' } }, { member: { userId: 'u2', displayName: 'Laura' } }]
 const log = (userId: string, status: MealLog['status'], awaySize: MealLog['awaySize'] = null): MealLog => ({
@@ -139,6 +139,11 @@ describe('con estimación escrita', () => {
     expect(isEstimated(estimated('away', 'manual'))).toBe(true)
     expect(isEstimated(estimated('away', 'sizes'))).toBe(false)
     expect(isEstimated(log('u1', 'away'))).toBe(false)
+  })
+
+  it('la fila propia dice que las kcal son estimadas', () => {
+    expect(ownConfirmation(estimated('away', 'google'))).toEqual({ text: 'fuera de casa', kcal: 850, estimated: true })
+    expect(ownConfirmation(estimated('away', 'sizes'))).toMatchObject({ text: 'fuera de casa (normal)', estimated: false })
   })
 
   it('el resumen de cada persona también lo dice', () => {

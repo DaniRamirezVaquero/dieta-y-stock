@@ -10,12 +10,12 @@ export const copySourceWeeks = (monday: string): string[] =>
   Array.from({ length: COPY_WEEKS_BACK }, (_, index) => addDays(monday, -DAYS_PER_WEEK * (index + 1)))
 
 // Lunes→lunes…: copia las elecciones hechas a mano del mismo bloque (slot.id igual); donde el origen iba por turno, el
-// destino sigue su propio turno. No copia «fuera».
-export function copyWeekChoices(source: PlanDay[], target: PlanDay[]): ChoiceChange[] {
+// destino sigue su propio turno. No copia «fuera» ni reescribe los días anteriores a `today`.
+export function copyWeekChoices(source: PlanDay[], target: PlanDay[], today: string): ChoiceChange[] {
   const changes: ChoiceChange[] = []
   target.forEach((day, index) => {
     for (const dst of day.meals) {
-      if (!dst.option || dst.slot.options.length < 2) continue
+      if (dst.date < today || !dst.option || dst.slot.options.length < 2) continue
       const src = source[index]?.meals.find((meal) => meal.meal === dst.meal)
       if (!src?.option || src.slot.id !== dst.slot.id) continue
       if (src.isDefault) {

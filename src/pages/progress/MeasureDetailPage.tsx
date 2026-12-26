@@ -1,6 +1,7 @@
-import { ArrowLeft, Camera } from 'lucide-react'
+import { Camera } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import { BackLink } from '@/components/BackLink'
 import { useAuth } from '@/auth/useAuth'
 import { MeasureDetailSkeleton } from '@/components/screenSkeletons'
 import { NativeSelect } from '@/components/NativeSelect'
@@ -134,19 +135,11 @@ function DetailContent({ metric, householdId, userId, canSeePhotos, measurements
 
   return (
     <>
+      <BackLink to={progressPath(userId)} label="Progreso" />
       <PageHeader
         title={metric.title}
         subtitle={`${GROUP_TITLE[metric.group]} · ${name}`}
         person={person}
-        action={
-          <Link
-            to={progressPath(userId)}
-            aria-label="Volver a Progreso"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-          >
-            <ArrowLeft className="size-5" strokeWidth={1.9} aria-hidden />
-          </Link>
-        }
       />
       <div className="flex flex-col gap-3">
         <Card>
@@ -249,17 +242,9 @@ export function MeasureDetailPage() {
   if (state.status === 'loading') {
     return (
       <>
+        <BackLink to={progressPath(userId)} label="Progreso" />
         <PageHeader
           title={metric.title}
-          action={
-            <Link
-              to={progressPath(userId)}
-              aria-label="Volver a Progreso"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-            >
-              <ArrowLeft className="size-5" strokeWidth={1.9} aria-hidden />
-            </Link>
-          }
         />
         <MeasureDetailSkeleton />
       </>

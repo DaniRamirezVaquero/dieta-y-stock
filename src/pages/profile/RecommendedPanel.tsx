@@ -20,7 +20,14 @@ function Tile({ label, value, detail }: { label: string; value: string; detail: 
 }
 
 // #72: en Recomendado los tres valores se ven calculados, no se escriben.
-export function RecommendedPanel({ status, sexChosen }: { status: Extract<TargetStatus, { status: 'ready' }> | null; sexChosen: boolean }) {
+type RecommendedPanelProps = {
+  status: Extract<TargetStatus, { status: 'ready' }> | null
+  sexChosen: boolean
+  // Con una etapa activa, el cálculo es el que valdrá sin ella.
+  withoutStage?: boolean
+}
+
+export function RecommendedPanel({ status, sexChosen, withoutStage = false }: RecommendedPanelProps) {
   if (!status) {
     return (
       <div className="flex flex-col gap-1 rounded-inner bg-secondary px-3 py-2.5">
@@ -41,6 +48,7 @@ export function RecommendedPanel({ status, sexChosen }: { status: Extract<Target
   return (
     <div className="flex flex-col gap-2 rounded-inner bg-secondary px-3 py-2.5">
       <p className="text-body font-[650] tabular-nums">
+        {withoutStage && 'Sin etapa: '}
         {signed} · unas {formatDecimal(rec.kcal, 0)} kcal/día · ritmo estimado {formatDecimal(Math.abs(rec.pacePct), 2)} %/semana
       </p>
       <div className="grid grid-cols-3 gap-1.5">

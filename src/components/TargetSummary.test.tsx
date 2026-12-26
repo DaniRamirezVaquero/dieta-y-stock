@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -24,12 +24,14 @@ const KATCH: DailyTarget = {
 
 // El normalizador de Testing Library convierte el espacio duro en normal: se compara el texto exacto.
 
-function breakdown(props: Partial<React.ComponentProps<typeof TargetBreakdown>> & { target: DailyTarget }) {
+// «Cómo sale» llega plegado: casi todos los casos miran dentro, así que se despliega salvo que se pida lo contrario.
+function breakdown(props: Partial<React.ComponentProps<typeof TargetBreakdown>> & { target: DailyTarget }, { open = true } = {}) {
   render(
     <MemoryRouter>
       <TargetBreakdown measuredOn="2026-10-24" activityLevel="light" goalAdjustmentPct={-20} proteinGPerKg={2} fatGPerKg={0.8} {...props} />
     </MemoryRouter>,
   )
+  if (open) fireEvent.click(screen.getByRole('button', { name: /Cómo sale/ }))
 }
 
 const chips = () =>
@@ -127,11 +129,17 @@ describe('TargetBreakdown en Recomendado y con avisos', () => {
     expect(screen.getByRole('link', { name: 'Añadir una medida' })).toHaveAttribute('href', '/mas/progreso')
   })
 
-  it('con etapa manda la pauta y compara con el Recomendado', () => {
-    breakdown({ target: CUT, mode: 'recommended', recommendation: CUT_REC, goalAdjustmentPct: -15, periodName: 'Definición', comparisonKcal: 2006 })
+  it('con etapa manda la pauta y dice hasta cuándo y con qué se vuelve', () => {
+    breakdown({ target: CUT, mode: 'recommended', recommendation: CUT_REC, goalAdjustmentPct: -15, periodName: 'Definición', periodEndsOn: '2027-01-06', comparisonKcal: 2046 })
     expect(screen.getByText('Etapa «Definición»')).toBeInTheDocument()
     expect(screen.getByText('Manda la pauta de tu nutricionista: −15 % sobre tu gasto')).toBeInTheDocument()
-    expect(screen.getByText('Sin la etapa, Táper calcularía')).toBeInTheDocument()
+    expect(screen.getByText(/^Ahora manda la etapa, hasta el 6 ene/)).toBeInTheDocument()
+    expect(screen.getByText('Después vuelve tu perfil: unas 2.046 kcal.')).toBeInTheDocument()
+  })
+
+  it('una etapa sin fin no dice fecha', () => {
+    breakdown({ target: CUT, periodName: 'Definición', periodEndsOn: null })
+    expect(screen.getByText('Ahora manda la etapa')).toBeInTheDocument()
   })
 
   it('en Manual bajo el basal lo avisa, y los hidratos escasos también', () => {
@@ -140,20 +148,15 @@ describe('TargetBreakdown en Recomendado y con avisos', () => {
     expect(screen.getByText('Pocos hidratos')).toBeInTheDocument()
   })
 
-  it('«Cómo sale» se pliega con su botón y empieza plegado bajo el basal o con oferta', async () => {
-    breakdown({ target: CUT })
+  it('«Cómo sale» llega plegado y se despliega con su botón', async () => {
+    breakdown({ target: CUT }, { open: false })
     const button = screen.getByRole('button', { name: /Cómo sale/ })
-    expect(button).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('heading', { name: 'Proteína' })).not.toBeInTheDocument()
     expect(chips()).toContain('2.006kcal')
-    cleanup()
-    breakdown({ goalAdjustmentPct: -32, target: { ...CUT, kcal: 1704 } })
-    expect(screen.getByRole('button', { name: /Cómo sale/ })).toHaveAttribute('aria-expanded', 'false')
-    cleanup()
-    breakdown({ target: CUT, offer: <p>oferta</p> })
-    expect(screen.getByRole('button', { name: /Cómo sale/ })).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('heading', { name: 'Proteína' })).toBeInTheDocument()
   })
 
   it('en Manual con poca grasa lo dice en una línea', () => {

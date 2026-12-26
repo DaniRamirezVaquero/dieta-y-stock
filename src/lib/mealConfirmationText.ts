@@ -93,3 +93,26 @@ export function missingBadgeText(missing: MissingLine[], catalog: Catalog): stri
   if (missing.length === 0) return null
   return missing.length === 1 ? `Faltó ${missingName(missing[0], catalog)}` : `Faltaron ${missing.length} cosas`
 }
+
+const shownKcal = (log: MealLog): number | null => (log.macros && !log.auto ? Math.round(log.macros.kcal) : null)
+
+function ownText(log: MealLog): string {
+  if (log.auto) return 'fuera de casa · estaba planificado'
+  const base = {
+    eaten: 'comió',
+    adjusted: 'ajustada',
+    other: 'otra cosa',
+    away: isEstimated(log) ? 'fuera de casa' : `fuera de casa (${SIZE_TEXT[log.awaySize ?? 'normal']})`,
+    free: isEstimated(log) ? 'libre' : `libre (${SIZE_TEXT[log.awaySize ?? 'normal']})`,
+    unrecorded: 'sin registrar',
+    skipped: 'se la saltó',
+  }[log.status]
+  return log.autoConfirmed ? `${base} · apuntada sola` : base
+}
+
+// Lo de una sola persona en una comida terminada de «Plan»: qué hizo y sus kcal (`estimated`: son una estimación).
+export const ownConfirmation = (log: MealLog): { text: string; kcal: number | null; estimated: boolean } => ({
+  text: ownText(log),
+  kcal: shownKcal(log),
+  estimated: isEstimated(log),
+})

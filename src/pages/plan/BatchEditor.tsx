@@ -4,7 +4,7 @@ import { CheckboxRow } from '@/components/CheckboxRow'
 import { NativeSelect } from '@/components/NativeSelect'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { formatDayLong, isoWeekday } from '@/lib/dates'
+import { formatDayLong, isoWeekday, todayISO } from '@/lib/dates'
 import { MEAL_LABEL, WEEKDAY_SHORT } from '@/lib/dietLabels'
 import { MIN_BATCH_MEALS, cookDaysFor, mealServings, splitServings, type BatchProposal } from '@/lib/planBatches'
 import type { BatchMeal } from '@/lib/planResolve'
@@ -37,7 +37,7 @@ export function BatchEditor({ proposal, peopleCount, saving, error, onCancel, on
   const chosen = proposal.meals.filter((meal) => checked.has(mealKey(meal)))
   // Los días de cocinar salen de la primera comida marcada: el servidor rechaza cocinar después de ella o con
   // más de dos días de antelación.
-  const { options: cookDays, cookOn } = cookDaysFor(chosen, pickedCookOn)
+  const { options: cookDays, cookOn } = cookDaysFor(chosen, pickedCookOn, todayISO())
   const split = splitServings(chosen, cookOn, proposal.dish.fridgeDays, peopleCount, proposal.dish.id)
   const tooFew = chosen.length < MIN_BATCH_MEALS
 

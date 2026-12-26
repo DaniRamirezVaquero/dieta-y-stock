@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   deleteDish: vi.fn(),
 }))
 
+vi.mock('@/lib/stock', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchStock: async () => ({ data: [], error: null }) }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/foods', async (importOriginal) => ({

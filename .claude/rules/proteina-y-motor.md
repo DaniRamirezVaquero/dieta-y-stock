@@ -50,6 +50,7 @@ paths:
 - Solo hoy y por persona: previsión (`projectedDay`) con proteína bajo su margen o kcal `below`; con kcal `above` no hay nada. Botón en la tarjeta de «Hoy» y hoja inferior; en el aviso de proteína las propuestas sustituyen a la lista «Aun así faltan» (sin ellas, el aviso queda como estaba).
 - Lo que sobra (`surplus.ts`): stock menos lo que `computeNeeds` reserva a **toda la casa** de hoy a hoy + 7, más los añadidos sin confirmar y lo que cubre un equivalente aceptado. «A gusto» = reservado entero; fuera «hay / no hay», básicos, productos de casa, el batido de la persona y lo abierto caducado. El congelado cubre reservas pero no se ofrece (salvo `thawNeeded=false`).
 - Candidatos: solo lo que las dietas (con opciones propias) usan en desayuno, media mañana o merienda, o ya comido suelto (añadidos, puntuales). Nunca carne cruda ni arroz seco porque haya en casa.
+- Si falta proteína, solo fuentes de proteína (`proteinSource.ts`: ≥ 35 % de las kcal y ≥ 8 g/100 g), también en «También sobra» y en «Aun así faltan» (`proteinSuggestions`, que además pide ≥ 12 g/100 g). Si solo faltan kcal, vale cualquier candidato. Sin ninguno, no se propone nada.
 - Cada propuesta cabe sola (`fitNow.ts`): hasta 2 unidades o 20–250 g de 10 en 10, sin pasar lo que sobra, el tope de ración ni las kcal hasta +5 %.
 - Aceptar = comida puntual guardada y confirmada (sale del stock); «Deshacer» la borra. `horizonData.ts` es la carga compartida con `syncMealNeeds`.
 - Se carga solo al salir el aviso o abrir la hoja; `FitNowContext` en `TodayPage` (sin él, todo como antes).
@@ -69,3 +70,4 @@ paths:
 - El aviso de basal (solo Manual) sale al guardar «Objetivo» y, desde otro grupo, solo si ese cambio mueve las kcal o el basal.
 - Un perfil nuevo no ofrece modo ni comidas: nace en Recomendado. En E2E, `createManualProfile` y `saveProfileGroup` (`e2e/helpers.ts`).
 - Resumen en «Casa» (#227): `DaySummary` con `folded` solo con dos o más personas; `TargetRow` y `FoldedRow` comparten `useTargetFigures` y `RowHead`.
+- Perfil (#233): «Cómo sale» empieza plegado; «Cambiar objetivo» usa `ProfileFormHandle.openGoal()`; el primer uso está en `FirstSteps`.

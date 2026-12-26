@@ -23,7 +23,7 @@ export type MatchedLine = {
   decision: LineDecision
 }
 
-export type ImportLine = { alias: string; action: 'stock' | 'ignore' | 'skip'; food_id?: string; unit_grams?: number; quantity?: number; product_id?: string }
+export type ImportLine = { alias: string; action: 'stock' | 'ignore' | 'skip'; food_id?: string; unit_grams?: number; quantity?: number; product_id?: string; replaces?: string[] }
 export type ImportPayload = { code: string; purchased_on: string; list_week: string; lines: ImportLine[] }
 
 const GRAMS_PER_KG = 1000

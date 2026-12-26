@@ -163,7 +163,7 @@ describe('WeekToolsPage copiar', () => {
 
   it('explica qué hace «Copiar elecciones»', async () => {
     await setupCopy()
-    expect(screen.getByText('Cambia las opciones elegidas de esta semana; lo marcado fuera no se toca.')).toBeInTheDocument()
+    expect(screen.getByText('Cambia las opciones elegidas de hoy en adelante; lo marcado fuera no se toca.')).toBeInTheDocument()
   })
 
   it('copia las elecciones de la semana elegida y recarga', async () => {
@@ -178,6 +178,17 @@ describe('WeekToolsPage copiar', () => {
     expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: TARGET, meal: 'breakfast', optionId: 'o-tostada' }], [])
     // La de origen y, tras guardar, la de esta semana.
     await waitFor(() => expect(mocks.loadPlanWeek).toHaveBeenCalledWith('h1', TARGET))
+  })
+
+  it('«Deshacer» devuelve las elecciones a como estaban', async () => {
+    withSource({ ...EMPTY, choices: [{ date: SOURCE, meal: 'breakfast', optionId: 'o-tostada' }] })
+    const { user } = await setupCopy()
+    await user.click(screen.getByRole('button', { name: 'Copiar elecciones' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Deshacer' }))
+
+    await waitFor(() => expect(mocks.savePlan).toHaveBeenLastCalledWith('h1', [{ date: TARGET, meal: 'breakfast', optionId: null }], []))
+    expect(await screen.findByText('Vuelve a como estaba.')).toBeInTheDocument()
   })
 
   it('cuenta varias elecciones', async () => {

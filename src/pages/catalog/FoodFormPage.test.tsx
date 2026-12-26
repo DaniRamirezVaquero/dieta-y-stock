@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import { openManualFood } from '@/test/openManualFood'
 import { FoodFormPage } from './FoodFormPage'
 
 const mocks = vi.hoisted(() => ({
+  fetchStock: vi.fn(),
   useAuth: vi.fn(),
   fetchFood: vi.fn(),
   saveFood: vi.fn(),
@@ -21,6 +22,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/foodPresence', () => ({ markPresentIfStocked: mocks.markPresentIfStocked }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/stock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/stock')>()),
+  fetchStock: mocks.fetchStock,
+}))
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/foods', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/foods')>()),
@@ -104,6 +109,7 @@ async function fillNewFood() {
 describe('FoodFormPage', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchStock.mockResolvedValue({ data: [], error: null })
     mocks.lookupFoodMacros.mockResolvedValue({ data: [], error: null })
     mocks.searchMercadonaProducts.mockResolvedValue({ data: [], error: null })
     mocks.fetchFood.mockImplementation(async (id: string) => ({ data: id === TUNA.id ? TUNA : null, error: null }))
@@ -298,7 +304,8 @@ describe('FoodFormPage', () => {
     setup('/mas/alimentos/f1')
     await screen.findByDisplayValue('Atún al natural')
 
-    await userEvent.selectOptions(screen.getByLabelText('Conservación'), 'Se compra en su semana')
+    await userEvent.click(screen.getByRole('button', { name: 'Conservar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'En su semana' }))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(mocks.saveFood).toHaveBeenCalledWith(
@@ -399,30 +406,30 @@ describe('FoodFormPage', () => {
     expect(screen.getByRole('radio', { name: 'Hay o no hay' })).toHaveAccessibleDescription(/solo dices si queda/)
   })
 
-  it('elegir una unidad de ración deshabilita el paso en gramos y quitarla la deselecciona', async () => {
+  it('elegir una unidad de ración quita el paso en gramos, y quitarla la deselecciona', async () => {
     setup('/mas/alimentos/f1')
     await screen.findByDisplayValue('Atún al natural')
-    await userEvent.click(screen.getByRole('button', { name: /Más ajustes/ }))
-    const step = screen.getByLabelText('Redondear a múltiplos de (g)')
-    expect(step).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Ración' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Unidades' }))
+    expect(screen.getByLabelText('Redondear a múltiplos de (g)')).toBeInTheDocument()
 
-    await userEvent.selectOptions(screen.getByLabelText('Ración en unidades enteras'), 'lata')
-    expect(step).toBeDisabled()
+    await userEvent.selectOptions(screen.getByLabelText('Se sirve en'), 'lata')
+    expect(screen.queryByLabelText('Redondear a múltiplos de (g)')).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Quitar lata' }))
-    expect(screen.getByLabelText('Ración en unidades enteras')).toHaveValue('')
-    expect(screen.getByLabelText('Redondear a múltiplos de (g)')).toBeEnabled()
+    expect(screen.getByLabelText('Se sirve en')).toHaveValue('')
+    expect(screen.getByLabelText('Redondear a múltiplos de (g)')).toBeInTheDocument()
   })
 
-  it('elegir una unidad de compra deshabilita el múltiplo y se guarda por nombre', async () => {
+  it('elegir una unidad de compra quita el múltiplo y se guarda por nombre', async () => {
     mocks.saveFood.mockResolvedValue({ data: 'f1', error: null })
     setup('/mas/alimentos/f1', 'admin')
     await screen.findByDisplayValue('Atún al natural')
-    const step = screen.getByLabelText('Se compra de cuánto en cuánto (g)')
-    expect(step).toBeEnabled()
+    expect(screen.getByLabelText('Se compra de cuánto en cuánto (g)')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Compra' }))
 
-    await userEvent.selectOptions(screen.getByLabelText('Unidad de compra'), 'lata')
-    expect(step).toBeDisabled()
+    await userEvent.selectOptions(screen.getByLabelText('Se compra por'), 'lata')
+    expect(screen.queryByLabelText('Se compra de cuánto en cuánto (g)')).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(mocks.saveFood).toHaveBeenCalledWith(
@@ -437,8 +444,8 @@ describe('FoodFormPage', () => {
     mocks.saveFood.mockResolvedValue({ data: 'f1', error: null })
     setup('/mas/alimentos/f1', 'admin')
     await screen.findByDisplayValue('Atún al natural')
-    await userEvent.click(screen.getByRole('button', { name: 'Congelador' }))
-    await userEvent.click(screen.getByRole('button', { name: /Más ajustes/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Conservar' }))
+    await userEvent.click(within(screen.getByRole('group', { name: 'Dónde se guarda' })).getByRole('button', { name: 'Congelador' }))
 
     await userEvent.click(screen.getByLabelText(/Se usa sin descongelar/))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
@@ -449,13 +456,13 @@ describe('FoodFormPage', () => {
     )
   })
 
-  it('«Abierto, va a» manda opened_location', async () => {
+  it('«Al abrirlo, pasa a» manda opened_location', async () => {
     mocks.saveFood.mockResolvedValue({ data: 'f1', error: null })
     setup('/mas/alimentos/f1', 'admin')
     await screen.findByDisplayValue('Atún al natural')
-    await userEvent.click(screen.getByRole('button', { name: /Más ajustes/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Al abrirlo' }))
 
-    await userEvent.selectOptions(screen.getByLabelText('Abierto, va a'), 'fridge')
+    await userEvent.click(within(screen.getByRole('group', { name: 'Al abrirlo, pasa a' })).getByRole('button', { name: 'Nevera' }))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(mocks.saveFood).toHaveBeenCalledWith(
@@ -467,21 +474,25 @@ describe('FoodFormPage', () => {
   it('quitar la unidad elegida para la compra la deselecciona', async () => {
     setup('/mas/alimentos/f1')
     await screen.findByDisplayValue('Atún al natural')
-    await userEvent.click(screen.getByRole('button', { name: /Más ajustes/ }))
-    await userEvent.selectOptions(screen.getByLabelText('Unidad de compra'), 'lata')
+    await userEvent.click(screen.getByRole('button', { name: 'Unidades' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Compra' }))
+    await userEvent.selectOptions(screen.getByLabelText('Se compra por'), 'lata')
 
     await userEvent.click(screen.getByRole('button', { name: 'Quitar lata' }))
 
-    expect(screen.getByLabelText('Unidad de compra')).toHaveValue('')
-    expect(screen.getByLabelText('Se compra de cuánto en cuánto (g)')).toBeEnabled()
+    expect(screen.getByLabelText('Se compra por')).toHaveValue('')
+    expect(screen.getByLabelText('Se compra de cuánto en cuánto (g)')).toBeInTheDocument()
   })
 
   it('añade y quita unidades', async () => {
     setup('/mas/alimentos/f1')
     await screen.findByDisplayValue('Atún al natural')
-    await userEvent.click(screen.getByRole('button', { name: /Más ajustes/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Unidades' }))
 
     await userEvent.click(screen.getByRole('button', { name: 'Añadir unidad' }))
+    await userEvent.type(screen.getByLabelText('Nombre de la unidad'), 'bote')
+    await userEvent.type(screen.getByLabelText('Gramos de la unidad'), '90')
+    await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
     expect(screen.getAllByLabelText('Unidad')).toHaveLength(2)
 
     await userEvent.click(screen.getByRole('button', { name: 'Quitar lata' }))
@@ -501,6 +512,23 @@ describe('FoodFormPage', () => {
     expect(mocks.deleteFood).toHaveBeenCalledWith('f1')
     expect(await screen.findByText('Lista de alimentos')).toBeInTheDocument()
     expect(router.state.location.state).toEqual({ foodNotice: { kind: 'deleted', id: 'f1', name: 'Atún al natural' } })
+  })
+
+  it('antes de borrar dice cuánto stock se va con él', async () => {
+    mocks.fetchStock.mockResolvedValue({
+      data: [
+        { foodId: 'f1', quantity: 500 },
+        { foodId: 'f1', quantity: 300 },
+      ],
+      error: null,
+    })
+    setup('/mas/alimentos/f1')
+    await screen.findByDisplayValue('Atún al natural')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Borrar alimento' }))
+
+    expect(await screen.findByText(/También se borran 2 envases \(800 g\) del stock/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Borrar alimento y stock' })).toBeEnabled()
   })
 
   it('cancela el borrado', async () => {
@@ -597,7 +625,7 @@ describe('FoodFormPage', () => {
       mocks.saveFood.mockResolvedValue({ data: 'f1', error: null })
       setup('/mas/alimentos/f1')
       await userEvent.click(await screen.findByRole('button', { name: 'Usar como formato de compra' }))
-      expect(screen.getByLabelText('Unidad de compra')).toHaveValue('Bandeja')
+      expect(screen.getByLabelText('Se compra por')).toHaveValue('Bandeja')
 
       await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
       expect(mocks.saveFood).toHaveBeenCalledWith(

@@ -15,8 +15,7 @@ const mocks = vi.hoisted(() => ({
   loadShoppingStatic: vi.fn(),
   loadShoppingStock: vi.fn(),
   moveStock: vi.fn(),
-  addStock: vi.fn(),
-  undoPurchase: vi.fn(),
+  repackPurchase: vi.fn(),
   fetchMealNeeds: vi.fn(),
   proposePacks: vi.fn(),
 }))
@@ -28,7 +27,7 @@ vi.mock('@/lib/shoppingWeek', async (importOriginal) => ({
   loadShoppingStatic: mocks.loadShoppingStatic,
   loadShoppingStock: mocks.loadShoppingStock,
 }))
-vi.mock('@/lib/stock', () => ({ moveStock: mocks.moveStock, addStock: mocks.addStock, undoPurchase: mocks.undoPurchase }))
+vi.mock('@/lib/stock', () => ({ moveStock: mocks.moveStock, repackPurchase: mocks.repackPurchase }))
 vi.mock('@/lib/mealNeedsSync', () => ({ fetchMealNeeds: mocks.fetchMealNeeds }))
 vi.mock('@/lib/packProposal', () => ({ proposePacks: mocks.proposePacks }))
 
@@ -73,8 +72,7 @@ beforeEach(() => {
   })
   mocks.loadShoppingStock.mockImplementation(async () => ok({ stock: [], purchases, presence: new Map(), extras: [] }))
   mocks.moveStock.mockResolvedValue(ok(null))
-  mocks.addStock.mockResolvedValue(ok('new'))
-  mocks.undoPurchase.mockResolvedValue(ok(null))
+  mocks.repackPurchase.mockResolvedValue(ok(null))
   mocks.fetchMealNeeds.mockResolvedValue(ok([]))
   mocks.proposePacks.mockReturnValue({ packs: [], leftover: 0 })
 })
@@ -196,7 +194,7 @@ describe('StoreShoppingPage', () => {
       expect(screen.getByText('Sobran 50 g')).toBeInTheDocument()
     })
 
-    it('guarda los paquetes con la semana de compra y deshace el envase entero, sin moverlo', async () => {
+    it('guarda los paquetes y quita el envase entero en una sola operación, sin moverlo', async () => {
       await withPollo({ store: 'butcher' })
       const { user, router } = setup()
       await screen.findByRole('group', { name: 'Dónde guardar Pechuga de pollo' })
@@ -209,7 +207,7 @@ describe('StoreShoppingPage', () => {
       await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
 
       await waitFor(() => expect(router.state.location.pathname).toBe('/compra'))
-      expect(mocks.addStock).toHaveBeenCalledWith('h1', {
+      expect(mocks.repackPurchase).toHaveBeenCalledWith('h1', 'p1', {
         kind: 'purchase',
         foodId: FOODS.pollo.id,
         quantity: 600,
@@ -220,9 +218,7 @@ describe('StoreShoppingPage', () => {
           { grams: 288, mealDate: '2026-11-05', meal: 'dinner', cut: null },
         ],
       })
-      expect(mocks.undoPurchase).toHaveBeenCalledWith('h1', 'p1')
       expect(mocks.moveStock).not.toHaveBeenCalled()
-      expect(mocks.addStock.mock.invocationCallOrder[0]).toBeLessThan(mocks.undoPurchase.mock.invocationCallOrder[0])
     })
 
     it('si los paquetes pesan más de lo comprado avisa y no guarda nada', async () => {
@@ -237,7 +233,7 @@ describe('StoreShoppingPage', () => {
       expect(screen.getByText('Pesan 100 g más de lo comprado')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
 
-      expect(mocks.addStock).not.toHaveBeenCalled()
+      expect(mocks.repackPurchase).not.toHaveBeenCalled()
       expect(screen.getByText('Revisa los pesos de los paquetes.')).toBeInTheDocument()
     })
 
@@ -251,21 +247,20 @@ describe('StoreShoppingPage', () => {
       await user.click(screen.getByRole('button', { name: /Paquetes/ }))
       await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
 
-      expect(mocks.addStock).not.toHaveBeenCalled()
+      expect(mocks.repackPurchase).not.toHaveBeenCalled()
       expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveAttribute('aria-expanded', 'true')
       expect(screen.getByText('Escribe el peso')).toBeInTheDocument()
     })
 
-    it('si falla meter los paquetes, el error queda en la línea y el envase no se deshace', async () => {
+    it('si falla el reparto en paquetes, el error queda en la línea', async () => {
       await withPollo({ store: 'butcher' })
-      mocks.addStock.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar.' } })
+      mocks.repackPurchase.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar.' } })
       const { user, router } = setup()
       await screen.findByRole('group', { name: 'Dónde guardar Pechuga de pollo' })
       await user.click(screen.getByRole('button', { name: 'Congelador' }))
       await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar.')
-      expect(mocks.undoPurchase).not.toHaveBeenCalled()
       expect(router.state.location.pathname).toBe('/compra/guardar')
     })
 
@@ -278,7 +273,7 @@ describe('StoreShoppingPage', () => {
       expect(screen.queryByRole('button', { name: /Paquetes/ })).toBeNull()
       await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
       await waitFor(() => expect(mocks.moveStock).toHaveBeenCalledWith('h1', 'p1', 'freezer'))
-      expect(mocks.addStock).not.toHaveBeenCalled()
+      expect(mocks.repackPurchase).not.toHaveBeenCalled()
     })
 
     it('la carnicería que se guarda siempre en el congelador sale a la vista con sus paquetes', async () => {
@@ -289,8 +284,7 @@ describe('StoreShoppingPage', () => {
       expect(await screen.findByRole('button', { name: /Paquetes/ })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /en su sitio habitual/ })).toBeNull()
       await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
-      await waitFor(() => expect(mocks.addStock).toHaveBeenCalledTimes(1))
-      expect(mocks.undoPurchase).toHaveBeenCalledWith('h1', 'p1')
+      await waitFor(() => expect(mocks.repackPurchase).toHaveBeenCalledTimes(1))
     })
 
     it('si no hay comidas que proponer, se guarda como siempre', async () => {

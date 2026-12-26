@@ -1,9 +1,7 @@
-import { ChevronRight, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Button } from '@/components/ui/button'
 import { formatDayRecent } from '@/lib/dates'
-import { formatDecimal, formatSigned } from '@/lib/decimal'
+import { formatSigned } from '@/lib/decimal'
 import { saveKcalCorrection, type Profile } from '@/lib/profiles'
 import { progressPath } from '@/routes/paths'
 
@@ -32,34 +30,35 @@ export function KcalCorrectionCard({ householdId, profile, today, canEdit, onCha
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-inner bg-secondary px-3 py-2.5">
-      <h3 className="text-section">Corrección de kcal</h3>
-      <p className="text-quantity tabular-nums">
-        {formatSigned(correction, 0)}
-        <small className="text-label font-normal text-muted-foreground"> kcal al día</small>
-      </p>
+    <div className="flex flex-col border-t border-border pt-3">
+      <p className="text-body font-[650] tabular-nums">Corrección: {formatSigned(correction, 0)} kcal</p>
       <p className="text-label font-normal text-muted-foreground">
-        {profile.kcalCorrectionOn ? `Aceptada el ${formatDayRecent(profile.kcalCorrectionOn, today)} desde una propuesta de «Progreso». ` : 'Viene de una propuesta de «Progreso». '}
-        Ya está sumada al objetivo ({formatDecimal(Math.abs(correction), 0)} kcal {correction < 0 ? 'menos' : 'más'}). Al quitarla, el objetivo vuelve al de tu perfil.
+        {profile.kcalCorrectionOn ? `Aceptada el ${formatDayRecent(profile.kcalCorrectionOn, today)}.` : 'Viene de una propuesta de «Progreso».'} Ya está
+        sumada en tu objetivo.
       </p>
-      <Link
-        to={progressPath(profile.userId)}
-        className="flex min-h-11 items-center gap-1 self-start rounded-control text-body font-semibold text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
-      >
-        Ver por qué en Progreso
-        <ChevronRight className="size-5 shrink-0" strokeWidth={1.9} aria-hidden />
-      </Link>
       {error && (
         <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}
-      {canEdit && (
-        <Button type="button" variant="outline" className="min-h-11 self-start" disabled={saving} onClick={() => void remove()}>
-          <Undo2 aria-hidden />
-          Quitar la corrección
-        </Button>
-      )}
+      <div className="flex gap-6">
+        <Link
+          to={progressPath(profile.userId)}
+          className="flex min-h-11 items-center rounded-control text-body font-semibold text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+        >
+          Ver por qué
+        </Link>
+        {canEdit && (
+          <button
+            type="button"
+            className="min-h-11 rounded-control text-body font-semibold text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring disabled:opacity-60"
+            disabled={saving}
+            onClick={() => void remove()}
+          >
+            Quitar
+          </button>
+        )}
+      </div>
     </div>
   )
 }

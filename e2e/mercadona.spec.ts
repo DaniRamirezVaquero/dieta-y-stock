@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp, pickOption, createManualProfile } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp, pickOption, createManualProfile, startProfile } from './helpers.js'
 
 // Si se define, el test deja capturas del ticket, de la ficha y de la lista (claro y oscuro, a 390 px).
 const SHOTS_DIR = process.env.SHOTS_DIR
@@ -29,6 +29,7 @@ async function saveFood(page: Page) {
 async function addMeasurementAndProfile(page: Page) {
   await page.goto('/mas')
   await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
+  await startProfile(page)
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')
@@ -62,13 +63,13 @@ test('Mercadona: vincular en la ficha, macros, lista con el producto y ticket co
   await page.getByRole('button', { name: /Filetes pechuga de pollo/ }).click()
   await expect(page.getByText('Bandeja · ≈520 g')).toBeVisible()
   await page.getByRole('button', { name: 'Usar como formato de compra' }).click()
-  await expect(page.getByLabel('Unidad de compra')).toHaveValue('Bandeja')
+  await expect(page.getByLabel('Se compra por')).toHaveValue('Bandeja')
   await takeShots(page, 'mercadona-ficha', scheme)
   await saveFood(page)
   // Recargar mantiene el vínculo
   await openFood(page, 'pechuga', /Pechuga de pollo/)
   await expect(page.getByText('Filetes pechuga de pollo')).toBeVisible()
-  await expect(page.getByLabel('Unidad de compra')).toHaveValue('Bandeja')
+  await expect(page.getByLabel('Se compra por')).toHaveValue('Bandeja')
 
   // 2. Ficha del yogur: el pack de 6 y los macros de Open Food Facts (EAN de la función en modo falso)
   await openFood(page, 'yogur natural', /^Yogur natural(?! 0)/)
@@ -76,7 +77,7 @@ test('Mercadona: vincular en la ficha, macros, lista con el producto y ticket co
   await page.getByRole('button', { name: /Yogur natural/ }).first().click()
   await expect(page.getByText('Pack 6 × 125 g · 750 g')).toBeVisible()
   await page.getByRole('button', { name: 'Usar como formato de compra' }).click()
-  await expect(page.getByLabel('Unidad de compra')).toHaveValue('Pack')
+  await expect(page.getByLabel('Se compra por')).toHaveValue('Pack')
   await page.getByLabel('Kcal').fill('1')
   await page.getByRole('button', { name: 'Traer macros del producto' }).click()
   // Ya había macros escritos (D6): se pide confirmar antes de pisarlos

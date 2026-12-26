@@ -337,6 +337,21 @@ describe('ConfirmMealPage', () => {
     expect(input.lines).toEqual([])
   })
 
+  it('tocar a la otra persona, o lo ya elegido, no borra la cantidad escrita de una línea de stock', async () => {
+    withOpenedCarrot(200)
+    const user = userEvent.setup()
+    setup(`/comida/${DAY}/lunch`)
+    const field = await screen.findByRole('textbox', { name: 'Zanahoria · Laura' })
+    await user.clear(field)
+    await user.type(field, '95')
+
+    await choose(user, 'Laura', 'eaten')
+    expect(carrotField()).toHaveValue('95')
+    await choose(user, 'Daniel', 'skipped')
+    await expandStock(user)
+    expect(screen.getByRole('textbox', { name: /^Zanahoria/ })).toHaveValue('95')
+  })
+
   it('cambiar una cantidad manda como ajustada solo a esa persona', async () => {
     const user = userEvent.setup()
     setup(`/comida/${DAY}/lunch`)

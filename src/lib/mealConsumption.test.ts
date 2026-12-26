@@ -297,7 +297,7 @@ describe('consumptionProposal', () => {
       const noTarget = { ...view, catalog, people }
       const input = { meal: 'lunch' as const, view: noTarget, eaters: ['u1'], stock: [], batch: twoMeals, date: DAY }
       const { batch: cook, sharers } = consumptionProposal({ ...input, started: false })
-      expect(cook?.eaters).toEqual([])
+      expect(cook?.eaters).toEqual(['u1'])
       expect(sharers).toEqual(['u1'])
     })
 

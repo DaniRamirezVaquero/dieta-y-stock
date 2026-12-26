@@ -145,6 +145,12 @@ export async function addStock(householdId: string, entry: StockEntry): Promise<
   return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data, error: null }
 }
 
+// «Dónde guardar» con paquetes: entran los paquetes y sale el envase comprado, todo o nada.
+export async function repackPurchase(householdId: string, itemId: string, entry: StockEntry): Promise<Result<null>> {
+  const { error } = await supabase.rpc('repack_purchase', { hid: householdId, item: itemId, entry: entryPayload(entry) })
+  return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data: null, error: null }
+}
+
 // Para la lista de la compra (fase 7b): solo vale mientras el envase siga intacto.
 export async function undoPurchase(householdId: string, itemId: string): Promise<Result<null>> {
   const { error } = await supabase.rpc('undo_purchase', { hid: householdId, item: itemId })

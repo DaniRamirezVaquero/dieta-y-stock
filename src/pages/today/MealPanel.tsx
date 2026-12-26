@@ -2,6 +2,7 @@ import { Check, GlassWater, Pencil, TriangleAlert } from 'lucide-react'
 import { Fragment } from 'react'
 import { Link } from 'react-router'
 import { MISSING_TEXT } from '@/components/TargetSummary'
+import { backFrom } from '@/components/useBackTarget'
 import { formatDecimal } from '@/lib/decimal'
 import { isByEye } from '@/lib/foods'
 import { additionsOf, eatenAdditions, leftShakeOut, shakeLineKey, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
@@ -15,7 +16,7 @@ import { missingWithoutAddedShake, recalculatedDose } from '@/lib/proteinForecas
 import { shakeMarkKey } from '@/lib/shakeMarks'
 import { pendingShake } from '@/lib/shakeMove'
 import { cn } from '@/lib/utils'
-import { profilePath } from '@/routes/paths'
+import { profilePath, ROUTES } from '@/routes/paths'
 import { AddedRows, AddShakeButton, LoggedAddedRows } from './AddedRows'
 import { eatsNothing, fromGramsOf, isDropped, lineKeyOf } from './compensationView'
 import { FixedSummary } from './FixedSummary'
@@ -144,7 +145,7 @@ function ShakeRow({ shake, alone, note }: { shake: Pick<ShakePortion, 'grams'>; 
 function MissingTarget({ member, status }: { member: DayPerson['member']; status: DayPerson['status'] }) {
   if (status.status === 'ready') return null
   return (
-    <Link to={profilePath(member.userId)} className="inline-flex min-h-11 items-center gap-1.5 text-body underline">
+    <Link to={profilePath(member.userId)} state={backFrom(ROUTES.today, 'Hoy')} className="inline-flex min-h-11 items-center gap-1.5 text-body underline">
       <TriangleAlert className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />
       {MISSING_TEXT[status.status]}
     </Link>

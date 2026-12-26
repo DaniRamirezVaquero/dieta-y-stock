@@ -46,8 +46,9 @@ const optionWeight = (option: UnitChoice) =>
   option.key === GRAMS_UNIT.key ? '' : option.grams === null ? 'sin pesar' : `${formatDecimal(option.grams, 2)} g`
 
 // Cantidad con su unidad en un solo campo segmentado: la cifra a la izquierda y, dentro del mismo borde, el chip de la
-// unidad, que abre una hoja inferior con las unidades del alimento y lo que pesa cada una. En el compacto el campo y sus
-// dos partes miden siempre lo mismo (la unidad larga se corta con «…» y entera va en la hoja); en la ancha no.
+// unidad, que abre una hoja inferior con las unidades del alimento y lo que pesa cada una. En el compacto con varias
+// unidades el campo y sus dos partes miden siempre lo mismo (la unidad larga se corta con «…» y entera va en la hoja);
+// con una sola se ciñe a la cifra y la unidad, alineado a la derecha del mismo hueco. En la ancha no hay anchos fijos.
 export function QuantityField({
   value,
   onChange,
@@ -124,7 +125,7 @@ export function QuantityField({
           aria-label={chipName}
           className={cn(
             chipBox,
-            'group relative gap-0.5 bg-muted pr-[5px] pl-2 text-foreground ring-1 ring-field-border outline-offset-1 ring-inset after:absolute after:-inset-[3px] after:content-[""] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring disabled:cursor-not-allowed',
+            'group relative gap-0.5 bg-muted pr-[5px] pl-2 text-foreground outline-offset-1 after:absolute after:-inset-[3px] after:content-[""] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring disabled:cursor-not-allowed',
             hasSteps && !noAmount && 'max-w-[46%]',
           )}
         >
@@ -185,7 +186,11 @@ export function QuantityField({
       </Dialog.Portal>
     </Dialog.Root>
   ) : (
-    <span aria-hidden className={cn(chipBox, 'justify-start pl-2 font-semibold text-muted-foreground', wide && 'shrink-0')} data-testid="quantity-unit-fixed">
+    <span
+      aria-hidden
+      className={cn(chipBox, 'justify-start pl-2 font-semibold text-muted-foreground', wide ? 'shrink-0' : 'w-auto max-w-[78px] min-w-0 pr-2.5 pl-0', !wide && noAmount && 'pl-2.5')}
+      data-testid="quantity-unit-fixed"
+    >
       <span className="truncate">{unit.label}</span>
     </span>
   )
@@ -206,7 +211,7 @@ export function QuantityField({
     <div
       className={cn(
         'flex h-11 items-stretch rounded-control border border-field-border bg-background has-[input:focus]:outline-2 has-[input:focus]:outline-offset-2 has-[input:focus]:outline-solid has-[input:focus]:outline-ring',
-        wide ? 'min-w-0 flex-1' : 'w-[150px] max-w-full shrink-0',
+        wide ? 'min-w-0 flex-1' : cn('max-w-full shrink-0', hasChoice && 'w-[150px]'),
         isInvalid && 'border-2 border-destructive',
         disabled && 'opacity-50',
       )}
@@ -228,7 +233,6 @@ export function QuantityField({
           className={cn(
             'min-w-0 bg-transparent font-[650] tabular-nums outline-none disabled:cursor-not-allowed',
             wide ? cn('flex-1 pr-3 pl-3.5 text-[17px]', hasSteps ? 'text-center' : 'text-left') : 'w-16 shrink-0 pr-2 pl-2.5 text-right text-base',
-            !wide && !hasChoice && 'w-auto flex-1',
           )}
         />
       )}
@@ -238,7 +242,7 @@ export function QuantityField({
 
   if (!wide) {
     return (
-      <div className={cn('flex shrink-0 flex-col items-end gap-0.5', className)}>
+      <div className={cn('flex shrink-0 flex-col items-end gap-0.5', !hasChoice && 'w-[150px] max-w-full', className)}>
         {segment}
         {errorEl || equivalenceEl}
       </div>

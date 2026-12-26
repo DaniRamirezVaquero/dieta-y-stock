@@ -68,16 +68,19 @@ export const num = (value: number): string => formatDecimal(Math.round(value), 0
 
 const sameDay = (date: string) => (confirmation: MealConfirmation) => confirmation.date === date
 
-function isTraining(activity: DailyActivity[] | null, userId: string, date: string): boolean | null {
-  if (!activity) return null
-  const rows = activity.filter((row) => row.userId === userId && row.activeKcal !== null)
+// Con el gasto total menos el basal, como el objetivo: las kcal activas del reloj vienen duplicadas.
+function isTraining(activity: DailyActivity[] | null, userId: string, date: string, basal: number | null): boolean | null {
+  if (!activity || basal === null) return null
+  const rows = activity.filter((row) => row.userId === userId && row.totalKcal !== null)
   if (rows.length < ACTIVITY_MIN_DAYS) return null
   const today = rows.find((row) => row.day === date)
   if (!today) return null
-  const sorted = rows.map((row) => row.activeKcal as number).sort((a, b) => a - b)
+  const active = (row: DailyActivity) => Math.max(0, (row.totalKcal as number) - basal)
+  const sorted = rows.map(active).sort((a, b) => a - b)
   const middle = sorted.length >> 1
   const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
-  return (today.activeKcal as number) >= median * TRAINING_FACTOR
+  // Con el reloj a ratos, la mitad de los días pueden quedar por debajo del basal: no se puede saber.
+  return median > 0 ? active(today) >= median * TRAINING_FACTOR : null
 }
 
 function buildDay(
@@ -121,7 +124,7 @@ function buildDay(
     mealProtein,
     away,
     free,
-    training: isTraining(activity, userId, date),
+    training: isTraining(activity, userId, date, person.status.status === 'ready' ? person.status.target.bmrKcal : null),
   }
 }
 

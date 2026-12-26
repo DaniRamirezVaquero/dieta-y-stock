@@ -20,13 +20,15 @@ const mocks = vi.hoisted(() => ({
   fetchFoods: vi.fn(),
   saveProfile: vi.fn(),
   fetchMyReader: vi.fn(),
+  fetchTargetPeriods: vi.fn(),
+  saveKcalCorrection: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/reader', () => ({ fetchMyReader: mocks.fetchMyReader }))
 vi.mock('@/lib/targetPeriods', async (original) => ({
   ...(await original<object>()),
-  fetchTargetPeriods: async () => ({ data: [], error: null }),
+  fetchTargetPeriods: mocks.fetchTargetPeriods,
 }))
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/activity', async (importOriginal) => ({
@@ -50,6 +52,7 @@ vi.mock('@/lib/profiles', async (importOriginal) => ({
   fetchDayCutoff: mocks.fetchDayCutoff,
   saveDayCutoff: mocks.saveDayCutoff,
   saveProfile: mocks.saveProfile,
+  saveKcalCorrection: mocks.saveKcalCorrection,
 }))
 
 const MEMBERS = [
@@ -140,6 +143,7 @@ describe('ProfilePage', () => {
     mocks.fetchMealTimes.mockResolvedValue({ data: DEFAULT_MEAL_TIMES, error: null })
     mocks.fetchDayCutoff.mockResolvedValue({ data: '04:00', error: null })
     mocks.fetchMyReader.mockResolvedValue({ data: { kind: 'none' }, error: null })
+    mocks.fetchTargetPeriods.mockResolvedValue({ data: [], error: null })
   })
 
   it('«Tu nutricionista» sale en el perfil propio y nombra a la otra persona', async () => {
@@ -248,8 +252,8 @@ describe('ProfilePage', () => {
   it('la pareja ve formularios en su propio perfil', async () => {
     setup('u2', 'u2')
 
-    expect(await screen.findByRole('button', { name: 'Guardar perfil' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Progreso/ })).toHaveAttribute('href', '/mas/progreso?persona=u2')
+    expect(await screen.findByRole('button', { name: 'Rellenar' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Progreso' })).toHaveAttribute('href', '/mas/progreso?persona=u2')
   })
 
   it('la pareja ve el perfil de Daniel en solo lectura', async () => {
@@ -266,7 +270,7 @@ describe('ProfilePage', () => {
   it('el admin edita también el perfil de la pareja', async () => {
     setup('u1', 'u2')
 
-    expect(await screen.findByRole('button', { name: 'Guardar perfil' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Rellenar' })).toBeInTheDocument()
   })
 
   it('el resumen enseña los valores de cada grupo sin abrirlo', async () => {
@@ -302,7 +306,9 @@ describe('ProfilePage', () => {
     mocks.fetchProfiles.mockResolvedValue({ data: [], error: null })
     setup('u1', 'u1')
 
-    expect(await screen.findByRole('button', { name: 'Guardar perfil' })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Rellenar' }))
+    expect(screen.getByRole('button', { name: 'Guardar perfil' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Paso 1 de 2: tus datos' })).toHaveFocus()
     expect(screen.getByText('Lo demás ya viene puesto')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Manual' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Almuerzo (%)')).not.toBeInTheDocument()
@@ -532,6 +538,107 @@ describe('ProfilePage', () => {
     setup('u1', 'u1')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No hemos podido cargar el perfil.')
+  })
+
+  const PERIOD = {
+    id: 'p1',
+    userId: 'u1',
+    name: 'Navidad',
+    startsOn: '2000-01-01',
+    endsOn: '2999-01-06',
+    goalAdjustmentPct: -10,
+    proteinGPerKg: null,
+    fatGPerKg: null,
+  }
+
+  it('ordena: objetivo, perfil, etapas, horario y nutricionista, sin «Peso y medidas»', async () => {
+    setup('u1', 'u1')
+    await screen.findByRole('heading', { name: 'Objetivo diario' })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      'Objetivo diario',
+      'Perfil',
+      'Etapas',
+      'Horario',
+      'Tu nutricionista',
+    ])
+    expect(screen.getByRole('link', { name: 'Progreso' })).toHaveAttribute('href', '/mas/progreso?persona=u1')
+  })
+
+  it('«Cambiar objetivo» abre el grupo «Objetivo» y le da el foco', async () => {
+    setup('u1', 'u1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cambiar objetivo' }))
+    const group = screen.getByRole('button', { name: /^Objetivo/ })
+    expect(group).toHaveAttribute('aria-expanded', 'true')
+    expect(group).toHaveFocus()
+    // Con el grupo ya abierto no lo cierra.
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar objetivo' }))
+    expect(group).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('«Cambiar objetivo» no descarta los cambios de otro grupo', async () => {
+    setup('u1', 'u1')
+    await openGroup('Datos personales')
+    await userEvent.type(screen.getByLabelText('Altura (cm)'), '1')
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar objetivo' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Guarda o cancela los cambios de «Datos personales»')
+    expect(screen.getByRole('button', { name: /^Objetivo/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('en solo lectura no hay «Cambiar objetivo»', async () => {
+    setup('u2', 'u1')
+    await screen.findByText('Solo Daniel puede cambiar sus datos.')
+    expect(screen.queryByRole('button', { name: 'Cambiar objetivo' })).not.toBeInTheDocument()
+  })
+
+  it('con una etapa activa lo avisa en la tarjeta y en el grupo, y «Ver la etapa» lleva a ella', async () => {
+    mocks.fetchTargetPeriods.mockResolvedValue({ data: [PERIOD], error: null })
+    setup('u1', 'u1')
+
+    expect(await screen.findByText(/^Ahora manda la etapa, hasta el /)).toBeInTheDocument()
+    expect(screen.getByText(/^Después vuelve tu perfil: unas [\d.]+ kcal\.$/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar objetivo' }))
+    expect(screen.getAllByText(/^Ahora manda la etapa, hasta el /)).toHaveLength(2)
+    expect(screen.getByText(/^Lo que cambies aquí cuenta cuando acabe\. Hasta entonces, [\d.]+ kcal\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Sin etapa: −20 %/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver la etapa' }))
+    expect(screen.getByRole('heading', { name: 'Etapas' })).toHaveFocus()
+  })
+
+  it('la corrección va dentro del objetivo, con «Ver por qué» y «Quitar»', async () => {
+    mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, kcalCorrection: -120, kcalCorrectionOn: '2026-12-12' }], error: null })
+    mocks.saveKcalCorrection.mockResolvedValue({ data: { kcalCorrection: 0, kcalCorrectionOn: null, kcalProposalOn: null }, error: null })
+    setup('u1', 'u1')
+
+    expect(await screen.findByText('Corrección: −120 kcal')).toBeInTheDocument()
+    expect(screen.getByText(/Ya está sumada en tu objetivo\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver por qué' })).toHaveAttribute('href', '/mas/progreso?persona=u1')
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar' }))
+    expect(mocks.saveKcalCorrection).toHaveBeenCalledWith('h1', 'u1', 0, expect.any(String))
+    expect(screen.queryByText('Corrección: −120 kcal')).not.toBeInTheDocument()
+  })
+
+  it('primer uso, paso 1: sin grupos de perfil ni etapas', async () => {
+    mocks.fetchProfiles.mockResolvedValue({ data: [], error: null })
+    mocks.fetchMeasurements.mockResolvedValue({ data: [], error: null })
+    setup('u1', 'u1')
+
+    expect(await screen.findByRole('heading', { name: 'Paso 1 de 2: tus datos' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Paso 2 de 2: tu primer peso' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Perfil' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Etapas' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Apuntar peso' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Horario' })).toBeInTheDocument()
+  })
+
+  it('primer uso, paso 2: datos hechos, «Apuntar peso» y sin etapas', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [], error: null })
+    setup('u1', 'u1')
+
+    expect(await screen.findByRole('heading', { name: 'Paso 2 de 2: tu primer peso' })).toBeInTheDocument()
+    expect(screen.getByText('Guardados. Los cambias en «Perfil», aquí debajo.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Apuntar peso' })).toHaveAttribute('href', '/mas/progreso?persona=u1&pesar=1')
+    expect(screen.getByRole('heading', { name: 'Perfil' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Etapas' })).not.toBeInTheDocument()
   })
 })
 

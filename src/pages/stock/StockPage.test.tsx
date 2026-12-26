@@ -137,11 +137,23 @@ describe('StockPage', () => {
     expect(buttons.some((link) => link.getAttribute('href') === '/stock/nuevo')).toBe(true)
   })
 
-  it('la cabecera enlaza a «Repasar el stock»', async () => {
-    setup()
-    await screen.findByText('Pechuga de pollo')
+  it.each([
+    ['con datos', '/stock'],
+    ['en «Hogar»', '/stock?apartado=casa'],
+  ])('%s, «Repasar» y «Ticket» van con su nombre bajo el buscador y en la cabecera solo «+»', async (_, url) => {
+    setup(url)
+    await screen.findByRole('searchbox')
 
-    expect(screen.getByRole('link', { name: 'Repasar el stock' })).toHaveAttribute('href', '/stock/revisar')
+    const review = screen.getByRole('link', { name: 'Repasar el stock' })
+    const ticket = screen.getByRole('link', { name: 'Leer ticket de Mercadona' })
+    expect(review).toHaveAttribute('href', '/stock/revisar')
+    expect(review).toHaveTextContent('Repasar')
+    expect(ticket).toHaveAttribute('href', '/stock/ticket')
+    expect(ticket).toHaveTextContent('Ticket')
+    expect(screen.getByRole('searchbox').compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const header = screen.getByRole('heading', { name: 'Stock', level: 1 }).closest('header') as HTMLElement
+    expect(within(header).getAllByRole('link')).toHaveLength(1)
+    expect(within(header).getByRole('link', { name: 'Añadir al stock' })).toBeInTheDocument()
   })
 
   it('cambiar de sitio actualiza la dirección y la lista', async () => {

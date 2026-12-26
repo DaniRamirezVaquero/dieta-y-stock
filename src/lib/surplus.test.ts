@@ -21,19 +21,10 @@ const item = (foodId: string, quantity: number, extra: Partial<StockItem> = {}):
 })
 
 // Un día del plan: el menú tipo pide 125 g de yogur por persona (dos personas).
-function surplusOf(stock: StockItem[], extra: Partial<Parameters<typeof computeSurplus>[0]> = {}) {
-  const data = dayData({ stock })
+function surplusOf(stock: StockItem[], extra: Partial<Parameters<typeof computeSurplus>[0]> = {}, day: Parameters<typeof dayData>[0] = {}) {
+  const data = dayData({ stock, ...day })
   const view = buildDayView(data, DAY)
-  return computeSurplus({
-    days: [{ date: DAY, view }],
-    batches: [],
-    stock,
-    additions: [],
-    confirmations: [],
-    foods: view.catalog.foods,
-    today: DAY,
-    ...extra,
-  })
+  return computeSurplus({ days: [{ date: DAY, view }], batches: [], stock, foods: view.catalog.foods, today: DAY, ...extra })
 }
 
 describe('computeSurplus', () => {
@@ -48,7 +39,7 @@ describe('computeSurplus', () => {
     const view = buildDayView(data, DAY)
     const days = [DAY, '2026-11-04', '2026-11-05'].map((date) => ({ date, view: buildDayView(data, date) }))
     const stock = [item(FOODS.yogur.id, 500)]
-    const result = computeSurplus({ days, batches: [], stock, additions: [], confirmations: [], foods: view.catalog.foods, today: DAY })
+    const result = computeSurplus({ days, batches: [], stock, foods: view.catalog.foods, today: DAY })
     expect(result.get(FOODS.yogur.id)!.surplusG).toBe(0)
   })
 
@@ -61,17 +52,17 @@ describe('computeSurplus', () => {
     expect(mains.length).toBeGreaterThan(0)
     const without = { ...view, people: view.people.map((person) => ({ ...person, portions: null })) }
     const foodId = mains[0].foodId
-    const result = computeSurplus({ days: [{ date: DAY, view: without }], batches: [], stock: [item(foodId, 5000)], additions: [], confirmations: [], foods: view.catalog.foods, today: DAY })
+    const result = computeSurplus({ days: [{ date: DAY, view: without }], batches: [], stock: [item(foodId, 5000)], foods: view.catalog.foods, today: DAY })
     expect(result.get(foodId)!.surplusG).toBe(0)
   })
 
   it('reserva lo añadido sin confirmar, no lo ya confirmado', () => {
     const stock = [item(FOODS.yogur.id, 1000)]
     const additions = [{ id: 'a1', date: DAY, meal: 'snack' as const, userId: 'u1', foodId: FOODS.yogur.id, grams: 100, kind: 'protein' as const }]
-    expect(surplusOf(stock, { additions }).get(FOODS.yogur.id)!.surplusG).toBe(650)
+    expect(surplusOf(stock, {}, { additions }).get(FOODS.yogur.id)!.surplusG).toBe(650)
     const log = { userId: 'u1', status: 'eaten' as const, fromPot: false, macros: null }
     const confirmations = [{ date: DAY, meal: 'snack' as const, missing: [], logs: [log] }] as never
-    expect(surplusOf(stock, { additions, confirmations }).get(FOODS.yogur.id)!.surplusG).toBe(750)
+    expect(surplusOf(stock, {}, { additions, confirmations }).get(FOODS.yogur.id)!.surplusG).toBe(875)
   })
 
   it('lo que el plan pide «a gusto» queda entero reservado', () => {
@@ -81,7 +72,7 @@ describe('computeSurplus', () => {
     const taste = { ...diet, slots: diet.slots.map((slot) => (slot.meal === 'snack' ? { ...slot, options: [{ ...slot.options[0], items: slot.options[0].items.map((entry) => ({ ...entry, amount: null })) }] } : slot)) }
     const loose = buildDayView(dayData({ dietsById: new Map([['d1', taste]]) }), DAY)
     const stock = [item(FOODS.yogur.id, 1000)]
-    const result = computeSurplus({ days: [{ date: DAY, view: loose }], batches: [], stock, additions: [], confirmations: [], foods: view.catalog.foods, today: DAY })
+    const result = computeSurplus({ days: [{ date: DAY, view: loose }], batches: [], stock, foods: view.catalog.foods, today: DAY })
     expect(result.get(FOODS.yogur.id)!.surplusG).toBe(0)
   })
 
@@ -93,7 +84,7 @@ describe('computeSurplus', () => {
     const bread = makeFood('f-pan-congelado', 'Pan', 240, 9, 44, 2, { thawNeeded: false })
     const data = dayData({ foods: [...Object.values(FOODS), bread] })
     const view = buildDayView(data, DAY)
-    const result = computeSurplus({ days: [{ date: DAY, view }], batches: [], stock: [item(bread.id, 100, { location: 'freezer' })], additions: [], confirmations: [], foods: view.catalog.foods, today: DAY })
+    const result = computeSurplus({ days: [{ date: DAY, view }], batches: [], stock: [item(bread.id, 100, { location: 'freezer' })], foods: view.catalog.foods, today: DAY })
     expect(result.get(bread.id)!.usableG).toBe(100)
   })
 

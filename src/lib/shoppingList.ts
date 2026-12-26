@@ -9,7 +9,7 @@ import type { RotationWeek } from '@/lib/dietLabels'
 import type { FoodNeed, NeedNote, NeedUse, NeedsResult, PersonWithoutTarget } from '@/lib/shoppingNeeds'
 import type { StockItem, WeekPurchase } from '@/lib/stock'
 import { filterAisles, groupByAisle, type ShoppingAisle } from '@/lib/shoppingAisles'
-import { availableByFood, openState } from '@/lib/stockView'
+import { availableByFood, usableStock } from '@/lib/stockView'
 
 // Por debajo de esto (un céntimo de gramo) una diferencia es ruido de coma flotante, no una falta.
 const GRAMS_TOLERANCE = 0.01
@@ -196,12 +196,6 @@ function householdRow(food: Food, presence: FoodPresence | undefined, mondays: s
   }
 }
 
-function isExpiredOpen(item: StockItem, foods: Map<string, Food>, today: string): boolean {
-  if (item.foodId === null || item.openedOn === null || item.location === 'freezer') return false
-  const deadline = openState(item.openedOn, foods.get(item.foodId)?.openDays ?? null, today).deadline
-  return deadline !== null && deadline < today
-}
-
 // Gramos en casa que cuentan para la compra: lo comprado para esta lista ya cuenta como comprado y el envase abierto
 // de lo que se usa a ojo cuenta solo en parte.
 function countedStock(
@@ -210,9 +204,7 @@ function countedStock(
   mondays: ReadonlySet<string>,
   today?: string,
 ): Map<string, number> {
-  // Un abierto caducado (misma regla que el aviso: `openState`) no cubre nada; el día límite sí cuenta. Lo del
-  // congelador no se estropea.
-  const usable = today === undefined ? stock : stock.filter((item) => !isExpiredOpen(item, foods, today))
+  const usable = today === undefined ? stock : usableStock(stock, foods, today)
   const grams = availableByFood(usable, mondays)
   for (const item of usable) {
     if (item.foodId === null || item.openedOn === null || foods.get(item.foodId)?.stockMode !== 'by_pack') continue

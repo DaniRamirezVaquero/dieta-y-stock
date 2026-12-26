@@ -2,56 +2,53 @@ import { describe, expect, it } from 'vitest'
 import { emptyFoodDraft, type FoodDraft } from '@/lib/foods'
 import { foodSettingsSummary } from './foodSettingsSummary'
 
-const draft = (change: Partial<FoodDraft> = {}): FoodDraft => ({ ...emptyFoodDraft(), ...change })
+const summary = (change: Partial<FoodDraft> = {}) => foodSettingsSummary({ ...emptyFoodDraft(), ...change })
 
 describe('foodSettingsSummary', () => {
-  it('resume lo de siempre: conservación, redondeo y compra', () => {
-    expect(foodSettingsSummary(draft())).toBe('Se congela · redondeo 10 g · se compra por gramos')
+  it('un alimento en blanco', () => {
+    expect(summary()).toEqual({
+      keep: 'Aguanta',
+      open: 'No caduca · no se mueve',
+      units: 'Ninguna',
+      portion: 'En gramos, de 10 en 10',
+      purchase: 'Por gramos, lo calcula la app',
+    })
   })
 
-  it('añade «se usa sin descongelar» solo si no se descongela y no es «hay / no hay»', () => {
-    expect(foodSettingsSummary(draft({ thawNeeded: false }))).toContain('Se congela · se usa sin descongelar · redondeo')
-    expect(foodSettingsSummary(draft({ thawNeeded: true }))).not.toContain('sin descongelar')
-    expect(foodSettingsSummary(draft({ thawNeeded: false, stockMode: 'presence' }))).not.toContain('sin descongelar')
+  it('conservar: «Se congela» fuera de despensa, sin descongelar o rendimiento', () => {
+    expect(summary({ location: 'fridge' }).keep).toBe('Se congela')
+    expect(summary({ keeping: 'weekly' }).keep).toBe('En su semana')
+    expect(summary({ location: 'freezer', thawNeeded: false }).keep).toBe('Se congela · sin descongelar')
+    expect(summary({ location: 'freezer', thawYieldPct: '72' }).keep).toBe('Se congela · rinde 72 %')
+    expect(summary({ thawNeeded: false, stockMode: 'presence' }).keep).toBe('Aguanta')
   })
 
-  it('añade «abierto dura» solo si el alimento se estropea abierto', () => {
-    expect(foodSettingsSummary(draft({ openDays: '4' }))).toBe('Se congela · abierto dura 4 días · redondeo 10 g · se compra por gramos')
-    expect(foodSettingsSummary(draft({ openDays: '1' }))).toContain('abierto dura 1 día ·')
-    expect(foodSettingsSummary(draft({ openDays: '4', stockMode: 'presence' }))).not.toContain('abierto dura')
+  it('al abrirlo: días y a dónde pasa', () => {
+    expect(summary({ openDays: '4', openedLocation: 'fridge' }).open).toBe('Dura 4 días · pasa a la nevera')
+    expect(summary({ openDays: '1', openedLocation: 'freezer' }).open).toBe('Dura 1 día · pasa al congelador')
+    expect(summary({ openExpires: true }).open).toBe('Faltan los días · no se mueve')
   })
 
-  it('añade «abierto va a» con el artículo del sitio, salvo en «hay / no hay»', () => {
-    expect(foodSettingsSummary(draft({ openedLocation: 'fridge' }))).toContain('Se congela · abierto va a la nevera · redondeo')
-    expect(foodSettingsSummary(draft({ openedLocation: 'freezer' }))).toContain('abierto va a el congelador')
-    expect(foodSettingsSummary(draft({ openedLocation: '' }))).not.toContain('abierto va a')
-    expect(foodSettingsSummary(draft({ openedLocation: 'fridge', stockMode: 'presence' }))).not.toContain('abierto va a')
+  it('unidades con sus gramos, sin las filas sin nombre', () => {
+    const units = [
+      { key: 'a', name: 'lata', grams: '80' },
+      { key: 'b', name: 'loncha', grams: '' },
+      { key: 'c', name: '', grams: '5' },
+    ]
+    expect(summary({ units }).units).toBe('lata 80 g · loncha')
   })
 
-  it('usa el redondeo propio, o la unidad de ración si la hay', () => {
-    expect(foodSettingsSummary(draft({ portionStepG: '25' }))).toContain('redondeo 25 g')
-    expect(foodSettingsSummary(draft({ portionStepG: '25', portionUnit: 'huevo' }))).toContain('ración en huevo')
+  it('ración: paso propio o por tipo, unidad, y máximo o rango del tipo', () => {
+    expect(summary({ portionStepG: '25' }).portion).toBe('En gramos, de 25 en 25')
+    expect(summary({ category: 'protein' }).portion).toBe('En gramos, de 25 en 25')
+    expect(summary({ portionStepG: '25', portionUnit: 'huevo' }).portion).toBe('En huevo')
+    expect(summary({ category: 'protein', maxServingG: '250' }).portion).toContain('máx. 250 g')
+    expect(summary({ category: 'carb', mainKind: 'bread' }).portion).toContain('30–80 g')
+    expect(summary({ category: 'carb', maxServingG: '250' }).portion).not.toContain('máx.')
   })
 
-  it('el redondeo por defecto depende del tipo', () => {
-    expect(foodSettingsSummary(draft({ category: 'protein' }))).toContain('redondeo 25 g')
-  })
-
-  it('no repite lo que ya está a la vista (básico y modo); añade máximo por ración (solo proteína), unidad de compra y unidades caseras', () => {
-    const text = foodSettingsSummary(
-      draft({
-        category: 'protein',
-        isStaple: true,
-        maxServingG: '250',
-        purchaseUnit: 'lata',
-        units: [
-          { key: 'a', name: 'lata', grams: '80' },
-          { key: 'b', name: 'loncha', grams: '' },
-          { key: 'c', name: '', grams: '5' },
-        ],
-      }),
-    )
-    expect(text).toBe('Se congela · máx. 250 g por ración · redondeo 25 g · se compra por lata · unidades: lata 80 g, loncha')
-    expect(foodSettingsSummary(draft({ category: 'carb', maxServingG: '250' }))).not.toContain('máx.')
+  it('compra: por unidad (con las sueltas) o por gramos de tanto en tanto', () => {
+    expect(summary({ purchaseUnit: 'pack', openUnit: 'lata' }).purchase).toBe('Por pack · dentro, lata')
+    expect(summary({ purchaseStepG: '500' }).purchase).toBe('Por gramos, de 500 en 500')
   })
 })

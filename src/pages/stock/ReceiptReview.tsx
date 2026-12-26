@@ -41,6 +41,7 @@ import {
   type LineDraft,
   type LineProblem,
 } from '@/lib/receipt/reviewDraft'
+import { markedByLine, type MarkedPurchase } from '@/lib/receipt/markedPurchases'
 import { ReceiptLineRow } from './ReceiptLineRow'
 
 export type ReceiptSummary = { stocked: number; ignored: number; skipped: number }
@@ -53,6 +54,9 @@ type ReceiptReviewProps = {
   // Productos de Mercadona propuestos por línea (clave = la de la línea) y aviso suave si no se pudieron cargar.
   suggestions: ReadonlyMap<string, MercadonaProduct[]>
   productsWarning: string | null
+  // Lo ya marcado a mano en la lista: por defecto el ticket lo sustituye.
+  marked: MarkedPurchase[]
+  markedWarning: string | null
   saving: boolean
   // Error general del guardado (ticket repetido, sin conexión…); null si no lo hay.
   saveError: string | null
@@ -78,12 +82,14 @@ function sectionOf(entry: MatchedLine, draft: LineDraft): 'new' | 'known' | 'ign
 const rowOf = (form: HTMLFormElement, key: string) =>
   [...form.querySelectorAll<HTMLElement>('[data-line]')].find((row) => row.dataset.line === key)
 
-export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, receipt, matched, foods, suggestions, productsWarning, saving, saveError, onSave, alreadyImported, onSeeList }: ReceiptReviewProps) {
+export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, receipt, matched, foods, suggestions, productsWarning, marked, markedWarning, saving, saveError, onSave, alreadyImported, onSeeList }: ReceiptReviewProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const focusRequest = useRef<FocusRequest | null>(null)
   const [drafts, setDrafts] = useState<Record<string, LineDraft>>(() => Object.fromEntries(matched.map((entry) => [entry.key, initialDraft(entry)])))
   // Productos elegidos con el buscador: el borrador solo guarda el id y la fila necesita la foto y el formato.
   const [chosenProducts, setChosenProducts] = useState<ReadonlyMap<string, MercadonaProduct>>(new Map())
+  // Líneas en las que la persona dice que son dos compras distintas.
+  const [separate, setSeparate] = useState<ReadonlySet<string>>(new Set())
   const [errors, setErrors] = useState<Record<string, LineProblem>>({})
   const [announcement, setAnnouncement] = useState('')
   const defaultWeek = defaultListWeek(receipt.purchasedOn)
@@ -190,6 +196,12 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
   const visibleKeys = [...groups.new, ...groups.known].map((entry) => entry.key)
   const stockedCount = matched.filter((entry) => drafts[entry.key].action === 'stock').length
   const undecided = matched.filter((entry) => drafts[entry.key].action === 'skip').length
+  const replaced = markedByLine(
+    marked,
+    matched.flatMap((entry) =>
+      drafts[entry.key].action === 'stock' ? [{ key: entry.key, foodId: drafts[entry.key].foodId }] : [],
+    ),
+  )
 
   function submit(event: { preventDefault(): void }) {
     event.preventDefault()
@@ -214,7 +226,12 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
       if (decision) decisions.set(entry.key, decision)
     }
     const actions = [...decisions.values()].map((decision) => decision.action)
-    onSave(importPayload(receipt, matched, decisions, listWeek), {
+    const payload = importPayload(receipt, matched, decisions, listWeek)
+    const lines = payload.lines.map((line) => {
+      const found = separate.has(line.alias) ? undefined : replaced.get(line.alias)
+      return line.action === 'stock' && found ? { ...line, replaces: found.ids } : line
+    })
+    onSave({ ...payload, lines }, {
       stocked: actions.filter((action) => action === 'stock').length,
       ignored: actions.filter((action) => action === 'ignore').length,
       skipped: actions.filter((action) => action === 'skip').length,
@@ -261,6 +278,21 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
       onIgnore={() => ignore(entry)}
       onEdit={() => reopen(entry)}
       onCreateFood={(name) => startCreate(entry.key, name)}
+      marked={
+        replaced.has(entry.key)
+          ? {
+              grams: replaced.get(entry.key)!.grams,
+              replace: !separate.has(entry.key),
+              onChange: (replace: boolean) =>
+                setSeparate((current) => {
+                  const next = new Set(current)
+                  if (replace) next.delete(entry.key)
+                  else next.add(entry.key)
+                  return next
+                }),
+            }
+          : null
+      }
     />
   )
 
@@ -319,6 +351,7 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
         )}
       </div>
       {productsWarning &&<p className="text-body text-muted-foreground">{productsWarning}</p>}
+      {markedWarning && <p className="text-body text-muted-foreground">{markedWarning}</p>}
       <Segmented label="Marcar como comprado en la lista de" showLabel options={weekOptions} value={listWeek} onChange={setListWeek} />
       {groups.new.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -361,8 +394,8 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
             <p className="text-body text-muted-foreground">
               <span className="tabular-nums">{undecided}</span>{' '}
               {undecided === 1
-                ? 'línea sin decidir: no entra al stock y te la volveremos a preguntar.'
-                : 'líneas sin decidir: no entran al stock y te las volveremos a preguntar.'}
+                ? 'línea sin decidir no entra al stock. Si la quieres, añádela en Stock.'
+                : 'líneas sin decidir no entran al stock. Si las quieres, añádelas en Stock.'}
             </p>
           )}
           <Button type="submit" data-primary disabled={saving}>

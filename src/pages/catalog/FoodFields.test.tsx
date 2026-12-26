@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type FormEvent } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -73,6 +73,9 @@ function Harness({ initial = {}, invalidField, notice, search = false, foods = [
 
 const gemini = () => screen.queryByRole('button', { name: /Proponer con Gemini/ })
 const settled = { timeout: 3000 }
+const openGroup = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const inGroup = (group: string, name: string) => within(screen.getByRole('group', { name: group })).getByRole('button', { name })
+const keptAt = (name: string) => inGroup('Dónde se guarda', name)
 const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
 beforeEach(() => {
@@ -278,7 +281,7 @@ describe('FoodFields: valores deducidos de los macros', () => {
 
   it('si la persona tocó dónde se guarda, no se cambia', async () => {
     render(<Harness />)
-    await userEvent.click(screen.getByRole('button', { name: 'Congelador' }))
+    await userEvent.click(keptAt('Congelador'))
     await typeMacros('110', '23', '0', '1,5')
     expect(current.location).toBe('freezer')
   })
@@ -327,46 +330,64 @@ describe('FoodFields: valores deducidos de los macros', () => {
 })
 
 describe('FoodFields: más ajustes', () => {
-  const toggle = () => screen.getByRole('button', { name: /Más ajustes/ })
+  const header = (name: string) => screen.getByRole('button', { name })
+  const days = () => screen.queryByLabelText('Días que dura abierto')
+  const expires = () => screen.getByRole('checkbox', { name: '¿Caduca una vez abierto?' })
 
-  it('empieza plegado, con resumen, y aria-expanded/aria-controls', () => {
+  it('al crear, «Conservar» y «Al abrirlo» vienen abiertos; el resto, cerrado con su resumen', () => {
     render(<Harness />)
-    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle()).toHaveTextContent('Se congela · redondeo 10 g · se compra por gramos')
-    const panel = document.getElementById(toggle().getAttribute('aria-controls') ?? '')
+    for (const name of ['Conservar', 'Al abrirlo']) expect(header(name)).toHaveAttribute('aria-expanded', 'true')
+    for (const name of ['Unidades', 'Ración', 'Compra']) expect(header(name)).toHaveAttribute('aria-expanded', 'false')
+    expect(header('Compra')).toHaveAccessibleDescription('Por gramos, lo calcula la app')
+    const panel = document.getElementById(header('Unidades').getAttribute('aria-controls') ?? '')
     expect(panel).toHaveAttribute('hidden')
     expect(screen.queryByRole('button', { name: 'Añadir unidad' })).toBeNull()
   })
 
-  it('el resumen incluye las unidades caseras', () => {
-    render(<Harness initial={{ units: [{ key: 'k', name: 'lata', grams: '80' }] }} />)
-    expect(toggle()).toHaveTextContent('unidades: lata 80 g')
+  it('al editar, todos cerrados; se abren y cierran por separado', async () => {
+    render(<Harness initial={{ id: 'f1', units: [{ key: 'k', name: 'lata', grams: '80' }] }} />)
+    for (const name of ['Conservar', 'Al abrirlo', 'Unidades', 'Ración', 'Compra']) expect(header(name)).toHaveAttribute('aria-expanded', 'false')
+    expect(header('Unidades')).toHaveAccessibleDescription('lata 80 g')
+    await openGroup('Unidades')
+    await openGroup('Compra')
+    expect(header('Unidades')).toHaveAttribute('aria-expanded', 'true')
+    expect(header('Compra')).toHaveAttribute('aria-expanded', 'true')
+    await openGroup('Unidades')
+    expect(header('Unidades')).toHaveAttribute('aria-expanded', 'false')
+    expect(header('Compra')).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('al desplegar muestra los ajustes; al volver a pulsar se pliega', async () => {
+  it('los días solo salen al marcar que caduca; desmarcar los borra', async () => {
     render(<Harness />)
-    await userEvent.click(toggle())
-    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('button', { name: 'Añadir unidad' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Conservación')).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'En casa' })).toBeVisible()
-    await userEvent.click(toggle())
-    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(days()).toBeNull()
+    await userEvent.click(expires())
+    expect(days()).toHaveFocus()
+    expect(header('Al abrirlo')).toHaveAccessibleDescription('Faltan los días · no se mueve')
+    await userEvent.type(screen.getByLabelText('Días que dura abierto'), '5')
+    expect(current).toMatchObject({ openDays: '5', openDaysTouched: true, openExpires: true })
+    await userEvent.clear(screen.getByLabelText('Días que dura abierto'))
+    expect(expires()).toBeChecked()
+    await userEvent.click(expires())
+    expect(current).toMatchObject({ openDays: '', openExpires: false })
+    expect(days()).toBeNull()
   })
 
-  it('«Abierto dura» sale con «Cómo se gasta», se esconde en «hay / no hay» y marca que se tocó', async () => {
+  it('«Al abrirlo» no sale en «hay / no hay»', async () => {
     render(<Harness />)
-    await userEvent.click(toggle())
-    await userEvent.type(screen.getByLabelText('Abierto dura (días)'), '5')
-    expect(current).toMatchObject({ openDays: '5', openDaysTouched: true })
     await userEvent.click(screen.getByRole('radio', { name: 'Hay o no hay' }))
     expect(current.stockModeTouched).toBe(true)
-    expect(screen.queryByLabelText('Abierto dura (días)')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Al abrirlo' })).toBeNull()
+  })
+
+  it('en despensa no ofrece «Se congela» y enseña «Aguanta» sin cambiar el dato', () => {
+    render(<Harness />)
+    expect(screen.queryByRole('button', { name: 'Se congela' })).toBeNull()
+    expect(inGroup('Conservación', 'Aguanta')).toHaveAttribute('aria-pressed', 'true')
+    expect(current.keeping).toBe('freezes')
   })
 
   it('«Rinde al descongelar» sale si se descongela y se esconde en «hay / no hay» o «se usa sin descongelar»', async () => {
     render(<Harness initial={{ location: 'freezer' }} />)
-    await userEvent.click(toggle())
     await userEvent.type(screen.getByLabelText('Rinde al descongelar (%)'), '72')
     expect(current.thawYieldPct).toBe('72')
     await userEvent.click(screen.getByRole('checkbox', { name: /Se usa sin descongelar/ }))
@@ -376,46 +397,40 @@ describe('FoodFields: más ajustes', () => {
     expect(screen.queryByLabelText('Rinde al descongelar (%)')).toBeNull()
   })
 
-  it('lo de descongelar no sale en un alimento de despensa, salvo que ya esté marcado', async () => {
+  it('lo de descongelar no sale en un alimento de despensa, salvo que ya esté marcado', () => {
     const { unmount } = render(<Harness />)
-    await userEvent.click(toggle())
     expect(screen.queryByRole('checkbox', { name: /Se usa sin descongelar/ })).toBeNull()
     expect(screen.queryByLabelText('Rinde al descongelar (%)')).toBeNull()
     unmount()
 
     render(<Harness initial={{ thawNeeded: false }} />)
-    await userEvent.click(toggle())
     expect(screen.getByRole('checkbox', { name: /Se usa sin descongelar/ })).toBeChecked()
   })
 
-  it('«Abierto, va a» marca que se tocó, se propone para la leche y se esconde en «hay / no hay»', async () => {
+  it('«Al abrirlo, pasa a» marca que se tocó y se propone para la leche', async () => {
     render(<Harness />)
     await userEvent.type(screen.getByLabelText('Nombre'), 'Leche')
     expect(current.openedLocation).toBe('fridge')
-    await userEvent.click(toggle())
-    await userEvent.selectOptions(screen.getByLabelText('Abierto, va a'), '')
+    await userEvent.click(inGroup('Al abrirlo, pasa a', 'No se mueve'))
     expect(current).toMatchObject({ openedLocation: '', openedLocationTouched: true })
-    await userEvent.click(screen.getByRole('radio', { name: 'Hay o no hay' }))
-    expect(screen.queryByLabelText('Abierto, va a')).toBeNull()
   })
 
-  it('un alimento nuevo propone «Cómo se gasta» y «Abierto dura» al cambiar tienda y sitio, hasta que se toquen', async () => {
+  it('un alimento nuevo propone «Cómo se gasta» y los días al cambiar tienda y sitio, hasta que se toquen', async () => {
     render(<Harness />)
     await userEvent.type(screen.getByLabelText('Nombre'), 'Calabacín')
     await userEvent.click(screen.getByRole('button', { name: 'Frutería' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Nevera' }))
+    await userEvent.click(keptAt('Nevera'))
     expect(current).toMatchObject({ stockMode: 'presence', openDays: '4' })
     expect(current.stockModeTouched).toBeUndefined()
 
-    await userEvent.click(toggle())
     await userEvent.click(screen.getByRole('radio', { name: 'Se pesa' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Despensa' }))
+    await userEvent.click(keptAt('Despensa'))
     expect(current).toMatchObject({ stockMode: 'weighed', openDays: '' })
   })
 
   it('un alimento que ya existe no cambia solo', async () => {
     render(<Harness initial={{ id: 'f1', name: 'Calabacín', store: 'greengrocer' }} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Nevera' }))
+    await userEvent.click(keptAt('Nevera'))
     expect(current).toMatchObject({ stockMode: 'weighed', openDays: '' })
   })
 
@@ -425,53 +440,42 @@ describe('FoodFields: más ajustes', () => {
     for (const name of ['Dónde se compra', 'Dónde se guarda', 'Tipo']) expect(screen.getByText(name)).toBeVisible()
   })
 
-  it('si un campo plegado es inválido, se abre solo y el envío lo enfoca', async () => {
+  it('si un campo plegado es inválido, su grupo se abre solo y el envío lo enfoca', async () => {
     render(<Harness invalidField="purchaseStepG" />)
-    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(header('Compra')).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(screen.getByLabelText('Se compra de cuánto en cuánto (g)')).toHaveFocus())
   })
 
-  it('un campo inválido de los visibles no abre el panel y se enfoca', async () => {
+  it('un campo inválido de los visibles no abre ningún grupo y se enfoca', async () => {
     render(<Harness invalidField="kcal" />)
-    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(header('Compra')).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(screen.getByLabelText('Kcal')).toHaveFocus())
   })
 })
 
-describe('FoodFields: «Añadir unidad…» en los desplegables', () => {
-  const open = () => userEvent.click(screen.getByRole('button', { name: /Más ajustes/ }))
-  const pick = (label: string) => userEvent.selectOptions(screen.getByLabelText(label), 'Añadir unidad…')
-  const fillRow = async (name: string, grams: string) => {
-    await userEvent.type(screen.getByLabelText('Nombre de la unidad'), name)
-    await userEvent.type(screen.getByLabelText('Gramos de la unidad'), grams)
+describe('FoodFields: «Añadir unidad»', () => {
+  const start = async () => {
+    await openGroup('Unidades')
+    await userEvent.click(screen.getByRole('button', { name: 'Añadir unidad' }))
   }
 
-  it('desde «Ración en unidades enteras» crea la unidad y la deja elegida', async () => {
+  it('añade la unidad y queda disponible para servir y comprar', async () => {
     render(<Harness />)
-    await open()
-    await pick('Ración en unidades enteras')
+    await start()
     expect(screen.getByLabelText('Nombre de la unidad')).toHaveFocus()
-    await fillRow('huevo', '60')
+    await userEvent.type(screen.getByLabelText('Nombre de la unidad'), 'lata')
+    await userEvent.type(screen.getByLabelText('Gramos de la unidad'), '80,5')
     await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
-    expect(current.units).toEqual([expect.objectContaining({ name: 'huevo', grams: '60' })])
-    expect(current.portionUnit).toBe('huevo')
-    expect(screen.getByLabelText('Ración en unidades enteras')).toHaveValue('huevo')
-    expect(screen.getByLabelText('Ración en unidades enteras')).toHaveFocus()
-    expect(screen.queryByLabelText('Nombre de la unidad')).toBeNull()
-  })
-
-  it('desde «Unidad de compra» también, y no toca la de ración', async () => {
-    render(<Harness />)
-    await open()
-    await pick('Unidad de compra')
-    await fillRow('lata', '80,5')
-    await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
-    expect(current.purchaseUnit).toBe('lata')
-    expect(current.units[0].grams).toBe('80,5')
+    expect(current.units).toEqual([expect.objectContaining({ name: 'lata', grams: '80,5' })])
     expect(current.portionUnit).toBe('')
-    expect(screen.getByLabelText('Ración en unidades enteras')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Añadir unidad' })).toHaveFocus()
+    await openGroup('Compra')
+    await userEvent.selectOptions(screen.getByLabelText('Se compra por'), 'lata')
+    expect(current.purchaseUnit).toBe('lata')
+    expect(screen.queryByLabelText('Se compra de cuánto en cuánto (g)')).toBeNull()
+    expect(screen.getByLabelText('Dentro vienen sueltas')).toHaveValue('')
   })
 
   it('Intro añade la unidad en vez de enviar la ficha', async () => {
@@ -481,18 +485,16 @@ describe('FoodFields: «Añadir unidad…» en los desplegables', () => {
         <Harness />
       </form>,
     )
-    await open()
-    await pick('Unidad de compra')
+    await start()
     await userEvent.type(screen.getByLabelText('Nombre de la unidad'), 'lata')
     await userEvent.type(screen.getByLabelText('Gramos de la unidad'), '80{Enter}')
     expect(onSubmit).not.toHaveBeenCalled()
-    expect(current.purchaseUnit).toBe('lata')
+    expect(current.units).toHaveLength(1)
   })
 
-  it('valida nombre, gramos y repetidas sin añadir nada', async () => {
+  it('valida nombre, gramos y repetidas sin añadir nada, y cancelar cierra la fila', async () => {
     render(<Harness initial={{ units: [{ key: 'k', name: 'lata', grams: '80' }] }} />)
-    await open()
-    await pick('Unidad de compra')
+    await start()
     const add = screen.getByRole('button', { name: 'Añadir' })
     await userEvent.click(add)
     expect(screen.getByRole('alert')).toHaveTextContent('Escribe el nombre')
@@ -503,25 +505,9 @@ describe('FoodFields: «Añadir unidad…» en los desplegables', () => {
     await userEvent.type(screen.getByLabelText('Nombre de la unidad'), 'bote')
     await userEvent.click(add)
     expect(screen.getByRole('alert')).toHaveTextContent('Los gramos van entre 0 y')
-    expect(current.units).toHaveLength(1)
-  })
-
-  it('cancelar vuelve a lo que había elegido', async () => {
-    render(<Harness initial={{ units: [{ key: 'k', name: 'lata', grams: '80' }], purchaseUnit: 'lata' }} />)
-    await open()
-    await pick('Unidad de compra')
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
-    expect(screen.getByLabelText('Unidad de compra')).toHaveValue('lata')
-    expect(current.units).toHaveLength(1)
-  })
-
-  it('elegir otra opción cierra la fila', async () => {
-    render(<Harness initial={{ units: [{ key: 'k', name: 'lata', grams: '80' }] }} />)
-    await open()
-    await pick('Unidad de compra')
-    await userEvent.selectOptions(screen.getByLabelText('Unidad de compra'), 'lata')
     expect(screen.queryByLabelText('Nombre de la unidad')).toBeNull()
-    expect(current.purchaseUnit).toBe('lata')
+    expect(current.units).toHaveLength(1)
   })
 })
 
@@ -568,8 +554,7 @@ describe('FoodFields: propuestas a la vista', () => {
 
   it('no cambia la conservación que ha elegido la persona', async () => {
     render(<Harness />)
-    await userEvent.click(screen.getByRole('button', { name: /Más ajustes/ }))
-    await userEvent.selectOptions(screen.getByLabelText('Conservación'), 'No se congela, aguanta')
+    await userEvent.click(inGroup('Conservación', 'Aguanta'))
     await userEvent.click(screen.getByRole('button', { name: 'Carnicería' }))
     expect(current.keeping).toBe('keeps')
   })

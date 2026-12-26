@@ -54,6 +54,7 @@ export function ProfileGroupRow({ id, title, lines, open = false, saved = false,
         {onToggle ? (
           <button
             type="button"
+            id={`profile-group-${id}`}
             aria-expanded={open}
             onClick={onToggle}
             className={cn(layout, 'rounded-inner focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring')}

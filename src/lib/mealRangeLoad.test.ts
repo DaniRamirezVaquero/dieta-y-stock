@@ -50,6 +50,7 @@ vi.mock('@/lib/mealLogs', async (importOriginal) => ({
 }))
 
 vi.mock('@/lib/mealAdditions', () => ({ fetchMealAdditions: mocks.fetchMealAdditions }))
+vi.mock('@/lib/extraMealsApi', () => ({ fetchExtraMeals: async () => ({ data: [], error: null }) }))
 
 import { rangeMeals } from './mealRange'
 import { loadRange } from './mealRangeLoad'

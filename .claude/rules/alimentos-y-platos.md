@@ -29,10 +29,12 @@ paths:
 
 ## Ficha
 
-- Alimento nuevo: `nameSearch` es el paso de búsqueda (su presencia marca «nuevo»). Orden: nombre → parecidos → Mercadona → tipo → macros → compra/guardado → «Más ajustes» (montado con `hidden`: en tests pulsarlo antes de buscar sus campos).
+- Alimento nuevo: `nameSearch` es el paso de búsqueda (su presencia marca «nuevo»). Orden: nombre → parecidos → Mercadona → tipo → macros → compra/guardado → «Más ajustes» (cinco grupos plegables, `FoldGroup`: Conservar, Al abrirlo, Unidades, Ración, Compra; montados con `hidden`, en tests abrir el grupo antes; al crear vienen abiertos los dos primeros).
 - **Nada propuesto pisa lo escrito**: macros automáticos (USDA vía `food-search`, luego Open Food Facts; solo el nombre viaja), tipo, nevera, conservación y producto. Los candidatos OFF que no cuadran en kcal se descartan (los de USDA no). Gemini, solo si nada se aplicó.
 - `food-search` y `mercadona-product` deben responder `OPTIONS`. Secreto `USDA_API_KEY`; `USDA_FAKE=1` solo local.
 - Salir con cambios pide confirmación (`LeaveGuard`); en la sub-vista, sin ruta, «Volver» usa `LeaveConfirm`.
+- «¿Caduca una vez abierto?» es `openDays !== ''` salvo que la persona toque la casilla (`openExpires`, solo de la ficha, no se guarda). En despensa «Se congela» no se ofrece y se enseña «Aguanta» sin cambiar el dato.
+- Las unidades se crean solo en «Unidades»; «Se sirve en», «Se compra por» y las sueltas solo las eligen.
 - Lo de descongelar solo sale si el alimento puede acabar en el congelador (`canThaw`) o ya está marcado.
 - «Cómo se gasta» (#138, `StockModeSection`): el «envase» de «Por envases» es la unidad de compra, sin dato propio (`foodEnvase.ts`; las unidades escritas allí llevan `envase: true`, no una key especial: la key acaba siendo el id). Obligatorio solo si `draft.id === undefined`.
 - Propuestas (`withStockProposal`, `stockProposalNote`): «Básico» sale por nombre (`isStapleName`); el reparto de kcal solo propone hidrato a partir de 15 g.

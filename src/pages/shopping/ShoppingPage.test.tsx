@@ -169,6 +169,17 @@ async function openAdjust(user: ReturnType<typeof userEvent.setup>, name: string
   await user.click(adjust)
   return adjust
 }
+// La unidad del editor es el chip de «AmountWithUnit»: abre la hoja con las unidades.
+const unitChip = () => screen.getByRole('button', { name: /^Unidad: .*Cambiar unidad$/ })
+async function chooseUnit(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+  await user.click(unitChip())
+  await user.click(screen.getByRole('option', { name }))
+}
+async function openDetails(user: ReturnType<typeof userEvent.setup>, name: string): Promise<HTMLElement> {
+  const button = screen.getByRole('button', { name: `Detalles de ${name}` })
+  await user.click(button)
+  return button
+}
 const liOf = (name: string) => rowOf(name).closest('li') as HTMLElement
 // Abre «Detalles» y lee sus datos como «Etiqueta: valor» (null si la fila no tiene detalles).
 function detailsOf(name: string): string[] | null {
@@ -255,7 +266,7 @@ describe('ShoppingPage lista', () => {
     setup()
     await screen.findByRole('checkbox', { name: /Pechuga de pollo/ })
     expect(detailsOf('Pechuga de pollo')).toContain('Nota: Lo de casa cubre el plan; margen 15 %')
-    expect(detailsOf('Zanahoria')).toBeNull()
+    expect(detailsOf('Zanahoria')).toEqual([])
   })
 
   const withProduct = (thumbnailUrl: string | null) => ({
@@ -279,8 +290,8 @@ describe('ShoppingPage lista', () => {
     const row = liOf('Pechuga de pollo')
     expect(within(row).queryByText(/Bandeja|en casa|Filetes pechuga de pollo/)).not.toBeInTheDocument()
     expect(rowOf('Pechuga de pollo')).not.toHaveAccessibleName(/Bandeja/)
-    // Sin datos no hay botón «Detalles».
-    expect(detailsOf('Zanahoria')).toBeNull()
+    // Sin datos, «Detalles» no lista ninguno.
+    expect(detailsOf('Zanahoria')).toEqual([])
 
     expect(detailsOf('Pechuga de pollo')).toEqual(['Envase: Bandeja ≈520 g', 'En casa: 100 g', 'Ya comprado: 130 g'])
     // Escape los cierra y deja el foco en su botón.
@@ -320,15 +331,15 @@ describe('ShoppingPage lista', () => {
       return result
     }
 
-    it('a la izquierda descubre «Comidas» y «Ajustar»; a la derecha la cierra', async () => {
+    it('a la izquierda descubre «Detalles», «Comidas» y «Ajustar»; a la derecha la cierra', async () => {
       await ready()
       expect(swipeOf('Pechuga de pollo')).toHaveAttribute('data-open', 'false')
       const names = within(liOf('Pechuga de pollo')).getAllByRole('button').map((button) => button.getAttribute('aria-label'))
-      expect(names).toEqual(['Cambiar la cantidad de Pechuga de pollo', 'Comidas de Pechuga de pollo', 'Ajustar Pechuga de pollo'])
+      expect(names).toEqual(['Cambiar la cantidad de Pechuga de pollo', 'Detalles de Pechuga de pollo', 'Comidas de Pechuga de pollo', 'Ajustar Pechuga de pollo'])
 
       drag('Pechuga de pollo', -90)
       expect(swipeOf('Pechuga de pollo')).toHaveAttribute('data-open', 'true')
-      expect(frontOf('Pechuga de pollo').style.transform).toBe('translateX(-152px)')
+      expect(frontOf('Pechuga de pollo').style.transform).toBe('translateX(-228px)')
 
       drag('Pechuga de pollo', 90)
       expect(swipeOf('Pechuga de pollo')).toHaveAttribute('data-open', 'false')
@@ -774,7 +785,10 @@ describe('ShoppingPage marcar: carreras y estados', () => {
     setup()
     await screen.findByText(/^Comprado \(\d+\)$/)
     openBought()
-    expect(detailsOf('Pechuga de pollo')).toEqual(['Se compra en: Carnicería'])
+    // La tienda se ve (y se cambia) en su selector, no como dato aparte.
+    expect(detailsOf('Pechuga de pollo')).toEqual([])
+    const store = within(liOf('Pechuga de pollo')).getByRole('group', { name: 'Dónde se compra' })
+    expect(within(store).getByRole('button', { name: 'Carnicería' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('ignora una recarga vieja que llega después de otra más nueva', async () => {
@@ -899,20 +913,52 @@ describe('ShoppingPage marcar: carreras y estados', () => {
     }
   })
 
-  it('el ajuste con cambios sin guardar no se oculta solo', async () => {
-    const { user } = setup()
+  it.each(['Ajustar', 'Detalles'])('«%s» no se cierra solo por tiempo', async (action) => {
+    setup()
     await screen.findByRole('heading', { name: 'Carnicería' })
-    await user.click(screen.getByRole('button', { name: 'Ajustar Pechuga de pollo' }))
-    const quantity = screen.getByLabelText('Cantidad')
-    await user.clear(quantity)
-    await user.type(quantity, '7')
     vi.useFakeTimers({ shouldAdvanceTime: false, toFake: ['setTimeout', 'clearTimeout'] })
     try {
+      const button = screen.getByRole('button', { name: `${action} de Pechuga de pollo`.replace('Ajustar de', 'Ajustar') })
+      fireEvent.click(button)
       act(() => void vi.advanceTimersByTime(30000))
-      expect(screen.getByLabelText('Cantidad')).toBeInTheDocument()
+      expect(button).toHaveAttribute('aria-expanded', 'true')
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('tocar otra vez la cantidad cierra el editor', async () => {
+    const { user } = setup()
+    await screen.findByRole('heading', { name: 'Carnicería' })
+    const amount = screen.getByRole('button', { name: 'Cambiar la cantidad de Pechuga de pollo' })
+    await user.click(amount)
+    expect(screen.getByLabelText('Cantidad')).toBeInTheDocument()
+    await user.click(amount)
+    expect(screen.queryByLabelText('Cantidad')).not.toBeInTheDocument()
+  })
+
+  it('el editor deja solo lo de comprar: la tienda y el cambio de alimento van en «Detalles»', async () => {
+    const { user } = setup()
+    await screen.findByRole('heading', { name: 'Carnicería' })
+    await openAdjust(user, 'Pechuga de pollo')
+    const editor = screen.getByRole('group', { name: 'Ajuste de Pechuga de pollo' })
+    expect(within(editor).queryByRole('group', { name: 'Dónde se compra' })).not.toBeInTheDocument()
+    expect(within(editor).queryByRole('button', { name: 'Cambiar este alimento en la dieta' })).not.toBeInTheDocument()
+    expect(within(editor).queryByText(/^Va a/)).not.toBeInTheDocument()
+
+    await openDetails(user, 'Pechuga de pollo')
+    const details = screen.getByRole('group', { name: 'Detalles de Pechuga de pollo' })
+    expect(within(details).getByRole('group', { name: 'Dónde se compra' })).toBeInTheDocument()
+    expect(within(details).getByRole('button', { name: 'Cambiar este alimento en la dieta' })).toBeInTheDocument()
+  })
+
+  it('una fila sin datos también tiene «Detalles», para cambiar la tienda', async () => {
+    const { user } = setup()
+    await screen.findByRole('heading', { name: 'Carnicería' })
+    await openDetails(user, 'Zanahoria')
+    const details = screen.getByRole('group', { name: 'Detalles de Zanahoria' })
+    expect(details.querySelector('dl')).toBeNull()
+    expect(within(details).getByRole('group', { name: 'Dónde se compra' })).toBeInTheDocument()
   })
 
   it('Escape cierra «Para qué comidas» y devuelve el foco a su botón', async () => {
@@ -1054,7 +1100,6 @@ describe('ShoppingPage editor de la fila', () => {
     const quantity = screen.getByLabelText('Cantidad')
     await user.clear(quantity)
     await user.type(quantity, '2')
-    await user.selectOptions(screen.getByLabelText('Unidad'), 'g')
     await user.click(screen.getByRole('button', { name: 'Congelador' }))
     await user.click(screen.getByRole('button', { name: 'Comprado' }))
 
@@ -1077,8 +1122,7 @@ describe('ShoppingPage editor de la fila', () => {
     const { user } = setup()
     await screen.findByRole('heading', { name: 'Carnicería' })
     await openAdjust(user, 'Pechuga de pollo')
-    expect(within(screen.getByLabelText('Unidad')).getByRole('option', { name: 'Paquete' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Unidad')).toHaveValue('Paquete')
+    expect(unitChip()).toHaveTextContent('Paquete')
     const quantity = screen.getByLabelText('Cantidad')
     await user.clear(quantity)
     await user.type(quantity, '1')
@@ -1099,12 +1143,11 @@ describe('ShoppingPage editor de la fila', () => {
     const { user } = setup()
     await screen.findByRole('heading', { name: 'Carnicería' })
     await openAdjust(user, 'Pechuga de pollo')
-    const unit = screen.getByLabelText('Unidad')
-    expect(unit).toHaveValue('Bandeja de 520 g')
+    expect(unitChip()).toHaveTextContent('Bandeja de 520 g')
     const quantity = screen.getByLabelText('Cantidad')
     await user.clear(quantity)
     await user.type(quantity, '2')
-    expect(screen.getByText('= 1040 g')).toBeInTheDocument()
+    expect(screen.getByText('= 1.040 g')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Comprado' }))
     expect(mocks.addStock).toHaveBeenCalledWith('h1', expect.objectContaining({ foodId: FOODS.pollo.id, quantity: 1040 }))
   })
@@ -1121,11 +1164,11 @@ describe('ShoppingPage editor de la fila', () => {
     const quantity = screen.getByLabelText('Cantidad')
     await user.clear(quantity)
     await user.type(quantity, '2')
-    expect(screen.getByText('= 1160 g')).toHaveClass('tabular-nums', 'text-muted-foreground')
+    expect(screen.getByText('= 1.160 g')).toHaveClass('tabular-nums', 'text-muted-foreground')
     await user.clear(quantity)
     await user.type(quantity, '3')
-    expect(screen.getByText('= 1740 g')).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Unidad'), 'g')
+    expect(screen.getByText('= 1.740 g')).toBeInTheDocument()
+    await chooseUnit(user, /^Gramos/)
     expect(screen.queryByText(/^= /)).not.toBeInTheDocument()
   })
 
@@ -1350,7 +1393,7 @@ describe('ShoppingPage: filas «hay / no hay»', () => {
     asPresence()
     const { user } = setup()
     const box = await screen.findByRole('checkbox', { name: /Zanahoria/ })
-    expect(detailsOf('Zanahoria')).toBeNull()
+    expect(detailsOf('Zanahoria')).toEqual([])
     expect(screen.queryByRole('button', { name: 'Ajustar Zanahoria' })).not.toBeInTheDocument()
 
     await user.click(box)
@@ -1683,7 +1726,7 @@ describe('ShoppingPage productos de la casa', () => {
 describe('ShoppingPage cambiar el alimento en la dieta', () => {
   async function openSwap(user: ReturnType<typeof userEvent.setup>) {
     await screen.findByRole('heading', { name: 'Carnicería' })
-    await openAdjust(user, 'Pechuga de pollo')
+    await openDetails(user, 'Pechuga de pollo')
     await user.click(screen.getByRole('button', { name: 'Cambiar este alimento en la dieta' }))
   }
   const chooseFood = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
@@ -1784,7 +1827,7 @@ describe('ShoppingPage pasillos de Mercadona y comercio', () => {
     mocks.setFoodStore.mockResolvedValue(ok('butcher'))
     const { user } = setup()
     await screen.findByRole('heading', { name: 'Mercadona' })
-    await openAdjust(user, 'Lentejas')
+    await openDetails(user, 'Lentejas')
     const store = screen.getByRole('group', { name: 'Dónde se compra' })
     expect(within(store).getByRole('button', { name: 'Mercadona' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(within(store).getByRole('button', { name: 'Carnicería' }))
@@ -1799,7 +1842,7 @@ describe('ShoppingPage pasillos de Mercadona y comercio', () => {
     mocks.setFoodStore.mockReturnValue(answer.promise)
     const { user } = setup()
     await screen.findByRole('heading', { name: 'Mercadona' })
-    await openAdjust(user, 'Lentejas')
+    await openDetails(user, 'Lentejas')
     const store = screen.getByRole('group', { name: 'Dónde se compra' })
     await user.click(within(store).getByRole('button', { name: 'Frutería' }))
     expect(within(store).getByRole('button', { name: 'Frutería' })).toHaveAttribute('aria-pressed', 'true')
@@ -2005,7 +2048,7 @@ describe('ShoppingPage crear un alimento sin salir de la lista', () => {
   it('desde «Cambiar este alimento en la dieta» vuelve con él elegido y sigue pidiendo confirmar', async () => {
     const { user } = setup()
     await screen.findByRole('heading', { name: 'Carnicería' })
-    await openAdjust(user, 'Pechuga de pollo')
+    await openDetails(user, 'Pechuga de pollo')
     await user.click(screen.getByRole('button', { name: 'Cambiar este alimento en la dieta' }))
     await openCreateFromSelect(user, /Cambiar por/, 'Tofu')
 

@@ -23,20 +23,20 @@ describe('OptionInfoLine', () => {
     const info: OptionInfo = { macros: macros(), stock: { state: 'ok' } }
     render(<OptionInfoLine info={info} userId="u1" />)
     expect(screen.getByText('32 g proteína · 410 kcal')).toBeInTheDocument()
-    expect(screen.getByText(/hay en casa/)).toBeInTheDocument()
+    expect(screen.getByText(/Hay en casa/)).toBeInTheDocument()
   })
 
   it('dice qué falta', () => {
     const info: OptionInfo = { macros: macros(), stock: { state: 'missing', names: ['Pollo', 'Zanahoria'], main: true } }
     render(<OptionInfoLine info={info} userId="u1" />)
-    expect(screen.getByText(/falta Pollo y 1 más/)).toBeInTheDocument()
+    expect(screen.getByText(/Falta Pollo y 1 más/)).toBeInTheDocument()
   })
 
   it('avisa de una opción muy baja sin ocultar sus datos', () => {
     const info: OptionInfo = { macros: macros({ protein: 0, kcal: 16, lowProtein: true, lowKcal: true }), stock: null }
     render(<OptionInfoLine info={info} userId="u1" />)
     expect(screen.getByText('0 g proteína · 16 kcal')).toBeInTheDocument()
-    expect(screen.getByText(/muy baja en proteína y kcal/)).toBeInTheDocument()
+    expect(screen.getByText(/Muy baja en proteína y kcal/)).toBeInTheDocument()
   })
 
   it('cada persona ve lo suyo y sin datos reserva el alto de la línea', () => {

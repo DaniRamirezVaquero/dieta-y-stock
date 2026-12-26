@@ -1,12 +1,13 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 
-type LinkRowProps = { icon: LucideIcon; label: string; to: string; count?: number | string }
+type LinkRowProps = { icon: LucideIcon; label: string; to: string; count?: number | string; state?: unknown }
 
-export function LinkRow({ icon: Icon, label, to, count }: LinkRowProps) {
+export function LinkRow({ icon: Icon, label, to, count, state }: LinkRowProps) {
   return (
     <Link
       to={to}
+      state={state}
       aria-label={label}
       className="group flex min-h-12 items-center gap-3 rounded-inner transition-[background-color,opacity] active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
     >

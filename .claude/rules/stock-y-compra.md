@@ -27,6 +27,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 
 - Paquete conocido: `private.food_pack` (SQL) y `foodPack` (TS) usan el mismo criterio. `add_stock` parte en un envase por paquete lo que entra cerrado al congelador; `pack_grams: null` = no partir.
 - Abrir: se separa la **unidad suelta** si el alimento la tiene (`foods.open_unit_id`; TS `foodOpenGrams`) y va a `opened_location`. `foods.open_days` null = no caduca y no avisa.
+- **Lo suelto no se abre** (al peso o por piezas «Ud»/«Pieza», sin `open_days` ni unidad suelta: patata, boniato): `isLooseFood` (TS) y `private.food_is_loose` + trigger `stock_items_loose_closed` (SQL), que deja `opened_on` a null venga de donde venga. Si caduca al empezarlo (carne al peso), sí cuenta como abierto.
 - `undo_purchase` no cuenta `move` como «tocado».
 - Cantidades: cuartos (`fractions.ts`); ¼–1 en singular.
 
@@ -41,7 +42,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 ## Paquetes de carnicería
 
 - Solo `store = 'butcher'` y al congelador. `add_stock` acepta `entry.packs` (peso y etiqueta: comida o texto ≤ 24). `pack_no` = menor libre del hogar; no se recalcula si cambia el plan. `proposePacks` es puro; `freeNumbers` replica el reparto del servidor.
-- En «Dónde guardar» primero se crea lo nuevo y luego `undo_purchase` (para no perder la compra si falla).
+- En «Dónde guardar», meter los paquetes y quitar lo marcado es **una** RPC (`repack_purchase`): en dos llamadas, reintentar tras un fallo duplicaba los paquetes.
 
 ## Pantallas
 
@@ -49,3 +50,4 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 - «Stock» agrupa una fila por alimento (`groupByFood`); ficha en `/stock/alimento/:foodId`. «Repasar el stock» edita un borrador y guarda en serie; lo que falla se queda.
 - «Usar» (`use_food_stock`) y «Usar este en lugar de…» (`replace_diet_food`, no toca stock). El nombre de hook `useFoodStock` está vedado por la regla de hooks (`spendFoodStock`).
 - Un envase abierto del congelador no avisa si lo de fuera cubre lo pendiente.
+- Cabecera de Stock (#233): solo «+»; «Repasar» y «Ticket» van bajo el buscador.

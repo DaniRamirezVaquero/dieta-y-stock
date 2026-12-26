@@ -1,50 +1,86 @@
-import { KEEPING_LABEL, LOCATION_LABEL } from '@/lib/catalogLabels'
+import { LOCATION_LABEL } from '@/lib/catalogLabels'
 import type { FoodDraft } from '@/lib/foods'
+import { mainKindOptionLabel } from '@/lib/mainKinds'
 import { formatNumber, parseDecimal } from '@/lib/nutrition'
 import { DEFAULT_STEP_G } from '@/lib/portionRounding'
 
-const grams = (text: string) => {
+export type FoodSettingsGroup = 'keep' | 'open' | 'units' | 'portion' | 'purchase'
+
+// Etiquetas cortas del control de conservación; las largas (`KEEPING_LABEL`) siguen en el resto de la ficha.
+export const KEEPING_SHORT: Record<FoodDraft['keeping'], string> = {
+  keeps: 'Aguanta',
+  weekly: 'En su semana',
+  freezes: 'Se congela',
+}
+
+// En despensa nada se guarda en el congelador, así que «Se congela» se comporta como «Aguanta» (el dato no cambia).
+export function shownKeeping(draft: FoodDraft): FoodDraft['keeping'] {
+  return draft.location === 'pantry' && draft.keeping === 'freezes' ? 'keeps' : draft.keeping
+}
+
+// La casilla «¿Caduca una vez abierto?»: lo que haya hecho la persona o, si no la ha tocado, si hay días.
+export function openExpires(draft: FoodDraft): boolean {
+  return draft.openExpires ?? draft.openDays.trim() !== ''
+}
+
+const number = (text: string) => {
   const value = parseDecimal(text)
-  return value === null ? null : `${formatNumber(value)} g`
+  return value === null ? null : formatNumber(value)
+}
+const grams = (text: string) => {
+  const value = number(text)
+  return value === null ? null : `${value} g`
 }
 
-function roundingPart(draft: FoodDraft): string {
-  if (draft.portionUnit !== '') return `ración en ${draft.portionUnit}`
-  const own = grams(draft.portionStepG)
-  return `redondeo ${own ?? `${DEFAULT_STEP_G[draft.category]} g`}`
+const join = (parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' · ')
+
+function keepSummary(draft: FoodDraft): string {
+  const presence = draft.stockMode === 'presence'
+  const yieldPct = number(draft.thawYieldPct ?? '')
+  return join([
+    KEEPING_SHORT[shownKeeping(draft)],
+    !presence && !draft.thawNeeded && 'sin descongelar',
+    !presence && draft.thawNeeded && yieldPct && `rinde ${yieldPct} %`,
+  ])
 }
 
-// «abierto dura 4 días»: solo si el alimento se estropea abierto (y no es «hay / no hay»).
-function openDaysPart(draft: FoodDraft): string | null {
+function openSummary(draft: FoodDraft): string {
   const days = draft.openDays.trim()
-  if (days === '' || draft.stockMode === 'presence') return null
-  return `abierto dura ${days} ${days === '1' ? 'día' : 'días'}`
+  const expiry = !openExpires(draft) ? 'No caduca' : days === '' ? 'Faltan los días' : `Dura ${days} ${days === '1' ? 'día' : 'días'}`
+  const place = draft.openedLocation
+  const moves =
+    place === '' ? 'no se mueve' : `pasa ${place === 'freezer' ? 'al' : 'a la'} ${LOCATION_LABEL[place].toLowerCase()}`
+  return join([expiry, moves])
 }
 
-// «abierto va a la nevera»: a dónde pasa un envase al abrirse.
-function openedLocationPart(draft: FoodDraft): string | null {
-  if (draft.openedLocation === '' || draft.stockMode === 'presence') return null
-  return `abierto va a ${draft.openedLocation === 'freezer' ? 'el' : 'la'} ${LOCATION_LABEL[draft.openedLocation].toLowerCase()}`
+function unitsSummary(draft: FoodDraft): string {
+  const named = draft.units.filter((unit) => unit.name.trim() !== '')
+  return join(named.map((unit) => [unit.name.trim(), grams(unit.grams)].filter(Boolean).join(' '))) || 'Ninguna'
 }
 
-function unitsPart(units: FoodDraft['units']): string | null {
-  const named = units.filter((unit) => unit.name.trim() !== '')
-  if (named.length === 0) return null
-  return `unidades: ${named.map((unit) => [unit.name.trim(), grams(unit.grams)].filter(Boolean).join(' ')).join(', ')}`
+function portionSummary(draft: FoodDraft): string {
+  const step = number(draft.portionStepG) ?? String(DEFAULT_STEP_G[draft.category])
+  const max = draft.category === 'protein' ? grams(draft.maxServingG) : null
+  const range = draft.mainKind === '' ? undefined : mainKindOptionLabel(draft.mainKind).split(' · ')[1]
+  return join([
+    draft.portionUnit !== '' ? `En ${draft.portionUnit}` : `En gramos, de ${step} en ${step}`,
+    max ? `máx. ${max}` : range,
+  ])
 }
 
-// Una línea con lo que hay en «Más ajustes», para no tener que desplegarlo: «Se congela · redondeo 10 g · …».
-export function foodSettingsSummary(draft: FoodDraft): string {
-  const maxServing = draft.category === 'protein' ? grams(draft.maxServingG) : null
-  const parts = [
-    KEEPING_LABEL[draft.keeping],
-    openDaysPart(draft),
-    openedLocationPart(draft),
-    draft.thawNeeded || draft.stockMode === 'presence' ? null : 'se usa sin descongelar',
-    maxServing && `máx. ${maxServing} por ración`,
-    roundingPart(draft),
-    draft.purchaseUnit !== '' ? `se compra por ${draft.purchaseUnit}` : 'se compra por gramos',
-    unitsPart(draft.units),
-  ]
-  return parts.filter(Boolean).join(' · ')
+function purchaseSummary(draft: FoodDraft): string {
+  if (draft.purchaseUnit !== '') return join([`Por ${draft.purchaseUnit}`, draft.openUnit && `dentro, ${draft.openUnit}`])
+  const step = number(draft.purchaseStepG)
+  return step ? `Por gramos, de ${step} en ${step}` : 'Por gramos, lo calcula la app'
+}
+
+// La línea de cada grupo de «Más ajustes», para saber lo que tiene puesto sin abrirlo.
+export function foodSettingsSummary(draft: FoodDraft): Record<FoodSettingsGroup, string> {
+  return {
+    keep: keepSummary(draft),
+    open: openSummary(draft),
+    units: unitsSummary(draft),
+    portion: portionSummary(draft),
+    purchase: purchaseSummary(draft),
+  }
 }

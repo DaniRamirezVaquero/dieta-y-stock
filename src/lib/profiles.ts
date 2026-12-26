@@ -30,7 +30,7 @@ export type Profile = {
   shakeFoodId: string | null
   // Fase 36 H: el día que lleva batido, este sustituye a la opción del plan de su comida (en vez de sumarse).
   shakeReplacesMeal: boolean
-  // Fase 43 C: el día de la próxima revisión (Tanita, perímetros y fotos); null = sin programar.
+  // Fase 43 C: el día de la próxima revisión (Báscula, perímetros y fotos); null = sin programar.
   nextReviewOn?: string | null | undefined
   // Fase 43 E: kcal que una propuesta aceptada suma (o resta) al objetivo; 0 o ausente = sin corrección. `kcalCorrectionOn`:
   // el día en que se aceptó. `kcalProposalOn`: el día de la última decisión (aceptar o «Ahora no»).

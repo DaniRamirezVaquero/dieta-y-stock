@@ -1,3 +1,4 @@
+import { todayISO } from '@/lib/dates'
 import { CookingPot } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { LinkRow } from '@/components/LinkRow'
@@ -17,7 +18,7 @@ export function BatchHints({ householdId, monday }: { householdId: string; monda
     loadPlanWeek(householdId, monday).then(({ data, error }) => {
       if (ignore) return
       if (error) setHints({ proposals: [], failed: true })
-      else setHints({ proposals: proposeBatches(data.days, data.dishes, data.people.length), failed: false })
+      else setHints({ proposals: proposeBatches(data.days, data.dishes, data.people.length, todayISO()), failed: false })
     })
     return () => {
       ignore = true

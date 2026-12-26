@@ -18,7 +18,7 @@ export function PageHeader({ title, person, subtitle, action, focusOnMount }: Pa
   }, [focusOnMount])
   return (
     <header className="flex items-center justify-between gap-3 pb-4">
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
         <h1 ref={titleRef} tabIndex={focusOnMount ? -1 : undefined} className="flex items-center gap-2.5 text-display focus:outline-none">
           {person && <span aria-hidden className={cn('size-3 shrink-0 rounded-full', person === 1 ? 'bg-person-1' : 'bg-person-2')} />}
           {title}

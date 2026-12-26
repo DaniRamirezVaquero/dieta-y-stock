@@ -39,6 +39,7 @@ paths:
 ## Ticket de Mercadona
 
 - `src/lib/receipt/` es puro; escribe solo `import_receipt` (atómica, evita duplicados por código de factura; alias en `receipt_aliases`). **Nada de la sección de pago sale del parser.** El PDF real no se commitea (el fixture está anonimizado).
+- El ticket **sustituye** a lo marcado a mano esos días (`markedPurchases.ts`, `replaces` por línea en `import_receipt`): un envase intacto se quita; de uno ya gastado solo entra la diferencia. Lo que vino de otro ticket se reconoce por tener la misma hora que su fila en `receipts`.
 - Web Share Target: `public/share-target.js` importado por el SW; solo en build y con la PWA instalada.
 
 ## Pantallas
@@ -48,3 +49,5 @@ paths:
 - Mercadona agrupa por categoría raíz (`shoppingAisles.ts`), y va plana si fallan los pasillos.
 - Cambiar el alimento de una fila (`replace_diet_food`) cambia dieta, platos y café/leche, todo o nada (`food_in_dish`); no toca stock, alias ni el alimento del batido.
 - «Dónde guardar» (`shoppingStore.ts`): propone ubicación a lo comprado hoy y mueve en serie; solo lista las excepciones.
+- **Lo que cuenta la compra** (cohesión, #220): lo añadido a una comida (alimento o batido; el batido en la comida del automático, solo la diferencia) y las puntuales. Una tanda se compra entera para su día de cocinar (`computeNeeds` con `from`/`until`; los días de `after` solo aportan tandas cocinadas dentro de la lista). En una semana futura, `shoppingAssemble` resta antes del stock lo que se comerá de hoy a la víspera (`before`). «Hay en casa» es lo mismo en lista, Plan y aviso del servidor: `usableStock` (sin lo abierto y caducado); Plan resta además lo que gastan las comidas de antes. El margen del 10 % del aviso se mantiene.
+- Editor de fila (#233): solo lleva lo de comprar; tienda y cambio de alimento van en «Detalles» (en toda fila). Ni el editor ni «Detalles» se cierran por tiempo.

@@ -369,6 +369,18 @@ describe('ReviewStockPage: lo que se usa a ojo', () => {
     expect(screen.getByRole('button', { name: `Se acabó: ${byPack.name}` })).toBeEnabled()
   })
 
+  it('de un lote a ojo, «Se acabó uno» gasta un envase y no el lote entero', async () => {
+    const bricks = { ...FOODS.pollo, id: 'f-leche', name: 'Leche', stockMode: 'by_pack' as const, purchaseStepG: null, purchaseUnitId: 'brick', units: [{ id: 'brick', name: 'brick', grams: 1000 }] }
+    mocks.fetchFoods.mockResolvedValue(ok([bricks]))
+    mocks.fetchStock.mockResolvedValue(ok([item({ id: 'leche', foodId: bricks.id, quantity: 3000 })]))
+    setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Se acabó uno: Leche' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar 1 cambio' }))
+
+    expect(mocks.setStockQuantity).toHaveBeenCalledWith('h1', 'leche', 2000, 'consume')
+  })
+
   it('guarda a la vez los envases y lo de «hay / no hay» marcado como acabado', async () => {
     setup()
     await userEvent.click(await screen.findByRole('button', { name: 'Se acabó: Fruta' }))

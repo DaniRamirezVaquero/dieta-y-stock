@@ -2,7 +2,7 @@ import { addDays, daysBetween, formatDayInline } from '@/lib/dates'
 import { GIRTH_FIELDS, type GirthKey } from '@/lib/girths'
 import type { Measurement, MeasurementDraft } from '@/lib/profiles'
 
-// Fase 43 C: la revisión cada 2 semanas (Tanita → perímetros → fotos). Lógica pura; el asistente solo la orquesta.
+// Fase 43 C: la revisión cada 2 semanas (báscula → perímetros → fotos). Lógica pura; el asistente solo la orquesta.
 export const REVIEW_EVERY_DAYS = 14
 
 // La fecha propuesta para la siguiente revisión, contada desde el día de la que se acaba de hacer.
@@ -12,7 +12,7 @@ export type ReviewStatus =
   | { kind: 'none'; title: string; detail: string }
   | { kind: 'later' | 'today' | 'overdue'; days: number; title: string; detail: string }
 
-const STEPS_TEXT = 'Tanita, perímetros y fotos'
+const STEPS_TEXT = 'Báscula, perímetros y fotos'
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
@@ -46,6 +46,16 @@ export type GirthsInput = Record<GirthKey, number | null>
 
 export const emptyGirths = (): GirthsInput => Object.fromEntries(GIRTH_FIELDS.map(({ key }) => [key, null])) as GirthsInput
 
+export type ReviewDevice = 'tanita' | 'renpho'
+
+// La báscula de la última vez (lo escrito a mano o lo del reloj no dicen cuál fue).
+export function lastDevice(measurements: Measurement[]): ReviewDevice {
+  const last = measurements
+    .filter((item) => item.source === 'tanita' || item.source === 'renpho')
+    .reduce<Measurement | null>((found, item) => (!found || item.measuredOn > found.measuredOn ? item : found), null)
+  return last?.source === 'renpho' ? 'renpho' : 'tanita'
+}
+
 export type ReviewDraft =
   | { kind: 'nothing' }
   | { kind: 'needsWeight' }
@@ -62,6 +72,8 @@ export function buildReviewDraft(
   fallbackWeightKg: number | null = null,
   // La casilla del paso 1; null = conservar la que ya tuviera la medida de ese día.
   visit: boolean | null = null,
+  // En qué báscula se ha pesado.
+  device: ReviewDevice = 'tanita',
 ): ReviewDraft {
   const anyTanita = tanita !== null && Object.values(tanita).some((value) => value !== null)
   const anyGirth = girths !== null && Object.values(girths).some((value) => value !== null)
@@ -71,7 +83,7 @@ export function buildReviewDraft(
   const weightKg = tanita?.weightKg ?? existing?.weightKg ?? fallbackWeightKg
   if (weightKg === null) return { kind: 'needsWeight' }
   const pick = <T extends number | null>(next: T | undefined, before: number | null): number | null => (next ?? before)
-  const source = anyTanita ? 'tanita' : existing && existing.source !== 'health_connect' ? existing.source : 'manual'
+  const source = anyTanita ? device : existing && existing.source !== 'health_connect' ? existing.source : 'manual'
   const draft: MeasurementDraft = {
     measuredOn: today,
     source,

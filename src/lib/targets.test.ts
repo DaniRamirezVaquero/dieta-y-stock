@@ -172,6 +172,18 @@ describe('targetFor', () => {
     expect(targetFor(PROFILE, [], TODAY)).toEqual({ status: 'missingMeasurement' })
   })
 
+  it('un día pasado no cambia con las medidas ni las correcciones de después', () => {
+    const before = [measurement('2026-10-10', 80)]
+    const then = targetFor(PROFILE, before, new Date(2026, 9, 20))
+    const later = targetFor(
+      { ...PROFILE, kcalCorrection: -150, kcalCorrectionOn: '2026-10-28' },
+      [...before, measurement('2026-10-24', 70)],
+      new Date(2026, 9, 20),
+    )
+
+    expect(later).toEqual(then)
+  })
+
   it('usa la medida de fecha mayor aunque lleguen desordenadas', () => {
     const result = targetFor(
       PROFILE,

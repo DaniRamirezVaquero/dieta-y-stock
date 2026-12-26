@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp, pickOption, createManualProfile } from './helpers.js'
+import { addMeasurementFromProfile, createHousehold, currentMonday, importDietStartingToday, signUp, pickOption, createManualProfile, startProfile } from './helpers.js'
 
 // Si se define, el test deja capturas de Compra (claro y oscuro).
 const SHOTS_DIR = process.env.SHOTS_DIR
@@ -83,6 +83,7 @@ function previousMonday(): string {
 async function addMeasurementAndProfile(page: Page) {
   await page.goto('/mas')
   await page.getByRole('link', { name: 'Perfil de Daniel' }).click()
+  await startProfile(page)
   await page.getByRole('button', { name: 'Hombre' }).click()
   await page.getByRole('button', { name: 'Perder grasa' }).click()
   await page.getByLabel('Nacimiento').fill('1990-05-10')
@@ -233,8 +234,8 @@ test('compra de toda la dieta: lo que se compra en su semana sale aparte y se ma
   await page.goto('/mas/alimentos')
   await page.getByLabel('Buscar').fill('manzana')
   await page.getByRole('link', { name: /Manzana/ }).first().click()
-  await page.getByRole('button', { name: /Más ajustes/ }).click()
-  await page.getByLabel('Conservación').selectOption({ label: 'Se compra en su semana' })
+  await page.getByRole('button', { name: 'Conservar', exact: true }).click()
+  await page.getByRole('button', { name: 'En su semana' }).click()
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Alimentos' })).toBeVisible()
 

@@ -290,7 +290,7 @@ export function PeriodsSection({ householdId, userId, canEdit, periods, profile,
   return (
     <>
       <div className="flex items-center justify-between gap-2 pt-[18px] pb-2">
-        <h2 className="text-section">Etapas</h2>
+        <h2 tabIndex={-1} className="text-section focus:outline-none">Etapas</h2>
         {canEdit && editor.mode === 'closed' && (
           <Button type="button" variant="outline" onClick={() => setEditor({ mode: 'new' })}>
             + Nueva etapa

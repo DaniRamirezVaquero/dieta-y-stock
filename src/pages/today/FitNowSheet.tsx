@@ -89,7 +89,11 @@ function Body({ fit, view, person, confirmations, scope }: { fit: FitNowApi; vie
       ) : (
         <div className="flex flex-col gap-2">
           <p className="text-section">No sobra nada que encaje</p>
-          <p className="text-body text-muted-foreground">Lo que hay en casa está guardado para las comidas de los próximos días.</p>
+          <p className="text-body text-muted-foreground">
+            {shortfall.proteinLow
+              ? 'No sobra ninguna fuente de proteína que encaje: lo demás no la cubre o está guardado para próximos días.'
+              : 'Lo que hay en casa está guardado para las comidas de los próximos días.'}
+          </p>
           <Button asChild variant="outline" className="min-h-11">
             <Link to={extraMealPath({ date: fit.today, scope })}>
               <Plus strokeWidth={1.9} aria-hidden />

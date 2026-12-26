@@ -14,6 +14,8 @@ export type RowMenuItem = {
   srName?: string
   // Las acciones seguidas del mismo grupo van en una línea, con su nombre delante (p. ej. una línea por persona).
   group?: { id: string; label: string; icon?: ReactNode }
+  // Abre un grupo nuevo: una línea por encima.
+  separatorBefore?: boolean
 }
 
 // Parte la lista en tramos: cada grupo seguido y las acciones sueltas.
@@ -34,10 +36,12 @@ type Props = {
   label?: string
   // Atributos extra del botón «⋯» (p. ej. un `data-` para devolverle el foco desde otra pantalla).
   triggerProps?: Record<`data-${string}`, string>
+  // En una cabecera de pantalla, el «⋯» va con contorno, como el botón de al lado.
+  triggerVariant?: 'ghost' | 'outline'
 }
 
 // El menú «⋯» de una fila o tarjeta: una sola puerta de 44 px para las acciones que no son la principal.
-export function RowMenu({ name, items, label = `Más acciones de ${name}`, triggerProps }: Props) {
+export function RowMenu({ name, items, label = `Más acciones de ${name}`, triggerProps, triggerVariant = 'ghost' }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -109,7 +113,7 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
       <Button
         ref={trigger}
         type="button"
-        variant="ghost"
+        variant={triggerVariant}
         size="icon"
         {...triggerProps}
         aria-label={label}
@@ -136,8 +140,14 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
               </div>
             ) : (
               <Fragment key={entries[0].label}>
-                {sections[index - 1]?.group && <div role="separator" className="my-1 border-t border-border" />}
-                {entries.map((item) => entry(item, false))}
+                {entries.map((item, position) => (
+                  <Fragment key={item.label}>
+                    {(item.separatorBefore || (position === 0 && sections[index - 1]?.group)) && (
+                      <div role="separator" className="mx-3 my-1 h-px bg-border" />
+                    )}
+                    {entry(item, false)}
+                  </Fragment>
+                ))}
               </Fragment>
             ),
           )}

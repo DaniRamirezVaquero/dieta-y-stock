@@ -153,27 +153,30 @@ export function StockPage() {
       <PageHeader
         title="Stock"
         action={
-          <div className="flex gap-2">
-            <Button asChild size="icon" variant="outline">
-              <Link to={ROUTES.reviewStock} aria-label="Repasar el stock">
-                <ClipboardCheck strokeWidth={1.9} aria-hidden />
-              </Link>
-            </Button>
-            <Button asChild size="icon" variant="outline">
-              <Link to={ROUTES.receipt} aria-label="Leer ticket de Mercadona">
-                <ReceiptText strokeWidth={1.9} aria-hidden />
-              </Link>
-            </Button>
-            <Button asChild size="icon" variant="outline">
-              <Link to={ROUTES.newStock} aria-label="Añadir al stock">
-                <Plus strokeWidth={1.9} aria-hidden />
-              </Link>
-            </Button>
-          </div>
+          <Button asChild size="icon" variant="outline">
+            <Link to={ROUTES.newStock} aria-label="Añadir al stock">
+              <Plus strokeWidth={1.9} aria-hidden />
+            </Link>
+          </Button>
         }
       />
       <div className={cn('flex flex-col gap-2', firstLoad && 'stagger-in')}>
         <SearchBox label={inHouse ? 'Buscar en Hogar' : '¿Tengo…?'} value={search} onChange={setSearch} />
+        {/* Siempre en el mismo sitio, con datos o sin ellos y en los dos apartados. */}
+        <div className="grid grid-cols-2 gap-2">
+          <Button asChild variant="outline">
+            <Link to={ROUTES.reviewStock} aria-label="Repasar el stock">
+              <ClipboardCheck strokeWidth={1.9} aria-hidden />
+              Repasar
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to={ROUTES.receipt} aria-label="Leer ticket de Mercadona">
+              <ReceiptText strokeWidth={1.9} aria-hidden />
+              Ticket
+            </Link>
+          </Button>
+        </div>
         <Segmented
           label="Apartado"
           options={SECTION_OPTIONS}

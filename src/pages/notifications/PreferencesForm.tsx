@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { CheckboxRow } from '@/components/CheckboxRow'
@@ -7,7 +8,10 @@ import { COOKING_LEAD_MIN, validateNotificationSettings, type NotificationSettin
 
 export const LEAD_HINT = `De ${COOKING_LEAD_MIN.min} a ${COOKING_LEAD_MIN.max} minutos, desde la hora de tu comida.`
 
-type PreferencesFormProps = { initial: NotificationSettings; onSave: (settings: NotificationSettings) => Promise<string | null> }
+type PreferencesFormProps = { initial: NotificationSettings; onSave: (settings: NotificationSettings) => Promise<string | null>
+  // Donde se cambian las horas de las comidas, de las que salen estos avisos.
+  scheduleLink?: ReactNode
+}
 
 const sameSettings = (a: NotificationSettings, b: NotificationSettings): boolean =>
   a.missingEnabled === b.missingEnabled &&
@@ -26,7 +30,7 @@ const sameSettings = (a: NotificationSettings, b: NotificationSettings): boolean
   Object.is(a.cookingLeadMin, b.cookingLeadMin)
 
 // Guardado automático: la casilla guarda al cambiar; la hora y los minutos, al salir del campo si son válidos.
-export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
+export function PreferencesForm({ initial, onSave, scheduleLink }: PreferencesFormProps) {
   const [missingEnabled, setMissingEnabled] = useState(initial.missingEnabled)
   const [missingTime, setMissingTime] = useState(initial.missingTime)
   const [morningTime, setMorningTime] = useState(initial.missingMorningTime)
@@ -239,6 +243,7 @@ export function PreferencesForm({ initial, onSave }: PreferencesFormProps) {
             void commit(build())
           }}
         />
+        {scheduleLink}
         {leadError && (
           <p id={leadErrorId} className="-mt-2 text-label text-destructive">
             {leadError}

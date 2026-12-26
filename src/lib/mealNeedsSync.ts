@@ -93,7 +93,7 @@ export function withoutDroppedMeals(needs: MealNeed[], lightenings: Lightening[]
 export async function syncMealNeeds(householdId: string, today: string): Promise<Result<null>> {
   const horizon = await loadHorizon(householdId, today)
   if (!horizon) return failure(NEEDS_SYNC_FAILED)
-  const { dates, members, profiles, measurements, activity, periods, diets, foods, dishes, plan, dietsById, additions, compensations } = horizon
+  const { dates, members, profiles, measurements, activity, periods, diets, foods, dishes, plan, dietsById, additions, compensations, exclusions } = horizon
 
   const needs = mealNeedsFor({
     dates,
@@ -107,6 +107,7 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
     },
     memberIds: members.map((member) => member.userId),
     additions: additions ?? [],
+    exclusions,
   })
 
   // Con perfiles y medidas se calculan los gramos por comida; si falta algo se sube igual, sin cantidades.
@@ -127,6 +128,7 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
           additions: additions ?? [],
           stock: [],
           presence: new Map(),
+          exclusions,
           ...compensations,
         }
       : null

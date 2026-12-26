@@ -29,6 +29,8 @@ export type DishIngredient = {
   maxAmount: number | null
   // Corte o preparación en este plato («en filetes»); null si no se guardó.
   prep: string | null
+  // Issue 244: nombre del alimento al que sustituye, en la versión de quien no lo come (foodExclusions.ts).
+  replaces?: string
 }
 
 // Plato de proporción fija (fase 53 C): la receta es una unidad. `referenceG` = gramos de su única principal tal como

@@ -30,6 +30,8 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 - `undo_purchase` no cuenta `move` como «tocado».
 - Cantidades: cuartos (`fractions.ts`); ¼–1 en singular.
 
+- El aviso de envase abierto (comida y receta) enlaza a la ficha del envase, con vuelta a la comida (`state.back`). Allí se corrigen los días abierto (RPC `set_stock_opened_on`, solo sobre envases ya abiertos).
+
 ## Descongelar
 
 - Se avisa solo si lo de fuera no cubre lo de ese día: `coverageOutsideFreezer` (`freezerCoverage.ts`), **repetido en SQL** (`private.covered_outside_freezer` en `claim_due_notifications`). `thaw_needed = false` no avisa.

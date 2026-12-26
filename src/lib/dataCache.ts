@@ -41,7 +41,7 @@ const WRITES: Partial<Record<Group | 'none', string[]>> = {
     'rpc/confirm_meal', 'rpc/replace_meal_confirmation', 'rpc/undo_meal_confirmation', 'rpc/resolve_meals',
     'rpc/confirm_extra_meal', 'rpc/save_extra_meal', 'rpc/undo_extra_meal', 'rpc/delete_extra_meal',
     'rpc/add_stock', 'rpc/undo_purchase', 'rpc/move_stock', 'rpc/move_stock_part', 'rpc/move_stock_refrozen',
-    'rpc/open_stock', 'rpc/close_stock', 'rpc/set_stock_quantity', 'rpc/use_food_stock', 'rpc/set_food_presence',
+    'rpc/open_stock', 'rpc/close_stock', 'rpc/set_stock_opened_on', 'rpc/set_stock_quantity', 'rpc/use_food_stock', 'rpc/set_food_presence',
     'rpc/set_household_quantity', 'rpc/save_plan', 'rpc/set_plan_away', 'rpc/set_person_choices', 'rpc/create_cooking_batch',
     'cooking_batches', 'plan_away', 'plan_away_rules', 'meal_additions', 'day_compensations', 'shopping_extras', 'shopping_skips',
   ],

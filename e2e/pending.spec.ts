@@ -124,10 +124,10 @@ test('resolver varios días: un rango atrás cierra las comidas sin stock, se sa
   await expect(page.getByRole('status').filter({ hasText: `${3 * MEALS_PER_DAY} comidas marcadas como fuera.` })).toBeVisible()
   await snap(page, testInfo, 'pendientes-aviso')
 
-  // Cada comida de esos días queda como «Fuera (normal)»
+  // Cada comida de esos días queda como «fuera (normal)»
   await page.goto(`/?dia=${middle}`)
   await expandMeals(page)
-  await expect(page.getByText('Fuera (normal)', { exact: true })).toHaveCount(MEALS_PER_DAY)
+  await expect(page.getByText('fuera (normal)', { exact: true })).toHaveCount(MEALS_PER_DAY)
 
   // Repetir el rango: no queda nada por marcar y todas estaban confirmadas
   await page.goto(rangeUrl(from, to))

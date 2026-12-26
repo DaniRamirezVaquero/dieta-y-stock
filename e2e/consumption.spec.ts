@@ -227,7 +227,7 @@ test('consumo: confirmar una comida baja el stock, se deshace y una comida fuera
   await breakfast.getByRole('link', { name: 'Fuera', exact: true }).click()
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expand(page, 'Tostada con pavo')
-  await expect(breakfast.getByText('Fuera (normal)', { exact: true })).toBeVisible()
+  await expect(breakfast.getByText('fuera (normal)', { exact: true })).toBeVisible()
 
   // «Otra cosa»: la merienda se cambia por pechuga del stock; entra con la cantidad recomendada (mejora 84), se corrige
   // a 100 g y bajan 100 g del stock con sus kcal reales
@@ -240,7 +240,7 @@ test('consumo: confirmar una comida baja el stock, se deshace y una comida fuera
   await page.getByRole('button', { name: 'Confirmar' }).click()
   const snack = mealCard(page, 'Yogur natural')
   await expand(page, 'Yogur natural')
-  await expect(snack.getByText('Otra cosa', { exact: true })).toBeVisible()
+  await expect(snack.getByText('otra cosa', { exact: true })).toBeVisible()
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(page.getByRole('link', { name: /Pechuga de pollo/ }).getByText('400 g')).toBeVisible()
 })

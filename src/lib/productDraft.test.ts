@@ -50,3 +50,36 @@ describe('al peso (fase 34 B)', () => {
     expect(byWeightChange({ store: 'butcher', purchaseStepG: '250' })).toEqual({ purchaseUnit: '', purchaseStepG: '250' })
   })
 })
+
+describe('unidad suelta de un multipack', () => {
+  const salmon = makeProduct('p9', 'Salmón ahumado', { packaging: 'Pack-2', unitSize: 0.3, totalUnits: 2, unitName: 'paquetes', isPack: true })
+
+  it('un Pack-2 propone el paquete de dentro', () => {
+    const { change, notice } = productChange(emptyFoodDraft(), salmon)
+
+    expect(change).toMatchObject({ purchaseUnit: 'Pack-2', openUnit: 'Paquete' })
+    expect(change.units).toEqual([
+      expect.objectContaining({ name: 'Pack-2', grams: '300' }),
+      expect.objectContaining({ name: 'Paquete', grams: '150' }),
+    ])
+    expect(notice).toBe('Se compra por: Pack-2 (300 g), con 2 sueltas dentro: Paquete (150 g)')
+  })
+
+  it('también al vincularlo a un alimento que ya se compraba por ese pack', () => {
+    const draft = { ...emptyFoodDraft(), purchaseUnit: 'Pack-2', units: [{ key: 'u', name: 'Pack-2', grams: '300' }] }
+
+    expect(productChange(draft, salmon).change).toMatchObject({ openUnit: 'Paquete' })
+  })
+
+  it('no pisa la unidad suelta elegida', () => {
+    const draft = { ...emptyFoodDraft(), openUnit: 'Lata' }
+
+    expect(productChange(draft, salmon).change).not.toHaveProperty('openUnit')
+  })
+
+  it('lo que va dentro de un mismo envase (lonchas) no cuenta', () => {
+    const lonchas = makeProduct('p10', 'Jamón', { packaging: 'Paquete', totalUnits: 10, unitName: 'lonchas', isPack: true })
+
+    expect(productChange(emptyFoodDraft(), lonchas).change).not.toHaveProperty('openUnit')
+  })
+})

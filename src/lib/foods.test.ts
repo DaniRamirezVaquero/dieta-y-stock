@@ -253,6 +253,8 @@ describe('foods', () => {
           main_kind: '',
           thaw_needed: true,
           thaw_yield: '',
+          restock_at: '',
+          restock_qty: '',
           opened_location: '',
           max_serving_g: 200,
           portion_step_g: null,

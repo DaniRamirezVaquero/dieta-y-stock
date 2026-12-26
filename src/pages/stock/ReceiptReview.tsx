@@ -140,7 +140,7 @@ export function ReceiptReview({ householdId, onFoodCreated, onCreatingChange, re
     const proposed = defaultUnitGrams(chosen)
     // Si el alimento ya tiene su producto, ese manda; si no, solo se conserva el que la persona eligió (así se aprenderá el vínculo).
     const productId = productAfterFoodChange(drafts[entry.key], chosen)
-    update(entry.key, { action: 'stock', foodId, productId, gramsText: untouched ? (proposed === null ? '' : String(proposed)) : typed })
+    update(entry.key, { action: 'stock', foodId, productId, household: chosen.household === true, gramsText: untouched ? (proposed === null ? '' : String(proposed)) : typed })
   }
 
   function openCreate(key: string | null) {

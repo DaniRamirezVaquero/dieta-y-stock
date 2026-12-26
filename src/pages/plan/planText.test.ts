@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { awaySummary, batchExitNotice, locationLabel, servingsLabel, timesLabel, weekdaysLabel } from './planText'
+import {
+  awaySummary,
+  batchExitNotice,
+  locationLabel,
+  servingsLabel,
+  timesLabel,
+  weekdaysLabel,
+  removedAwayText,
+  shortSpanText,
+  spanText,
+} from './planText'
 
 describe('planText', () => {
   it('concuerda singular y plural', () => {
@@ -32,5 +42,26 @@ describe('planText', () => {
     expect(awaySummary(['Dani', 'Ana', 'Leo'], ['Dani', 'Ana'])).toBe('Dani y Ana fuera')
     expect(awaySummary(['Dani', 'Ana'], ['Dani', 'Ana'])).toBe('Los dos fuera')
     expect(awaySummary(['Dani', 'Ana', 'Leo'], ['Dani', 'Ana', 'Leo'])).toBe('Todos fuera')
+  })
+})
+
+describe('textos de quitar ausencias', () => {
+  it('dice el tramo, también de un mes a otro', () => {
+    expect(spanText('2026-12-26', '2026-12-26')).toBe('el sábado 26')
+    expect(spanText('2026-12-25', '2026-12-27')).toBe('del viernes 25 al domingo 27')
+    expect(spanText('2026-11-30', '2026-12-02')).toBe('del lunes 30 nov al miércoles 2 dic')
+    expect(shortSpanText('2026-12-25', '2026-12-27')).toBe('Del vie 25 al dom 27 dic')
+    expect(shortSpanText('2027-01-09', '2027-01-09')).toBe('Sáb 9 ene')
+  })
+  it('avisa de lo quitado y de lo que sigue por regla', () => {
+    expect(removedAwayText('Ana', ['2026-12-25'], [{ date: '2026-12-25', meal: 'lunch' }])).toBe(
+      'Ana come en casa el viernes 25, menos el almuerzo: es de cada viernes.',
+    )
+    expect(
+      removedAwayText('Ana', ['2026-12-25', '2026-12-26'], [
+        { date: '2026-12-25', meal: 'lunch' },
+        { date: '2026-12-26', meal: 'dinner' },
+      ]),
+    ).toBe('Quitados los 2 días. Lo de «Fuera cada semana» sigue.')
   })
 })

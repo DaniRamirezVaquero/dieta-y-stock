@@ -49,7 +49,7 @@ export function DaysScreen({ report, scope, day, onDay, mode, onMode }: Props) {
                 />
               </div>
             </div>
-            {mode === 'day' ? <DayDetail day={chosen} variant="columns" /> : <OffPlanList items={items} onPick={pick} className="grid-cols-3 min-[1150px]:grid-cols-4" />}
+            {mode === 'day' ? <DayDetail day={chosen} variant="columns" /> : <OffPlanList items={items} onPick={pick} className="grid-cols-3" />}
           </Card>
         </>
       )}

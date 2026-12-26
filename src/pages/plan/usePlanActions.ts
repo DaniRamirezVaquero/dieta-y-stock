@@ -1,12 +1,23 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import { todayISO } from '@/lib/dates'
 import type { DietOption } from '@/lib/diets'
-import { createBatch, deleteBatch, savePlan, setAway, setPersonChoices, type PersonChoiceChange } from '@/lib/plan'
+import { addAwayEntries, createBatch, deleteBatch, savePlan, setAway, setPersonChoices, type PersonChoiceChange } from '@/lib/plan'
+import { entriesOn, sameAway } from '@/lib/planAway'
 import { batchMealsBrokenBy, type ChoiceChange } from '@/lib/planBatches'
-import { choiceIdFor, type BatchMeal, type PlanRecords, type PlannedMeal } from '@/lib/planResolve'
-import { applyAway, applyChoiceChanges, applyPersonChoices, restoreMeal, withRecords, type PlanWeek } from '@/lib/planWeek'
+import { choiceIdFor, type BatchMeal, type PlanAway, type PlanRecords, type PlannedMeal } from '@/lib/planResolve'
+import {
+  applyAway,
+  applyChoiceChanges,
+  applyManualAway,
+  applyPersonChoices,
+  restoreMeal,
+  withRecords,
+  type PlanPerson,
+  type PlanWeek,
+} from '@/lib/planWeek'
 import { wholeWeekChanges, wholeWeekReach } from '@/lib/planWholeWeek'
-import { batchExitNotice, leftBatchesText, wholeWeekAlreadyNotice, wholeWeekNotice } from './planText'
+import { batchExitNotice, eatsHomeText, leftBatchesText, wholeWeekAlreadyNotice, wholeWeekNotice } from './planText'
+import { removeAbsence, restoreAbsence, RESTORED_TEXT } from './removeAbsence'
 
 export const mealKey = (meal: { date: string; meal: string }) => `${meal.date}|${meal.meal}`
 
@@ -27,6 +38,7 @@ type Options = {
 export function usePlanActions({ householdId, current, setWeek, reload }: Options) {
   const [mealErrors, setMealErrors] = useState<Record<string, string>>({})
   const [batchError, setBatchError] = useState<string | null>(null)
+  const [awayError, setAwayError] = useState<string | null>(null)
   // El aviso flotante de la pantalla; con `undo`, lleva «Deshacer».
   const [notice, setNotice] = useState<PlanNotice | null>(null)
   const [busyKeys, setBusyKeys] = useState<string[]>([])
@@ -39,6 +51,7 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
   const resetMessages = () => {
     clearMessages()
     setBatchError(null)
+    setAwayError(null)
   }
 
   const withBusy = async (keys: string[], action: () => Promise<void>) => {
@@ -118,15 +131,86 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
 
   const restorePersons = (meal: PlannedMeal, byUser: Array<{ userId: string; optionId: string }>) => savePersonal(meal, byUser)
 
-  const away = (meal: PlannedMeal, userId: string, isAway: boolean) => {
-    if (!current || !householdId || busyKeys.includes(mealKey(meal))) return
+  // Mantiene al día lo marcado a mano (de ahí salen los tramos), como hace set_plan_away en la base de datos.
+  const setManual = (monday: string, entry: PlanAway, present: boolean) =>
+    setWeek((now) => {
+      if (!now || now.monday !== monday) return now
+      const others = (now.manualAway ?? []).filter((other) => !sameAway(other, entry))
+      return { ...now, manualAway: present ? [...others, entry] : others }
+    })
+
+  const away = async (meal: PlannedMeal, userId: string, isAway: boolean): Promise<boolean> => {
+    if (!current || !householdId || busyKeys.includes(mealKey(meal))) return false
     const entry = { date: meal.date, meal: meal.meal, userId }
-    return commit(
+    const covered = current.records.ruleAway?.some((other) => sameAway(other, entry)) ?? false
+    clearMessages()
+    const saved = await commit(
       current,
       meal,
       (records) => applyAway(records, entry, isAway),
       () => setAway(householdId, entry, isAway),
     )
+    if (saved) setManual(current.monday, entry, isAway && !covered)
+    return saved
+  }
+
+  // «Come en casa» desde el chip: solo esta comida y se puede deshacer tal como estaba (marcada a mano, por
+  // regla o las dos).
+  const eatHome = async (meal: PlannedMeal, person: PlanPerson) => {
+    if (!current || !householdId) return
+    const week = current
+    const entry = { date: meal.date, meal: meal.meal, userId: person.userId }
+    const wasManual = week.manualAway?.some((other) => sameAway(other, entry)) ?? false
+    if (!(await away(meal, person.userId, false))) return
+    const undo = async () => {
+      setNotice(null)
+      await withBusy([mealKey(meal)], async () => {
+        let { error } = await setAway(householdId, entry, true)
+        if (!error && wasManual) error = (await addAwayEntries(householdId, [entry])).error
+        if (error) {
+          setMealErrors((now) => ({ ...now, [mealKey(meal)]: error.message }))
+          reload()
+          return
+        }
+        setWeek((now) => (now && now.monday === week.monday ? withRecords(now, applyAway(now.records, entry, true)) : now))
+        setManual(week.monday, entry, wasManual)
+      })
+    }
+    setNotice({ text: eatsHomeText(person.name, meal.meal, meal.date), undo })
+  }
+
+  // Quita un día o lo que queda de un tramo; «Deshacer» repone justo esas filas.
+  const removeAway = async (person: PlanPerson, dates: string[]) => {
+    if (!current || !householdId || working) return
+    const week = current
+    const entries = entriesOn(week.manualAway ?? [], person.userId, dates)
+    const apply = (present: boolean) =>
+      setWeek((now) => (now && now.monday === week.monday ? applyManualAway(now, entries, present) : now))
+    clearMessages()
+    setAwayError(null)
+    setWorking(true)
+    apply(false)
+    const result = await removeAbsence({ householdId, name: person.name, dates, entries })
+    setWorking(false)
+    if (result.error !== null) {
+      setAwayError(result.error)
+      reload()
+      return
+    }
+    const undo = async () => {
+      setNotice(null)
+      setWorking(true)
+      const { error } = await restoreAbsence(householdId, entries)
+      setWorking(false)
+      if (error) {
+        setAwayError(error.message)
+        reload()
+        return
+      }
+      apply(true)
+      setNotice({ text: RESTORED_TEXT })
+    }
+    setNotice({ text: result.text, undo })
   }
 
   // La opción de esta comida, en todos los días de la semana que la ofrecen.
@@ -226,6 +310,9 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
     sameForAll,
     restorePersons,
     away,
+    eatHome,
+    removeAway,
+    awayError,
     wholeWeek,
     saveBatch,
     undoBatch,

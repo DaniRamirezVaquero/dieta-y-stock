@@ -18,6 +18,7 @@ paths:
 - La lista **no se guarda**: `computeNeeds` + `buildShoppingList` (puras) sobre `buildDayView`. «Comprado» = `add_stock` (`purchase`, `list_week`); desmarcar = `undo_purchase`. Marcar solo recarga stock y compras.
 - Alcance «Semana» o «Toda la dieta» (`dietListEnd`: fin de la vuelta de rotación). `list_week` = lunes de la semana de compra. `computeNeeds` va en **una sola pasada** (una por semana duplicaría preparados y tandas). Solo lo `weekly` se reparte por semana. El estado de la pantalla va por `rowKey` (`listWeek|foodId`).
 - Margen: `households.shopping_margin_pct` (0–20, def. 5) solo sobre las principales (`scalableGrams`). Histéresis: con algo comprado, solo se vuelve a pedir si no cubre la necesidad real.
+- **Mínimo en casa** (#248): `foods.restock_at`/`restock_qty` (envases, solo `by_pack`): con ≤ `restock_at` (el abierto cuenta medio) la fila pide el mayor de lo del plan y `restock_qty`, aunque el plan no lo use. No entra en el aviso «Falta» del servidor.
 - Lo ya registrado no se compra (ni la olla de quien tiene `fromPot`). `syncMealNeeds` manda `[]` a propósito: el servidor ya lo descuenta.
 - Un alimento «al peso» = `purchaseStepG` sin unidad de compra. Sin formato propio, se compra por el envase de Mercadona.
 - Varios productos por alimento: `foods.mercadona_product_id` es el preferido y `food_products` los que también sirven. **El embebido del preferido necesita la pista `mercadona_products!foods_mercadona_product_id_fkey`.**
@@ -40,6 +41,7 @@ paths:
 
 - `src/lib/receipt/` es puro; escribe solo `import_receipt` (atómica, evita duplicados por código de factura; alias en `receipt_aliases`). **Nada de la sección de pago sale del parser.** El PDF real no se commitea (el fixture está anonimizado).
 - El ticket **sustituye** a lo marcado a mano esos días (`markedPurchases.ts`, `replaces` por línea en `import_receipt`): un envase intacto se quita; de uno ya gastado solo entra la diferencia. Lo que vino de otro ticket se reconoce por tener la misma hora que su fila en `receipts`.
+- Lo de casa (`foods.is_household`) se empareja en el ticket sin gramos: `import_receipt` aprende el alias y no mete envases; la presencia la apunta `markReceiptPresence`.
 - Web Share Target: `public/share-target.js` importado por el SW; solo en build y con la PWA instalada.
 
 ## Pantallas

@@ -69,6 +69,11 @@ function portionSummary(draft: FoodDraft): string {
 }
 
 function purchaseSummary(draft: FoodDraft): string {
+  const at = draft.stockMode === 'by_pack' ? (draft.restockAt ?? '').trim() : ''
+  return join([purchaseFormatSummary(draft), at !== '' && `pide al quedar ${at}`])
+}
+
+function purchaseFormatSummary(draft: FoodDraft): string {
   if (draft.purchaseUnit !== '') return join([`Por ${draft.purchaseUnit}`, draft.openUnit && `dentro, ${draft.openUnit}`])
   const step = number(draft.purchaseStepG)
   return step ? `Por gramos, de ${step} en ${step}` : 'Por gramos, lo calcula la app'

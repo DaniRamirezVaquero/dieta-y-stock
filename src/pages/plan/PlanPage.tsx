@@ -20,6 +20,8 @@ import { useBackgroundRefresh } from '@/lib/useDataVersion'
 import { wholeWeekReach } from '@/lib/planWholeWeek'
 import { currentDiet, latestDiet, needsNewDiet } from '@/lib/planDiet'
 import { doneMeal } from '@/lib/planDone'
+import { removeAwayEntries } from '@/lib/plan'
+import { awayRuns, plannedMealsOn } from '@/lib/planAway'
 import { dietChoicesPath, ownOptionPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
 import { DietEndingCard, DietLine, NoDietWeekCard } from './DietNotices'
 import { DoneMealCard } from './DoneMealCard'
@@ -33,7 +35,11 @@ import { MissingDietMeals } from './MissingDietMeals'
 import { mondayFromParam } from './mondayFromParam'
 import { OwnOptionForm } from './OwnOptionForm'
 import { PlanLoadError } from './PlanLoadError'
+import { AwayBlock } from './AwayBlock'
+import type { MarkedAway } from './AwayRange'
 import { PlanMealCard } from './PlanMealCard'
+import { markedAwayText } from './planText'
+import { RESTORED_TEXT } from './removeAbsence'
 import { mealKey, usePlanActions } from './usePlanActions'
 import { mealParam, useOwnOption } from './useOwnOption'
 import { usePlanOptionInfo } from './usePlanOptionInfo'
@@ -53,8 +59,10 @@ export function PlanPage() {
   const today = todayISO(useAppNow())
   const [week, setWeek] = useState<PlanWeek | null>(() => recall(`plan|${householdId}|${monday}`))
   const [loadError, setLoadError] = useState<string | null>(null)
+  // Recién marcado en «Fuera varios días»: se abre su primer día, con el bloque y «Deshacer».
+  const [marked] = useState(() => (location.state as { marked?: MarkedAway } | null)?.marked)
   // Al entrar directo en «Nueva opción» (recarga), se vuelve al día de esa comida.
-  const [selectedDate, setSelectedDate] = useState(() => params.get('opcion')?.split('.')[0] ?? today)
+  const [selectedDate, setSelectedDate] = useState(() => marked?.from ?? params.get('opcion')?.split('.')[0] ?? today)
   const [reloads, setReloads] = useState(0)
 
   const dayHeading = useRef<HTMLHeadingElement>(null)
@@ -125,6 +133,26 @@ export function PlanPage() {
     messageKey: mealKey,
     reload: reloadAndWait,
   })
+  const { setNotice } = actions
+  useEffect(() => {
+    if (!marked || !householdId) return
+    setNotice({
+      text: markedAwayText(marked.names, marked.from, marked.to),
+      undo:
+        marked.added.length === 0
+          ? undefined
+          : async () => {
+              setNotice(null)
+              const { error } = await removeAwayEntries(householdId, marked.added)
+              setNotice({ text: error ? error.message : RESTORED_TEXT })
+              reload()
+            },
+    })
+    // El aviso es de una sola vez: ni al volver atrás ni al recargar.
+    navigate({ search: location.search }, { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marked, householdId])
+
   // El día que se ve: el elegido, hoy si cae en la semana o, si no, el lunes.
   const dates = weekDates(monday)
   const activeDate = dates.includes(selectedDate) ? selectedDate : dates.includes(today) ? today : monday
@@ -260,6 +288,7 @@ export function PlanPage() {
   }
 
   const day = current.days.find((candidate) => candidate.date === activeDate)
+  const runs = awayRuns(current.manualAway ?? [], (date) => plannedMealsOn(current.diets, date))
   const saved: SavedBatch[] = current.records.batches.flatMap((batch) => {
     const dish = current.dishes.get(batch.dishId)
     return dish ? [{ batch, dish, summary: batchSummary(batch, current.days, dish, current.people.length) }] : []
@@ -285,6 +314,23 @@ export function PlanPage() {
             <p className="-mt-2 text-label font-normal text-muted-foreground">Este día ya pasó: aquí solo se mira.</p>
           )}
           <div key={activeDate} className={cn('flex flex-col gap-3', slideIn(dayDirection))}>
+            {actions.awayError && (
+              <p role="alert" className="text-body text-destructive">
+                {actions.awayError}
+              </p>
+            )}
+            <AwayBlock
+              date={activeDate}
+              today={today}
+              runs={runs}
+              people={current.people}
+              meals={day?.meals ?? []}
+              onRemove={(person, dates) => {
+                // El botón desaparece con el bloque: el foco vuelve al título del día.
+                dayHeading.current?.focus({ preventScroll: true })
+                void actions.removeAway(person, dates)
+              }}
+            />
             {day && day.meals.length > 0 ? (
               day.meals.map((meal) => {
                 const done = doneMeal(
@@ -328,6 +374,7 @@ export function PlanPage() {
                   wholeWeekReach={meal.option ? wholeWeekReach(current.days, meal.meal, meal.option, today) : 0}
                   onWholeWeek={actions.wholeWeek}
                   onAway={actions.away}
+                  onEatHome={actions.eatHome}
                   ruleUserIds={current.records.ruleAway
                     ?.filter((entry) => entry.date === meal.date && entry.meal === meal.meal)
                     .map((entry) => entry.userId)}

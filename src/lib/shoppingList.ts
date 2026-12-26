@@ -6,7 +6,8 @@ import { wantedQuantity, type WantedQuantity } from '@/lib/householdUnits'
 import type { MercadonaAisle } from '@/lib/mercadona'
 import { roundPurchase, type PurchaseAmount } from '@/lib/purchaseRounding'
 import type { RotationWeek } from '@/lib/dietLabels'
-import type { FoodNeed, NeedNote, NeedUse, NeedsResult, PersonWithoutTarget } from '@/lib/shoppingNeeds'
+import { foodPack } from '@/lib/foodPack'
+import { emptyNeed, type FoodNeed, type NeedNote, type NeedUse, type NeedsResult, type PersonWithoutTarget } from '@/lib/shoppingNeeds'
 import type { StockItem, WeekPurchase } from '@/lib/stock'
 import { filterAisles, groupByAisle, type ShoppingAisle } from '@/lib/shoppingAisles'
 import { availableByFood, usableStock } from '@/lib/stockView'
@@ -106,6 +107,14 @@ export const rowKey = (row: Pick<ShoppingRow, 'listWeek' | 'foodId'>) => `${row.
 
 type RowResult = { row?: ShoppingRow; covered?: CoveredFood; leftover: number; margin: boolean }
 
+// Mínimo en casa (#248): con `restockAt` envases o menos (el abierto cuenta como medio), los gramos que hay que pedir
+// aunque el plan no los necesite; 0 si no toca. Solo lo que va por envases.
+function restockGrams(food: Food, inStock: number): number {
+  const pack = foodPack(food)
+  if (food.stockMode !== 'by_pack' || !pack || food.restockAt == null || food.restockQty == null) return 0
+  return inStock <= food.restockAt * pack.grams + GRAMS_TOLERANCE ? round2(food.restockQty * pack.grams) : 0
+}
+
 // Una necesidad contra lo que hay en casa y lo ya comprado para su semana de compra. Histéresis: con algo comprado,
 // la fila solo vuelve a pedir si el stock no cubre la necesidad sin margen (y entonces repone hasta el margen).
 function rowFor(
@@ -116,12 +125,15 @@ function rowFor(
   listWeek: string,
   purchaseWeeks: string[],
   marginPct: number,
+  restock: number,
 ): RowResult {
   const bought = round2(boughtGrams)
   // `real`: lo que falta sin margen; `target`: lo que falta con él.
-  const real = settle(Math.max(0, need.grams - inStock))
-  const target = settle(Math.max(0, need.grams + need.scalableGrams * (marginPct / 100) - inStock))
-  const base = { foodId: food.id, name: food.name, store: food.store, listWeek, purchaseWeeks, bought, inStock, notes: need.notes, uses: need.uses, presence: null, household: false }
+  const planned = settle(Math.max(0, need.grams - inStock))
+  const real = Math.max(planned, restock)
+  const target = Math.max(settle(Math.max(0, need.grams + need.scalableGrams * (marginPct / 100) - inStock)), restock)
+  const notes: NeedNote[] = restock > 0 ? [...need.notes, 'restock'] : need.notes
+  const base = { foodId: food.id, name: food.name, store: food.store, listWeek, purchaseWeeks, bought, inStock, notes, uses: need.uses, presence: null, household: false }
   // Lo comprado también se gasta y también sobra: pasa a la semana siguiente igual que lo que ya había en casa.
   const leftover = Math.max(0, inStock + bought - need.grams)
   const withMargin = (row: ShoppingRow): RowResult => ({ row, leftover, margin: need.scalableGrams > 0 && marginPct > 0 })
@@ -277,7 +289,12 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
   const freshRows = new Map<string, ShoppingRow[]>()
   const covered: CoveredFood[] = []
   let hasMargin = false
-  for (const total of needs.needs.values()) {
+  // Lo que está bajo mínimo entra aunque el plan no lo pida.
+  const wantedByPlan = [...needs.needs.values()]
+  const onlyRestock = [...foods.values()]
+    .filter((food) => !needs.needs.has(food.id) && restockGrams(food, inStockOf.get(food.id) ?? 0) > 0)
+    .map((food) => emptyNeed(food.id))
+  for (const total of [...wantedByPlan, ...onlyRestock]) {
     const food = foods.get(total.foodId)
     if (!food) continue
     if (food.stockMode === 'presence') {
@@ -292,6 +309,9 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
       monday,
       need: split ? needs.byWeek.get(monday)?.get(food.id) : index === 0 ? total : undefined,
     }))
+    const restock = restockGrams(food, inStockOf.get(food.id) ?? 0)
+    // Lo «de su semana» sin nada en la primera también pide ahí su mínimo.
+    if (restock > 0) groups[0].need ??= emptyNeed(food.id)
     const claimed = new Set(groups.slice(1).flatMap((group) => (group.need ? [group.monday] : [])))
     let leftover = inStockOf.get(food.id) ?? 0
     let produced = false
@@ -304,7 +324,7 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
       const boughtGrams = weeks.reduce((sum, week) => sum + (boughtOf.get(rowKey({ listWeek: week, foodId: food.id })) ?? 0), 0)
       const coverage = coverWithEquivalent(need, food, leftover + boughtGrams, foods, spare, swaps, frozen)
       if (coverage.swap?.accepted) via = coverage.swap
-      const result = rowFor(coverage.need, food, leftover, boughtGrams, monday, weeks, marginPct)
+      const result = rowFor(coverage.need, food, leftover, boughtGrams, monday, weeks, marginPct, index === 0 ? restock : 0)
       if (result.row && !result.row.checked && coverage.swap) result.row.swap = coverage.swap
       leftover = result.leftover
       if (result.row) {

@@ -16,6 +16,10 @@ export type RowMenuItem = {
   group?: { id: string; label: string; icon?: ReactNode }
   // Abre un grupo nuevo: una línea por encima.
   separatorBefore?: boolean
+  // Una segunda línea, que explica lo que hace.
+  hint?: string
+  // Tras elegirlo, el foco vuelve al botón del menú (si lo elegido no abre nada).
+  returnFocus?: boolean
 }
 
 // Parte la lista en tramos: cada grupo seguido y las acciones sueltas.
@@ -38,10 +42,12 @@ type Props = {
   triggerProps?: Record<`data-${string}`, string>
   // En una cabecera de pantalla, el «⋯» va con contorno, como el botón de al lado.
   triggerVariant?: 'ghost' | 'outline'
+  // Otro botón en lugar del «⋯» (p. ej. una etiqueta): su contenido y sus clases; su nombre es lo que dice.
+  trigger?: { className: string; content: (open: boolean) => ReactNode }
 }
 
 // El menú «⋯» de una fila o tarjeta: una sola puerta de 44 px para las acciones que no son la principal.
-export function RowMenu({ name, items, label = `Más acciones de ${name}`, triggerProps, triggerVariant = 'ghost' }: Props) {
+export function RowMenu({ name, items, label = `Más acciones de ${name}`, triggerProps, triggerVariant = 'ghost', trigger: custom }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -76,16 +82,21 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
     all[next]?.focus()
   }
 
+  const toggle = () => setOpen((current) => !current)
+  const popup = { 'aria-haspopup': 'menu' as const, 'aria-expanded': open, 'aria-controls': open ? menuId : undefined }
+
   const entry = (item: RowMenuItem, grouped: boolean) => {
     const className = cn(
-      'flex min-h-11 items-center rounded-control text-left text-body font-[650] whitespace-nowrap hover:bg-muted focus-visible:bg-muted focus-visible:outline-none',
-      grouped ? 'justify-center px-2 text-primary' : 'px-3',
+      'flex min-h-11 items-center rounded-control text-left text-body font-[650] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none',
+      grouped ? 'justify-center px-2 whitespace-nowrap text-primary' : 'px-3 break-words',
+      item.hint && 'flex-col items-start justify-center py-2',
       item.destructive && !grouped && 'text-destructive',
     )
     const text = (
       <>
         {item.label}
         {(item.srName ?? name) !== '' && <span className="sr-only"> {item.srName ?? name}</span>}
+        {item.hint && <span className="text-label font-normal text-muted-foreground">{item.hint}</span>}
       </>
     )
     return item.to ? (
@@ -99,7 +110,8 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
         role="menuitem"
         className={className}
         onClick={() => {
-          setOpen(false)
+          if (item.returnFocus) close()
+          else setOpen(false)
           item.onSelect?.()
         }}
       >
@@ -110,32 +122,36 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
 
   return (
     <div ref={root} className="relative shrink-0" onKeyDown={onKeyDown}>
-      <Button
-        ref={trigger}
-        type="button"
-        variant={triggerVariant}
-        size="icon"
-        {...triggerProps}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <Ellipsis className="size-5" strokeWidth={1.9} aria-hidden />
-      </Button>
+      {custom ? (
+        <button ref={trigger} type="button" {...popup} className={custom.className} onClick={toggle}>
+          {custom.content(open)}
+        </button>
+      ) : (
+        <Button
+          ref={trigger}
+          type="button"
+          variant={triggerVariant}
+          size="icon"
+          {...triggerProps}
+          {...popup}
+          aria-label={label}
+          onClick={toggle}
+        >
+          <Ellipsis className="size-5" strokeWidth={1.9} aria-hidden />
+        </Button>
+      )}
       {open && (
         <div
           id={menuId}
           role="menu"
           aria-label={label}
-          className="absolute right-0 top-full z-20 mt-1 flex min-w-40 flex-col rounded-inner bg-card p-1 shadow-flotante ring-1 ring-border origin-top-right animate-in fade-in-0 duration-150 ease-enter motion-safe:zoom-in-95"
+          className="absolute right-0 top-full z-20 mt-1 flex w-max max-w-[min(18rem,calc(100vw-3rem))] min-w-40 flex-col rounded-inner bg-card p-1 shadow-flotante ring-1 ring-border origin-top-right animate-in fade-in-0 duration-150 ease-enter motion-safe:zoom-in-95"
         >
           {sectionsOf(items).map(({ group, items: entries }, index, sections) =>
             group ? (
               <div key={group.id} role="group" aria-label={group.label} className="flex items-center gap-2 pl-2">
                 {group.icon}
-                <span className="mr-auto pr-3 text-body font-bold whitespace-nowrap">{group.label}</span>
+                <span className="mr-auto min-w-0 pr-3 text-body font-bold break-words">{group.label}</span>
                 {entries.map((item) => entry(item, true))}
               </div>
             ) : (

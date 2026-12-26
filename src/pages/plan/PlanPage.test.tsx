@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
   savePlan: vi.fn(),
   setAway: vi.fn(),
   setAwayRange: vi.fn(),
+  addAwayEntries: vi.fn(),
+  removeAwayEntries: vi.fn(),
+  fetchAwayRules: vi.fn(),
   createBatch: vi.fn(),
   deleteBatch: vi.fn(),
   setDietWeek: vi.fn(),
@@ -36,6 +39,9 @@ vi.mock('@/lib/plan', () => ({
   setPersonChoices: mocks.setPersonChoices,
   setAway: mocks.setAway,
   setAwayRange: mocks.setAwayRange,
+  addAwayEntries: mocks.addAwayEntries,
+  removeAwayEntries: mocks.removeAwayEntries,
+  fetchAwayRules: mocks.fetchAwayRules,
   createBatch: mocks.createBatch,
   deleteBatch: mocks.deleteBatch,
 }))
@@ -95,9 +101,10 @@ type User = ReturnType<typeof userEvent.setup>
 const cardFor = (meal: string) => screen.getByRole('heading', { name: meal }).closest<HTMLElement>('[data-slot=card]')!
 // El chip de «fuera» de una comida (solo con alguien fuera) y el «⋯» de su tarjeta.
 const awayChip = (meal: string) => within(cardFor(meal)).getByRole('button', { name: /(en casa|fuera)$/ })
-const openAway = async (user: User, meal: string) => {
+// Marcar fuera: «⋯» › «<nombre> fuera».
+const markAway = async (user: User, meal: string, name: string) => {
   await user.click(within(cardFor(meal)).getByRole('button', { name: /^Más acciones: / }))
-  await user.click(screen.getByRole('menuitem', { name: 'Quién está fuera' }))
+  await user.click(screen.getByRole('menuitem', { name: `${name} fuera` }))
 }
 const menuButton = (name: RegExp | string) => screen.findByRole('button', { name })
 async function pickFromMenu(user: User, name: RegExp | string, item: RegExp | string) {
@@ -120,6 +127,9 @@ beforeEach(() => {
   mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) => ok(planWeek(monday, diets, records)))
   mocks.savePlan.mockResolvedValue(ok(null))
   mocks.setAway.mockResolvedValue(ok(null))
+  mocks.addAwayEntries.mockResolvedValue(ok(null))
+  mocks.removeAwayEntries.mockResolvedValue(ok(null))
+  mocks.fetchAwayRules.mockResolvedValue(ok([]))
   mocks.createBatch.mockResolvedValue(ok('b1'))
   mocks.deleteBatch.mockResolvedValue(ok(null))
   mocks.setDietWeek.mockResolvedValue(ok(null))
@@ -315,34 +325,31 @@ describe('PlanPage elegir opción y fuera', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar')
     expect(screen.getByRole('radio', { name: 'Tostada' })).toBeChecked()
   })
-  it('marca y desmarca a una persona fuera desde el «⋯»; el chip solo sale si alguien falta', async () => {
+  it('marca fuera en dos toques y «come en casa» desde el chip, con «Deshacer»', async () => {
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Tostada' })
-    await openAway(user, 'Desayuno')
-    expect(screen.getByRole('checkbox', { name: 'Daniel fuera' })).toHaveFocus()
-    await user.click(screen.getByRole('checkbox', { name: 'Daniel fuera' }))
+    await markAway(user, 'Desayuno', 'Daniel')
     expect(mocks.setAway).toHaveBeenCalledWith('h1', { date: MONDAY, meal: 'breakfast', userId: 'u1' }, true)
     await waitFor(() => expect(awayChip('Desayuno')).toHaveTextContent('Daniel fuera'))
-    const chip = awayChip('Desayuno')
-    expect(chip).toHaveAttribute('aria-expanded', 'true')
-    expect(chip).toHaveAttribute('aria-controls', screen.getByRole('group', { name: /^Quién está fuera: desayuno/ }).parentElement!.id)
-    await user.click(chip)
-    expect(chip).toHaveFocus()
-    expect(screen.queryByRole('checkbox', { name: 'Daniel fuera' })).not.toBeInTheDocument()
-    await user.click(chip)
-    await user.click(screen.getByRole('checkbox', { name: 'Daniel fuera' }))
-    await waitFor(() =>
-      expect(mocks.setAway).toHaveBeenLastCalledWith('h1', { date: MONDAY, meal: 'breakfast', userId: 'u1' }, false),
-    )
-    await waitFor(() => expect(screen.queryByRole('button', { name: /(en casa|fuera)$/ })).not.toBeInTheDocument())
+    await user.click(awayChip('Desayuno'))
+    expect(screen.getByRole('menuitem', { name: /^Daniel come en casa/ })).toHaveTextContent('Solo este desayuno')
+    expect(screen.getByRole('menuitem', { name: 'Ana también fuera' })).toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: /^Daniel come en casa/ }))
+    expect(mocks.setAway).toHaveBeenLastCalledWith('h1', { date: MONDAY, meal: 'breakfast', userId: 'u1' }, false)
+    expect(await screen.findByText('Daniel desayuna en casa el lunes 2.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /(en casa|fuera)$/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(mocks.setAway).toHaveBeenLastCalledWith('h1', { date: MONDAY, meal: 'breakfast', userId: 'u1' }, true)
+    expect(mocks.addAwayEntries).toHaveBeenCalledWith('h1', [{ date: MONDAY, meal: 'breakfast', userId: 'u1' }])
+    await waitFor(() => expect(awayChip('Desayuno')).toHaveTextContent('Daniel fuera'))
   })
   it('el chip resume quién está fuera: uno, los dos', async () => {
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Tostada' })
-    await openAway(user, 'Desayuno')
-    await user.click(screen.getByRole('checkbox', { name: 'Ana fuera' }))
+    await markAway(user, 'Desayuno', 'Ana')
     await waitFor(() => expect(awayChip('Desayuno')).toHaveTextContent('Ana fuera'))
-    await user.click(screen.getByRole('checkbox', { name: 'Daniel fuera' }))
+    await user.click(awayChip('Desayuno'))
+    await user.click(screen.getByRole('menuitem', { name: 'Daniel también fuera' }))
     await waitFor(() => expect(awayChip('Desayuno')).toHaveTextContent('Los dos fuera'))
     expect(within(cardFor('Desayuno')).getByText('No se planifica ni se compra.')).toBeInTheDocument()
   })
@@ -350,10 +357,9 @@ describe('PlanPage elegir opción y fuera', () => {
     mocks.setAway.mockResolvedValue(failed('Esa persona ya no está en la casa.'))
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Tostada' })
-    await openAway(user, 'Desayuno')
-    await user.click(screen.getByRole('checkbox', { name: 'Ana fuera' }))
+    await markAway(user, 'Desayuno', 'Ana')
     expect(await screen.findByRole('alert')).toHaveTextContent('ya no está')
-    expect(screen.getByRole('checkbox', { name: 'Ana fuera' })).not.toBeChecked()
+    expect(screen.queryByRole('button', { name: /(en casa|fuera)$/ })).not.toBeInTheDocument()
   })
   it('cambiar una comida de una tanda la saca de ella', async () => {
     records = {
@@ -629,14 +635,13 @@ describe('PlanPage guardado optimista (A2, A13, A20)', () => {
     const { user } = setup()
     await user.click(await screen.findByRole('radio', { name: 'Yogur' }))
     // Mientras tanto, otra comida (el almuerzo) se marca fuera y se guarda bien.
-    await openAway(user, 'Almuerzo')
-    await user.click(screen.getByRole('checkbox', { name: 'Ana fuera' }))
+    await markAway(user, 'Almuerzo', 'Ana')
     await waitFor(() => expect(mocks.setAway).toHaveBeenCalledTimes(1))
 
     finishSave(failed('No se ha podido guardar. Inténtalo de nuevo.'))
 
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Tostada' })).toBeChecked())
-    expect(screen.getByRole('checkbox', { name: 'Ana fuera' })).toBeChecked()
+    expect(awayChip('Almuerzo')).toHaveTextContent('Ana fuera')
   })
   it('si ya se ha cambiado de semana, un fallo no toca la semana nueva', async () => {
     let finishSave!: (result: ReturnType<typeof failed>) => void
@@ -852,36 +857,112 @@ describe('PlanPage cabecera, tira de días y tandas (A14, A18, A19, A24)', () =>
 
 describe('PlanPage «fuera» por regla', () => {
   const entry = { date: MONDAY, meal: 'breakfast' as const, userId: 'u2' }
-  const group = () => screen.getByRole('group', { name: 'Quién está fuera: desayuno del lunes 2 nov' })
 
-  it('dice que el «fuera» viene de la regla y que desmarcar cambia solo ese día', async () => {
+  it('dice «cada lunes», cambia solo ese día y enlaza a «Fuera cada semana»', async () => {
     records = { ...EMPTY, away: [entry], ruleAway: [entry] }
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Tostada' })
-    // Plegado, el chip dice quién está fuera y la nota de la regla no se repite.
-    expect(awayChip('Desayuno')).toHaveTextContent('Ana fuera')
-    expect(screen.queryByText(/regla semanal/)).not.toBeInTheDocument()
-    await openAway(user, 'Desayuno')
-
-    expect(await screen.findByText(/Ana: fuera por su regla semanal/)).toBeInTheDocument()
-    expect(within(group()).getByRole('checkbox', { name: 'Ana fuera' })).toBeChecked()
+    await user.click(awayChip('Desayuno'))
+    expect(screen.getByRole('menuitem', { name: /^Ana come en casa/ })).toHaveTextContent(
+      'Solo el lunes 2. Los demás lunes sigue fuera.',
+    )
+    expect(screen.getByRole('menuitem', { name: /^Cambiar «cada lunes»/ })).toHaveAttribute(
+      'href',
+      `/plan/semana?semana=${MONDAY}&abrir=reglas`,
+    )
+    // Sin nada marcado a mano no hay bloque de tramo.
+    expect(screen.queryByRole('button', { name: /^Quitar este día/ })).not.toBeInTheDocument()
   })
+})
 
-  it('con la regla anulada ese día, dice que la regla sigue', async () => {
-    records = { ...EMPTY, ruleAway: [entry] }
+describe('PlanPage quitar ausencias', () => {
+  const day = (date: string, userId = 'u2') =>
+    (['breakfast', 'mid_morning', 'lunch', 'snack', 'dinner'] as const).map((meal) => ({ date, meal, userId }))
+  const manual = [...day(MONDAY), ...day('2026-11-03'), ...day('2026-11-04')]
+  const withAway = (manualAway = manual, extra: Partial<PlanRecords> = {}) =>
+    mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) =>
+      ok({ ...planWeek(monday, diets, { ...EMPTY, away: manualAway, ...extra }), manualAway }),
+    )
+
+  it('dice quién falta y hasta cuándo, quita el día y se deshace', async () => {
+    withAway()
     const { user } = setup()
-    await screen.findByRole('radio', { name: 'Tostada' })
-    await openAway(user, 'Desayuno')
+    expect(await screen.findByText('Ana está fuera')).toBeInTheDocument()
+    expect(screen.getByText('Del lunes 2 al miércoles 4')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quitar los 3 días: Ana' })).toBeInTheDocument()
 
-    expect(await screen.findByText(/Ana: este día come en casa; su regla semanal sigue/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Quitar este día: Ana' }))
+    expect(mocks.removeAwayEntries).toHaveBeenCalledWith('h1', day(MONDAY))
+    expect(await screen.findByText('Ana come en casa el lunes 2.')).toBeInTheDocument()
+    expect(screen.queryByText('Ana está fuera')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(mocks.addAwayEntries).toHaveBeenCalledWith('h1', day(MONDAY))
+    expect(await screen.findByText('Ana está fuera')).toBeInTheDocument()
   })
 
-  it('sin regla no dice nada', async () => {
-    records = { ...EMPTY, away: [entry] }
+  it('con una regla debajo, al quitar el tramo dice lo que sigue', async () => {
+    const lunch = { date: MONDAY, meal: 'lunch' as const, userId: 'u2' }
+    withAway(manual, { ruleAway: [lunch] })
+    mocks.fetchAwayRules.mockResolvedValue(
+      ok([{ id: 'r', userId: 'u2', meal: 'lunch', weekdays: [1], startsOn: MONDAY, endsOn: null }]),
+    )
+    const { user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'Quitar los 3 días: Ana' }))
+    expect(mocks.removeAwayEntries).toHaveBeenCalledWith('h1', manual)
+    expect(
+      await screen.findByText('Quitados los 3 días. El almuerzo del lunes sigue: es de cada lunes.'),
+    ).toBeInTheDocument()
+    expect(awayChip('Almuerzo')).toHaveTextContent('Ana fuera')
+  })
+
+  it('de un tramo empezado, el botón cuenta los días que quedan', async () => {
+    withAway([...day('2026-11-01'), ...manual])
+    setup()
+    expect(await screen.findByRole('button', { name: 'Quitar los 3 días que quedan: Ana' })).toBeInTheDocument()
+  })
+
+  it('dice qué comidas de ese día sí hace en casa', async () => {
+    const home = manual.filter((entry) => !(entry.date === MONDAY && entry.meal === 'dinner'))
+    withAway(home)
+    setup()
+    expect(await screen.findByText(/^Este día, menos /)).toBeInTheDocument()
+  })
+
+  it('una comida suelta no saca el bloque, y un día pasado tampoco', async () => {
+    withAway([{ date: MONDAY, meal: 'lunch', userId: 'u2' }])
     setup()
     await screen.findByRole('radio', { name: 'Tostada' })
+    expect(screen.queryByText('Ana está fuera')).not.toBeInTheDocument()
+  })
 
-    expect(screen.queryByText(/regla semanal/)).not.toBeInTheDocument()
+  it('si falla al quitar lo dice y recarga', async () => {
+    withAway()
+    mocks.removeAwayEntries.mockResolvedValue(failed('No se ha podido guardar.'))
+    const { user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'Quitar este día: Ana' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar.')
+    expect(await screen.findByText('Ana está fuera')).toBeInTheDocument()
+  })
+
+  it('recién marcado: abre el primer día, avisa y «Deshacer» borra solo lo nuevo', async () => {
+    const date = '2026-11-04'
+    const added = day(date)
+    withAway(added)
+    const { user, router } = setup()
+    await screen.findByRole('radio', { name: 'Tostada' })
+    await act(() =>
+      router.navigate('/', { replace: true }),
+    )
+    await act(() =>
+      router.navigate(`/plan?semana=${MONDAY}`, { state: { marked: { from: date, to: date, names: ['Ana'], added } } }),
+    )
+    expect(await screen.findByText('Ana, fuera el miércoles 4.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Miércoles 4 nov' })).toBeInTheDocument()
+    expect(screen.getByText('Ana está fuera')).toBeInTheDocument()
+    expect(router.state.location.state).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(mocks.removeAwayEntries).toHaveBeenCalledWith('h1', added)
   })
 })
 
@@ -901,7 +982,8 @@ describe('PlanPage «Para toda la semana»', () => {
     await user.click(within(card).getByRole('button', { name: MENU }))
     const items = within(screen.getByRole('menu')).getAllByRole('menuitem')
     expect(items.map((item) => item.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      'Quién está fuera',
+      'Daniel fuera',
+      'Ana fuera',
       'Para toda la semana «Yogur»',
       'Añadir opción',
     ])
@@ -1395,8 +1477,7 @@ describe('PlanPage opciones propias', () => {
     await user.click(screen.getByRole('button', { name: /^sáb/i }))
 
     expect(within(cardFor('Cena')).getByText('Comida libre')).toBeInTheDocument()
-    await openAway(user, 'Cena')
-    await user.click(screen.getByRole('checkbox', { name: 'Ana fuera' }))
+    await markAway(user, 'Cena', 'Ana')
     expect(mocks.setAway).toHaveBeenCalledWith('h1', { date: '2026-11-07', meal: 'dinner', userId: 'u2' }, true)
     await waitFor(() => expect(awayChip('Cena')).toHaveTextContent('Ana fuera'))
   })

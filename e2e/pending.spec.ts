@@ -154,7 +154,10 @@ test('resolver varios días: un rango atrás cierra las comidas sin stock, se sa
   const forwardIso = `${forward.getFullYear()}-${String(forward.getMonth() + 1).padStart(2, '0')}-${String(forward.getDate()).padStart(2, '0')}`
   await page.getByLabel('Hasta').fill(forwardIso)
   await page.getByRole('button', { name: 'Marcar fuera' }).click()
-  await expect(page.getByRole('status').filter({ hasText: /^Del .* al .*, Daniel come fuera\.$/ })).toBeVisible()
+  // Vuelve al plan, al primer día marcado, con quién falta y «Deshacer».
+  await expect(page).toHaveURL(/\/plan\?semana=/)
+  await expect(page.getByRole('status').filter({ hasText: /^Daniel, fuera del .* al .*\.$/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Quitar los 3 días: Daniel' })).toBeVisible()
 
   // Ese día es un «día sin plan» en Hoy (mejora 104): tarjetas vacías, sin plato ni confirmar lo planificado.
   await page.goto(`/?dia=${forwardIso}`)

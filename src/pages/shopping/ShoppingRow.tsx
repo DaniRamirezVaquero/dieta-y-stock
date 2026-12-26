@@ -38,7 +38,7 @@ const THUMB_SIZE = 36
 const keepUnits = (text: string) => text.replace(/(\d) (?=\p{L})/gu, '$1 ')
 
 const marginAmount = (marginPct: number) => `margen ${formatNumber(marginPct, 0)} %`
-const NOTE_TEXT = { batch: 'Incluye una tanda', shake: 'Para el batido', extra: 'Añadido a mano' } as const
+const NOTE_TEXT = { batch: 'Incluye una tanda', shake: 'Para el batido', extra: 'Añadido a mano', restock: 'Queda poco en casa' } as const
 const SCOPE_TEXT: Record<ListScope, string> = { week: 'esta semana', diet: 'hasta el final de la dieta' }
 
 // «2 packs»: la cifra grande y la unidad pequeña, como en el resto de la lista.

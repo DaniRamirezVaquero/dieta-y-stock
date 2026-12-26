@@ -1,28 +1,32 @@
 import { CalendarRange, CalendarSync, Copy, Repeat } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { FoldSection } from '@/components/FoldSection'
 import { WeekToolsSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
-import { formatWeekRange, todayISO } from '@/lib/dates'
+import { formatWeekRange, mondayOf, todayISO } from '@/lib/dates'
 import type { RotationWeek } from '@/lib/dietLabels'
 import { dietsWithPlanRecords, eligibleDiets } from '@/lib/dietWeekImpact'
 import { rotationWeekOn, setDietWeek, type DietSummary } from '@/lib/diets'
-import { loadPlanWeek, type PlanWeek } from '@/lib/planWeek'
+import { loadPlanWeek, type PlanPerson, type PlanWeek } from '@/lib/planWeek'
+import { awayRuns, entriesOn, plannedMealsOn } from '@/lib/planAway'
+import type { PlanAway } from '@/lib/planResolve'
 import { savePlan } from '@/lib/plan'
 import { batchMealsBrokenBy, type ChoiceChange } from '@/lib/planBatches'
 import { copyWeekChoices } from '@/lib/planCopy'
 import { OPEN_PARAM, planPath, type WeekTool } from '@/routes/paths'
-import { AwayRange } from './AwayRange'
+import { AwayRange, type MarkedAway } from './AwayRange'
 import { AwayRules } from './AwayRules'
 import { CopyWeek } from './CopyWeek'
 import { DietWeekPicker } from './DietWeekPicker'
 import { mondayFromParam } from './mondayFromParam'
 import { PlanLoadError } from './PlanLoadError'
 import { leftBatchesText } from './planText'
+import { MarkedAwayList } from './MarkedAwayList'
+import { removeAbsence, restoreAbsence, RESTORED_TEXT } from './removeAbsence'
 
 const NOTHING_TO_COPY = 'No había nada que copiar.'
 const TOOLS: WeekTool[] = ['fuera', 'reglas', 'rotacion', 'copiar']
@@ -47,6 +51,9 @@ export function WeekToolsPage() {
   // El «hecho» de copiar y de la rotación: un solo aviso flotante; los errores se quedan en su herramienta.
   const [notice, setNotice] = useState<string | null>(null)
   const [undoCopy, setUndoCopy] = useState<{ previous: ChoiceChange[]; dropped: number } | null>(null)
+  const [undoRemoval, setUndoRemoval] = useState<PlanAway[] | null>(null)
+  const [awayError, setAwayError] = useState<string | null>(null)
+  const navigate = useNavigate()
   const [weekError, setWeekError] = useState<string | null>(null)
   const reloadWaiters = useRef<(() => void)[]>([])
 
@@ -103,6 +110,7 @@ export function WeekToolsPage() {
     setWorking(true)
     setNotice(null)
     setUndoCopy(null)
+    setUndoRemoval(null)
     setCopyError(null)
     const source = await loadPlanWeek(householdId, sourceMonday)
     if (!source.data) {
@@ -139,6 +147,7 @@ export function WeekToolsPage() {
     setWorking(true)
     setNotice(null)
     setUndoCopy(null)
+    setUndoRemoval(null)
     const { error } = await savePlan(householdId, undoCopy.previous, [])
     if (error) setCopyError(error.message)
     else {
@@ -153,6 +162,7 @@ export function WeekToolsPage() {
     setWorking(true)
     setNotice(null)
     setUndoCopy(null)
+    setUndoRemoval(null)
     setWeekError(null)
     const { error } = await setDietWeek(householdId, diet.id, monday, rotation)
     if (error) {
@@ -170,6 +180,42 @@ export function WeekToolsPage() {
     setWorking(false)
   }
 
+  const handleRemoveAway = async (person: PlanPerson, dates: string[]) => {
+    if (working) return
+    setWorking(true)
+    setNotice(null)
+    setUndoCopy(null)
+    setUndoRemoval(null)
+    setAwayError(null)
+    const entries = entriesOn(current.manualAway ?? [], person.userId, dates)
+    const result = await removeAbsence({ householdId, name: person.name, dates, entries })
+    if (result.error !== null) setAwayError(result.error)
+    else {
+      setNotice(result.text)
+      setUndoRemoval(entries)
+    }
+    // Ocupado hasta tener la lista nueva: el tramo quitado no se puede tocar otra vez.
+    await reloadAndWait()
+    setWorking(false)
+  }
+
+  const handleUndoRemoval = async () => {
+    if (!undoRemoval) return
+    setWorking(true)
+    setNotice(null)
+    setUndoRemoval(null)
+    const { error } = await restoreAbsence(householdId, undoRemoval)
+    if (error) setAwayError(error.message)
+    else setNotice(RESTORED_TEXT)
+    await reloadAndWait()
+    setWorking(false)
+  }
+
+  // El plan, en el primer día marcado, con el bloque y «Deshacer».
+  const handleMarked = (marked: MarkedAway) => {
+    navigate(planPath(mondayOf(marked.from)), { state: { marked } })
+  }
+
   const eligible = eligibleDiets(current.diets, monday)
   const rotationSummary = eligible.length === 1 ? `Va por la ${rotationWeekOn(eligible[0], monday)} de ${eligible[0].rotationWeeks}` : undefined
   const icon = (Icon: typeof Copy) => <Icon className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
@@ -181,7 +227,19 @@ export function WeekToolsPage() {
       {loadError && <PlanLoadError message={loadError} onRetry={reload} />}
       <div className="flex flex-col gap-3">
         <FoldSection {...fold('fuera')} icon={icon(CalendarRange)} title="Fuera varios días">
-          <AwayRange open={openTools.includes('fuera')} householdId={householdId} people={current.people} onChanged={reload} />
+          <MarkedAwayList
+            runs={awayRuns(current.manualAway ?? [], (date) => plannedMealsOn(current.diets, date))}
+            people={current.people}
+            today={todayISO()}
+            busy={working}
+            onRemove={(person, dates) => void handleRemoveAway(person, dates)}
+          />
+          {awayError && (
+            <p role="alert" className="text-body text-destructive">
+              {awayError}
+            </p>
+          )}
+          <AwayRange open={openTools.includes('fuera')} householdId={householdId} people={current.people} onMarked={handleMarked} />
         </FoldSection>
         {auth.status === 'signedIn' && (
           <FoldSection {...fold('reglas')} icon={icon(Repeat)} title="Fuera cada semana">
@@ -217,8 +275,9 @@ export function WeekToolsPage() {
         onDismiss={() => {
           setNotice(null)
           setUndoCopy(null)
+          setUndoRemoval(null)
         }}
-        onUndo={undoCopy ? () => void handleUndoCopy() : undefined}
+        onUndo={undoCopy ? () => void handleUndoCopy() : undoRemoval ? () => void handleUndoRemoval() : undefined}
       />
     </>
   )

@@ -1,4 +1,4 @@
-import { weekendHeadline, type DaysSummary } from '@/lib/readerView'
+import { averagedText, weekendHeadline, type DaysSummary } from '@/lib/readerView'
 import type { Macros } from '@/lib/nutrition'
 import { cn } from '@/lib/utils'
 import { int } from './format'
@@ -29,6 +29,7 @@ export function WeekendCard({ summary }: { summary: DaysSummary }) {
   return (
     <Card>
       <h2 className="mb-1 text-base leading-tight font-bold text-balance">{headline}</h2>
+      <p className="mb-1 text-xs leading-tight text-muted-foreground tabular-nums">{averagedText(summary)}</p>
       <div role="table" aria-label="Media entre semana y fin de semana">
         <div role="row" className={cn(COLS, 'h-[18px] text-xs text-muted-foreground')}>
           <span role="columnheader" aria-label="Medida" />

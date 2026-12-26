@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(13);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -109,6 +109,18 @@ select public.import_receipt(pg_temp.hid_a(), pg_temp.receipt('R5', '2026-10-26'
   pg_temp.line('atun a', 'atun', 500, pg_temp.t('two'))
   || jsonb_build_array(jsonb_build_object('alias', 'atun b', 'action', 'stock', 'food_id', pg_temp.t('atun'), 'quantity', 500))));
 select is(pg_temp.total('atun'), 1200::numeric, 'de 1000 marcados y comprados en dos líneas no entra nada más');
+
+-- Cosas de casa: se recuerda el alias, pero no entra ningún envase.
+reset role;
+insert into public.foods (household_id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g,
+  default_store, default_location, keeping, stock_mode, is_household)
+values (pg_temp.hid_a(), 'Papel higiénico', 'other', 0, 0, 0, 0, 'mercadona', 'pantry', 'keeps', 'presence', true);
+select set_config('test.papel', (select id::text from public.foods where name = 'Papel higiénico'), true);
+select pg_temp.login('22222222-2222-2222-2222-222222222222');
+select public.import_receipt(pg_temp.hid_a(), pg_temp.receipt('R6', '2026-10-26',
+  jsonb_build_array(jsonb_build_object('alias', 'papel', 'action', 'stock', 'food_id', pg_temp.t('papel'), 'quantity', 2))));
+select is((select count(*)::int from public.stock_items where food_id = pg_temp.t('papel')), 0, 'lo de casa no mete envases');
+select is((select food_id from public.receipt_aliases where alias = 'papel'), pg_temp.t('papel'), 'y el alias queda aprendido');
 
 select * from finish();
 rollback;

@@ -4,7 +4,7 @@ import { Navigate, useSearchParams, useLocation } from 'react-router'
 import { useBackTarget } from '@/components/useBackTarget'
 import { BackLink } from '@/components/BackLink'
 import { useAuth } from '@/auth/useAuth'
-import { ProgressSkeleton } from '@/components/screenSkeletons'
+import { ProgressSkeleton, ReviewCardSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
@@ -12,9 +12,10 @@ import { Card } from '@/components/ui/card'
 import { todayISO } from '@/lib/dates'
 import { measureGroups, type ChartPeriod } from '@/lib/measureStats'
 import { buildProgressView } from '@/lib/progressView'
+import { reviewCardView } from '@/lib/reviewCard'
+import { loadReviewDraft } from '@/lib/reviewDraft'
 import { hasWeighInOn, syncHealthForWeigh } from '@/lib/weighReminder'
-import { PERSON_PARAM, ROUTES, TAB_PARAM, WEIGH_PARAM, type ProgressView } from '@/routes/paths'
-import { BalanceEntry } from '@/pages/progress/BalanceEntry'
+import { PERSON_PARAM, progressBalancePath, reviewPath, ROUTES, TAB_PARAM, WEIGH_PARAM, type ProgressView } from '@/routes/paths'
 import { FoodTab } from '@/pages/progress/FoodTab'
 import { MeasureCards } from '@/pages/progress/MeasureCards'
 import { MeasurementsHistory } from '@/pages/progress/MeasurementsHistory'
@@ -23,6 +24,7 @@ import { QuickWeight } from '@/pages/progress/QuickWeight'
 import { ReviewCard } from '@/pages/progress/ReviewCard'
 import { usePhotos } from '@/pages/progress/usePhotos'
 import { useProgressData, type ProgressData } from '@/pages/progress/useProgressData'
+import { useReviewedOn } from '@/pages/progress/useReviewedOn'
 import { KcalProposalCard } from '@/pages/progress/KcalProposalCard'
 import { VerdictCard } from '@/pages/progress/VerdictCard'
 import { WeightChart } from '@/pages/progress/WeightChart'
@@ -58,6 +60,8 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
   const ownPhotos = userId === meId
   const { state: photoState } = usePhotos(householdId, userId, ownPhotos)
   const today = todayISO()
+  const reviewedOn = useReviewedOn(householdId, userId, ownPhotos)
+  const [draft] = useState(() => (ownPhotos ? loadReviewDraft(userId, todayISO()) : null))
   const member = members.find((item) => item.userId === userId)
   const progress = useMemo(() => buildProgressView(profile, measurements, activity, periods, today, new Date(`${today}T12:00:00`)), [profile, measurements, activity, periods, today])
   const groups = useMemo(() => measureGroups(measurements, profile?.goal ?? null), [measurements, profile])
@@ -66,6 +70,22 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
   const canEdit = isAdmin || userId === meId
   const person = member.color === 'p2' ? 2 : 1
   const todayEntry = measurements.find((item) => item.measuredOn === today)
+  // Sin perfil no hay fecha que guardar: la propia persona solo ve «Cómo ha ido».
+  const showMeasures = canEdit && profile !== null
+  const loadingReview = reviewedOn === null || photoState.status === 'loading'
+  const review =
+    loadingReview || (!ownPhotos && !showMeasures)
+      ? null
+      : reviewCardView({
+          today,
+          nextReviewOn,
+          own: ownPhotos,
+          measurements,
+          photos: photoState.status === 'ready' ? photoState.photos : [],
+          reviewedOn,
+          draft,
+          proposal: proposalReady,
+        })
 
   return (
     <>
@@ -97,7 +117,21 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
         ) : (
           <>
           <VerdictCard verdict={progress.verdict} rate={progress.rate} />
-          {userId === meId && <BalanceEntry householdId={householdId} userId={userId} today={today} nextReviewOn={nextReviewOn} proposal={proposalReady} />}
+          {loadingReview && (ownPhotos || showMeasures) && <ReviewCardSkeleton />}
+          {review && (
+            <ReviewCard
+              view={review}
+              householdId={householdId}
+              userId={userId}
+              today={today}
+              nextReviewOn={nextReviewOn}
+              canEditDate={showMeasures}
+              showMeasures={showMeasures}
+              measuresTo={ownPhotos ? reviewPath(userId) : null}
+              balanceTo={progressBalancePath()}
+              onChange={setNextReviewOn}
+            />
+          )}
           <KcalProposalCard
             householdId={householdId}
             userId={userId}
@@ -138,21 +172,11 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
                 onCancel={() => setQuick(false)}
               />
             ) : (
-              <Button type="button" className="min-h-11" onClick={() => setQuick(true)}>
+              <Button type="button" variant={review?.quiet ? 'outline' : 'default'} className="min-h-11" onClick={() => setQuick(true)}>
                 <Plus aria-hidden />
                 Apuntar peso de hoy
               </Button>
             ))}
-          {canEdit && profile && (
-            <ReviewCard
-              householdId={householdId}
-              userId={userId}
-              today={today}
-              nextReviewOn={nextReviewOn}
-              canStart={ownPhotos}
-              onChange={setNextReviewOn}
-            />
-          )}
           <h2 className="pt-[18px] text-section">Medidas</h2>
           {groups.length === 0 ? (
             <Card>

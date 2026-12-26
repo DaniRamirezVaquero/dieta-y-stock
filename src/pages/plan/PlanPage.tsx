@@ -1,13 +1,13 @@
-import { Plus, Printer } from 'lucide-react'
+import { Printer } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
-import { PlanSkeleton } from '@/components/Skeleton'
+import { PlanDietLineSkeleton, PlanSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { Button } from '@/components/ui/button'
-import { Card, CardDescription, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import { addDays, formatDayLong, mondayOf, todayISO } from '@/lib/dates'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import { eligibleDiets } from '@/lib/dietWeekImpact'
@@ -18,7 +18,11 @@ import { watchWrites } from '@/lib/dataCache'
 import { recall, remember } from '@/lib/screenMemory'
 import { useBackgroundRefresh } from '@/lib/useDataVersion'
 import { wholeWeekReach } from '@/lib/planWholeWeek'
-import { ownOptionPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
+import { currentDiet, latestDiet, needsNewDiet } from '@/lib/planDiet'
+import { doneMeal } from '@/lib/planDone'
+import { dietChoicesPath, ownOptionPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
+import { DietEndingCard, DietLine, NoDietWeekCard } from './DietNotices'
+import { DoneMealCard } from './DoneMealCard'
 import { BatchEditor } from './BatchEditor'
 import { BatchSection, type SavedBatch } from './BatchSection'
 import { cn } from '@/lib/utils'
@@ -137,6 +141,12 @@ export function PlanPage() {
   if (!householdId) return null
   const thisMonday = mondayOf(today)
 
+  const summaries = current?.summaries ?? current?.diets ?? []
+  const inForce = current ? currentDiet(summaries, today) : null
+  // La de hoy; si aún no ha empezado ninguna, la que viene.
+  const chooseIn = inForce?.diet ?? latestDiet(summaries)
+  const hasMeals = current?.days.some((candidate) => candidate.meals.length > 0) ?? false
+
   const tools: RowMenuItem[] = [
     { label: 'Fuera varios días', to: planWeekPath(monday, 'fuera') },
     { label: 'Fuera cada semana', to: planWeekPath(monday, 'reglas') },
@@ -144,35 +154,35 @@ export function PlanPage() {
       ? [{ label: 'Semana de la dieta', to: planWeekPath(monday, 'rotacion') }]
       : []),
     { label: 'Copiar de otra semana', to: planWeekPath(monday, 'copiar') },
-  ]
+    ...(chooseIn ? [{ label: 'Elegir opciones', to: dietChoicesPath(chooseIn.id), separatorBefore: true }] : []),
+    { label: 'Opciones propias', to: ROUTES.ownOptions, separatorBefore: !chooseIn },
+    { label: 'Importar dieta', to: ROUTES.importDiet },
+  ].map((item) => ({ ...item, srName: '' }))
 
   const header = (
     <>
       <PageHeader
         title="Plan"
         action={
-          <Button asChild variant="outline">
-            <Link to={ROUTES.importDiet}>
-              <Plus strokeWidth={1.9} aria-hidden />
-              Importar dieta
-            </Link>
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            {(!current || hasMeals) && (
+              <Button asChild variant="outline">
+                <Link to={printPlanPath(monday)}>
+                  <Printer strokeWidth={1.9} aria-hidden />
+                  Nevera
+                </Link>
+              </Button>
+            )}
+            <RowMenu name="" label="Más acciones del plan" items={tools} triggerVariant="outline" />
+          </div>
         }
       />
+      {!current && !loadError && <PlanDietLineSkeleton />}
+      {inForce && hasMeals && <DietLine current={inForce} />}
       <WeekNav
         monday={monday}
         thisMonday={thisMonday}
         onWeek={goToWeek}
-        actions={
-          <>
-            <Button asChild size="icon" variant="ghost">
-              <Link to={printPlanPath(monday)} aria-label="Para la nevera">
-                <Printer strokeWidth={1.9} aria-hidden />
-              </Link>
-            </Button>
-            <RowMenu name="" label="Herramientas de la semana" items={tools} />
-          </>
-        }
         onThisWeek={() => {
           goToWeek(thisMonday)
           setSelectedDate(today)
@@ -250,7 +260,6 @@ export function PlanPage() {
   }
 
   const day = current.days.find((candidate) => candidate.date === activeDate)
-  const hasMeals = current.days.some((candidate) => candidate.meals.length > 0)
   const saved: SavedBatch[] = current.records.batches.flatMap((batch) => {
     const dish = current.dishes.get(batch.dishId)
     return dish ? [{ batch, dish, summary: batchSummary(batch, current.days, dish, current.people.length) }] : []
@@ -260,14 +269,9 @@ export function PlanPage() {
     <>
       {header}
       {loadError && <PlanLoadError message={loadError} onRetry={reload} />}
+      {hasMeals && inForce && needsNewDiet(inForce) && <DietEndingCard current={inForce} />}
       {!hasMeals ? (
-        <Card>
-          <CardTitle>No hay dieta para esta semana</CardTitle>
-          <CardDescription>Importa la dieta para planificar.</CardDescription>
-          <Button asChild>
-            <Link to={ROUTES.importDiet}>Importar dieta</Link>
-          </Button>
-        </Card>
+        <NoDietWeekCard diets={summaries} monday={monday} />
       ) : (
         <div className="flex flex-col gap-3">
           <DayStrip days={current.days} selected={activeDate} onSelect={setSelectedDate} people={current.people} today={today} />
@@ -277,9 +281,34 @@ export function PlanPage() {
             </h2>
             {activeDate === today && <span className="text-label text-muted-foreground">hoy</span>}
           </div>
+          {activeDate < today && (
+            <p className="-mt-2 text-label font-normal text-muted-foreground">Este día ya pasó: aquí solo se mira.</p>
+          )}
           <div key={activeDate} className={cn('flex flex-col gap-3', slideIn(dayDirection))}>
             {day && day.meals.length > 0 ? (
-              day.meals.map((meal) => (
+              day.meals.map((meal) => {
+                const done = doneMeal(
+                  meal,
+                  current.people.map((person) => person.userId),
+                  current.confirmations ?? [],
+                  today,
+                  { foods: current.foodNames ?? new Map(), dishes: current.dishes },
+                )
+                return done ? (
+                  <DoneMealCard
+                    key={meal.meal}
+                    meal={meal}
+                    people={current.people}
+                    done={done}
+                    today={today}
+                    badges={
+                      <>
+                        {meal.fromPreviousDiet && <Badge className="bg-card">Dieta anterior</Badge>}
+                        {meal.batchId && <Badge className="bg-card">Tanda</Badge>}
+                      </>
+                    }
+                  />
+                ) : (
                 <PlanMealCard
                   key={meal.meal}
                   meal={meal}
@@ -292,7 +321,6 @@ export function PlanPage() {
                   onRestore={actions.restorePersons}
                   batchDishId={current.records.batches.find((batch) => batch.id === meal.batchId)?.dishId}
                   optionInfo={optionInfo}
-                  viewerId={viewerId}
                   onAddOption={(target) => {
                     actions.clearMessages()
                     own.open(target)
@@ -304,7 +332,8 @@ export function PlanPage() {
                     ?.filter((entry) => entry.date === meal.date && entry.meal === meal.meal)
                     .map((entry) => entry.userId)}
                 />
-              ))
+                )
+              })
             ) : null}
             <MissingDietMeals date={activeDate} diets={current.diets} emptyDay={!day?.meals.length} />
           </div>

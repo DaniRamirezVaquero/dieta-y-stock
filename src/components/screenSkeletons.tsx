@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { AuthShell } from '@/components/AuthShell'
+import { PageHeader } from '@/components/PageHeader'
 import { Bar, PlanMealSkeleton, SegmentedSkeleton, Shell, SkeletonFrame, SoftBar } from '@/components/Skeleton'
 import { cn } from '@/lib/utils'
 
@@ -176,6 +178,26 @@ export const DietDetailSkeleton = () => (
     <CardShape rows={5} />
     <CardShape rows={3} />
   </Screen>
+)
+
+// La tarjeta «Dieta guardada» mientras se leen las medidas de la casa.
+export const DietSavedSkeleton = () => (
+  <SkeletonFrame variant="diet-saved">
+    <Shell>
+      <div className="flex items-start gap-2.5">
+        <span aria-hidden className="size-9 shrink-0 rounded-full bg-secondary" />
+        <div className="flex flex-1 flex-col gap-1.5">
+          <Bar className="h-[21px] w-32" />
+          <SoftBar className="h-4 w-full" />
+        </div>
+      </div>
+      <ButtonShape primary />
+      <div className="grid grid-cols-2 gap-2">
+        <ButtonShape />
+        <ButtonShape />
+      </div>
+    </Shell>
+  </SkeletonFrame>
 )
 
 export const DietChoicesSkeleton = () => (
@@ -520,6 +542,26 @@ export const ReaderInviteSkeleton = () => (
       </div>
     </SkeletonFrame>
   </main>
+)
+
+// Recuperar la contraseña: pantallas públicas, sin AppLayout.
+export const RecoverPasswordSkeleton = () => (
+  <AuthShell>
+    <PageHeader title="Recuperar la contraseña" subtitle="Te mandamos un enlace para poner otra." />
+    <SkeletonFrame variant="recover-password">
+      <FormCard fields={1} />
+    </SkeletonFrame>
+  </AuthShell>
+)
+
+// El título depende de si el enlace vale.
+export const NewPasswordSkeleton = () => (
+  <AuthShell>
+    <SkeletonFrame variant="new-password">
+      <TitleBars />
+      <FormCard fields={1} />
+    </SkeletonFrame>
+  </AuthShell>
 )
 
 // «Qué encaja ahora» (issue 117): las tres alternativas, en la hoja y en el aviso de proteína.

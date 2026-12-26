@@ -83,9 +83,10 @@ export function SegmentedSkeleton({ options }: { options: number }) {
   )
 }
 
-// Fila de persona del resumen de Hoy (DaySummary/TargetRow): punto neutro —el color viene de
-// los datos—, nombre y kcal, barra de comido con su acento y línea de macros.
-function PersonRowSkeleton() {
+// Fila de persona del resumen de Hoy (DaySummary): punto neutro —el color viene de los datos—,
+// nombre y kcal y barra de comido con su acento. En «Casa» sigue solo la proteína (`folded`);
+// en «Mi día», los macros, «Proteína por comida» y la tendencia.
+function PersonRowSkeleton({ folded }: { folded: boolean }) {
   return (
     <div className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
       <div className="flex items-center justify-between gap-2">
@@ -98,24 +99,33 @@ function PersonRowSkeleton() {
       <span aria-hidden className="relative block h-2.5 rounded-full bg-secondary">
         <span className="absolute inset-y-0 left-0 w-2/5 rounded-full bg-primary" />
       </span>
-      <SoftBar className="h-4 w-3/4" />
-      {/* «Proteína por comida» (mejora 100): etiqueta, cuatro puntos neutros y conteo, con el alto
-          real de su línea de text-label para que no salte al llegar los datos. */}
-      <div data-skeleton-protein-meals className="flex h-[17px] items-center gap-2">
-        <SoftBar className="h-4 w-28" />
-        <span className="flex items-center gap-1.5">
-          {[0, 1, 2, 3].map((dot) => (
-            <span key={dot} aria-hidden className="size-2.5 rounded-full border border-border" />
-          ))}
-        </span>
-        <SoftBar className="h-4 w-7" />
-      </div>
-      {/* La línea de tendencia («Ver progreso») llega con los datos: se reserva su alto (min-h-11)
-          para que la tarjeta no salte al aparecer. */}
-      <div data-skeleton-trend className="flex min-h-11 items-center justify-between gap-2">
-        <SoftBar className="h-4 w-36" />
-        <SoftBar className="h-4 w-24" />
-      </div>
+      {folded ? (
+        <div data-skeleton-protein className="flex h-[17px] items-center justify-between gap-2">
+          <SoftBar className="h-4 w-14" />
+          <SoftBar className="h-4 w-16" />
+        </div>
+      ) : (
+        <>
+          <SoftBar className="h-4 w-3/4" />
+          {/* «Proteína por comida» (mejora 100): etiqueta, cuatro puntos neutros y conteo, con el alto
+              real de su línea de text-label para que no salte al llegar los datos. */}
+          <div data-skeleton-protein-meals className="flex h-[17px] items-center gap-2">
+            <SoftBar className="h-4 w-28" />
+            <span className="flex items-center gap-1.5">
+              {[0, 1, 2, 3].map((dot) => (
+                <span key={dot} aria-hidden className="size-2.5 rounded-full border border-border" />
+              ))}
+            </span>
+            <SoftBar className="h-4 w-7" />
+          </div>
+          {/* La línea de tendencia («Ver progreso») llega con los datos: se reserva su alto (min-h-11)
+              para que la tarjeta no salte al aparecer. */}
+          <div data-skeleton-trend className="flex min-h-11 items-center justify-between gap-2">
+            <SoftBar className="h-4 w-36" />
+            <SoftBar className="h-4 w-24" />
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -177,7 +187,7 @@ export function TodaySkeleton({
         <Shell>
           <div className="flex flex-col divide-y divide-border">
             {Array.from({ length: rows }, (_, index) => (
-              <PersonRowSkeleton key={index} />
+              <PersonRowSkeleton key={index} folded={scope === 'house'} />
             ))}
           </div>
         </Shell>

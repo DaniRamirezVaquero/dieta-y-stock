@@ -68,3 +68,4 @@ paths:
 - `ProfileForm` enseña los grupos de `profileGroups.ts` y abre uno cada vez, partiendo de lo guardado; guardar manda siempre el `Profile` entero (en Recomendado, con los valores vigentes), sea cual sea el grupo.
 - El aviso de basal (solo Manual) sale al guardar «Objetivo» y, desde otro grupo, solo si ese cambio mueve las kcal o el basal.
 - Un perfil nuevo no ofrece modo ni comidas: nace en Recomendado. En E2E, `createManualProfile` y `saveProfileGroup` (`e2e/helpers.ts`).
+- Resumen en «Casa» (#227): `DaySummary` con `folded` solo con dos o más personas; `TargetRow` y `FoldedRow` comparten `useTargetFigures` y `RowHead`.

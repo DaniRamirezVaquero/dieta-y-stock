@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
+import { FloatingNotice } from '@/components/FloatingNotice'
 import { Button } from '@/components/ui/button'
 import type { IngredientRole } from '@/lib/catalogLabels'
 import {
@@ -38,6 +40,25 @@ export function DishFields({ draft, foods, onChange, invalid, onCreateFood }: Di
     const next = draft.ingredients.map((item) => (item.key === updated.key ? updated : item))
     onChange({ ingredients: previous?.role === updated.role ? next : rebalanceShares(next) })
   }
+  // El último ingrediente quitado con alimento elegido: «Deshacer» lo devuelve a su sitio.
+  const [removed, setRemoved] = useState<{ item: IngredientDraft; index: number; before: IngredientDraft[]; after: IngredientDraft[] } | null>(null)
+  const removeIngredient = (ingredient: IngredientDraft) => {
+    const after = rebalanceShares(draft.ingredients.filter((item) => item.key !== ingredient.key))
+    if (ingredient.foodId) setRemoved({ item: ingredient, index: draft.ingredients.indexOf(ingredient), before: draft.ingredients, after })
+    onChange({ ingredients: after })
+  }
+  const restoreIngredient = () => {
+    if (!removed) return
+    // Sin más cambios desde entonces, todo vuelve como estaba (reparto incluido); si los hubo, se conserva lo nuevo.
+    const untouched = draft.ingredients === removed.after
+    onChange({ ingredients: untouched ? removed.before : rebalanceShares(draft.ingredients.toSpliced(removed.index, 0, removed.item)) })
+    setRemoved(null)
+  }
+  // El ingrediente al que se refiere el error: el que no tiene alimento o el que lo repite.
+  const failing = (ingredient: IngredientDraft, index: number) =>
+    !ingredient.foodId || draft.ingredients.findIndex((item) => item.foodId === ingredient.foodId) !== index
+      ? invalid('ingredients')
+      : undefined
   const sameRoleCount = (role: IngredientRole) => draft.ingredients.filter((item) => item.role === role).length
 
   return (
@@ -109,7 +130,7 @@ export function DishFields({ draft, foods, onChange, invalid, onCreateFood }: Di
       />
       <div className="flex flex-col gap-2">
         <h2 className="text-section">Ingredientes</h2>
-        {draft.ingredients.map((ingredient) => (
+        {draft.ingredients.map((ingredient, index) => (
           <IngredientEditor
             key={ingredient.key}
             ingredient={ingredient}
@@ -117,9 +138,8 @@ export function DishFields({ draft, foods, onChange, invalid, onCreateFood }: Di
             sameRoleCount={sameRoleCount(ingredient.role)}
             onChange={updateIngredient}
             onCreateFood={(prefill) => onCreateFood(ingredient.key, prefill)}
-            onRemove={() =>
-              onChange({ ingredients: rebalanceShares(draft.ingredients.filter((item) => item.key !== ingredient.key)) })
-            }
+            onRemove={() => removeIngredient(ingredient)}
+            errorId={failing(ingredient, index)}
           />
         ))}
         {SHARE_GROUPS.filter((group) => sameRoleCount(group.role) > 1).map((group) => {
@@ -148,6 +168,13 @@ export function DishFields({ draft, foods, onChange, invalid, onCreateFood }: Di
         >
           Añadir ingrediente
         </Button>
+        {removed && (
+          <FloatingNotice
+            message={`${foods.find((food) => food.id === removed.item.foodId)?.name ?? 'Ingrediente'} quitado.`}
+            onDismiss={() => setRemoved(null)}
+            onUndo={restoreIngredient}
+          />
+        )}
       </div>
       <StepsEditor steps={draft.steps} onChange={(steps) => onChange({ steps })} errorId={invalid('steps')} />
     </>

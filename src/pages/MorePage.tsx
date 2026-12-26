@@ -13,6 +13,7 @@ import { HouseSettings } from './more/HouseSettings'
 import { KitchenList } from './more/KitchenList'
 import { MoreHeader } from './more/MoreHeader'
 import { PersonSummary } from './more/PersonSummary'
+import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 type Summary = {
   members: Member[]
@@ -31,6 +32,7 @@ export function MorePage() {
   const [membersFailed, setMembersFailed] = useState(false)
   const [failed, setFailed] = useState(false)
   const version = useDataVersion()
+  const [attempt, setAttempt] = useState(0)
   const [selectedId, setSelectedId] = useState('')
   const today = todayISO()
 
@@ -64,7 +66,7 @@ export function MorePage() {
       setSummary(next)
     })
     return () => { ignore = true }
-  }, [householdId, today, version])
+  }, [householdId, today, version, attempt])
 
   if (auth.status !== 'signedIn' || !auth.membership) return null
   const selectedMember = members.find((member) => member.userId === selectedId)
@@ -77,7 +79,7 @@ export function MorePage() {
   return (
     <>
       <MoreHeader members={members} selectedId={selectedMember?.userId ?? ''} onSelect={setSelectedId} />
-      {failed ? <p role="alert" className="text-body text-destructive">No hemos podido cargar el resumen.</p> : <>
+      {failed ? <PlanLoadError message="No hemos podido cargar el resumen." onRetry={() => { setFailed(false); setAttempt((current) => current + 1) }} /> : <>
         {!summary && <PersonSummarySkeleton />}
         {selectedMember && summary && <PersonSummary member={selectedMember} profile={selectedProfile} measurements={selectedMeasurements} activity={summary.activity} periods={summary.periods} today={today} canEdit={canEdit} />}
       </>}

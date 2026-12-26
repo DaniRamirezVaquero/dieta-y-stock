@@ -161,6 +161,7 @@ describe('ImportDietPage', () => {
       mocks.fetchAgentDraft.mockResolvedValue({ data: left, error: null })
       setup()
       await userEvent.click(await screen.findByRole('button', { name: 'Descartarla' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Sí, descartar' }))
       expect(screen.queryByText('Tu asistente te ha dejado una dieta')).toBeNull()
       expect(mocks.discardAgentDraft).toHaveBeenCalledWith('h1')
     })
@@ -591,6 +592,7 @@ describe('ImportDietPage', () => {
 
       setup()
       await userEvent.click(await screen.findByRole('button', { name: 'Descartarla' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Sí, descartar' }))
       expect(screen.queryByText('Tienes una revisión sin terminar')).toBeNull()
       expect(localStorage.getItem(STORED_KEY)).toBeNull()
     })

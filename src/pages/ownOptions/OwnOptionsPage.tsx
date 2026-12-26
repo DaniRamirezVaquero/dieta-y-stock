@@ -13,6 +13,7 @@ import { deleteOwnOption, fetchOwnOptions, type OwnOption } from '@/lib/ownOptio
 import { ownOptionPath, ROUTES } from '@/routes/paths'
 import { OwnDeleteConfirm } from './OwnDeleteConfirm'
 import { compositionText } from './ownText'
+import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 const LOAD_ERROR = 'No hemos podido cargar las opciones propias. Vuelve a intentarlo en un momento.'
 
@@ -26,6 +27,7 @@ export function OwnOptionsPage() {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!householdId) return
@@ -38,7 +40,7 @@ export function OwnOptionsPage() {
     return () => {
       ignore = true
     }
-  }, [householdId])
+  }, [householdId, attempt])
 
   if (!householdId) return null
 
@@ -67,9 +69,13 @@ export function OwnOptionsPage() {
       </p>
       {!options && !failed && <OwnOptionsSkeleton />}
       {failed && (
-        <p role="alert" className="text-body text-destructive">
-          {LOAD_ERROR}
-        </p>
+        <PlanLoadError
+          message={LOAD_ERROR}
+          onRetry={() => {
+            setFailed(false)
+            setAttempt((current) => current + 1)
+          }}
+        />
       )}
       {options && count === 0 && (
         <Card>

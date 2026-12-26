@@ -30,6 +30,7 @@ import { ChangeChip } from './MeasureCards'
 import { MeasureChart } from './MeasureChart'
 import { useProgressData } from './useProgressData'
 import { usePhotos } from './usePhotos'
+import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 const MODES: ReadonlyArray<{ value: CompareMode; label: string }> = [
   { value: 'previous', label: 'Anterior' },
@@ -241,7 +242,7 @@ export function MeasureDetailPage() {
   const [params] = useSearchParams()
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
   const userId = params.get(PERSON_PARAM) ?? (auth.status === 'signedIn' ? auth.session.user.id : '')
-  const { state } = useProgressData(householdId, userId)
+  const { state, retry } = useProgressData(householdId, userId)
   const metric = metricById(metricId)
   if (auth.status !== 'signedIn' || !auth.membership) return null
   if (!metric) return <Navigate to={progressPath(userId)} replace />
@@ -266,9 +267,7 @@ export function MeasureDetailPage() {
   }
   if (state.status === 'failed') {
     return (
-      <p role="alert" className="text-body text-destructive">
-        No hemos podido cargar la medida. Vuelve a intentarlo en un momento.
-      </p>
+      <PlanLoadError message="No hemos podido cargar la medida. Vuelve a intentarlo en un momento." onRetry={retry} />
     )
   }
   const member = state.members.find((item) => item.userId === userId)

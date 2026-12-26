@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { openManualFood } from '@/test/openManualFood'
 import { createFromSearch, pickOption } from '@/test/pickOption'
@@ -57,9 +59,12 @@ const onCancel = vi.fn()
 const onUseExisting = vi.fn()
 const onEditExisting = vi.fn()
 
+// El formulario pregunta antes de salir con LeaveGuard, que pide un router de datos.
+const renderForm = (element: ReactNode) => render(<RouterProvider router={createMemoryRouter([{ path: '*', element }])} />)
+
 function setup(meal: 'breakfast' | 'lunch' = 'breakfast', extra: { saving?: boolean; error?: string; weeks?: 1 | 2; drink?: boolean; duplicateId?: string } = {}) {
   const planned = monday.meals.find((candidate) => candidate.meal === meal)!
-  render(
+  renderForm(
     <OwnOptionForm
       householdId="h1"
       meal={meal}
@@ -687,7 +692,7 @@ describe('OwnOptionForm: para quién queda elegida', () => {
 
   it('por defecto quien mira; «Los dos» manda a las dos personas', async () => {
     const planned = monday.meals.find((candidate) => candidate.meal === 'breakfast')!
-    render(
+    renderForm(
       <OwnOptionForm householdId="h1" meal="breakfast" title="Nueva opción" subtitle="" backLabel="Volver al plan"
         submitLabel="Añadir opción" savingLabel="Añadiendo…" plan={{ planned, diet: DIET, people, viewerId: 'u1' }}
         saving={false} error={null} onCancel={onCancel} onSave={onSave} onEditExisting={onEditExisting} />,
@@ -713,7 +718,7 @@ describe('OwnOptionForm · cena ligera', () => {
     mocks.fetchFoods.mockResolvedValue({ data: [food('f-yogur', 'Yogur')], error: null })
     mocks.fetchDishes.mockResolvedValue({ data: [], error: null })
     mocks.fetchOwnOptions.mockResolvedValue({ data: [], error: null })
-    render(
+    renderForm(
       <OwnOptionForm
         householdId="h1"
         meal="dinner"

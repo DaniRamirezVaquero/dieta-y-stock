@@ -13,6 +13,7 @@ import { buildCookingCard, potGrams, type CookingCard } from '@/lib/cookingCard'
 import { isValidISODate, todayISO } from '@/lib/dates'
 import { mealUsage } from '@/lib/mealConsumption'
 import { formatDecimal, parseDecimal } from '@/lib/decimal'
+import { cn } from '@/lib/utils'
 import { MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import type { MenuEntry } from '@/lib/dayMenu'
 import type { DayPortions } from '@/lib/dayPortions'
@@ -22,6 +23,7 @@ import { editDishPath, foodPath, ROUTES, DAY_PARAM, scopeFrom, withScope } from 
 import { StockNotices } from './StockNotices'
 import type { DayPerson, DayState } from './useDayPortions'
 import { useDayPortions } from './useDayPortions'
+import { cookChanges, cookNotices, personCells, type CookChanges } from './cookingChanges'
 
 const DAY_FORMAT = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })
 const LOAD_FAILED = 'No se ha podido cargar la ficha. Inténtalo de nuevo.'
@@ -39,7 +41,7 @@ const dayText = (date: string) => DAY_FORMAT.format(new Date(`${date}T12:00:00`)
 type PotProps = { share: Array<{ userId: string; pct: number }>; people: DayPerson[] }
 
 // Reparto de la olla: el porcentaje de cada uno y, escribiendo el peso, los gramos que le tocan.
-function PotCard({ share, people }: PotProps) {
+function PotCard({ share, people, apart }: PotProps & { apart: boolean }) {
   const [weight, setWeight] = useState('')
   const total = parseDecimal(weight)
   const grams = total !== null && total > 0 ? potGrams(total, share) : null
@@ -48,7 +50,9 @@ function PotCard({ share, people }: PotProps) {
   return (
     <Card>
       <CardTitle>Reparto de la olla</CardTitle>
-      <p className="text-label font-normal text-muted-foreground">Reparto según lo que come cada uno.</p>
+      <p className="text-label font-normal text-muted-foreground">
+        Reparto según lo que come cada uno{apart ? ', sin contar lo que va aparte' : ''}.
+      </p>
       <Field
         label="Peso de la comida cocinada, sin la olla (g)"
         placeholder="Ej. 1850"
@@ -83,16 +87,27 @@ function PotCard({ share, people }: PotProps) {
 }
 
 type Cook = DayPerson & { portions: DayPortions }
-type Recipe = { optionId: string; card: CookingCard; cooks: Cook[] }
+type Recipe = { optionId: string; card: CookingCard; cooks: Cook[]; changes: CookChanges[] }
 
 // Ingredientes, pasos y reparto de la olla de una opción, para quienes la comen.
 function RecipeCards({ recipe }: { recipe: Recipe }) {
-  const { card, cooks } = recipe
+  const { card, cooks, changes } = recipe
+  const notices = cookNotices(changes)
   const location = useLocation()
   // «Atrás» en la ficha del alimento vuelve aquí.
   const backState = { back: { to: `${location.pathname}${location.search}`, label: 'Ficha' } }
   return (
     <>
+      {notices.map((notice) => (
+        <div
+          key={notice.key}
+          role="note"
+          className={cn('flex flex-col gap-0.5 rounded-card px-3 py-2.5', notice.warning ? 'bg-warning-soft text-warning-foreground' : 'bg-secondary')}
+        >
+          <p className="text-body font-[650] break-words">{notice.title}</p>
+          <p className="text-label font-normal break-words">{notice.text}</p>
+        </div>
+      ))}
       <Card>
         <CardTitle>Ingredientes</CardTitle>
         <ul className="flex flex-col gap-2.5">
@@ -113,12 +128,13 @@ function RecipeCards({ recipe }: { recipe: Recipe }) {
               </p>
               {line.perPerson && (
                 <p className="flex flex-wrap gap-x-3 gap-y-1 text-label font-normal tabular-nums text-muted-foreground">
-                  {line.perPerson.map((item) => {
+                  {personCells(line, changes).map((item) => {
                     const { member, person } = cooks.find((cook) => cook.member.userId === item.userId) as DayPerson
                     return (
-                      <span key={item.userId} className="inline-flex items-center gap-1.5">
+                      <span key={item.userId} className="inline-flex flex-wrap items-center gap-1.5">
                         <PersonDot name={member.displayName} person={person} />{' '}
-                        {item.quantity ? <ShownQuantityText quantity={item.quantity} align="start" /> : '–'}
+                        {item.quantity ? <ShownQuantityText quantity={item.quantity} align="start" /> : (item.note ?? '–')}
+                        {item.replaces && <span>, en vez de {item.replaces}</span>}
                       </span>
                     )
                   })}
@@ -150,7 +166,7 @@ function RecipeCards({ recipe }: { recipe: Recipe }) {
           </div>
         ))}
       </Card>
-      {cooks.length >= POT_DINERS && <PotCard share={card.potShare} people={cooks} />}
+      {cooks.length >= POT_DINERS && <PotCard share={card.potShare} people={cooks} apart={notices.length > 0} />}
     </>
   )
 }
@@ -169,7 +185,7 @@ function CookingCardContent({ day, date, meal }: ContentProps) {
       if (cooks.length === 0) return []
       const entries = cooks.map((cook) => personEntry(group.entry, cook, day.catalog))
       const card = buildCookingCard(group.entry, cooks.map((item) => item.portions), day.catalog, entries)
-      return [{ optionId: group.entry.option?.id ?? '', card, cooks }]
+      return [{ optionId: group.entry.option?.id ?? '', card, cooks, changes: cookChanges(cooks, entries, day.catalog) }]
     })
   // Con todos fuera sigue habiendo receta (la de lo que comería cada uno): lo que falta son cantidades para alguien.
   const atHome = mealGroups(day, meal)

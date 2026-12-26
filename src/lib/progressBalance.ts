@@ -248,12 +248,14 @@ export function scaleReport(input: { series: readonly TrendPoint[]; days: readon
 
 // Toca si en este ciclo (desde la fecha de la próxima revisión, o los 14 días antes de ella) no hay ninguna guardada; sin
 // fecha, o con una tan lejana que el ciclo aún no ha empezado, si no hay ninguna en los últimos 14 días.
-export function balanceDue(nextReviewOn: string | null, today: string, reviewedOn: readonly string[]): boolean {
+export function balanceCycleStart(nextReviewOn: string | null, today: string): string {
   const recent = addDays(today, 1 - REVIEW_EVERY_DAYS)
-  let start = recent
-  if (nextReviewOn) {
-    const cycle = nextReviewOn <= today ? nextReviewOn : addDays(nextReviewOn, -REVIEW_EVERY_DAYS)
-    if (cycle <= today) start = cycle
-  }
+  if (!nextReviewOn) return recent
+  const cycle = nextReviewOn <= today ? nextReviewOn : addDays(nextReviewOn, -REVIEW_EVERY_DAYS)
+  return cycle <= today ? cycle : recent
+}
+
+export function balanceDue(nextReviewOn: string | null, today: string, reviewedOn: readonly string[]): boolean {
+  const start = balanceCycleStart(nextReviewOn, today)
   return !reviewedOn.some((day) => day >= start)
 }

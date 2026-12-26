@@ -80,6 +80,7 @@ function setup(path: string) {
       { path: '/mas/alimentos', element: <p>Lista de alimentos</p> },
       { path: '/mas/platos/nuevo', element: <DishFormPage /> },
       { path: '/mas/platos/:dishId', element: <DishFormPage /> },
+      { path: '/mas/platos/:dishId/editar', element: <DishFormPage /> },
     ],
     { initialEntries: [path] },
   )
@@ -103,7 +104,7 @@ describe('DishFormPage', () => {
   })
 
   it('con cambios sin guardar pregunta antes de salir', async () => {
-    setup('/mas/platos/d1')
+    setup('/mas/platos/d1/editar')
     const user = userEvent.setup()
     await user.type(await screen.findByDisplayValue('Lentejas con pollo'), ' y arroz')
 

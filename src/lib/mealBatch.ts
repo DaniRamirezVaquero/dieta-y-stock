@@ -42,7 +42,7 @@ type PlanBatchInput = {
   date: string
 }
 
-// Raciones de la tanda por persona (con objetivo): 1 por la comida de ahora si come ahora o si según el plan no está
+// Raciones de la tanda por persona: 1 por la comida de ahora si come ahora o si según el plan no está
 // fuera (ni fuera de la tanda), y 1 por cada comida que queda en la que tampoco. null si no sobraría nada.
 export function planBatch({ batch, view, eating, meal, date }: PlanBatchInput): BatchPlan | null {
   const dish = view.catalog.dishes.get(batch.dishId)
@@ -57,7 +57,7 @@ export function planBatch({ batch, view, eating, meal, date }: PlanBatchInput): 
   const servingsOf = new Map<string, number>()
   const eaters: string[] = []
   for (const person of view.people) {
-    if (person.portions === null) continue
+    // Quien aún no tiene objetivo también come su ración: el Plan la cuenta igual.
     const userId = person.member.userId
     const eats = eating.includes(userId)
     if (eats) eaters.push(userId)

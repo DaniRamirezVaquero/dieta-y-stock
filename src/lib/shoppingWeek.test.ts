@@ -93,9 +93,17 @@ describe('loadShoppingStatic', () => {
     const result = await loadShoppingStatic('h1', MONDAY, '2026-11-05', 'week')
     expect(result.data?.range.dates).toHaveLength(4)
     expect(result.data?.views.map((item) => item.date)).toEqual(result.data?.range.dates)
-    expect(mocks.fetchPlanRange).toHaveBeenCalledWith('h1', MONDAY, '2026-11-08')
+    expect(mocks.fetchPlanRange).toHaveBeenCalledWith('h1', MONDAY, '2026-11-15')
     expect(result.data?.views[0].view.menu.length).toBeGreaterThan(0)
+    expect(result.data?.after?.map((item) => item.date)).toHaveLength(7)
+    expect(result.data?.before).toEqual([])
     expect(mocks.fetchDiet).toHaveBeenCalledTimes(1)
+  })
+
+  it('una semana futura mira también lo que se comerá hasta ella', async () => {
+    const result = await loadShoppingStatic('h1', MONDAY, '2026-10-29', 'week')
+    expect(result.data?.before?.map((item) => item.date)).toEqual(['2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01'])
+    expect(mocks.fetchPlanRange).toHaveBeenCalledWith('h1', '2026-10-26', '2026-11-15')
   })
 
   it('cada día lleva lo que ya está apuntado hoy, para no volver a pedirlo', async () => {
@@ -110,7 +118,7 @@ describe('loadShoppingStatic', () => {
     const moved = { id: 'a1', date: '2026-11-06', meal: 'snack', userId: 'u1', foodId: 'f-whey', grams: 30, kind: 'shake' }
     mocks.fetchMealAdditions.mockResolvedValue(ok([moved]))
     const result = await loadShoppingStatic('h1', MONDAY, '2026-11-05', 'week')
-    expect(mocks.fetchMealAdditions).toHaveBeenCalledWith('h1', '2026-11-05', '2026-11-08')
+    expect(mocks.fetchMealAdditions).toHaveBeenCalledWith('h1', '2026-11-05', '2026-11-15')
     expect(result.data?.views[1].view.people[0].additions).toEqual([moved])
   })
 
@@ -118,7 +126,7 @@ describe('loadShoppingStatic', () => {
     const extra = { id: 'e1', date: '2026-11-06', time: '17:00', name: null, away: false, createdBy: 'u1', people: [] }
     mocks.fetchExtraMeals.mockResolvedValue(ok([extra]))
     const result = await loadShoppingStatic('h1', MONDAY, '2026-11-05', 'week')
-    expect(mocks.fetchExtraMeals).toHaveBeenCalledWith('h1', '2026-11-05', '2026-11-08')
+    expect(mocks.fetchExtraMeals).toHaveBeenCalledWith('h1', '2026-11-05', '2026-11-15')
     expect(result.data?.views[1].view.extraMeals).toEqual([extra])
     expect(result.data?.views[0].view.extraMeals).toEqual([])
 
@@ -166,7 +174,7 @@ describe('loadShoppingStatic con varias semanas', () => {
     const result = await loadShoppingStatic('h1', '2026-10-26', '2026-10-28', 'diet')
     expect(result.data?.range.mondays).toEqual(['2026-10-26', MONDAY])
     expect(result.data?.views).toHaveLength(12)
-    expect(mocks.fetchPlanRange).toHaveBeenCalledWith('h1', '2026-10-26', '2026-11-08')
+    expect(mocks.fetchPlanRange).toHaveBeenCalledWith('h1', '2026-10-26', '2026-11-15')
     expect(mocks.fetchDiet).toHaveBeenCalledTimes(1)
   })
 })

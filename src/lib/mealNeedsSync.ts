@@ -106,6 +106,7 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
       dishes: new Map(dishes.map((dish) => [dish.id, dish])),
     },
     memberIds: members.map((member) => member.userId),
+    additions: additions ?? [],
   })
 
   // Con perfiles y medidas se calculan los gramos por comida; si falta algo se sube igual, sin cantidades.

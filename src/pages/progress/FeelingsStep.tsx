@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
+import { clearBalanceDraft, loadBalanceDraft, saveBalanceDraft } from '@/lib/balanceDraft'
 import { FEELINGS, levelText, NOTE_MAX, type Level, type ProgressReview, type ReviewAnswers } from '@/lib/progressFeelings'
 import { saveProgressReview, skipProgressReview } from '@/lib/progressReviews'
 import { cn } from '@/lib/utils'
@@ -19,12 +20,20 @@ type Props = {
 const LEVELS: readonly Level[] = [1, 2, 3]
 
 export function FeelingsStep({ householdId, userId, today, current, previous, onDone }: Props) {
-  const [answers, setAnswers] = useState<ReviewAnswers>(() => ({
-    hunger: current?.hunger ?? null,
-    energy: current?.energy ?? null,
-    digestion: current?.digestion ?? null,
-    note: current?.note ?? null,
-  }))
+  // Lo escrito a medias manda sobre lo guardado: volver atrás o recargar no lo pierde.
+  const [answers, setAnswers] = useState<ReviewAnswers>(
+    () =>
+      loadBalanceDraft(userId, today).answers ?? {
+        hunger: current?.hunger ?? null,
+        energy: current?.energy ?? null,
+        digestion: current?.digestion ?? null,
+        note: current?.note ?? null,
+      },
+  )
+  const change = (next: ReviewAnswers) => {
+    setAnswers(next)
+    saveBalanceDraft(userId, today, { answers: next })
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -34,7 +43,10 @@ export function FeelingsStep({ householdId, userId, today, current, previous, on
     const result = skip ? await skipProgressReview(householdId, userId, today) : await saveProgressReview(householdId, userId, today, answers)
     setBusy(false)
     if (result.error) setError(result.error.message)
-    else onDone()
+    else {
+      clearBalanceDraft(userId)
+      onDone()
+    }
   }
 
   return (
@@ -56,7 +68,7 @@ export function FeelingsStep({ householdId, userId, today, current, previous, on
                     type="button"
                     aria-pressed={answers[key] === level}
                     // Volver a tocar el elegido lo quita.
-                    onClick={() => setAnswers((now) => ({ ...now, [key]: now[key] === level ? null : level }))}
+                    onClick={() => change({ ...answers, [key]: answers[key] === level ? null : level })}
                     className={cn(
                       'min-h-11 min-w-0 flex-1 rounded-inner px-2 text-sm font-[650] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring',
                       answers[key] === level ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
@@ -77,7 +89,7 @@ export function FeelingsStep({ householdId, userId, today, current, previous, on
             placeholder="Lo que quieras recordar o contar"
             className="text-body font-normal"
             value={answers.note ?? ''}
-            onChange={(event) => setAnswers((now) => ({ ...now, note: event.target.value }))}
+            onChange={(event) => change({ ...answers, note: event.target.value })}
           />
         </label>
         {previous?.note && <p className="text-label font-normal break-words text-muted-foreground">La otra vez apuntaste: «{previous.note}»</p>}

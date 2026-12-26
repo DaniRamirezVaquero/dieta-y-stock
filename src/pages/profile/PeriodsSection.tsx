@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Field } from '@/components/Field'
 import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
@@ -92,9 +92,10 @@ type PeriodFormProps = {
   onSubmit: (draft: TargetPeriodDraft) => Promise<string | null>
   onDelete?: () => Promise<string | null>
   onCancel: () => void
+  onDirtyChange?: (dirty: boolean) => void
 }
 
-export function PeriodForm({ initial, today, preview, profileAdjustmentPct, onSubmit, onDelete, onCancel }: PeriodFormProps) {
+export function PeriodForm({ initial, today, preview, profileAdjustmentPct, onSubmit, onDelete, onCancel, onDirtyChange }: PeriodFormProps) {
   const errorId = useId()
   const [state, setState] = useState<DraftState>({
     name: initial?.name ?? '',
@@ -107,6 +108,12 @@ export function PeriodForm({ initial, today, preview, profileAdjustmentPct, onSu
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [opened] = useState(() => JSON.stringify(state))
+  const dirty = JSON.stringify(state) !== opened
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
   const set = (key: keyof DraftState) => (event: { target: { value: string } }) =>
     setState((current) => ({ ...current, [key]: event.target.value }))
   const previewText = state.pct.trim() === '' ? null : preview(toDraft(state))
@@ -232,12 +239,13 @@ type PeriodsSectionProps = {
   measurements: Measurement[]
   activity: DailyActivity[] | null
   onChange: (update: (current: TargetPeriod[]) => TargetPeriod[]) => void
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 const byStart = (a: TargetPeriod, b: TargetPeriod) => a.startsOn.localeCompare(b.startsOn)
 
 // Etapas del objetivo en el perfil (fase 62): lista (activa, próximas, pasadas plegadas) y formulario.
-export function PeriodsSection({ householdId, userId, canEdit, periods, profile, measurements, activity, onChange }: PeriodsSectionProps) {
+export function PeriodsSection({ householdId, userId, canEdit, periods, profile, measurements, activity, onChange, onDirtyChange }: PeriodsSectionProps) {
   const [editor, setEditor] = useState<EditorState>({ mode: 'closed' })
   const today = todayISO()
   const groups = groupPeriods(periods, today)
@@ -299,6 +307,7 @@ export function PeriodsSection({ householdId, userId, canEdit, periods, profile,
           onSubmit={handleSubmit}
           onDelete={editor.mode === 'edit' ? () => handleDelete(editor.period.id) : undefined}
           onCancel={() => setEditor({ mode: 'closed' })}
+          onDirtyChange={onDirtyChange}
         />
       ) : periods.length === 0 ? (
         <Card>

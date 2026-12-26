@@ -1,8 +1,9 @@
 import { ProfileSkeleton } from '@/components/screenSkeletons'
 import { ArrowLeft, ChartLine, SlidersHorizontal } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { PageHeader } from '@/components/PageHeader'
 import { TargetBreakdown } from '@/components/TargetSummary'
 import { Button } from '@/components/ui/button'
@@ -36,6 +37,7 @@ import { PeriodsSection } from '@/pages/profile/PeriodsSection'
 import { ReaderSection } from '@/pages/profile/ReaderSection'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { progressPath, ROUTES, weighPath } from '@/routes/paths'
+import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 type LoadState =
   | { status: 'loading' }
@@ -110,6 +112,15 @@ function ProfileContent({
   const formRef = useRef<ProfileFormHandle>(null)
   const stagesRef = useRef<HTMLDivElement>(null)
   const savedMode = profile?.targetMode ?? 'manual'
+  // Un solo aviso de salida para los dos formularios: el router no admite dos.
+  const unsaved = useRef({ profile: false, period: false })
+  const onProfileDirty = useCallback((dirty: boolean) => {
+    unsaved.current.profile = dirty
+  }, [])
+  const onPeriodDirty = useCallback((dirty: boolean) => {
+    unsaved.current.period = dirty
+  }, [])
+  const hasUnsaved = useCallback(() => unsaved.current.profile || unsaved.current.period, [])
   // El objetivo de un borrador, sin etapas; al cambiar de modo la corrección 43E se reinicia.
   const statusFor = (draft: Profile) =>
     targetFor(
@@ -266,6 +277,7 @@ function ProfileContent({
               {...formProps}
               stage={activeStage && status.status === 'ready' ? { endsOn: activeStage.endsOn, kcal: status.target.kcal } : null}
               onSeeStage={seeStage}
+              onDirtyChange={onProfileDirty}
             />
           ) : (
             <>
@@ -288,6 +300,7 @@ function ProfileContent({
           measurements={measurements}
           activity={activity}
           onChange={onPeriodsChange}
+          onDirtyChange={onPeriodDirty}
         />
         </div>
       )}
@@ -306,6 +319,8 @@ function ProfileContent({
 
       {/* El acceso lo da cada persona a lo suyo: ni el admin lo ve en el perfil de otra. */}
       {member.userId === meId && <ReaderSection userId={meId} otherName={otherName} measurements={measurements} />}
+
+      <LeaveGuard when={hasUnsaved} question="¿Salir sin guardar los cambios?" />
     </>
   )
 }
@@ -314,6 +329,7 @@ export function ProfilePage() {
   const auth = useAuth()
   const { userId = '' } = useParams()
   const [state, setState] = useState<LoadState>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
 
   useEffect(() => {
@@ -359,7 +375,7 @@ export function ProfilePage() {
     return () => {
       ignore = true
     }
-  }, [householdId, userId])
+  }, [householdId, userId, attempt])
 
   if (auth.status !== 'signedIn' || !auth.membership) return null
   const { membership } = auth
@@ -393,9 +409,13 @@ export function ProfilePage() {
       />
       {state.status === 'loading' && <ProfileSkeleton />}
       {state.status === 'failed' && (
-        <p role="alert" className="text-body text-destructive">
-          No hemos podido cargar el perfil. Vuelve a intentarlo en un momento.
-        </p>
+        <PlanLoadError
+          message="No hemos podido cargar el perfil. Vuelve a intentarlo en un momento."
+          onRetry={() => {
+            setState({ status: 'loading' })
+            setAttempt((current) => current + 1)
+          }}
+        />
       )}
       {state.status === 'ready' && member && (
         <ProfileContent

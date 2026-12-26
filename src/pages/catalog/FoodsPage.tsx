@@ -20,6 +20,7 @@ import { matchesQuery } from '@/lib/text'
 import { ROUTES, foodPath } from '@/routes/paths'
 import { FoodNoticeBar } from './FoodNoticeBar'
 import { foodNoticeFromState, type FoodNotice } from './foodNotice'
+import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 type CategoryFilter = 'all' | FoodCategory
 
@@ -173,9 +174,10 @@ export function FoodsPage() {
       />
       {!foods && !failed && <FoodsSkeleton />}
       {failed && (
-        <p role="alert" className="text-body text-destructive">
-          No hemos podido cargar los alimentos. Vuelve a intentarlo en un momento.
-        </p>
+        <PlanLoadError message="No hemos podido cargar los alimentos. Vuelve a intentarlo en un momento." onRetry={() => {
+          setFailed(false)
+          setReload((count) => count + 1)
+        }} />
       )}
       {foods && foods.length === 0 && (
         <EmptyCatalog onLoad={() => void handleLoadStarter()} loading={loading} error={loadError} />

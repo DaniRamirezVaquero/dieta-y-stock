@@ -156,7 +156,8 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await page.getByRole('link', { name: new RegExp(bought) }).first().click()
   // Stock agrupa por alimento (fase 35): de la ficha del alimento se entra al envase.
-  await page.getByRole('heading', { name: 'Envases' }).locator('xpath=following::a[1]').click()
+  await page.locator('li[data-pack]').first().getByRole('link').click()
+  await expect(page.getByRole('button', { name: 'Desechar' })).toBeVisible()
   await page.getByRole('button', { name: 'Marcar abierto' }).click()
   await expect(page.getByText('Abierto hoy').first()).toBeVisible()
   await page.getByRole('navigation').getByRole('link', { name: 'Compra', exact: true }).click()

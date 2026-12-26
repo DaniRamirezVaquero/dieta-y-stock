@@ -1778,6 +1778,9 @@ isOneToOne: false
                            },
 "use_food_stock":
 { Args: { "food": string,"grams": number,"hid": string }; Returns: number
+                           },
+"use_stock_item":
+{ Args: { "grams": number,"hid": string,"item": string }; Returns: number
                            }
           }
           Enums: {

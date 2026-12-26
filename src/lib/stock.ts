@@ -212,10 +212,9 @@ export async function setStockQuantity(
   return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data: null, error: null }
 }
 
-// «Usar 200 g de pechuga» fuera del plan: sale primero lo abierto y el congelador, lo último. Devuelve los gramos que
-// de verdad salieron (menos de los pedidos si no había tanto).
-export async function spendFoodStock(householdId: string, foodId: string, grams: number): Promise<Result<number>> {
-  const { data, error } = await supabase.rpc('use_food_stock', { hid: householdId, food: foodId, grams })
+// «He usado 100 g» de un envase concreto. Devuelve los gramos que de verdad salieron (como mucho, lo que había en él).
+export async function spendStockItem(householdId: string, itemId: string, grams: number): Promise<Result<number>> {
+  const { data, error } = await supabase.rpc('use_stock_item', { hid: householdId, item: itemId, grams })
   return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data: Number(data), error: null }
 }
 

@@ -51,9 +51,9 @@ export function UseInsteadOf({ householdId, food, choices, onDone }: UseInsteadO
 
   if (!open) {
     return (
-      <Button type="button" variant="ghost" className="self-start" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" className="self-start text-muted-foreground" onClick={() => setOpen(true)}>
         <Repeat className="size-5" strokeWidth={1.9} aria-hidden />
-        Usar este en lugar de…
+        Poner en la dieta en lugar de…
       </Button>
     )
   }

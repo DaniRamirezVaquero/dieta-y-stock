@@ -21,7 +21,7 @@ import { closeStock, moveStock, moveStockPart, moveStockRefrozen, openStock, set
 import { partSetup } from '@/lib/stockPart'
 import { asksIfThawed } from '@/lib/thawYield'
 import { exactUnit, stockQuantityText } from '@/lib/stockView'
-import { stockItemPath, stockLocationPath, ROUTES } from '@/routes/paths'
+import { stockFoodPath, stockItemPath, stockLocationPath, ROUTES } from '@/routes/paths'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { MovePart } from './MovePart'
 import { OpenedBadge } from './OpenedBadge'
@@ -33,6 +33,7 @@ const MAX_GRAMS = 100000
 const MAX_SERVINGS = 100
 const GRAM_DECIMALS = 100
 const MAX_DAYS_OPEN = 3650
+const FOOD_VIEW = stockFoodPath('')
 
 type Action = 'move' | 'part' | 'open' | 'close' | 'days' | 'quantity' | 'discard'
 type Failed = { action: Action; message: string }
@@ -68,6 +69,9 @@ function parseQuantity(text: string, item: StockItem, gramsPerUnit: number): num
 function StockActions({ item, data, householdId, reload }: PanelProps) {
   const navigate = useNavigate()
   const { state } = useLocation()
+  // Quien llegó desde la ficha del alimento vuelve a ella al quedarse el envase a 0.
+  const back = (state as { back?: { to: string } } | null)?.back?.to
+  const emptiedTo = back?.startsWith(FOOD_VIEW) ? back : stockLocationPath(item.location)
   const initialDays = item.openedOn === null ? '' : String(Math.max(0, daysBetween(item.openedOn, todayISO())))
   const [days, setDays] = useState(initialDays)
   const name = stockItemName(item, data)
@@ -178,7 +182,7 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
       () => setStockQuantity(householdId, item.id, quantity, 'adjust'),
       () => {
         if (quantity > 0) return false
-        navigate(stockLocationPath(item.location))
+        navigate(emptiedTo)
         return true
       },
     )
@@ -188,7 +192,7 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
       'discard',
       () => setStockQuantity(householdId, item.id, 0, 'discard'),
       () => {
-        navigate(stockLocationPath(item.location))
+        navigate(emptiedTo)
         return true
       },
     )

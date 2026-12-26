@@ -254,17 +254,19 @@ export const CookingCardSkeleton = () => (
 
 export const StockFoodSkeleton = () => (
   <Screen variant="stock-food">
+    <div className="flex items-center gap-3">
+      <Block className="size-14 shrink-0" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <Bar className="h-[23px] w-2/3" />
+        <SoftBar className="h-4 w-1/3" />
+      </span>
+      <Block className="size-11 shrink-0" />
+    </div>
     <Shell>
-      <div className="flex items-center gap-3">
-        <Block className="size-16 shrink-0" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <Bar className="h-[22px] w-2/3" />
-          <SoftBar className="h-4 w-1/3" />
-        </span>
-      </div>
-      <Bar className="h-8 w-28" />
+      <Bar className="h-11 w-32" />
     </Shell>
-    <RowCards rows={2} trailing />
+    <Heading />
+    <RowCards rows={1} trailing />
   </Screen>
 )
 

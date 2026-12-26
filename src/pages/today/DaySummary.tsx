@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, TrendingDown, TrendingUp, TriangleAlert, Utensils } from 'lucide-react'
 import { Fragment, useContext, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { backFrom } from '@/components/useBackTarget'
 import { PersonDot } from '@/components/PersonDot'
 import { useCountUp } from '@/components/useCountUp'
 import { MISSING_TEXT } from '@/components/TargetSummary'
@@ -21,7 +22,7 @@ import { formatDecimal, formatSigned } from '@/lib/decimal'
 import { addMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
 import { usePersistedState, asBoolean } from '@/lib/usePersistedState'
 import { cn } from '@/lib/utils'
-import { profilePath, progressPath } from '@/routes/paths'
+import { profilePath, progressPath, ROUTES } from '@/routes/paths'
 import { DayWarnings } from './DayWarnings'
 import { EatenBar } from './EatenBar'
 import { FitNowContext } from './fitNowContext'
@@ -112,6 +113,7 @@ function TrendLink({ trend, userId }: { trend: NonNullable<DayPerson['trend']>; 
   return (
     <Link
       to={progressPath(userId)}
+      state={backFrom(ROUTES.today, 'Hoy')}
       className="flex min-h-11 items-center gap-2 rounded-inner text-label font-normal text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
     >
       <Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />
@@ -390,7 +392,7 @@ export function DaySummary({ view, people, menu, confirmations, date, now, isTod
                       <div className="flex items-center justify-between gap-2">
                         <PersonDot name={member.displayName} person={person} />
                         {status.status !== 'ready' && (
-                          <Link to={profilePath(member.userId)} className="inline-flex min-h-11 items-center text-body underline">
+                          <Link to={profilePath(member.userId)} state={backFrom(ROUTES.today, 'Hoy')} className="inline-flex min-h-11 items-center text-body underline">
                             {MISSING_TEXT[status.status]}
                           </Link>
                         )}

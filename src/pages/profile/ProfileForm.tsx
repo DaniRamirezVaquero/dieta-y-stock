@@ -110,10 +110,12 @@ type ProfileFormProps = {
   correctionKcal?: number
   // Avisa de si hay algo escrito sin guardar, para preguntar antes de salir.
   onDirtyChange?: (dirty: boolean) => void
+  // Donde se conecta Health Connect; solo en el perfil propio.
+  healthLink?: ReactNode
 }
 
 // #186: el perfil guardado se ve resumido por grupos y cada uno se edita en su sitio; uno nuevo pide solo lo necesario.
-export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed, statusFor, stage = null, onSeeStage, title, ref, correctionKcal = 0, onDirtyChange }: ProfileFormProps) {
+export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFailed, statusFor, stage = null, onSeeStage, title, ref, correctionKcal = 0, onDirtyChange, healthLink }: ProfileFormProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => titleRef.current?.focus(), [])
   const errorId = useId()
@@ -319,6 +321,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
         <p id={healthHintId} className="text-label font-normal text-muted-foreground">
           {HEALTH_ACTIVITY_HINT}
         </p>
+        {healthLink}
       </div>
     </>
   )

@@ -5,6 +5,7 @@ import { LOAD_FAILED } from '@/lib/catalogErrors'
 import { addDays, mondayOf } from '@/lib/dates'
 import { fetchDietsWithDetail } from '@/lib/dietLoad'
 import { fetchDishes } from '@/lib/dishes'
+import { fetchExtraMeals } from '@/lib/extraMealsApi'
 import { fetchFoods } from '@/lib/foods'
 import { fetchMembers } from '@/lib/household'
 import { buildDayView, type DayView } from '@/lib/dayView'
@@ -29,7 +30,7 @@ export async function loadRange(householdId: string, dates: string[], now: Date 
   const first = dates[0]
   const last = dates[dates.length - 1]
   const mondays = [...new Set(dates.map(mondayOf))]
-  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plan, confirmations, additions, mealTimes, compensations] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plan, confirmations, additions, extraMeals, mealTimes, compensations] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
@@ -43,13 +44,15 @@ export async function loadRange(householdId: string, dates: string[], now: Date 
     fetchMealConfirmations(householdId, first, last),
     // Si falla, se confirma sin lo añadido (solo suma encima del plan).
     fetchMealAdditions(householdId, first, last),
+    // Las comidas puntuales son comidas: sin ellas las medias y la propuesta de kcal salen cortas.
+    fetchExtraMeals(householdId, first, last),
     // Si falla, valen las horas por defecto.
     fetchHouseholdMealTimes(householdId),
     fetchCompensations(householdId, first, last),
   ])
   if (
     !members.data || !profiles.data || !measurements.data || !diets.data || !foods.data || !dishes.data ||
-    !confirmations.data || !compensations.data || !plan.data
+    !confirmations.data || !compensations.data || !plan.data || !extraMeals.data
   ) {
     return failure(LOAD_FAILED)
   }
@@ -73,6 +76,7 @@ export async function loadRange(householdId: string, dates: string[], now: Date 
     stock: [],
     presence: new Map(),
     additions: additions.data ?? [],
+    extraMeals: extraMeals.data,
     mealTimes: mealTimes.data ?? new Map(),
     ...compensations.data,
   }

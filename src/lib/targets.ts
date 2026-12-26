@@ -187,13 +187,19 @@ export type TargetStatus =
 // más vieja que BODY_FAT_MAX_AGE_DAYS respecto a la del peso (sin grasa fiable se calcula con Mifflin).
 // `activity` null = no se pudo cargar. Indica qué falta si no hay objetivo.
 export function targetFor(
-  baseProfile: Profile | null,
-  measurements: Measurement[],
+  stored: Profile | null,
+  allMeasurements: Measurement[],
   on: Date,
   activity: DailyActivity[] | null = [],
   periods: readonly TargetPeriod[] = [],
 ): TargetStatus {
-  if (!baseProfile) return { status: 'missingProfile' }
+  if (!stored) return { status: 'missingProfile' }
+  // Un día pasado queda como se vio: con las medidas que había hasta entonces y sin la corrección aceptada después.
+  const day = todayISO(on)
+  const baseProfile = stored.kcalCorrectionOn && day < stored.kcalCorrectionOn ? { ...stored, kcalCorrection: 0 } : stored
+  const known = allMeasurements.filter((m) => m.measuredOn <= day)
+  // Antes de la primera medida no hay otra cosa que usar.
+  const measurements = known.length > 0 ? known : allMeasurements
   const period = activePeriodOn(periods, baseProfile.userId, todayISO(on))
   const latest = newest(measurements)
   if (!latest) return { status: 'missingMeasurement' }

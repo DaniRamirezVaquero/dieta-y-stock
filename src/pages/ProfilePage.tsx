@@ -5,6 +5,7 @@ import { Link, Navigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { PageHeader } from '@/components/PageHeader'
+import { backFrom, useBackTarget } from '@/components/useBackTarget'
 import { TargetBreakdown } from '@/components/TargetSummary'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -26,6 +27,7 @@ import { DEFAULT_MEAL_TIMES, type MealTimes } from '@/lib/mealSchedule'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import { targetFor } from '@/lib/targets'
 import { rememberDayCutoff } from '@/pages/today/useAppNow'
+import { TEXT_LINK } from '@/pages/today/textLink'
 import { MealTimesForm } from '@/pages/profile/MealTimesForm'
 import { proteinFoodsOf, type ProteinFood } from '@/pages/profile/mealSettings'
 import { FirstSteps } from '@/pages/profile/FirstSteps'
@@ -36,7 +38,7 @@ import { shouldOfferRecommended } from '@/lib/recommendedTarget'
 import { PeriodsSection } from '@/pages/profile/PeriodsSection'
 import { ReaderSection } from '@/pages/profile/ReaderSection'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
-import { progressPath, ROUTES, weighPath } from '@/routes/paths'
+import { profilePath, progressPath, ROUTES, weighPath } from '@/routes/paths'
 import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 type LoadState =
@@ -189,6 +191,12 @@ function ProfileContent({
     onSubmit: handleProfileSubmit,
     proteinFoods,
     foodsFailed,
+    healthLink:
+      member.userId === meId ? (
+        <Link to={ROUTES.health} state={backFrom(profilePath(meId), 'Perfil')} className={TEXT_LINK}>
+          Conectar Health Connect
+        </Link>
+      ) : undefined,
   }
 
   function seeStage() {
@@ -330,6 +338,7 @@ export function ProfilePage() {
   const { userId = '' } = useParams()
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const back = useBackTarget({ to: ROUTES.more, label: 'Más' })
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
 
   useEffect(() => {
@@ -394,13 +403,13 @@ export function ProfilePage() {
         action={
           <div className="flex shrink-0 gap-2">
             <Button asChild variant="outline" className="min-h-11">
-              <Link to={progressPath(userId)}>
+              <Link to={progressPath(userId)} state={backFrom(profilePath(userId), 'Perfil')}>
                 <ChartLine strokeWidth={1.9} aria-hidden />
                 Progreso
               </Link>
             </Button>
             <Button asChild variant="outline" size="icon">
-              <Link to={ROUTES.more} aria-label="Volver a Más">
+              <Link to={back.to} aria-label={`Volver a ${back.label}`}>
                 <ArrowLeft strokeWidth={1.9} aria-hidden />
               </Link>
             </Button>

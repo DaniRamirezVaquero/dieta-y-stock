@@ -1,6 +1,8 @@
 import { ChevronRight, HeartPulse, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { backFrom } from '@/components/useBackTarget'
+import { useBackTarget } from '@/components/useBackTarget'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { HealthSkeleton } from '@/components/screenSkeletons'
@@ -83,6 +85,7 @@ type HealthPageProps = { platform?: HealthPlatform }
 
 // La plataforma se inyecta para probar la pantalla sin Health Connect. El permiso se pide solo al pulsar «Conectar».
 export function HealthPage({ platform = healthPlatform() }: HealthPageProps) {
+  const back = useBackTarget({ to: ROUTES.more, label: 'Más' })
   const auth = useAuth()
   const householdId = auth.status === 'signedIn' ? auth.membership?.householdId : undefined
   const userId = auth.status === 'signedIn' ? auth.session.user.id : undefined
@@ -210,7 +213,7 @@ export function HealthPage({ platform = healthPlatform() }: HealthPageProps) {
 
   return (
     <>
-      <BackLink to={ROUTES.more} label="Más" />
+      <BackLink to={back.to} label={back.label} />
       <PageHeader title="Salud" subtitle="Peso, grasa y actividad desde tu móvil." />
       {kind === 'loading' && <HealthSkeleton />}
       {kind !== 'loading' && (
@@ -275,7 +278,7 @@ export function HealthPage({ platform = healthPlatform() }: HealthPageProps) {
                 <p className="text-label font-normal text-muted-foreground">{STOP_SYNC_NOTE}</p>
                 <p className="border-t border-border pt-3 text-body text-muted-foreground">{PROFILE_NOTE}</p>
                 <Button asChild variant="outline">
-                  <Link to={profilePath(userId)}>Ir a mi perfil</Link>
+                  <Link to={profilePath(userId)} state={backFrom(ROUTES.health, 'Salud')}>Ir a mi perfil</Link>
                 </Button>
               </>
             )}

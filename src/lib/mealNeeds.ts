@@ -4,6 +4,9 @@ import { fixedLines, type Catalog } from '@/lib/dayPortions'
 import type { MealType } from '@/lib/dietLabels'
 import type { FoodNeed } from '@/lib/shoppingNeeds'
 import type { Diet, DietSummary } from '@/lib/diets'
+import { dishOf, personalEntry } from '@/lib/foodExclusions'
+import { personExclusions } from '@/lib/foodExclusionsDay'
+import type { DayData } from '@/lib/today'
 import { isMainRole } from '@/lib/dishes'
 import { optionHasDish, type CookingBatch, type PlanRecords } from '@/lib/planResolve'
 
@@ -61,7 +64,7 @@ function eatenFoodIds(entry: MenuEntry, catalog: Catalog): Set<string> {
   const ids = new Set<string>()
   for (const item of entry.option?.items ?? []) {
     if (item.mainRole && item.foodId) ids.add(item.foodId)
-    const dish = item.dishId === null ? undefined : catalog.dishes.get(item.dishId)
+    const dish = item.dishId === null ? undefined : dishOf(entry, catalog, item.dishId)
     for (const ingredient of dish?.ingredients ?? []) if (isMainRole(ingredient.role)) ids.add(ingredient.foodId)
   }
   for (const line of fixedLines(entry, catalog)) if (!line.isStaple) ids.add(line.foodId)
@@ -83,14 +86,18 @@ type MealNeedsInput = {
   memberIds: string[]
   // Lo añadido a una comida también se avisa si falta.
   additions?: ReadonlyArray<{ date: string; meal: MealType; userId: string; foodId: string }>
+  // Lo que cada persona no come (issue 244); `members` son los de la casa.
+  exclusions?: DayData['exclusions']
+  members?: DayData['members']
 }
 
 const sorted = (ids: Iterable<string>): string[] => [...new Set(ids)].sort()
 
 // Las comidas de las fechas dadas con lo que llevan, sin las libres ni las que nadie come en casa.
-export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds, additions = [] }: MealNeedsInput): MealNeed[] {
+export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds, additions = [], exclusions, members = [] }: MealNeedsInput): MealNeed[] {
   return dates.flatMap((date) => {
     const menu = buildDayMenu(dietsById, diets, date, plannedOption(plan.choices, date))
+    const exclusionsOf = personExclusions({ members, plan, exclusions }, menu, date, catalog)
     return menu.flatMap((entry): MealNeed[] => {
       if (entry.isFree) return []
       const dinerIds = memberIds.filter(
@@ -99,13 +106,10 @@ export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds
       if (dinerIds.length === 0) return []
 
       // Las opciones que de verdad se comen: la de la casa o la propia de cada comensal.
-      const eaten = new Map(
-        dinerIds.flatMap((userId) => {
-          const own = personMenu([entry], plan.personChoices, date, userId)[0]
-          return own.option ? [[own.option.id, own] as const] : []
-        }),
-      )
-      const entries = [...eaten.values()]
+      const entries = dinerIds.flatMap((userId) => {
+        const own = personMenu([entry], plan.personChoices, date, userId)[0]
+        return own.option ? [personalEntry(own, exclusionsOf(userId), catalog)] : []
+      })
 
       // En una tanda cocinada antes se come del plato preparado: solo se necesitan sus platos, no los ingredientes.
       // Quien come otra opción sin ese plato sí necesita los suyos.

@@ -16,7 +16,7 @@ import { formatDecimal, parseDecimal } from '@/lib/decimal'
 import { MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import type { MenuEntry } from '@/lib/dayMenu'
 import type { DayPortions } from '@/lib/dayPortions'
-import { mealGroups } from '@/lib/dayView'
+import { mealGroups, personEntry } from '@/lib/dayView'
 import { stockNotices } from '@/lib/stockView'
 import { editDishPath, foodPath, ROUTES, DAY_PARAM, scopeFrom, withScope } from '@/routes/paths'
 import { StockNotices } from './StockNotices'
@@ -167,7 +167,8 @@ function CookingCardContent({ day, date, meal }: ContentProps) {
     .flatMap((group): Recipe[] => {
       const cooks = group.people.filter((item): item is Cook => item.portions !== null)
       if (cooks.length === 0) return []
-      const card = buildCookingCard(group.entry, cooks.map((item) => item.portions), day.catalog)
+      const entries = cooks.map((cook) => personEntry(group.entry, cook, day.catalog))
+      const card = buildCookingCard(group.entry, cooks.map((item) => item.portions), day.catalog, entries)
       return [{ optionId: group.entry.option?.id ?? '', card, cooks }]
     })
   // Con todos fuera sigue habiendo receta (la de lo que comería cada uno): lo que falta son cantidades para alguien.

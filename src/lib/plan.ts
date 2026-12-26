@@ -195,40 +195,87 @@ export async function removeAwayRule(rule: AwayRule, today = todayInMadrid()): P
   return { data: null, error: null }
 }
 
+const AWAY_KEY = 'household_id,plan_date,meal,user_id'
+const AWAY_PAGE = 1000
+
+const toAwayRows = (householdId: string, entries: PlanAway[]) =>
+  entries.map((entry) => ({ household_id: householdId, plan_date: entry.date, meal: entry.meal, user_id: entry.userId }))
+
+// Lo marcado a mano desde `from` en adelante (sin reglas semanales). Por páginas: PostgREST corta en 1000 filas.
+export async function fetchManualAway(householdId: string, from: string): Promise<Result<PlanAway[]>> {
+  const rows: AwayRow[] = []
+  for (let start = 0; ; start += AWAY_PAGE) {
+    const { data, error } = await supabase
+      .from('plan_away')
+      .select('plan_date, meal, user_id')
+      .eq('household_id', householdId)
+      .gte('plan_date', from)
+      .order('plan_date')
+      .order('user_id')
+      .order('meal')
+      .range(start, start + AWAY_PAGE - 1)
+    if (error) return failure(LOAD_FAILED)
+    rows.push(...(data as unknown as AwayRow[]))
+    if (data.length < AWAY_PAGE) return { data: toAway(rows), error: null }
+  }
+}
+
 // Ausencias de varios días a la vez: las cinco comidas de cada fecha para cada persona. Las comidas que ese día
-// no existen en la dieta no molestan: el plan y la compra solo miran las del menú. Quitarlas solo borra lo marcado
-// a mano: una regla semanal se anula día a día desde la tarjeta de la comida.
-export async function setAwayRange(
-  householdId: string,
-  dates: string[],
-  userIds: string[],
-  away: boolean,
-): Promise<Result<null>> {
+// no existen en la dieta no molestan: el plan y la compra solo miran las del menú. Devuelve solo las que no
+// estaban ya marcadas: son las que «Deshacer» tiene que borrar.
+export async function setAwayRange(householdId: string, dates: string[], userIds: string[]): Promise<Result<PlanAway[]>> {
   const today = todayInMadrid()
   if (dates.length < 1 || dates.length > RANGE_MAX_DAYS || dates.some((date) => date < today)) {
     return failure(AWAY_RANGE_INVALID)
   }
-  if (away) {
-    const rows = dates.flatMap((date) =>
-      MEAL_ORDER.flatMap((meal) =>
-        userIds.map((userId) => ({ household_id: householdId, plan_date: date, meal, user_id: userId })),
-      ),
-    )
-    // Las que ya estaban marcadas se dejan como están (on conflict do nothing).
-    const { error } = await supabase
-      .from('plan_away')
-      .upsert(rows, { onConflict: 'household_id,plan_date,meal,user_id', ignoreDuplicates: true })
-    if (error) return failure(catalogErrorMessage(error, SAVE_FAILED))
-  } else {
+  const entries = dates.flatMap((date) => MEAL_ORDER.flatMap((meal) => userIds.map((userId) => ({ date, meal, userId }))))
+  const { data, error } = await supabase
+    .from('plan_away')
+    .upsert(toAwayRows(householdId, entries), { onConflict: AWAY_KEY, ignoreDuplicates: true })
+    .select('plan_date, meal, user_id')
+  if (error) return failure(catalogErrorMessage(error, SAVE_FAILED))
+  markPlanChanged()
+  return { data: toAway(data as unknown as AwayRow[]), error: null }
+}
+
+// Repone exactamente esas ausencias (deshacer una retirada).
+export async function addAwayEntries(householdId: string, entries: PlanAway[]): Promise<Result<null>> {
+  if (entries.length === 0) return { data: null, error: null }
+  const { error } = await supabase
+    .from('plan_away')
+    .upsert(toAwayRows(householdId, entries), { onConflict: AWAY_KEY, ignoreDuplicates: true })
+  if (error) return failure(catalogErrorMessage(error, SAVE_FAILED))
+  markPlanChanged()
+  return { data: null, error: null }
+}
+
+// Borra exactamente esas ausencias marcadas a mano (las reglas no se tocan). PostgREST no borra una lista de
+// claves compuestas: se agrupa por persona y mismas comidas, para que cada borrado no alcance ninguna fila de más.
+export async function removeAwayEntries(householdId: string, entries: PlanAway[]): Promise<Result<null>> {
+  const byDay = new Map<string, PlanAway[]>()
+  for (const entry of entries) {
+    const key = `${entry.userId}|${entry.date}`
+    byDay.set(key, [...(byDay.get(key) ?? []), entry])
+  }
+  const groups = new Map<string, { userId: string; meals: MealType[]; dates: string[] }>()
+  for (const day of byDay.values()) {
+    const meals = MEAL_ORDER.filter((meal) => day.some((entry) => entry.meal === meal))
+    const { userId, date } = day[0]
+    const key = `${userId}|${meals.join(',')}`
+    const group = groups.get(key)
+    groups.set(key, { userId, meals, dates: [...(group?.dates ?? []), date] })
+  }
+  for (const group of groups.values()) {
     const { error } = await supabase
       .from('plan_away')
       .delete()
       .eq('household_id', householdId)
-      .in('plan_date', dates)
-      .in('user_id', userIds)
+      .eq('user_id', group.userId)
+      .in('plan_date', group.dates)
+      .in('meal', group.meals)
     if (error) return failure(catalogErrorMessage(error, SAVE_FAILED))
   }
-  markPlanChanged()
+  if (groups.size > 0) markPlanChanged()
   return { data: null, error: null }
 }
 

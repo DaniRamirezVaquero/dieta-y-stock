@@ -1,12 +1,13 @@
 import { LOAD_FAILED } from '@/lib/catalogErrors'
-import { addDays } from '@/lib/dates'
+import { addDays, todayISO } from '@/lib/dates'
 import { fetchDietsWithDetail } from '@/lib/dietLoad'
 import type { Diet, DietSummary } from '@/lib/diets'
 import { fetchDishes } from '@/lib/dishes'
 import { fetchFoods } from '@/lib/foods'
 import { fetchMembers } from '@/lib/household'
 import { fetchMealConfirmations, type MealConfirmation } from '@/lib/mealLogs'
-import { fetchPlanRecords, type PersonChoiceChange } from '@/lib/plan'
+import { fetchManualAway, fetchPlanRecords, type PersonChoiceChange } from '@/lib/plan'
+import { sameAway } from '@/lib/planAway'
 import { MIN_BATCH_MEALS, type BatchDish, type ChoiceChange } from '@/lib/planBatches'
 import {
   relevantDietIds,
@@ -29,6 +30,8 @@ export type PlanWeek = {
   confirmations?: MealConfirmation[]
   foodNames?: Map<string, string>
   records: PlanRecords
+  // Lo marcado fuera a mano, también de otras semanas (para los tramos). Ausente = no se sabe.
+  manualAway?: PlanAway[]
   people: PlanPerson[]
   dishes: Map<string, BatchDish>
   // Cuándo empieza la primera dieta posterior a esta semana (null = no hay ninguna). Ausente = no se sabe.
@@ -75,6 +78,18 @@ export function applyAway(records: PlanRecords, entry: PlanAway, away: boolean):
   return { ...records, away: away ? [...others, entry] : others }
 }
 
+// Quita o repone ausencias marcadas a mano sin volver a la red. Lo que además cubre una regla semanal sigue fuera.
+export function applyManualAway(week: PlanWeek, entries: PlanAway[], present: boolean): PlanWeek {
+  const listed = (list: PlanAway[], entry: PlanAway) => list.some((other) => sameAway(other, entry))
+  const manual = (week.manualAway ?? []).filter((entry) => !listed(entries, entry))
+  const covered = week.records.ruleAway ?? []
+  const away = week.records.away.filter((entry) => !listed(entries, entry) || (!present && listed(covered, entry)))
+  return {
+    ...withRecords(week, { ...week.records, away: present ? [...away, ...entries] : away }),
+    manualAway: present ? [...manual, ...entries] : manual,
+  }
+}
+
 // Deshace un guardado fallido solo en esa comida: sus elecciones, sus ausencias y su tanda vuelven a como estaban en
 // `previous`; el resto de `current` (cambios hechos mientras tanto) no se toca.
 export function restoreMeal(current: PlanRecords, previous: PlanRecords, target: BatchMeal): PlanRecords {
@@ -105,15 +120,19 @@ export function restoreMeal(current: PlanRecords, previous: PlanRecords, target:
   }
 }
 
+// Cuántos días atrás se mira para saber cuándo empezó un tramo ya en marcha.
+const AWAY_LOOKBACK_DAYS = 60
+
 export async function loadPlanWeek(householdId: string, monday: string): Promise<Result<PlanWeek>> {
-  const [summaries, records, members, dishes, confirmations] = await Promise.all([
+  const [summaries, records, members, dishes, confirmations, manualAway] = await Promise.all([
     fetchDietsWithDetail(householdId, (all) => relevantDietIds(all, monday)),
     fetchPlanRecords(householdId, monday),
     fetchMembers(householdId),
     fetchDishes(householdId),
     fetchMealConfirmations(householdId, monday, addDays(monday, 6)),
+    fetchManualAway(householdId, addDays(todayISO(), -AWAY_LOOKBACK_DAYS)),
   ])
-  if (summaries.error || records.error || members.error || dishes.error || confirmations.error) return failure(LOAD_FAILED)
+  if (summaries.error || records.error || members.error || dishes.error || confirmations.error || manualAway.error) return failure(LOAD_FAILED)
 
   const diets = summaries.data.details
   if (!diets) return failure(LOAD_FAILED)
@@ -137,6 +156,7 @@ export async function loadPlanWeek(householdId: string, monday: string): Promise
       nextDietStart,
       diets,
       records: records.data,
+      manualAway: manualAway.data,
       days: resolveWeek(monday, diets, records.data),
       people: members.data.map((member) => ({
         userId: member.userId,

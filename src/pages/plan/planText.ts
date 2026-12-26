@@ -1,5 +1,5 @@
-import { formatDayInline, isoWeekday } from '@/lib/dates'
-import { WEEKDAY_LABEL, WEEKDAY_SHORT, mealWithArticle, type MealType } from '@/lib/dietLabels'
+import { formatDayInline, formatDayShort, isoWeekday } from '@/lib/dates'
+import { MEAL_LABEL, WEEKDAY_LABEL, WEEKDAY_SHORT, mealWithArticle, type MealType } from '@/lib/dietLabels'
 
 export const servingsLabel = (count: number): string => (count === 1 ? '1 ración' : `${count} raciones`)
 
@@ -139,4 +139,79 @@ export const weekdayDayMonthText = (date: string): string =>
 export function daysLeftText(days: number): string {
   if (days === 0) return 'Hoy es el último día.'
   return days === 1 ? 'Queda 1 día.' : `Quedan ${days} días.`
+}
+
+// ——— Quitar ausencias ———
+
+const weekdayName = (date: string): string => WEEKDAY_LABEL[isoWeekday(date)].toLowerCase()
+// «lunes»…«viernes» no cambian en plural; «sábado» y «domingo», sí.
+const weekdayPlural = (date: string): string => {
+  const weekday = weekdayName(date)
+  return weekday.endsWith('s') ? weekday : `${weekday}s`
+}
+const sameMonth = (from: string, to: string): boolean => from.slice(0, 7) === to.slice(0, 7)
+
+// «el sábado 26», «del viernes 25 al domingo 27»; de un mes a otro, con el mes en los dos.
+export function spanText(from: string, to: string): string {
+  if (from === to) return `el ${weekdayName(from)} ${Number(from.slice(8))}`
+  const day = (date: string) => (sameMonth(from, to) ? `${weekdayName(date)} ${Number(date.slice(8))}` : formatDayInline(date))
+  return `del ${day(from)} al ${day(to)}`
+}
+
+// «Del vie 25 al dom 27 dic», «Sáb 9 ene».
+export function shortSpanText(from: string, to: string): string {
+  if (from === to) return formatDayShort(from)
+  const [start, end] = [formatDayShort(from).toLowerCase(), formatDayShort(to).toLowerCase()]
+  return `Del ${sameMonth(from, to) ? start.replace(/ [^ ]+$/, '') : start} al ${end}`
+}
+
+// «3 días»; con el tramo ya empezado, «quedan 2 días».
+export function daysCountText(total: number, left: number): string {
+  if (left === total) return total === 1 ? '1 día' : `${total} días`
+  return left === 1 ? 'queda 1 día' : `quedan ${left} días`
+}
+
+// «Este día, menos la cena».
+export const exceptMealsText = (meals: MealType[]): string => `Este día, menos ${joinNames(meals.map(mealWithArticle))}`
+
+export const markedAwayText = (names: string[], from: string, to: string): string =>
+  `${joinNames(names)}, fuera ${spanText(from, to)}.`
+
+const EAT_VERB: Record<MealType, string> = {
+  breakfast: 'desayuna',
+  mid_morning: 'toma la media mañana',
+  lunch: 'almuerza',
+  snack: 'merienda',
+  dinner: 'cena',
+}
+export const eatsHomeText = (name: string, meal: MealType, date: string): string =>
+  `${name} ${EAT_VERB[meal]} en casa el ${weekdayName(date)} ${Number(date.slice(8))}.`
+
+// «Solo esta cena» / «Solo el viernes 25. Los demás viernes sigue fuera.»
+export function onlyThisMealText(meal: MealType, date: string, byRule: boolean): string {
+  if (byRule) {
+    return `Solo el ${weekdayName(date)} ${Number(date.slice(8))}. Los demás ${weekdayPlural(date)} sigue fuera.`
+  }
+  const article = mealWithArticle(meal).startsWith('la ') ? 'esta' : 'este'
+  return `Solo ${article} ${MEAL_LABEL[meal].toLowerCase()}`
+}
+
+export const everyWeekdayText = (date: string): string => `cada ${weekdayName(date)}`
+
+// Aviso tras quitar. `kept`: las comidas que siguen fuera por una regla semanal.
+export function removedAwayText(name: string, dates: string[], kept: Array<{ date: string; meal: MealType }>): string {
+  const single = dates.length === 1
+  const span = spanText(dates[0], dates[dates.length - 1])
+  if (kept.length === 0) return `${name} come en casa ${span}.`
+  const distinct = new Set(kept.map((entry) => `${entry.meal}|${isoWeekday(entry.date)}`))
+  const { meal, date } = kept[0]
+  if (single) {
+    const except = joinNames(kept.map((entry) => mealWithArticle(entry.meal)))
+    return `${name} come en casa ${span}, menos ${except}: es de ${everyWeekdayText(date)}.`
+  }
+  const removed = `Quitados los ${dates.length} días.`
+  if (distinct.size > 1) return `${removed} Lo de «Fuera cada semana» sigue.`
+  const article = mealWithArticle(meal)
+  const capital = article.charAt(0).toUpperCase() + article.slice(1)
+  return `${removed} ${capital} del ${weekdayName(date)} sigue: es de ${everyWeekdayText(date)}.`
 }

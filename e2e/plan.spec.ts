@@ -11,8 +11,8 @@ const openWeekTool = async (page: Page, tool: string) => {
 const mealCard = (page: Page, meal: string) =>
   page.locator('[data-slot=card]').filter({ has: page.getByRole('heading', { name: meal, exact: true }) })
 
-// El chip de «fuera» (solo si alguien falta) se llama como su resumen y despliega los interruptores; sin nadie fuera,
-// se abren desde el «⋯» de la comida.
+// El chip de «fuera» (solo si alguien falta) se llama como su resumen y abre «… come en casa»; marcar fuera está en
+// el «⋯» de la comida.
 const awayChip = (page: Page, meal: string) => mealCard(page, meal).getByRole('button', { name: /(en casa|fuera)$/i })
 
 test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({ page }, testInfo) => {
@@ -43,8 +43,7 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
   // 4. El miércoles Daniel cena fuera: esa comida deja de tener raciones
   await dayButton(page, 'Miércoles').click()
   await mealCard(page, 'Cena').getByRole('button', { name: /^Más acciones: cena/ }).click()
-  await page.getByRole('menuitem', { name: 'Quién está fuera' }).click()
-  await mealCard(page, 'Cena').getByRole('checkbox', { name: 'Daniel fuera' }).check()
+  await page.getByRole('menuitem', { name: 'Daniel fuera' }).click()
   await expect(awayChip(page, 'Cena')).toHaveText('Daniel fuera')
   await expect(page.getByText(/Sale 4 veces/)).toBeVisible()
 
@@ -67,7 +66,8 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
   await dayButton(page, 'Miércoles').click()
   await expect(awayChip(page, 'Cena')).toHaveText('Daniel fuera')
   await awayChip(page, 'Cena').click()
-  await expect(mealCard(page, 'Cena').getByRole('checkbox', { name: 'Daniel fuera' })).toBeChecked()
+  await expect(page.getByRole('menuitem', { name: /^Daniel come en casa/ })).toBeVisible()
+  await page.keyboard.press('Escape')
 
   // 6b. «Hoy» de ese lunes enseña lo elegido en el plan, no la primera opción
   await page.goto(`/?dia=${currentMonday()}`)

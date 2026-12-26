@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   savePlan: vi.fn(),
   setAwayRange: vi.fn(),
   fetchAwayRules: vi.fn(),
+  addAwayEntries: vi.fn(),
+  removeAwayEntries: vi.fn(),
   setDietWeek: vi.fn(),
 }))
 
@@ -24,6 +26,8 @@ vi.mock('@/lib/plan', async (importOriginal) => ({
   savePlan: mocks.savePlan,
   setAwayRange: mocks.setAwayRange,
   fetchAwayRules: mocks.fetchAwayRules,
+  addAwayEntries: mocks.addAwayEntries,
+  removeAwayEntries: mocks.removeAwayEntries,
 }))
 vi.mock('@/lib/diets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/diets')>()),
@@ -80,7 +84,9 @@ beforeEach(() => {
   })
   mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) => ok(planWeek(monday, diets, records)))
   mocks.savePlan.mockResolvedValue(ok(null))
-  mocks.setAwayRange.mockResolvedValue(ok(null))
+  mocks.setAwayRange.mockResolvedValue(ok([]))
+  mocks.addAwayEntries.mockResolvedValue(ok(null))
+  mocks.removeAwayEntries.mockResolvedValue(ok(null))
   mocks.fetchAwayRules.mockResolvedValue(ok([]))
   mocks.setDietWeek.mockResolvedValue(ok(null))
 })
@@ -323,13 +329,61 @@ describe('WeekToolsPage semana de la dieta', () => {
 })
 
 describe('WeekToolsPage fuera varios días', () => {
-  it('guarda la ausencia y recarga la semana', async () => {
-    const { user } = setup(`/plan/semana?semana=${MONDAY}&abrir=fuera`)
+  const day = (date: string, userId: string) =>
+    (['breakfast', 'mid_morning', 'lunch', 'snack', 'dinner'] as const).map((meal) => ({ date, meal, userId }))
+  const withAway = (manualAway: ReturnType<typeof day>) =>
+    mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) =>
+      ok({ ...planWeek(monday, diets, records), manualAway }),
+    )
+  const open = () => setup(`/plan/semana?semana=${MONDAY}&abrir=fuera`)
+
+  it('al marcar vuelve al plan, al primer día marcado, con lo marcado', async () => {
+    const added = [{ date: MONDAY, meal: 'lunch' as const, userId: 'u1' }]
+    mocks.setAwayRange.mockResolvedValue(ok(added))
+    const { user, router } = open()
     await screen.findByLabelText('Desde')
-    mocks.loadPlanWeek.mockClear()
     await user.click(screen.getByRole('button', { name: 'Marcar fuera' }))
-    await waitFor(() => expect(mocks.setAwayRange).toHaveBeenCalled())
-    expect(mocks.setAwayRange.mock.calls[0][0]).toBe('h1')
-    await waitFor(() => expect(mocks.loadPlanWeek).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/plan'))
+    expect(router.state.location.search).toBe(`?semana=${MONDAY}`)
+    expect(router.state.location.state).toEqual({ marked: { from: MONDAY, to: MONDAY, names: ['Daniel', 'Ana'], added } })
+  })
+
+  it('sin nada marcado no hay «Ya marcadas»', async () => {
+    open()
+    await screen.findByLabelText('Desde')
+    expect(screen.queryByRole('heading', { name: 'Ya marcadas' })).not.toBeInTheDocument()
+  })
+
+  it('lista los tramos, también de otras semanas, y «Quitar» se puede deshacer', async () => {
+    const run = [...day('2026-11-20', 'u2'), ...day('2026-11-21', 'u2')]
+    withAway([...run, ...day('2026-11-07', 'u1')])
+    const { user } = open()
+    await screen.findByRole('heading', { name: 'Ya marcadas' })
+    expect(screen.getByText('Sáb 7 nov · 1 día')).toBeInTheDocument()
+    expect(screen.getByText('Del vie 20 al sáb 21 nov · 2 días')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Quitar la ausencia de Ana: Del vie 20 al sáb 21 nov · 2 días' }))
+    expect(mocks.removeAwayEntries).toHaveBeenCalledWith('h1', run)
+    expect(await screen.findByText('Ana come en casa del viernes 20 al sábado 21.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(mocks.addAwayEntries).toHaveBeenCalledWith('h1', run)
+    expect(await screen.findByText('Vuelve a como estaba.')).toBeInTheDocument()
+  })
+
+  it('de un tramo empezado solo quita los días que quedan', async () => {
+    withAway([...day('2026-11-01', 'u1'), ...day(MONDAY, 'u1'), ...day('2026-11-03', 'u1')])
+    const { user } = open()
+    const button = await screen.findByRole('button', { name: /quedan 2 días$/ })
+    await user.click(button)
+    expect(mocks.removeAwayEntries).toHaveBeenCalledWith('h1', [...day(MONDAY, 'u1'), ...day('2026-11-03', 'u1')])
+  })
+
+  it('si falla al quitar lo dice', async () => {
+    withAway(day('2026-11-07', 'u1'))
+    mocks.removeAwayEntries.mockResolvedValue(failed('No se ha podido guardar.'))
+    const { user } = open()
+    await user.click(await screen.findByRole('button', { name: /^Quitar la ausencia/ }))
+    expect(await screen.findByText('No se ha podido guardar.')).toHaveAttribute('role', 'alert')
   })
 })

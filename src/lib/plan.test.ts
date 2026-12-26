@@ -12,13 +12,16 @@ vi.mock('@/lib/diets', async (importOriginal) => ({
 }))
 
 import {
+  addAwayEntries,
   createAwayRule,
   createBatch,
   deleteBatch,
   fetchAwayRules,
   fetchBatchPlan,
+  fetchManualAway,
   fetchPlanRange,
   fetchPlanRecords,
+  removeAwayEntries,
   removeAwayRule,
   savePlan,
   setAway,
@@ -30,7 +33,7 @@ type Chain = Record<string, ReturnType<typeof vi.fn>>
 
 function queryChain(result: unknown): Chain {
   const chain: Chain = {}
-  for (const method of ['select', 'eq', 'gte', 'lte', 'in', 'or', 'order', 'delete', 'insert', 'update', 'upsert']) chain[method] = vi.fn(() => chain)
+  for (const method of ['select', 'eq', 'gte', 'lte', 'in', 'or', 'order', 'range', 'delete', 'insert', 'update', 'upsert']) chain[method] = vi.fn(() => chain)
   Object.assign(chain, {
     then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve),
   })
@@ -452,42 +455,83 @@ describe('setAwayRange', () => {
   it('no guarda fechas pasadas', async () => {
     const chain = queryChain({ error: null })
     from.mockReturnValue(chain)
-    expect((await setAwayRange('h1', ['2026-11-19', '2026-11-20'], ['u1'], true)).error?.message).toContain('de hoy en adelante')
+    expect((await setAwayRange('h1', ['2026-11-19', '2026-11-20'], ['u1'])).error?.message).toContain('de hoy en adelante')
     expect(from).not.toHaveBeenCalled()
   })
   it('no guarda más de 31 días ni ninguno', async () => {
     const many = Array.from({ length: 32 }, (_, index) => addDays('2026-11-20', index))
-    expect((await setAwayRange('h1', many, ['u1'], true)).error?.message).toContain('1 a 31 días')
-    expect((await setAwayRange('h1', [], ['u1'], false)).error?.message).toContain('1 a 31 días')
+    expect((await setAwayRange('h1', many, ['u1'])).error?.message).toContain('1 a 31 días')
+    expect((await setAwayRange('h1', [], ['u1'])).error?.message).toContain('1 a 31 días')
     expect(from).not.toHaveBeenCalled()
   })
-  it('marca las cinco comidas de cada fecha y persona sin pisar las que ya estaban', async () => {
-    const chain = queryChain({ error: null })
+  it('marca las cinco comidas sin pisar las que ya estaban y devuelve solo las nuevas', async () => {
+    const chain = queryChain(ok([{ plan_date: '2026-11-24', meal: 'lunch', user_id: 'u1' }]))
     from.mockReturnValue(chain)
-    expect((await setAwayRange('h1', ['2026-11-24', '2026-11-25'], ['u1', 'u2'], true)).error).toBeNull()
+    const result = await setAwayRange('h1', ['2026-11-24', '2026-11-25'], ['u1', 'u2'])
+    expect(result.data).toEqual([{ date: '2026-11-24', meal: 'lunch', userId: 'u1' }])
     expect(from).toHaveBeenCalledWith('plan_away')
     const [rows, options] = chain.upsert.mock.calls[0]
     expect(rows).toHaveLength(2 * 5 * 2)
     expect(rows[0]).toEqual({ household_id: 'h1', plan_date: '2026-11-24', meal: 'breakfast', user_id: 'u1' })
     expect(options).toEqual({ onConflict: 'household_id,plan_date,meal,user_id', ignoreDuplicates: true })
   })
-  it('quita las ausencias de esas fechas y personas', async () => {
-    const chain = queryChain({ error: null })
-    from.mockReturnValue(chain)
-    expect((await setAwayRange('h1', ['2026-11-24'], ['u2'], false)).error).toBeNull()
-    expect(chain.delete).toHaveBeenCalled()
-    expect(chain.eq).toHaveBeenCalledWith('household_id', 'h1')
-    expect(chain.in).toHaveBeenCalledWith('plan_date', ['2026-11-24'])
-    expect(chain.in).toHaveBeenCalledWith('user_id', ['u2'])
-  })
   it('traduce el error al marcar', async () => {
     from.mockReturnValue(queryChain({ error: { message: 'plan_away_member_fkey' } }))
-    expect((await setAwayRange('h1', ['2026-11-24'], ['u1'], true)).error?.message).toContain('ya no está')
+    expect((await setAwayRange('h1', ['2026-11-24'], ['u1'])).error?.message).toContain('ya no está')
   })
-  it('falla al quitar', async () => {
+})
+
+describe('ausencias a mano', () => {
+  const entry = (date: string, meal: 'lunch' | 'dinner', userId = 'u1') => ({ date, meal, userId })
+
+  it('las lee por páginas hasta que no quedan', async () => {
+    const row = { plan_date: '2026-11-24', meal: 'lunch', user_id: 'u1' }
+    const first = queryChain(ok(Array.from({ length: 1000 }, () => row)))
+    const second = queryChain(ok([row]))
+    from.mockReturnValueOnce(first).mockReturnValueOnce(second)
+    expect((await fetchManualAway('h1', '2026-11-01')).data).toHaveLength(1001)
+    expect(first.gte).toHaveBeenCalledWith('plan_date', '2026-11-01')
+    expect(second.range).toHaveBeenCalledWith(1000, 1999)
+  })
+  it('falla al leer', async () => {
+    from.mockReturnValue(queryChain(bad))
+    expect((await fetchManualAway('h1', '2026-11-01')).error?.message).toMatch(/cargar/)
+  })
+  it('borra justo esas filas: un borrado por persona y mismas comidas', async () => {
+    const chains: Chain[] = []
+    from.mockImplementation(() => {
+      chains.push(queryChain({ error: null }))
+      return chains.at(-1)
+    })
+    const entries = [
+      entry('2026-11-24', 'lunch'),
+      entry('2026-11-24', 'dinner'),
+      entry('2026-11-25', 'dinner'),
+      entry('2026-11-25', 'lunch'),
+      entry('2026-11-26', 'lunch'),
+    ]
+    expect((await removeAwayEntries('h1', entries)).error).toBeNull()
+    expect(chains).toHaveLength(2)
+    expect(chains[0].in).toHaveBeenCalledWith('plan_date', ['2026-11-24', '2026-11-25'])
+    expect(chains[0].in).toHaveBeenCalledWith('meal', ['lunch', 'dinner'])
+    expect(chains[1].in).toHaveBeenCalledWith('plan_date', ['2026-11-26'])
+    expect(chains[1].in).toHaveBeenCalledWith('meal', ['lunch'])
+    expect(chains[1].eq).toHaveBeenCalledWith('user_id', 'u1')
+    expect(markPlanChanged).toHaveBeenCalled()
+  })
+  it('repone esas filas y no hace nada sin ellas', async () => {
+    const chain = queryChain({ error: null })
+    from.mockReturnValue(chain)
+    expect((await addAwayEntries('h1', [])).error).toBeNull()
+    expect(from).not.toHaveBeenCalled()
+    expect((await addAwayEntries('h1', [entry('2026-11-24', 'lunch')])).error).toBeNull()
+    expect(chain.upsert.mock.calls[0][0]).toEqual([
+      { household_id: 'h1', plan_date: '2026-11-24', meal: 'lunch', user_id: 'u1' },
+    ])
+  })
+  it('dice si no se puede borrar o reponer', async () => {
     from.mockReturnValue(queryChain({ error: { message: 'boom' } }))
-    expect((await setAwayRange('h1', ['2026-11-24'], ['u1'], false)).error?.message).toBe(
-      'No se ha podido guardar. Inténtalo de nuevo.',
-    )
+    expect((await removeAwayEntries('h1', [entry('2026-11-24', 'lunch')])).error?.message).toContain('guardar')
+    expect((await addAwayEntries('h1', [entry('2026-11-24', 'lunch')])).error?.message).toContain('guardar')
   })
 })

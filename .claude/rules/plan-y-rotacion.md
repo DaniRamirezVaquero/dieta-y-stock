@@ -24,7 +24,9 @@ paths:
 ## Ausencias («Fuera»)
 
 - `plan_away` (manual) ∪ `plan_away_rules` (recurrentes) − `plan_away_skips`. La regla **no se materializa**: `effectiveAway` la resuelve en `fetchPlanRange`/`fetchBatchPlan`. `ruleCovers` (TS) y `private.away_rule_covers` (SQL) deben coincidir.
-- El interruptor escribe por `set_plan_away`; `setAwayRange` escribe `plan_away` directo y «Quitar ausencias» no anula reglas. Una regla la toca la propia persona o el admin; quitarla no reescribe el pasado.
+- Una comida escribe por `set_plan_away` («<nombre> fuera» en el «⋯», «come en casa» en el chip); `setAwayRange` marca `plan_away` directo y devuelve **solo las filas nuevas**. Quitar un día o un tramo (`removeAwayEntries`) no anula reglas. Una regla la toca la propia persona o el admin; quitarla no reescribe el pasado.
+- **Tramos** (#247, `planAway.ts`): solo cuenta lo marcado a mano; días seguidos con ≥ 2 comidas (o el día entero), y un día suelto solo si está entero. Salen en el bloque de «Plan» y en «Ya marcadas». `PlanWeek.manualAway` trae lo marcado de todas las semanas desde hace 60 días (`fetchManualAway`, por páginas) y `applyManualAway` lo mantiene al guardar.
+- **«Deshacer» repone o borra exactamente las filas tocadas** (`addAwayEntries` / `removeAwayEntries`), nunca un rango. Los días pasados no se tocan.
 
 ## Opciones propias (de la casa)
 

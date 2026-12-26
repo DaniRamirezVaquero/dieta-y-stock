@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { DAY, dayData } from '@/test/dayData'
 import { dishItem, FOODS, foodItem, LENTEJAS_CON_POLLO, makeDiet, option, SALMON_CON_PATATA, slot } from '@/test/dayFixtures'
 import type { StockItem } from '@/lib/stock'
+import { buildDayView } from '@/lib/dayView'
+import { computeNeeds } from '@/lib/shoppingNeeds'
 import { lowText, macrosText, optionInfo, stockText } from './planOptionInfo'
 
 const stockOf = (foodId: string, quantity: number): StockItem => ({
@@ -56,6 +58,27 @@ describe('optionInfo', () => {
     const ok = optionInfo(stocked, DAY, 'lunch', lentejas, DAY).stock
     expect(ok).toEqual({ state: 'ok' })
     expect(stockText(ok!)).toBe('hay en casa')
+  })
+
+  it('no cuenta lo abierto y caducado ni lo que gastan las comidas de antes', () => {
+    const { diet, lentejas, salmon } = twoLunches()
+    const base = { diets: [diet], dietsById: new Map([[diet.id, diet]]) }
+    const stock = [FOODS.pollo, FOODS.lentejas, FOODS.zanahoria].map((food) => stockOf(food.id, 5000))
+    const expired = dayData({
+      ...base,
+      foods: Object.values(FOODS).map((food) => ({ ...food, openDays: 2 })),
+      stock: stock.map((item) => ({ ...item, openedOn: '2026-10-20' })),
+    })
+    expect(optionInfo(expired, DAY, 'lunch', lentejas, DAY).stock).toMatchObject({ state: 'missing' })
+
+    // Lo justo para una cena de salmón: la del día anterior se lo come.
+    const needed = (name: typeof FOODS.salmon) => stockOf(name.id, 0)
+    const one = computeNeeds({ days: [{ date: DAY, view: buildDayView(dayData(base), DAY) }], batches: [], prepared: new Map(), today: DAY })
+    const justOne = dayData({ ...base, stock: [{ ...needed(FOODS.salmon), quantity: one.needs.get(FOODS.salmon.id)!.grams }] })
+    const earlier = [{ date: DAY, view: buildDayView(justOne, DAY) }]
+    const next = optionInfo(justOne, '2026-11-04', 'lunch', salmon, DAY, earlier).stock
+    expect(next).toMatchObject({ state: 'missing' })
+    expect(next && next.state === 'missing' && next.names).toContain(FOODS.salmon.name)
   })
 
   it('un periférico que falta no cuenta como falta de lo principal', () => {

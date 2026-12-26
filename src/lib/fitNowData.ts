@@ -46,8 +46,6 @@ export async function fetchFitNowData(householdId: string, today: string): Promi
       days,
       batches: horizon.plan.batches,
       stock: stock.data,
-      additions,
-      confirmations: confirmations.data,
       foods,
       swaps: days[0].view.swaps,
       today,

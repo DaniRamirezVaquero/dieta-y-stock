@@ -1,5 +1,5 @@
-import { CookingPot, Plane, Repeat, Repeat2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { ChevronDown, ChevronUp, CookingPot, Plane, Repeat, Repeat2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { PersonalChoices, type PersonalChoicesProps } from './PersonalChoices'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { ChoiceInput } from '@/components/ChoiceInput'
@@ -39,19 +39,18 @@ type PlanMealCardProps = {
   // Quienes tienen una regla semanal de «fuera» que cubre esta comida (esté marcada o anulada ese día).
   ruleUserIds?: string[]
   onAddOption: (meal: PlannedMeal) => void
-  // Cantidades y stock de cada opción de esta comida (`comida|opción`) y quién mira.
+  // Cantidades y stock de cada opción de esta comida (`comida|opción`).
   optionInfo?: Map<string, OptionInfo>
-  viewerId?: string
 }
 
-function OptionChoice({ meal, busy, onChoose, optionInfo, viewerId }: Pick<PlanMealCardProps, 'meal' | 'busy' | 'onChoose' | 'optionInfo' | 'viewerId'>) {
+function OptionChoice({ meal, people, busy, onChoose, optionInfo }: Pick<PlanMealCardProps, 'meal' | 'people' | 'busy' | 'onChoose' | 'optionInfo'>) {
   const { slot, option } = meal
   if (!option) return null
   if (slot.options.length === 1) {
     return (
       <span className="flex flex-col">
         <OptionName option={option} />
-        <OptionInfoLine info={optionInfo?.get(`${meal.meal}|${option.id}`)} userId={viewerId} />
+        <OptionInfoLine info={optionInfo?.get(`${meal.meal}|${option.id}`)} people={people} awayUserIds={meal.awayUserIds} />
       </span>
     )
   }
@@ -73,7 +72,7 @@ function OptionChoice({ meal, busy, onChoose, optionInfo, viewerId }: Pick<PlanM
             {candidate.description && (
               <span className="text-label font-normal text-muted-foreground">{candidate.description}</span>
             )}
-            <OptionInfoLine info={optionInfo?.get(`${meal.meal}|${candidate.id}`)} userId={viewerId} />
+            <OptionInfoLine info={optionInfo?.get(`${meal.meal}|${candidate.id}`)} people={people} awayUserIds={meal.awayUserIds} />
           </span>
         </label>
       ))}
@@ -139,9 +138,9 @@ function RuleNotes({ meal, people, ruleUserIds }: Pick<PlanMealCardProps, 'meal'
     ))
 }
 
-// El chip de «fuera»: dice quién come en casa y, tocado, despliega los interruptores. Sin nadie fuera es de contorno;
-// con alguien fuera, tintado y con avión. La zona táctil es de 44 px aunque la píldora se vea de 32.
-function AwayChip({ summary, anyAway, open, panelId, onToggle }: { summary: string; anyAway: boolean; open: boolean; panelId: string; onToggle: () => void }) {
+// El chip de «fuera», solo cuando alguien falta: dice quién y, tocado, despliega los interruptores. Sin nadie fuera
+// se abren desde el «⋯». La zona táctil es de 44 px aunque la píldora se vea de 32.
+function AwayChip({ summary, open, panelId, onCard, onToggle }: { summary: string; open: boolean; panelId: string; onCard: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
@@ -152,12 +151,13 @@ function AwayChip({ summary, anyAway, open, panelId, onToggle }: { summary: stri
     >
       <span
         className={cn(
-          'flex min-h-8 items-center gap-1.5 rounded-full px-3 text-label font-[650] whitespace-nowrap group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-solid group-focus-visible:outline-ring',
-          anyAway ? 'bg-secondary text-foreground' : 'border border-border text-muted-foreground',
+          'flex min-h-8 items-center gap-1.5 rounded-full px-3 text-label font-[650] whitespace-nowrap text-foreground group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-solid group-focus-visible:outline-ring',
+          onCard ? 'bg-card' : 'bg-secondary',
         )}
       >
-        {anyAway && <Plane className="size-3.5" strokeWidth={1.9} aria-hidden />}
+        <Plane className="size-3.5" strokeWidth={1.9} aria-hidden />
         {summary}
+        {open ? <ChevronUp className="size-3.5" strokeWidth={1.9} aria-hidden /> : <ChevronDown className="size-3.5" strokeWidth={1.9} aria-hidden />}
       </span>
     </button>
   )
@@ -168,11 +168,28 @@ export function PlanMealCard(props: PlanMealCardProps) {
   const { meal, people, busy, error, onChoose, onAway } = props
   const [awayOpen, setAwayOpen] = useState(false)
   const panelId = useId()
+  const panel = useRef<HTMLDivElement>(null)
+  // Abiertos desde el «⋯»: el menú se cierra al elegir y el foco pasa a los interruptores.
+  const [fromMenu, setFromMenu] = useState(false)
   const { slot, option } = meal
+  useEffect(() => {
+    if (awayOpen && fromMenu) panel.current?.querySelector<HTMLInputElement>('input')?.focus()
+  }, [awayOpen, fromMenu])
   const away = people.filter((person) => meal.awayUserIds.includes(person.userId))
   const where = `${MEAL_LABEL[meal.meal].toLowerCase()} del ${formatDayInline(meal.date)}`
 
-  const items: RowMenuItem[] = []
+  // Nadie come en casa: ni se elige ni se compra.
+  const nobody = people.length > 0 && away.length === people.length
+  const items: RowMenuItem[] = [
+    {
+      label: 'Quién está fuera',
+      srName: '',
+      onSelect: () => {
+        setFromMenu(true)
+        setAwayOpen((now) => !now)
+      },
+    },
+  ]
   if (!slot.isFree && option) {
     if (slot.options.length >= 2 && props.wholeWeekReach >= 2) {
       items.push({ label: 'Para toda la semana', srName: `«${option.name}»`, onSelect: () => !busy && props.onWholeWeek(meal) })
@@ -181,7 +198,7 @@ export function PlanMealCard(props: PlanMealCardProps) {
   }
 
   return (
-    <Card aria-busy={busy}>
+    <Card aria-busy={busy} className={nobody ? 'bg-secondary shadow-none' : undefined}>
       <div className="-my-1.5 flex items-center justify-between gap-2">
         <h3 className="min-w-0 text-section">{MEAL_LABEL[meal.meal]}</h3>
         <div className="flex flex-wrap items-center justify-end gap-x-1.5">
@@ -192,33 +209,36 @@ export function PlanMealCard(props: PlanMealCardProps) {
               Tanda
             </Badge>
           )}
-          <AwayChip
-            summary={awaySummary(
-              people.map((person) => person.name),
-              away.map((person) => person.name),
-            )}
-            anyAway={away.length > 0}
-            open={awayOpen}
-            panelId={panelId}
-            onToggle={() => setAwayOpen((now) => !now)}
-          />
-          {items.length > 0 && (
-            <RowMenu
-              name=""
-              label={`Más acciones: ${MEAL_LABEL[meal.meal].toLowerCase()} del ${formatDayInline(meal.date)}`}
-              items={items}
-              triggerProps={{ 'data-add-option': `${meal.date}.${meal.meal}` }}
+          {away.length > 0 && (
+            <AwayChip
+              summary={awaySummary(
+                people.map((person) => person.name),
+                away.map((person) => person.name),
+              )}
+              open={awayOpen}
+              panelId={panelId}
+              onCard={nobody}
+              onToggle={() => {
+                setFromMenu(false)
+                setAwayOpen((now) => !now)
+              }}
             />
           )}
+          <RowMenu
+            name=""
+            label={`Más acciones: ${MEAL_LABEL[meal.meal].toLowerCase()} del ${formatDayInline(meal.date)}`}
+            items={items}
+            triggerProps={{ 'data-add-option': `${meal.date}.${meal.meal}` }}
+          />
         </div>
       </div>
-      <div id={panelId} hidden={!awayOpen} className="flex flex-col gap-2">
+      <div ref={panel} id={panelId} hidden={!awayOpen} className="flex flex-col gap-2">
         {awayOpen && (
           <>
             <div
               role="group"
               aria-label={`Quién está fuera: ${where}`}
-              className="grid grid-cols-2 gap-2 rounded-inner bg-secondary px-3"
+              className={cn('grid grid-cols-2 gap-2 rounded-inner px-3', nobody ? 'bg-card' : 'bg-secondary')}
             >
               {people.map((person) => (
                 <CheckboxRow
@@ -235,6 +255,11 @@ export function PlanMealCard(props: PlanMealCardProps) {
       </div>
       {slot.isFree || !option ? (
         <p className="text-body text-muted-foreground">Comida libre</p>
+      ) : nobody ? (
+        <>
+          <p className="text-body break-words text-muted-foreground">{option.name}</p>
+          <p className="text-label font-normal text-muted-foreground">No se planifica ni se compra.</p>
+        </>
       ) : (
         <>
           <PersonalChoices
@@ -246,7 +271,7 @@ export function PlanMealCard(props: PlanMealCardProps) {
             onSameForAll={props.onSameForAll}
             onRestore={props.onRestore}
             optionInfo={props.optionInfo}
-            house={<OptionChoice meal={meal} busy={busy} onChoose={onChoose} optionInfo={props.optionInfo} viewerId={props.viewerId} />}
+            house={<OptionChoice meal={meal} people={people} busy={busy} onChoose={onChoose} optionInfo={props.optionInfo} />}
           />
           <BatchNotes meal={meal} people={people} batchDishId={props.batchDishId} />
         </>

@@ -7,6 +7,7 @@ import type { MealConfirmation } from '@/lib/mealLogs'
 import { plannedMealMacros } from '@/lib/mealIntake'
 import { hasLog } from '@/lib/pendingMeals'
 import { macrosOfGrams } from '@/lib/nutrition'
+import { isProteinSource } from '@/lib/proteinSource'
 
 export const PROTEIN_RICH_MIN_G = 12
 export const SUGGESTION_MAX = 2
@@ -68,7 +69,7 @@ export function proteinSuggestions(
   const home = (foodId: string) => view.stock.some((item) => item.foodId === foodId && item.quantity > 0) || view.presence.get(foodId)?.inStock === true
   const chooseMeal = (choices: MealType[]) => [...new Set(choices)].sort((a, b) => (planned.get(a) ?? Infinity) - (planned.get(b) ?? Infinity) || MEAL_ORDER.indexOf(a) - MEAL_ORDER.indexOf(b))[0]
   const foods = [...view.catalog.foods.values()].filter((food) =>
-    food.protein >= PROTEIN_RICH_MIN_G && !food.isStaple && food.id !== person.profile?.shakeFoodId &&
+    food.protein >= PROTEIN_RICH_MIN_G && isProteinSource(food) && !food.isStaple && food.id !== person.profile?.shakeFoodId &&
     (home(food.id) || ownMeals.has(food.id)),
   ).map((food) => {
     const ownMeal = ownMeals.has(food.id)

@@ -17,7 +17,7 @@ test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se comp
   await createManualProfile(page)
   await page.getByRole('link', { name: 'Progreso', exact: true }).click()
 
-  await page.getByRole('link', { name: /Programa tu primera revisión/ }).click()
+  await page.getByRole('region', { name: 'Revisión' }).getByRole('link', { name: /^Medidas/ }).click()
   await expect(page.getByRole('heading', { name: 'Revisión · Báscula' })).toBeVisible()
   await page.getByLabel('Peso (kg)').fill('62,4')
   await page.getByLabel('% graso').fill('27,1')
@@ -32,12 +32,14 @@ test('la revisión guarda medidas y una foto de prueba, y la foto se ve, se comp
   await expect(page.getByRole('button', { name: 'Hacer foto de perfil' })).toBeVisible()
   await page.getByRole('button', { name: 'Saltar esta foto' }).click()
   await page.getByRole('button', { name: 'Saltar y terminar' }).click()
-  await expect(page.getByText('1 de 3 fotos, vinculadas a las medidas de hoy.')).toBeVisible()
-  await page.getByRole('button', { name: 'Terminar' }).click()
+  await expect(page.getByText('1 de 3 fotos, vinculadas a las medidas de hoy')).toBeVisible()
+  await page.getByRole('button', { name: 'Ahora no' }).click()
 
-  // De vuelta en «Progreso»: la próxima revisión a 14 días, los perímetros nuevos y la foto.
+  // De vuelta en «Progreso»: la tarjeta pide la segunda parte, los perímetros nuevos y la foto.
   await expect(page.getByRole('heading', { name: 'Progreso' })).toBeVisible()
-  await expect(page.getByText(/En 14 días · Báscula, perímetros y fotos/)).toBeVisible()
+  const review = page.getByRole('region', { name: 'Revisión' })
+  await expect(review.getByText('Falta una parte')).toBeVisible()
+  await expect(review.getByRole('link', { name: 'Ver cómo ha ido' })).toBeVisible()
   const biceps = page.getByRole('link', { name: /Bíceps/ })
   await expect(biceps).toContainText('D 28,2')
   await expect(biceps).toContainText('I 27,6')

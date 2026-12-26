@@ -68,7 +68,7 @@ select set_config('test.atun', public.save_food(pg_temp.hid_a(),
   pg_temp.food('Atún', '{"purchase_unit":"Lata","purchase_step_g":"50"}'),
   '[{"name":"lata","grams":80}]')::text, true);
 select set_config('test.pollo', public.save_food(pg_temp.hid_a(),
-  pg_temp.food('Pollo', '{"purchase_step_g":"100"}'), '[]')::text, true);
+  pg_temp.food('Pollo', '{"purchase_step_g":"100","open_days":2}'), '[]')::text, true);
 select is(
   (select u.name from public.foods f join public.food_units u on u.id = f.purchase_unit_id where f.id = pg_temp.t('atun')),
   'Lata', 'save_food enlaza el formato de compra por nombre'

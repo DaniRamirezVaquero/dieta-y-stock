@@ -349,6 +349,36 @@ export const PrintPlanSkeleton = () => (
 
 // --- Progreso ---
 
+// La forma de la tarjeta «Revisión»: fecha y sus dos partes.
+function ReviewCardShape() {
+  return (
+    <Shell>
+      <span className="flex flex-col gap-1">
+        <Bar className="h-[21px] w-24" />
+        <SoftBar className="h-4 w-1/2" />
+      </span>
+      <div className="flex flex-col divide-y divide-border">
+        {range(2).map((part) => (
+          <div key={part} className="flex min-h-[60px] items-center gap-3 py-1">
+            <Block className="size-7 shrink-0 rounded-full" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <Bar className="h-5 w-24" />
+              <SoftBar className="h-4 w-2/3" />
+            </span>
+          </div>
+        ))}
+      </div>
+    </Shell>
+  )
+}
+
+// Mientras llegan las revisiones y las fotos, con el resto de «Progreso» ya pintado.
+export const ReviewCardSkeleton = () => (
+  <Screen variant="review-card">
+    <ReviewCardShape />
+  </Screen>
+)
+
 export const ProgressSkeleton = () => (
   <Screen variant="progress">
     <SegmentedSkeleton options={2} />
@@ -356,6 +386,7 @@ export const ProgressSkeleton = () => (
       <Bar className="h-9 w-32" />
       <Block className="h-40" />
     </Shell>
+    <ReviewCardShape />
     <ButtonShape primary />
     <Heading />
     <div className="grid grid-cols-2 gap-2">

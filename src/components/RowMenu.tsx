@@ -1,5 +1,5 @@
 import { Ellipsis } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -12,6 +12,8 @@ export type RowMenuItem = {
   destructive?: boolean
   // Lo que oye el lector tras la palabra visible; por defecto el nombre de la fila (vacío = nada).
   srName?: string
+  // Abre un grupo nuevo: una línea por encima.
+  separatorBefore?: boolean
 }
 
 type Props = {
@@ -22,10 +24,12 @@ type Props = {
   label?: string
   // Atributos extra del botón «⋯» (p. ej. un `data-` para devolverle el foco desde otra pantalla).
   triggerProps?: Record<`data-${string}`, string>
+  // En una cabecera de pantalla, el «⋯» va con contorno, como el botón de al lado.
+  triggerVariant?: 'ghost' | 'outline'
 }
 
 // El menú «⋯» de una fila o tarjeta: una sola puerta de 44 px para las acciones que no son la principal.
-export function RowMenu({ name, items, label = `Más acciones de ${name}`, triggerProps }: Props) {
+export function RowMenu({ name, items, label = `Más acciones de ${name}`, triggerProps, triggerVariant = 'ghost' }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -65,7 +69,7 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
       <Button
         ref={trigger}
         type="button"
-        variant="ghost"
+        variant={triggerVariant}
         size="icon"
         {...triggerProps}
         aria-label={label}
@@ -94,7 +98,7 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
                 {(item.srName ?? name) !== '' && <span className="sr-only"> {item.srName ?? name}</span>}
               </>
             )
-            return item.to ? (
+            const element = item.to ? (
               <Link key={item.label} to={item.to} role="menuitem" className={className} onClick={() => setOpen(false)}>
                 {text}
               </Link>
@@ -111,6 +115,13 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
               >
                 {text}
               </button>
+            )
+            if (!item.separatorBefore) return element
+            return (
+              <Fragment key={item.label}>
+                <div role="separator" className="mx-3 my-1 h-px bg-border" />
+                {element}
+              </Fragment>
             )
           })}
         </div>

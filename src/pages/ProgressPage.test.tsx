@@ -141,26 +141,26 @@ describe('ProgressPage', () => {
     mocks.fetchProgressReviews.mockResolvedValue({ data: [], error: null })
   })
 
-  it('la entrada a «Cómo ha ido» se resalta si toca', async () => {
+  it('el día que toca, una sola tarjeta «Revisión» con las dos partes', async () => {
+    mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, nextReviewOn: TODAY }], error: null })
+    mocks.fetchMeasurements.mockResolvedValue({ data: [measure(30)], error: null })
     setup('u1')
-    const entry = await screen.findByRole('link', { name: /Mira cómo ha ido/ })
-    await waitFor(() => expect(entry).toHaveAttribute('data-due'))
-    expect(entry).toHaveAttribute('href', '/mas/progreso/como-ha-ido')
+
+    const card = await screen.findByRole('region', { name: 'Revisión' })
+    expect(card).toHaveAttribute('data-ring')
+    expect(within(card).getByRole('link', { name: 'Apuntar medidas' })).toHaveAttribute('href', '/mas/progreso/revision?persona=u1')
+    expect(within(card).getByRole('link', { name: /Cómo ha ido/ })).toHaveAttribute('href', '/mas/progreso/como-ha-ido')
+    expect(within(card).getByRole('button', { name: 'Cambiar fecha' })).toBeInTheDocument()
   })
 
-  it('con la revisión de este ciclo hecha, la entrada sigue pero sin resaltar', async () => {
-    mocks.fetchProgressReviews.mockResolvedValue({ data: [{ reviewedOn: TODAY, hunger: null, energy: null, digestion: null, note: null }], error: null })
-    setup('u1')
-    const entry = await screen.findByRole('link', { name: /Mira cómo ha ido/ })
-    await waitFor(() => expect(mocks.fetchProgressReviews).toHaveBeenCalled())
-    expect(entry).not.toHaveAttribute('data-due')
-  })
-
-  it('en la pantalla de la otra persona no hay entrada, tampoco para el admin', async () => {
+  it('en la pantalla de la otra persona no hay «Cómo ha ido», tampoco para el admin', async () => {
+    mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, userId: 'u2' }], error: null })
     setup('u1', '/mas/progreso?persona=u2')
-    await screen.findByRole('heading', { name: 'Progreso' })
-    await screen.findByRole('button', { name: 'Apuntar peso de hoy' })
-    expect(screen.queryByRole('link', { name: /Mira cómo ha ido/ })).not.toBeInTheDocument()
+
+    const card = await screen.findByRole('region', { name: 'Revisión' })
+    expect(within(card).queryByText('Cómo ha ido')).not.toBeInTheDocument()
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument()
+    expect(mocks.fetchProgressReviews).not.toHaveBeenCalled()
   })
 
   it('con ritmo fiable enseña el veredicto, el peso de tendencia y su ritmo', async () => {
@@ -359,25 +359,20 @@ describe('MeasureDetailPage', () => {
   })
 
   describe('revisión y fotos (fase 43 C)', () => {
-    it('sin fecha invita a programar la primera revisión y abre el asistente', async () => {
+    it('sin fecha enseña las dos partes y abre el asistente', async () => {
+      mocks.fetchMeasurements.mockResolvedValue({ data: [measure(30, { id: 't1', source: 'tanita' })], error: null })
       setup('u1')
 
-      const link = await screen.findByRole('link', { name: /Programa tu primera revisión/ })
-      expect(link).toHaveAttribute('href', '/mas/progreso/revision?persona=u1')
+      expect(await screen.findByText('Aún sin fecha')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /^Medidas/ })).toHaveAttribute('href', '/mas/progreso/revision?persona=u1')
     })
 
     it('con fecha enseña cuánto falta', async () => {
       mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, nextReviewOn: addDays(TODAY, 11) }], error: null })
+      mocks.fetchMeasurements.mockResolvedValue({ data: [measure(30, { id: 't1', source: 'tanita' })], error: null })
       setup('u1')
 
-      expect(await screen.findByText(/En 11 días · Báscula, perímetros y fotos/)).toBeInTheDocument()
-    })
-
-    it('el día de la revisión lo dice', async () => {
-      mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, nextReviewOn: TODAY }], error: null })
-      setup('u1')
-
-      expect(await screen.findByText('Hoy toca revisión')).toBeInTheDocument()
+      expect(await screen.findByText(/Próxima: .* · en 11 días/)).toBeInTheDocument()
     })
 
     it('las fotos son de quien las hizo: ni se piden ni se enseña «Fotos» en el perfil de otra persona', async () => {
@@ -388,7 +383,8 @@ describe('MeasureDetailPage', () => {
       expect(screen.queryByRole('button', { name: /Fotos/ })).not.toBeInTheDocument()
       expect(mocks.fetchPhotos).not.toHaveBeenCalled()
       // El admin puede mover la fecha, pero no empieza la revisión de otra persona.
-      expect(screen.queryByRole('link', { name: /revisión/ })).not.toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: 'Cambiar fecha' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /^Medidas/ })).not.toBeInTheDocument()
     })
 
     it('«Fotos» resume las que hay y enlaza a verlas y compararlas', async () => {

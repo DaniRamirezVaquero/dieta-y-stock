@@ -1,5 +1,5 @@
 import { ArrowLeft, Camera, Check } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { Field } from '@/components/Field'
@@ -17,6 +17,7 @@ import { compressImage } from '@/lib/imageCompress'
 import { saveMeasurement, saveNextReview, validateMeasurement, type Measurement } from '@/lib/profiles'
 import { POSE_INLINE, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
 import { savePhoto } from '@/lib/progressPhotosData'
+import { clearReviewDraft, loadReviewDraft, saveReviewDraft, type ReviewStep as Step, type TanitaKey } from '@/lib/reviewDraft'
 import {
   buildReviewDraft,
   defaultNextReview,
@@ -25,17 +26,16 @@ import {
   type ReviewDevice,
   type TanitaInput,
 } from '@/lib/review'
-import { PERSON_PARAM, progressPath } from '@/routes/paths'
+import { PERSON_PARAM, progressBalancePath, progressPath } from '@/routes/paths'
 import { cn } from '@/lib/utils'
 import { VisitCheckbox } from '@/pages/profile/VisitCheckbox'
 import { Silhouette } from './Silhouette'
 import { useProgressData } from './useProgressData'
+import { useReviewedOn } from './useReviewedOn'
 
-type Step = 'tanita' | 'girths' | 'photos' | 'done'
 const STEP_INDEX: Record<Step, number> = { tanita: 1, girths: 2, photos: 3, done: 3 }
 const STEP_TITLE: Record<Step, string> = { tanita: 'Báscula', girths: 'Perímetros', photos: 'Fotos', done: 'Listo' }
 
-type TanitaKey = 'weight' | 'bodyFat' | 'muscle' | 'water' | 'visceral' | 'bone'
 const TANITA_FIELDS: ReadonlyArray<{ key: TanitaKey; label: string }> = [
   { key: 'weight', label: 'Peso (kg)' },
   { key: 'bodyFat', label: '% graso' },
@@ -45,6 +45,7 @@ const TANITA_FIELDS: ReadonlyArray<{ key: TanitaKey; label: string }> = [
   { key: 'bone', label: 'Masa ósea (kg)' },
 ]
 
+const EMPTY_TANITA: Record<TanitaKey, string> = { weight: '', bodyFat: '', muscle: '', water: '', visceral: '', bone: '' }
 const PREVIOUS_STEP: Record<Step, Step | null> = { tanita: null, girths: 'tanita', photos: 'girths', done: 'photos' }
 const DEVICE_OPTIONS: ReadonlyArray<{ value: ReviewDevice; label: string }> = [
   { value: 'tanita', label: 'Tanita' },
@@ -87,28 +88,43 @@ function Steps({ step }: { step: Step }) {
 
 function ReviewWizard({ householdId, userId, today, name, measurements, onMeasurement }: WizardProps) {
   const navigate = useNavigate()
-  const [step, setStep] = useState<Step>('tanita')
-  const [tanita, setTanita] = useState<Record<TanitaKey, string>>({ weight: '', bodyFat: '', muscle: '', water: '', visceral: '', bone: '' })
-  const [girths, setGirths] = useState<Record<GirthKey, string>>(() => Object.fromEntries(GIRTH_FIELDS.map(({ key }) => [key, ''])) as Record<GirthKey, string>)
-  const [extraWeight, setExtraWeight] = useState('')
-  const [needsWeight, setNeedsWeight] = useState(false)
-  const [savedId, setSavedId] = useState<string | null>(null)
-  const [measuresSaved, setMeasuresSaved] = useState(false)
-  const [pose, setPose] = useState<Pose>('front')
-  const [photosDone, setPhotosDone] = useState<Pose[]>([])
-  const [nextOn, setNextOn] = useState(defaultNextReview(today))
+  // El borrador de hoy, si se salió a medias. Si la medida que guardó ya no existe, se empieza de ella en blanco.
+  const [draft] = useState(() => loadReviewDraft(userId, today))
+  const [draftSaved] = useState(() => (draft?.savedId && measurements.some((item) => item.id === draft.savedId) ? draft.savedId : null))
+  const [step, setStep] = useState<Step>(draft?.step ?? 'tanita')
+  const [tanita, setTanita] = useState<Record<TanitaKey, string>>(() => draft?.tanita ?? { ...EMPTY_TANITA })
+  const [girths, setGirths] = useState<Record<GirthKey, string>>(
+    () => draft?.girths ?? (Object.fromEntries(GIRTH_FIELDS.map(({ key }) => [key, ''])) as Record<GirthKey, string>),
+  )
+  const [extraWeight, setExtraWeight] = useState(draft?.extraWeight ?? '')
+  const [needsWeight, setNeedsWeight] = useState(draft?.needsWeight ?? false)
+  const [savedId, setSavedId] = useState<string | null>(draftSaved)
+  const [pose, setPose] = useState<Pose>(() => POSES.find((item) => !draft?.photos.includes(item)) ?? 'front')
+  const [photosDone, setPhotosDone] = useState<Pose[]>(draft?.photos ?? [])
+  const [nextOn, setNextOn] = useState(draft?.nextOn ?? defaultNextReview(today))
+  const reviewedOn = useReviewedOn(householdId, userId, true)
+  const finished = useRef(false)
+  const measuresSaved = savedId !== null
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const todayMeasurement = measurements.find((item) => item.measuredOn === today) ?? null
   // La medida de hoy tal como estaba al empezar: al volver atrás y borrar una cifra ya guardada, no se conserva.
-  const [baseline] = useState(todayMeasurement)
-  const [visit, setVisit] = useState(baseline?.visit ?? false)
-  const [device, setDevice] = useState<ReviewDevice>(() => lastDevice(measurements))
-  // Lo escrito tal como se guardó: si no coincide, salir de la revisión pregunta antes.
-  const [savedText, setSavedText] = useState<string | null>(null)
-  const typed = JSON.stringify([tanita, girths])
-  const dirty = [...Object.values(tanita), ...Object.values(girths)].some((value) => value.trim() !== '') && typed !== savedText
+  const [baseline] = useState(draft && draftSaved ? draft.baseline : todayMeasurement)
+  const [visit, setVisit] = useState(draft?.visit ?? baseline?.visit ?? false)
+  const [device, setDevice] = useState<ReviewDevice>(() => draft?.device ?? lastDevice(measurements))
+  // Algo que merezca guardarse como borrador: salir entonces avisa de que se queda en este móvil.
+  const started =
+    [...Object.values(tanita), ...Object.values(girths), extraWeight].some((value) => value.trim() !== '') ||
+    savedId !== null ||
+    photosDone.length > 0 ||
+    visit !== (baseline?.visit ?? false)
+
+  useEffect(() => {
+    if (finished.current) return
+    if (started) saveReviewDraft(userId, today, { step, tanita, girths, extraWeight, needsWeight, visit, device, savedId, baseline, photos: photosDone, nextOn })
+    else clearReviewDraft(userId)
+  }, [started, userId, today, step, tanita, girths, extraWeight, needsWeight, visit, device, savedId, baseline, photosDone, nextOn])
 
   // Guarda lo apuntado en los pasos 1 y 2 en una sola medida del día; si no se apuntó nada, no hay medida.
   function tanitaValues(): TanitaInput {
@@ -155,7 +171,6 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     }
     onMeasurement(data)
     setSavedId(data.id)
-    setMeasuresSaved(true)
     return true
   }
 
@@ -165,14 +180,13 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     const ok = await commitMeasurements(!skip)
     setBusy(false)
     if (!ok) return
-    setSavedText(typed)
     setStep('photos')
   }
 
   function leaveTanita(skip: boolean) {
     setError(null)
     if (skip) {
-      setTanita({ weight: '', bodyFat: '', muscle: '', water: '', visceral: '', bone: '' })
+      setTanita({ ...EMPTY_TANITA })
       // Saltar el paso no marca (ni desmarca) la visita.
       setVisit(baseline?.visit ?? false)
     } else {
@@ -227,7 +241,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     }
   }
 
-  async function finish() {
+  async function finish(to: string) {
     setBusy(true)
     setError(null)
     const { error: failure } = await saveNextReview(householdId, userId, nextOn || null)
@@ -236,12 +250,20 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       setError(failure.message)
       return
     }
-    void navigate(progressPath(userId))
+    finished.current = true
+    clearReviewDraft(userId)
+    void navigate(to)
   }
 
-  const subtitle = step === 'done' ? `${formatDayInline(today)}` : `Paso ${STEP_INDEX[step]} de 3 · ${step === 'girths' ? 'solo lo que midas' : formatDayInline(today)}`
+  const subtitle = step === 'done' ? formatDayInline(today) : `Paso ${STEP_INDEX[step]} de 3 · ${step === 'girths' ? 'solo lo que midas' : formatDayInline(today)}`
 
   const previous = PREVIOUS_STEP[step]
+  const balanceDone = reviewedOn?.includes(today) ?? false
+  const girthsSaved = GIRTH_FIELDS.filter(({ key }) => girths[key].trim() !== '').length
+  const scaleSaved = Object.values(tanita).some((value) => value.trim() !== '')
+  const measuresSummary = [scaleSaved ? 'Báscula' : null, girthsSaved ? `${girthsSaved} ${girthsSaved === 1 ? 'perímetro' : 'perímetros'}` : null]
+    .filter(Boolean)
+    .join(' y ')
 
   return (
     <>
@@ -251,7 +273,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
         person={undefined}
         action={
           previous ? (
-            <button type="button" aria-label="Paso anterior" disabled={busy} onClick={() => goBack(previous)} className={HEADER_BUTTON}>
+            <button type="button" aria-label={`Volver a ${STEP_TITLE[previous]}`} disabled={busy} onClick={() => goBack(previous)} className={HEADER_BUTTON}>
               <ArrowLeft className="size-5" strokeWidth={1.9} aria-hidden />
             </button>
           ) : (
@@ -349,21 +371,74 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
         {step === 'done' && (
           <>
             <Card>
-              <ul className="flex flex-col gap-1 text-body">
-                <li>{measuresSaved ? 'Medidas de hoy guardadas.' : 'No has apuntado medidas.'}</li>
-                <li>{photosDone.length === 0 ? 'Sin fotos.' : `${photosDone.length} de 3 fotos, vinculadas a las medidas de hoy.`}</li>
+              <ul className="flex flex-col gap-2 text-body">
+                <Tick done={measuresSaved} detail={measuresSaved ? measuresSummary : undefined}>
+                  {measuresSaved ? 'Medidas de hoy guardadas' : 'No has apuntado medidas.'}
+                </Tick>
+                <Tick done={photosDone.length > 0}>
+                  {photosDone.length === 0
+                    ? 'Sin fotos.'
+                    : `${photosDone.length === 3 ? '3 fotos' : `${photosDone.length} de 3 fotos`}, vinculadas a las medidas de hoy`}
+                </Tick>
               </ul>
-              <Field label="Próxima revisión" type="date" min={today} value={nextOn} onChange={(event) => setNextOn(event.target.value)} hint="Cada 14 días por defecto; la puedes cambiar." />
+              <Field
+                label="Próxima revisión"
+                type="date"
+                min={today}
+                value={nextOn}
+                onChange={(event) => setNextOn(event.target.value)}
+                hint="Cada 14 días por defecto; la puedes cambiar."
+              />
             </Card>
             <Alert error={error} />
-            <Button type="button" className="min-h-11" disabled={busy} onClick={() => void finish()}>
-              {busy ? 'Guardando…' : 'Terminar'}
-            </Button>
+            {balanceDone ? (
+              <Button type="button" className="min-h-11" disabled={busy} onClick={() => void finish(progressPath(userId))}>
+                {busy ? 'Guardando…' : 'Terminar'}
+              </Button>
+            ) : (
+              <Card>
+                <div className="flex items-start gap-3">
+                  <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-primary text-label font-bold text-primary">
+                    2
+                  </span>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <h2 className="text-section">Te queda la segunda parte</h2>
+                    <p className="text-muted-foreground">Cómo han ido las últimas 4 semanas y cómo te has encontrado. Son 2 minutos.</p>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Button type="button" className="min-h-11" disabled={busy} onClick={() => void finish(progressBalancePath())}>
+                    {busy ? 'Guardando…' : 'Ver cómo ha ido'}
+                  </Button>
+                  <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void finish(progressPath(userId))}>
+                    Ahora no
+                  </Button>
+                </div>
+                <p className="text-label font-normal text-muted-foreground">Si lo dejas, te espera en la tarjeta «Revisión» de Progreso.</p>
+              </Card>
+            )}
           </>
         )}
       </div>
-      <LeaveGuard when={() => dirty} question="¿Salir de la revisión sin guardar las medidas?" />
+      <LeaveGuard
+        when={() => started && !finished.current}
+        question="¿Salir de la revisión?"
+        detail="Lo que has apuntado se queda en este móvil como borrador de hoy. Podrás seguir donde lo dejaste."
+        className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md"
+      />
     </>
+  )
+}
+
+function Tick({ done, detail, children }: { done: boolean; detail?: string; children: string }) {
+  return (
+    <li className="flex items-start gap-2.5">
+      {done && <Check className="mt-0.5 size-5 shrink-0 text-primary" strokeWidth={2.4} aria-hidden />}
+      <span className="flex min-w-0 flex-col">
+        <span>{children}</span>
+        {detail && <span className="text-label font-normal text-muted-foreground">{detail}</span>}
+      </span>
+    </li>
   )
 }
 

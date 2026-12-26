@@ -11,11 +11,10 @@ import { FoldSection } from '@/components/FoldSection'
 import { LOCATION_LABEL, options, type StorageLocation } from '@/lib/catalogLabels'
 import { isValidISODate, isoWeekday, mondayOf, todayISO } from '@/lib/dates'
 import { purchaseAmountText } from '@/lib/purchaseRounding'
-import { computeNeeds } from '@/lib/shoppingNeeds'
+import { shoppingNeedsFor } from '@/lib/shoppingAssemble'
 import type { ListScope } from '@/lib/shoppingRange'
 import { storeLines, storeMoves, splitStoreLines, type StoreLine } from '@/lib/shoppingStore'
 import { loadShoppingStatic, loadShoppingStock, type ShoppingStatic, type ShoppingStock } from '@/lib/shoppingWeek'
-import { preparedByDish } from '@/lib/stockView'
 import { shoppingPath } from '@/routes/paths'
 import { PacksFold } from '../stock/PacksFold'
 import { PlanLoadError } from '../plan/PlanLoadError'
@@ -84,12 +83,7 @@ export function StoreShoppingPage() {
   const ready = statics?.monday === monday && statics.scope === scope && stock?.monday === monday && stock.scope === scope
   const lines = useMemo(() => {
     if (!ready || !statics || !stock) return null
-    const needs = computeNeeds({
-      days: statics.views,
-      batches: statics.data.plan.batches,
-      prepared: preparedByDish(stock.stock),
-      today: todayISO(),
-    })
+    const needs = shoppingNeedsFor(statics, stock, todayISO())
     const foods = new Map(statics.data.foods.map((food) => [food.id, food]))
     return storeLines({ purchases: stock.purchases, foods, needs, today: todayISO() })
   }, [ready, statics, stock])

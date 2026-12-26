@@ -30,9 +30,16 @@ describe('fitNow', () => {
     expect(proposals.map((item) => [item.foodName, item.amount, item.unit, item.reason])).toEqual([
       ['Atún claro', '2', 'latas', 'Sobran 3 latas'],
       ['Queso fresco batido', '250', 'g', 'Sobran 900 g'],
-      // Sin proteína que aportar, una sola ración.
-      ['Plátano', '1', 'ud', 'Sobran 3 plátanos'],
     ])
+  })
+
+  it('si falta proteína solo propone fuentes de proteína; si solo faltan kcal, vale cualquiera', () => {
+    const bread = makeFood('f-pan', 'Pan integral', 240, 9, 41, 3)
+    const peanut = makeFood('f-cacahuete', 'Crema de cacahuete', 600, 25, 12, 50)
+    const all = [bread, peanut, banana]
+    const input = { surplus: new Map(all.map((food) => left(food, 300))), candidates: new Set(all.map((food) => food.id)), foods: new Map(all.map((food) => [food.id, food])), shakeFoodId: null, today: DAY }
+    expect(fitNow({ ...input, shortfall: short }).proposals).toEqual([])
+    expect(fitNow({ ...input, shortfall: { ...short, proteinLow: false } }).proposals).toHaveLength(3)
   })
 
   it('no pasa de lo que sobra ni de las kcal que caben', () => {

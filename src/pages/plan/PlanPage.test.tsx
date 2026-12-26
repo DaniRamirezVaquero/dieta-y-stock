@@ -93,9 +93,12 @@ function setup(url = `/plan?semana=${MONDAY}`) {
 
 type User = ReturnType<typeof userEvent.setup>
 const cardFor = (meal: string) => screen.getByRole('heading', { name: meal }).closest<HTMLElement>('[data-slot=card]')!
-// El chip de «fuera» de una comida (se llama como su resumen) y el «⋯» de su tarjeta.
+// El chip de «fuera» de una comida (solo con alguien fuera) y el «⋯» de su tarjeta.
 const awayChip = (meal: string) => within(cardFor(meal)).getByRole('button', { name: /(en casa|fuera)$/ })
-const openAway = (user: User, meal: string) => user.click(awayChip(meal))
+const openAway = async (user: User, meal: string) => {
+  await user.click(within(cardFor(meal)).getByRole('button', { name: /^Más acciones: / }))
+  await user.click(screen.getByRole('menuitem', { name: 'Quién está fuera' }))
+}
 const menuButton = (name: RegExp | string) => screen.findByRole('button', { name })
 async function pickFromMenu(user: User, name: RegExp | string, item: RegExp | string) {
   await user.click(await menuButton(name))
@@ -143,28 +146,41 @@ describe('PlanPage carga', () => {
     expect(screen.getByRole('radio', { name: 'Tostada' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Yogur' })).not.toBeChecked()
     expect(screen.getByText('hoy')).toBeInTheDocument()
-    // Sin nadie fuera solo se ve el chip: los interruptores están plegados.
-    expect(screen.getAllByRole('button', { name: 'Los dos en casa' })).toHaveLength(3)
+    // Sin nadie fuera no hay chip ni interruptores: se abren desde el «⋯».
+    expect(screen.queryByRole('button', { name: /(en casa|fuera)$/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Daniel fuera' })).not.toBeInTheDocument()
   })
   it('«Para la nevera» lleva a la hoja de la semana que se está viendo', async () => {
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Tostada' })
-    expect(screen.getByRole('link', { name: 'Para la nevera' })).toHaveAttribute('href', `/plan/imprimir?semana=${MONDAY}`)
+    expect(screen.getByRole('link', { name: 'Nevera' })).toHaveAttribute('href', `/plan/imprimir?semana=${MONDAY}`)
     await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
-    expect(screen.getByRole('link', { name: 'Para la nevera' })).toHaveAttribute('href', '/plan/imprimir?semana=2026-11-09')
+    expect(screen.getByRole('link', { name: 'Nevera' })).toHaveAttribute('href', '/plan/imprimir?semana=2026-11-09')
   })
   it('sin dieta ofrece importarla', async () => {
     diets = []
     setup()
     expect(await screen.findByText('No hay dieta para esta semana')).toBeInTheDocument()
-    const links = screen.getAllByRole('link', { name: 'Importar dieta' })
-    expect(links).toHaveLength(2)
-    links.forEach((link) => expect(link).toHaveAttribute('href', '/mas/dietas/importar'))
+    expect(screen.getByRole('link', { name: 'Importar dieta' })).toHaveAttribute('href', '/mas/dietas/importar')
+    expect(screen.queryByRole('link', { name: 'Nevera' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ver la última dieta' })).not.toBeInTheDocument()
   })
-  it('la cabecera del plan lleva el botón «Importar dieta» aunque haya comidas', async () => {
+  it('con dieta para rato no enseña «Importar dieta» y la línea lleva a la dieta actual', async () => {
+    diets = [{ ...weekDiet('2026-11-02'), rotationWeeks: 2 }]
     setup()
     await screen.findByRole('radio', { name: 'Tostada' })
+    expect(screen.queryByRole('link', { name: 'Importar dieta' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Dieta actual.*semana 1, hasta el 15 de noviembre/ })).toHaveAttribute(
+      'href',
+      `/mas/dietas/${diets[0].id}`,
+    )
+  })
+  it('con 3 días o menos ofrece importar la nueva', async () => {
+    vi.setSystemTime(new Date(2026, 10, 5, 12))
+    diets = [weekDiet('2026-11-02')]
+    setup()
+    expect(await screen.findByText('La dieta acaba el domingo 8 de noviembre')).toBeInTheDocument()
+    expect(screen.getByText(/Quedan 3 días/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Importar dieta' })).toHaveAttribute('href', '/mas/dietas/importar')
   })
   it('avisa si no se puede cargar y deja reintentar', async () => {
@@ -198,7 +214,7 @@ describe('PlanPage carga', () => {
 })
 
 describe('PlanPage cabecera', () => {
-  const tools = () => screen.getByRole('button', { name: 'Herramientas de la semana' })
+  const tools = () => screen.getByRole('button', { name: 'Más acciones del plan' })
 
   it('no lleva subtítulo de dieta, ni el bloque «Semana» ni el resumen de la semana', async () => {
     setup()
@@ -210,16 +226,26 @@ describe('PlanPage cabecera', () => {
     expect(screen.queryByRole('button', { name: 'Fuera varios días' })).not.toBeInTheDocument()
   })
 
-  it('el menú «Herramientas de la semana» enlaza a cada herramienta de esa semana', async () => {
+  it('el «⋯» de Plan enlaza a cada herramienta de esa semana', async () => {
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Tostada' })
     await user.click(tools())
     const items = screen.getAllByRole('menuitem')
-    expect(items.map((item) => item.textContent)).toEqual(['Fuera varios días', 'Fuera cada semana', 'Copiar de otra semana'])
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Fuera varios días',
+      'Fuera cada semana',
+      'Copiar de otra semana',
+      'Elegir opciones',
+      'Opciones propias',
+      'Importar dieta',
+    ])
     expect(items.map((item) => item.getAttribute('href'))).toEqual([
       `/plan/semana?semana=${MONDAY}&abrir=fuera`,
       `/plan/semana?semana=${MONDAY}&abrir=reglas`,
       `/plan/semana?semana=${MONDAY}&abrir=copiar`,
+      `/mas/dietas/${diets[0].id}/opciones`,
+      '/mas/opciones-propias',
+      '/mas/dietas/importar',
     ])
   })
 
@@ -289,28 +315,26 @@ describe('PlanPage elegir opción y fuera', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar')
     expect(screen.getByRole('radio', { name: 'Tostada' })).toBeChecked()
   })
-  it('marca y desmarca a una persona fuera', async () => {
+  it('marca y desmarca a una persona fuera desde el «⋯»; el chip solo sale si alguien falta', async () => {
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Tostada' })
-    const chip = awayChip('Desayuno')
-    expect(chip).toHaveAttribute('aria-expanded', 'false')
     await openAway(user, 'Desayuno')
-    expect(chip).toHaveAttribute('aria-expanded', 'true')
-    expect(chip).toHaveAttribute('aria-controls', screen.getByRole('group', { name: /^Quién está fuera: desayuno/ }).parentElement!.id)
+    expect(screen.getByRole('checkbox', { name: 'Daniel fuera' })).toHaveFocus()
     await user.click(screen.getByRole('checkbox', { name: 'Daniel fuera' }))
     expect(mocks.setAway).toHaveBeenCalledWith('h1', { date: MONDAY, meal: 'breakfast', userId: 'u1' }, true)
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Daniel fuera' })).toBeChecked())
-    // El chip lo refleja y conserva el foco al plegar y desplegar.
-    expect(chip).toHaveTextContent('Daniel fuera')
+    await waitFor(() => expect(awayChip('Desayuno')).toHaveTextContent('Daniel fuera'))
+    const chip = awayChip('Desayuno')
+    expect(chip).toHaveAttribute('aria-expanded', 'true')
+    expect(chip).toHaveAttribute('aria-controls', screen.getByRole('group', { name: /^Quién está fuera: desayuno/ }).parentElement!.id)
+    await user.click(chip)
+    expect(chip).toHaveFocus()
+    expect(screen.queryByRole('checkbox', { name: 'Daniel fuera' })).not.toBeInTheDocument()
+    await user.click(chip)
     await user.click(screen.getByRole('checkbox', { name: 'Daniel fuera' }))
     await waitFor(() =>
       expect(mocks.setAway).toHaveBeenLastCalledWith('h1', { date: MONDAY, meal: 'breakfast', userId: 'u1' }, false),
     )
-    await waitFor(() => expect(chip).toHaveTextContent('Los dos en casa'))
-    await user.click(awayChip('Desayuno'))
-    expect(chip).toHaveFocus()
-    expect(chip).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('checkbox', { name: 'Daniel fuera' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /(en casa|fuera)$/ })).not.toBeInTheDocument())
   })
   it('el chip resume quién está fuera: uno, los dos', async () => {
     const { user } = setup()
@@ -320,6 +344,7 @@ describe('PlanPage elegir opción y fuera', () => {
     await waitFor(() => expect(awayChip('Desayuno')).toHaveTextContent('Ana fuera'))
     await user.click(screen.getByRole('checkbox', { name: 'Daniel fuera' }))
     await waitFor(() => expect(awayChip('Desayuno')).toHaveTextContent('Los dos fuera'))
+    expect(within(cardFor('Desayuno')).getByText('No se planifica ni se compra.')).toBeInTheDocument()
   })
   it('si falla marcar fuera, lo deshace', async () => {
     mocks.setAway.mockResolvedValue(failed('Esa persona ya no está en la casa.'))
@@ -875,7 +900,11 @@ describe('PlanPage «Para toda la semana»', () => {
     const card = cardFor('Desayuno')
     await user.click(within(card).getByRole('button', { name: MENU }))
     const items = within(screen.getByRole('menu')).getAllByRole('menuitem')
-    expect(items.map((item) => item.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Para toda la semana «Yogur»', 'Añadir opción'])
+    expect(items.map((item) => item.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Quién está fuera',
+      'Para toda la semana «Yogur»',
+      'Añadir opción',
+    ])
     expect(within(card).getByRole('button', { name: 'Distinta para cada uno' })).toBeInTheDocument()
   })
 
@@ -955,13 +984,12 @@ describe('PlanPage «Para toda la semana»', () => {
     expect(mocks.savePlan).not.toHaveBeenCalled()
   })
 
-  it('en una semana pasada no sale en el menú', async () => {
+  it('en una semana pasada las comidas no llevan menú: solo se miran', async () => {
     vi.setSystemTime(new Date(2026, 10, 12, 12))
-    const { user } = setup()
-    await screen.findByRole('radio', { name: 'Tostada' })
-    await user.click(await menuButton(MENU))
-    expect(screen.queryByRole('menuitem', { name: WHOLE })).not.toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Añadir opción' })).toBeInTheDocument()
+    setup()
+    expect(await screen.findByText('Este día ya pasó: aquí solo se mira.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: MENU })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
   })
 
   it('si ya está toda la semana lo dice sin guardar', async () => {
@@ -1360,13 +1388,12 @@ describe('PlanPage opciones propias', () => {
     expect(router.state.location.search).toBe(`?semana=${MONDAY}`)
   })
 
-  it('una comida libre no lleva «⋯», pero sí el chip de «fuera»', async () => {
+  it('una comida libre solo ofrece decir quién está fuera', async () => {
     const { user } = setup()
     await addButton()
 
     await user.click(screen.getByRole('button', { name: /^sáb/i }))
 
-    expect(screen.queryByRole('button', { name: /^Más acciones: cena/ })).not.toBeInTheDocument()
     expect(within(cardFor('Cena')).getByText('Comida libre')).toBeInTheDocument()
     await openAway(user, 'Cena')
     await user.click(screen.getByRole('checkbox', { name: 'Ana fuera' }))
@@ -1412,7 +1439,7 @@ describe('PlanPage cantidades por opción', () => {
       realSlot('snack', [realOption('Yogur', [foodItem(FOODS.yogur, 250)]), realOption('Zanahoria', [foodItem(FOODS.zanahoria, 20)])]),
     ])
 
-  it('cada opción enseña la proteína y kcal de quien mira, el stock y avisa de la muy baja sin bloquearla', async () => {
+  it('cada opción enseña la proteína y kcal de cada persona, el stock y avisa de la muy baja sin bloquearla', async () => {
     diets = [realDiet()]
     mocks.fetchDayData.mockResolvedValue(ok(dayData()))
     const { user } = setup()
@@ -1420,12 +1447,54 @@ describe('PlanPage cantidades por opción', () => {
     const yogur = within(snack).getByText('Yogur').closest('label')!
     const carrot = within(snack).getByText('Zanahoria').closest('label')!
     await waitFor(() => expect(yogur).toHaveTextContent(/\d+ g proteína · \d+ kcal/))
-    expect(yogur).toHaveTextContent(/falta Yogur natural/)
-    expect(yogur).not.toHaveTextContent('muy baja')
-    expect(carrot).toHaveTextContent('muy baja en proteína')
+    expect(yogur).toHaveTextContent(/Falta Yogur natural/)
+    expect(yogur).not.toHaveTextContent('Muy baja')
+    expect(carrot).toHaveTextContent('Muy baja en proteína')
     // La muy baja (la del turno de hoy) se puede dejar y la otra elegir, igual que sin avisos.
     expect(within(carrot).getByRole('radio')).toBeChecked()
     await user.click(within(yogur).getByRole('radio'))
     await waitFor(() => expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: MONDAY, meal: 'snack', optionId: 'o-Yogur' }], []))
+  })
+})
+
+describe('PlanPage lo terminado (solo lectura)', () => {
+  const log = (userId: string, kcal: number, status: 'eaten' | 'away' = 'eaten') => ({
+    userId,
+    status,
+    awaySize: null,
+    macros: { kcal, protein: 1, carbs: 1, fat: 1 },
+  })
+  const withConfirmations = (confirmations: PlanWeek['confirmations']) =>
+    mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) =>
+      ok({ ...planWeek(monday, diets, records), confirmations }),
+    )
+
+  it('una comida confirmada por todos se ve terminada y «Corregir» abre Hoy', async () => {
+    withConfirmations([{ date: MONDAY, meal: 'breakfast', missing: [], logs: [log('u1', 420), log('u2', 310)] }])
+    setup()
+    expect(await screen.findByText('Confirmada')).toBeInTheDocument()
+    const card = cardFor('Desayuno')
+    expect(card).toHaveTextContent('comió · 420 kcal')
+    expect(within(card).queryByRole('radio')).not.toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: /^Corregir lo que comimos/ })).toHaveAttribute('href', '/?comida=breakfast&vista=casa')
+  })
+
+  it('con solo una persona confirmada la comida sigue abierta', async () => {
+    withConfirmations([{ date: MONDAY, meal: 'breakfast', missing: [], logs: [log('u1', 420)] }])
+    setup()
+    expect(await screen.findByRole('radio', { name: 'Tostada' })).toBeInTheDocument()
+    expect(screen.queryByText('Confirmada')).not.toBeInTheDocument()
+  })
+
+  it('un día pasado sin registrar ofrece apuntarlo en Hoy ese día', async () => {
+    vi.setSystemTime(new Date(2026, 10, 3, 12))
+    const { user } = setup()
+    await screen.findByRole('heading', { name: 'Martes 3 nov' })
+    await user.click(screen.getByRole('button', { name: /^Lunes 2 nov/ }))
+    expect(screen.getAllByText('Sin registrar')).toHaveLength(3)
+    expect(within(cardFor('Desayuno')).getByRole('link', { name: /^Apuntar lo que comimos/ })).toHaveAttribute(
+      'href',
+      `/?dia=${MONDAY}&comida=breakfast&vista=casa`,
+    )
   })
 })

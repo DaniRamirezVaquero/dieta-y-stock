@@ -1,5 +1,5 @@
 import { LOAD_FAILED } from '@/lib/catalogErrors'
-import { addDays } from '@/lib/dates'
+import { addDays, daysBetween, mondayOf } from '@/lib/dates'
 import { fetchDiet, fetchDiets } from '@/lib/diets'
 import { fetchDishes } from '@/lib/dishes'
 import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
@@ -31,26 +31,41 @@ export type ShoppingStatic = {
   range: ListRange
   data: DayData
   views: Array<{ date: string; view: DayView }>
+  // Los días de hoy a la víspera de una semana futura: lo que se coma hasta entonces ya no estará en casa.
+  before?: Array<{ date: string; view: DayView }>
+  // La semana siguiente a la lista: de ella solo entran las tandas que se cocinan antes.
+  after?: Array<{ date: string; view: DayView }>
 }
 export type ShoppingStock = { stock: StockItem[]; purchases: WeekPurchase[]; presence: Map<string, FoodPresence>; extras: ShoppingExtra[]; skips: ShoppingSkip[] }
+
+// Hasta cuántos días después de la lista puede comerse una tanda cocinada dentro de ella.
+const OVERFLOW_DAYS = 7
+
+const datesBetween = (from: string, to: string): string[] =>
+  from > to ? [] : Array.from({ length: daysBetween(from, to) + 1 }, (_, index) => addDays(from, index))
 
 async function loadDietRange(householdId: string, monday: string, today: string, scope: ListScope) {
   const { data: diets } = await fetchDiets(householdId)
   if (!diets) return null
   const range = listRange(diets, monday, today, scope)
-  const ids = [...new Set(range.mondays.flatMap((m) => relevantDietIds(diets, m)))]
+  // Una semana que aún no ha empezado mira también lo que se comerá hasta ella.
+  const first = monday > mondayOf(today) ? mondayOf(today) : monday
+  const last = range.dates.length > 0 ? addDays(range.end, OVERFLOW_DAYS) : range.end
+  const mondays: string[] = []
+  for (let week = first; week <= last; week = addDays(week, 7)) mondays.push(week)
+  const ids = [...new Set(mondays.flatMap((m) => relevantDietIds(diets, m)))]
   const [plan, confirmations, additions, extraMeals, swaps, compensations, ...details] = await Promise.all([
-    fetchPlanRange(householdId, monday, range.end),
+    fetchPlanRange(householdId, first, last),
     // Solo hoy: la lista no mira días pasados y los futuros aún no se pueden apuntar.
     fetchMealConfirmations(householdId, today, today),
     // Un batido movido cambia a qué comida sustituye (fase 46). Si falla, la lista sale con el plan.
-    fetchMealAdditions(householdId, today, range.end),
+    fetchMealAdditions(householdId, today, last),
     // Las puntuales con alimentos de casa pendientes entran en la lista. Si falla, la lista sale con el plan.
-    fetchExtraMeals(householdId, today, range.end),
+    fetchExtraMeals(householdId, today, last),
     // Sin ellos, la lista pide lo que dice la dieta.
     fetchFoodSwaps(householdId),
     // Aligerar solo deja sobras: la lista pide las cantidades nuevas, nunca más.
-    fetchCompensations(householdId, today, range.end),
+    fetchCompensations(householdId, today, last),
     ...ids.map((id) => fetchDiet(id)),
   ])
   return { diets, range, plan, confirmations, additions, extraMeals, swaps, compensations, details }
@@ -105,8 +120,12 @@ export async function loadShoppingStatic(
     lightenings: asDropped(compensations.data.lightenings),
   }
   try {
-    const views = range.dates.map((date) => ({ date, view: buildDayView(data, date) }))
-    return { data: { monday, scope, range, data, views }, error: null }
+    const viewsOf = (dates: string[]) => dates.map((date) => ({ date, view: buildDayView(data, date) }))
+    const start = range.dates[0]
+    const views = viewsOf(range.dates)
+    const before = viewsOf(start ? datesBetween(today, addDays(start, -1)) : [])
+    const after = viewsOf(start ? datesBetween(addDays(range.end, 1), addDays(range.end, OVERFLOW_DAYS)) : [])
+    return { data: { monday, scope, range, data, views, before, after }, error: null }
   } catch {
     return failure(LOAD_FAILED)
   }

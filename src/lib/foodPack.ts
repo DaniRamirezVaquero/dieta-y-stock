@@ -15,9 +15,20 @@ export function foodPack(food: Food | undefined): Pack | null {
   return product && grams !== null ? { grams, name: purchaseUnitName(product) } : null
 }
 
+const PIECE_UNIT = /^(ud|uds|unidad|pieza)\b/i
+
+// Suelto (al peso o por piezas) y sin caducidad al abrirlo: no hay envase que abrir. Espejo de private.food_is_loose.
+export function isLooseFood(food: Food | undefined): boolean {
+  if (!food || food.openDays !== null || food.openUnitId) return false
+  if (food.purchaseUnitId === null) return food.purchaseStepG !== null
+  const unit = food.units.find((candidate) => candidate.id === food.purchaseUnitId)
+  return unit !== undefined && PIECE_UNIT.test(unit.name)
+}
+
 // Bug 49 B: lo que se abre al gastar de un lote cerrado. Con unidad suelta (la lata del pack) es esa unidad; sin ella,
 // el envase entero. Espejo de la unidad que usan private.consume_food y private.open_stock_item.
 export function foodOpenGrams(food: Food | undefined): number | undefined {
+  if (isLooseFood(food)) return undefined
   const unit = food?.openUnitId ? food.units.find((candidate) => candidate.id === food.openUnitId) : undefined
   return unit?.grams ?? foodPack(food)?.grams
 }

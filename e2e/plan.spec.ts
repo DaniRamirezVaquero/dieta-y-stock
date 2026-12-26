@@ -2,16 +2,17 @@ import { expect, test, type Page } from '@playwright/test'
 import { createHousehold, currentMonday, importDietStartingToday, pickOption, signUp } from './helpers.js'
 
 const dayButton = (page: Page, weekday: string) => page.getByRole('button', { name: new RegExp(`^${weekday}`) })
-// «Herramientas de la semana» (⋯ de la cabecera) lleva a la pantalla «Semana» con esa herramienta abierta.
+// El «⋯» de la cabecera de Plan lleva a la pantalla «Semana» con esa herramienta abierta.
 const openWeekTool = async (page: Page, tool: string) => {
-  await page.getByRole('button', { name: 'Herramientas de la semana' }).click()
+  await page.getByRole('button', { name: 'Más acciones del plan' }).click()
   await page.getByRole('menuitem', { name: tool }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Semana' })).toBeVisible()
 }
 const mealCard = (page: Page, meal: string) =>
   page.locator('[data-slot=card]').filter({ has: page.getByRole('heading', { name: meal, exact: true }) })
 
-// El chip de «fuera» de una comida se llama como su resumen («En casa», «Daniel fuera»…) y despliega los interruptores.
+// El chip de «fuera» (solo si alguien falta) se llama como su resumen y despliega los interruptores; sin nadie fuera,
+// se abren desde el «⋯» de la comida.
 const awayChip = (page: Page, meal: string) => mealCard(page, meal).getByRole('button', { name: /(en casa|fuera)$/i })
 
 test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({ page }, testInfo) => {
@@ -41,7 +42,8 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
 
   // 4. El miércoles Daniel cena fuera: esa comida deja de tener raciones
   await dayButton(page, 'Miércoles').click()
-  await awayChip(page, 'Cena').click()
+  await mealCard(page, 'Cena').getByRole('button', { name: /^Más acciones: cena/ }).click()
+  await page.getByRole('menuitem', { name: 'Quién está fuera' }).click()
   await mealCard(page, 'Cena').getByRole('checkbox', { name: 'Daniel fuera' }).check()
   await expect(awayChip(page, 'Cena')).toHaveText('Daniel fuera')
   await expect(page.getByText(/Sale 4 veces/)).toBeVisible()
@@ -85,7 +87,7 @@ test('planifica una semana: opciones, fuera, tanda, copiar y deshacer', async ({
   await page.goBack()
   await dayButton(page, 'Lunes').click()
   await expect(page.getByRole('radio', { name: /^Yogur con plátano/ })).toBeChecked()
-  await expect(awayChip(page, 'Desayuno')).toHaveText('En casa')
+  await expect(awayChip(page, 'Desayuno')).toHaveCount(0)
 
   // 8. Deshacer la tanda vuelve a proponerla
   await page.getByRole('button', { name: 'Semana anterior' }).click()
@@ -143,6 +145,8 @@ test('elige la semana de la dieta para retomarla y las siguientes siguen el orde
 
 test('añade una opción propia, queda elegida y se puede elegir otro día', async ({ page }, testInfo) => {
   const stamp = `${testInfo.project.name}-${Date.now()}`
+  // Lunes por la mañana: un día que ya pasó se ve de solo lectura.
+  await page.clock.setFixedTime(new Date(`${currentMonday()}T09:00:00`))
   await signUp(page, `propia+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
   await page.getByRole('link', { name: 'Más' }).click()
@@ -175,6 +179,8 @@ test('añade una opción propia, queda elegida y se puede elegir otro día', asy
 
 test('los desayunos marcados se turnan solos y «Cambiar desayuno» guarda o vuelve al turno', async ({ page }, testInfo) => {
   const stamp = `${testInfo.project.name}-${Date.now()}`
+  // Lunes por la mañana: un día que ya pasó se ve de solo lectura.
+  await page.clock.setFixedTime(new Date(`${currentMonday()}T09:00:00`))
   await signUp(page, `turno+${stamp}@test.local`)
   await createHousehold(page, 'Casa de Daniel', 'Daniel')
   await page.getByRole('link', { name: 'Más' }).click()
@@ -231,7 +237,7 @@ test('«Para la nevera» enseña la semana que se está viendo en «Plan»', asy
   await importDietStartingToday(page, currentMonday())
 
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
-  await page.getByRole('link', { name: 'Para la nevera' }).click()
+  await page.getByRole('link', { name: 'Nevera' }).click()
   await expect(page).toHaveURL(new RegExp(`/plan/imprimir\\?semana=${currentMonday()}`))
   await expect(page.getByRole('heading', { name: 'Para la nevera' })).toBeVisible()
   const table = page.getByRole('table')

@@ -75,13 +75,13 @@ describe('AddedRows', () => {
     expect(screen.queryByText('+ Batido')).not.toBeInTheDocument()
   })
 
-  // En «Casa» la fila vive en media pantalla: la cantidad y el «⋯» bajan de línea antes que partir «Batido» letra a letra.
-  it('en un hueco estrecho baja la cantidad de línea en lugar de partir «+ Batido»', () => {
+  it('la cantidad cierra la fila, a la derecha del «⋯», sin partir «+ Batido»', () => {
     render(<AddedRows person={personWith([shake], false)} meal="breakfast" catalog={catalog} additions={api()} />)
     const label = screen.getByText('+ Batido')
     expect(label).toHaveClass('whitespace-nowrap')
-    const row = screen.getByRole('button', { name: 'Opciones de Batido' }).closest('div.flex-wrap')
+    const row = label.closest('div')
     expect(row).toContainElement(label)
+    expect(row?.lastElementChild).toHaveTextContent(/g$/)
   })
 
   it('no pinta nada en una comida sin añadidos', () => {

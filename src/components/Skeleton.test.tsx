@@ -55,6 +55,7 @@ describe('esqueletos de carga (mejora 89)', () => {
     expect(cards.length).toBe(5)
     expect(ref).toHaveBeenCalledWith(cards[3])
     expect(cards[3].className).toContain('shadow-ahora')
+    expect(cards[3].querySelectorAll('[data-skeleton-panel]').length).toBe(1)
     expect(container.querySelectorAll('.shadow-ahora').length).toBe(1)
   })
 

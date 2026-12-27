@@ -96,7 +96,7 @@ type MealCardProps = {
   celebrating?: { phase: 'cover' | 'fold' | 'bars'; onEnd: () => void }
 }
 
-// Componente de firma «Comida»: la hora, el plato y, lado a lado, lo que le toca a cada persona.
+// Componente de firma «Comida»: la hora, el plato y, un panel debajo de otro, lo que le toca a cada persona.
 export function MealCard({
   entry,
   menu,
@@ -344,7 +344,7 @@ export function MealCard({
               />
             </>
           ) : emptyNoPlan && shownLogs.length === 0 ? null : (
-            <div className={cn('grid gap-2', people.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
+            <div className="flex flex-col gap-2">
               {people.map((item) => (
                 <MealPanel
                   key={item.member.userId}

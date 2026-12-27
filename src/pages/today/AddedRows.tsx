@@ -1,5 +1,5 @@
 import { GlassWater, Plus } from 'lucide-react'
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { RowMenu } from '@/components/RowMenu'
 import { todayISO } from '@/lib/dates'
@@ -64,42 +64,40 @@ export function AddedRows({ person, meal, catalog, additions, shakeAction, missi
     // El batido que sustituye a la comida no se suma a nada: sin «+».
     const alone = person.portions?.meals[meal]?.replacedByShake
     return (
-      <Fragment key={addition.id}>
-        {/* En media pantalla («Casa») la cantidad baja de línea antes que partir el nombre. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-1">
-          <span className="flex min-w-0 items-center gap-1 text-body">
+      <div key={addition.id}>
+        {/* El «⋯» va antes de la cantidad para que esta quede a la derecha, alineada con las demás líneas. */}
+        <div className="flex items-center gap-1">
+          <span className="flex min-w-0 flex-1 items-center gap-1 text-body">
             {isShake ? <GlassWater className="size-4 shrink-0 self-center" strokeWidth={1.9} aria-hidden /> : null}
             <span className={isShake ? 'whitespace-nowrap' : 'min-w-0 break-words'}>
               {isShake ? (alone ? 'Batido' : '+ Batido') : `+ ${name}`}
             </span>
           </span>
-          <span className="ml-auto flex shrink-0 items-center">
-            {/* El batido va siempre en gramos. */}
-            <Quantity {...amountOf(isShake ? undefined : food, addition.grams)} />
-            <RowMenu
-              name={name}
-              label={`Opciones de ${name}`}
-              items={[
-                ...(isShake && addition.proposed && recalc && recalc.grams !== null
-                  ? [
-                      {
-                        label: `Recalcular a ${formatDecimal(recalc.grams, 0)} g`,
-                        srName: '',
-                        onSelect: () => additions.resize({ name: displayName, meal }, addition, recalc.grams as number),
-                      },
-                    ]
-                  : []),
-                {
-                  label: removeLabel,
-                  onSelect: () => additions.remove({ name: displayName, meal }, addition, name),
-                  destructive: !replaces,
-                },
-              ]}
-            />
-          </span>
+          <RowMenu
+            name={name}
+            label={`Opciones de ${name}`}
+            items={[
+              ...(isShake && addition.proposed && recalc && recalc.grams !== null
+                ? [
+                    {
+                      label: `Recalcular a ${formatDecimal(recalc.grams, 0)} g`,
+                      srName: '',
+                      onSelect: () => additions.resize({ name: displayName, meal }, addition, recalc.grams as number),
+                    },
+                  ]
+                : []),
+              {
+                label: removeLabel,
+                onSelect: () => additions.remove({ name: displayName, meal }, addition, name),
+                destructive: !replaces,
+              },
+            ]}
+          />
+          {/* El batido va siempre en gramos. */}
+          <Quantity {...amountOf(isShake ? undefined : food, addition.grams)} />
         </div>
-        {isShake && shakeAction}
-      </Fragment>
+        {isShake && shakeAction && <div className="flex flex-col">{shakeAction}</div>}
+      </div>
     )
   })
 }
@@ -118,16 +116,14 @@ export function LoggedAddedRows({ items, catalog, shakeFoodId, alone }: LoggedPr
     const food = catalog.foods.get(item.foodId)
     const isShake = item.foodId === shakeFoodId
     return (
-      <div key={item.key} className="flex flex-wrap items-baseline justify-between gap-x-1">
+      <div key={item.key} className="flex items-baseline justify-between gap-3">
         <span className="flex min-w-0 items-center gap-1 text-body">
           {isShake ? <GlassWater className="size-4 shrink-0 self-center" strokeWidth={1.9} aria-hidden /> : null}
           <span className={isShake ? 'whitespace-nowrap' : 'min-w-0 break-words'}>
             {isShake ? (alone ? 'Batido' : '+ Batido') : `+ ${food?.name ?? 'Alimento'}`}
           </span>
         </span>
-        <span className="ml-auto">
-          <Quantity {...amountOf(isShake ? undefined : food, item.grams)} />
-        </span>
+        <Quantity {...amountOf(isShake ? undefined : food, item.grams)} />
       </div>
     )
   })
@@ -156,7 +152,7 @@ function shakeFood(view: DayView, person: DayPerson, meal: MealType, confirmatio
 }
 
 // «Añadir batido» (fase 36 C): solo si el día no llega al objetivo de proteína (ofrecido de más se lee como
-// recomendación), con la dosis que cubre lo que falta. El texto visible es corto («Batido · 25 g») porque en «Casa» vive en media pantalla; el lector oye la acción entera.
+// recomendación), con la dosis que cubre lo que falta. El texto visible es corto («Batido · 25 g»); el lector oye la acción entera.
 export function AddShakeButton({ view, person, meal, confirmations, date, now, additions }: ButtonProps) {
   const food = shakeFood(view, person, meal, confirmations, date)
   if (!food || !person.profile || person.status.status !== 'ready') return null

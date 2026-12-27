@@ -2,6 +2,7 @@ import type { Catalog } from '@/lib/dayPortions'
 import { formatDecimal } from '@/lib/decimal'
 import type { ExtraMealPerson } from '@/lib/extraMeals'
 import { MacroParts } from './MacroParts'
+import { PanelLines } from './PanelLines'
 import { PanelShell } from './PanelShell'
 import type { PersonMealState } from './personState'
 import { Quantity } from './Quantity'
@@ -38,14 +39,18 @@ export function ExtraPanel({ person, dayPerson, state, catalog, title, mine, tin
         ) : undefined
       }
     >
-      {estimated
-        ? text !== title && <span className="text-body break-words">{text ?? 'A ojo'}</span>
-        : person.items.map((item) => (
-            <div key={item.foodId} className="flex items-baseline justify-between gap-1">
+      {estimated ? (
+        text !== title && <span className="text-body break-words">{text ?? 'A ojo'}</span>
+      ) : (
+        <PanelLines>
+          {person.items.map((item) => (
+            <div key={item.foodId} className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 text-body break-words">{catalog.foods.get(item.foodId)?.name ?? 'Alimento'}</span>
               <Quantity grams={item.grams} units={null} unitName={null} />
             </div>
           ))}
+        </PanelLines>
+      )}
       {macros && (
         <p className="text-label font-normal tabular-nums text-muted-foreground">
           <MacroParts macros={macros} />

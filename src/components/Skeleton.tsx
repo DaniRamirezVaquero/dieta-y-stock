@@ -130,13 +130,15 @@ function PersonRowSkeleton({ folded }: { folded: boolean }) {
   )
 }
 
-// Tarjeta de comida de Hoy: plegada deja hora y plato; desplegada añade ingredientes y botón.
+// Tarjeta de comida de Hoy: plegada deja hora y plato; desplegada añade un panel por persona, uno debajo de otro, y el botón.
 function MealCardSkeleton({
   expanded = false,
   now = false,
   index,
   ref,
+  panels = 1,
 }: {
+  panels?: number
   expanded?: boolean
   now?: boolean
   index?: number
@@ -151,11 +153,21 @@ function MealCardSkeleton({
       <Bar className="h-[22px] w-2/3" />
       {expanded && (
         <>
-          <div className="flex flex-col gap-1">
-            {[52, 44, 58].map((width) => (
-              <div key={width} className="flex items-center justify-between gap-3 py-0.5">
-                <Bar className="h-[22px]" width={`${width}%`} />
-                <SoftBar className="h-[22px] w-14 shrink-0" />
+          <div className="flex flex-col gap-2">
+            {Array.from({ length: panels }, (_, panel) => (
+              <div key={panel} data-skeleton-panel className="flex flex-col gap-2.5 rounded-inner bg-secondary p-3">
+                <div className="flex items-center gap-2">
+                  <span aria-hidden className="size-7 shrink-0 rounded-full bg-border" />
+                  <Bar className="h-4 w-24" />
+                  <Bar className="ml-auto h-4 w-16" />
+                </div>
+                {[52, 44, 58].map((width) => (
+                  <div key={width} className="flex items-center justify-between gap-3">
+                    <Bar className="h-[22px]" width={`${width}%`} />
+                    <Bar className="h-[22px] w-14 shrink-0" />
+                  </div>
+                ))}
+                <Bar className="h-4 w-32" />
               </div>
             ))}
           </div>
@@ -195,6 +207,7 @@ export function TodaySkeleton({
           <MealCardSkeleton
             key={index}
             index={index}
+            panels={rows}
             expanded={index === nowIndex}
             now={index === nowIndex}
             ref={index === nowIndex ? nowCardRef : undefined}

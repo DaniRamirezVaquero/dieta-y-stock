@@ -967,8 +967,7 @@ describe('TodayPage', () => {
     await expandAll()
 
     const lunch = (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
-    expect(lunch.querySelector('.grid-cols-1')).not.toBeNull()
-    expect(lunch.querySelector('.grid-cols-2')).toBeNull()
+    expect(within(lunch).getAllByRole('group')).toHaveLength(1)
   })
 
   it('si falta el perfil de uno, su aviso lleva icono y enlace', async () => {

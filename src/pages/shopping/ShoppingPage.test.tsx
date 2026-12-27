@@ -90,6 +90,7 @@ const bought = (itemId: string, extra: Partial<WeekPurchase> = {}): WeekPurchase
   location: 'fridge',
   createdAt: '2026-11-02T10:00:00Z',
   grams: 5000,
+  openedOn: null,
   touched: false, moved: false,
   ...extra,
 })

@@ -266,10 +266,10 @@ describe('fetchListPurchases', () => {
     // El envase vacío (s4) y el que no es un alimento (s5) no cuentan; s6 es un paquete numerado (fase 54).
     expect(data).toEqual([
       // s1 solo tiene un cambio de sitio: sigue siendo la compra intacta.
-      { itemId: 's1', foodId: 'f1', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c1', grams: 300, touched: false, moved: true, packed: false },
-      { itemId: 's2', foodId: 'f2', listWeek: '2026-11-16', location: 'freezer', createdAt: 'c2', grams: 150, touched: true, moved: false, packed: false },
-      { itemId: 's3', foodId: 'f3', listWeek: '2026-11-09', location: 'pantry', createdAt: 'c3', grams: 80, touched: true, moved: false, packed: false },
-      { itemId: 's6', foodId: 'f6', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c6', grams: 400, touched: false, moved: false, packed: true },
+      { itemId: 's1', foodId: 'f1', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c1', grams: 300, openedOn: null, touched: false, moved: true, packed: false },
+      { itemId: 's2', foodId: 'f2', listWeek: '2026-11-16', location: 'freezer', createdAt: 'c2', grams: 150, openedOn: null, touched: true, moved: false, packed: false },
+      { itemId: 's3', foodId: 'f3', listWeek: '2026-11-09', location: 'pantry', createdAt: 'c3', grams: 80, openedOn: '2026-11-10', touched: true, moved: false, packed: false },
+      { itemId: 's6', foodId: 'f6', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c6', grams: 400, openedOn: null, touched: false, moved: false, packed: true },
     ])
   })
 

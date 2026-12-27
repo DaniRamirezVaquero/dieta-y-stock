@@ -432,4 +432,22 @@ describe('PendingPage', () => {
     expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
     expect(mocks.fetchMissingShopping).toHaveBeenCalledWith('h1', '2026-11-03', 'u1')
   })
+
+  it('un domingo, si solo falta lo de mañana, la lista es la de la semana siguiente', async () => {
+    vi.setSystemTime(new Date(2026, 11, 27, 19, 0))
+    mocks.fetchMissingShopping.mockResolvedValue({
+      data: {
+        today: [],
+        tomorrow: [{ name: 'Rosada', meal: 'lunch', mode: 'weighed', haveGrams: 0, needGrams: 400 }],
+      },
+      error: null,
+    })
+    setup()
+
+    expect(await screen.findByText('no hay rosada')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver la lista de la compra' })).toHaveAttribute(
+      'href',
+      '/compra?semana=2026-12-28&alcance=dieta',
+    )
+  })
 })

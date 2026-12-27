@@ -45,7 +45,7 @@ const needsOf = (total: FoodNeed[], byWeek: Record<string, FoodNeed[]> = {}): Ne
   peopleWithoutTarget: [],
 })
 const purchase = (extra: Partial<WeekPurchase> = {}): WeekPurchase => ({
-  itemId: 'i1', foodId: 'f1', listWeek: MONDAY, location: 'fridge', createdAt: at(2026, 11, 26), grams: 600, touched: false, moved: false, ...extra,
+  itemId: 'i1', foodId: 'f1', listWeek: MONDAY, location: 'fridge', createdAt: at(2026, 11, 26), grams: 600, openedOn: null, touched: false, moved: false, ...extra,
 })
 
 describe('storeLines', () => {

@@ -202,7 +202,7 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
 
       {!deleting && open && (
         <div id={bodyId} className="flex flex-col gap-2.5">
-          <div className={cn('grid gap-2', shown.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+          <div className="flex flex-col gap-2">
             {shown.map((person) => {
               const dayPerson = byId.get(person.userId)
               return dayPerson ? (

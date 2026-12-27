@@ -24,6 +24,7 @@ import { FixedSummary } from './FixedSummary'
 import { KcalText } from './KcalText'
 import { BackToNormal, type Lightened } from './Lightened'
 import { MacroParts } from './MacroParts'
+import { PanelLines } from './PanelLines'
 import { PanelShell } from './PanelShell'
 import { personMealState } from './personState'
 import { Quantity } from './Quantity'
@@ -103,7 +104,7 @@ function MainRow({ main, eaten, before }: { main: MainPortion; eaten?: number; b
   const was = before !== undefined && before > main.grams ? before : undefined
   const wasUnits = was !== undefined && main.units !== null && main.grams > 0 ? (main.units * was) / main.grams : null
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-1">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
       <span className="min-w-0 text-body break-words">{main.foodName}</span>
       <span className="flex items-baseline gap-1" title={changed ? `Plan: ${formatDecimal(main.grams)} g` : undefined}>
         {changed && (
@@ -115,10 +116,10 @@ function MainRow({ main, eaten, before }: { main: MainPortion; eaten?: number; b
         <Quantity grams={grams} units={units} unitName={main.unitName} />
       </span>
       {main.replaces && (
-        <span className="w-full text-right text-label font-normal break-words text-muted-foreground">en vez de {lowerFirst(main.replaces)}</span>
+        <span className="col-span-2 text-right text-label font-normal break-words text-muted-foreground">en vez de {lowerFirst(main.replaces)}</span>
       )}
       {was !== undefined && (
-        <span className="w-full text-right text-label font-normal tabular-nums text-muted-foreground">
+        <span className="col-span-2 text-right text-label font-normal tabular-nums text-muted-foreground">
           antes{' '}
           <s className="decoration-[1.5px]">
             <Quantity grams={was} units={wasUnits} unitName={main.unitName} plain />
@@ -133,7 +134,7 @@ function MainRow({ main, eaten, before }: { main: MainPortion; eaten?: number; b
 function ShakeRow({ shake, alone, note }: { shake: Pick<ShakePortion, 'grams'>; alone?: boolean; note?: string }) {
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-1">
+      <div className="flex items-baseline justify-between gap-3">
         <span className="flex min-w-0 items-center gap-1 text-body">
           <GlassWater className="size-4 shrink-0 self-center" strokeWidth={1.9} aria-hidden />
           {alone ? 'Batido' : '+ Batido'}
@@ -185,8 +186,8 @@ function takenAddedShake(dayPerson: DayPerson, meal: MenuEntry['meal'], extras: 
   return whey && isByEye(whey) && ate && !leftShakeOut(log, added.foodId) ? added.grams : 0
 }
 
-// Lo planificado de la comida con lo añadido a mano, y las filas de lo añadido: las del plan (con «Añadir batido»
-// debajo) o, ya confirmada, lo que se comió de ellas y lo añadido al confirmar.
+// Lo planificado de la comida con lo añadido a mano, y las filas de lo añadido: las del plan o, ya confirmada, lo que
+// se comió de ellas y lo añadido al confirmar. «Añadir batido» va aparte, bajo las líneas.
 function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: PanelContext) {
   const { view, confirmations, date, now, additions } = extras
   const { userId } = dayPerson.member
@@ -212,14 +213,11 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: PanelContext)
   const planned = withAdditions && leftOut && whey ? addMacros(withAdditions, macrosOfGrams(whey, -leftOut.grams)) : withAdditions
   const macros = log?.macros && planned ? log.macros : planned
   const rows = open ? (
-    <>
       <AddedRows person={dayPerson} meal={entry.meal} catalog={view.catalog} additions={additions}
         shakeAction={move}
         missingWithout={(addition) => missingWithoutAddedShake(view, dayPerson, confirmations, date, addition)}
         recalculate={(addition) => recalculatedDose(view, dayPerson, confirmations, date, addition)}
       />
-      <AddShakeButton view={view} person={dayPerson} meal={entry.meal} confirmations={confirmations} date={date} now={now} additions={additions} />
-    </>
   ) : (
     <LoggedAddedRows
       items={log ? [...eatenAdditions(dayPerson, entry.meal, log), ...addedOnConfirm] : []}
@@ -250,7 +248,10 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: PanelContext)
   ) : (
     planRow
   )
-  return { meal, macros, shakeRow, rows, eaten: log?.detail?.mains }
+  const addShake = open ? (
+    <AddShakeButton view={view} person={dayPerson} meal={entry.meal} confirmations={confirmations} date={date} now={now} additions={additions} />
+  ) : null
+  return { meal, macros, shakeRow, rows, addShake, eaten: log?.detail?.mains }
 }
 
 type PanelProps = {
@@ -260,7 +261,7 @@ type PanelProps = {
   // Cuando no todos comen lo mismo: su plato y lo fijo de su opción (si no tiene ficha).
   dish?: { name: string; struck: boolean }
   fixed?: FixedLine[]
-  // Con dos paneles, lo pendiente deja la cabecera en las kcal.
+  // Con dos personas, lo pendiente no se rotula: la cabecera queda en el nombre y las kcal.
   paired: boolean
 }
 
@@ -298,7 +299,7 @@ export function MealPanel({ entry, dayPerson, context, dish, fixed, paired }: Pa
     return <PanelShell {...shell}>{!isNoPlanDay(dayPerson, view.menu) && <Muted>No sale del stock</Muted>}</PanelShell>
   }
 
-  const { meal, macros, shakeRow, rows, eaten } = addedBits(entry, dayPerson, context)
+  const { meal, macros, shakeRow, rows, addShake, eaten } = addedBits(entry, dayPerson, context)
   const before = beforeOf(entry, dayPerson, context)
   const lightened = dayPerson.lightened?.includes(entry.meal)
   // Si el plato ya es una de sus filas, no se repite encima.
@@ -317,24 +318,26 @@ export function MealPanel({ entry, dayPerson, context, dish, fixed, paired }: Pa
     >
       {!listed && dishLine}
       {isDropped(dayPerson, entry.meal) && <Muted>Quitada</Muted>}
-      {meal?.mains.map((main) => (
-        <MainRow key={main.ingredientId} main={main} eaten={eaten?.[main.ingredientId]} before={before?.get(lineKeyOf(main))} />
-      ))}
-      {meal && macros ? shakeRow : <MissingTarget member={member} status={status} />}
+      <PanelLines>
+        {meal?.mains.map((main) => (
+          <MainRow key={main.ingredientId} main={main} eaten={eaten?.[main.ingredientId]} before={before?.get(lineKeyOf(main))} />
+        ))}
+        {meal && macros && shakeRow && <div>{shakeRow}</div>}
+        {meal && macros && rows}
+      </PanelLines>
+      {meal && macros ? addShake : <MissingTarget member={member} status={status} />}
       {changes.map((line) => (
         <p key={line} className="text-label font-normal break-words text-muted-foreground">
           {line}
         </p>
       ))}
       {fixed && <FixedSummary lines={fixed} />}
-      {meal && macros && (
-        <>
-          {rows}
-          <MacrosLine macros={macros} />
-        </>
-      )}
       {log && lightened && <p className="text-label font-normal text-muted-foreground">Aligerada</p>}
-      <BackToNormal userId={member.userId} meal={entry.meal} light={light} />
+      {/* Las macros y «Volver a lo normal» comparten la última línea; si no caben, el botón baja. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 empty:hidden has-[button]:-my-1">
+        {meal && macros && <MacrosLine macros={macros} />}
+        <BackToNormal userId={member.userId} meal={entry.meal} light={light} className="ml-auto self-center" />
+      </div>
     </PanelShell>
   )
 }

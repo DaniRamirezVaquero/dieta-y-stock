@@ -20,7 +20,8 @@ type Props = {
   children?: ReactNode
 }
 
-// El panel de una persona con la tarjeta abierta: su fila, con el círculo en la cabecera, y debajo lo suyo.
+// El panel de una persona con la tarjeta abierta, a todo el ancho: en la cabecera, círculo, nombre y estado a la izquierda
+// y las kcal a la derecha; debajo, lo suyo.
 export function PanelShell({ name, person, state, mine, kcal, hideText, tinted, busy, children }: Props) {
   const figure = kcal ?? (state.kcal !== null ? <KcalText kcal={state.kcal} estimated={state.estimated} /> : null)
   const text = hideText && figure ? null : state.text
@@ -29,18 +30,16 @@ export function PanelShell({ name, person, state, mine, kcal, hideText, tinted, 
       role="group"
       aria-label={name}
       aria-busy={busy}
-      className={cn('flex min-w-0 flex-col gap-1.5 rounded-inner p-2.5', tinted ? 'bg-card' : 'bg-secondary')}
+      className={cn('flex min-w-0 flex-col gap-1.5 rounded-inner p-3', tinted ? 'bg-card' : 'bg-secondary')}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 tabular-nums">
         <PersonCircle person={person} kind={state.kind} />
-        <span className="flex min-w-0 flex-col tabular-nums">
-          {!mine && <span className="text-body font-[650] break-words">{name}</span>}
-          <span className="text-label font-normal text-muted-foreground">
-            {text && <span className={mine ? 'text-body font-[650] text-foreground' : undefined}>{text}</span>}
-            {text && figure && '\u00a0· '}
-            {figure}
-          </span>
+        <span className="min-w-0 flex-1 break-words">
+          {!mine && <span className="text-body font-[650]">{name}</span>}
+          {!mine && text && <span className="text-label font-normal text-muted-foreground"> · </span>}
+          {text && <span className={mine ? 'text-body font-[650]' : 'text-label font-normal text-muted-foreground'}>{text}</span>}
         </span>
+        {figure && <span className="shrink-0 text-right text-body font-[650]">{figure}</span>}
       </div>
       {children}
     </div>

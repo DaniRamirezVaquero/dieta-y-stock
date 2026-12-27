@@ -25,16 +25,16 @@ export type Lightened = {
   substituted?: { original: string; thawed: string[] }
 }
 
-type UndoProps = { userId: string; meal: MealType; light?: Lightened }
+type UndoProps = { userId: string; meal: MealType; light?: Lightened; className?: string }
 
 // Dentro del panel de esa persona: deshacer lo que se le aligeró en esta comida.
-export function BackToNormal({ userId, meal, light }: UndoProps) {
+export function BackToNormal({ userId, meal, light, className }: UndoProps) {
   if (light?.userId !== userId || !light.actions.undoable.includes(meal)) return null
   return (
     <Button
       type="button"
       variant="ghost"
-      className="min-h-11 self-start px-1 text-primary"
+      className={cn('min-h-11 self-start px-1 text-primary', className)}
       disabled={light.actions.busy}
       onClick={() => void light.actions.undoMeal(meal)}
     >
@@ -121,7 +121,7 @@ export function DroppedMealCard({ meal, date, label, dish, light, mine, people, 
       />
       {!open && <PersonRows rows={rows} mine={mine} />}
       {open && (
-        <div id={bodyId} className={cn('grid gap-2', rows.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+        <div id={bodyId} className="flex flex-col gap-2">
           {rows.map((row) => (
             <PanelShell key={row.userId} name={row.name} person={row.person} state={row.state} mine={mine} tinted>
               <p className="text-body text-muted-foreground">Hoy no te hace falta</p>

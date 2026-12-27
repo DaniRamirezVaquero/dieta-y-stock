@@ -20,7 +20,6 @@ import { plannedMealMacros } from '@/lib/mealIntake'
 import type { AwaySize, MealConfirmation } from '@/lib/mealLogs'
 import type { MealTimes } from '@/lib/mealSchedule'
 import { isConfirmable } from '@/lib/pendingMeals'
-import { cn } from '@/lib/utils'
 import { EatOutEstimate } from './EatOutEstimate'
 import { MacroParts } from './MacroParts'
 import { PanelShell } from './PanelShell'
@@ -183,7 +182,7 @@ export function FreeMealSizes({ entry, menu, people, mine, confirmation, date, n
 
   return (
     <div className="flex flex-col gap-2">
-      <div className={cn('grid gap-2', forms || people.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
+      <div className="flex flex-col gap-2">
         {panels.map(({ item, mark, state, form }) =>
           form ? (
             <FreePerson

@@ -37,7 +37,7 @@ export function MoveShakeButton({ view, person, meal, confirmations, date, now, 
         variant="ghost"
         disabled={additions.busy}
         aria-label={text.replace('Mover', `Mover el batido de ${displayName}`)}
-        // En media pantalla («Casa») el texto baja de línea antes que salirse.
+        // Si no cabe, el texto baja de línea antes que salirse.
         className="h-auto min-h-11 max-w-full self-end px-1 text-right text-[13px] whitespace-normal text-primary hover:text-primary"
         onClick={() => {
           setTried(true)

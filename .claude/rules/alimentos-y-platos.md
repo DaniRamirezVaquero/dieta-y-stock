@@ -1,6 +1,6 @@
 ---
 paths:
-  - "src/lib/{foods,foodNames,foodMacros,foodSearch,foodDefaults,foodProducts,foodData,lookalikeFoods,productDraft,unitNames,genericFoods}*"
+  - "src/lib/{foods,foodNames,foodMacros,foodSearch,foodDefaults,foodProducts,foodData,lookalikeFoods,productDraft,unitNames,genericFoods,foodEnvase,foodUnitsPreset}*"
   - "src/lib/{dishes,dishRange,dishRecipe,dishSteps,dishPrep,mainKinds}*"
   - "src/pages/catalog/**"
   - "src/components/{FoodSearchSelect,SearchSelect,LeaveGuard}*"
@@ -36,7 +36,7 @@ paths:
 - «¿Caduca una vez abierto?» es `openDays !== ''` salvo que la persona toque la casilla (`openExpires`, solo de la ficha, no se guarda). En despensa «Se congela» no se ofrece y se enseña «Aguanta» sin cambiar el dato.
 - Las unidades se crean solo en «Unidades»; «Se sirve en», «Se compra por» y las sueltas solo las eligen.
 - Lo de descongelar solo sale si el alimento puede acabar en el congelador (`canThaw`) o ya está marcado.
-- «Cómo se gasta» (#138, `StockModeSection`): el «envase» de «Por envases» es la unidad de compra, sin dato propio (`foodEnvase.ts`; las unidades escritas allí llevan `envase: true`, no una key especial: la key acaba siendo el id). Obligatorio solo si `draft.id === undefined`.
+- «Cómo se gasta» (#138, `StockModeSection`): el «envase» de «Por envases» es la unidad de compra, sin dato propio (`foodEnvase.ts`; las unidades escritas allí llevan `envase: true`, no una key especial: la key acaba siendo el id). Obligatorio solo si `draft.id === undefined`. «Por unidades» (#276) es preset de `weighed` + unidad de ración contable (`foodUnitsPreset.ts`, marca `portion: true` al escribirla; `usageChoice` solo de la ficha): sin modo guardado nuevo, y al reabrir se deduce del nombre contable de la unidad (vaso/cacito/cucharada = «Se pesa»).
 - Propuestas (`withStockProposal`, `stockProposalNote`): «Básico» sale por nombre (`isStapleName`); el reparto de kcal solo propone hidrato a partir de 15 g.
 - La barra «Guardar» llega a `FoodFields` como `footer` y no se pinta mientras se busca (salvo error del nombre). «Crear a mano» del desplegable pone `skipNameSearch` vía `FoodPrefill.manual` (solo si ya buscó en Mercadona).
 

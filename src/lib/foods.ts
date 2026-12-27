@@ -5,6 +5,7 @@ import { type MainKind } from '@/lib/mainKinds'
 import { PRODUCT_COLUMNS, toMercadonaProduct, type MercadonaProduct, type ProductRowInput } from '@/lib/mercadonaFormat'
 import { formatNumber, parseDecimal } from '@/lib/nutrition'
 import { checkEnvase } from '@/lib/foodEnvase'
+import { checkUnitsPreset } from '@/lib/foodUnitsPreset'
 import { productChange } from '@/lib/productDraft'
 import { failure, type FailureDetail, type Result } from '@/lib/result'
 import { supabase } from '@/lib/supabase'
@@ -16,7 +17,7 @@ import { unitProblem } from '@/lib/unitProblems'
 export type FoodUnit = { id: string; name: string; grams: number }
 
 // Campos del formulario a los que puede apuntar un error de validación.
-export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'restockAt' | 'restockQty' | 'units' | 'openDays' | 'openUnit' | 'thawYield' | 'packName' | 'packGrams'
+export type FoodField = 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'maxServingG' | 'portionStepG' | 'portionUnit' | 'purchaseStepG' | 'purchaseUnit' | 'restockAt' | 'restockQty' | 'units' | 'openDays' | 'openUnit' | 'thawYield' | 'packName' | 'packGrams' | 'unitName' | 'unitGrams'
 
 export type Food = {
   id: string
@@ -93,6 +94,8 @@ export type FoodDraft = {
   openedLocation: StorageLocation | ''
   // La persona ya eligió «Cómo se gasta» / «Abierto dura» / «Abierto, va a»: un alimento nuevo deja de proponerlos solo.
   stockModeTouched?: boolean
+  // «Se pesa» o su preset «Por unidades», solo de la ficha: por debajo los dos son `weighed`.
+  usageChoice?: 'weighed' | 'units'
   openDaysTouched?: boolean
   // La casilla «¿Caduca una vez abierto?» si la persona la ha tocado; si no, manda que haya días.
   openExpires?: boolean
@@ -123,8 +126,8 @@ export type FoodDraft = {
   // para no pisar el que un ticket haya puesto mientras la ficha estaba abierta.
   mercadonaTouched?: boolean
   // key: identidad estable de la fila en la pantalla (el id si ya existe).
-  // envase: se escribe desde los campos de «Por envases» (ver `foodEnvase`).
-  units: Array<{ key: string; id?: string; name: string; grams: string; envase?: boolean }>
+  // envase/portion: se escribe desde los campos de «Por envases» / «Por unidades» (ver `foodEnvase` y `foodUnitsPreset`).
+  units: Array<{ key: string; id?: string; name: string; grams: string; envase?: boolean; portion?: boolean }>
 }
 
 export type SaveFoodInput = {
@@ -501,7 +504,9 @@ export function validateFoodDraft(draft: FoodDraft, options: { envaseOptional?: 
 
   const envase = checkEnvase(draft, { optional: options.envaseOptional })
   if (envase.error) return envase
-  const checked = envase.data
+  const preset = checkUnitsPreset(envase.data)
+  if (preset.error) return preset
+  const checked = preset.data
 
   const units = validateUnits(checked.units)
   if (units.error) return units

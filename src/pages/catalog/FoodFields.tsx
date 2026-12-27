@@ -24,7 +24,7 @@ const LOCATION_OPTIONS = options(LOCATION_LABEL)
 const CATEGORY_PROPOSED = 'Propuesto por sus macros'
 const LOCATION_PROPOSED = 'Propuesto por su tipo y tienda'
 // Campos de la ficha que, si fallan al guardar, obligan a abrirla desde el paso de búsqueda.
-const FICHA_FIELDS = ['kcal', 'protein', 'carbs', 'fat', 'packName', 'packGrams'] as const
+const FICHA_FIELDS = ['kcal', 'protein', 'carbs', 'fat', 'packName', 'packGrams', 'unitName', 'unitGrams'] as const
 const SEARCH_HINT = 'Lo buscamos en tus alimentos y en Mercadona.'
 
 // Aviso (no bloqueo) si las kcal no cuadran con las macros escritas.

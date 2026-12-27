@@ -55,12 +55,12 @@ function AddUnitRow({ existing, onAdd, onCancel }: AddUnitRowProps) {
 
   return (
     <div role="group" aria-label="Unidad nueva" onKeyDown={onKeyDown} className="flex flex-col gap-2 rounded-inner bg-secondary p-3">
-      <div className="flex gap-2">
+      <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
-          <Field ref={nameRef} label="Nombre de la unidad" placeholder="lata" maxLength={UNIT_NAME_MAX} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
+          <Field ref={nameRef} label="Nombre" aria-label="Nombre de la unidad" placeholder="lata" maxLength={UNIT_NAME_MAX} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
         </div>
         <div className="w-24">
-          <Field label="Gramos de la unidad" inputMode="decimal" autoComplete="off" className="tabular-nums" value={grams} onChange={(event) => setGrams(event.target.value)} />
+          <Field label="Pesa (g)" aria-label="Gramos de la unidad" inputMode="decimal" autoComplete="off" className="tabular-nums" value={grams} onChange={(event) => setGrams(event.target.value)} />
         </div>
       </div>
       {error && (

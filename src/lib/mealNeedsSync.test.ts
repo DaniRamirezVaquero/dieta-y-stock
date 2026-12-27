@@ -13,7 +13,9 @@ const mocks = vi.hoisted(() => ({
   fetchMeasurements: vi.fn(),
   fetchDailyActivity: vi.fn(),
   fetchMealAdditions: vi.fn(),
+  fetchMealConfirmations: vi.fn(),
 }))
+vi.mock('@/lib/mealLogs', () => ({ fetchMealConfirmations: mocks.fetchMealConfirmations }))
 vi.mock('@/lib/foodExclusionsData', () => ({ fetchFoodExclusions: async () => ({ data: [], error: null }) }))
 vi.mock('@/lib/compensationData', () => ({
   fetchCompensations: vi.fn(async () => ({ data: { records: [], lightenings: [] }, error: null })),
@@ -70,10 +72,25 @@ beforeEach(() => {
   mocks.fetchMeasurements.mockResolvedValue(ok([measurement('u1', 83, 22), measurement('u2', 60, 28)]))
   mocks.fetchDailyActivity.mockResolvedValue(ok([]))
   mocks.fetchMealAdditions.mockResolvedValue(ok([]))
+  mocks.fetchMealConfirmations.mockResolvedValue(ok([]))
   mocks.rpc.mockResolvedValue({ error: null })
 })
 
 describe('syncMealNeeds', () => {
+  it('con la comida apuntada a medias, los gramos son solo los de quien falta', async () => {
+    await syncMealNeeds('h1', '2026-11-03')
+    const whole = mocks.rpc.mock.calls[0][1].needs[0].food_grams[FOODS.pollo.id]
+    mocks.rpc.mockClear()
+    mocks.fetchMealConfirmations.mockResolvedValue(
+      ok([{ date: '2026-11-03', meal: 'lunch', missing: [], logs: [{ userId: 'u1', status: 'away', macros: null }] }]),
+    )
+    await syncMealNeeds('h1', '2026-11-03')
+    const [today, tomorrow] = mocks.rpc.mock.calls[0][1].needs
+    expect(today.diner_ids).toEqual(['u1', 'u2'])
+    expect(today.food_grams[FOODS.pollo.id]).toBeLessThan(whole)
+    expect(tomorrow.food_grams[FOODS.pollo.id]).toBe(whole)
+  })
+
   it('sube las necesidades de hoy … hoy + 7 en snake_case', async () => {
     const result = await syncMealNeeds('h1', '2026-11-03')
     expect(result.error).toBeNull()

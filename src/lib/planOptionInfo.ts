@@ -35,7 +35,8 @@ export type OptionInfo = {
 function withOption(data: DayData, date: string, meal: MealType, option: DietOption): DayData {
   return {
     ...data,
-    confirmations: [],
+    // Las demás comidas ya apuntadas siguen contando: lo suyo ya salió del stock y no se vuelve a restar.
+    confirmations: data.confirmations.filter((item) => !(item.date === date && item.meal === meal)),
     plan: {
       ...data.plan,
       choices: [...data.plan.choices.filter((item) => !(item.date === date && item.meal === meal)), { date, meal, optionId: option.id }],

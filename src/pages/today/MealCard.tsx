@@ -5,7 +5,7 @@ import { useHeightTransition } from '@/components/useHeightTransition'
 import { Button } from '@/components/ui/button'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import { freeMarkOf, freeMealTitle } from '@/lib/freeMeal'
-import { missingBadgeText } from '@/lib/mealConfirmationText'
+import { missingBadgeText, shownMissing } from '@/lib/mealConfirmationText'
 import type { MealConfirmation as Confirmation, MealLog } from '@/lib/mealLogs'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines, type Catalog } from '@/lib/dayPortions'
@@ -154,6 +154,7 @@ export function MealCard({
   const finished = shownLogs.length > 0 && people.every((item) => logOf(item) || eatsNothing(item, entry.meal))
   // La tapa de recién confirmada. En una libre hace falta que cada uno la haya marcado de verdad.
   const stamped = finished && (entry.isFree ? shownLogs.every((log) => !log.auto) : !allUneaten(shownLogs))
+  const missing = shownMissing(confirmation?.missing ?? [], shownLogs)
   // Sin comer el plato, ni se enseña su ficha suelta ni sus avisos de stock.
   const nobodyAte = finished && !entry.isFree && !shownLogs.some(atePlan)
   const dishOf = (item: DayPerson) => {
@@ -291,7 +292,7 @@ export function MealCard({
         isNow={isNow}
         title={mixed ? null : dish}
         struck={nobodyAte && !emptyNoPlan}
-        missingBadge={confirmation ? missingBadgeText(confirmation.missing, catalog) : null}
+        missingBadge={missingBadgeText(missing, catalog)}
         controls={bodyId}
         onToggle={toggle}
         menu={actions.items.length > 0 ? <ConfirmedMenu actions={actions} /> : undefined}
@@ -389,7 +390,7 @@ export function MealCard({
                 />
               ))}
           {unmarked}
-          <MissingNotice missing={confirmation?.missing ?? []} catalog={catalog} onCard={finished} />
+          <MissingNotice missing={missing} catalog={catalog} onCard={finished} />
           {hasDish && !finished && (
             <Button asChild variant="outline" className="w-full">
               <Link to={cookingCardPath(date, entry.meal, scope)}>

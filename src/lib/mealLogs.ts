@@ -31,7 +31,8 @@ export type MealLog = {
   autoConfirmed?: true
 }
 // Lo que no había en casa al confirmar: gramos de un alimento o raciones de un plato.
-export type MissingLine = { foodId: string | null; dishId: string | null; quantity: number }
+// `userId`: a quién le faltó; ausente en lo de la olla y en las confirmaciones antiguas.
+export type MissingLine = { foodId: string | null; dishId: string | null; quantity: number; userId?: string }
 // auto: todos sus registros son derivados de ausencias planificadas (fases 22 y 25); no existe en la base de datos.
 export type MealConfirmation = { date: string; meal: MealType; missing: MissingLine[]; logs: MealLog[]; auto?: true }
 // userId: de quién es la salida; sin él (o null) es «de la comida»: la olla o la tanda.
@@ -71,25 +72,15 @@ function parseMissing(raw: unknown): MissingLine[] {
   if (!Array.isArray(raw)) return []
   const lines = raw.flatMap((item): MissingLine[] => {
     if (typeof item !== 'object' || item === null) return []
-    const { food_id: foodId, dish_id: dishId, quantity } = item as Record<string, unknown>
+    const { food_id: foodId, dish_id: dishId, quantity, user_id: userId } = item as Record<string, unknown>
     const amount = num(quantity)
     if (!Number.isFinite(amount) || amount <= 0) return []
     const food = typeof foodId === 'string' ? foodId : null
     const dish = typeof dishId === 'string' ? dishId : null
-    return food === null && dish === null ? [] : [{ foodId: food, dishId: dish, quantity: amount }]
+    if (food === null && dish === null) return []
+    return [{ foodId: food, dishId: dish, quantity: amount, ...(typeof userId === 'string' && userId ? { userId } : {}) }]
   })
-  return sumSameThing(lines)
-}
-
-// Cada persona deja sus faltas por separado: se avisa una vez por alimento o plato.
-function sumSameThing(lines: MissingLine[]): MissingLine[] {
-  const totals = new Map<string, MissingLine>()
-  for (const line of lines) {
-    const key = `${line.foodId}|${line.dishId}`
-    const quantity = Math.round(((totals.get(key)?.quantity ?? 0) + line.quantity) * 100) / 100
-    totals.set(key, { ...line, quantity })
-  }
-  return [...totals.values()]
+  return lines
 }
 
 function detailOf(raw: unknown): { detail?: MealDetail } {

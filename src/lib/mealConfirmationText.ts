@@ -88,6 +88,21 @@ function missingName(line: MissingLine, catalog: Catalog): string {
   return lowerFirst((line.foodId ? catalog.foods.get(line.foodId)?.name : undefined) ?? 'un alimento')
 }
 
+// Las faltas que tocan a quienes se ven: las suyas y, si alguno de ellos comió en casa, las de la olla. Quien comió
+// fuera (o no comió) no ve las de otra persona. Sumadas por alimento o plato.
+export function shownMissing(missing: MissingLine[], logs: MealLog[]): MissingLine[] {
+  const atHome = logs.filter((log) => ateAtHome(log.status))
+  const eaters = new Set(atHome.map((log) => log.userId))
+  const totals = new Map<string, MissingLine>()
+  for (const { userId, ...line } of missing) {
+    if (userId === undefined ? eaters.size === 0 : !eaters.has(userId)) continue
+    const key = `${line.foodId}|${line.dishId}`
+    const quantity = Math.round(((totals.get(key)?.quantity ?? 0) + line.quantity) * 100) / 100
+    totals.set(key, { ...line, quantity })
+  }
+  return [...totals.values()]
+}
+
 // Lo que dice la etiqueta de una comida contraída que se confirmó con faltas; null si no faltó nada.
 export function missingBadgeText(missing: MissingLine[], catalog: Catalog): string | null {
   if (missing.length === 0) return null

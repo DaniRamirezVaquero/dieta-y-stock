@@ -3,10 +3,12 @@ import { LOAD_FAILED } from '@/lib/catalogErrors'
 import type { Lightening } from '@/lib/compensationApply'
 import { buildDayView } from '@/lib/dayView'
 import { loadHorizon } from '@/lib/horizonData'
+import { fetchMealConfirmations } from '@/lib/mealLogs'
 import { mealNeedsFor, withFoodGrams, type MealNeed } from '@/lib/mealNeeds'
 import { shakeDosesFor, shakeMealsFor, withShakes } from '@/lib/mealNeedsShake'
 import { failure, type Result } from '@/lib/result'
 import { computeNeeds } from '@/lib/shoppingNeeds'
+import { markNeedsSynced } from '@/lib/scheduleSignal'
 import { supabase } from '@/lib/supabase'
 import type { DayData } from '@/lib/today'
 
@@ -95,6 +97,9 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
   if (!horizon) return failure(NEEDS_SYNC_FAILED)
   const { dates, members, profiles, measurements, activity, periods, diets, foods, dishes, plan, dietsById, additions, compensations, exclusions } = horizon
 
+  // Solo hoy puede estar apuntado. Si falla, se sube como si nadie hubiera comido aún.
+  const confirmations = (await fetchMealConfirmations(householdId, today, today)).data ?? []
+
   const needs = mealNeedsFor({
     dates,
     dietsById,
@@ -109,6 +114,7 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
     additions: additions ?? [],
     exclusions,
     members,
+    confirmations,
   })
 
   // Con perfiles y medidas se calculan los gramos por comida; si falta algo se sube igual, sin cantidades.
@@ -134,7 +140,7 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
         }
       : null
   const eaten = withLightDinners(withoutDroppedMeals(needs, compensations.lightenings), compensations.lightenings)
-  const upload = data ? shakesOrNone(gramsOrEmpty(eaten, data, dates, today), data, dates) : eaten
+  const upload = data ? shakesOrNone(gramsOrEmpty(eaten, { ...data, confirmations }, dates, today), data, dates) : eaten
 
   const { error } = await supabase.rpc('sync_meal_needs', {
     hid: householdId,
@@ -152,5 +158,6 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
   })
   if (error) return failure(NEEDS_SYNC_FAILED)
   if (data) await syncShakeDoses(householdId, data, dates)
+  markNeedsSynced()
   return { data: null, error: null }
 }

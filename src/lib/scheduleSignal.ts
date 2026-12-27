@@ -11,3 +11,15 @@ export function onPlanChanged(listener: () => void): () => void {
   signal.addEventListener(PLAN_CHANGED, listener)
   return () => signal.removeEventListener(PLAN_CHANGED, listener)
 }
+
+// «Ya está subido lo que lleva cada comida»: lo que cuenta el servidor sobre ello (lo que falta comprar) ha cambiado.
+const NEEDS_SYNCED = 'needs-synced'
+
+export const markNeedsSynced = (): void => {
+  signal.dispatchEvent(new Event(NEEDS_SYNCED))
+}
+
+export function onNeedsSynced(listener: () => void): () => void {
+  signal.addEventListener(NEEDS_SYNCED, listener)
+  return () => signal.removeEventListener(NEEDS_SYNCED, listener)
+}

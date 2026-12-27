@@ -39,6 +39,7 @@ const bought = (grams: number, itemId = 'p1', listWeek = MONDAY, foodId: string 
   location: 'fridge',
   createdAt: '2026-11-09T10:00:00Z',
   grams,
+  openedOn: null,
   touched: false, moved: false,
 })
 const pollo = { ...FOODS.pollo, store: 'butcher' as const }
@@ -431,15 +432,21 @@ describe('abiertos caducados', () => {
   const today = '2026-11-09'
   const cottage = makeFood('f-cottage', 'Cottage', 100, 11, 3, 4, { openDays: 4 })
   const all = new Map([...foods, [cottage.id, cottage]])
-  const list = (stock: StockItem[], food = cottage) =>
+  const list = (stock: StockItem[], food = cottage, purchases: WeekPurchase[] = []) =>
     buildShoppingList({
       needs: needsOf(need(food.id, 180)),
       foods: new Map([...all, [food.id, food]]),
       stock,
-      purchases: [],
+      purchases,
       mondays: [MONDAY],
       today,
     })
+  const boughtCottage = (openedOn: string, extra: Partial<WeekPurchase> = {}): WeekPurchase => ({
+    ...bought(180, 'p-cottage', MONDAY, cottage.id),
+    openedOn,
+    touched: true,
+    ...extra,
+  })
   const open = (openedOn: string, extra: Partial<StockItem> = {}) =>
     item({ foodId: cottage.id, quantity: 180, openedOn, ...extra })
 
@@ -457,6 +464,21 @@ describe('abiertos caducados', () => {
 
   it('el congelador no caduca', () => {
     expect(list([open('2026-10-01', { location: 'freezer' })]).stores).toHaveLength(0)
+  })
+
+  it('lo comprado para esta lista, abierto y caducado, tampoco cubre', () => {
+    // Abierto el 3 con «Abierto dura» 4: gastar hasta el 7, y hoy es 9. Como stock ya no contaba; como comprado
+    // de la lista seguía marcando la fila cubierta, al contrario que el aviso de falta.
+    const row = list([], cottage, [boughtCottage('2026-11-03')]).stores[0].rows[0]
+    expect(row).toMatchObject({ foodId: cottage.id, checked: false, bought: 0, inStock: 0 })
+  })
+
+  it('lo comprado para esta lista en su último día sí cubre, y en el congelador no caduca', () => {
+    expect(list([], cottage, [boughtCottage('2026-11-05')]).stores[0].rows[0]).toMatchObject({ checked: true, bought: 180 })
+    expect(list([], cottage, [boughtCottage('2026-11-03', { location: 'freezer' })]).stores[0].rows[0]).toMatchObject({
+      checked: true,
+      bought: 180,
+    })
   })
 })
 

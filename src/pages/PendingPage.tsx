@@ -9,16 +9,16 @@ import { PageHeader } from '@/components/PageHeader'
 import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { addDays, formatDayLong, mondayOf, todayISO } from '@/lib/dates'
+import { addDays, formatDayLong, todayISO } from '@/lib/dates'
 import { compensationState } from '@/lib/compensationState'
 import { formatDecimal } from '@/lib/decimal'
 import { shownWarnings } from '@/lib/shownWarnings'
 import { withAutoAway } from '@/lib/mealAutoAway'
 import { MEAL_LABEL, MEAL_ORDER } from '@/lib/dietLabels'
-import { missingDetail, type MissingItem } from '@/lib/missingShopping'
+import { missingDetail, missingListPath, type MissingItem } from '@/lib/missingShopping'
 import { pendingOf, type PendingMeal } from '@/lib/pendingMeals'
 import { DAY_LOAD_FAILED } from '@/lib/today'
-import { THAWED_PARAM, resolveRangePath, shoppingPath, todayPath, type DayScope } from '@/routes/paths'
+import { THAWED_PARAM, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
 import { DayWarnings } from './today/DayWarnings'
 import { ScopeSwitch } from './today/ScopeSwitch'
 import { ThawNotice } from './today/ThawNotice'
@@ -168,7 +168,7 @@ function MissingSection({ todayItems, tomorrowItems, date }: { todayItems: Missi
       {group('Para hoy', todayItems)}
       {group('Para mañana', tomorrowItems)}
       <Button asChild variant="outline">
-        <Link to={shoppingPath(mondayOf(date), 'diet')}>Ver la lista de la compra</Link>
+        <Link to={missingListPath({ today: todayItems, tomorrow: tomorrowItems }, date)}>Ver la lista de la compra</Link>
       </Button>
     </section>
   )

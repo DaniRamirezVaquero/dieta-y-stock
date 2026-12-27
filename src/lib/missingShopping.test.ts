@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchMissingShopping, missingDetail, missingFragment, parseMissingShopping, type MissingItem } from './missingShopping'
+import {
+  fetchMissingShopping,
+  missingDetail,
+  missingFragment,
+  missingListPath,
+  parseMissingShopping,
+  type MissingItem,
+} from './missingShopping'
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: mocks.rpc } }))
@@ -67,5 +74,16 @@ describe('missingShopping', () => {
     expect(missingDetail(item('Pechuga'))).toBe('no hay pechuga')
     expect(missingDetail(item('Pechuga', { haveGrams: 300 }))).toBe('falta pechuga (hay 300 g de 500 g)')
     expect(missingDetail(item('Pechuga', { haveGrams: 300, needGrams: null }))).toBe('falta pechuga')
+  })
+
+  it('la lista del aviso es la semana del día en que falta: domingo a lunes cambia de semana', () => {
+    const tomorrow = { today: [], tomorrow: [item('Rosada')] }
+    const today = { today: [item('Rosada')], tomorrow: [item('Filete')] }
+    // Domingo 2026-12-27, solo falta mañana (lunes 28): semana siguiente.
+    expect(missingListPath(tomorrow, '2026-12-27')).toBe('/compra?semana=2026-12-28&alcance=dieta')
+    // Si también falta hoy, manda hoy: semana en curso.
+    expect(missingListPath(today, '2026-12-27')).toBe('/compra?semana=2026-12-21&alcance=dieta')
+    // Entre semana, hoy y mañana comparten lunes.
+    expect(missingListPath(tomorrow, '2026-12-23')).toBe('/compra?semana=2026-12-21&alcance=dieta')
   })
 })

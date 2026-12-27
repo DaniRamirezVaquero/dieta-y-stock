@@ -215,6 +215,16 @@ function deadlineText(openedOn: string, openDays: number, today: string): string
 
 const bullets = (parts: string[]): string[] => parts.map((part) => `• ${part}`)
 
+// La lista a la que lleva el aviso de falta: la semana del día en que falta (`meal_date`; un domingo, mañana ya es
+// la semana siguiente) y alcance «dieta», para que lo pedido se vea sea cual sea el alcance recordado en
+// «Compra». Misma regla que `missingListPath` (src/lib/missingShopping.ts); aquí se repite porque la función no
+// puede importar de src/.
+function missingListUrl(mealDate: string): string {
+  const date = new Date(Date.parse(`${mealDate}T00:00:00Z`))
+  const monday = new Date(date.getTime() - ((date.getUTCDay() + 6) % 7) * MS_PER_DAY)
+  return `/compra?semana=${monday.toISOString().slice(0, 10)}&alcance=dieta`
+}
+
 const byteLength = (text: string): number => new TextEncoder().encode(text).length
 
 function fitLines(lines: string[]): string[] {
@@ -369,7 +379,7 @@ function contentFor(due: DueNotification): Content {
     return {
       title: 'Falta para mañana',
       lines: ['Para mañana:', ...bullets(missingParts(due.items))],
-      url: '/compra',
+      url: missingListUrl(due.meal_date),
       tag: `missing-${due.meal_date}`,
       channel: 'compra',
       actions: BUY_ACTIONS,
@@ -380,7 +390,7 @@ function contentFor(due: DueNotification): Content {
     return {
       title: 'Falta para hoy',
       lines: ['Para hoy:', ...bullets(parts)],
-      url: '/compra',
+      url: missingListUrl(due.meal_date),
       tag: `missing-today-${due.meal_date}`,
       channel: 'compra',
       actions: BUY_ACTIONS,
@@ -392,7 +402,7 @@ function contentFor(due: DueNotification): Content {
     return {
       title: upperFirst(`${MEAL_SHORT[meal]} en 1 h`),
       lines: bullets(parts.map(upperFirst)),
-      url: '/compra',
+      url: missingListUrl(due.meal_date),
       tag: `missing-meal-${due.meal_date}-${meal}`,
       channel: 'compra',
       actions: BUY_ACTIONS,

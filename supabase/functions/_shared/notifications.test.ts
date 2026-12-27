@@ -357,12 +357,28 @@ describe('buildPayload — falta para mañana', () => {
     expect(buildPayload(due({ kind: 'missing', meal_date: '2026-11-17', items }))).toMatchObject({
       title: 'Falta para mañana',
       body: 'Para mañana:\n• no hay huevos\n• falta pechuga (hay 300 g de 500 g)',
-      url: '/compra',
+      url: '/compra?semana=2026-11-16&alcance=dieta',
       tag: 'missing-2026-11-17',
       channel: 'compra',
       color: '#2F7D4F',
       actions: [{ action: 'open', title: 'Ver la compra' }],
     })
+  })
+
+  it('un domingo, lo de mañana abre la compra de la semana siguiente y lo de hoy la en curso', () => {
+    // Domingo 2026-12-27: mañana (lunes 28) ya es otra semana; sin semana en la url, la lista no lo enseñaba.
+    const items: NotificationItem[] = [
+      { type: 'missing', name: 'Rosada', meal: 'lunch', mode: 'weighed', have_grams: 0, need_grams: 400 },
+    ]
+    expect(buildPayload(due({ kind: 'missing', meal_date: '2026-12-28', today: '2026-12-27', items })).url).toBe(
+      '/compra?semana=2026-12-28&alcance=dieta',
+    )
+    expect(buildPayload(due({ kind: 'missing_today', meal_date: '2026-12-27', today: '2026-12-27', items })).url).toBe(
+      '/compra?semana=2026-12-21&alcance=dieta',
+    )
+    expect(
+      buildPayload(due({ kind: 'missing_meal', meal: 'dinner', meal_date: '2026-12-27', today: '2026-12-27', items })).url,
+    ).toBe('/compra?semana=2026-12-21&alcance=dieta')
   })
 
   it('presence y gramos que redondean a cero dicen que no hay', () => {
@@ -397,7 +413,7 @@ describe('buildPayload — falta para hoy', () => {
     expect(buildPayload(due({ kind: 'missing_today', meal_date: '2026-11-17', items }))).toMatchObject({
       title: 'Falta para hoy',
       body: 'Para hoy:\n• falta pechuga (hay 300 g de 500 g)',
-      url: '/compra',
+      url: '/compra?semana=2026-11-16&alcance=dieta',
       tag: 'missing-today-2026-11-17',
       channel: 'compra',
       color: '#2F7D4F',
@@ -409,7 +425,7 @@ describe('buildPayload — falta para hoy', () => {
     expect(buildPayload(due({ kind: 'missing_meal', meal: 'lunch', meal_date: '2026-11-17', items }))).toMatchObject({
       title: 'Almuerzo en 1 h',
       body: '• Falta pechuga (hay 300 g de 500 g)',
-      url: '/compra',
+      url: '/compra?semana=2026-11-16&alcance=dieta',
       tag: 'missing-meal-2026-11-17-lunch',
       channel: 'compra',
       color: '#2F7D4F',

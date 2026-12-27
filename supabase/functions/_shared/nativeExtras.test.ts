@@ -45,7 +45,7 @@ describe('botones del aviso nativo', () => {
       ['open', 'Revisar'],
     ])
     const missing = await extrasOf({ ...base, kind: 'missing', meal: null, items: [] })
-    expect(missing.actions).toEqual([{ id: 'open', title: 'Ver la compra', url: '/compra' }])
+    expect(missing.actions).toEqual([{ id: 'open', title: 'Ver la compra', url: '/compra?semana=2026-12-21&alcance=dieta' }])
   })
 
   it('retirar el fijado es un mensaje sin texto con su tag', async () => {

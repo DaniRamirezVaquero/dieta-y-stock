@@ -33,7 +33,7 @@ const item = (quantity: number, extra: Partial<StockItem> = {}): StockItem => ({
   ...extra,
 })
 const purchase = (grams: number): WeekPurchase => ({
-  itemId: 'p1', foodId: leche.id, listWeek: MONDAY, location: 'pantry', createdAt: '2026-11-09T10:00:00Z', grams, touched: false, moved: false,
+  itemId: 'p1', foodId: leche.id, listWeek: MONDAY, location: 'pantry', createdAt: '2026-11-09T10:00:00Z', grams, openedOn: null, touched: false, moved: false,
 })
 const build = (needs: NeedsResult, stock: StockItem[] = [], purchases: WeekPurchase[] = [], map = foods) =>
   buildShoppingList({ needs, foods: map, stock, purchases, mondays: [MONDAY] })

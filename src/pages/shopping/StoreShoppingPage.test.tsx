@@ -40,6 +40,7 @@ const purchase = (extra: Partial<WeekPurchase> = {}): WeekPurchase => ({
   location: 'fridge',
   createdAt: new Date(2026, 10, 2, 9).toISOString(),
   grams: 600,
+  openedOn: null,
   touched: false, moved: false,
   ...extra,
 })

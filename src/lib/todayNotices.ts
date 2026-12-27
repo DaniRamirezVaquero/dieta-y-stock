@@ -1,13 +1,12 @@
 import type { NoticeLevel } from '@/components/Notice'
 import type { Compensation } from '@/lib/compensation'
-import { addDays, mondayOf } from '@/lib/dates'
 import { proteinTitle, shakeReason, shakeTitle, type DayWarning } from '@/lib/dayWarnings'
 import { formatDecimal } from '@/lib/decimal'
 import { MEAL_ORDER, mealWithArticle, type MealType } from '@/lib/dietLabels'
-import { missingFragment, type MissingShopping } from '@/lib/missingShopping'
+import { missingFragment, missingListPath, type MissingShopping } from '@/lib/missingShopping'
 import { targetFit } from '@/lib/targetTolerance'
 import { thawHeadline, type ThawReminder } from '@/lib/thawReminders'
-import { pendingPath, shoppingPath, type DayScope } from '@/routes/paths'
+import { pendingPath, type DayScope } from '@/routes/paths'
 
 // Los avisos de «Hoy», uno por asunto y por orden de urgencia. Puro.
 
@@ -71,8 +70,7 @@ function missingNotice(missing: MissingShopping, today: string): TodayNotice[] {
   const later = onToday ? missing.tomorrow.length : 0
   const names = missingNames(items.map((item) => item.name))
   const also = later > 0 ? ` · mañana, ${later === 1 ? '1 cosa' : `${later} cosas`}` : ''
-  // La semana de la lista es la del día en que falta: mañana puede caer en la siguiente.
-  const to = shoppingPath(mondayOf(onToday ? today : addDays(today, 1)), 'diet')
+  const to = missingListPath(missing, today)
   return [{ key: 'missing', level: 'attention', kind: 'missing', title: capitalize(title), detail: `${names}${also}`, target: { type: 'path', to } }]
 }
 

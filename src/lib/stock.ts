@@ -51,6 +51,8 @@ export type WeekPurchase = {
   location: StorageLocation
   createdAt: string
   grams: number
+  // Desde cuándo lleva abierto, si lo está: lo abierto y caducado no cuenta como comprado que cubre (como en el aviso).
+  openedOn: string | null
   touched: boolean
   // Ya se cambió de sitio alguna vez («Dónde guardar» o desde Stock): no hace falta volver a proponérselo.
   moved: boolean
@@ -129,6 +131,7 @@ export async function fetchListPurchases(householdId: string, mondays: string[])
           location: row.location,
           createdAt: row.created_at,
           grams,
+          openedOn: row.opened_on,
           touched: row.opened_on !== null || row.stock_movements.some((movement) => movement.kind !== 'purchase' && movement.kind !== 'move'),
           moved: row.stock_movements.some((movement) => movement.kind === 'move'),
           packed: typeof row.pack_no === 'number',

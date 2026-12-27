@@ -1,6 +1,8 @@
+import { addDays, mondayOf } from '@/lib/dates'
 import type { MealType } from '@/lib/dietLabels'
 import { failure, type Result } from '@/lib/result'
 import { supabase } from '@/lib/supabase'
+import { shoppingPath } from '@/routes/paths'
 
 // Lo que falta comprar para hoy (almuerzo y cena) y para mañana: el mismo cálculo y alcance que la notificación de
 // «falta» (private.missing_items en el servidor, ver missing_shopping). Hoy lo enseña en su lista de avisos y
@@ -52,6 +54,14 @@ export async function fetchMissingShopping(
   const { data, error } = await supabase.rpc('missing_shopping', { hid: householdId, on_date: today, person: userId })
   if (error) return failure(MISSING_FAILED)
   return { data: parseMissingShopping(data), error: null }
+}
+
+// A qué lista lleva el aviso: la semana del día en que falta (mañana puede caer en la siguiente, un domingo) y
+// alcance «dieta», para que lo pedido se vea sea cual sea el alcance recordado en «Compra». Si falta hoy y mañana
+// a la vez, manda hoy. La notificación push construye la misma url desde su `meal_date` (notifications.ts).
+export function missingListPath(missing: MissingShopping, today: string): string {
+  const day = missing.today.length > 0 ? today : addDays(today, 1)
+  return shoppingPath(mondayOf(day), 'diet')
 }
 
 // «falta 1 cosa para mañana» / «faltan 3 cosas para hoy»: el título del aviso de «Hoy».

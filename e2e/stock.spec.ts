@@ -168,7 +168,11 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await openFirstItem(page, /Pechuga de pollo/)
   await page.getByRole('button', { name: 'Desechar' }).click()
   await page.getByRole('button', { name: 'Desechar' }).first().click()
-  await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
+  // Se llegó desde la ficha del alimento: se vuelve a ella, ya vacía.
+  await expect(page).toHaveURL(/\/stock\/alimento\//)
+  await expect(page.getByText('No queda nada en casa')).toBeVisible()
+  await page.goto('/stock')
+  await expect(page.getByRole('heading', { name: 'Stock', level: 1 })).toBeVisible()
   await expect(page.getByText('Pechuga de pollo')).toHaveCount(0)
 
   // 9. El formato de compra del alimento

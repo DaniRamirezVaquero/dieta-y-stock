@@ -3,7 +3,7 @@ import { addDays, daysBetween, formatDayRecent, isoWeekday } from '@/lib/dates'
 import { WEEKDAY_LABEL } from '@/lib/dietLabels'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { optionGroups, personEntry, type DayView } from '@/lib/dayView'
-import { foodPack } from '@/lib/foodPack'
+import { countingPack } from '@/lib/foodPack'
 import { coverageOutsideFreezer } from '@/lib/freezerCoverage'
 import type { Food } from '@/lib/foods'
 import { mealFoodIds } from '@/lib/mealNeeds'
@@ -82,11 +82,17 @@ export function stockSummary(items: StockItem[]): { products: number; opened: nu
 
 type UnitChoice = { name: string; grams: number }
 
-// Unidad en la que se enseña la cantidad: la de ración si el alimento la tiene y, si no, la de compra.
+// Unidad en la que se enseña la cantidad: la de ración si el alimento la tiene; si no, la suelta que trae el envase
+// (la elegida o su «Ud»), para no contar un yogur como «¼ pack»; y si no, la de compra.
 export function displayUnit(food: Food | undefined): UnitChoice | null {
   if (!food) return null
-  const id = food.portionUnitId ?? food.purchaseUnitId
-  return food.units.find((unit) => unit.id === id) ?? null
+  const unit = (id: string | null | undefined) => food.units.find((candidate) => candidate.id === id)
+  const own = unit(food.portionUnitId) ?? unit(food.openUnitId)
+  if (own) return own
+  const purchase = unit(food.purchaseUnitId)
+  if (!purchase) return null
+  const piece = food.units.find((candidate) => candidate.name.trim().toLowerCase() === 'ud' && candidate.grams < purchase.grams)
+  return piece ?? purchase
 }
 
 function gramsText(grams: number): string {
@@ -278,9 +284,10 @@ export function availableByFood(items: StockItem[], exceptListWeeks?: ReadonlySe
 }
 
 // Lo que queda en la fila al dar por acabado un envase de lo que va a ojo: de un lote cerrado sale uno solo (la
-// unidad de compra o el envase de su producto de Mercadona); uno abierto o suelto se acaba entero.
+// unidad suelta del multipack, la de compra o el envase de su producto de Mercadona); uno abierto o suelto se acaba
+// entero.
 export function afterFinishing(item: StockItem, food: Food | undefined): number {
-  const pack = foodPack(food)
+  const pack = countingPack(food)
   if (item.openedOn !== null || pack === null || pack.grams <= 0 || item.quantity <= pack.grams + PACK_TOLERANCE_G) return 0
   return Math.round((item.quantity - pack.grams) * 100) / 100
 }
@@ -345,7 +352,7 @@ export function groupByFood(items: StockItem[], foods: ReadonlyMap<string, Food>
 // Con envase conocido (formato de compra o producto de Mercadona), lo que va «por envase» se cuenta en envases.
 export function groupQuantityText(group: FoodStockGroup): string {
   const { food } = group
-  const unit = food?.stockMode === 'by_pack' ? foodPack(food) : null
+  const unit = food?.stockMode === 'by_pack' ? countingPack(food) : null
   if (unit) {
     const packs = group.total / unit.grams
     const count = roundToQuarter(packs)

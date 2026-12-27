@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DAY, dayData } from '@/test/dayData'
 import { FOODS, makeFood } from '@/test/dayFixtures'
 import { buildDayView } from './dayView'
+import type { Food } from './foods'
 import type { StockItem } from './stock'
 import {
   afterFinishing,
@@ -438,5 +439,23 @@ describe('groupByFood', () => {
     expect(groupQuantityText(partial)).toBe('~2 latas')
     const [grams] = groupByFood([item({ id: 'a', quantity: 600 }), item({ id: 'b', quantity: 800 })], foods)
     expect(groupQuantityText(grams)).toBe('1,4 kg')
+  })
+})
+
+describe('multipacks: se cuenta la unidad suelta', () => {
+  const units = [
+    { id: 'pack', name: 'Pack', grams: 480 },
+    { id: 'ud', name: 'Ud', grams: 120 },
+  ]
+  const yogur = { units, portionUnitId: null, purchaseUnitId: 'pack', openUnitId: 'ud', stockMode: 'weighed', purchaseStepG: null } as unknown as Food
+  const item = { dishId: null, quantity: 120, openedOn: null } as StockItem
+
+  it('un yogur de un pack de 4 es «1 ud», no «¼ pack»', () => {
+    expect(stockQuantityText(item, yogur)).toBe('1 ud')
+    expect(stockQuantityText(item, { ...yogur, openUnitId: null })).toBe('1 ud')
+  })
+
+  it('«Se acabó» de un pack cerrado gasta una sola', () => {
+    expect(afterFinishing({ ...item, quantity: 480 }, { ...yogur, stockMode: 'by_pack' })).toBe(360)
   })
 })

@@ -6,6 +6,7 @@ import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
 import { fetchExtraMeals } from '@/lib/extraMealsApi'
 import { fetchFoods } from '@/lib/foods'
 import { fetchFoodSwaps } from '@/lib/foodSwaps'
+import { fetchFoodExclusions } from '@/lib/foodExclusionsData'
 import { fetchMembers } from '@/lib/household'
 import { fetchMealAdditions } from '@/lib/mealAdditions'
 import { fetchMealConfirmations } from '@/lib/mealLogs'
@@ -54,7 +55,7 @@ async function loadDietRange(householdId: string, monday: string, today: string,
   const mondays: string[] = []
   for (let week = first; week <= last; week = addDays(week, 7)) mondays.push(week)
   const ids = [...new Set(mondays.flatMap((m) => relevantDietIds(diets, m)))]
-  const [plan, confirmations, additions, extraMeals, swaps, compensations, ...details] = await Promise.all([
+  const [plan, confirmations, additions, extraMeals, swaps, compensations, exclusions, ...details] = await Promise.all([
     fetchPlanRange(householdId, first, last),
     // Solo hoy: la lista no mira días pasados y los futuros aún no se pueden apuntar.
     fetchMealConfirmations(householdId, today, today),
@@ -66,9 +67,10 @@ async function loadDietRange(householdId: string, monday: string, today: string,
     fetchFoodSwaps(householdId),
     // Aligerar solo deja sobras: la lista pide las cantidades nuevas, nunca más.
     fetchCompensations(householdId, today, last),
+    fetchFoodExclusions(householdId),
     ...ids.map((id) => fetchDiet(id)),
   ])
-  return { diets, range, plan, confirmations, additions, extraMeals, swaps, compensations, details }
+  return { diets, range, plan, confirmations, additions, extraMeals, swaps, compensations, exclusions, details }
 }
 
 // Lo que no cambia al marcar compras: la casa, los catálogos, las dietas, el plan de los días de la lista
@@ -94,8 +96,8 @@ export async function loadShoppingStatic(
   if (!members.data || !profiles.data || !measurements.data || !foods.data || !dishes.data || !ranged) {
     return failure(LOAD_FAILED)
   }
-  const { diets, range, plan, confirmations, additions, extraMeals, swaps, compensations, details } = ranged
-  if (!plan.data || !confirmations.data || !compensations.data || details.some((detail) => detail.error)) return failure(LOAD_FAILED)
+  const { diets, range, plan, confirmations, additions, extraMeals, swaps, compensations, exclusions, details } = ranged
+  if (!plan.data || !confirmations.data || !compensations.data || !exclusions.data || details.some((detail) => detail.error)) return failure(LOAD_FAILED)
   const loaded = details.flatMap((detail) => detail.data ?? [])
 
   const data: DayData = {
@@ -116,6 +118,7 @@ export async function loadShoppingStatic(
     stock: [],
     presence: new Map(),
     swaps: swaps.data ?? [],
+    exclusions: exclusions.data,
     ...compensations.data,
     lightenings: asDropped(compensations.data.lightenings),
   }

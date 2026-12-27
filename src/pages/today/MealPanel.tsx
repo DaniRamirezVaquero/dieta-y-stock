@@ -5,6 +5,7 @@ import { MISSING_TEXT } from '@/components/TargetSummary'
 import { backFrom } from '@/components/useBackTarget'
 import { formatDecimal } from '@/lib/decimal'
 import { isByEye } from '@/lib/foods'
+import { changeLines, lowerFirst, mealChanges } from '@/lib/foodExclusionsView'
 import { additionsOf, eatenAdditions, leftShakeOut, shakeLineKey, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { shakeFallbackText, type FixedLine, type MainPortion, type ShakePortion } from '@/lib/dayPortions'
@@ -113,6 +114,9 @@ function MainRow({ main, eaten, before }: { main: MainPortion; eaten?: number; b
         )}
         <Quantity grams={grams} units={units} unitName={main.unitName} />
       </span>
+      {main.replaces && (
+        <span className="w-full text-right text-label font-normal break-words text-muted-foreground">en vez de {lowerFirst(main.replaces)}</span>
+      )}
       {was !== undefined && (
         <span className="w-full text-right text-label font-normal tabular-nums text-muted-foreground">
           antes{' '}
@@ -299,6 +303,12 @@ export function MealPanel({ entry, dayPerson, context, dish, fixed, paired }: Pa
   const lightened = dayPerson.lightened?.includes(entry.meal)
   // Si el plato ya es una de sus filas, no se repite encima.
   const listed = meal?.mains.some((main) => main.foodName === dish?.name)
+  // Lo que ya dice una fila («en vez de salmón») no se repite debajo.
+  const own = mealChanges(view, member.userId, entry.meal)
+  const changes = changeLines({
+    removed: own.removed,
+    replaced: own.replaced.filter(({ from, to }) => !meal?.mains.some((main) => main.replaces === from && main.foodName === to)),
+  })
   return (
     <PanelShell
       {...shell}
@@ -311,6 +321,11 @@ export function MealPanel({ entry, dayPerson, context, dish, fixed, paired }: Pa
         <MainRow key={main.ingredientId} main={main} eaten={eaten?.[main.ingredientId]} before={before?.get(lineKeyOf(main))} />
       ))}
       {meal && macros ? shakeRow : <MissingTarget member={member} status={status} />}
+      {changes.map((line) => (
+        <p key={line} className="text-label font-normal break-words text-muted-foreground">
+          {line}
+        </p>
+      ))}
       {fixed && <FixedSummary lines={fixed} />}
       {meal && macros && (
         <>

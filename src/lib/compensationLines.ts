@@ -2,6 +2,7 @@ import type { MenuEntry } from '@/lib/dayMenu'
 import type { Catalog, MainPortion, MealPortion } from '@/lib/dayPortions'
 import { isMainRole, type Dish, type DishIngredient } from '@/lib/dishes'
 import { proportionPlan, type ProportionPlan } from '@/lib/dishProportion'
+import { dishOf } from '@/lib/foodExclusions'
 import { portionRange } from '@/lib/dishSolver'
 import type { Food } from '@/lib/foods'
 import { DEFAULT_STEP_G, FINE_STEP_G, roundPortion } from '@/lib/portionRounding'
@@ -29,7 +30,7 @@ export type CutLine = {
 type Found = { ingredient: DishIngredient; proportion: ProportionPlan | null }
 
 function dishesOf(entry: MenuEntry, catalog: Catalog): Dish[] {
-  return (entry.option?.items ?? []).flatMap((item) => (item.dishId === null ? [] : (catalog.dishes.get(item.dishId) ?? [])))
+  return (entry.option?.items ?? []).flatMap((item) => (item.dishId === null ? [] : (dishOf(entry, catalog, item.dishId) ?? [])))
 }
 
 function findMain(dishes: Dish[], main: MainPortion, catalog: Catalog): Found | null {

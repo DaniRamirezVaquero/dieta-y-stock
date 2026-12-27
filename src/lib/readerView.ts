@@ -517,6 +517,8 @@ export type DietCell = {
   date: string | null
   state: ReaderMealState | null
   eaten: string | null
+  // Issue 244: lo que cambia en su plato.
+  note?: string
 }
 export type DietView = {
   // Comidas iguales todos los días: una tarjeta por comida.
@@ -560,6 +562,7 @@ export function dietView(report: ReaderReport): DietView | null {
       date: day?.date ?? null,
       state: done?.state ?? null,
       eaten: done?.eaten ?? null,
+      ...(slot?.note ? { note: slot.note } : {}),
     }
   }
   const weeks = byDay.length === 0 ? [] : Array.from({ length: menu.weeks }, (_, index) => (index + 1) as RotationWeek)

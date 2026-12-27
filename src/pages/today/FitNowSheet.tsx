@@ -79,6 +79,7 @@ function Body({ fit, view, person, confirmations, scope }: { fit: FitNowApi; vie
     candidates: state.data.candidates,
     foods: view.catalog.foods,
     shakeFoodId: person.profile?.shakeFoodId ?? null,
+    excluded: person.exclusions?.own,
     today: fit.today,
   })
   return (

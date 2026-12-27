@@ -30,8 +30,8 @@ function dropMeal(person: DayPerson, view: DayView, entry: MenuEntry, portion: M
   const shake = person.portions?.shake
   const food = shake?.meal === entry.meal ? view.catalog.foods.get(shake.foodId) : undefined
   const macros = food && shake ? macrosOfGrams(food, shake.grams) : ZERO_MACROS
-  const option = entry.option && { ...entry.option, id: DROPPED_OPTION_ID, name: 'Sin merienda', description: null, items: [], itemGroups: [] }
-  return { portion: { ...portion, mains: [], macros }, entry: { ...entry, option } }
+  const option = entry.option && { ...entry.option, id: DROPPED_OPTION_ID, name: 'Sin merienda', description: null, items: [], itemGroups: [], base: undefined }
+  return { portion: { ...portion, mains: [], macros }, entry: { ...entry, option, dishes: undefined } }
 }
 
 // La cena sustituida: una opción con lo que se cena. Lo que no es un básico va como principal (sale del stock y se
@@ -75,8 +75,10 @@ function substituteMeal(person: DayPerson, view: DayView, entry: MenuEntry, ligh
       ...(food.isStaple ? {} : { mainRole: role }),
     })),
     itemGroups: [],
+    // Sin `base` ni `dishes`: no es la opción de la dieta, así que no hay «Sin …» que contar.
+    base: undefined,
   }
-  return { portion: { meal: entry.meal, mains, macros }, entry: { ...entry, option } }
+  return { portion: { meal: entry.meal, mains, macros }, entry: { ...entry, option, dishes: undefined } }
 }
 
 // Nunca agranda: una línea que ya está por debajo de lo aceptado se queda como está.

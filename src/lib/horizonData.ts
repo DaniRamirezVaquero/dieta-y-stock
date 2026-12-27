@@ -4,6 +4,7 @@ import { addDays, mondayOf } from '@/lib/dates'
 import { dietIdsForDay } from '@/lib/dayMenu'
 import { fetchDietsWithDetail } from '@/lib/dietLoad'
 import { fetchDishes } from '@/lib/dishes'
+import { fetchFoodExclusions } from '@/lib/foodExclusionsData'
 import { fetchFoods } from '@/lib/foods'
 import { fetchMembers } from '@/lib/household'
 import { fetchMealAdditions } from '@/lib/mealAdditions'
@@ -27,7 +28,7 @@ const mergePlans = (parts: PlanRecords[]): PlanRecords => ({
 export async function loadHorizon(householdId: string, today: string) {
   const dates = horizonDates(today)
   const mondays = [...new Set([mondayOf(today), mondayOf(addDays(today, NEEDS_HORIZON_DAYS))])]
-  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plans, additions, compensations] = await Promise.all([
+  const [members, profiles, measurements, activity, periods, diets, foods, dishes, plans, additions, compensations, exclusions] = await Promise.all([
     fetchMembers(householdId),
     fetchProfiles(householdId),
     fetchMeasurements(householdId),
@@ -40,8 +41,9 @@ export async function loadHorizon(householdId: string, today: string) {
     // Un batido movido cambia qué comida sustituye, y con ello las cantidades (fase 46).
     fetchMealAdditions(householdId, dates[0], dates[dates.length - 1]),
     fetchCompensations(householdId, dates[0], dates[dates.length - 1]),
+    fetchFoodExclusions(householdId),
   ])
-  if (!members.data || !diets.data || !foods.data || !dishes.data || !compensations.data) return null
+  if (!members.data || !diets.data || !foods.data || !dishes.data || !compensations.data || !exclusions.data) return null
   const planParts = plans.flatMap((plan) => (plan.data ? [plan.data] : []))
   if (planParts.length !== plans.length) return null
 
@@ -62,5 +64,6 @@ export async function loadHorizon(householdId: string, today: string) {
     plan: mergePlans(planParts),
     additions: additions.data,
     compensations: compensations.data,
+    exclusions: exclusions.data,
   }
 }

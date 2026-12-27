@@ -87,6 +87,8 @@ export type RowPanel = 'details' | 'uses' | 'edit' | 'wanted'
 export type RowError = { message: string; stockLink: boolean }
 
 type ShoppingRowProps = {
+  // Nombres de la casa, para decir de quién es lo que va en lugar de otra cosa (issue 244).
+  personNames?: ReadonlyMap<string, string>
   row: Row
   food: Food
   // Con la marca ya aplicada (la fila la cambia al instante al marcar).
@@ -127,7 +129,7 @@ type ShoppingRowProps = {
   onUseEquivalent?: (use: boolean) => void
 }
 
-export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onCreateFood, onUseEquivalent }: ShoppingRowProps) {
+export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onCreateFood, onUseEquivalent, personNames }: ShoppingRowProps) {
   const editorId = useId()
   const errorId = useId()
   const usesId = useId()
@@ -466,7 +468,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
         )}
         {hasUses && showUses && (
           <div id={usesId} ref={usesBoxRef} tabIndex={-1} role="group" aria-label={`Para qué comidas es ${row.name}`} className="mb-2 rounded-inner bg-secondary p-2.5">
-            <RowUses uses={row.uses} />
+            <RowUses uses={row.uses} names={personNames} />
           </div>
         )}
         {showWanted && onSetWanted && (

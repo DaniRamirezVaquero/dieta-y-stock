@@ -22,6 +22,7 @@ import { markPresentIfStocked } from '@/lib/foodPresence'
 import { focusInvalid } from '@/lib/forms'
 import type { FailureDetail } from '@/lib/result'
 import { ROUTES, foodPath } from '@/routes/paths'
+import { FoodEaters } from '@/pages/exclusions/FoodEaters'
 import { ConfirmDelete } from './ConfirmDelete'
 import { FoodEquivalents } from './FoodEquivalents'
 import { FoodFields } from './FoodFields'
@@ -172,6 +173,7 @@ export function FoodFormPage() {
           invalid={invalid}
           nameNotice={<SimilarFoodsNotice name={draft.name} foods={householdFoods} excludeId={draft.id} linkTo={foodPath} />}
           nameSearch={draft.id ? undefined : { foods: householdFoods, linkTo: foodPath }}
+          moreExtra={draft.id ? <FoodEaters householdId={householdId} foodId={draft.id} /> : undefined}
           footer={
             <StickySaveBar>
               {error && (

@@ -515,6 +515,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"food_exclusions": {
+                  Row: {
+                    "created_at": string,"food_id": string,"household_id": string,"substitute_food_id": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"food_id": string,"household_id": string,"substitute_food_id"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"food_id"?: string,"household_id"?: string,"substitute_food_id"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "food_exclusions_food_fkey"
+      columns: ["household_id","food_id"]
+isOneToOne: false
+      referencedRelation: "foods"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "food_exclusions_member_fkey"
+      columns: ["household_id","user_id"]
+isOneToOne: false
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","user_id"]
+    },{
+      foreignKeyName: "food_exclusions_substitute_fkey"
+      columns: ["household_id","substitute_food_id"]
+isOneToOne: false
+      referencedRelation: "foods"
+      referencedColumns: ["household_id","id"]
+    }
+                  ]
                 },"food_presence": {
                   Row: {
                     "changed_at": string,"changed_by": string | null,"food_id": string,"household_id": string,"in_stock": boolean,"list_week": string | null,"want_qty": number | null

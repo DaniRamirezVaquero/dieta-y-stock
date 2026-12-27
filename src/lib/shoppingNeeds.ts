@@ -1,5 +1,7 @@
+import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines } from '@/lib/dayPortions'
-import { mealGroups, type DayView } from '@/lib/dayView'
+import { mealGroups, personEntry, type DayView } from '@/lib/dayView'
+import { dishOf } from '@/lib/foodExclusions'
 import { additionsOf, replacesShake } from '@/lib/mealAdditionsView'
 import type { MealType } from '@/lib/dietLabels'
 import { mondayOf } from '@/lib/dates'
@@ -17,6 +19,9 @@ export type NeedUse = {
   prep?: string | null
   // Añadido a esa comida: va en ella aunque sea de una tanda.
   added?: boolean
+  // Issue 244: «Ana, en vez de salmón»: de quién es y a qué alimento sustituye.
+  replaces?: string
+  userId?: string
 }
 export type FoodNeed = {
   foodId: string
@@ -58,7 +63,7 @@ const earliest = (current: string | null, date: string) => (current === null || 
 
 // Suma los gramos al uso de la misma comida y plato (varios comensales o líneas del mismo alimento).
 function withUse(uses: NeedUse[], use: NeedUse): NeedUse[] {
-  const same = uses.findIndex((other) => other.date === use.date && other.meal === use.meal && other.dishName === use.dishName && (other.prep ?? null) === (use.prep ?? null) && Boolean(other.added) === Boolean(use.added))
+  const same = uses.findIndex((other) => other.date === use.date && other.meal === use.meal && other.dishName === use.dishName && (other.prep ?? null) === (use.prep ?? null) && Boolean(other.added) === Boolean(use.added) && other.replaces === use.replaces && other.userId === use.userId)
   if (same === -1) return [...uses, use]
   return uses.map((other, index) => (index === same ? { ...other, grams: other.grams + use.grams } : other))
 }
@@ -80,7 +85,7 @@ class Accumulator {
   }
 
   // `buyFor`: el día para el que hay que tenerlo, si no es el de la comida (una tanda, el de cocinar).
-  add(foodId: string, grams: number, date: string, use: Pick<NeedUse, 'meal' | 'dishName' | 'prep' | 'added'>, note?: NeedNote, scalable = false, buyFor = date) {
+  add(foodId: string, grams: number, date: string, use: Pick<NeedUse, 'meal' | 'dishName' | 'prep' | 'added' | 'replaces' | 'userId'>, note?: NeedNote, scalable = false, buyFor = date) {
     this.update(
       foodId,
       buyFor,
@@ -179,18 +184,20 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
       for (const ingredient of view.catalog.dishes.get(dishId)?.ingredients ?? []) dishOfIngredient.set(ingredient.id, dishId)
     }
     const dishName = (dishId: string | null) => (dishId === null ? entry.option?.name ?? null : (view.catalog.dishes.get(dishId)?.name ?? null))
-    // El corte es de la pareja plato + alimento.
-    const prepOf = (dishId: string | null, foodId: string): string | undefined =>
-      dishId === null ? undefined : (view.catalog.dishes.get(dishId)?.ingredients.find((item) => item.foodId === foodId)?.prep ?? undefined)
+    // El corte es de la pareja plato + alimento, en la versión de quien lo come.
+    const prepOf = (own: MenuEntry, dishId: string | null, foodId: string): string | undefined =>
+      dishId === null ? undefined : (dishOf(own, view.catalog, dishId)?.ingredients.find((item) => item.foodId === foodId)?.prep ?? undefined)
+    const replacing = (replaces: string | undefined, userId: string) => (replaces ? { replaces, userId } : {})
+    const owned = present.map((person) => ({ person, own: personEntry(entry, person, view.catalog) }))
     const batchOfDish = (dishId: string | null) => batchOfMeal(dishId, date, entry.meal)
 
-    for (const person of present) {
+    for (const { person, own } of owned) {
       if (person.portions === null) {
         if (!withoutTarget.some((other) => other.userId === person.member.userId)) {
           withoutTarget.push({ userId: person.member.userId, name: person.member.displayName })
         }
         // Sin objetivo no hay gramos, pero un suelto con papel sigue haciendo falta: va sin cantidad.
-        for (const item of entry.option.items) if (item.mainRole && item.foodId && !isAfter(date)) acc.markToTaste(item.foodId, date)
+        for (const item of own.option?.items ?? []) if (item.mainRole && item.foodId && !isAfter(date)) acc.markToTaste(item.foodId, date)
         continue
       }
       for (const main of person.portions.meals[entry.meal]?.mains ?? []) {
@@ -198,13 +205,19 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
         if (dishId !== null && coveredDishes.has(dishId)) continue
         const batch = batchOfDish(dishId)
         if (!counts(date, batch)) continue
-        acc.add(main.foodId, main.grams, date, { meal: entry.meal, dishName: dishName(dishId), prep: prepOf(dishId, main.foodId) }, batch ? 'batch' : undefined, true, batch?.cookOn)
+        acc.add(main.foodId, main.grams, date, { meal: entry.meal, dishName: dishName(dishId), prep: prepOf(own, dishId, main.foodId), ...replacing(main.replaces, person.member.userId) }, batch ? 'batch' : undefined, true, batch?.cookOn)
       }
       const shake = person.portions.shake
       if (shake && shake.meal === entry.meal && !isAfter(date)) acc.add(shake.foodId, shake.grams, date, { meal: entry.meal, dishName: null }, 'shake')
     }
 
-    for (const line of fixedLines(entry, view.catalog)) {
+    // Lo de la olla es común a quienes comen la opción (foodExclusionsDay.ts); lo demás, persona a persona.
+    const lines = owned.flatMap(({ person, own }, index) =>
+      fixedLines(own, view.catalog)
+        .filter((line) => index === 0 || line.basis !== 'batch')
+        .map((line) => ({ line, own, userId: person.member.userId })),
+    )
+    for (const { line, own, userId } of lines) {
       if (line.alwaysAtHome || (line.dishId !== null && coveredDishes.has(line.dishId))) continue
       if (line.basis === 'batch' && potsOut.has(line.dishId)) continue
       if (line.isStaple || line.grams === null) {
@@ -212,7 +225,12 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
         if (counts(date, pot)) acc.markToTaste(line.foodId, pot?.cookOn ?? date)
         continue
       }
-      const use = { meal: entry.meal, dishName: dishName(line.dishId), prep: prepOf(line.dishId, line.foodId) }
+      const use = {
+        meal: entry.meal,
+        dishName: dishName(line.dishId),
+        prep: prepOf(own, line.dishId, line.foodId),
+        ...(line.basis === 'batch' ? {} : replacing(line.replaces, userId)),
+      }
       const batch = line.basis === 'batch' ? batchOfDish(line.dishId) : undefined
       if (!counts(date, batch)) continue
       if (batch) {
@@ -227,7 +245,7 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
         pots.set(pot, owner)
         if (owner === entry.option.id) acc.add(line.foodId, line.grams, date, use)
       } else {
-        acc.add(line.foodId, line.grams * present.length, date, use)
+        acc.add(line.foodId, line.grams, date, use)
       }
     }
   }

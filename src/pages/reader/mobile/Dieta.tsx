@@ -1,6 +1,7 @@
 import { Shuffle } from 'lucide-react'
 import { targetLine, dietDates, dietHeadline, dietView, type MealCard } from '@/lib/readerView'
 import type { ReaderReport } from '@/lib/readerReport'
+import { ExcludedList } from '../shared/ExcludedList'
 import { MenuWeeks } from './MenuWeeks'
 import { Card, Empty, Title } from './ui'
 
@@ -27,6 +28,11 @@ export function Dieta({ report, onDay }: { report: ReaderReport; onDay: (day: st
     <>
       <Title sub={diet ? `${diet.name}, ${dietDates(diet, report.today)}` : undefined}>{dietHeadline(report)}</Title>
       {targetLine(report.target) && <p className="px-0.5 text-[13.5px] font-[650] tabular-nums">{targetLine(report.target)}</p>}
+      {(report.exclusions?.length ?? 0) > 0 && (
+        <Card className="py-2.5">
+          <ExcludedList report={report} />
+        </Card>
+      )}
       {cards.length > 0 && (
         <Card className="py-[5px]">
           <ul className="divide-y divide-border">

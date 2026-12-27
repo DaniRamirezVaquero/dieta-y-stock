@@ -44,3 +44,12 @@ paths:
 - «Para la nevera» (`/plan/imprimir`, `fridgeSheet.ts`): solo lo que dice la dieta (nunca elecciones ni ausencias), almuerzo y cena. CSS de impresión en `index.css` (`@media print` después de la paleta oscura). `printPage` en `src/platform/print.ts`.
 - El seed no trae cambios de semana (dieta de 1 semana): para probar, importar `src/test/fixtures/dieta-ejemplo.json`.
 - **Solo lectura** (`planDone.ts`): un día pasado, o una comida de hoy con registro de todos los que comen en casa, se pinta con `DoneMealCard` y se corrige en «Hoy» (`todayPath`, máximo `CONFIRM_MAX_DAYS_BACK`). A medias sigue editable. En tests y E2E que tocan una comida, fija el reloj o usa una semana futura.
+
+## Lo que no come cada persona (issue 244)
+
+- `food_exclusions` (por persona y alimento, sustituto opcional). La dieta es de la casa: cambia solo su plato. Principal: el sustituto la ocupa y el motor pone sus gramos; resto, mismos gramos; sin sustituto se quita. Lo «para varios días» solo cambia si lo excluyen todos los de la olla o la tanda (`foodExclusionsDay.ts`). Las kcal no se compensan.
+- La versión de una persona viaja en la entrada (`foodExclusions.ts`): `entry.dishes` (platos cambiados, mismos ids) y `option.base`. `person.menu`/`planMenu` ya vienen así. **Para mirar un plato de una comida usa `dishOf(entry, catalog, id)`, no `catalog.dishes`; y para lo fijo de un grupo, `personEntry(group.entry, persona, catalog)`** (`group.entry` es la de la dieta si el grupo no come igual).
+- Quien cargue un `DayData` debe traer `fetchFoodExclusions` y fallar si falla: sin ellas se apuntaría y compraría lo que no come.
+- «Para la nevera» no las usa.
+
+- Pantallas: la lista vive en `/mas/perfil/:userId/no-como` (en el perfil solo una fila de altura fija); la hoja es `pages/exclusions/ExclusionFlow` y la usan la lista, la ficha del alimento («Quién no lo come») y «No lo como nunca…» al confirmar. Un principal exige sustituto y no se marca algo que ya es sustituto de otra suya.

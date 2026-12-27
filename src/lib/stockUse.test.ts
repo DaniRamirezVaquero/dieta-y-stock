@@ -1,53 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { makeFood } from '@/test/dayFixtures'
-import { amountText, stepAmount, useSetup, usedNotice } from './stockUse'
+import { amountText, usedNotice } from './stockUse'
 
-const huevo = makeFood('h', 'Huevo', 150, 13, 1, 10, {
-  units: [{ id: 'u', name: 'huevo', grams: 60 }],
-  portionUnitId: 'u',
-})
+const huevo = { name: 'huevo', grams: 60 }
 
-describe('useSetup', () => {
-  it('en unidades de ración con pasos de ¼ y 1 de inicio', () => {
-    expect(useSetup(huevo)).toEqual({ unit: { id: 'u', name: 'huevo', grams: 60 }, step: 0.25, initial: 1 })
+describe('amountText', () => {
+  it('gramos, nunca kilos', () => {
+    expect(amountText(1420, null)).toBe('1.420 g')
   })
-  it('en gramos: 50 g, o el múltiplo de compra del alimento', () => {
-    expect(useSetup(makeFood('p', 'Pechuga', 110, 23, 0, 2))).toMatchObject({ unit: null, step: 50, initial: 50 })
-    expect(useSetup(makeFood('p', 'Pechuga', 110, 23, 0, 2, { purchaseStepG: 100 }))).toMatchObject({ step: 100 })
-  })
-})
-
-describe('stepAmount', () => {
-  it('avanza de ¼ en ¼ en unidades', () => {
-    expect(stepAmount(1, 1, useSetup(huevo))).toBe(1.25)
-    expect(stepAmount(0.25, -1, useSetup(huevo))).toBe(0.25)
-  })
-  it('avanza de paso en paso en gramos, sin bajar de uno', () => {
-    const grams = useSetup(makeFood('p', 'Pechuga', 110, 23, 0, 2))
-    expect(stepAmount(50, 1, grams)).toBe(100)
-    expect(stepAmount(120, -1, grams)).toBe(100)
-    expect(stepAmount(50, -1, grams)).toBe(50)
+  it('en la unidad, con cuartos, y en gramos si no llega a ¼', () => {
+    expect(amountText(90, huevo)).toBe('1½ huevos')
+    expect(amountText(1, huevo)).toBe('1 g')
   })
 })
 
 describe('usedNotice', () => {
-  const grams = useSetup(makeFood('p', 'Pechuga', 110, 23, 0, 2))
-  it('cuenta lo usado', () => {
-    expect(usedNotice('Pechuga', 200, 200, grams.unit)).toBe('Usados 200 g de pechuga.')
+  it('cuenta lo usado y lo que queda', () => {
+    expect(usedNotice('Pechuga', 100, 100, null, 80)).toBe('Usados 100 g de pechuga. Quedan 80 g en ese envase.')
+    expect(usedNotice('Huevo', 60, 60, huevo, 120)).toBe('Huevo: usado 1 huevo. Quedan 120 g en ese envase.')
   })
-  it('avisa si salió menos de lo pedido', () => {
-    expect(usedNotice('Pechuga', 120, 200, grams.unit)).toBe('Solo quedaban 120 g: apuntado lo que había.')
+  it('dice que el envase queda acabado', () => {
+    expect(usedNotice('Pechuga', 180, 180, null, 0)).toBe('Usados 180 g de pechuga. Ese envase queda acabado.')
   })
-  it('avisa si no quedaba nada', () => {
-    expect(usedNotice('Pechuga', 0, 200, grams.unit)).toBe('No quedaba nada de pechuga en el stock.')
-  })
-  it('habla en fracciones con unidad de ración', () => {
-    expect(usedNotice('Aguacate', 15, 15, { name: 'aguacate', grams: 60 })).toBe('Aguacate: usado ¼ aguacate.')
-  })
-})
-
-describe('amountText', () => {
-  it('pasa a gramos si la fracción no llega a ¼', () => {
-    expect(amountText(1, { name: 'huevo', grams: 60 })).toBe('1 g')
+  it('avisa si salió menos de lo pedido o nada', () => {
+    expect(usedNotice('Pechuga', 120, 200, null, 0)).toBe('En ese envase solo quedaban 120 g: apuntado lo que había.')
+    expect(usedNotice('Pechuga', 0, 200, null, 0)).toBe('En ese envase ya no quedaba nada de pechuga.')
   })
 })

@@ -62,11 +62,12 @@ function item(extra: Partial<StockItem> = {}): StockItem {
   }
 }
 
-function setup(stock: StockItem[] | null, url = '/stock/s1') {
+function setup(stock: StockItem[] | null, url: string | { pathname: string; state: unknown } = '/stock/s1') {
   mocks.fetchStock.mockResolvedValue(stock ? ok(stock) : { data: null, error: { message: 'boom' } })
   const router = createMemoryRouter(
     [
       { path: '/stock', element: <p>Pantalla stock</p> },
+      { path: '/stock/alimento/:foodId', element: <p>Pantalla alimento</p> },
       { path: '/stock/:itemId', element: <StockItemPage /> },
     ],
     { initialEntries: [url] },
@@ -468,6 +469,18 @@ describe('StockItemPage', () => {
 
     expect(await screen.findByText('Pantalla stock')).toBeInTheDocument()
     expect(mocks.fetchStock).not.toHaveBeenCalled()
+  })
+
+  it('desechar un envase al que se llegó desde la ficha del alimento vuelve a ella', async () => {
+    mocks.setStockQuantity.mockResolvedValue(ok(null))
+    const router = setup([item()], { pathname: '/stock/s1', state: { back: { to: '/stock/alimento/f1', label: 'Pechuga de pollo' } } })
+    await screen.findByRole('heading', { level: 1, name: 'Pechuga de pollo' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Desechar' }))
+    await userEvent.click(screen.getAllByRole('button', { name: 'Desechar' })[0])
+
+    expect(await screen.findByText('Pantalla alimento')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/stock/alimento/f1')
   })
 
   it('si la recarga falla con datos en pantalla ofrece reintentar encima del contenido', async () => {

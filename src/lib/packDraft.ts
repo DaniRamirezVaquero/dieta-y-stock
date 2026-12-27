@@ -97,7 +97,7 @@ export function packsSummary(drafts: DraftPack[], numbers: number[]): string {
 export const dayText = (iso: string): string => WEEKDAY_DAY.format(new Date(`${iso}T00:00:00Z`)).replace(/[.,]/g, '')
 
 // «Almuerzo · mar 22».
-export const mealText = (proposal: ProposedPack): string => `${MEAL_LABEL[proposal.meal]} · ${dayText(proposal.mealDate)}`
+export const mealText = (proposal: Pick<ProposedPack, 'meal' | 'mealDate'>): string => `${MEAL_LABEL[proposal.meal]} · ${dayText(proposal.mealDate)}`
 
 // Lo que se manda a `add_stock`. Un paquete sin comida viaja sin fecha ni comida y con su etiqueta como corte.
 export function toPackInputs(drafts: DraftPack[]): StockPackInput[] {

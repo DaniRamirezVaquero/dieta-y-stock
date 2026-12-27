@@ -331,9 +331,9 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await page.goto('/stock')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: /Pechuga de pollo/ }).first())
-  await taps.fill(page.getByLabel('Usar (g)'), '50')
+  await taps.fill(page.getByLabel('Cantidad usada de este envase (g)'), '50')
   await taps.tap(page.getByRole('button', { name: 'Usar', exact: true }))
-  await expect(page.getByText('Usados 50 g de pechuga de pollo.')).toBeVisible()
+  await expect(page.getByText(/^Usados 50 g de pechuga de pollo\./)).toBeVisible()
   taps.within('usarDelStock')
 
   // Stock · Repasar el stock y guardar un ajuste.

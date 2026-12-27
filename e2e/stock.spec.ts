@@ -10,8 +10,9 @@ const section = (page: Page, title: string) =>
 // De la lista de Stock a la ficha del envase: la fila del alimento lleva a su ficha y de ahí se elige el envase.
 async function openFirstItem(page: Page, name: RegExp) {
   await page.getByRole('link', { name }).first().click()
-  await page.getByRole('heading', { name: 'Envases', exact: true }).waitFor()
-  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Envases', exact: true }) }).getByRole('link').first().click()
+  await page.locator('li[data-pack]').first().getByRole('link').click()
+  // La ficha del envase: la del alimento también tiene «Mover a», así que se espera a lo que solo está allí.
+  await expect(page.getByRole('button', { name: 'Desechar' })).toBeVisible()
 }
 
 async function takeShots(page: Page, name: string, scheme: string) {
@@ -51,7 +52,7 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   // La ficha del alimento
   await page.getByRole('link', { name: /Pechuga de pollo/ }).click()
   await expect(page.getByRole('heading', { name: 'Pechuga de pollo', level: 1 })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Envases', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Envase', exact: true })).toBeVisible()
   await takeShots(page, 'ficha-alimento', scheme)
   await page.goBack()
 
@@ -86,12 +87,12 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(page.getByText('200 g · Nevera')).toBeVisible()
 
-  // «Usar» desde la ficha del alimento: gasta primero lo abierto
+  // «He usado» desde la ficha del alimento: sale de ese envase
   await page.goto('/stock')
   await page.getByRole('link', { name: /Pechuga de pollo/ }).click()
-  await page.getByLabel('Usar (g)').fill('50')
+  await page.getByLabel('Cantidad usada de este envase (g)').fill('50')
   await page.getByRole('button', { name: 'Usar', exact: true }).click()
-  await expect(page.getByText('Usados 50 g de pechuga de pollo.')).toBeVisible()
+  await expect(page.getByText('Usados 50 g de pechuga de pollo. Quedan 150 g en ese envase.')).toBeVisible()
   await expect(page.getByText('150 g').first()).toBeVisible()
   await takeShots(page, 'ficha-usar', scheme)
 
@@ -167,7 +168,11 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await openFirstItem(page, /Pechuga de pollo/)
   await page.getByRole('button', { name: 'Desechar' }).click()
   await page.getByRole('button', { name: 'Desechar' }).first().click()
-  await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
+  // Se llegó desde la ficha del alimento: se vuelve a ella, ya vacía.
+  await expect(page).toHaveURL(/\/stock\/alimento\//)
+  await expect(page.getByText('No queda nada en casa')).toBeVisible()
+  await page.goto('/stock')
+  await expect(page.getByRole('heading', { name: 'Stock', level: 1 })).toBeVisible()
   await expect(page.getByText('Pechuga de pollo')).toHaveCount(0)
 
   // 9. El formato de compra del alimento

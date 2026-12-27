@@ -121,5 +121,5 @@ test('ticket de Mercadona: leer, decidir lo nuevo, importar, repetir y reconocer
   // Stock agrupa por alimento (fase 35): las dos compras son una fila, con dos envases en su ficha.
   await expect(page.getByRole('link', { name: /Pechuga de pollo/ })).toHaveCount(1)
   await page.getByRole('link', { name: /Pechuga de pollo/ }).click()
-  await expect(page.getByRole('heading', { name: 'Envases' }).locator('xpath=following::ul[1]/li')).toHaveCount(2)
+  await expect(page.locator('li[data-pack]')).toHaveCount(2)
 })

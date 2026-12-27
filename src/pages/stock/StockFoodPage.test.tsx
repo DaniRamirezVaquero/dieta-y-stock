@@ -1,9 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FOODS } from '@/test/dayFixtures'
-import { todayISO } from '@/lib/dates'
+import { addDays, todayISO } from '@/lib/dates'
 import type { StockItem } from '@/lib/stock'
 import { StockFoodPage } from './StockFoodPage'
 
@@ -14,7 +14,9 @@ const mocks = vi.hoisted(() => ({
   setStockQuantity: vi.fn(),
   moveStock: vi.fn(),
   openStock: vi.fn(),
-  spendFoodStock: vi.fn(),
+  spendStockItem: vi.fn(),
+  closeStock: vi.fn(),
+  setStockOpenedOn: vi.fn(),
   fetchFoods: vi.fn(),
   fetchDishes: vi.fn(),
   replaceDietFood: vi.fn(),
@@ -26,7 +28,9 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/stock', () => ({
   fetchStock: mocks.fetchStock,
   setStockQuantity: mocks.setStockQuantity,
-  spendFoodStock: mocks.spendFoodStock,
+  spendStockItem: mocks.spendStockItem,
+  closeStock: mocks.closeStock,
+  setStockOpenedOn: mocks.setStockOpenedOn,
   moveStock: mocks.moveStock,
   openStock: mocks.openStock,
 }))
@@ -79,7 +83,9 @@ describe('StockFoodPage', () => {
     mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
     mocks.fetchDishes.mockResolvedValue(ok([]))
     mocks.setStockQuantity.mockResolvedValue(ok(null))
-    mocks.spendFoodStock.mockResolvedValue(ok(200))
+    mocks.spendStockItem.mockResolvedValue(ok(100))
+    mocks.closeStock.mockResolvedValue(ok(null))
+    mocks.setStockOpenedOn.mockResolvedValue(ok(null))
     mocks.fetchStock.mockResolvedValue(
       ok([
         item({ id: 'a', quantity: 320, openedOn: '2020-01-01' }),
@@ -89,74 +95,63 @@ describe('StockFoodPage', () => {
     )
   })
 
-  it('enseña el total, los sitios y un recipiente por envase que lleva a su ficha', async () => {
+  const total = () => screen.getByTestId('food-total')
+  const section = (name: string) => screen.getByRole('region', { name })
+  const daysAgo = (days: number) => addDays(todayISO(), -days)
+
+  it('enseña el total, dónde está y los envases por sitio, con el primer abierto desplegado', async () => {
     const router = setup(FOODS.pollo.id, '?sitio=freezer')
 
-    expect(await screen.findByRole('heading', { name: FOODS.pollo.name })).toBeInTheDocument()
-    expect(screen.getByText('630')).toHaveTextContent('630 g')
-    expect(screen.getByText('En casa')).toBeInTheDocument()
-    const places = within(screen.getByRole('list', { name: 'Dónde está' })).getAllByRole('listitem')
-    expect(places.map((place) => place.textContent)).toEqual([
-      expect.stringMatching(/^Nevera320 gAbierto hace \d+ días$/),
-      'Congelador310 g1 envase',
-    ])
-    const rows = within(screen.getByRole('heading', { name: 'Envases' }).closest('section') as HTMLElement).getAllByRole('link')
-    expect(rows).toHaveLength(2)
-    expect(within(rows[0]).getByText('Nevera')).toBeInTheDocument()
-    expect(within(rows[0]).getByText(/Abierto hace \d+ días/)).toBeInTheDocument()
-    expect(within(rows[1]).getByText('Congelador')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: FOODS.pollo.name })).toHaveClass('line-clamp-2')
+    expect(total()).toHaveTextContent('630 g')
+    expect(screen.getByText('En nevera y congelador')).toBeInTheDocument()
+    expect(within(section('Nevera')).getByRole('button', { name: /Envase abierto/ })).toHaveAttribute('aria-expanded', 'true')
+    const frozen = within(section('Congelador')).getByRole('button', { name: /Cerrado\s*310 g/ })
+    expect(frozen).toHaveAttribute('aria-expanded', 'false')
+    // Con un envase en cada sitio no hay subtotales.
+    expect(screen.getAllByText('310 g')).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Stock' })).toHaveAttribute('href', '/stock?sitio=freezer')
-    expect(screen.queryByText('8 ud')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Mover a' })).not.toBeInTheDocument()
 
-    await userEvent.click(rows[1])
+    await userEvent.click(frozen)
+    expect(frozen).toHaveAttribute('aria-expanded', 'true')
+    expect(within(section('Nevera')).getByRole('button', { name: /Envase abierto/ })).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(screen.getByRole('link', { name: 'Corregir o desechar' }))
     expect(router.state.location.pathname).toBe('/stock/b')
+    expect(router.state.location.state).toEqual({ back: { to: `/stock/alimento/${FOODS.pollo.id}?sitio=freezer`, label: FOODS.pollo.name } })
   })
 
-  it('cuenta los envases de cada sitio y suma sus cantidades', async () => {
+  it('suma cada sitio en gramos, nunca en kilos, y nombra los paquetes y el recongelado', async () => {
     mocks.fetchStock.mockResolvedValue(
       ok([
         item({ id: 'a', quantity: 220, openedOn: todayISO() }),
-        ...['b', 'c', 'd'].map((id) => item({ id, quantity: 400, location: 'freezer' })),
-        item({ id: 'e', quantity: 80, location: 'pantry' }),
+        item({ id: 'b', quantity: 700, location: 'freezer', pack: { no: 3, mealDate: '2026-11-05', meal: 'dinner', cut: 'filetes' } }),
+        item({ id: 'c', quantity: 500, location: 'freezer', refrozen: true }),
+        item({ id: 'd', quantity: 80, location: 'pantry' }),
       ]),
     )
     setup(FOODS.pollo.id)
 
-    const places = within(await screen.findByRole('list', { name: 'Dónde está' })).getAllByRole('listitem')
-    expect(places.map((place) => place.textContent)).toEqual(['Nevera220 gAbierto hoy', 'Congelador1.200 g3 envases', 'Despensa80 g1 envase'])
-    // El total va en gramos, como las partes, para que se sumen de un vistazo.
-    expect(screen.getByText('1.500')).toHaveTextContent('1.500 g')
+    expect(await screen.findByText('En nevera, despensa y congelador')).toBeInTheDocument()
+    expect(total()).toHaveTextContent('1.500 g')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Nevera', 'Despensa', 'Congelador'])
+    expect(within(section('Congelador')).getByText('1.200 g')).toBeInTheDocument()
+    expect(within(section('Congelador')).getByRole('button', { name: /Paquete 3 · Cena · jue 5/ })).toHaveTextContent('filetes')
+    expect(within(section('Congelador')).getByRole('button', { name: /Recongelado\s*500 g/ })).toBeInTheDocument()
   })
 
-  it.each([
-    ['fridge', 'En la nevera'],
-    ['freezer', 'En el congelador'],
-    ['pantry', 'En la despensa'],
-  ] as const)('con todo en un sitio (%s) lo dice bajo el nombre y no repite el total en un panel', async (location, text) => {
-    mocks.fetchStock.mockResolvedValue(ok([item({ id: 'a', quantity: 450, location }), item({ id: 'b', quantity: 300, location })]))
-    setup(FOODS.pollo.id)
-
-    expect(await screen.findByText(text)).toBeInTheDocument()
-    expect(screen.queryByText('En casa')).not.toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Dónde está' })).not.toBeInTheDocument()
-    expect(screen.getByText('750')).toHaveTextContent('750 g')
-  })
-
-  it('con todo en un sitio cada envase dice si está abierto o cerrado, no dónde está', async () => {
-    mocks.fetchStock.mockResolvedValue(ok([item({ id: 'a', quantity: 450, openedOn: todayISO() }), item({ id: 'b', quantity: 300 })]))
-    setup(FOODS.pollo.id)
-
-    const section = (await screen.findByRole('heading', { name: 'Envases' })).closest('section') as HTMLElement
-    const rows = within(section).getAllByRole('link')
-    expect(rows.map((row) => row.textContent)).toEqual([expect.stringMatching(/^Abierto hoy450/), expect.stringMatching(/^Cerrado300/)])
-  })
-
-  it('con un solo envase se traslada y se abre desde la ficha, y el traslado se deshace', async () => {
+  it('con un solo envase el panel está siempre a la vista y la fila lleva a su ficha', async () => {
     mocks.fetchStock.mockResolvedValue(ok([item({ id: 'a', quantity: 500 })]))
     mocks.moveStock.mockResolvedValue(ok(null))
     mocks.openStock.mockResolvedValue(ok('a'))
     setup(FOODS.pollo.id)
-    await screen.findByRole('heading', { name: 'Envases' })
+
+    expect(await screen.findByRole('heading', { name: 'Envase' })).toBeInTheDocument()
+    expect(screen.getByText('En la nevera')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Cerrado\s*500 g/ })).toHaveAttribute('href', '/stock/a')
+    const move = screen.getByRole('group', { name: 'Mover a' })
+    expect(within(move).getAllByRole('button').map((button) => button.textContent)).toEqual(['Nevera', 'Despensa', 'Congelador'])
 
     await userEvent.click(screen.getByRole('button', { name: 'Congelador' }))
     expect(mocks.moveStock).toHaveBeenCalledWith('h1', 'a', 'freezer')
@@ -168,30 +163,121 @@ describe('StockFoodPage', () => {
     expect(mocks.openStock).toHaveBeenCalledWith('h1', 'a')
   })
 
-  it('con varios envases no ofrece trasladar ni abrir: no se sabría cuál', async () => {
+  it('avisa de lo abierto que hay que gastar hoy', async () => {
+    mocks.fetchFoods.mockResolvedValue(ok([{ ...FOODS.pollo, openDays: 3 }]))
+    mocks.fetchStock.mockResolvedValue(
+      ok([item({ id: 'a', quantity: 180, openedOn: daysAgo(3) }), item({ id: 'b', quantity: 400, location: 'freezer' })]),
+    )
     setup(FOODS.pollo.id)
-    await screen.findByRole('heading', { name: 'Envases' })
-    expect(screen.queryByRole('group', { name: 'Mover a' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Marcar abierto' })).not.toBeInTheDocument()
+
+    expect(await screen.findByRole('note')).toHaveTextContent('Gasta hoy los 180 g abiertos de la nevera: es su último día.')
   })
 
-  it('el nombre va en una línea y un toque lo despliega entero', async () => {
-    setup(FOODS.pollo.id)
+  describe('He usado', () => {
+    const field = () => screen.findByRole('textbox', { name: 'Cantidad usada de este envase (g)' })
 
-    const title = await screen.findByRole('button', { name: FOODS.pollo.name })
-    expect(title).toHaveAttribute('aria-expanded', 'false')
-    expect(title).toHaveAttribute('title', FOODS.pollo.name)
-    expect(title).toHaveClass('truncate')
-    await userEvent.click(title)
-    expect(title).toHaveAttribute('aria-expanded', 'true')
-    expect(title).not.toHaveClass('truncate')
+    it('gasta de ese envase, dice lo usado y lo que queda, y vacía el campo', async () => {
+      setup(FOODS.pollo.id)
+      expect(await field()).toHaveValue('')
+      await userEvent.type(await field(), '100')
+      await userEvent.click(screen.getByRole('button', { name: 'Usar' }))
+
+      expect(mocks.spendStockItem).toHaveBeenCalledWith('h1', 'a', 100)
+      expect(await screen.findByText('Usados 100 g de pechuga de pollo. Quedan 220 g en ese envase.')).toBeInTheDocument()
+      expect(await field()).toHaveValue('')
+      expect(mocks.fetchStock).toHaveBeenCalledTimes(2)
+    })
+
+    it('una cantidad que no vale no llama al servidor', async () => {
+      setup(FOODS.pollo.id)
+      await field()
+      await userEvent.click(screen.getByRole('button', { name: 'Usar' }))
+
+      expect(screen.getByText('Pon una cantidad válida.')).toBeInTheDocument()
+      expect(mocks.spendStockItem).not.toHaveBeenCalled()
+    })
+
+    it('el error del servidor se anuncia y conserva lo escrito', async () => {
+      mocks.spendStockItem.mockResolvedValue({ data: null, error: { message: 'Esa cantidad no vale.' } })
+      setup(FOODS.pollo.id)
+      await userEvent.type(await field(), '100')
+      await userEvent.click(screen.getByRole('button', { name: 'Usar' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Esa cantidad no vale.')
+      expect(await field()).toHaveValue('100')
+      expect(mocks.fetchStock).toHaveBeenCalledTimes(1)
+    })
+
+    it('habla en la unidad de ración si el alimento la tiene', async () => {
+      const aguacate = { ...FOODS.zanahoria, id: 'f-ag', name: 'Aguacate', units: [{ id: 'u', name: 'aguacate', grams: 200 }], portionUnitId: 'u' }
+      mocks.fetchFoods.mockResolvedValue(ok([aguacate]))
+      mocks.fetchStock.mockResolvedValue(ok([item({ id: 'x', foodId: aguacate.id, quantity: 400 })]))
+      mocks.spendStockItem.mockResolvedValue(ok(50))
+      setup(aguacate.id)
+      await userEvent.type(await screen.findByRole('textbox', { name: 'Cantidad usada de este envase (aguacate)' }), '¼')
+      await userEvent.click(screen.getByRole('button', { name: 'Usar' }))
+
+      expect(mocks.spendStockItem).toHaveBeenCalledWith('h1', 'x', 50)
+      expect(await screen.findByText('Aguacate: usado ¼ aguacate. Quedan 350 g en ese envase.')).toBeInTheDocument()
+    })
+
+    it('un alimento por envases no se usa al gramo', async () => {
+      mocks.fetchFoods.mockResolvedValue(ok([{ ...FOODS.yogur, stockMode: 'by_pack' as const }]))
+      mocks.fetchStock.mockResolvedValue(ok([item({ id: 'c', foodId: FOODS.yogur.id, quantity: 650 })]))
+      setup(FOODS.yogur.id)
+
+      expect(await screen.findByText('Se gasta a ojo: solo baja con «Se acabó».')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Usar' })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('días abierto', () => {
+    beforeEach(() => {
+      mocks.fetchStock.mockResolvedValue(ok([item({ id: 'a', quantity: 180, openedOn: daysAgo(2) })]))
+    })
+
+    it('se corrigen al momento y se deshacen', async () => {
+      setup(FOODS.pollo.id)
+      await userEvent.click(await screen.findByRole('button', { name: 'Un día más' }))
+
+      expect(mocks.setStockOpenedOn).toHaveBeenCalledWith('h1', 'a', daysAgo(3))
+      expect(await screen.findByText(`${FOODS.pollo.name}: abierto hace 3 días.`)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+      expect(mocks.setStockOpenedOn).toHaveBeenLastCalledWith('h1', 'a', daysAgo(2))
+    })
+
+    it('varios toques seguidos no guardan a la vez y acaba guardado el último', async () => {
+      let release: (value: unknown) => void = () => {}
+      mocks.setStockOpenedOn.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
+      setup(FOODS.pollo.id)
+      const more = await screen.findByRole('button', { name: 'Un día más' })
+      await userEvent.click(more)
+      await userEvent.click(more)
+      await userEvent.click(more)
+
+      expect(screen.getByText('5 días')).toBeInTheDocument()
+      expect(mocks.setStockOpenedOn).toHaveBeenCalledTimes(1)
+      await act(async () => release(ok(null)))
+      expect(mocks.setStockOpenedOn.mock.calls).toEqual([
+        ['h1', 'a', daysAgo(3)],
+        ['h1', 'a', daysAgo(5)],
+      ])
+    })
+
+    it('«No estaba abierto» lo cierra', async () => {
+      setup(FOODS.pollo.id)
+      await userEvent.click(await screen.findByRole('button', { name: 'No estaba abierto' }))
+
+      expect(mocks.closeStock).toHaveBeenCalledWith('h1', 'a')
+      expect(await screen.findByText(`${FOODS.pollo.name}: marcado como cerrado.`)).toBeInTheDocument()
+    })
   })
 
   it('un alimento sin envases dice que ya no queda y ofrece añadirlo', async () => {
     mocks.fetchStock.mockResolvedValue(ok([]))
     setup(FOODS.pollo.id)
 
-    expect(await screen.findByText('Ya no queda en casa.')).toBeInTheDocument()
+    expect(await screen.findByText('No queda nada en casa')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Añadir al stock' })).toHaveAttribute('href', `/stock/nuevo?alimento=${FOODS.pollo.id}`)
   })
 
@@ -207,14 +293,14 @@ describe('StockFoodPage', () => {
     )
     setup('leche')
 
-    const section = (await screen.findByRole('heading', { name: 'Envases' })).closest('section') as HTMLElement
-    expect(within(section).getByText('6 briks')).toBeInTheDocument()
-    expect(within(section).getByText('1 brik')).toBeInTheDocument()
+    expect(await screen.findByTestId('food-total')).toHaveTextContent('7 briks')
+    expect(screen.getByRole('link', { name: /Cerrados\s*6 briks/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Envase abierto\s*1 brik/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Un día más' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Añadir al stock' })).toHaveAttribute('href', '/stock/nuevo?alimento=leche')
-    // Arriba ya va en envases: los paneles no repiten «1 envase».
-    const places = within(screen.getByRole('list', { name: 'Dónde está' }))
-    expect(places.queryByText(/envases?$/)).not.toBeInTheDocument()
-    expect(screen.getByText('7')).toHaveTextContent('7 briks')
+
+    await userEvent.click(screen.getByRole('button', { name: 'No queda nada' }))
+    expect(screen.getByRole('group', { name: /Se vacían los 7 briks de la nevera y la despensa\. No se puede deshacer\./ })).toBeInTheDocument()
   })
 
   it('un alimento de «hay / no hay» dice si hay en lugar de «ya no queda»', async () => {
@@ -224,7 +310,7 @@ describe('StockFoodPage', () => {
     setup(fruta.id)
 
     expect(await screen.findByText('Hay en casa.')).toBeInTheDocument()
-    expect(screen.queryByText('Ya no queda en casa.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No queda nada en casa')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Añadir al stock' })).not.toBeInTheDocument()
   })
 
@@ -234,7 +320,7 @@ describe('StockFoodPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'No queda nada' }))
     expect(mocks.setStockQuantity).not.toHaveBeenCalled()
-    expect(screen.getByRole('group', { name: /Se vacían los 2 envases\. No se puede deshacer\./ })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /Se vacían los 630 g de la nevera y el congelador\. No se puede deshacer\./ })).toBeInTheDocument()
     mocks.fetchStock.mockResolvedValue(ok([]))
     await userEvent.click(screen.getByRole('button', { name: 'Sí, se acabó' }))
 
@@ -243,7 +329,7 @@ describe('StockFoodPage', () => {
       ['h1', 'b', 0, 'consume'],
     ])
     expect(await screen.findByText(`${FOODS.pollo.name}: ya no queda nada.`)).toBeInTheDocument()
-    expect(screen.getByText('Ya no queda en casa.')).toBeInTheDocument()
+    expect(screen.getByText('No queda nada en casa')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'No queda nada' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
   })
@@ -257,7 +343,7 @@ describe('StockFoodPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sí, se acabó' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar.')
-    expect(screen.getByText('310')).toHaveTextContent('310 g')
+    expect(screen.getByTestId('food-total')).toHaveTextContent('310 g')
   })
 
   it('en un alimento de «hay / no hay», «No queda nada» es un toque y se deshace', async () => {
@@ -288,101 +374,6 @@ describe('StockFoodPage', () => {
 
     expect(await screen.findByRole('heading', { name: FOODS.pollo.name })).toBeInTheDocument()
   })
-
-  describe('Usar', () => {
-    const useField = () => screen.findByRole('textbox', { name: 'Usar (g)' })
-
-    it('gasta lo escrito, cuenta lo usado y recarga el stock', async () => {
-      setup(FOODS.pollo.id)
-      const field = await useField()
-      expect(field).toHaveValue('50')
-      await userEvent.clear(field)
-      await userEvent.type(field, '200')
-      await userEvent.click(screen.getByRole('button', { name: 'Usar' }))
-
-      expect(mocks.spendFoodStock).toHaveBeenCalledWith('h1', FOODS.pollo.id, 200)
-      expect(await screen.findByText('Usados 200 g de pechuga de pollo.')).toBeInTheDocument()
-      expect(mocks.fetchStock).toHaveBeenCalledTimes(2)
-    })
-
-    it('los botones − y + mueven el campo de 50 en 50 g', async () => {
-      setup(FOODS.pollo.id)
-      const field = await useField()
-      await userEvent.click(screen.getByRole('button', { name: 'Más g' }))
-      expect(field).toHaveValue('100')
-      await userEvent.click(screen.getByRole('button', { name: 'Menos g' }))
-      await userEvent.click(screen.getByRole('button', { name: 'Menos g' }))
-      expect(field).toHaveValue('50')
-    })
-
-    it('si había menos de lo pedido lo dice', async () => {
-      mocks.spendFoodStock.mockResolvedValue(ok(120))
-      setup(FOODS.pollo.id)
-      const field = await useField()
-      await userEvent.clear(field)
-      await userEvent.type(field, '200')
-      await userEvent.click(screen.getByRole('button', { name: 'Usar' }))
-
-      expect(await screen.findByText('Solo quedaban 120 g: apuntado lo que había.')).toBeInTheDocument()
-    })
-
-    it('una cantidad que no vale no llama al servidor', async () => {
-      setup(FOODS.pollo.id)
-      const field = await useField()
-      await userEvent.clear(field)
-      await userEvent.type(field, 'abc')
-      await userEvent.click(screen.getByRole('button', { name: 'Usar' }))
-
-      expect(screen.getByRole('alert')).toHaveTextContent('Pon una cantidad válida.')
-      expect(mocks.spendFoodStock).not.toHaveBeenCalled()
-    })
-
-    it('el error del servidor se anuncia y no recarga', async () => {
-      mocks.spendFoodStock.mockResolvedValue({ data: null, error: { message: 'Esa cantidad no vale.' } })
-      setup(FOODS.pollo.id)
-      await userEvent.click(await screen.findByRole('button', { name: 'Usar' }))
-
-      expect(await screen.findByRole('alert')).toHaveTextContent('Esa cantidad no vale.')
-      expect(mocks.fetchStock).toHaveBeenCalledTimes(1)
-    })
-
-    it('habla en unidades de ración con ¼ si el alimento la tiene', async () => {
-      const aguacate = { ...FOODS.zanahoria, id: 'f-ag', name: 'Aguacate', units: [{ id: 'u', name: 'aguacate', grams: 200 }], portionUnitId: 'u' }
-      mocks.fetchFoods.mockResolvedValue(ok([aguacate]))
-      mocks.fetchStock.mockResolvedValue(ok([item({ id: 'x', foodId: aguacate.id, quantity: 400 })]))
-      mocks.spendFoodStock.mockResolvedValue(ok(50))
-      setup(aguacate.id)
-      const field = await screen.findByRole('textbox', { name: 'Usar' })
-      await userEvent.click(screen.getByRole('button', { name: 'Menos aguacate' }))
-      expect(field).toHaveValue('¾')
-      await userEvent.click(screen.getByRole('button', { name: 'Menos aguacate' }))
-      await userEvent.click(screen.getByRole('button', { name: 'Menos aguacate' }))
-      expect(field).toHaveValue('¼')
-      await userEvent.click(screen.getByRole('button', { name: 'Usar' }))
-
-      expect(mocks.spendFoodStock).toHaveBeenCalledWith('h1', 'f-ag', 50)
-      expect(await screen.findByText('Aguacate: usado ¼ aguacate.')).toBeInTheDocument()
-    })
-
-    it('un alimento por envase no se usa al gramo: solo «Se acabó»', async () => {
-      mocks.fetchFoods.mockResolvedValue(ok([{ ...FOODS.yogur, stockMode: 'by_pack' as const }]))
-      mocks.fetchStock.mockResolvedValue(ok([item({ id: 'c', foodId: FOODS.yogur.id, quantity: 650 })]))
-      setup(FOODS.yogur.id)
-
-      await screen.findByRole('heading', { name: 'Envases' })
-      expect(screen.queryByRole('textbox', { name: /Usar/ })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Usar' })).not.toBeInTheDocument()
-    })
-
-    it('un alimento «hay / no hay» no se usa', async () => {
-      const fruta = { ...FOODS.zanahoria, id: 'f-fruta', name: 'Fruta', stockMode: 'presence' as const }
-      mocks.fetchFoods.mockResolvedValue(ok([fruta]))
-      setup(fruta.id)
-
-      await screen.findByRole('heading', { name: 'Fruta' })
-      expect(screen.queryByRole('button', { name: 'Usar' })).not.toBeInTheDocument()
-    })
-  })
 })
 
 describe('StockFoodPage: lo que se usa a ojo', () => {
@@ -401,7 +392,7 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
     mocks.fetchStock.mockResolvedValue(ok([item({ id: 'c', foodId: byPack.id, quantity: 650, openedOn: '2020-01-01' })]))
     setup(byPack.id)
     const button = await screen.findByRole('button', { name: `Se acabó: ${byPack.name}, nevera` })
-    expect(screen.getAllByText('A ojo').length).toBeGreaterThan(0)
+    expect(screen.getByText('Se gasta a ojo: solo baja con «Se acabó».')).toBeInTheDocument()
     mocks.fetchStock.mockResolvedValue(ok([]))
 
     await userEvent.click(button)
@@ -410,7 +401,7 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
 
     expect(mocks.setStockQuantity).toHaveBeenCalledWith('h1', 'c', 0, 'consume')
     expect(await screen.findByText(`${byPack.name}: envase dado por acabado.`)).toBeInTheDocument()
-    expect(screen.getByText('Ya no queda en casa.')).toBeInTheDocument()
+    expect(screen.getByText('No queda nada en casa')).toBeInTheDocument()
   })
 
   it('«Se acabó» en un lote cerrado quita un solo envase y dice lo que queda', async () => {
@@ -420,7 +411,7 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
     setup(lot.id)
 
     const button = await screen.findByRole('button', { name: `Se acabó uno: ${lot.name}, nevera` })
-    expect(button).toHaveAccessibleDescription(/3 botellas/)
+    expect(button).toHaveAccessibleDescription(/Cerrados.*3 botellas/)
     await userEvent.click(button)
     expect(screen.getByRole('group', { name: /Quedarán 2 botellas\. No se puede deshacer\./ })).toBeInTheDocument()
     await confirmFinish()
@@ -428,7 +419,7 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
     expect(mocks.setStockQuantity).toHaveBeenCalledWith('h1', 'l', 2000, 'consume')
     expect(await screen.findByText(`${lot.name}: un envase acabado, quedan 2 botellas.`)).toBeInTheDocument()
   })
-  it('«Usar este en lugar de…» cambia en la dieta el alimento elegido por este, tras ver los macros', async () => {
+  it('«Poner en la dieta en lugar de…» cambia en la dieta el alimento elegido por este, tras ver los macros', async () => {
     mocks.fetchFoodPresence.mockResolvedValue(ok(new Map()))
     mocks.fetchDishes.mockResolvedValue(ok([]))
     mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
@@ -436,7 +427,7 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
     mocks.fetchStock.mockResolvedValue(ok([item({ quantity: 900 })]))
     setup(FOODS.pollo.id)
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Usar este en lugar de…' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Poner en la dieta en lugar de…' }))
     expect(screen.getByRole('button', { name: 'Cambiar en la dieta' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: /Usar en lugar de/ }))
     await userEvent.click(await screen.findByRole('button', { name: FOODS.lentejas.name }))
@@ -457,7 +448,7 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
     mocks.fetchStock.mockResolvedValue(ok([item({ quantity: 900 })]))
     setup(FOODS.pollo.id)
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Usar este en lugar de…' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Poner en la dieta en lugar de…' }))
     await userEvent.click(screen.getByRole('button', { name: /Usar en lugar de/ }))
     await userEvent.click(await screen.findByRole('button', { name: FOODS.lentejas.name }))
     await userEvent.click(screen.getByRole('button', { name: 'Cambiar en la dieta' }))

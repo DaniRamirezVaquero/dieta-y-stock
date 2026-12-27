@@ -1,77 +1,56 @@
-import { Badge } from '@/components/ui/badge'
-import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
-import { formatDecimal } from '@/lib/decimal'
-import { foodPack } from '@/lib/foodPack'
-import { groupQuantityText, openDeadlineText, openedText, openState, type FoodStockGroup } from '@/lib/stockView'
-import { LOCATION_ICON } from './locationView'
+import { Clock, Eye } from 'lucide-react'
+import { Card } from '@/components/ui/card'
+import type { StorageLocation } from '@/lib/catalogLabels'
+import type { Food } from '@/lib/foods'
+import { openState, type FoodStockGroup } from '@/lib/stockView'
+import { foodAmountText, isUrgent } from './foodAmount'
+import { FOOD_LOCATION_ORDER, fromText } from './locationView'
 
-const PLACE_ORDER: StorageLocation[] = ['fridge', 'freezer', 'pantry']
-
-// En la ficha el total y sus partes van en gramos («1.420 g»), para que se sumen de un vistazo.
-function amountText(group: FoodStockGroup): string {
-  const text = groupQuantityText(group)
-  return text.endsWith(' kg') ? `${formatDecimal(group.total, 0)} g` : text
+// El aviso habla de lo que antes caduca: los abiertos con la misma fecha límite.
+function warningText(group: FoodStockGroup, food: Food, today: string): string | null {
+  const urgent = group.items.flatMap((item) => {
+    if (item.openedOn === null || !isUrgent(item, food, today)) return []
+    const { deadline } = openState(item.openedOn, food.openDays, today)
+    return deadline === null ? [] : [{ item, deadline }]
+  })
+  if (urgent.length === 0) return null
+  const first = urgent.map((entry) => entry.deadline).sort()[0]
+  const items = urgent.filter((entry) => entry.deadline === first).map((entry) => entry.item)
+  const places: StorageLocation[] = FOOD_LOCATION_ORDER.filter((where) => items.some((item) => item.location === where))
+  // Con todo en un sitio ya lo dice la cabecera.
+  const where = group.locations.length > 1 ? ` ${fromText(places)}` : ''
+  const amount = foodAmountText(group, food, items)
+  const byPack = food.stockMode === 'by_pack'
+  const what = byPack ? `lo abierto${where} (${amount})` : `los ${amount} abiertos${where}`
+  if (first < today) {
+    const What = what.charAt(0).toUpperCase() + what.slice(1)
+    return `${What} ya ${byPack ? 'pasó' : 'pasaron'} su fecha.`
+  }
+  return first === today ? `Gasta hoy ${what}: es su último día.` : `Gasta ${what}: mañana es su último día.`
 }
 
-// «630 g» → la cifra y, aparte, su unidad en pequeño.
-function Amount({ text, className, unitClass }: { text: string; className: string; unitClass: string }) {
-  const [value, ...unit] = text.split(' ')
+// El total en casa, como protagonista de la ficha, y debajo lo que hay que saber antes de usarlo.
+export function FoodTotal({ group, food, today }: { group: FoodStockGroup; food: Food; today: string }) {
+  const [value, ...unit] = foodAmountText(group, food).split(' ')
+  const warning = warningText(group, food, today)
   return (
-    <p className={className}>
-      {value}
-      {unit.length > 0 && <small className={`${unitClass} tracking-normal text-muted-foreground`}> {unit.join(' ')}</small>}
-    </p>
-  )
-}
-
-// Lo que hay en un sitio: su cantidad y, debajo, desde cuándo está abierto o cuántos envases son.
-function Place({ group, location, today }: { group: FoodStockGroup; location: StorageLocation; today: string }) {
-  const items = group.items.filter((item) => item.location === location)
-  const here = { ...group, items, total: items.reduce((sum, item) => sum + item.quantity, 0) }
-  // El abierto más antiguo es el que corre prisa.
-  const openedOn = items.flatMap((item) => (item.openedOn === null ? [] : [item.openedOn])).sort()[0]
-  const state = openedOn === undefined ? null : openState(openedOn, group.food?.openDays ?? null, today)
-  // Lo que va «por envase» ya se cuenta en envases arriba: no se repite.
-  const countsPacks = group.food?.stockMode === 'by_pack' && foodPack(group.food) !== null
-  const Icon = LOCATION_ICON[location]
-  return (
-    <li className="flex flex-col items-start gap-1 rounded-inner bg-secondary p-2.5">
-      <p className="flex items-center gap-1.5 text-label text-muted-foreground">
-        <Icon className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />
-        {LOCATION_LABEL[location]}
+    <Card>
+      <p data-testid="food-total" className="text-[44px] leading-none font-extrabold tracking-[-0.03em] tabular-nums">
+        {value}
+        {unit.length > 0 && <small className="text-[18px] font-[650] tracking-normal text-muted-foreground"> {unit.join(' ')}</small>}
       </p>
-      <Amount text={amountText(here)} className="text-quantity" unitClass="text-xs font-semibold" />
-      {openedOn !== undefined && (
-        <Badge variant={state?.perishable && state.urgent ? 'warning' : 'default'} className="bg-card data-[variant=warning]:bg-warning-soft">
-          {openedText(openedOn, today)}
-          {state?.urgent && state.deadline !== null && ` · ${openDeadlineText(state.deadline, today)}`}
-        </Badge>
+      {warning && (
+        <div role="note" className="flex gap-2 rounded-inner bg-warning-soft px-3 py-2.5 font-semibold text-warning-foreground">
+          <Clock className="size-5 shrink-0 text-warning" strokeWidth={1.9} aria-hidden />
+          <p className="min-w-0 flex-1">{warning}</p>
+        </div>
       )}
-      {/* Con un abierto y nada más, la etiqueta basta; con varios, se dice que no todo está abierto. */}
-      {!countsPacks && (openedOn === undefined || items.length > 1) && (
-        <p className="text-xs text-muted-foreground">{items.length === 1 ? '1 envase' : `${items.length} envases`}</p>
+      {food.stockMode === 'by_pack' && (
+        <p className="flex items-center gap-1.5 text-muted-foreground">
+          <Eye className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />
+          Se gasta a ojo: solo baja con «Se acabó».
+        </p>
       )}
-    </li>
-  )
-}
-
-// El total en casa, como protagonista de la ficha, y un panel por sitio si hay más de uno
-// (con uno solo repetiría el total: el sitio ya va bajo el nombre).
-export function FoodTotal({ group, today }: { group: FoodStockGroup; today: string }) {
-  return (
-    <>
-      <Amount
-        text={amountText(group)}
-        className="text-[44px] leading-none font-extrabold tracking-[-0.03em] tabular-nums"
-        unitClass="text-[18px] font-[650]"
-      />
-      {group.locations.length > 1 && (
-        <ul aria-label="Dónde está" className="grid grid-cols-2 gap-2">
-          {PLACE_ORDER.filter((location) => group.locations.includes(location)).map((location) => (
-            <Place key={location} group={group} location={location} today={today} />
-          ))}
-        </ul>
-      )}
-    </>
+    </Card>
   )
 }

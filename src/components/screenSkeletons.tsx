@@ -536,11 +536,40 @@ export const ProfileSkeleton = () => (
       <ButtonShape />
       <SoftBar className="h-24 w-full rounded-inner" />
     </Shell>
+    <Shell>
+      <Lines rows={1} />
+    </Shell>
     <Heading />
     <Shell>
       <Lines rows={4} />
     </Shell>
   </Screen>
+)
+
+export const FoodExclusionsSkeleton = () => (
+  <Screen variant="food-exclusions">
+    <Shell>
+      <Lines rows={4} />
+    </Shell>
+  </Screen>
+)
+
+// Filas de la hoja «¿Qué no comes?».
+export const ExclusionOptionsSkeleton = () => (
+  <SkeletonFrame variant="exclusion-options">
+    <Lines rows={5} />
+  </SkeletonFrame>
+)
+
+export const ExclusionSheetSkeleton = () => (
+  <SkeletonFrame variant="exclusion-sheet">
+    <div className="flex flex-col gap-3">
+      <FieldShape />
+      <SegmentedSkeleton options={2} />
+      <Lines rows={2} />
+      <ButtonShape />
+    </div>
+  </SkeletonFrame>
 )
 
 // --- Apartados dentro de una tarjeta ya pintada ---

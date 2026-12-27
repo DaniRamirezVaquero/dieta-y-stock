@@ -21,6 +21,7 @@ function Slot({ cell, label, showLabel, onDay }: { cell: DietCell; label: string
     <>
       {showLabel && <span className="text-xs leading-tight text-muted-foreground">{label}</span>}
       <span className="line-clamp-3 text-[13px] leading-[1.22] font-semibold [overflow-wrap:anywhere]">{planned}</span>
+      {cell.note && <span className="line-clamp-2 text-xs leading-tight text-muted-foreground [overflow-wrap:anywhere]">{cell.note}</span>}
       {what && Icon && (
         <span className={cn('flex gap-1 text-xs leading-tight', cell.state === 'unrecorded' ? 'text-muted-foreground' : 'text-warning-foreground')}>
           <Icon className="mt-px size-3 flex-none" aria-hidden />
@@ -36,7 +37,7 @@ function Slot({ cell, label, showLabel, onDay }: { cell: DietCell; label: string
   if (!cell.date) return <div className={className}>{content}</div>
   const date = cell.date
   return (
-    <button type="button" className={cn(className, FOCUS)} onClick={() => onDay(date)} aria-haspopup="dialog" aria-label={`${label}, ${fullDay(date)}: ${planned}${what ? `. ${what}` : ''}. Ver ese día`}>
+    <button type="button" className={cn(className, FOCUS)} onClick={() => onDay(date)} aria-haspopup="dialog" aria-label={`${label}, ${fullDay(date)}: ${planned}${cell.note ? `. ${cell.note}` : ''}${what ? `. ${what}` : ''}. Ver ese día`}>
       {content}
     </button>
   )

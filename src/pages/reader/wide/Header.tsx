@@ -23,7 +23,7 @@ export function Header({ report, lines, sub, scope, compact = false }: { report:
       {scope && !compact && <div className="ml-auto w-[250px] shrink-0">{scope}</div>}
       <div className="max-w-[240px] shrink-0 text-right">
         <p className="flex items-center justify-end gap-2 text-section">
-          <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-person-1" />
+          <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', report.person.color === 'p2' ? 'bg-person-2' : 'bg-person-1')} />
           <span className="truncate">{report.person.name}</span>
         </p>
         {facts.body && <p className="mt-0.5 text-[13px] leading-[1.3] text-muted-foreground tabular-nums">{facts.body}</p>}

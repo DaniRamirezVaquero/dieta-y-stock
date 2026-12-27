@@ -1,8 +1,10 @@
+import { dishOf, personalEntry } from '@/lib/foodExclusions'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines } from '@/lib/dayPortions'
 import type { DietItem } from '@/lib/diets'
 import { homePortions, withoutShakeSwap, type DayPerson, type DayView } from '@/lib/dayView'
 import { isMainRole, type Dish } from '@/lib/dishes'
+import { portionRange } from '@/lib/dishSolver'
 import { MAX_GRAMS, MAX_SERVINGS } from '@/lib/mealConsumption'
 import type { Food } from '@/lib/foods'
 import type { ConsumptionLine } from '@/lib/mealLogs'
@@ -73,12 +75,18 @@ export function dishServing(view: DayView, person: DayPerson, entry: MenuEntry, 
       items: [{ id: 'other', dishId, foodId: null, name: dish.name, amount: null, unitName: null, unitGrams: null }],
     },
   }
+  // El plato en la versión de quien lo come (foodExclusions.ts).
+  const own = personalEntry(synthetic, person.exclusions, view.catalog)
   const scaled = scaledMains(view, person, entry, synthetic)
   const lines: OtherLine[] = []
-  for (const ingredient of dish.ingredients) {
+  for (const ingredient of dishOf(own, view.catalog, dishId)?.ingredients ?? []) {
     if (!isMainRole(ingredient.role)) continue
-    const fallback =
-      ingredient.amount !== null
+    // El sustituto de lo que no come no trae cantidades: sin objetivo, va con el punto medio de su ración.
+    const substitute = ingredient.replaces ? view.catalog.foods.get(ingredient.foodId) : undefined
+    const range = substitute ? portionRange(ingredient, substitute) : null
+    const fallback = range
+      ? (range.min + range.max) / 2
+      : ingredient.amount !== null
         ? gramsOf(ingredient.amount, ingredient.unitGrams)
         : ingredient.minAmount !== null && ingredient.maxAmount !== null
           ? (ingredient.minAmount + ingredient.maxAmount) / 2
@@ -92,7 +100,7 @@ export function dishServing(view: DayView, person: DayPerson, entry: MenuEntry, 
     })
   }
   const diners = dinersOf(view)
-  for (const line of fixedLines(synthetic, view.catalog)) {
+  for (const line of fixedLines(own, view.catalog)) {
     if (line.isStaple || line.grams === null) continue
     lines.push({
       key: `${lines.length}`,
@@ -194,7 +202,12 @@ export function recommendedGrams(view: DayView, person: DayPerson, entry: MenuEn
       ],
     },
   }
-  const grams = scaledMains(withDish, person, entry, synthetic)?.get(RECOMMENDED_ID)
+  // El alimento y lo ya apuntado los ha elegido la persona a mano: aquí no se cambian aunque los tenga como «no lo como».
+  const chosen = new Set([food.id, ...loggedItems(others).map((item) => item.foodId)])
+  const chooser = person.exclusions
+    ? { ...person, exclusions: { ...person.exclusions, own: new Map([...person.exclusions.own].filter(([id]) => !chosen.has(id))) } }
+    : person
+  const grams = scaledMains(withDish, chooser, entry, synthetic)?.get(RECOMMENDED_ID)
   if (grams === undefined || !Number.isFinite(grams) || grams <= 0) return null
   // Con unidad de ración (huevo, lata…), en unidades enteras; si no, en gramos enteros.
   const unit = food.units.find((candidate) => candidate.id === food.portionUnitId)

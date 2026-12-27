@@ -1,7 +1,7 @@
 import { MAX_GRAMS, MAX_SERVINGS } from '@/lib/amountLimits'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines, type Catalog } from '@/lib/dayPortions'
-import { homePortions, mealGroups, withoutShakeSwap, type DayView, type MealGroup } from '@/lib/dayView'
+import { homePortions, mealGroups, personEntry, withoutShakeSwap, type DayView, type MealGroup } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import { isByEye } from '@/lib/foods'
 import { planBatch, type BatchContext, type BatchCook, type BatchPlan } from '@/lib/mealBatch'
@@ -37,6 +37,8 @@ export type ProposalLine = {
   role: LineRole
   // Los ingredientes que suma una línea de principales (role 'main'): sus gramos se corrigen uno a uno.
   ingredientIds?: string[]
+  // Issue 244: lo que sale en vez de otro alimento que su dueño no come.
+  replaces?: string
 }
 export type Proposal = {
   lines: ProposalLine[]
@@ -115,6 +117,7 @@ type Total = {
   ingredientIds: string[]
   // La unidad casera común a todo lo sumado; null si viene en gramos o mezclado (mejora 129).
   household: HouseholdUnit | null
+  replaces?: string
 }
 
 const sameHousehold = (a: HouseholdUnit | null, b: HouseholdUnit | null): HouseholdUnit | null =>
@@ -131,7 +134,7 @@ class Totals {
   // Plato → opción que ya ha puesto lo de su olla.
   private readonly pots = new Map<string, string>()
 
-  add(role: LineRole, id: string, owner: string | null, quantity: number, who: string[], household: HouseholdUnit | null = null) {
+  add(role: LineRole, id: string, owner: string | null, quantity: number, who: string[], household: HouseholdUnit | null = null, replaces?: string) {
     const key = `${role}:${id}:${owner ?? 'meal'}`
     const existing = this.lines.get(key)
     const total =
@@ -141,16 +144,17 @@ class Totals {
       quantity: total.quantity + quantity,
       covers: new Set([...total.covers, ...who]),
       household: existing ? sameHousehold(total.household, household) : household,
+      ...(replaces ? { replaces } : {}),
     }
     this.lines.set(key, next)
     return { key, next }
   }
 
   addMain(
-    main: { ingredientId: string; foodId: string; grams: number; units?: number | null; unitName?: string | null },
+    main: { ingredientId: string; foodId: string; grams: number; units?: number | null; unitName?: string | null; replaces?: string },
     userId: string,
   ) {
-    const { key, next } = this.add('main', main.foodId, userId, main.grams, [userId], mainHousehold(main))
+    const { key, next } = this.add('main', main.foodId, userId, main.grams, [userId], mainHousehold(main), main.replaces)
     this.lines.set(key, { ...next, ingredientIds: [...next.ingredientIds, main.ingredientId] })
   }
 
@@ -162,10 +166,11 @@ class Totals {
     grams: number,
     who: string[],
     household: HouseholdUnit | null = null,
+    replaces?: string,
   ) {
     const first = this.pots.get(pot.dishId) ?? pot.optionId
     this.pots.set(pot.dishId, first)
-    this.add(role, foodId, null, first === pot.optionId ? grams : 0, who, household)
+    this.add(role, foodId, null, first === pot.optionId ? grams : 0, who, household, replaces)
   }
 }
 
@@ -187,7 +192,7 @@ function cookingNow(input: ProposalInput, groups: MealGroup[], covered: Array<Se
 type GroupInput = { group: MealGroup; covered: Set<string>; cooking: Cooking | null; started: boolean }
 
 // Lo de quienes comen esa opción: la ración preparada de cada uno, sus principales (las de la tanda, por todas sus
-// raciones y a la olla), su batido y lo fijo.
+// raciones y a la olla), su batido y lo fijo, cada cual con lo que come (foodExclusions.ts).
 function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInput, catalog: Catalog) {
   const { entry, people } = group
   const batchDishId = cooking?.groups.has(group) ? cooking.plan.cook.dishId : null
@@ -203,7 +208,7 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
       if (dishId !== null && covered.has(dishId)) continue
       if (dishId !== null && dishId === batchDishId) {
         const servings = cooking?.plan.servingsOf.get(userId) ?? 0
-        totals.add('cook', main.foodId, null, main.grams * servings, [userId], mainHousehold(main))
+        totals.add('cook', main.foodId, null, main.grams * servings, [userId], mainHousehold(main), main.replaces)
       } else totals.addMain(main, userId)
     }
     // Un batido añadido en la comida del comodín sustituye su dosis; en otra comida es el único (mealAdditionsView.ts).
@@ -215,21 +220,25 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
   }
 
   const optionId = entry.option?.id ?? ''
-  for (const line of fixedLines(entry, catalog)) {
-    const { dishId, foodId, grams } = line
-    if (line.isStaple || grams === null || (dishId !== null && covered.has(dishId))) continue
-    const household = householdOf(line.unitName, line.unitGrams)
-    // Solo las líneas de un plato van «para varios días» (la olla, de la primera persona) o a la tanda.
-    if (dishId !== null && line.basis === 'batch') {
-      if (!started) totals.addPot('fixed', { dishId, optionId }, foodId, grams, ids, household)
-    } else if (cooking && dishId !== null && dishId === batchDishId) {
-      totals.addPot('cook', { dishId, optionId }, foodId, grams * cooking.plan.cook.servings, ids, household)
-    } else for (const userId of ids) totals.add('fixed', foodId, userId, grams, [userId], household)
-  }
+  people.forEach((person, index) => {
+    const userId = person.member.userId
+    for (const line of fixedLines(personEntry(entry, person, catalog), catalog)) {
+      const { dishId, foodId, grams, replaces } = line
+      if (line.isStaple || grams === null || (dishId !== null && covered.has(dishId))) continue
+      const household = householdOf(line.unitName, line.unitGrams)
+      // Solo las líneas de un plato van «para varios días» (la olla, de la primera persona) o a la tanda.
+      if (dishId !== null && line.basis === 'batch') {
+        if (!started && index === 0) totals.addPot('fixed', { dishId, optionId }, foodId, grams, ids, household, replaces)
+        // Lo de cada ración de la tanda se suma persona a persona (addSaved).
+      } else if (!(cooking && dishId !== null && dishId === batchDishId)) {
+        totals.add('fixed', foodId, userId, grams, [userId], household, replaces)
+      }
+    }
+  })
 }
 
-// Las raciones de la tanda de quien no come de ella ahora: sus principales de ese plato, con la opción que lo lleva
-// (la suya de hoy si lo tiene; si no, la de quienes cocinan).
+// Las raciones de la tanda de cada persona: lo fijo por ración de todas y, de quien no come de ella ahora, sus
+// principales de ese plato, con la opción que lo lleva (la suya de hoy si lo tiene; si no, la de quienes cocinan).
 function addSaved(totals: Totals, input: ProposalInput, cooking: Cooking) {
   const { view, meal } = input
   const dishId = cooking.plan.cook.dishId
@@ -237,15 +246,24 @@ function addSaved(totals: Totals, input: ProposalInput, cooking: Cooking) {
   const eatingIds = new Set([...cooking.groups].flatMap(idsOf))
 
   for (const person of view.people) {
-    const servings = cooking.plan.servingsOf.get(person.member.userId) ?? 0
-    if (eatingIds.has(person.member.userId) || servings === 0) continue
+    const userId = person.member.userId
+    const servings = cooking.plan.servingsOf.get(userId) ?? 0
+    if (servings === 0) continue
+    const eating = eatingIds.has(userId)
     const own = person.planMenu.find((entry) => entry.meal === meal)
-    const entry = own && optionHasDish(own.option, dishId) ? own : first.entry
+    const group = [...cooking.groups].find((item) => item.people.some((other) => other.member.userId === userId))
+    const entry = personEntry(group?.entry ?? (own && optionHasDish(own.option, dishId) ? own : first.entry), person, view.catalog)
+    for (const line of fixedLines(entry, view.catalog)) {
+      if (line.dishId !== dishId || line.basis === 'batch' || line.isStaple || line.grams === null) continue
+      const who = eating ? [userId] : []
+      totals.add('cook', line.foodId, null, line.grams * servings, who, householdOf(line.unitName, line.unitGrams), line.replaces)
+    }
+    if (eating) continue
     const menu = person.planMenu.map((item) => (item.meal === meal ? entry : item))
     const dishOfIngredient = dishOfIngredients(entry, view.catalog)
     for (const main of homePortions(view, withoutShakeSwap(person), meal, menu)?.meals[meal]?.mains ?? []) {
       if (dishOfIngredient.get(main.ingredientId) === dishId) {
-        totals.add('cook', main.foodId, null, main.grams * servings, [], mainHousehold(main))
+        totals.add('cook', main.foodId, null, main.grams * servings, [], mainHousehold(main), main.replaces)
       }
     }
   }
@@ -253,7 +271,7 @@ function addSaved(totals: Totals, input: ProposalInput, cooking: Cooking) {
 
 function toLine(key: string, total: Total, catalog: Catalog): ProposalLine | null {
   const { role, id, owner, covers } = total
-  const common = { key, owner, role, diners: covers.size }
+  const common = { key, owner, role, diners: covers.size, ...(total.replaces ? { replaces: total.replaces } : {}) }
   if (role === 'dish') {
     const dish = catalog.dishes.get(id)
     return dish
@@ -298,7 +316,11 @@ function swapped(lines: ProposalLine[], view: DayView, stock: StockItem[]): Prop
   return lines.flatMap((line) => {
     if (!('foodId' in line.target) || line.unit !== 'g') return [line]
     const useId = view.swaps?.get(line.target.foodId)
-    const use = useId === undefined ? undefined : view.catalog.foods.get(useId)
+    // Un equivalente que su dueño (o alguien de la casa, si es de la olla) no come no sirve.
+    const refused = view.people.some(
+      (person) => (line.owner === null || line.owner === person.member.userId) && useId !== undefined && person.exclusions?.own.has(useId),
+    )
+    const use = useId === undefined || refused ? undefined : view.catalog.foods.get(useId)
     const taken = use ? Math.min(left.get(use.id) ?? 0, line.quantity) : 0
     if (!use || taken <= 0) return [line]
     left.set(use.id, (left.get(use.id) ?? 0) - taken)
@@ -322,9 +344,9 @@ type ProposalInput = {
 }
 
 // ¿Su opción lleva algo de olla? Un fijo «para varios días» o el plato de la tanda.
-const hasPot = (entry: MenuEntry, batch: BatchContext | null, catalog: Catalog) =>
+const hasPot = ({ entry, people }: MealGroup, batch: BatchContext | null, catalog: Catalog) =>
   (batch !== null && optionHasDish(entry.option, batch.dishId)) ||
-  fixedLines(entry, catalog).some(
+  fixedLines(personEntry(entry, people[0], catalog), catalog).some(
     (line) => line.basis === 'batch' && line.dishId !== null && line.grams !== null && !line.isStaple,
   )
 
@@ -343,6 +365,9 @@ export function consumptionProposal(input: ProposalInput): Proposal {
   groups.forEach((group, index) => addGroup(totals, { group, covered: covered[index], cooking, started }, catalog))
   if (cooking) addSaved(totals, input, cooking)
 
+  // Los sustitutos también son de la tanda: con ellos se sabe si de verdad se cocinó (mealBatch.ts).
+  const substitutes = [...totals.lines.values()].filter((total) => total.role === 'cook' && total.replaces).map((total) => total.id)
+  const cook = cooking && substitutes.length > 0 ? { ...cooking.plan.cook, substitutes } : (cooking?.plan.cook ?? null)
   const lines = swapped(
     [...totals.lines].flatMap(([key, total]) => toLine(key, total, catalog) ?? []),
     view,
@@ -350,13 +375,13 @@ export function consumptionProposal(input: ProposalInput): Proposal {
   )
   // Con la olla ya empezada, come de ella quien tiene una opción que la lleva; si no, quien entra en lo que sale ahora.
   const sharers = started
-    ? groups.filter((group) => hasPot(group.entry, batch, catalog)).flatMap(idsOf)
+    ? groups.filter((group) => hasPot(group, batch, catalog)).flatMap(idsOf)
     : [...totals.lines.values()].filter((total) => total.owner === null).flatMap((total) => [...total.covers])
   // Quien cocina la tanda come de ella aunque no tenga objetivo (ni, por tanto, ración contada).
   const cooks = cooking ? [...cooking.groups].flatMap(idsOf) : []
   return {
     lines: sortLines(lines, view),
-    batch: cooking?.plan.cook ?? null,
+    batch: cook,
     sharers: [...new Set([...sharers, ...cooks])],
   }
 }

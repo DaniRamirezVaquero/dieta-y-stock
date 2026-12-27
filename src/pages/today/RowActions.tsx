@@ -12,6 +12,8 @@ export type RowEdit = {
   onRestore: () => void
   // Los platos preparados no se cambian por otro alimento: solo se quitan.
   onSwap?: () => void
+  // «No lo como nunca…» (issue 244): abre la hoja con este alimento.
+  never?: { label: string; onSelect: () => void }
 }
 
 type ButtonsProps = { name: string; edit: RowEdit }
@@ -21,6 +23,7 @@ export function RowButtons({ name, edit }: ButtonsProps) {
   const items: RowMenuItem[] = [
     ...(edit.onSwap ? [{ label: 'Cambiar por…', onSelect: edit.onSwap }] : []),
     { label: 'Quitar', onSelect: edit.onRemove, destructive: true },
+    ...(edit.never ? [edit.never] : []),
   ]
   return <RowMenu name={name} label={`Opciones de ${name}`} items={items} />
 }

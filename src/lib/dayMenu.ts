@@ -1,4 +1,5 @@
 import { isoWeekday } from '@/lib/dates'
+import type { Dish } from '@/lib/dishes'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { rotationWeekOn, type Diet, type DietOption, type DietSlot, type DietSummary } from '@/lib/diets'
 import { rotationOption } from '@/lib/planRotation'
@@ -12,6 +13,8 @@ export type MenuEntry = {
   isFree: boolean
   // Mejora 103: la dieta no traía esta comida y la ha creado el batido de alguien; no es un bloque de la dieta.
   shakeCreated?: boolean
+  // Issue 244: los platos tal como los come quien no come algo (foodExclusions.ts); solo los que cambian.
+  dishes?: ReadonlyMap<string, Dish>
 }
 // Qué opción del bloque se come ese día.
 export type PickOption = (slot: DietSlot, diet: DietSummary) => DietOption | null

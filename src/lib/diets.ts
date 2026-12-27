@@ -29,6 +29,8 @@ export type DietItem = {
   amount: number | null
   unitName: string | null
   unitGrams: number | null
+  // Issue 244: el alimento que sustituye, en la versión de quien no come el original (foodExclusions.ts).
+  replaces?: string
 }
 // Un «o» dentro de una opción: sus alternativas en orden; selectedId = la elegida.
 export type MainItemRole = 'main_protein' | 'main_carb'
@@ -48,6 +50,8 @@ export type DietOption = {
   archived?: true
   items: DietItem[]
   itemGroups: ItemGroup[]
+  // Issue 244: en la versión personalizada de alguien, la opción tal como la dicta la dieta.
+  base?: DietOption
 }
 // options = las marcadas (si un bloque no tuviera ninguna, todas); allOptions = todas, en su orden.
 export type DietSlot = {

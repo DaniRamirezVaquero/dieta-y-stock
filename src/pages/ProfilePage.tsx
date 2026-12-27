@@ -1,5 +1,5 @@
 import { ProfileSkeleton } from '@/components/screenSkeletons'
-import { ArrowLeft, ChartLine, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ChartLine, ChevronRight, SlidersHorizontal, UtensilsCrossed } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
@@ -10,6 +10,8 @@ import { TargetBreakdown } from '@/components/TargetSummary'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { addDays, defaultDayCutoff, todayISO } from '@/lib/dates'
+import { fetchFoodExclusions } from '@/lib/foodExclusionsData'
+import { exclusionCountText } from '@/pages/exclusions/exclusionCount'
 import { fetchFoods } from '@/lib/foods'
 import { fetchMembers, type Member, type Membership } from '@/lib/household'
 import {
@@ -38,7 +40,7 @@ import { shouldOfferRecommended } from '@/lib/recommendedTarget'
 import { PeriodsSection } from '@/pages/profile/PeriodsSection'
 import { ReaderSection } from '@/pages/profile/ReaderSection'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
-import { profilePath, progressPath, ROUTES, weighPath } from '@/routes/paths'
+import { exclusionsPath, profilePath, progressPath, ROUTES, weighPath } from '@/routes/paths'
 import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 type LoadState =
@@ -53,6 +55,8 @@ type LoadState =
       periods: TargetPeriod[]
       proteinFoods: ProteinFood[]
       foodsFailed: boolean
+      // Cuántos alimentos no come; null = no se pudo cargar.
+      excludedCount: number | null
       mealTimes: MealTimes
       mealTimesError: string | null
       dayStart: string
@@ -79,6 +83,7 @@ type ProfileContentProps = {
   periods: TargetPeriod[]
   proteinFoods: ProteinFood[]
   foodsFailed: boolean
+  excludedCount: number | null
   mealTimes: MealTimes
   mealTimesError: string | null
   dayStart: string
@@ -98,6 +103,7 @@ function ProfileContent({
   periods,
   proteinFoods,
   foodsFailed,
+  excludedCount,
   mealTimes,
   mealTimesError,
   dayStart,
@@ -296,6 +302,20 @@ function ProfileContent({
         </Section>
       )}
 
+      <Card className="mt-3 py-1">
+        <Link
+          to={exclusionsPath(member.userId)}
+          className="flex min-h-12 items-center gap-3 rounded-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+        >
+          <UtensilsCrossed className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
+          <span className="min-w-0 flex-1 truncate text-body font-[650]">{member.userId === meId ? 'Lo que no como' : 'Lo que no come'}</span>
+          {excludedCount !== null && (
+            <span className="text-body whitespace-nowrap text-muted-foreground tabular-nums">{exclusionCountText(excludedCount)}</span>
+          )}
+          <ChevronRight className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
+        </Link>
+      </Card>
+
       {/* Sin objetivo aún no hay nada que cambiar por fechas. */}
       {(status.status === 'ready' || periods.length > 0) && (
         <div ref={stagesRef}>
@@ -353,8 +373,9 @@ export function ProfilePage() {
       fetchDailyActivity(householdId, addDays(todayISO(), -ACTIVITY_LOAD_DAYS)),
       fetchTargetPeriods(householdId),
       fetchDayCutoff(householdId, userId),
+      fetchFoodExclusions(householdId),
     ]).then(
-      ([members, profiles, measurements, foods, mealTimes, activity, periods, dayStart]) => {
+      ([members, profiles, measurements, foods, mealTimes, activity, periods, dayStart, exclusions]) => {
         if (ignore) return
         if (!members.data || !profiles.data || !measurements.data) {
           setState({ status: 'failed' })
@@ -374,6 +395,7 @@ export function ProfilePage() {
           // Si los alimentos no cargan, el formulario sigue con la lista vacía y lo avisa.
           proteinFoods: proteinFoodsOf(foods.data ?? [], savedFoodId),
           foodsFailed: !foods.data,
+          excludedCount: exclusions.data ? exclusions.data.filter((item) => item.userId === userId).length : null,
           // Si el horario no carga, el formulario parte de las horas por defecto y lo avisa.
           mealTimes: mealTimes.data ?? DEFAULT_MEAL_TIMES,
           mealTimesError: mealTimes.error?.message ?? null,
@@ -437,6 +459,7 @@ export function ProfilePage() {
           periods={state.periods}
           proteinFoods={state.proteinFoods}
           foodsFailed={state.foodsFailed}
+          excludedCount={state.excludedCount}
           mealTimes={state.mealTimes}
           mealTimesError={state.mealTimesError}
           dayStart={state.dayStart}

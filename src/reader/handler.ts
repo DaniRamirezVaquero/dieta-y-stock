@@ -29,9 +29,9 @@ async function linkOf(readerId: string, linkId?: string): Promise<ReaderLink | n
   if (error) throw new Error(error.message)
   const row = data[0]
   if (!row) return null
-  const member = await supabase.from('household_members').select('display_name').eq('household_id', row.household_id).eq('user_id', row.user_id).maybeSingle()
+  const member = await supabase.from('household_members').select('display_name, color').eq('household_id', row.household_id).eq('user_id', row.user_id).maybeSingle()
   if (member.error) throw new Error(member.error.message)
-  return member.data ? { id: row.id, householdId: row.household_id, userId: row.user_id, name: member.data.display_name } : null
+  return member.data ? { id: row.id, householdId: row.household_id, userId: row.user_id, name: member.data.display_name, color: member.data.color === 'p2' ? 'p2' : undefined } : null
 }
 
 const refuse = (status: number, error: string) => jsonReply(status, { error })

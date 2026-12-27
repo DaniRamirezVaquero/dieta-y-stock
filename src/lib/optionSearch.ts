@@ -11,6 +11,8 @@ export type SearchOption<T extends string> = {
   icon?: 'plus'
   // Sale en cualquier búsqueda aunque el nombre no coincida (ha coincidido por otra cosa).
   forced?: boolean
+  // Segunda línea, en gris.
+  detail?: string
 }
 
 export type OptionSection<T extends string> = { title: string | null; options: SearchOption<T>[] }

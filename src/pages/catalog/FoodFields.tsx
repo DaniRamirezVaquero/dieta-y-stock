@@ -52,6 +52,8 @@ type FoodFieldsProps = {
   householdId?: string
   // La barra de «Guardar»: no se pinta mientras se busca por nombre, para no tapar «Crear a mano».
   footer?: ReactNode
+  // Grupo extra al final de «Más ajustes».
+  moreExtra?: ReactNode
 }
 
 // Zona de aviso siempre montada que no ocupa hueco vacía. Las de junto a cada control no se anuncian: ya lo hace el
@@ -81,6 +83,7 @@ export function FoodFields({
   macrosFromProduct = false,
   householdId,
   footer,
+  moreExtra,
 }: FoodFieldsProps) {
   // Un alimento nuevo propone «Cómo se gasta» y «Abierto dura» mientras la persona no los toque.
   const defaults = useFoodDefaults(draft, (patch) => onChange(withStockProposal(draft, patch)))
@@ -183,7 +186,7 @@ export function FoodFields({
               <Proposed show={defaults.locationProposed}>{LOCATION_PROPOSED}</Proposed>
             </div>
             <StockModeSection draft={draft} onChange={change} invalid={invalid} />
-            <FoodMoreSettings draft={draft} onChange={change} invalid={invalid} />
+            <FoodMoreSettings draft={draft} onChange={change} invalid={invalid} extra={moreExtra} />
           </div>
         </>
       )}

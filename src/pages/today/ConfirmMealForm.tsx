@@ -61,6 +61,8 @@ import { PlanStockCard, type PlanError } from './PlanStockCard'
 import { ReviewStock } from './ReviewStock'
 import type { RowEdit } from './RowActions'
 import { SwapFoodSheet } from './SwapFoodSheet'
+import { useAuth } from '@/auth/useAuth'
+import { ExclusionFlow } from '@/pages/exclusions/ExclusionFlow'
 import { doseText } from './useAdditions'
 import { useCulillos } from './useCulillos'
 import type { DayPerson, DayView } from './useDayPortions'
@@ -192,12 +194,18 @@ type FormProps = {
   back: string
   // Otro móvil confirmó o deshizo antes: hay que volver a cargar la comida, con este aviso.
   onStale: (message: string) => void
+  // Se marcó «No lo como nunca…» desde una fila: hay que volver a cargar el día. Sin ella no se ofrece.
+  onExcluded?: () => void
   // Confirmar desde la tarjeta: se guarda nada más abrirse, con lo que traería el formulario sin tocar, y no se pinta.
   direct?: { onDone: (userIds: string[]) => void; onFail: (message: string) => void }
 }
 
 export function ConfirmMealForm(props: FormProps) {
-  const { householdId, day, entry, date, batch, startAs, editing, takeShake = false, confirmed, only, mine, back, onStale, direct } = props
+  const { householdId, day, entry, date, batch, startAs, editing, takeShake = false, confirmed, only, mine, back, onStale, onExcluded, direct } = props
+  const auth = useAuth()
+  const me = auth.status === 'signedIn' ? auth.session.user.id : null
+  const admin = auth.status === 'signedIn' && auth.membership?.role === 'admin'
+  const [never, setNever] = useState<{ userId: string; foodId: string } | null>(null)
   const navigate = useNavigate()
   const meal = entry.meal
   const firstPerson = day.people.length === 1 || mine
@@ -509,7 +517,16 @@ export function ConfirmMealForm(props: FormProps) {
     return line && 'foodId' in line.target ? foods.get(line.target.foodId) : undefined
   }
 
+  // Lo que esa persona (o quien administra) puede marcar como «no lo como» desde su fila.
+  const neverOf = (userId: string, foodId: string): RowEdit['never'] => {
+    const person = personOf(userId)
+    if (!onExcluded || !person || !(admin || userId === me)) return undefined
+    const label = userId === me ? 'No lo como nunca…' : `${person.member.displayName} no lo come nunca…`
+    return { label, onSelect: () => setNever({ userId, foodId }) }
+  }
+
   type RowOps = {
+    never?: RowEdit['never']
     zero: () => void
     reset: () => void
     // Otras filas que se quitan y se devuelven con ella (las principales de un plato preparado).
@@ -534,6 +551,7 @@ export function ConfirmMealForm(props: FormProps) {
         setPlanError(null)
       },
       onSwap: ops.swap ? () => ops.swap?.(onRemove) : undefined,
+      never: ops.never,
     }
   }
 
@@ -543,6 +561,7 @@ export function ConfirmMealForm(props: FormProps) {
     const food = foods.get(field.foodId)
     const grams = writtenGrams(field, mains.textsOf(userId)(field)) ?? field.grams
     return rowEdit(key, {
+      never: food ? neverOf(userId, food.id) : undefined,
       zero: () => setMain(userId, field.ingredientId, '0'),
       reset: () => mains.reset(userId, field),
       swap: food ? (remove) => setSwap({ userId, key, from: { food, grams }, remove }) : undefined,
@@ -564,6 +583,7 @@ export function ConfirmMealForm(props: FormProps) {
     const prepared = 'dishId' in line.target ? dishFields(owner, line.target.dishId) : []
     const key = lineKey(line.key)
     return rowEdit(key, {
+      never: food && line.role === 'fixed' ? neverOf(userId, food.id) : undefined,
       zero: () => {
         setLine(line.key, '0')
         culillos.drop(line.key)
@@ -1186,6 +1206,22 @@ export function ConfirmMealForm(props: FormProps) {
           </Button>
         </StickySaveBar>
       </div>
+      <ExclusionFlow
+        householdId={householdId}
+        userId={never?.userId ?? ''}
+        name={never ? (personOf(never.userId)?.member.displayName ?? '') : ''}
+        mine={never?.userId === me}
+        target={never?.foodId}
+        onClose={() => setNever(null)}
+        onSaved={() => {
+          // También esta comida: se vuelve a proponer lo suyo con lo nuevo.
+          if (never) {
+            resetEdits(new Set([never.userId]), true)
+            mains.forget(never.userId)
+          }
+          onExcluded?.()
+        }}
+      />
       <SwapFoodSheet
         title={swap?.from ? `Cambiar ${swap.from.food.name}` : 'Añadir un alimento'}
         options={swapChoices}

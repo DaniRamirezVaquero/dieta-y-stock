@@ -157,6 +157,7 @@ function ConfirmMealContent({ householdId, userId, day, date, meal }: ContentPro
         mine={mine}
         back={back}
         onStale={reload}
+        onExcluded={day.reload}
       />
     </>
   )

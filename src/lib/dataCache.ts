@@ -28,7 +28,7 @@ const READS: Record<Group, string[]> = {
   ],
   people: [
     'household_members', 'households', 'person_profiles', 'body_measurements', 'daily_activity', 'target_periods',
-    'meal_times', 'day_cutoffs', 'progress_reviews',
+    'meal_times', 'day_cutoffs', 'progress_reviews', 'food_exclusions',
   ],
   catalog: ['foods', 'dishes', 'diets', 'own_options', 'food_swaps', 'food_products'],
   reference: ['mercadona_categories'],
@@ -47,7 +47,7 @@ const WRITES: Partial<Record<Group | 'none', string[]>> = {
   ],
   people: [
     'rpc/import_health_measurements', 'rpc/sync_daily_activity', 'rpc/save_meal_times', 'rpc/save_day_cutoff',
-    'rpc/set_shopping_margin', 'person_profiles', 'body_measurements', 'target_periods', 'progress_reviews',
+    'rpc/set_shopping_margin', 'person_profiles', 'body_measurements', 'target_periods', 'progress_reviews', 'food_exclusions',
   ],
   none: [
     'rpc/sync_meal_needs', 'rpc/sync_meal_defaults', 'rpc/sync_shake_doses', 'rpc/missing_shopping', 'rpc/get_invite_code',

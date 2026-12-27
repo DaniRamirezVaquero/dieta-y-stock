@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MealConfirmation, MealLog } from '@/lib/mealLogs'
 import { DISHES, FOOD_MAP, FOODS, LENTEJAS_CON_POLLO } from '@/test/dayFixtures'
-import { AUTO_AWAY_TEXT, AUTO_CONFIRMED_TEXT, confirmationSummary, forWhomText, isEstimated, logText, missingBadgeText, ownConfirmation } from './mealConfirmationText'
+import { AUTO_AWAY_TEXT, AUTO_CONFIRMED_TEXT, confirmationSummary, forWhomText, isEstimated, logText, missingBadgeText, ownConfirmation, shownMissing } from './mealConfirmationText'
 
 const people = [{ member: { userId: 'u1', displayName: 'Daniel' } }, { member: { userId: 'u2', displayName: 'Laura' } }]
 const log = (userId: string, status: MealLog['status'], awaySize: MealLog['awaySize'] = null): MealLog => ({
@@ -95,6 +95,29 @@ describe('confirmationSummary', () => {
   it('ignora a quien ya no está en la casa', () => {
     const logs = [log('u1', 'eaten'), log('u9', 'skipped')]
     expect(confirmationSummary(confirmation(logs), people)).toBe('Daniel comió esto')
+  })
+})
+
+describe('shownMissing', () => {
+  const missing = [
+    { foodId: 'f1', dishId: null, quantity: 30.1, userId: 'u1' },
+    { foodId: 'f1', dishId: null, quantity: 20.2, userId: 'u2' },
+    { foodId: null, dishId: 'd1', quantity: 1 },
+  ]
+
+  it('suma las de quienes comieron en casa y la de la olla', () => {
+    expect(shownMissing(missing, [log('u1', 'eaten'), log('u2', 'adjusted')])).toEqual([
+      { foodId: 'f1', dishId: null, quantity: 50.3 },
+      { foodId: null, dishId: 'd1', quantity: 1 },
+    ])
+  })
+
+  it('a quien comió fuera no le enseña las faltas de otra persona', () => {
+    expect(shownMissing(missing, [log('u1', 'away', 'normal')])).toEqual([])
+    expect(shownMissing(missing, [log('u1', 'away', 'normal'), log('u2', 'eaten')])).toEqual([
+      { foodId: 'f1', dishId: null, quantity: 20.2 },
+      { foodId: null, dishId: 'd1', quantity: 1 },
+    ])
   })
 })
 

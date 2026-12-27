@@ -1,7 +1,7 @@
 -- Fase 32 (parte 3): foto de lo que se apunta solo (sync_meal_defaults) y private.auto_confirm_meals.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(38);
 
 -- auto_confirm_meals recorre las fotos de todas las casas: con datos de otras ejecuciones (un E2E del día, otro test
 -- que dejó filas) los recuentos cambian. Todo va dentro de la transacción y se deshace al final.
@@ -166,8 +166,19 @@ select pg_temp.photo(0, 'mid_morning', jsonb_build_array(pg_temp.p(pg_temp.a()),
 select pg_temp.login(pg_temp.a());
 select pg_temp.conf7(0, 'mid_morning', jsonb_build_array(pg_temp.p(pg_temp.a())));
 reset role;
-select is(pg_temp.auto(0, '23:00'), 0, '8: foto obsoleta: no se apunta');
-select is(pg_temp.logs(0, 'mid_morning'), 1, '8: solo queda el registro de A');
+select is(pg_temp.auto(0, '23:00'), 1, '8: foto obsoleta sin olla ni tanda: la de B se apunta igual');
+select is(pg_temp.logs(0, 'mid_morning'), 2, '8: quedan los registros de A y de B');
+
+-- 8b. Con olla calculada antes de que A confirmara sin comer de ella, B se queda pendiente
+select pg_temp.photo(-1, 'dinner', jsonb_build_array(pg_temp.p(pg_temp.a()), pg_temp.p(pg_temp.b())),
+  jsonb_build_array(pg_temp.f(pg_temp.t('olla'), 200)));
+select pg_temp.login(pg_temp.a());
+select pg_temp.conf7(-1, 'dinner', jsonb_build_array(pg_temp.p(pg_temp.a()) || '{"status":"away","away_size":"normal","from_pot":false}'::jsonb));
+reset role;
+update private.auto_confirm_config set since = pg_temp.d0() - 1;
+select is(pg_temp.auto(0, '23:00'), 0, '8b: foto obsoleta con olla: no se apunta');
+select is(pg_temp.logs(-1, 'dinner'), 1, '8b: solo queda el registro de A');
+update private.auto_confirm_config set since = pg_temp.d0();
 
 -- 9-11. Dos personas con horas distintas: la olla sale una sola vez
 insert into public.meal_times (household_id, user_id, day_kind, meal, at) values

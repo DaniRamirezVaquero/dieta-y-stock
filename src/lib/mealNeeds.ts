@@ -60,14 +60,16 @@ export const horizonDates = (today: string): string[] =>
   Array.from({ length: NEEDS_HORIZON_DAYS + 1 }, (_, index) => addDays(today, index))
 
 // Alimentos que se comen en esa comida: las principales de sus platos y lo fijo que no es un básico.
-function eatenFoodIds(entry: MenuEntry, catalog: Catalog): Set<string> {
+function eatenFoodIds(entry: MenuEntry, catalog: Catalog, potsOut: ReadonlySet<string> = new Set()): Set<string> {
   const ids = new Set<string>()
   for (const item of entry.option?.items ?? []) {
     if (item.mainRole && item.foodId) ids.add(item.foodId)
     const dish = item.dishId === null ? undefined : dishOf(entry, catalog, item.dishId)
     for (const ingredient of dish?.ingredients ?? []) if (isMainRole(ingredient.role)) ids.add(ingredient.foodId)
   }
-  for (const line of fixedLines(entry, catalog)) if (!line.isStaple) ids.add(line.foodId)
+  for (const line of fixedLines(entry, catalog)) {
+    if (!line.isStaple && !(line.basis === 'batch' && line.dishId !== null && potsOut.has(line.dishId))) ids.add(line.foodId)
+  }
   return ids
 }
 
@@ -89,12 +91,14 @@ type MealNeedsInput = {
   // Lo que cada persona no come (issue 244); `members` son los de la casa.
   exclusions?: DayData['exclusions']
   members?: DayData['members']
+  // Lo ya apuntado: quien ha comido no pide nada mientras a otra persona aún le falte esa comida.
+  confirmations?: DayData['confirmations']
 }
 
 const sorted = (ids: Iterable<string>): string[] => [...new Set(ids)].sort()
 
 // Las comidas de las fechas dadas con lo que llevan, sin las libres ni las que nadie come en casa.
-export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds, additions = [], exclusions, members = [] }: MealNeedsInput): MealNeed[] {
+export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds, additions = [], exclusions, members = [], confirmations = [] }: MealNeedsInput): MealNeed[] {
   return dates.flatMap((date) => {
     const menu = buildDayMenu(dietsById, diets, date, plannedOption(plan.choices, date))
     const exclusionsOf = personExclusions({ members, plan, exclusions, diets, dietsById }, menu, date, catalog)
@@ -104,12 +108,24 @@ export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds
         (userId) => !plan.away.some((away) => away.date === date && away.meal === entry.meal && away.userId === userId),
       )
       if (dinerIds.length === 0) return []
+      // Con la comida apuntada del todo el servidor ya la ignora; a medias, solo cuenta lo de quien falta.
+      const logs = confirmations.find((item) => item.date === date && item.meal === entry.meal)?.logs ?? []
+      const waiting = dinerIds.filter((userId) => !logs.some((log) => log.userId === userId))
+      const eaters = waiting.length > 0 ? waiting : dinerIds
 
       // Las opciones que de verdad se comen: la de la casa o la propia de cada comensal.
-      const entries = dinerIds.flatMap((userId) => {
-        const own = personMenu([entry], plan.personChoices, date, userId)[0]
-        return own.option ? [personalEntry(own, exclusionsOf(userId), catalog)] : []
-      })
+      const entriesOf = (userIds: string[]) =>
+        userIds.flatMap((userId) => {
+          const own = personMenu([entry], plan.personChoices, date, userId)[0]
+          return own.option ? [personalEntry(own, exclusionsOf(userId), catalog)] : []
+        })
+      const entries = entriesOf(dinerIds)
+      // La olla que ya ha sacado quien comió de ella tampoco se pide para quien falta.
+      const potsOut = new Set(
+        entriesOf(logs.filter((log) => log.fromPot).map((log) => log.userId)).flatMap((own) =>
+          (own.option?.items ?? []).flatMap((item) => (item.dishId === null ? [] : [item.dishId])),
+        ),
+      )
 
       // En una tanda cocinada antes se come del plato preparado: solo se necesitan sus platos, no los ingredientes.
       // Quien come otra opción sin ese plato sí necesita los suyos.
@@ -118,9 +134,9 @@ export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds
       )
       const fromBatch = (own: MenuEntry) =>
         batch !== undefined && (own.option?.id === entry.option?.id || optionHasDish(own.option, batch.dishId))
-      const added = additions.filter((item) => item.date === date && item.meal === entry.meal && dinerIds.includes(item.userId))
+      const added = additions.filter((item) => item.date === date && item.meal === entry.meal && eaters.includes(item.userId))
       const foodIds = sorted([
-        ...entries.flatMap((own) => (fromBatch(own) ? [] : [...eatenFoodIds(own, catalog)])),
+        ...entriesOf(eaters).flatMap((own) => (fromBatch(own) ? [] : [...eatenFoodIds(own, catalog, potsOut)])),
         ...added.map((item) => item.foodId),
       ])
       const dishIds = sorted(

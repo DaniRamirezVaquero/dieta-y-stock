@@ -19,7 +19,7 @@ paths:
 - Alcance «Semana» o «Toda la dieta» (`dietListEnd`: fin de la vuelta de rotación). `list_week` = lunes de la semana de compra. `computeNeeds` va en **una sola pasada** (una por semana duplicaría preparados y tandas). Solo lo `weekly` se reparte por semana. El estado de la pantalla va por `rowKey` (`listWeek|foodId`).
 - Margen: `households.shopping_margin_pct` (0–20, def. 5) solo sobre las principales (`scalableGrams`). Histéresis: con algo comprado, solo se vuelve a pedir si no cubre la necesidad real.
 - **Mínimo en casa** (#248): `foods.restock_at`/`restock_qty` (envases, solo `by_pack`): con ≤ `restock_at` (el abierto cuenta medio) la fila pide el mayor de lo del plan y `restock_qty`, aunque el plan no lo use. No entra en el aviso «Falta» del servidor.
-- Lo ya registrado no se compra (ni la olla de quien tiene `fromPot`). `syncMealNeeds` manda `[]` a propósito: el servidor ya lo descuenta.
+- Lo ya registrado no se compra (ni la olla de quien tiene `fromPot`). `syncMealNeeds` sube, de una comida de hoy apuntada a medias, solo lo de quien falta (la apuntada del todo ya la ignora el servidor) y avisa con `markNeedsSynced` para que «Hoy» recuente. Las faltas de una confirmación (`missing`) solo se enseñan a quien le faltó (`shownMissing`); «Plan» no vuelve a restar lo ya apuntado.
 - Un alimento «al peso» = `purchaseStepG` sin unidad de compra. Sin formato propio, se compra por el envase de Mercadona.
 - Varios productos por alimento: `foods.mercadona_product_id` es el preferido y `food_products` los que también sirven. **El embebido del preferido necesita la pista `mercadona_products!foods_mercadona_product_id_fkey`.**
 

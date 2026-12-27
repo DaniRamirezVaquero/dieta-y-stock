@@ -71,7 +71,7 @@ describe('fetchMealConfirmations', () => {
     expect(chain.select.mock.calls[0][0]).toContain('detail')
   })
 
-  it('suma las faltas de varias personas y trae quién comió de la olla', async () => {
+  it('trae cada falta con su persona y trae quién comió de la olla', async () => {
     const missing = [
       { food_id: 'f1', quantity: 30.1, user_id: 'u1' },
       { food_id: 'f1', quantity: 20.2, user_id: 'u2' },
@@ -85,7 +85,8 @@ describe('fetchMealConfirmations', () => {
     from.mockReturnValue(chain)
     const [confirmation] = (await fetchMealConfirmations('h1', 'a', 'b')).data!
     expect(confirmation.missing).toEqual([
-      { foodId: 'f1', dishId: null, quantity: 50.3 },
+      { foodId: 'f1', dishId: null, quantity: 30.1, userId: 'u1' },
+      { foodId: 'f1', dishId: null, quantity: 20.2, userId: 'u2' },
       { foodId: null, dishId: 'd1', quantity: 1 },
     ])
     expect(confirmation.logs[0].fromPot).toBe(true)

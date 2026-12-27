@@ -81,6 +81,26 @@ describe('optionInfo', () => {
     expect(next && next.state === 'missing' && next.names).toContain(FOODS.salmon.name)
   })
 
+  it('lo ya apuntado de una comida anterior de hoy no se vuelve a restar', () => {
+    const { diet, salmon } = twoLunches()
+    const base = { diets: [diet], dietsById: new Map([[diet.id, diet]]) }
+    const needs = computeNeeds({ days: [{ date: DAY, view: buildDayView(dayData(base), DAY) }], batches: [], prepared: new Map(), today: DAY })
+    // Queda salmón solo para la cena: el almuerzo, también de salmón, ya está apuntado y gastó el suyo.
+    const data = dayData({
+      ...base,
+      plan: { ...dayData(base).plan, choices: [{ date: DAY, meal: 'lunch', optionId: salmon.id }] },
+      stock: [stockOf(FOODS.salmon.id, needs.needs.get(FOODS.salmon.id)!.grams * 1.3), stockOf(FOODS.patata.id, 5000)],
+    })
+    const eaten = {
+      ...data,
+      confirmations: [
+        { date: DAY, meal: 'lunch' as const, missing: [], logs: data.members.map((member) => ({ userId: member.userId, status: 'eaten' as const, awaySize: null, macros: null })) },
+      ],
+    }
+    expect(optionInfo(data, DAY, 'dinner', salmon, DAY).stock).toMatchObject({ state: 'missing' })
+expect(optionInfo(eaten, DAY, 'dinner', salmon, DAY).stock).toEqual({ state: 'ok' })
+  })
+
   it('un periférico que falta no cuenta como falta de lo principal', () => {
     const { diet, lentejas } = twoLunches()
     const data = dayData({

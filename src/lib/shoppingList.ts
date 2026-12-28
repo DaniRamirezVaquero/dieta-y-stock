@@ -4,7 +4,7 @@ import type { FoodPresence } from '@/lib/foodPresence'
 import type { Food } from '@/lib/foods'
 import { wantedQuantity, type WantedQuantity } from '@/lib/householdUnits'
 import type { MercadonaAisle } from '@/lib/mercadona'
-import { roundPurchase, type PurchaseAmount } from '@/lib/purchaseRounding'
+import { purchaseFormat, roundPurchase, type PurchaseAmount } from '@/lib/purchaseRounding'
 import type { RotationWeek } from '@/lib/dietLabels'
 import { foodPack } from '@/lib/foodPack'
 import { emptyNeed, type FoodNeed, type NeedNote, type NeedUse, type NeedsResult, type PersonWithoutTarget } from '@/lib/shoppingNeeds'
@@ -117,6 +117,8 @@ function restockGrams(food: Food, inStock: number): number {
 
 // Una necesidad contra lo que hay en casa y lo ya comprado para su semana de compra. Histéresis: con algo comprado,
 // la fila solo vuelve a pedir si el stock no cubre la necesidad sin margen (y entonces repone hasta el margen).
+// En formatos enteros (#282) el margen nunca añade un formato: el número de formatos sale de la falta real y el
+// margen solo aprovecha el hueco del redondeo; en gramos sueltos se sigue pidiendo el colchón en gramos.
 function rowFor(
   need: FoodNeed,
   food: Food,
@@ -128,10 +130,13 @@ function rowFor(
   restock: number,
 ): RowResult {
   const bought = round2(boughtGrams)
-  // `real`: lo que falta sin margen; `target`: lo que falta con él.
+  // `real`: lo que falta sin margen; `target`: lo que falta con él. Si se compra por formatos enteros, el objetivo
+  // es la falta real: aplicar el margen antes de redondear convertiría unos gramos de colchón en un envase más.
+  // El mínimo en casa ya viene en gramos de envase y entra en `real`, así que sigue pidiendo sus envases.
   const planned = settle(Math.max(0, need.grams - inStock))
   const real = Math.max(planned, restock)
-  const target = Math.max(settle(Math.max(0, need.grams + need.scalableGrams * (marginPct / 100) - inStock)), restock)
+  const withMarginGrams = Math.max(settle(Math.max(0, need.grams + need.scalableGrams * (marginPct / 100) - inStock)), restock)
+  const target = purchaseFormat(food).kind === 'unit' ? real : withMarginGrams
   const notes: NeedNote[] = restock > 0 ? [...need.notes, 'restock'] : need.notes
   const base = { foodId: food.id, name: food.name, store: food.store, listWeek, purchaseWeeks, bought, inStock, notes, uses: need.uses, presence: null, household: false }
   // Lo comprado también se gasta y también sobra: pasa a la semana siguiente igual que lo que ya había en casa.

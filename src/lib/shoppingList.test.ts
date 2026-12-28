@@ -180,10 +180,81 @@ describe('compra con margen', () => {
     expect(row).toMatchObject({ checked: false, marginOnly: true, toBuy: { grams: 80 }, inStock: 500 })
   })
 
-  it('con el alimento vinculado a un producto de 1 kg pide 1 paquete', () => {
+  // Antes (#282) este caso pedía 1 paquete solo por el margen; ahora el formato entero manda desde la falta real.
+  it('con el alimento vinculado a un producto de 1 kg y stock exacto, el margen no pide un paquete', () => {
     const food = { ...arroz, mercadonaProduct: kg }
-    const row = buildWith([need(arroz.id, 500, { scalableGrams: 500 })], [stockOf(500)], [], food).stores[0].rows[0]
-    expect(row.toBuy).toEqual({ grams: 1000, units: 1, unitName: 'Paquete' })
+    const list = buildWith([need(arroz.id, 500, { scalableGrams: 500 })], [stockOf(500)], [], food)
+    expect(list.stores).toEqual([])
+    expect(list.covered).toEqual([{ foodId: arroz.id, name: arroz.name, inStock: 500 }])
+  })
+
+  it('formato entero (#282): stock exacto con docena y margen queda cubierto, sin pedir otra docena', () => {
+    const huevos = makeFood('f-huevos', 'Huevos', 140, 12.5, 0.7, 10, {
+      units: [{ id: 'u-docena', name: 'docena', grams: 720 }],
+      purchaseUnitId: 'u-docena',
+    })
+    const list = buildShoppingList({
+      needs: needsOf(need(huevos.id, 960, { scalableGrams: 960 })),
+      foods: new Map([[huevos.id, huevos]]),
+      stock: [item({ foodId: huevos.id, quantity: 960 })],
+      purchases: [],
+      mondays: [MONDAY],
+      marginPct: 5,
+    })
+    expect(list.stores).toEqual([])
+    expect(list.covered).toEqual([{ foodId: huevos.id, name: huevos.name, inStock: 960 }])
+  })
+
+  it('formato entero (#282): falta real de 297 g con botella de 300 g y margen 5 % pide 1 botella; 301 g pide 2', () => {
+    const claras = makeFood('f-claras', 'Claras de huevo', 52, 11, 0.7, 0.2, {
+      units: [{ id: 'u-botella', name: 'botella', grams: 300 }],
+      purchaseUnitId: 'u-botella',
+    })
+    const rowForGrams = (grams: number) =>
+      buildShoppingList({
+        needs: needsOf(need(claras.id, grams, { scalableGrams: grams })),
+        foods: new Map([[claras.id, claras]]),
+        stock: [],
+        purchases: [],
+        mondays: [MONDAY],
+        marginPct: 5,
+      }).stores[0].rows[0]
+    expect(rowForGrams(297)).toMatchObject({ checked: false, marginOnly: false, toBuy: { grams: 300, units: 1, unitName: 'botella' } })
+    expect(rowForGrams(301)).toMatchObject({ checked: false, marginOnly: false, toBuy: { grams: 600, units: 2, unitName: 'botella' } })
+  })
+
+  it('formato entero (#282): lo comprado que cubre la falta real no genera pendiente por margen', () => {
+    const claras = makeFood('f-claras', 'Claras de huevo', 52, 11, 0.7, 0.2, {
+      units: [{ id: 'u-botella', name: 'botella', grams: 300 }],
+      purchaseUnitId: 'u-botella',
+    })
+    const list = buildShoppingList({
+      needs: needsOf(need(claras.id, 297, { scalableGrams: 297 })),
+      foods: new Map([[claras.id, claras]]),
+      stock: [item({ foodId: claras.id, quantity: 300, listWeek: MONDAY })],
+      purchases: [bought(300, 'p-claras', MONDAY, claras.id)],
+      mondays: [MONDAY],
+      marginPct: 5,
+    })
+    expect(list.stores[0].rows[0]).toMatchObject({ checked: true, marginOnly: false, bought: 300, toBuy: { units: 1 } })
+    expect(list.stores[0].checked).toBe(1)
+  })
+
+  it('formato entero (#282): una compra parcial repone desde la falta real, sin que el margen añada otra botella', () => {
+    const claras = makeFood('f-claras', 'Claras de huevo', 52, 11, 0.7, 0.2, {
+      units: [{ id: 'u-botella', name: 'botella', grams: 300 }],
+      purchaseUnitId: 'u-botella',
+    })
+    // Faltan 590 g de verdad y ya hay 1 botella comprada: queda 1 por comprar, aunque con margen faltarían 319,5 g.
+    const list = buildShoppingList({
+      needs: needsOf(need(claras.id, 590, { scalableGrams: 590 })),
+      foods: new Map([[claras.id, claras]]),
+      stock: [item({ foodId: claras.id, quantity: 300, listWeek: MONDAY })],
+      purchases: [bought(300, 'p-claras', MONDAY, claras.id)],
+      mondays: [MONDAY],
+      marginPct: 5,
+    })
+    expect(list.stores[0].rows[0]).toMatchObject({ checked: false, bought: 300, toBuy: { grams: 300, units: 1 } })
   })
 
   it('sin parte escalable (un fijo) no hay margen: queda cubierto', () => {

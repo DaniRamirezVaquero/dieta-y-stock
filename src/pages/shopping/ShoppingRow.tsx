@@ -148,6 +148,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   const gearRef = useRef<HTMLButtonElement>(null)
   const usesRef = useRef<HTMLButtonElement>(null)
   const amountRef = useRef<HTMLButtonElement>(null)
+  const checkboxRef = useRef<HTMLInputElement>(null)
   const wantedRef = useRef<HTMLButtonElement>(null)
   const wantedBoxRef = useRef<HTMLFormElement>(null)
   // Desde qué botón se abrió el editor (la cantidad o «Ajustar»): Escape devuelve ahí el foco.
@@ -275,13 +276,17 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   const swappable = onSwap !== undefined && swapChoices !== undefined && !row.household
   // Allí se cambian también la tienda y el alimento: sale aunque la fila no tenga datos.
   const hasDetails = facts.length > 0 || onChangeStore !== undefined || swappable
-  // «Comidas» y la cantidad de casa se ocultan solas a los 5 s sin tocarlas; el editor y «Detalles», no.
+  // «Comidas» y la cantidad de casa se ocultan solas a los 30 s sin tocarlas; el editor y «Detalles», no.
   const timedBox = showUses ? usesBoxRef : wantedBoxRef
   useAutoClose(timedBox, showUses || showWanted, busy, () => {
-    const origin = showUses ? usesRef : wantedRef
     const hadFocus = timedBox.current?.contains(document.activeElement) ?? false
     onPanel(null)
-    if (hadFocus) origin.current?.focus()
+    if (!hadFocus) return
+    // «Comidas» vive en las acciones deslizadas, tapadas al cerrarse el panel: devolverle el foco las
+    // reabriría (`SwipeRow` se abre al recibirlo), así que el foco pasa a la casilla, que sí se ve, y
+    // volver a ver «Comidas» exige deslizar otra vez. La cantidad de casa sí se ve: vuelve a su botón.
+    if (showUses) checkboxRef.current?.focus()
+    else wantedRef.current?.focus()
   })
   const hasUses = cookedUses(row.uses).length > 0
   const removable = (row.household || row.notes.includes('extra')) && !checked && onRemove !== undefined
@@ -357,6 +362,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
                 {/* Los márgenes dejan 44 px de casilla sin separarla de la foto. */}
                 <span className="-mx-[0.6875rem] flex size-11 shrink-0 items-center justify-center">
                   <ChoiceInput
+                    ref={checkboxRef}
                     type="checkbox"
                     checked={checked}
                     aria-disabled={busy}

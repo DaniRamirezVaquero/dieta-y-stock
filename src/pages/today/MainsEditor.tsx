@@ -47,6 +47,8 @@ type Props = {
   added?: AddedRow[]
   // Lo «a ojo» de esta persona (hay / no hay o por envase): cuenta en sus kcal, no resta del stock.
   eye?: EyeRow[]
+  // Issue 290: los alimentos sueltos de una opción sin plato, con sus gramos del plan o estimados.
+  loose?: LooseRow[]
   onAdd?: () => void
   // Alimentos marcados como acabados en esta comida.
   finished?: ReadonlySet<string>
@@ -64,6 +66,24 @@ export type EyeRow = {
   edit?: RowEdit
   // Qué fruta fue, si es el genérico «Fruta».
   fruit?: FruitChoices
+}
+
+// Un alimento suelto de la opción (issue 290): su cantidad es la línea de stock de esa persona y se
+// corrige aquí; en «Revisar stock» esa línea solo se enseña.
+export type LooseRow = {
+  key: string
+  // La línea de «Sale del stock» a la que se puede subir desde allí.
+  lineKey: string
+  name: string
+  text: string
+  invalid: boolean
+  food?: Food
+  // La unidad en que va el campo; null = en gramos.
+  unit: FieldUnit | null
+  // «A gusto en el plan · gramos estimados», si la cantidad no viene de la dieta.
+  note: string | null
+  onText: (text: string) => void
+  edit: RowEdit
 }
 
 // Un alimento añadido o puesto en lugar de otro, con su cantidad en gramos.
@@ -176,7 +196,7 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
 }
 
 // Lo que de verdad comió una persona de sus principales, cada una con la cantidad propuesta.
-export function MainsEditor({ name, own, fields, foods, textOf, error, onText, editOf, fruitOf, added = [], eye = [], onAdd, finished }: Props) {
+export function MainsEditor({ name, own, fields, foods, textOf, error, onText, editOf, fruitOf, added = [], eye = [], loose = [], onAdd, finished }: Props) {
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
 
@@ -187,7 +207,7 @@ export function MainsEditor({ name, own, fields, foods, textOf, error, onText, e
     target?.scrollIntoView?.({ block: 'center' })
   }, [error])
 
-  if (fields.length === 0 && added.length === 0 && eye.length === 0 && !onAdd) return null
+  if (fields.length === 0 && added.length === 0 && eye.length === 0 && loose.length === 0 && !onAdd) return null
   // El aviso general nombra solo la primera cantidad mal escrita: las demás conservan el suyo a la vista.
   const firstBad = error ? fields.find((field) => writtenGrams(field, textOf(field)) === null)?.ingredientId : undefined
   // Si todas solo cuentan en los macros por lo mismo, se dice una vez debajo.
@@ -196,7 +216,7 @@ export function MainsEditor({ name, own, fields, foods, textOf, error, onText, e
   const shared = first !== null && fields.every((field) => reasonOf(field) === first) ? first : null
   const sharedId = `${titleId}-note`
   // Sin nada que enseñar queda solo «Añadir alimento»: un rótulo sin filas parece que no ha cargado.
-  const hasRows = fields.length + added.length + eye.length > 0
+  const hasRows = fields.length + added.length + eye.length + loose.length > 0
   return (
     <div ref={ref} className="flex flex-col gap-1.5">
       {hasRows && (
@@ -225,6 +245,13 @@ export function MainsEditor({ name, own, fields, foods, textOf, error, onText, e
               />
             )
           })}
+        </ul>
+      )}
+      {loose.length > 0 && (
+        <ul className="flex flex-col divide-y divide-border" aria-labelledby={titleId}>
+          {loose.map((item) => (
+            <LooseRowView key={item.key} item={item} name={name} />
+          ))}
         </ul>
       )}
       {eye.length > 0 && (
@@ -279,6 +306,57 @@ function RowName({ htmlFor, name, byEyeId, instead }: { htmlFor: string; name: s
         </span>
       )}
     </div>
+  )
+}
+
+function LooseRowView({ item, name }: { item: LooseRow; name: string }) {
+  const id = useId()
+  const noteId = `${id}-note`
+  const errorId = `${id}-error`
+  const inputRef = useRef<HTMLInputElement>(null)
+  useRestoreFocus(item.edit.removed, inputRef)
+  const label = `${item.name} · ${name}`
+  const grams = gramsFromText(item.text, item.unit)
+  const count = item.unit && grams !== null ? grams / item.unit.grams : 0
+  const shown = useShownUnit({ food: item.food, base: item.unit, text: item.text, onText: item.onText })
+  if (item.edit.removed) {
+    return (
+      <li data-main-line={item.lineKey} className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5">
+        <span className="min-w-0 flex-[1_1_5rem] text-[14.5px] font-[650] break-words text-muted-foreground line-through">{item.name}</span>
+        <RemovedNote name={label} edit={item.edit} />
+      </li>
+    )
+  }
+  return (
+    <li data-main-line={item.lineKey} className="flex min-h-[52px] flex-col justify-center gap-1 py-1.5">
+      <div className="flex items-center gap-2">
+        <RowName htmlFor={id} name={item.name} byEyeId={undefined} />
+        <RowButtons name={label} edit={item.edit} />
+        <AmountField
+          ref={inputRef}
+          id={id}
+          shown={shown}
+          fixed={{ label: unitLabel(item.unit, count), grams: item.unit ? item.unit.grams : 1 }}
+          text={item.text}
+          onText={item.onText}
+          label={label}
+          foodName={item.name}
+          invalid={item.invalid}
+          describedBy={cn(item.note && noteId, item.invalid && errorId)}
+          selectOnFocus
+        />
+      </div>
+      {item.note && (
+        <span id={noteId} className="text-label font-normal text-muted-foreground">
+          {item.note}
+        </span>
+      )}
+      {item.invalid && (
+        <span id={errorId} className="text-label font-normal text-destructive">
+          De 0 a {formatDecimal(MAX_GRAMS, 0)} g.
+        </span>
+      )}
+    </li>
   )
 }
 

@@ -87,6 +87,18 @@ describe('byEyeRows', () => {
     expect(byEyeRows(view, 'breakfast', [])).toEqual([])
   })
 
+  it('un suelto «a ojo» y «a gusto» sin plato gana fila con sus gramos estimados (issue 290)', () => {
+    const { view, users } = setup()
+    const looseDiet = makeDiet('loose-diet', date, [
+      slot('breakfast', [
+        option('Pan a gusto', [{ id: 'bread-line', dishId: null, foodId: 'bread', name: 'Pan', amount: null, unitName: null, unitGrams: null }]),
+      ]),
+    ])
+    const menu = buildDayMenu(new Map([[looseDiet.id, looseDiet]]), [looseDiet], date)
+    const looseView = { ...view, menu, people: view.people.map((person) => ({ ...person, menu })) }
+    expect(byEyeRows(looseView, 'breakfast', users).find((row) => row.foodId === 'bread')?.people.map((person) => person.grams)).toEqual([40, 40])
+  })
+
   it('reparte una línea batch entre quienes confirman', () => {
     const { view, users } = setup()
     const dish = makeDish('batch', 'Tanda', [ingredient(view.catalog.foods.get('bread')!, { amount: 120, basis: 'batch' })])

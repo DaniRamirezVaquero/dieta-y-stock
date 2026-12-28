@@ -3,7 +3,7 @@ import { buildDayView, eatingAtHome } from '@/lib/dayView'
 import type { BatchContext } from '@/lib/mealBatch'
 import type { StockItem } from '@/lib/stock'
 import { DANIEL_PROFILE, DAY, dayData, LAURA_PROFILE } from '@/test/dayData'
-import { DISHES, FOODS, LENTEJAS_CON_POLLO } from '@/test/dayFixtures'
+import { dishItem, DISHES, foodItem, FOODS, LENTEJAS_CON_POLLO, makeFood, option, slot } from '@/test/dayFixtures'
 import { plannedMealMacros } from '@/lib/mealIntake'
 import { macrosOfGrams } from '@/lib/nutrition'
 import { consumptionProposal, mealUsage, withoutByEye, type ProposalLine } from './mealConsumption'
@@ -547,5 +547,59 @@ describe('equivalente aceptado (mejora 87)', () => {
     expect(amount(propose(10), chicken2.id)).toBe(10)
     expect(amount(propose(10), FOODS.pollo.id)).toBeCloseTo(wanted - 10, 0)
     expect(amount(propose(0), chicken2.id)).toBeUndefined()
+  })
+})
+
+describe('sueltos «a gusto» sin plato (issue 290)', () => {
+  // La merienda del caso real: queso y avena «a gusto» (sin cantidad ni papel) y cacao con gramos.
+  const queso = makeFood('f-queso-fresco', 'Queso fresco 0 %', 45, 8, 3, 0.2, { category: 'protein' })
+  const cacao = makeFood('f-cacao', 'Cacao puro', 228, 20, 12, 11, { category: 'other' })
+  const avena = makeFood('f-avena', 'Copos de avena', 370, 13, 60, 7, { category: 'carb' })
+  const snack = option('Queso con cacao y avena', [foodItem(queso, null), foodItem(cacao, 10), foodItem(avena, null)])
+
+  const dayWith = (meal: 'snack' | 'lunch', items: typeof snack) => {
+    const base = dayData()
+    const diet = base.dietsById.get('d1')!
+    const withFoods = { ...diet, slots: [...diet.slots.filter((item) => item.meal !== meal), slot(meal, [items])] }
+    return buildDayView(
+      dayData({
+        foods: [...Object.values(FOODS), queso, cacao, avena],
+        diets: [withFoods],
+        dietsById: new Map([[withFoods.id, withFoods]]),
+      }),
+      DAY,
+    )
+  }
+  const propose = (meal: 'snack' | 'lunch', items: typeof snack) =>
+    consumptionProposal({ meal, view: dayWith(meal, items), eaters: BOTH, stock: [], batch: null, date: DAY, started: false }).lines
+
+  it('lo «a gusto» sale con sus gramos estimados y lo que lleva gramos, con los suyos, por persona', () => {
+    const lines = propose('snack', snack)
+    for (const userId of BOTH) {
+      expect(lines.find((line) => line.key === `fixed:${queso.id}:${userId}`)).toMatchObject({
+        quantity: 100,
+        role: 'fixed',
+        owner: userId,
+        loose: true,
+        estimated: true,
+      })
+      expect(lines.find((line) => line.key === `fixed:${cacao.id}:${userId}`)).toMatchObject({ quantity: 10, loose: true })
+      expect(lines.find((line) => line.key === `fixed:${cacao.id}:${userId}`)?.estimated).toBeUndefined()
+      expect(lines.find((line) => line.key === `fixed:${avena.id}:${userId}`)).toMatchObject({
+        quantity: 40,
+        loose: true,
+        estimated: true,
+      })
+    }
+  })
+
+  it('con plato en la opción se confirma como hasta ahora: el «a gusto» no sale y el suelto no es de la tarjeta', () => {
+    const withDish = option('Lentejas con cacao', [dishItem(LENTEJAS_CON_POLLO), foodItem(queso, null), foodItem(cacao, 10)])
+    const lines = propose('lunch', withDish)
+    expect(amount(lines, queso.id)).toBeUndefined()
+    const cacaoLine = lines.find((line) => line.key === `fixed:${cacao.id}:u1`)
+    expect(cacaoLine?.quantity).toBe(10)
+    expect(cacaoLine?.loose).toBeUndefined()
+    expect(lines.some((line) => line.estimated)).toBe(false)
   })
 })

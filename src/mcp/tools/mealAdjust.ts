@@ -49,8 +49,12 @@ export function adjustMeal({ person, atHome, meal, proposed, catalog, changes }:
   )
   const targets = [...mainTargets, ...lineTargets]
   const own = person.menu.find((entry) => entry.meal === meal)
-  const counts = (line: ProposalLine, foodId: string) =>
-    line.role !== 'fixed' || !own || (fixedLines(own, catalog).find((fixed) => fixed.foodId === foodId)?.counts ?? true)
+  // Lo «a gusto» sin gramos cuenta con su estimación (issue 290), igual que en el formulario.
+  const counts = (line: ProposalLine, foodId: string) => {
+    if (line.role !== 'fixed' || !own) return true
+    const matching = fixedLines(own, catalog).filter((fixed) => fixed.foodId === foodId)
+    return matching.length === 0 || matching.some((fixed) => fixed.counts || (line.estimated === true && fixed.estimatedG !== null))
+  }
 
   const values = new Map<string, number>()
   const mains = new Map<string, number>()

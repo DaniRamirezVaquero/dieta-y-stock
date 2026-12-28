@@ -286,7 +286,8 @@ describe('ConfirmMealPage · editar con unidades', () => {
     })
     setup(`/comida/${DAY}/snack?para=u1&editar=1`)
 
-    expect(await screen.findByRole('textbox', { name: 'Yogur casero' })).toHaveValue('2')
+    // El suelto sin plato se corrige en la tarjeta de su persona (issue 290), en su unidad.
+    expect(await screen.findByRole('textbox', { name: /^Yogur casero ·/ })).toHaveValue('2')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(() => expect(mocks.replaceMealConfirmation).toHaveBeenCalled())
     const sent = mocks.replaceMealConfirmation.mock.calls[0][1].lines.find((line: { foodId?: string }) => line.foodId === YOGUR.id)

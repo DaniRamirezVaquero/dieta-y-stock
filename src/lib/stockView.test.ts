@@ -10,12 +10,15 @@ import {
   availableByFood,
   groupByFood,
   groupPlaceText,
+  groupQuantity,
+  groupQuantityLabel,
   groupQuantityText,
   openDeadlineText,
   openedText,
   openState,
   preparedByDish,
   stockNotices,
+  stockQuantity,
   stockQuantityText,
   stockSections,
   stockSummary,
@@ -105,16 +108,67 @@ describe('stockSummary', () => {
 
 describe('stockQuantityText', () => {
   const lata = { ...makeFood('f-atun', 'Atún', 106, 25, 0, 1), units: [{ id: 'u-lata', name: 'lata', grams: 52 }], purchaseUnitId: 'u-lata' }
+  const arroz = {
+    ...makeFood('f-arroz', 'Arroz', 350, 7, 78, 0.6),
+    units: [{ id: 'u-paquete', name: 'paquete', grams: 1000 }],
+    purchaseUnitId: 'u-paquete',
+  }
+  const pan = {
+    ...makeFood('f-pan', 'Pan de molde', 240, 9.5, 44, 2),
+    units: [{ id: 'u-rebanada', name: 'rebanada', grams: 30 }],
+    portionUnitId: 'u-rebanada',
+    purchaseUnitId: null,
+  }
 
   it('un plato se cuenta en raciones', () => {
     expect(stockQuantityText(item({ foodId: null, dishId: 'd1', quantity: 1 }), undefined)).toBe('1 rac.')
     expect(stockQuantityText(item({ foodId: null, dishId: 'd1', quantity: 3 }), undefined)).toBe('3 rac.')
   })
 
-  it('usa la unidad de ración (huevo) y, si no, la de compra (lata) con plural', () => {
-    expect(stockQuantityText(item({ foodId: FOODS.huevo.id, quantity: 480 }), FOODS.huevo)).toBe('8 ud')
-    expect(stockQuantityText(item({ foodId: lata.id, quantity: 156 }), lata)).toBe('3 latas')
-    expect(stockQuantityText(item({ foodId: lata.id, quantity: 52 }), lata)).toBe('1 lata')
+  it('«Se pesa» manda en gramos aunque se compre por paquete o por lata (#278)', () => {
+    expect(stockQuantity(item({ foodId: arroz.id, quantity: 490 }), arroz)).toEqual({
+      primary: '490 g',
+      secondary: '~½ paquete',
+    })
+    expect(stockQuantity(item({ foodId: lata.id, quantity: 156 }), lata)).toEqual({ primary: '156 g', secondary: '3 latas' })
+    expect(stockQuantity(item({ foodId: lata.id, quantity: 140 }), lata)).toEqual({ primary: '140 g', secondary: '~2¾ latas' })
+    expect(stockQuantity(item({ foodId: lata.id, quantity: 13 }), lata)).toEqual({ primary: '13 g', secondary: '¼ lata' })
+    // Sin equivalencia que enseñar (redondea a 0), solo gramos.
+    expect(stockQuantity(item({ foodId: lata.id, quantity: 2 }), lata)).toEqual({ primary: '2 g', secondary: null })
+  })
+
+  it('«Por unidades» manda en unidades con los gramos en pequeño', () => {
+    expect(stockQuantity(item({ foodId: pan.id, quantity: 210 }), pan)).toEqual({ primary: '7 rebanadas', secondary: '210 g' })
+    expect(stockQuantity(item({ foodId: FOODS.huevo.id, quantity: 480 }), FOODS.huevo)).toEqual({
+      primary: '8 ud',
+      secondary: '480 g',
+    })
+  })
+
+  it('una unidad casera no contable (cacito) sigue «Se pesa» en gramos', () => {
+    expect(stockQuantity(item({ foodId: FOODS.whey.id, quantity: 90 }), FOODS.whey)).toEqual({
+      primary: '90 g',
+      secondary: null,
+    })
+  })
+
+  it('«Por envases» se cuenta en envases, sin gramos inventados', () => {
+    const leche = {
+      ...makeFood('f-leche', 'Leche', 47, 3, 5, 2),
+      stockMode: 'by_pack' as const,
+      units: [{ id: 'u-brik', name: 'brik', grams: 1000 }],
+      purchaseUnitId: 'u-brik',
+    }
+    expect(stockQuantity(item({ foodId: leche.id, quantity: 2000 }), leche)).toEqual({ primary: '2 briks', secondary: null })
+    expect(stockQuantity(item({ foodId: lata.id, quantity: 100 }), { ...lata, stockMode: 'by_pack' as const })).toEqual({
+      primary: '~2 latas',
+      secondary: null,
+    })
+  })
+
+  it('«Hay o no hay» no inventa cantidad', () => {
+    const fruta = { ...makeFood('f-fruta', 'Fruta', 50, 1, 12, 0), stockMode: 'presence' as const }
+    expect(stockQuantity(item({ foodId: fruta.id, quantity: 300 }), fruta)).toEqual({ primary: '', secondary: null })
   })
 
   it('cuenta alimentos y platos distintos, no lotes', () => {
@@ -128,30 +182,27 @@ describe('stockQuantityText', () => {
     expect(stockSummary(items)).toEqual({ products: 2, opened: 1 })
   })
 
-  it('antepone ~ si no es un múltiplo exacto de ¼ de unidad', () => {
-    expect(stockQuantityText(item({ foodId: lata.id, quantity: 140 }), lata)).toBe('~2¾ latas')
-  })
-
-  it('enseña fracciones de ¼ sin ~ cuando son exactas (antes «0,3 lata»)', () => {
-    expect(stockQuantityText(item({ foodId: lata.id, quantity: 130 }), lata)).toBe('2½ latas')
-    expect(stockQuantityText(item({ foodId: lata.id, quantity: 13 }), lata)).toBe('¼ lata')
-  })
-
-  it('si la cuenta en unidades redondea a 0 enseña gramos', () => {
-    expect(stockQuantityText(item({ foodId: lata.id, quantity: 2 }), lata)).toBe('2 g')
-  })
-
-  it('en la página del envase (exactOnly) solo usa unidades exactas y gramos si no', () => {
-    expect(stockQuantityText(item({ foodId: lata.id, quantity: 156 }), lata, true)).toBe('3 latas')
-    expect(stockQuantityText(item({ foodId: lata.id, quantity: 130 }), lata, true)).toBe('130 g')
-    expect(stockQuantityText(item({ quantity: 1000 }), FOODS.pollo, true)).toBe('1000 g')
+  it('en la página del envase (exactOnly) manda la unidad en que se gasta solo si es exacta', () => {
+    // Pesado: gramos exactos aunque sean latas enteras.
+    expect(stockQuantity(item({ foodId: lata.id, quantity: 156 }), lata, true)).toEqual({ primary: '156 g', secondary: null })
+    expect(stockQuantity(item({ quantity: 1000 }), FOODS.pollo, true)).toEqual({ primary: '1000 g', secondary: null })
+    // Por unidades: unidades exactas o gramos exactos.
+    expect(stockQuantity(item({ foodId: pan.id, quantity: 210 }), pan, true)).toEqual({
+      primary: '7 rebanadas',
+      secondary: '210 g',
+    })
+    expect(stockQuantity(item({ foodId: pan.id, quantity: 200 }), pan, true)).toEqual({ primary: '200 g', secondary: null })
+    // Por envases: envases exactos o gramos exactos.
+    const leche = { ...lata, stockMode: 'by_pack' as const }
+    expect(stockQuantity(item({ foodId: lata.id, quantity: 156 }), leche, true)).toEqual({ primary: '3 latas', secondary: null })
+    expect(stockQuantity(item({ foodId: lata.id, quantity: 130 }), leche, true)).toEqual({ primary: '130 g', secondary: null })
     expect(stockQuantityText(item({ foodId: null, dishId: 'd1', quantity: 3 }), undefined, true)).toBe('3 rac.')
   })
 
-  it('sin unidad usa gramos y kilos', () => {
-    expect(stockQuantityText(item({ quantity: 450 }), FOODS.pollo)).toBe('450 g')
-    expect(stockQuantityText(item({ quantity: 1350 }), FOODS.pollo)).toBe('1,4 kg')
-    expect(stockQuantityText(item({ quantity: 450 }), undefined)).toBe('450 g')
+  it('sin unidad de compra usa gramos y kilos, sin secundaria', () => {
+    expect(stockQuantity(item({ quantity: 450 }), FOODS.pollo)).toEqual({ primary: '450 g', secondary: null })
+    expect(stockQuantity(item({ quantity: 1350 }), FOODS.pollo)).toEqual({ primary: '1,4 kg', secondary: null })
+    expect(stockQuantity(item({ quantity: 450 }), undefined)).toEqual({ primary: '450 g', secondary: null })
   })
 })
 
@@ -429,9 +480,10 @@ describe('groupByFood', () => {
     expect(groupPlaceText(group)).toBe('nevera · 2 abiertos')
   })
 
-  it('el total va en la unidad del alimento y, si es by_pack, en envases', () => {
+  it('el total va en la unidad en que se gasta: pesado en gramos, by_pack en envases', () => {
     const [weighed] = groupByFood([item({ id: 'a', foodId: atun.id, quantity: 104 }), item({ id: 'b', foodId: atun.id, quantity: 52 })], foods)
-    expect(groupQuantityText(weighed)).toBe('3 latas')
+    expect(groupQuantity(weighed)).toEqual({ primary: '156 g', secondary: '3 latas' })
+    expect(groupQuantityLabel(weighed)).toBe('156 g (3 latas)')
     const packed = new Map([[atun.id, { ...atun, stockMode: 'by_pack' as const }]])
     const [byPack] = groupByFood([item({ id: 'a', foodId: atun.id, quantity: 104 }), item({ id: 'b', foodId: atun.id, quantity: 52 })], packed)
     expect(groupQuantityText(byPack)).toBe('3 latas')
@@ -450,9 +502,9 @@ describe('multipacks: se cuenta la unidad suelta', () => {
   const yogur = { units, portionUnitId: null, purchaseUnitId: 'pack', openUnitId: 'ud', stockMode: 'weighed', purchaseStepG: null } as unknown as Food
   const item = { dishId: null, quantity: 120, openedOn: null } as StockItem
 
-  it('un yogur de un pack de 4 es «1 ud», no «¼ pack»', () => {
-    expect(stockQuantityText(item, yogur)).toBe('1 ud')
-    expect(stockQuantityText(item, { ...yogur, openUnitId: null })).toBe('1 ud')
+  it('un yogur de un pack de 4 es «1 ud», no «¼ pack», con sus gramos en pequeño', () => {
+    expect(stockQuantity(item, yogur)).toEqual({ primary: '1 ud', secondary: '120 g' })
+    expect(stockQuantity(item, { ...yogur, openUnitId: null })).toEqual({ primary: '1 ud', secondary: '120 g' })
   })
 
   it('«Se acabó» de un pack cerrado gasta una sola', () => {

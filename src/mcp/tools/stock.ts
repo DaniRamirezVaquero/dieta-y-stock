@@ -3,7 +3,7 @@ import { fetchDishes, type Dish } from '@/lib/dishes'
 import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
 import { fetchFoods, type Food } from '@/lib/foods'
 import { fetchStock, type StockItem } from '@/lib/stock'
-import { groupByFood, groupQuantityText, openState } from '@/lib/stockView'
+import { groupByFood, groupQuantityLabel, openState } from '@/lib/stockView'
 import { normalizeSearch } from '@/lib/text'
 import { dataOf, round, type Owner } from '../shared'
 
@@ -37,7 +37,7 @@ export function stockOut({ stock, foods, dishes, presence }: StockData, filter: 
       .filter((group) => matches(group.name))
       .map((group) => ({
         alimento: group.name,
-        cantidad: groupQuantityText(group),
+        cantidad: groupQuantityLabel(group),
         gramos: round(group.total),
         envases: group.items.map((item) => packOut(item, group.food?.openDays ?? null, today)),
       })),

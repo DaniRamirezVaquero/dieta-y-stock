@@ -228,6 +228,7 @@ describe('stock_de_casa', () => {
     expect(out.alimentos).toEqual([
       expect.objectContaining({
         alimento: 'Pechuga de pollo',
+        cantidad: '1 kg',
         gramos: 1000,
         envases: [
           { sitio: 'Nevera', gramos: 400, abierto_desde: '2026-11-01', gastar_hasta: '2026-11-03' },
@@ -237,6 +238,41 @@ describe('stock_de_casa', () => {
     ])
     expect(out.platos_preparados).toEqual([{ plato: 'Lentejas estofadas', raciones: 2, sitio: 'Nevera' }])
     expect(out.a_ojo_hay).toEqual(['Fruta'])
+  })
+
+  it('la cantidad va en la unidad en que se gasta, no en la de compra (#278)', () => {
+    const arroz = makeFood('f-arroz', 'Arroz', 350, 7, 78, 0.6, {
+      units: [{ id: 'u-paquete', name: 'paquete', grams: 1000 }],
+      purchaseUnitId: 'u-paquete',
+    })
+    const pan = makeFood('f-pan', 'Pan de molde', 240, 9.5, 44, 2, {
+      units: [{ id: 'u-rebanada', name: 'rebanada', grams: 30 }],
+      portionUnitId: 'u-rebanada',
+    })
+    const leche = makeFood('f-leche', 'Leche', 47, 3, 5, 2, {
+      stockMode: 'by_pack',
+      units: [{ id: 'u-brik', name: 'brik', grams: 1000 }],
+      purchaseUnitId: 'u-brik',
+    })
+    const out = stockOut(
+      {
+        stock: [
+          pack({ id: 'a', foodId: arroz.id, quantity: 490 }),
+          pack({ id: 'b', foodId: pan.id, quantity: 210 }),
+          pack({ id: 'c', foodId: leche.id, quantity: 2000 }),
+        ],
+        foods: [arroz, pan, leche],
+        dishes: [],
+        presence: new Map(),
+      },
+      {},
+      DAY,
+    )
+    expect(out.alimentos.map((food) => [food.alimento, food.cantidad])).toEqual([
+      ['Arroz', '490 g (~½ paquete)'],
+      ['Leche', '2 briks'],
+      ['Pan de molde', '7 rebanadas (210 g)'],
+    ])
   })
 
   it('filtra por sitio y por nombre sin tildes ni mayúsculas', () => {

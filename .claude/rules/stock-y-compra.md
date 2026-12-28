@@ -21,7 +21,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 ## Alimentos «a ojo» (`foods.stock_mode`)
 
 - `weighed` · `by_pack` (solo baja con «Se acabó») · `presence` (hay / no hay, en `food_presence`, fuera del libro; RPC `set_food_presence`). Nada «a ojo» sale del stock al confirmar. `presence` va en la compra sin cantidad y no se reparte por semanas.
-- Con multipack (unidad suelta), lo «por envases» se cuenta y se gasta por esa unidad (`countingPack`, TS y `confirm_meal_core`). La cantidad se enseña en la unidad de ración; sin ella, en la suelta o la «Ud» del envase (`displayUnit`).
+- Con multipack (unidad suelta), lo «por envases» se cuenta y se gasta por esa unidad (`countingPack`, TS y `confirm_meal_core`). La cantidad de stock se enseña en la unidad en que se gasta (#278, `stockQuantity`): pesado en gramos (equivalencia de compra solo en pequeño), «Por unidades» en unidades con gramos en pequeño, «Por envases» en envases, «Hay o no hay» sin cantidad. `displayUnit` queda para formularios y comidas, no para presentar stock.
 - Lo irreversible (envases) pregunta antes (`ConfirmFinish`); lo reversible lleva «Deshacer».
 
 ## Envases

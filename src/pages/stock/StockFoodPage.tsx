@@ -25,7 +25,7 @@ import { ROUTES, foodPath, newStockPath, stockItemPath, stockLocationPath } from
 import { TEXT_LINK } from '../today/textLink'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { emptyFoodRequest, finishItemRequest, lotLeft } from './finishItem'
-import { foodAmountText, isUrgent } from './foodAmount'
+import { foodAmount, foodAmountText, isUrgent } from './foodAmount'
 import { FoodTotal } from './FoodTotal'
 import { FOOD_LOCATION_ORDER, LOCATION_ICON, fromText, whereText } from './locationView'
 import { OpenedDays } from './OpenedDays'
@@ -215,7 +215,7 @@ export function StockFoodPage() {
         key={item.id}
         name={name}
         cut={cut}
-        amount={foodAmountText(group, food, [item])}
+        amount={foodAmount(group, food, [item])}
         urgent={isUrgent(item, food, today)}
         detailsId={detailsId}
         link={toggles ? undefined : link}

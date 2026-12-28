@@ -18,7 +18,7 @@ import type { Food } from '@/lib/foods'
 import { markHouseholdMissing } from '@/lib/householdItems'
 import { matchFoods } from '@/lib/foodAppearances'
 import type { StockItem } from '@/lib/stock'
-import { groupByFood, groupPlaceText, groupQuantityText, presentFoods, stockQuantityText } from '@/lib/stockView'
+import { groupByFood, groupPlaceText, groupQuantity, presentFoods, stockQuantity } from '@/lib/stockView'
 import { isString, usePersistedState } from '@/lib/usePersistedState'
 import { ROUTES, stockFoodPath } from '@/routes/paths'
 import { PlanLoadError } from '../plan/PlanLoadError'
@@ -68,7 +68,7 @@ function PreparedSection({ rows, data, today }: PreparedSectionProps) {
             key={item.id}
             item={item}
             name={stockItemName(item, data)}
-            quantity={stockQuantityText(item, undefined)}
+            quantity={stockQuantity(item, undefined)}
             today={today}
           />
         ))}
@@ -228,7 +228,7 @@ export function StockPage() {
                     to={stockFoodPath(group.foodId, searching ? undefined : location)}
                     name={group.name}
                     places={groupPlaceText(group)}
-                    quantity={groupQuantityText(group)}
+                    quantity={groupQuantity(group)}
                     thumbnailUrl={group.food?.mercadonaProduct?.thumbnailUrl ?? null}
                     byEye={group.food?.stockMode === 'by_pack'}
                     urgent={urgentBadge(group, today)}

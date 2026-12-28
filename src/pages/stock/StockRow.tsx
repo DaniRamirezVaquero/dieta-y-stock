@@ -3,12 +3,14 @@ import { Badge } from '@/components/ui/badge'
 import { formatDayRecent } from '@/lib/dates'
 import type { StockItem } from '@/lib/stock'
 import { stockItemPath } from '@/routes/paths'
+import type { StockQuantity } from '@/lib/stockView'
 import { OpenedBadge } from './OpenedBadge'
+import { QuantityAmount } from './QuantityAmount'
 
 type StockRowProps = {
   item: StockItem
   name: string
-  quantity: string
+  quantity: StockQuantity
   today: string
 }
 
@@ -27,7 +29,7 @@ export function StockRow({ item, name, quantity, today }: StockRowProps) {
             {item.dishId !== null && <Badge>Hecho el {formatDayRecent(item.createdAt.slice(0, 10), today)}</Badge>}
           </span>
         </span>
-        <span className="text-quantity shrink-0 tabular-nums">{quantity}</span>
+        <QuantityAmount quantity={quantity} />
       </Link>
     </li>
   )

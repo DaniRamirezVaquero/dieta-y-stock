@@ -3,7 +3,7 @@ import { Card } from '@/components/ui/card'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Food } from '@/lib/foods'
 import { openState, type FoodStockGroup } from '@/lib/stockView'
-import { foodAmountText, isUrgent } from './foodAmount'
+import { foodAmount, foodAmountText, isUrgent } from './foodAmount'
 import { FOOD_LOCATION_ORDER, fromText } from './locationView'
 
 // El aviso habla de lo que antes caduca: los abiertos con la misma fecha límite.
@@ -31,13 +31,17 @@ function warningText(group: FoodStockGroup, food: Food, today: string): string |
 
 // El total en casa, como protagonista de la ficha, y debajo lo que hay que saber antes de usarlo.
 export function FoodTotal({ group, food, today }: { group: FoodStockGroup; food: Food; today: string }) {
-  const [value, ...unit] = foodAmountText(group, food).split(' ')
+  const amount = foodAmount(group, food)
+  const [value, ...unit] = amount.primary.split(' ')
   const warning = warningText(group, food, today)
   return (
     <Card>
       <p data-testid="food-total" className="text-[44px] leading-none font-extrabold tracking-[-0.03em] tabular-nums">
         {value}
         {unit.length > 0 && <small className="text-[18px] font-[650] tracking-normal text-muted-foreground"> {unit.join(' ')}</small>}
+        {amount.secondary && (
+          <small className="text-label font-normal tracking-normal text-muted-foreground"> · {amount.secondary}</small>
+        )}
       </p>
       {warning && (
         <div role="note" className="flex gap-2 rounded-inner bg-warning-soft px-3 py-2.5 font-semibold text-warning-foreground">

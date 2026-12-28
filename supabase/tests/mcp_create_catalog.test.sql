@@ -40,8 +40,8 @@ insert into public.foods (household_id, name, category, kcal_100g, protein_100g,
   default_store, default_location)
 values (pg_temp.hid(), 'Pechuga de pollo', 'protein', 110, 23, 0, 2, 'butcher', 'fridge'),
   (pg_temp.hid(), 'Lentejas', 'carb', 340, 24, 49, 2, 'mercadona', 'pantry');
-select set_config('test.pollo', (select id::text from public.foods where name = 'Pechuga de pollo'), true);
-select set_config('test.lentejas', (select id::text from public.foods where name = 'Lentejas'), true);
+select set_config('test.pollo', (select id::text from public.foods where household_id = pg_temp.hid() and name = 'Pechuga de pollo'), true);
+select set_config('test.lentejas', (select id::text from public.foods where household_id = pg_temp.hid() and name = 'Lentejas'), true);
 insert into public.diets (id, household_id, name, starts_on) values
   ('aaaaaaaa-0000-0000-0000-0000000000d1', pg_temp.hid(), 'Dieta', pg_temp.today() - 7);
 insert into public.diet_slots (id, household_id, diet_id, meal) values

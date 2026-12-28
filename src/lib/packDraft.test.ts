@@ -20,8 +20,8 @@ import {
 import type { ProposedPack } from './packProposal'
 
 const PROPOSAL: ProposedPack[] = [
-  { mealDate: '2026-12-22', meal: 'lunch', cut: 'en filetes', grams: 350 },
-  { mealDate: '2026-12-23', meal: 'dinner', cut: null, grams: 400 },
+  { mealDate: '2026-12-22', meal: 'lunch', cut: 'en filetes', grams: 350, dishName: 'Lentejas con pollo' },
+  { mealDate: '2026-12-23', meal: 'dinner', cut: null, grams: 400, dishName: null },
 ]
 
 describe('borradores de paquetes', () => {

@@ -44,12 +44,15 @@ describe('mealNeedsFor', () => {
       dishIds: [LENTEJAS_CON_POLLO.id],
       dinerIds: ['u1', 'u2'],
       foodGrams: {},
+      optionName: 'Lentejas con pollo',
     })
   })
 
   it('incluye el alimento suelto de la opción', () => {
     expect(of(needs(), 'breakfast')?.foodIds).toEqual([FOODS.pan.id, FOODS.pavo.id].sort())
     expect(of(needs(), 'breakfast')?.dishIds).toEqual([])
+    // Sin plato, la necesidad lleva el nombre de la opción para identificar el paquete (issue 286).
+    expect(of(needs(), 'breakfast')?.optionName).toBe('Tostadas')
   })
 
   it('pide también lo de «hay / no hay» y lo que va por envase, pero no los básicos', () => {

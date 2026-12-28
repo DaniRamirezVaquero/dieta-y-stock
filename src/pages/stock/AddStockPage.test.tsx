@@ -126,8 +126,8 @@ describe('AddStockPage', () => {
     const POLLO = { ...FOODS.pollo, store: 'butcher' as const, location: 'freezer' as const }
     const PROPOSAL = {
       packs: [
-        { mealDate: '2026-12-22', meal: 'lunch' as const, cut: 'en filetes', grams: 350 },
-        { mealDate: '2026-12-23', meal: 'dinner' as const, cut: null, grams: 400 },
+        { mealDate: '2026-12-22', meal: 'lunch' as const, cut: 'en filetes', grams: 350, dishName: 'Lentejas con pollo' },
+        { mealDate: '2026-12-23', meal: 'dinner' as const, cut: null, grams: 400, dishName: 'Fajitas de pollo' },
       ],
       leftover: 250,
     }
@@ -147,8 +147,10 @@ describe('AddStockPage', () => {
       expect(mocks.proposePacks).toHaveBeenLastCalledWith(expect.objectContaining({ foodId: POLLO.id, quantity: 1000 }))
       expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveTextContent('2 paquetes (nº 1–2) · confirma los pesos')
       await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
-      expect(screen.getByText('Almuerzo · mar 22')).toBeInTheDocument()
-      expect(screen.getByText('en filetes')).toBeInTheDocument()
+      expect(screen.getByText('Lentejas con pollo')).toBeInTheDocument()
+      expect(screen.getByText('Almuerzo · mar 22 · en filetes')).toBeInTheDocument()
+      expect(screen.getByText('Fajitas de pollo')).toBeInTheDocument()
+      expect(screen.getByText('Cena · mié 23')).toBeInTheDocument()
       expect(screen.getByText('Sobran 250 g')).toBeInTheDocument()
     })
 

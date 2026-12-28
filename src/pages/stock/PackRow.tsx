@@ -15,7 +15,8 @@ type PackRowProps = {
 
 const LABEL_MAX = 24
 
-// Un paquete, en una sola línea: número, comida y corte, y su peso. Solo el peso se edita.
+// Un paquete: número, plato y comida con su fecha y corte (issue 286), y su peso. Solo el peso se edita. Los textos
+// se truncan con elipsis en una línea: nunca empujan el campo de peso ni parten la fecha.
 export function PackRow({ draft, number, onGrams, onReset, onLabel, onRemove }: PackRowProps) {
   const { proposal } = draft
   const changed = isChanged(draft)
@@ -31,10 +32,22 @@ export function PackRow({ draft, number, onGrams, onReset, onLabel, onRemove }: 
         </span>
         <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
           {proposal ? (
-            <>
-              <span className="text-body font-[650] break-words">{mealText(proposal)}</span>
-              {proposal.cut && <span className="text-label font-normal text-muted-foreground break-words">{proposal.cut}</span>}
-            </>
+            proposal.dishName ? (
+              <>
+                <span className="min-w-0 truncate text-body font-[650]">{proposal.dishName}</span>
+                <span className="min-w-0 truncate text-label font-normal text-muted-foreground">
+                  {mealText(proposal)}
+                  {proposal.cut ? ` · ${proposal.cut}` : ''}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="min-w-0 truncate text-body font-[650]">{mealText(proposal)}</span>
+                {proposal.cut && (
+                  <span className="min-w-0 truncate text-label font-normal text-muted-foreground">{proposal.cut}</span>
+                )}
+              </>
+            )
           ) : (
             <>
               <span className="text-body font-[650] text-muted-foreground">Sin comida</span>

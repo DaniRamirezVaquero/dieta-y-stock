@@ -123,7 +123,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(hid::text || ':mcp_create_own_option', 0));
 
   select o.id, o.name into existing from public.own_options o
-  where o.household_id = hid and o.meal = for_meal and o.name_key = private.own_name_key(name)
+  where o.household_id = hid and o.meal = for_meal and o.name_key = private.own_name_key(mcp_create_own_option.name)
   limit 1;
   if found then
     return jsonb_build_object('created', false, 'duplicate', true, 'id', existing.id, 'name', existing.name);

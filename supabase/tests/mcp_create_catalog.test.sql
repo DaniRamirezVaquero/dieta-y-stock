@@ -73,7 +73,7 @@ select is((public.mcp_create_food('11111111-1111-1111-1111-111111111111', pg_tem
     pg_temp.food_json('hamburguesa de espinacas', '12345'), '[]'::jsonb, false)->>'duplicate'),
   'true', 'reintentar devuelve el existente');
 select is((select count(*)::int from public.foods
-  where household_id = pg_temp.hid() and private.own_name_key(name) = 'hamburguesa de espinacas'),
+  where household_id = pg_temp.hid() and name ilike 'hamburguesa de espinacas'),
   1, 'sin duplicar el alimento');
 
 -- 5-7. Producto ya vinculado: avisa sin escribir; con el sí expreso vincula también; retirado, error

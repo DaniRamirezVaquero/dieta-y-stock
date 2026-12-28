@@ -443,6 +443,47 @@ describe('asignar una opción propia por el MCP', () => {
     )
     expect(out).toMatchObject({ hecho: true, detalle: { aviso_sobrante: expect.stringContaining('Pechuga de pollo') } })
   })
+
+  // Caso exacto sintético: almuerzo del domingo 3-1-2027 para la casa, hamburguesa de espinacas
+  // 180 g por persona en vez de los filetes de pollo. La cantidad va como rango cerrado por ración
+  // (mínimo = máximo = 180) en el plato variante; la receta original no se toca.
+  it('caso domingo 3-1-2027: variante de 180 g por persona asignada a la casa', async () => {
+    const original = dayData().dishes.find((dish) => dish.ingredients.some((item) => item.foodId === FOODS.pollo.id))!
+    const originalBefore = JSON.stringify(original)
+    const created = await createDishTool(
+      OWNER,
+      {
+        nombre: 'Hamburguesa de espinacas con lentejas',
+        admite_tandas: false,
+        dias_nevera: 3,
+        ingredientes: [
+          { alimento: 'Hamburguesa de espinacas', rol: 'main_protein', minimo_racion_g: 180, maximo_racion_g: 180 },
+          { alimento: 'Lentejas', rol: 'main_carb' },
+        ],
+      },
+      { load: load(catalog({ dishes: dayData().dishes })) },
+    )
+    expect(created).toMatchObject({ hecho: true })
+    expect(rpc.mock.calls[0][1].ingredients[0]).toMatchObject({
+      food_id: HAMBURGUESA.id,
+      role: 'main_protein',
+      min_amount: 180,
+      max_amount: 180,
+    })
+    expect(JSON.stringify(original)).toBe(originalBefore)
+    rpc.mockClear()
+    const out = await assignOwnOption(
+      OWNER,
+      { comida: 'lunch', fecha: '2027-01-03', opcion: 'Hamburguesa del domingo', para: 'casa' },
+      new Date('2026-12-28T12:00:00'),
+      assignDeps(),
+    )
+    expect(out).toMatchObject({ hecho: true, detalle: { ahora: 'Hamburguesa del domingo', para: 'la casa' } })
+    expect(rpc).toHaveBeenCalledWith(
+      'mcp_assign_own_option',
+      expect.objectContaining({ option_id: 'o-propia', for_house: true, on_date: '2027-01-03', which_meal: 'lunch' }),
+    )
+  })
 })
 
 describe('recálculo tras asignar (compra y escalado)', () => {

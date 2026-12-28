@@ -414,6 +414,78 @@ describe('asignar una opción propia por el MCP', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
+  // Sonda del revisor: mi elección personal coincide con la de la casa y asigno la propia para la casa.
+  // La casa cambia pero mi fila personal sigue en la antigua: tiene que avisar, no callar.
+  it('avisa si mi elección personal era la misma que la de la casa y asigno otra para la casa', async () => {
+    const houseId = dayWithOwn().dietsById.get(dayWithOwn().diets[0].id)!.slots.find((slot) => slot.meal === 'lunch')!
+      .options[0].id
+    const sameAsHouse = dayWithOwn({
+      plan: {
+        choices: [],
+        personChoices: [{ date: DAY, meal: 'lunch', userId: 'u1', optionId: houseId }],
+        away: [],
+        batches: [],
+      },
+    })
+    const out = await assignOwnOption(
+      OWNER,
+      { comida: 'lunch', opcion: 'Hamburguesa del domingo', para: 'casa' },
+      NOW,
+      assignDeps(sameAsHouse),
+    )
+    expect(out).toMatchObject({
+      hecho: true,
+      detalle: { ahora: 'Hamburguesa del domingo', aviso: expect.stringContaining('Lentejas con pollo') },
+    })
+    // Sin elección personal no hay aviso: sigo a la casa. Y si la mía ya es la asignada, tampoco.
+    const plain = await assignOwnOption(
+      OWNER,
+      { comida: 'lunch', opcion: 'Hamburguesa del domingo', para: 'casa' },
+      NOW,
+      assignDeps(),
+    )
+    expect((plain.detalle as { aviso?: string }).aviso).toBeUndefined()
+    const mineIsPicked = dayWithOwn({
+      plan: {
+        choices: [],
+        personChoices: [{ date: DAY, meal: 'lunch', userId: 'u1', optionId: 'o-propia' }],
+        away: [],
+        batches: [],
+      },
+    })
+    const mine = await assignOwnOption(
+      OWNER,
+      { comida: 'lunch', opcion: 'Hamburguesa del domingo', para: 'casa' },
+      NOW,
+      assignDeps(mineIsPicked),
+    )
+    expect((mine.detalle as { aviso?: string }).aviso).toBeUndefined()
+  })
+
+  it('«ya estaba» para la casa avisa si mi elección personal es otra', async () => {
+    const houseId = dayWithOwn().dietsById.get(dayWithOwn().diets[0].id)!.slots.find((slot) => slot.meal === 'lunch')!
+      .options[0].id
+    const already = dayWithOwn({
+      plan: {
+        choices: [{ date: DAY, meal: 'lunch', optionId: 'o-propia' }],
+        personChoices: [{ date: DAY, meal: 'lunch', userId: 'u1', optionId: houseId }],
+        away: [],
+        batches: [],
+      },
+    })
+    const out = await assignOwnOption(
+      OWNER,
+      { comida: 'lunch', opcion: 'Hamburguesa del domingo', para: 'casa' },
+      NOW,
+      assignDeps(already),
+    )
+    expect(out).toMatchObject({
+      hecho: true,
+      detalle: { ya_estaba: true, aviso: expect.stringContaining('Lentejas con pollo') },
+    })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
   it('comida confirmada y fecha fuera de ventana no se asignan', async () => {
     const confirmed = dayWithOwn({
       confirmations: [

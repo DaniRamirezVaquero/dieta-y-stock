@@ -113,6 +113,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   existing record;
   created jsonb;
+  row_ref uuid;
 begin
   perform private.mcp_as(person, hid);
   if for_meal is null or nullif(trim(name), '') is null
@@ -157,11 +158,16 @@ begin
     update public.own_options o set light_dinner = true
     where o.household_id = hid and o.id = (created->>'id')::uuid;
   end if;
+  -- Sin slot, create_own_option devuelve option_id nulo aunque materialice filas en las dietas vivas:
+  -- la auditoría (y la respuesta) llevan una de esas filas, o nulo si no hay dieta viva donde ponerla.
+  select o.id into row_ref from public.diet_options o
+  where o.household_id = hid and o.own_option_id = (created->>'id')::uuid
+  order by o.id limit 1;
   insert into public.mcp_audit (household_id, user_id, tool, detail)
   values (hid, person, 'crear_opcion_propia', jsonb_build_object(
-    'own_option_id', created->>'id', 'meal', for_meal, 'name', trim(name), 'option_id', created->'option_id'));
+    'own_option_id', created->>'id', 'meal', for_meal, 'name', trim(name), 'option_id', row_ref));
   return jsonb_build_object('created', true, 'id', created->>'id', 'name', trim(name),
-    'option_id', created->'option_id');
+    'option_id', row_ref);
 end;
 $$;
 

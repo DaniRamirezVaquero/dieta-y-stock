@@ -1,7 +1,7 @@
 -- Issue 285: crear alimentos, platos y opciones propias por el MCP y asignarlas al plan.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'uno@test.local'),
@@ -136,9 +136,12 @@ select is((public.mcp_create_own_option('11111111-1111-1111-1111-111111111111', 
     jsonb_build_array(jsonb_build_object('dish_id', pg_temp.id('plato'))), false)->>'duplicate'),
   'true', 'reintentar la opción devuelve la existente');
 
--- 17-20. Asignar a la casa; una opción que no es propia no se asigna por esta vía
+-- 17-21. Asignar a la casa; una opción que no es propia no se asigna por esta vía
 select set_config('test.fila_propia', (select id::text from public.diet_options
   where household_id = pg_temp.hid() and own_option_id = pg_temp.id('propia')), true);
+select is((select detail->>'option_id' from public.mcp_audit
+  where household_id = pg_temp.hid() and tool = 'crear_opcion_propia'),
+  current_setting('test.fila_propia'), 'la auditoría de crear la propia lleva la fila materializada, no nulo');
 select lives_ok(
   $f$select public.mcp_assign_own_option('11111111-1111-1111-1111-111111111111', pg_temp.hid(),
     pg_temp.today(), 'lunch', pg_temp.id('fila_propia'), true, false)$f$,
@@ -151,7 +154,7 @@ select throws_ok(
     pg_temp.today(), 'lunch', 'aaaaaaaa-0000-0000-0000-0000000000e1', true, false)$f$,
   'P0001', 'invalid_choice', 'la opción de la dieta no se asigna como propia');
 
--- 21-22. Búsqueda con foto como service_role y auditoría de las cuatro escrituras
+-- 22-23. Búsqueda con foto como service_role y auditoría de las cuatro escrituras
 select is((select thumbnail_url from public.search_mercadona_products('hamburguesa', 5) limit 1),
   'https://prod-mercadona.imgix.net/images/12345.jpg', 'la búsqueda devuelve la foto');
 select is((select count(distinct tool)::int from public.mcp_audit where household_id = pg_temp.hid()

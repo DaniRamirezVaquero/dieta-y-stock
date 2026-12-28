@@ -20,6 +20,25 @@ type Outcome = { hecho: boolean; motivo?: string; detalle?: unknown }
 type LoadDay = (householdId: string, date: string) => Promise<Result<DayData>>
 const fail = (motivo: string): Outcome => ({ hecho: false, motivo })
 
+// Mi elección personal explícita ese día, si difiere de la que se pone para la casa: cambiar la de la casa no la
+// toca, así que hay que avisar. Vale también si coincidía con la de la casa de antes (la fila personal sigue
+// apuntando a la antigua). Sin fila personal no hay aviso: sigo a la casa. Solo cuenta si la opción está entre
+// las del bloque, que es cuando `personMenu` la aplica de verdad.
+function keptOwnOption(
+  data: DayData,
+  fecha: string,
+  meal: MealType,
+  userId: string,
+  entry: { slot: { options: Array<{ id: string; name: string }> } },
+  pickedId: string,
+): { id: string; name: string } | null {
+  const choice = data.plan.personChoices.find(
+    (item) => item.date === fecha && item.meal === meal && item.userId === userId,
+  )
+  if (!choice || choice.optionId === pickedId) return null
+  return entry.slot.options.find((option) => option.id === choice.optionId) ?? null
+}
+
 const REASONS: Record<string, string> = {
   already_confirmed: 'Esa comida ya está confirmada: el plan no se cambia. Si comiste otra cosa, usa corregir_comida.',
   out_of_range: 'Solo se puede cambiar el plan de hoy y de las próximas cuatro semanas.',
@@ -38,7 +57,8 @@ export async function changeMeal(
   const meal = input.comida
   if (fecha < today || fecha > addDays(today, PLAN_DAYS_AHEAD)) return fail(REASONS.out_of_range)
 
-  const view = buildDayView(dataOf(await loadDay(owner.householdId, fecha)), fecha)
+  const data = dataOf(await loadDay(owner.householdId, fecha))
+  const view = buildDayView(data, fecha)
   const entry = view.menu.find((item) => item.meal === meal)
   if (!entry || entry.shakeCreated) return fail(`Ese día no hay ${mealWithArticle(meal)} en la dieta.`)
   if (entry.isFree) return fail(`${MEAL_LABEL[meal]} es comida libre ese día: no hay opciones que cambiar.`)
@@ -51,7 +71,12 @@ export async function changeMeal(
   const options = entry.slot.options.filter((option) => !option.archived || option.id === current?.id)
   const picked = pick(options, input.opcion, 'entre las opciones de esa comida')
   if (typeof picked === 'string') return fail(`${picked} Opciones: ${options.map((option) => option.name).join(' · ')}.`)
-  if (picked.id === current?.id) return fail(`Esa ya es la opción de ${mealWithArticle(meal)} ese día.`)
+  if (picked.id === current?.id) {
+    const kept = perPerson || view.people.length < 2 ? null : keptOwnOption(data, fecha, meal, owner.userId, entry, picked.id)
+    return fail(
+      `Esa ya es la opción de ${mealWithArticle(meal)} ese día.${kept ? ` Sigo teniendo elegida solo para mí «${kept.name}».` : ''}`,
+    )
+  }
 
   const logged = view.confirmations
     .filter((confirmation) => confirmation.date === fecha && confirmation.meal === meal)
@@ -82,8 +107,9 @@ export async function changeMeal(
     const known = Object.keys(REASONS).find((key) => error.message.includes(key))
     return fail(known ? REASONS[known] : 'No se ha podido guardar.')
   }
-  const mine = me.planMenu.find((item) => item.meal === meal)?.option
-  const keepsOwn = result.kind === 'house' && view.people.length > 1 && mine && mine.id !== entry.option?.id && mine.id !== picked.id
+  const kept = result.kind === 'house' && view.people.length > 1
+    ? keptOwnOption(data, fecha, meal, owner.userId, entry, picked.id)
+    : null
   return {
     hecho: true,
     detalle: {
@@ -93,7 +119,7 @@ export async function changeMeal(
       antes: current?.name ?? null,
       ahora: picked.name,
       para: perPerson ? 'solo yo' : 'la casa',
-      ...(keepsOwn ? { aviso: `Sigo teniendo elegida solo para mí «${mine.name}».` } : {}),
+      ...(kept ? { aviso: `Sigo teniendo elegida solo para mí «${kept.name}».` } : {}),
       ...(result.kind === 'house' && result.dropped.length > 0 ? { sale_de_la_tanda: true } : {}),
     },
   }
@@ -157,6 +183,8 @@ export async function assignOwnOption(
   const perPerson = input.para === 'yo' && view.people.length > 1
   const current = perPerson ? (me.planMenu.find((item) => item.meal === meal)?.option ?? entry.option) : entry.option
   if (picked.id === current?.id) {
+    // Ya estaba para la casa, pero mi elección personal puede ser otra: eso no es «ya estaba» para mí.
+    const kept = perPerson || view.people.length < 2 ? null : keptOwnOption(data, fecha, meal, owner.userId, entry, picked.id)
     return {
       hecho: true,
       detalle: {
@@ -165,7 +193,7 @@ export async function assignOwnOption(
         ahora: picked.name,
         para: perPerson ? 'solo yo' : 'la casa',
         ya_estaba: true,
-        aviso: 'Ya estaba asignada: no se ha tocado nada.',
+        aviso: `Ya estaba asignada: no se ha tocado nada.${kept ? ` Sigo teniendo elegida solo para mí «${kept.name}».` : ''}`,
       },
     }
   }
@@ -227,8 +255,9 @@ export async function assignOwnOption(
     const known = Object.keys(REASONS).find((key) => error.message.includes(key))
     return fail(known ? REASONS[known] : 'No se ha podido guardar.')
   }
-  const mine = me.planMenu.find((item) => item.meal === meal)?.option
-  const keepsOwn = result.kind === 'house' && view.people.length > 1 && mine && mine.id !== entry.option?.id && mine.id !== picked.id
+  const kept = result.kind === 'house' && view.people.length > 1
+    ? keptOwnOption(data, fecha, meal, owner.userId, entry, picked.id)
+    : null
   return {
     hecho: true,
     detalle: {
@@ -242,7 +271,7 @@ export async function assignOwnOption(
       ...(boughtNames.length > 0
         ? { aviso_sobrante: `Ya estaba comprado: ${boughtNames.join(', ')}. No se descompra nada y puede quedar sobrante.` }
         : {}),
-      ...(keepsOwn ? { aviso: `Sigo teniendo elegida solo para mí «${mine.name}».` } : {}),
+      ...(kept ? { aviso: `Sigo teniendo elegida solo para mí «${kept.name}».` } : {}),
       ...(result.kind === 'house' && result.dropped.length > 0 ? { sale_de_la_tanda: true } : {}),
     },
   }

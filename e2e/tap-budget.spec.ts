@@ -305,7 +305,12 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await expect(foodSheet).toBeHidden()
   await taps.fill(page.getByLabel('Cantidad'), '500')
   await taps.tap(page.getByRole('button', { name: 'Añadir', exact: true }))
-  await expect(page.getByRole('link', { name: /Pechuga de pollo/ }).getByText('500 g')).toBeVisible()
+  // Guardar, navegar a la lista y recargarla son tres esperas distintas (#267): en CI, con los dos
+  // proyectos en paralelo contra el mismo Supabase local, juntas pasaban alguna vez de los 5 s por
+  // defecto de una sola aserción. Se espera primero a que el guardado haya navegado (como en
+  // stock.spec) y después a la fila ya recargada, cada una con su margen.
+  await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
+  await expect(page.getByRole('link', { name: /Pechuga de pollo/ }).getByText('500 g')).toBeVisible({ timeout: 15_000 })
   taps.within('anadirAlStock')
 
   // Stock · Marcar abierto el único envase de un alimento.

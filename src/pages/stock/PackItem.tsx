@@ -2,6 +2,8 @@ import { ChevronDown, ChevronRight, ChevronUp, Clock } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { BackState } from '@/components/useBackTarget'
+import type { StockQuantity } from '@/lib/stockView'
+import { QuantityAmount } from './QuantityAmount'
 
 const ROW =
   'flex min-h-14 w-full items-center gap-1.5 rounded-card px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring'
@@ -10,7 +12,7 @@ type PackItemProps = {
   name: string
   // Corte del paquete de la carnicería.
   cut: string | null
-  amount: string
+  amount: StockQuantity
   urgent: boolean
   // La fila enlaza a la ficha del envase (`link`) o despliega su panel (`toggle`).
   link?: { to: string; state: BackState }
@@ -33,7 +35,7 @@ export function PackItem({ name, cut, amount, urgent, link, toggle, detailsId, c
         {cut && <span className="text-label font-normal text-muted-foreground break-words">{cut}</span>}
       </span>
       {urgent && <span className="sr-only">Gástalo ya</span>}
-      <span className="text-quantity shrink-0 tabular-nums">{amount}</span>
+      <QuantityAmount quantity={amount} />
       <Chevron className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
     </>
   )

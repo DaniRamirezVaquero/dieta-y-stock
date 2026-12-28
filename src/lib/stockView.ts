@@ -3,7 +3,8 @@ import { addDays, daysBetween, formatDayRecent, isoWeekday } from '@/lib/dates'
 import { WEEKDAY_LABEL } from '@/lib/dietLabels'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { optionGroups, personEntry, type DayView } from '@/lib/dayView'
-import { countingPack } from '@/lib/foodPack'
+import { countingPack, foodPack } from '@/lib/foodPack'
+import { isCountableUnitName } from '@/lib/foodUnitsPreset'
 import { coverageOutsideFreezer } from '@/lib/freezerCoverage'
 import type { Food } from '@/lib/foods'
 import { mealFoodIds } from '@/lib/mealNeeds'
@@ -82,8 +83,9 @@ export function stockSummary(items: StockItem[]): { products: number; opened: nu
 
 type UnitChoice = { name: string; grams: number }
 
-// Unidad en la que se enseña la cantidad: la de ración si el alimento la tiene; si no, la suelta que trae el envase
-// (la elegida o su «Ud»), para no contar un yogur como «¼ pack»; y si no, la de compra.
+// Unidad casera de los formularios y de las comidas (añadir/usar/repasar, confirmar): la de ración si el
+// alimento la tiene; si no, la suelta que trae el envase (la elegida o su «Ud»); y si no, la de compra.
+// La presentación del stock no va por aquí: manda la unidad en que se gasta (`stockQuantity`, #278).
 export function displayUnit(food: Food | undefined): UnitChoice | null {
   if (!food) return null
   const unit = (id: string | null | undefined) => food.units.find((candidate) => candidate.id === id)
@@ -110,25 +112,82 @@ export function exactUnit(item: StockItem, food: Food | undefined): UnitChoice |
   return Math.abs(count - Math.round(count)) < WHOLE_UNIT_TOLERANCE ? unit : null
 }
 
-// «3 rac.» (plato), «8 ud» / «~2½ latas» (con unidad) o gramos («450 g», «1,4 kg»).
-// Con `exactOnly` (página del envase, donde se edita): unidades solo si son exactas y, si no, gramos siempre,
-// para que la cabecera y el campo de cantidad hablen en la misma unidad.
-export function stockQuantityText(item: StockItem, food: Food | undefined, exactOnly = false): string {
-  if (item.dishId !== null) return `${formatNumber(item.quantity, 0)} rac.`
-  if (exactOnly) {
-    const unit = exactUnit(item, food)
-    if (!unit) return `${formatNumber(item.quantity, 2)} g`
-    return pluralizeUnit(Math.round(item.quantity / unit.grams), unit.name)
+// Cantidad de stock tal como se lee (#278): cada alimento en la unidad en que se gasta. `primary` es la
+// cifra que manda y `secondary`, si la hay, va en pequeño al lado o debajo (los gramos de lo que va por
+// unidades; la equivalencia aproximada de compra de lo que se pesa). «Hay o no hay» no inventa cantidad.
+export type StockQuantity = { primary: string; secondary: string | null }
+
+const unitById = (food: Food, id: string | null | undefined) => food.units.find((candidate) => candidate.id === id)
+
+// La unidad contable en la que se gasta un `weighed` («Por unidades», #276): la de ración si es contable
+// (rebanada, huevo…); una casera no contable (vaso, cacito, lata) sigue «Se pesa» y manda en gramos. Sin
+// ración, la suelta contable del envase (el yogur del pack) o la de compra si es una pieza (fruta por ud).
+function countableUnit(food: Food): UnitChoice | null {
+  const portion = unitById(food, food.portionUnitId)
+  if (portion) return isCountableUnitName(portion.name) ? portion : null
+  const open = unitById(food, food.openUnitId)
+  if (open && isCountableUnitName(open.name)) return open
+  const purchase = unitById(food, food.purchaseUnitId)
+  if (purchase && isCountableUnitName(purchase.name)) return purchase
+  if (!purchase) return null
+  const piece = food.units.find(
+    (candidate) => candidate.name.trim().toLowerCase() === 'ud' && candidate.grams < purchase.grams,
+  )
+  return piece ?? null
+}
+
+// «7 rebanadas», «~2½ briks»: cuartos, con ~ si no es un múltiplo exacto de ¼. Null si redondea a 0.
+function unitText(quantity: number, unit: UnitChoice): string | null {
+  if (unit.grams <= 0) return null
+  const count = roundToQuarter(quantity / unit.grams)
+  if (count === 0) return null
+  const exact = Math.abs(quantity / unit.grams - count) < WHOLE_UNIT_TOLERANCE
+  return `${exact ? '' : '~'}${pluralizeUnit(count, unit.name)}`
+}
+
+const exactGramsText = (grams: number) => `${formatNumber(Math.round(grams))} g`
+
+// Equivalencia aproximada en la unidad de compra («~½ paquete»), solo como secundaria de lo que se pesa:
+// la unidad de compra manda en Compra y su redondeo, no en la lectura del stock.
+function purchaseEquivalence(quantity: number, food: Food): string | null {
+  const pack = foodPack(food)
+  if (!pack || pack.grams <= 0) return null
+  return unitText(quantity, pack)
+}
+
+// Con `exactOnly` (cabecera del envase): la unidad en que se gasta solo si la cantidad son unidades
+// exactas; si no, gramos exactos, sin secundaria.
+export function stockQuantity(item: StockItem, food: Food | undefined, exactOnly = false): StockQuantity {
+  if (item.dishId !== null) return { primary: `${formatNumber(item.quantity, 0)} rac.`, secondary: null }
+  if (food?.stockMode === 'presence') return { primary: '', secondary: null }
+  const grams = exactOnly ? `${formatNumber(item.quantity, 2)} g` : gramsText(item.quantity)
+  if (food?.stockMode === 'by_pack') {
+    const pack = countingPack(food)
+    if (!pack) return { primary: grams, secondary: null }
+    if (exactOnly) {
+      const count = item.quantity / pack.grams
+      const whole = Math.abs(count - Math.round(count)) < WHOLE_UNIT_TOLERANCE
+      return { primary: whole ? pluralizeUnit(Math.round(count), pack.name) : grams, secondary: null }
+    }
+    return { primary: unitText(item.quantity, pack) ?? grams, secondary: null }
   }
-  const unit = displayUnit(food)
+  const unit = food ? countableUnit(food) : null
   if (unit) {
-    const count = roundToQuarter(item.quantity / unit.grams)
-    if (count === 0) return gramsText(item.quantity)
-    const exact = Math.abs(item.quantity / unit.grams - count) < WHOLE_UNIT_TOLERANCE
-    const approx = exact ? '' : '~'
-    return `${approx}${pluralizeUnit(count, unit.name)}`
+    if (exactOnly) {
+      const count = item.quantity / unit.grams
+      if (Math.abs(count - Math.round(count)) >= WHOLE_UNIT_TOLERANCE) return { primary: grams, secondary: null }
+      return { primary: pluralizeUnit(Math.round(count), unit.name), secondary: exactGramsText(item.quantity) }
+    }
+    const primary = unitText(item.quantity, unit)
+    if (primary === null) return { primary: grams, secondary: null }
+    return { primary, secondary: exactGramsText(item.quantity) }
   }
-  return gramsText(item.quantity)
+  return { primary: grams, secondary: !exactOnly && food ? purchaseEquivalence(item.quantity, food) : null }
+}
+
+// Solo la cifra que manda, para frases y sitios sin sitio para la secundaria.
+export function stockQuantityText(item: StockItem, food: Food | undefined, exactOnly = false): string {
+  return stockQuantity(item, food, exactOnly).primary
 }
 
 // «de la nevera» / «en la nevera»: el sitio dentro de una frase.
@@ -349,16 +408,20 @@ export function groupByFood(items: StockItem[], foods: ReadonlyMap<string, Food>
     .sort((a, b) => COLLATOR.compare(a.name, b.name))
 }
 
-// Con envase conocido (formato de compra o producto de Mercadona), lo que va «por envase» se cuenta en envases.
+// El total de un alimento, en la unidad en que se gasta (ver `stockQuantity`).
+export function groupQuantity(group: FoodStockGroup): StockQuantity {
+  const base = group.items[0] ?? ({ dishId: null } as StockItem)
+  return stockQuantity({ ...base, quantity: group.total }, group.food)
+}
+
 export function groupQuantityText(group: FoodStockGroup): string {
-  const { food } = group
-  const unit = food?.stockMode === 'by_pack' ? countingPack(food) : null
-  if (unit) {
-    const packs = group.total / unit.grams
-    const count = roundToQuarter(packs)
-    if (count > 0) return `${Math.abs(packs - count) < WHOLE_UNIT_TOLERANCE ? '' : '~'}${pluralizeUnit(count, unit.name)}`
-  }
-  return stockQuantityText({ ...group.items[0], quantity: group.total }, food)
+  return groupQuantity(group).primary
+}
+
+// La cantidad entera en una línea («490 g (~½ paquete)», «7 rebanadas (210 g)»), para el MCP.
+export function groupQuantityLabel(group: FoodStockGroup): string {
+  const { primary, secondary } = groupQuantity(group)
+  return secondary ? `${primary} (${secondary})` : primary
 }
 
 const PLACE_NAME: Record<StorageLocation, string> = {

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ProductThumb } from '@/components/ProductThumb'
 import { Badge } from '@/components/ui/badge'
+import type { StockQuantity } from '@/lib/stockView'
+import { QuantityAmount } from './QuantityAmount'
 
 export const FOOD_THUMB_SIZE = 64
 
@@ -11,7 +13,7 @@ type FoodStockRowProps = {
   name: string
   // «nevera y congelador · 1 abierto».
   places: string
-  quantity: string
+  quantity: StockQuantity
   thumbnailUrl: string | null
   // El alimento se usa a ojo por envase: la fila lo dice.
   byEye?: boolean
@@ -38,7 +40,9 @@ export function FoodStockRow({ to, name, places, quantity, thumbnailUrl, byEye =
             </Badge>
           )}
         </span>
-        <span className="text-quantity shrink-0 pr-1 tabular-nums">{quantity}</span>
+        <span className="pr-1">
+          <QuantityAmount quantity={quantity} />
+        </span>
       </Link>
     </li>
   )

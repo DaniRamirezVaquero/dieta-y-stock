@@ -894,7 +894,7 @@ describe('ShoppingPage marcar: carreras y estados', () => {
     expect(screen.getByLabelText('Cantidad')).toBeInTheDocument()
   })
 
-  it('el panel de una fila se oculta solo a los 5 s sin tocarlo, tocarlo reinicia la cuenta y no reabre las acciones', async () => {
+  it('el panel de una fila se oculta solo a los 30 s sin tocarlo, tocarlo reinicia la cuenta y no reabre las acciones', async () => {
     setup()
     await screen.findByRole('heading', { name: 'Carnicería' })
     const button = screen.getByRole('button', { name: 'Comidas de Pechuga de pollo' })
@@ -905,9 +905,9 @@ describe('ShoppingPage marcar: carreras y estados', () => {
       const panel = screen.getByRole('group', { name: /Para qué comidas es Pechuga de pollo/ })
       expect(panel).toHaveFocus()
       expect(swipe).toHaveAttribute('data-open', 'false')
-      act(() => void vi.advanceTimersByTime(4000))
+      act(() => void vi.advanceTimersByTime(29000))
       fireEvent.keyDown(panel, { key: 'ArrowDown' })
-      act(() => void vi.advanceTimersByTime(4000))
+      act(() => void vi.advanceTimersByTime(29000))
       expect(screen.getByText('Para qué comidas')).toBeInTheDocument()
       act(() => void vi.advanceTimersByTime(1100))
       expect(screen.queryByText('Para qué comidas')).not.toBeInTheDocument()
@@ -922,7 +922,7 @@ describe('ShoppingPage marcar: carreras y estados', () => {
       fireEvent.click(button)
       expect(screen.getByText('Para qué comidas')).toBeInTheDocument()
       expect(button).toHaveAttribute('aria-expanded', 'true')
-      act(() => void vi.advanceTimersByTime(5100))
+      act(() => void vi.advanceTimersByTime(30100))
       expect(screen.queryByText('Para qué comidas')).not.toBeInTheDocument()
       expect(swipe).toHaveAttribute('data-open', 'false')
       expect(rowOf('Pechuga de pollo')).toHaveFocus()
@@ -938,7 +938,7 @@ describe('ShoppingPage marcar: carreras y estados', () => {
     try {
       const button = screen.getByRole('button', { name: `${action} de Pechuga de pollo`.replace('Ajustar de', 'Ajustar') })
       fireEvent.click(button)
-      act(() => void vi.advanceTimersByTime(30000))
+      act(() => void vi.advanceTimersByTime(61000))
       expect(button).toHaveAttribute('aria-expanded', 'true')
     } finally {
       vi.useRealTimers()
@@ -1606,7 +1606,7 @@ describe('ShoppingPage productos de la casa', () => {
     expect(mocks.setHouseholdQuantity).toHaveBeenCalledWith('h1', papel.id, 3)
   })
 
-  it('el editor de cantidad de casa se oculta solo a los 5 s y el foco vuelve a su cantidad', async () => {
+  it('el editor de cantidad de casa se oculta solo a los 30 s y el foco vuelve a su cantidad', async () => {
     withPaper()
     presence = new Map([[papel.id, { foodId: papel.id, inStock: false, listWeek: null, wantQty: 2 }]])
     setup()
@@ -1616,7 +1616,7 @@ describe('ShoppingPage productos de la casa', () => {
     try {
       fireEvent.click(change)
       expect(screen.getByRole('group', { name: 'Cantidad de Papel higiénico' })).toHaveFocus()
-      act(() => void vi.advanceTimersByTime(5100))
+      act(() => void vi.advanceTimersByTime(30100))
       expect(screen.queryByRole('group', { name: 'Cantidad de Papel higiénico' })).not.toBeInTheDocument()
       expect(change).toHaveAttribute('aria-expanded', 'false')
       // Su botón sí se ve en la fila: ahí vuelve el foco, como hasta ahora.

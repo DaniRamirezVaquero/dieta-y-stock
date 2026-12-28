@@ -276,7 +276,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   const swappable = onSwap !== undefined && swapChoices !== undefined && !row.household
   // Allí se cambian también la tienda y el alimento: sale aunque la fila no tenga datos.
   const hasDetails = facts.length > 0 || onChangeStore !== undefined || swappable
-  // «Comidas» y la cantidad de casa se ocultan solas a los 5 s sin tocarlas; el editor y «Detalles», no.
+  // «Comidas» y la cantidad de casa se ocultan solas a los 30 s sin tocarlas; el editor y «Detalles», no.
   const timedBox = showUses ? usesBoxRef : wantedBoxRef
   useAutoClose(timedBox, showUses || showWanted, busy, () => {
     const hadFocus = timedBox.current?.contains(document.activeElement) ?? false

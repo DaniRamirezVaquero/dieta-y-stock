@@ -14,6 +14,7 @@ import { readMeasurements, readProfile } from './tools/person'
 import { RANGE_MAX_DAYS, readConfirmations, readPlan } from './tools/range'
 import { readShopping } from './tools/shopping'
 import { registerPlanStockTools } from './planStockTools'
+import { registerCatalogWriteTools, registerMercadonaSearchTool } from './catalogTools'
 import { leaveDietDraft } from './tools/dietDraft'
 import { addExtraMeal } from './tools/extraMealWrite'
 import { confirmMealWrite, replaceMealWrite } from './tools/confirmMealWrite'
@@ -47,7 +48,9 @@ const INSTRUCTIONS =
   'y el menú y la despensa de su casa. Con el token de lectura es solo lectura; con el de escritura también hay herramientas ' +
   'para marcar la compra, dejar una dieta como borrador, añadir una comida puntual estimada por ti, confirmar una comida ' +
   'del plan (comida, saltada o fuera, también con otros gramos), corregir una ya confirmada, cambiar una comida del plan ' +
-  'por otra opción y añadir, quitar o mover stock, y todas exigen que la persona lo confirme antes. Las cantidades del plan son ' +
+  'por otra opción, añadir, quitar o mover stock, crear alimentos, platos y opciones propias y asignarlas al plan, y todas ' +
+  'exigen que la persona lo confirme antes. Buscar en Mercadona es de lectura: enseña la foto del candidato antes de ' +
+  'proponer vincularlo, y nunca inventes macros ni cantidades que no consten. Las cantidades del plan son ' +
   'por ración del dueño, en gramos y en crudo salvo que se diga otra cosa; para cocinar para toda la casa, cada comida de ' +
   'plan_del_dia trae «cocina_de_la_casa» con los gramos totales y por persona. No hay medidas ni macros de otras personas ' +
   'de la casa.'
@@ -251,7 +254,7 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
     {
       title: 'Añadir un extra a la compra',
       description:
-        'Añade a la lista de esta semana un alimento que ya está en el catálogo (nunca crea alimentos nuevos). Sin gramos, «a ojo». Propón primero y llama solo tras el sí.',
+        'Añade a la lista de esta semana un alimento que ya está en el catálogo (no crea alimentos nuevos: para eso está crear_alimento). Sin gramos, «a ojo». Propón primero y llama solo tras el sí.',
       inputSchema: z.object({
         alimento: z.string().min(2).max(80),
         gramos: z.number().positive().max(100000).optional().describe('Cantidad en gramos; sin ella, a ojo'),
@@ -428,9 +431,11 @@ export function createServer(userId: string, canWrite = false): McpServer {
   registerPersonTools(server, answer)
   registerPlanTools(server, answer)
   registerHouseTools(server, answer)
+  registerMercadonaSearchTool(server, { answer })
   if (canWrite) {
     registerWriteTools(server, answer)
     registerPlanStockTools(server, { answer, mealDay, meals: MEALS, places: PLACES, confirmed: CONFIRMED, date })
+    registerCatalogWriteTools(server, { answer, mealDay, meals: MEALS, confirmed: CONFIRMED, date })
   }
   return server
 }

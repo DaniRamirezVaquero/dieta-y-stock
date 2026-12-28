@@ -5,7 +5,7 @@ import { DAY, DANIEL_PROFILE, dayData, LAURA_PROFILE, measurement } from '@/test
 import { standardDiet } from '@/test/dayFixtures'
 import { createHandler } from './server'
 
-vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/supabase', () => ({ supabase: { rpc: async () => ({ data: [], error: null }) } }))
 vi.mock('@/lib/targetPeriods', async (original) => ({
   ...(await original<object>()),
   fetchTargetPeriods: async () => ({ data: [], error: null }),
@@ -51,6 +51,7 @@ vi.mock('@/lib/profiles', async (original) => {
 const TOKEN = 't'.repeat(43)
 const TOKEN_2 = 'n'.repeat(43)
 const TOOLS = [
+  'buscar_mercadona',
   'dieta_vigente',
   'lista_de_la_compra',
   'mi_perfil',
@@ -137,7 +138,7 @@ describe('servidor MCP', () => {
     expect(await names(TOKEN)).not.toContain('anadir_comida_puntual')
     expect(await names(TOKEN)).not.toContain('confirmar_comida')
     expect(await names(TOKEN)).not.toContain('corregir_comida')
-    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'confirmar_comida', 'corregir_comida', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock'])))
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'confirmar_comida', 'corregir_comida', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
     expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
     const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
@@ -167,6 +168,17 @@ describe('servidor MCP', () => {
     const fixReadOnly = await rpc('tools/call', { name: 'corregir_comida', arguments: { ...confirm, confirmado: true } }, TOKEN)
     expect(JSON.stringify(fixReadOnly)).toMatch(/not found|desconocid|unknown|Tool/i)
     const planStock = {
+      crear_alimento: {
+        nombre: 'Hamburguesa de espinacas', categoria: 'proteina', kcal: 150, proteina_g: 12, hidratos_g: 8,
+        grasa_g: 7, tienda: 'mercadona', sitio: 'nevera', basico_despensa: false, conservacion: 'semanal',
+        como_se_gasta: 'por_unidades', unidad_racion: { nombre: 'Hamburguesa', gramos: 100 },
+      },
+      crear_plato: {
+        nombre: 'Plato de prueba', admite_tandas: false, dias_nevera: 3,
+        ingredientes: [{ alimento: 'Pechuga de pollo', rol: 'proteina_principal' }],
+      },
+      crear_opcion_propia: { nombre: 'Opción de prueba', comida: 'almuerzo', elementos: [{ plato: 'Plato de prueba' }] },
+      asignar_opcion_propia: { comida: 'almuerzo', opcion: 'Opción de prueba' },
       cambiar_comida: { comida: 'cena', opcion: 'Otra' },
       anadir_stock: { alimento: 'Arroz', gramos: 100 },
       quitar_stock: { alimento: 'Arroz', gramos: 100 },
@@ -181,7 +193,7 @@ describe('servidor MCP', () => {
   })
 
   it.each(TOOLS)('%s responde con datos', async (name) => {
-    const result = await callTool(name)
+    const result = await callTool(name, name === 'buscar_mercadona' ? { texto: 'hamburguesa' } : {})
     expect(result.isError).toBeFalsy()
     expect(JSON.parse(result.content[0].text)).toBeTypeOf('object')
   })

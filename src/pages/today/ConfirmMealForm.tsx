@@ -51,7 +51,7 @@ import type { FruitChoices } from './FruitChips'
 import { freezable } from './freezable'
 import { FreezeCard } from './FreezeCard'
 import { lineLabels } from './lineLabels'
-import { MainsEditor, type AddedRow, type EyeRow } from './MainsEditor'
+import { MainsEditor, type AddedRow, type EyeRow, type LooseRow } from './MainsEditor'
 import { OtherMealCard } from './OtherMealCard'
 import { clearEstimate, draftFromLog, draftMacros, EMPTY_DRAFT, logEstimate, type EstimateDraft } from '@/lib/mealEstimateDraft'
 import { clearDraft, draftKey, loadDraft, saveDraft, sweepDrafts } from '@/lib/mealEstimateStore'
@@ -739,15 +739,53 @@ export function ConfirmMealForm(props: FormProps) {
 
   const eyeInvalid = eaters.map((id) => personOf(id)).flatMap((item) => (item ? eyeRowsOf(item) : [])).find((row) => row.invalid)
 
+  // Issue 290: los sueltos de una opción sin plato, en el orden de la opción y con la misma línea de stock
+  // que «Revisar stock» (allí solo se enseñan). Lo «a gusto» llega con sus gramos estimados: cambiarlo o
+  // quitarlo deja la línea a 0 y resta su estimación de los macros (extrasOf), sin contar las dos cosas.
+  const looseRowsOf = (item: DayPerson): LooseRow[] => {
+    const { userId } = item.member
+    const own = eatingAtHome(day, item, meal).menu.find((candidate) => candidate.meal === meal)
+    const order = new Map((own ? fixedLines(own, day.catalog) : []).map((line, index) => [line.foodId, index]))
+    const rank = (line: ProposalLine) => ('foodId' in line.target ? (order.get(line.target.foodId) ?? order.size) : order.size)
+    return planned
+      .filter((line) => line.loose && line.owner === userId)
+      .sort((a, b) => rank(a) - rank(b))
+      .flatMap((line): LooseRow[] => {
+        const edit = lineEdit(line)
+        if (!edit) return []
+        const note = [
+          line.replaces ? `En vez de ${line.replaces.toLowerCase()}` : null,
+          line.estimated ? 'A gusto en el plan · gramos estimados' : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        return [
+          {
+            key: line.key,
+            lineKey: line.key,
+            name: line.name,
+            text: textOf(line),
+            invalid: invalidKeys.has(line.key),
+            food: 'foodId' in line.target ? foods.get(line.target.foodId) : undefined,
+            unit: line.fieldUnit ?? null,
+            note: note || null,
+            onText: (text) => setLine(line.key, text),
+            edit,
+          },
+        ]
+      })
+  }
+
   // Un fijo o batido quitado resta sus macros (si cuentan en kcal) y lo añadido los suma.
   const extrasOf = (item: DayPerson): MealExtra[] => {
     const { userId } = item.member
     const own = item.menu.find((candidate) => candidate.meal === meal)
-    const counts = (line: ProposalLine) =>
-      line.role === 'shake' ||
-      line.role === 'added' ||
-      !own ||
-      (fixedLines(own, day.catalog).find((fixed) => 'foodId' in line.target && fixed.foodId === line.target.foodId)?.counts ?? true)
+    // Lo «a gusto» sin gramos cuenta con su estimación (issue 290): quitarlo o corregirla resta eso, no nada.
+    const counts = (line: ProposalLine) => {
+      if (line.role === 'shake' || line.role === 'added' || !own || !('foodId' in line.target)) return true
+      const matching = fixedLines(own, day.catalog).filter((fixed) => 'foodId' in line.target && fixed.foodId === line.target.foodId)
+      return matching.length === 0 || matching.some((fixed) => fixed.counts || (line.estimated === true && fixed.estimatedG !== null))
+    }
     // Una línea fija o de batido quitada resta todo; una con otra cantidad escrita suma la diferencia.
     const removedLines = parsed.flatMap(({ line, value }): MealExtra[] => {
       if (
@@ -855,11 +893,15 @@ export function ConfirmMealForm(props: FormProps) {
     )
   }
 
-  // A qué líneas de «Sale del stock» se puede subir: las que tienen campo en la tarjeta de quien come.
+  // A qué líneas de «Sale del stock» se puede subir: las que tienen campo en la tarjeta de quien come
+  // (las principales y, desde la issue 290, los sueltos de una opción sin plato).
   const mainFieldKeys = new Set(
     included
       .filter((item) => choiceOf(item) === 'eaten')
-      .flatMap((item) => mains.fieldsOf(item).flatMap((field) => field.lineKey ?? [])),
+      .flatMap((item) => [
+        ...mains.fieldsOf(item).flatMap((field) => field.lineKey ?? []),
+        ...looseRowsOf(item).map((row) => row.lineKey),
+      ]),
   )
 
   const mainsOf = (item: DayPerson, own: boolean) => (
@@ -875,6 +917,7 @@ export function ConfirmMealForm(props: FormProps) {
       fruitOf={fruitOfMain(item)}
       added={addedRows(item)}
       eye={eyeRowsOf(item)}
+      loose={looseRowsOf(item)}
       finished={new Set(finishedIds)}
       onAdd={() => setSwap({ userId: item.member.userId })}
     />

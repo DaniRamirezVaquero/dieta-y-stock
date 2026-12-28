@@ -65,12 +65,17 @@ export function byEyeRows(view: DayView, meal: MealType, eaters: string[], exclu
       grouped.set(foodId, row)
     }
     for (const person of group.people) {
-      for (const line of fixedLines(personEntry(group.entry, person, view.catalog), view.catalog)) {
+      const own = personEntry(group.entry, person, view.catalog)
+      // Issue 290: un suelto «a ojo» y «a gusto» de una opción sin plato también gana fila, con sus gramos
+      // estimados; corregirlos o quitarlo ajusta los macros como cualquier fila «a ojo».
+      const dishless = !(own.option?.items ?? []).some((item) => item.dishId !== null)
+      for (const line of fixedLines(own, view.catalog)) {
         const food = view.catalog.foods.get(line.foodId)
-        if (!food || (food.stockMode !== 'presence' && food.stockMode !== 'by_pack') || line.isStaple || food.isStaple || line.grams === null || excluded.has(food.id)) continue
-        const unit = line.unitName && line.amount !== null && line.amount > 0 ? { name: line.unitName, gramsPer: line.grams / line.amount } : null
+        const planned = line.grams ?? (dishless && line.dishId === null ? line.estimatedG : null)
+        if (!food || (food.stockMode !== 'presence' && food.stockMode !== 'by_pack') || line.isStaple || food.isStaple || planned === null || excluded.has(food.id)) continue
+        const unit = line.unitName && line.amount !== null && line.amount > 0 && line.grams !== null ? { name: line.unitName, gramsPer: line.grams / line.amount } : null
         // Las tandas se reparten entre todos los que confirman esta comida, igual que diners de ConfirmMealForm.
-        const grams = line.grams / (line.basis === 'batch' ? Math.max(1, eaters.length) : 1)
+        const grams = planned / (line.basis === 'batch' ? Math.max(1, eaters.length) : 1)
         add(person.member.userId, food.id, grams, unit)
       }
     }

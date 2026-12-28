@@ -30,7 +30,8 @@ type Props = {
   onToggleCulillo: (key: string) => void
   // Quitar o cambiar una línea con dueño; undefined = no se ofrece.
   editOf?: (line: ProposalLine) => RowEdit | undefined
-  // Las líneas principales que tienen campo en la tarjeta de su persona: solo a esas se puede subir.
+  // Las líneas que tienen campo en la tarjeta de su persona (principales y sueltos sin plato, issue 290):
+  // aquí solo se enseñan y a esas se puede subir.
   fieldKeys?: ReadonlySet<string>
 }
 
@@ -55,12 +56,14 @@ export function PlanStockCard(props: Props) {
   const shortCount = isShort.filter(Boolean).length
   const [open, setOpen] = useState(false)
   const listId = `${titleId}-list`
-  // Plegado se ve solo lo que pide atención: lo que falta, lo mal escrito, lo quitado y los culillos. De lo principal,
-  // que ya está en la tarjeta de cada persona, solo lo que falta (cuenta en «Faltan N») y los culillos.
+  // Lo que ya tiene campo en la tarjeta de su persona: aquí solo se enseña.
+  const above = (line: ProposalLine) => line.role === 'main' || (fieldKeys?.has(line.key) ?? false)
+  // Plegado se ve solo lo que pide atención: lo que falta, lo mal escrito, lo quitado y los culillos. De lo que
+  // ya está en la tarjeta de cada persona, solo lo que falta (cuenta en «Faltan N») y los culillos.
   const attention = (line: ProposalLine, index: number) =>
     culilloOf(line) !== null ||
     isShort[index] ||
-    (line.role !== 'main' && (invalid.has(line.key) || (editOf?.(line)?.removed ?? false)))
+    (!above(line) && (invalid.has(line.key) || (editOf?.(line)?.removed ?? false)))
   const shown = (line: ProposalLine, index: number) => open || error !== null || attention(line, index)
   const dishes = lines.filter((line) => line.unit === 'servings').length
   const summary = [
@@ -89,8 +92,8 @@ export function PlanStockCard(props: Props) {
       invalid={invalid.has(line.key)}
       culillo={culilloOf(line)}
       onToggleCulillo={() => onToggleCulillo(line.key)}
-      readOnly={line.role === 'main'}
-      edit={editOf?.(line)}
+      readOnly={above(line)}
+      edit={above(line) ? undefined : editOf?.(line)}
     />
   )
 
@@ -118,9 +121,11 @@ export function PlanStockCard(props: Props) {
             .map((line, index) => ({ line, index }))
             .filter(({ line, index }) => line.owner === owner && shown(line, index))
           if (visible.length === 0) return null
-          const main = visible.filter(({ line }) => line.role === 'main')
-          const rest = visible.filter(({ line }) => line.role !== 'main')
+          const main = visible.filter(({ line }) => above(line))
+          const rest = visible.filter(({ line }) => !above(line))
           const jumpKeys = main.map(({ line }) => line.key).filter((key) => fieldKeys?.has(key))
+          // Con plato todo lo de arriba es principal; sin plato son los sueltos de la opción (issue 290).
+          const onlyMains = main.every(({ line }) => line.role === 'main')
           return (
             <div key={owner ?? 'meal'} className="flex flex-col">
               {grouped && (
@@ -132,12 +137,12 @@ export function PlanStockCard(props: Props) {
                 <div className="mt-1 rounded-inner bg-muted px-3 pb-1.5">
                   <div className="flex min-h-11 items-center justify-between gap-2">
                     <p id={mainTitleId} className="text-label font-[650]">
-                      Lo principal
+                      {onlyMains ? 'Lo principal' : 'Se cambia arriba'}
                     </p>
                     {person && jumpKeys.length > 0 && (
                       <button
                         type="button"
-                        aria-label={`Cambiar arriba lo principal de ${person.member.displayName}`}
+                        aria-label={onlyMains ? `Cambiar arriba lo principal de ${person.member.displayName}` : `Cambiar arriba lo de ${person.member.displayName}`}
                         className="inline-flex min-h-11 items-center gap-2 text-body font-[650] text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
                         onClick={() => jumpToField(jumpKeys)}
                       >

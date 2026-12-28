@@ -39,6 +39,11 @@ export type ProposalLine = {
   ingredientIds?: string[]
   // Issue 244: lo que sale en vez de otro alimento que su dueño no come.
   replaces?: string
+  // Issue 290: alimento suelto de una opción sin plato. Se corrige en la tarjeta de su persona, como las
+  // principales, y en «Sale del stock» solo se enseña.
+  loose?: boolean
+  // Issue 290: la cantidad (o parte de ella) es la estimación de un «a gusto» sin gramos en el plan.
+  estimated?: boolean
 }
 export type Proposal = {
   lines: ProposalLine[]
@@ -118,6 +123,8 @@ type Total = {
   // La unidad casera común a todo lo sumado; null si viene en gramos o mezclado (mejora 129).
   household: HouseholdUnit | null
   replaces?: string
+  loose?: boolean
+  estimated?: boolean
 }
 
 const sameHousehold = (a: HouseholdUnit | null, b: HouseholdUnit | null): HouseholdUnit | null =>
@@ -134,7 +141,16 @@ class Totals {
   // Plato → opción que ya ha puesto lo de su olla.
   private readonly pots = new Map<string, string>()
 
-  add(role: LineRole, id: string, owner: string | null, quantity: number, who: string[], household: HouseholdUnit | null = null, replaces?: string) {
+  add(
+    role: LineRole,
+    id: string,
+    owner: string | null,
+    quantity: number,
+    who: string[],
+    household: HouseholdUnit | null = null,
+    replaces?: string,
+    flags: { loose?: boolean; estimated?: boolean } = {},
+  ) {
     const key = `${role}:${id}:${owner ?? 'meal'}`
     const existing = this.lines.get(key)
     const total =
@@ -145,6 +161,8 @@ class Totals {
       covers: new Set([...total.covers, ...who]),
       household: existing ? sameHousehold(total.household, household) : household,
       ...(replaces ? { replaces } : {}),
+      ...(flags.loose ? { loose: true } : {}),
+      ...(flags.estimated ? { estimated: true } : {}),
     }
     this.lines.set(key, next)
     return { key, next }
@@ -222,8 +240,15 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
   const optionId = entry.option?.id ?? ''
   people.forEach((person, index) => {
     const userId = person.member.userId
-    for (const line of fixedLines(personEntry(entry, person, catalog), catalog)) {
-      const { dishId, foodId, grams, replaces } = line
+    const own = personEntry(entry, person, catalog)
+    // Issue 290: en una opción sin plato, lo suelto «a gusto» sale con sus gramos estimados (los que ya
+    // cuentan en los macros) para poder cambiarlo, quitarlo o corregirlos al confirmar. Con plato, como
+    // hasta ahora: ni sale ni se toca lo de la olla.
+    const dishless = !(own.option?.items ?? []).some((item) => item.dishId !== null)
+    for (const line of fixedLines(own, catalog)) {
+      const { dishId, foodId, replaces } = line
+      const estimated = line.grams === null && dishless && dishId === null ? line.estimatedG : null
+      const grams = line.grams ?? estimated
       if (line.isStaple || grams === null || (dishId !== null && covered.has(dishId))) continue
       const household = householdOf(line.unitName, line.unitGrams)
       // Solo las líneas de un plato van «para varios días» (la olla, de la primera persona) o a la tanda.
@@ -231,7 +256,10 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
         if (!started && index === 0) totals.addPot('fixed', { dishId, optionId }, foodId, grams, ids, household, replaces)
         // Lo de cada ración de la tanda se suma persona a persona (addSaved).
       } else if (!(cooking && dishId !== null && dishId === batchDishId)) {
-        totals.add('fixed', foodId, userId, grams, [userId], household, replaces)
+        totals.add('fixed', foodId, userId, grams, [userId], household, replaces, {
+          loose: dishless && dishId === null,
+          estimated: estimated !== null,
+        })
       }
     }
   })
@@ -291,6 +319,8 @@ function toLine(key: string, total: Total, catalog: Catalog): ProposalLine | nul
   return {
     ...common,
     ...ingredients,
+    ...(total.loose ? { loose: true } : {}),
+    ...(total.estimated ? { estimated: true } : {}),
     target: { foodId: id },
     name: food.name,
     quantity,

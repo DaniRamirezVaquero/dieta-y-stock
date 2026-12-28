@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(28);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -146,6 +146,50 @@ select is((select count(*) from public.stock_movements where item_id = pg_temp.t
 select throws_ok(format($$ select public.add_stock(%L, jsonb_build_object('food_id', %L, 'quantity', 100,
   'location', 'freezer', 'kind', 'entry')) $$, '00000000-0000-0000-0000-000000000000', pg_temp.t('g1')),
   'P0001', 'not_member', 'add_stock de una casa ajena: not_member');
+
+-- 22-28. #266: el tamaño de envase solo viene del producto de Mercadona vinculado (el brik de 1 L de arriba):
+-- sin unidad de compra ni unidad suelta, private.consume_food no conoce el envase (pack nulo) y no descuenta
+-- unidades enteras del lote, pero private.open_stock_item sí lo conoce por private.food_pack y separa un solo
+-- envase de 1000. Al consumir 1500 de un lote cerrado de 2000, todo el consumo cae sobre ese envase abierto y lo
+-- deja en negativo; el total de movimientos cuadra, pero stock_levels (quantity > 0) esconde el envase negativo
+-- y enseña 1000. Estas aserciones fijan el comportamiento real de hoy, no el deseado: el arreglo (unificar el
+-- cálculo como en use_stock_item) es la #295, y allí se voltean. Por eso se suma de stock_movements y no de
+-- stock_levels, que no deja ver el negativo.
+create function pg_temp.real_qtys(food uuid) returns numeric[] language sql as $$
+  select coalesce(array_agg(q order by q desc), '{}') from (
+    select sum(m.delta) as q from public.stock_items s
+    join public.stock_movements m on m.household_id = s.household_id and m.item_id = s.id
+    where s.food_id = food group by s.id
+  ) t
+$$;
+select set_config('test.leche_pesada', public.save_food(pg_temp.t('hid'), pg_temp.food('Leche pesada', jsonb_build_object(
+  'category', 'other', 'default_location', 'pantry', 'mercadona_product_id', '90001',
+  'stock_mode', 'weighed')), '[]')::text, true);
+select pg_temp.add(pg_temp.t('hid'), pg_temp.t('leche_pesada'), 2000, 'pantry');
+select is(public.use_food_stock(pg_temp.t('hid'), pg_temp.t('leche_pesada'), 1500), 1500::numeric,
+  'consumir 1500 del lote de 2000: sale todo lo pedido');
+select is(pg_temp.real_qtys(pg_temp.t('leche_pesada')), array[1000, -500]::numeric[],
+  'hoy (#295): quedan 1000 cerrados y el envase abierto en -500');
+select is((select sum(m.delta) from public.stock_items s
+  join public.stock_movements m on m.household_id = s.household_id and m.item_id = s.id
+  where s.food_id = pg_temp.t('leche_pesada') and s.opened_on is not null), -500::numeric,
+  'hoy (#295): el envase abierto queda en negativo');
+select is((select sum(m.delta) from public.stock_items s
+  join public.stock_movements m on m.household_id = s.household_id and m.item_id = s.id
+  where s.food_id = pg_temp.t('leche_pesada')), 500::numeric,
+  'el total de movimientos sí cuadra: quedan 500');
+select is(pg_temp.qtys(pg_temp.t('leche_pesada')), array[1000]::numeric[],
+  'hoy (#295): stock_levels esconde el negativo y enseña 1000');
+
+-- El mismo caso por use_stock_item, que ya calcula la unidad como open_stock_item: no hay negativo.
+select set_config('test.leche_pesada_2', public.save_food(pg_temp.t('hid'), pg_temp.food('Leche pesada 2', jsonb_build_object(
+  'category', 'other', 'default_location', 'pantry', 'mercadona_product_id', '90001',
+  'stock_mode', 'weighed')), '[]')::text, true);
+select set_config('test.lote_2', pg_temp.add(pg_temp.t('hid'), pg_temp.t('leche_pesada_2'), 2000, 'pantry')::text, true);
+select is(public.use_stock_item(pg_temp.t('hid'), pg_temp.t('lote_2'), 1500), 1500::numeric,
+  'use_stock_item: sale todo lo pedido');
+select is(pg_temp.real_qtys(pg_temp.t('leche_pesada_2')), array[500]::numeric[],
+  'use_stock_item: un envase entero sin abrir y el otro abierto con 500');
 
 select * from finish();
 rollback;

@@ -4,7 +4,7 @@ import { setGrams } from '@/lib/packDraft'
 import type { ProposedPack } from '@/lib/packProposal'
 import { usePackDraft } from './usePackDraft'
 
-const pack = (grams: number): ProposedPack => ({ mealDate: '2026-12-22', meal: 'lunch', cut: null, grams })
+const pack = (grams: number): ProposedPack => ({ mealDate: '2026-12-22', meal: 'lunch', cut: null, grams, dishName: 'Lentejas con pollo' })
 
 describe('usePackDraft', () => {
   it('devuelve la propuesta y conserva lo editado mientras la propuesta no cambia', () => {

@@ -28,7 +28,7 @@ vi.mock('@/lib/shoppingWeek', async (importOriginal) => ({
   loadShoppingStock: mocks.loadShoppingStock,
 }))
 vi.mock('@/lib/stock', () => ({ moveStock: mocks.moveStock, repackPurchase: mocks.repackPurchase }))
-vi.mock('@/lib/mealNeedsSync', () => ({ fetchMealNeeds: mocks.fetchMealNeeds }))
+vi.mock('@/lib/mealNeedsSync', () => ({ fetchMealNeeds: mocks.fetchMealNeeds, withOptionNames: (_householdId: string, needs: unknown) => needs }))
 vi.mock('@/lib/packProposal', () => ({ proposePacks: mocks.proposePacks }))
 
 const MONDAY = '2026-11-02'
@@ -163,8 +163,8 @@ describe('StoreShoppingPage', () => {
   describe('paquetes de la carnicería (fase 54)', () => {
     const PROPOSAL = {
       packs: [
-        { mealDate: '2026-11-04', meal: 'lunch' as const, cut: 'en filetes', grams: 250 },
-        { mealDate: '2026-11-05', meal: 'dinner' as const, cut: null, grams: 300 },
+        { mealDate: '2026-11-04', meal: 'lunch' as const, cut: 'en filetes', grams: 250, dishName: 'Lentejas con pollo' },
+        { mealDate: '2026-11-05', meal: 'dinner' as const, cut: null, grams: 300, dishName: 'Fajitas de pollo' },
       ],
       leftover: 50,
     }

@@ -51,10 +51,11 @@ vi.mock('@/lib/activity', async (importOriginal) => ({
   fetchDailyActivity: mocks.fetchDailyActivity,
 }))
 
-import { FOODS, LENTEJAS_CON_POLLO, makeDiet, makeProfile, option, dishItem, slot, summary } from '@/test/dayFixtures'
+import { FOODS, LENTEJAS_CON_POLLO, foodItem, makeDiet, makeProfile, option, dishItem, slot, summary } from '@/test/dayFixtures'
 import { measurement } from '@/test/dayData'
 import { LOAD_FAILED } from '@/lib/catalogErrors'
 import { fetchMealNeeds, NEEDS_SYNC_FAILED, syncMealNeeds, toFoodGrams } from './mealNeedsSync'
+import { proposePacks } from './packProposal'
 
 const ok = <T>(data: T) => ({ data, error: null })
 const DIET = makeDiet('d1', '2026-10-26', [slot('lunch', [option('Lentejas', [dishItem(LENTEJAS_CON_POLLO)])])])
@@ -212,6 +213,54 @@ describe('fetchMealNeeds', () => {
     expect(chain.gte).toHaveBeenCalledWith('need_date', '2026-11-03')
     expect(chain.lte).toHaveBeenCalledWith('need_date', '2026-11-04')
     expect(result.data).toEqual([{ date: '2026-11-04', meal: 'dinner', foodIds: ['a'], dishIds: [], dinerIds: ['u1'], foodGrams: { a: 300 } }])
+  })
+
+  // Camino de producción entero (issue 286): la sincronización calcula y sube sin nombre de opción, la lectura lo
+  // recupera del cálculo de la sesión y la propuesta de paquetes nombra la opción del alimento suelto.
+  async function syncLooseChicken() {
+    mocks.fetchDiet.mockResolvedValue(
+      ok(makeDiet('d1', '2026-10-26', [slot('lunch', [option('Pollo a la plancha', [foodItem(FOODS.pollo, 150)])])])),
+    )
+    await syncMealNeeds('h1', '2026-11-03')
+    const uploaded = mocks.rpc.mock.calls[0][1].needs as Array<Record<string, unknown>>
+    expect(uploaded[0]).not.toHaveProperty('option_name')
+    return uploaded.map((need) => ({
+      need_date: need.date,
+      meal: need.meal,
+      food_ids: need.food_ids,
+      dish_ids: need.dish_ids,
+      diner_ids: need.diner_ids,
+      food_grams: need.food_grams,
+    }))
+  }
+
+  it('el alimento suelto sin plato llega con el nombre de la opción a la propuesta de paquetes', async () => {
+    query({ data: await syncLooseChicken(), error: null })
+    const result = await fetchMealNeeds('h1', '2026-11-03', '2026-11-10')
+    const proposal = proposePacks({
+      needs: result.data!,
+      catalog: { foods: new Map([[FOODS.pollo.id, FOODS.pollo]]), dishes: new Map() },
+      foodId: FOODS.pollo.id,
+      purchaseDate: '2026-11-03',
+      quantity: 5000,
+    })
+    expect(proposal.packs.length).toBeGreaterThan(0)
+    expect(proposal.packs[0].dishName).toBe('Pollo a la plancha')
+  })
+
+  it('sin sincronización de esa casa en la sesión, lo leído viene sin nombre de opción', async () => {
+    const row = { need_date: '2026-11-05', meal: 'lunch', food_ids: [FOODS.pollo.id], dish_ids: [], diner_ids: ['u1'], food_grams: { [FOODS.pollo.id]: 300 } }
+    query({ data: [row], error: null })
+    const result = await fetchMealNeeds('h-otra', '2026-11-03', '2026-11-10')
+    expect(result.data![0].optionName).toBeUndefined()
+  })
+
+  it('si lo subido ya no es la comida calculada, el nombre viejo no se le pega', async () => {
+    const rows = await syncLooseChicken()
+    // Otra persona cambió el plan y lo subió: misma fecha y comida, otro alimento.
+    query({ data: [{ ...rows[2], food_ids: [FOODS.pavo.id], food_grams: { [FOODS.pavo.id]: 300 } }], error: null })
+    const result = await fetchMealNeeds('h1', '2026-11-03', '2026-11-10')
+    expect(result.data![0].optionName).toBeUndefined()
   })
 
   it('si falla devuelve un error', async () => {

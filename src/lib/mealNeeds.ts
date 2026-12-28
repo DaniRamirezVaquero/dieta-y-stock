@@ -21,6 +21,10 @@ export type MealNeed = {
   dishIds: string[]
   dinerIds: string[]
   foodGrams: Record<string, number>
+  // Nombre de la opción que se come (issue 286): identifica el paquete cuando el alimento va suelto, sin plato.
+  // No se sube al servidor; al leer lo subido se le pone desde el último cálculo de esta sesión (`mealNeedsSync`),
+  // y si ese cálculo aún no ha corrido viene sin él.
+  optionName?: string | null
   // Quién tiene el batido en esta comida. Solo se rellena al subirla (mealNeedsShake.ts).
   shakeUserIds?: string[]
 }
@@ -143,7 +147,18 @@ export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds
         entries.flatMap((own) => (own.option?.items ?? []).flatMap((item) => (item.dishId === null ? [] : [item.dishId]))),
       )
       if (foodIds.length === 0 && dishIds.length === 0) return []
-      return [{ date, meal: entry.meal, foodIds, dishIds, dinerIds: sorted(dinerIds), foodGrams: {} }]
+      const optionNames = [...new Set(entries.flatMap((own) => (own.option?.name.trim() ? [own.option.name] : [])))]
+      return [
+        {
+          date,
+          meal: entry.meal,
+          foodIds,
+          dishIds,
+          dinerIds: sorted(dinerIds),
+          foodGrams: {},
+          optionName: optionNames.length > 0 ? optionNames.join(' + ') : null,
+        },
+      ]
     })
   })
 }

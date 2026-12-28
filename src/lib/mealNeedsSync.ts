@@ -14,6 +14,38 @@ import type { DayData } from '@/lib/today'
 
 export const NEEDS_SYNC_FAILED = 'No se han podido actualizar los avisos.'
 
+// El nombre de la opción de cada comida (issue 286) no se sube: `meal_needs` no tiene dónde guardarlo y la spec no
+// quiere migración ni consultas nuevas. Pero el cálculo que sube las necesidades ya lo sabe, así que se queda en
+// memoria de esta sesión y se le pone a lo leído del servidor cuando la comida es la misma (fecha, comida y los
+// mismos alimentos y platos: si otra persona cambió el plan y lo subió, el nombre viejo no se pega a lo nuevo).
+// Sin sincronización en esta sesión —los primeros segundos al abrir, o si falló— no hay nombre y la fila del
+// paquete se queda como antes («Almuerzo · vie 1»); en cuanto la sincronización termina, `useMealNeeds` lo pone
+// sin volver a consultar.
+let lastComputed: { householdId: string; needs: MealNeed[] } | null = null
+
+const sameIds = (a: string[], b: string[]): boolean => a.length === b.length && a.every((id) => b.includes(id))
+
+export function withOptionNames(householdId: string, needs: MealNeed[]): MealNeed[] {
+  if (!lastComputed || lastComputed.householdId !== householdId) return needs
+  const computed = lastComputed.needs
+  let changed = false
+  const named = needs.map((need) => {
+    if (need.optionName?.trim()) return need
+    const match = computed.find(
+      (candidate) =>
+        candidate.date === need.date &&
+        candidate.meal === need.meal &&
+        candidate.optionName?.trim() &&
+        sameIds(candidate.foodIds, need.foodIds) &&
+        sameIds(candidate.dishIds, need.dishIds),
+    )
+    if (!match) return need
+    changed = true
+    return { ...need, optionName: match.optionName }
+  })
+  return changed ? named : needs
+}
+
 // food_grams viene como JSON libre: solo valen los números finitos > 0; cualquier otra cosa es «no se sabe».
 export function toFoodGrams(json: unknown): Record<string, number> {
   if (typeof json !== 'object' || json === null || Array.isArray(json)) return {}
@@ -32,14 +64,17 @@ export async function fetchMealNeeds(householdId: string, from: string, to: stri
     .lte('need_date', to)
   if (error) return failure(LOAD_FAILED)
   return {
-    data: data.map((row) => ({
-      date: row.need_date,
-      meal: row.meal,
-      foodIds: row.food_ids,
-      dishIds: row.dish_ids,
-      dinerIds: row.diner_ids,
-      foodGrams: toFoodGrams(row.food_grams),
-    })),
+    data: withOptionNames(
+      householdId,
+      data.map((row) => ({
+        date: row.need_date,
+        meal: row.meal,
+        foodIds: row.food_ids,
+        dishIds: row.dish_ids,
+        dinerIds: row.diner_ids,
+        foodGrams: toFoodGrams(row.food_grams),
+      })),
+    ),
     error: null,
   }
 }
@@ -141,6 +176,8 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
       : null
   const eaten = withLightDinners(withoutDroppedMeals(needs, compensations.lightenings), compensations.lightenings)
   const upload = data ? shakesOrNone(gramsOrEmpty(eaten, { ...data, confirmations }, dates, today), data, dates) : eaten
+  // Lo calculado se queda en memoria con el nombre de cada opción, que es lo único que no viaja al servidor.
+  lastComputed = { householdId, needs: upload }
 
   const { error } = await supabase.rpc('sync_meal_needs', {
     hid: householdId,

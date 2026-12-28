@@ -5,8 +5,10 @@ import type { MealNeed } from '@/lib/mealNeeds'
 import { cutsOn } from '@/lib/thawReminders'
 
 // Un paquete propuesto (fase 54): una comida del plan que necesita el alimento congelado, con los gramos de la casa
-// para esa comida y el corte que pide el plato (null si ninguno lo pide).
-export type ProposedPack = { mealDate: string; meal: MealType; cut: string | null; grams: number }
+// para esa comida y el corte que pide el plato (null si ninguno lo pide). `dishName` (issue 286) es el plato de esa
+// comida que lleva el alimento —varios, unidos con « + »—, o el nombre de la opción si va suelto sin plato, o null
+// si tampoco hay: solo identifica la fila al guardar, no se guarda en el paquete de stock.
+export type ProposedPack = { mealDate: string; meal: MealType; cut: string | null; grams: number; dishName: string | null }
 
 export type PackProposal = {
   packs: ProposedPack[]
@@ -27,21 +29,36 @@ type ProposalInput = {
 
 const round2 = (value: number): number => Math.round(value * 100) / 100
 
+// Qué plato nombra el paquete: los de la comida que llevan el alimento; sin plato, el nombre de la opción.
+function dishNameOf(need: MealNeed, foodId: string, catalog: Catalog): string | null {
+  const names = [
+    ...new Set(
+      need.dishIds.flatMap((dishId) => {
+        const dish = catalog.dishes.get(dishId)
+        return dish?.ingredients.some((item) => item.foodId === foodId) ? [dish.name] : []
+      }),
+    ),
+  ]
+  if (names.length > 0) return names.join(' + ')
+  return need.optionName?.trim() ? need.optionName : null
+}
+
 // Paquetes de una comida: uno por corte (con los gramos de ese corte) y, si el plato no pide corte o sobra algo, uno
 // más sin corte con el resto de la comida.
 function mealPacks(need: MealNeed, foodId: string, catalog: Catalog): ProposedPack[] {
   const total = need.foodGrams[foodId] ?? 0
   if (total <= 0) return []
+  const dishName = dishNameOf(need, foodId, catalog)
   const packs: ProposedPack[] = []
   let rest = total
   // Con varios platos en la comida cada corte trae los gramos enteros de la comida: nunca pasan del total.
   for (const cut of cutsOn([need], need.date, foodId, catalog)) {
     const grams = Math.min(cut.grams ?? 0, rest)
     if (cut.meal !== need.meal || grams <= 0) continue
-    packs.push({ mealDate: need.date, meal: need.meal, cut: cut.prep, grams })
+    packs.push({ mealDate: need.date, meal: need.meal, cut: cut.prep, grams, dishName })
     rest -= grams
   }
-  if (rest > 0) packs.push({ mealDate: need.date, meal: need.meal, cut: null, grams: rest })
+  if (rest > 0) packs.push({ mealDate: need.date, meal: need.meal, cut: null, grams: rest, dishName })
   return packs
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
 // Sin tocar ni escribir en el panel durante este tiempo, se oculta solo (el orden del aviso «hecho», NOTICE_MS).
-export const PANEL_MS = 5000
+export const PANEL_MS = 30000
 const FIELDS = 'input, select, textarea'
 // Lo que cuenta como «estar usándolo»: cada uno reinicia la cuenta.
 const ACTIVITY = ['keydown', 'input', 'focusin', 'focusout', 'wheel', 'touchmove', 'click'] as const

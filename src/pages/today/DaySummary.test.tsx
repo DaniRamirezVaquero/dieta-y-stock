@@ -537,10 +537,12 @@ describe('totales honestos (issue #112)', () => {
     expect(screen.getByText(/comido al menos 400 \//)).toBeInTheDocument()
     expect(screen.getByText('~400 kcal estimadas')).toBeInTheDocument()
     expect(screen.getAllByText(/kcal estimadas/)).toHaveLength(1)
-    await waitFor(() => expect(document.querySelector('[data-kcal]')?.textContent).toMatch(/^≥ 400 \//))
-    const figures = [...document.querySelectorAll('[data-kcal]')].map((node) => node.textContent)
-    expect(figures[0]).toMatch(/^≥ 400 \//)
-    expect(figures[1]).toMatch(/^400 \//)
+    // Cada cifra cuenta por su cuenta al aparecer: hay que esperar a las dos, no solo a la primera.
+    await waitFor(() => {
+      const figures = [...document.querySelectorAll('[data-kcal]')].map((node) => node.textContent)
+      expect(figures[0]).toMatch(/^≥ 400 \//)
+      expect(figures[1]).toMatch(/^400 \//)
+    })
   })
 
   it('día exacto y registrado: sin marcas', () => {

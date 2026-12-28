@@ -45,6 +45,39 @@ describe('cambiar una comida del plan por el MCP', () => {
     expect(rpc).toHaveBeenCalledWith('mcp_set_plan_choice', expect.objectContaining({ for_house: true }))
   })
 
+  // Mismo fallo que en asignar_opcion_propia: mi elección personal coincide con la de la casa y cambio
+  // la de la casa; mi fila personal sigue en la antigua y tiene que avisar.
+  it('avisa si mi elección personal era la misma que la de la casa y cambio la de la casa', async () => {
+    const base = withTwoDinners()
+    const house = [...base.dietsById.values()][0].slots.find((item) => item.meal === 'dinner')!.options[0]
+    const sameAsHouse = withTwoDinners({
+      plan: {
+        choices: [],
+        personChoices: [{ date: DAY, meal: 'dinner', userId: 'u1', optionId: house.id }],
+        away: [],
+        batches: [],
+      },
+    })
+    const out = await changeMeal(OWNER, { comida: slot.meal, opcion: other.name, para: 'casa' }, NOW, load(sameAsHouse))
+    expect(out).toMatchObject({
+      hecho: true,
+      detalle: { ahora: other.name, aviso: expect.stringContaining(house.name) },
+    })
+    // Sin elección personal no hay aviso, y «ya es» para la casa avisa si la mía es otra.
+    const plain = await changeMeal(OWNER, { comida: slot.meal, opcion: other.name, para: 'casa' }, NOW, load())
+    expect((plain.detalle as { aviso?: string }).aviso).toBeUndefined()
+    const alreadyHouse = withTwoDinners({
+      plan: {
+        choices: [{ date: DAY, meal: 'dinner', optionId: other.id }],
+        personChoices: [{ date: DAY, meal: 'dinner', userId: 'u1', optionId: house.id }],
+        away: [],
+        batches: [],
+      },
+    })
+    const already = await changeMeal(OWNER, { comida: slot.meal, opcion: other.name, para: 'casa' }, NOW, load(alreadyHouse))
+    expect(already).toMatchObject({ hecho: false, motivo: expect.stringContaining(house.name) })
+  })
+
   it('una opción que no existe devuelve las que hay sin tocar nada', async () => {
     const out = await changeMeal(OWNER, { comida: slot.meal, opcion: 'paella imposible', para: 'yo' }, NOW, load())
     expect(out).toMatchObject({ hecho: false, motivo: expect.stringContaining(other.name) })

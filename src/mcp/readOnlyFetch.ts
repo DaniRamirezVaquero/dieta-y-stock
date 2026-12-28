@@ -17,6 +17,7 @@ export const READABLE_TABLES: ReadonlySet<string> = new Set([
   'meal_additions',
   'meal_confirmations',
   'meal_times',
+  'mercadona_products',
   'own_options',
   'person_profiles',
   'plan_away',
@@ -32,7 +33,8 @@ export const READABLE_TABLES: ReadonlySet<string> = new Set([
 ])
 
 // Funciones `stable` que se pueden llamar por GET (PostgREST las ejecuta en una transacción de solo lectura).
-const READABLE_RPCS: ReadonlySet<string> = new Set(['lightened_meals'])
+// `mercadona_products` es la copia global del surtido, sin datos de la casa ni precios (issue 285).
+const READABLE_RPCS: ReadonlySet<string> = new Set(['lightened_meals', 'search_mercadona_products'])
 
 const TABLE_PATH = /^\/rest\/v1\/([a-z_]+)$/
 const RPC_PATH = /^\/rest\/v1\/rpc\/([a-z_]+)$/

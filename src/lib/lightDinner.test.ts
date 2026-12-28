@@ -161,6 +161,8 @@ describe('cena ligera', () => {
     const needs = withLightDinners([{ date: DAY, meal: 'dinner', foodIds: ['x'], dishIds: ['d'], dinerIds: ['u2'], foodGrams: {} }], [compensation])
     expect(needs[0].dinerIds).toEqual(['u1', 'u2'])
     expect(needs[0].foodIds).toEqual(['x', ...light.items.map((item) => item.foodId)].sort())
+    // La cena ligera nombra su comida para el paquete del alimento suelto (issue 286).
+    expect(needs[0].optionName).toBe(light.name)
   })
 
   it('en una tanda, quien cena ligero no gasta su ración', () => {

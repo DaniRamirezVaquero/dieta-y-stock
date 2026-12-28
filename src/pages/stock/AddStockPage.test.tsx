@@ -40,7 +40,7 @@ vi.mock('@/lib/foodPresence', async (importOriginal) => ({
   setFoodPresence: mocks.setFoodPresence,
 }))
 vi.mock('@/lib/dishes', () => ({ fetchDishes: mocks.fetchDishes }))
-vi.mock('@/lib/mealNeedsSync', () => ({ fetchMealNeeds: mocks.fetchMealNeeds }))
+vi.mock('@/lib/mealNeedsSync', () => ({ fetchMealNeeds: mocks.fetchMealNeeds, withOptionNames: (_householdId: string, needs: unknown) => needs }))
 vi.mock('@/lib/packProposal', () => ({ proposePacks: mocks.proposePacks }))
 
 const ok = <T,>(data: T) => ({ data, error: null })

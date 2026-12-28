@@ -22,7 +22,8 @@ export type MealNeed = {
   dinerIds: string[]
   foodGrams: Record<string, number>
   // Nombre de la opción que se come (issue 286): identifica el paquete cuando el alimento va suelto, sin plato.
-  // Solo lo trae el cálculo local; lo subido al servidor no lo guarda, así que al leerlo viene sin él.
+  // No se sube al servidor; al leer lo subido se le pone desde el último cálculo de esta sesión (`mealNeedsSync`),
+  // y si ese cálculo aún no ha corrido viene sin él.
   optionName?: string | null
   // Quién tiene el batido en esta comida. Solo se rellena al subirla (mealNeedsShake.ts).
   shakeUserIds?: string[]

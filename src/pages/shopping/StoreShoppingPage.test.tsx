@@ -28,7 +28,7 @@ vi.mock('@/lib/shoppingWeek', async (importOriginal) => ({
   loadShoppingStock: mocks.loadShoppingStock,
 }))
 vi.mock('@/lib/stock', () => ({ moveStock: mocks.moveStock, repackPurchase: mocks.repackPurchase }))
-vi.mock('@/lib/mealNeedsSync', () => ({ fetchMealNeeds: mocks.fetchMealNeeds }))
+vi.mock('@/lib/mealNeedsSync', () => ({ fetchMealNeeds: mocks.fetchMealNeeds, withOptionNames: (_householdId: string, needs: unknown) => needs }))
 vi.mock('@/lib/packProposal', () => ({ proposePacks: mocks.proposePacks }))
 
 const MONDAY = '2026-11-02'

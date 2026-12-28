@@ -24,15 +24,18 @@ export function withoutReplaced(plan: PlanRecords, lightenings: Lightening[]): P
   return away.length === 0 ? plan : { ...plan, away: [...plan.away, ...away] }
 }
 
-// Y lo que sí cenan, con ellos como comensales.
+// Y lo que sí cenan, con ellos como comensales. La cena ligera también nombra su comida (issue 286): sus alimentos
+// van sueltos, sin plato, y el nombre es el de la opción ligera, junto al de quien coma la del plan si lo hay.
 export function withLightDinners(needs: MealNeed[], lightenings: Lightening[]): MealNeed[] {
   const merged = substitutions(lightenings).reduce((current, { userId, date, meal, light }) => {
     const found = current.find((need) => need.date === date && need.meal === meal)
     const base: MealNeed = found ?? { date, meal, foodIds: [], dishIds: [], dinerIds: [], foodGrams: {} }
+    const optionNames = [...new Set([base.optionName, light.name].flatMap((name) => (name?.trim() ? [name] : [])))]
     const need: MealNeed = {
       ...base,
       foodIds: [...new Set([...base.foodIds, ...light.items.map((item) => item.foodId)])].sort(),
       dinerIds: [...new Set([...base.dinerIds, userId])].sort(),
+      optionName: optionNames.length > 0 ? optionNames.join(' + ') : null,
     }
     return found ? current.map((item) => (item === found ? need : item)) : [...current, need]
   }, needs)

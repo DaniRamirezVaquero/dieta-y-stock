@@ -365,7 +365,12 @@ test('compra: se añade comida a mano desde el «+», se arrastra y se quita o s
   await expect(page.getByRole('checkbox', { name: /Naranja/ })).toHaveCount(0)
 
   // Comprar el perejil (su extra se borra al comprar): como el plan no lo pide, sale de la lista.
+  // Va «a ojo», así que marcarlo pide la cantidad en vez de inventar gramos (issue 305).
   await page.getByRole('checkbox', { name: /Perejil/ }).click()
+  await expect(page.getByLabel('Cantidad', { exact: true })).toHaveValue('')
+  await page.getByLabel('Cantidad', { exact: true }).fill('50')
+  await page.getByRole('button', { name: 'Comprado', exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: /Perejil/ })).toBeChecked()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Compra', exact: true })).toBeVisible()
   await expect(page.getByRole('checkbox').first()).toBeVisible()

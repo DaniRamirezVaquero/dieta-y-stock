@@ -213,11 +213,13 @@ describe('ConfirmMealPage · comer fuera con estimación', () => {
     expect(await screen.findByRole('textbox', { name: '¿Qué comiste?' })).toHaveValue('Poke de salmón')
     expect(screen.getByRole('textbox', { name: 'Kcal de Daniel' })).toHaveValue('650')
     expect(screen.getByRole('textbox', { name: 'Grasa en gramos de Daniel' })).toHaveValue('21')
+    // Guardar sin tocar nada no manda nada (issue 298): se añade un apunte para ver lo que se manda.
+    await user.type(screen.getByRole('textbox', { name: '¿Qué comiste?' }), ' sin arroz')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(() => expect(mocks.replaceMealConfirmation).toHaveBeenCalled())
     expect(sentLogs(mocks.replaceMealConfirmation)[0]).toMatchObject({
       macros: saved.macros,
-      estimate: { text: 'Poke de salmón', source: 'manual' },
+      estimate: { text: 'Poke de salmón sin arroz', source: 'manual' },
     })
   })
 })

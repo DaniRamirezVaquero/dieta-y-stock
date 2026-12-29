@@ -286,11 +286,16 @@ describe('ConfirmMealPage · editar con unidades', () => {
     })
     setup(`/comida/${DAY}/snack?para=u1&editar=1`)
 
-    // El suelto sin plato se corrige en la tarjeta de su persona (issue 290), en su unidad.
-    expect(await screen.findByRole('textbox', { name: /^Yogur casero ·/ })).toHaveValue('2')
+    // El suelto sin plato se corrige en la tarjeta de su persona (issue 290), en su unidad:
+    // 250 g guardados se recargan como 2 yogures, no como 250.
+    const field = await screen.findByRole('textbox', { name: /^Yogur casero ·/ })
+    expect(field).toHaveValue('2')
+    // Guardar sin tocar nada no manda nada (issue 298): se sube a 3 para ver lo que se manda.
+    await user.clear(field)
+    await user.type(field, '3')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(() => expect(mocks.replaceMealConfirmation).toHaveBeenCalled())
     const sent = mocks.replaceMealConfirmation.mock.calls[0][1].lines.find((line: { foodId?: string }) => line.foodId === YOGUR.id)
-    expect(sent.quantity).toBe(250)
+    expect(sent.quantity).toBe(375)
   })
 })

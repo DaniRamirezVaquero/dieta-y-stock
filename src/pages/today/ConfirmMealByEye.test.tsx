@@ -209,11 +209,15 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
     const list = await card()
     expect(screen.getByRole('textbox', { name: 'Pan integral · Daniel' })).toHaveValue('3')
     expect(list.getByRole('button', { name: /^Deshacer: .* Jamón serrano$/ })).toBeInTheDocument()
+    // Guardar sin tocar nada no manda nada (issue 298): se toca el jamón para ver lo que se manda.
+    const jamon = screen.getByRole('textbox', { name: 'Jamón serrano · Daniel' })
+    await user.clear(jamon)
+    await user.type(jamon, '25')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(() => expect(mocks.replaceMealConfirmation).toHaveBeenCalled())
     const sent = mocks.replaceMealConfirmation.mock.calls[0][1]
     expect(sent.finished).toEqual([JAMON.id])
-    expect(sent.logs[0].detail.byEye).toEqual([{ foodId: PAN.id, userId: 'u1', grams: 90 }])
+    expect(sent.logs[0].detail.byEye).toContainEqual({ foodId: PAN.id, userId: 'u1', grams: 90 })
   })
 
   it('un básico con calorías (el aceite) se añade con una cucharada, suma kcal y no sale del stock', async () => {

@@ -8,7 +8,7 @@ import { DAY, dayData } from '@/test/dayData'
 import { FOODS, foodItem, makeFood, option, slot } from '@/test/dayFixtures'
 import { ConfirmMealPage } from './ConfirmMealPage'
 
-const mocks = vi.hoisted(() => ({ useAuth: vi.fn(), fetchDayData: vi.fn(), confirmMeal: vi.fn() }))
+const mocks = vi.hoisted(() => ({ useAuth: vi.fn(), fetchDayData: vi.fn(), confirmMeal: vi.fn(), replaceMealConfirmation: vi.fn() }))
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -19,6 +19,7 @@ vi.mock('@/lib/today', async (importOriginal) => ({
 vi.mock('@/lib/mealLogs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mealLogs')>()),
   confirmMeal: mocks.confirmMeal,
+  replaceMealConfirmation: mocks.replaceMealConfirmation,
 }))
 
 function setup(url: string) {
@@ -94,6 +95,7 @@ describe('ConfirmMealPage · sueltos «a gusto» (issue 290)', () => {
     mocks.useAuth.mockReturnValue({ status: 'signedIn', session: { user: { id: 'u1' } }, membership: { householdId: 'h1' } })
     mocks.fetchDayData.mockResolvedValue({ data: withSnack(), error: null })
     mocks.confirmMeal.mockResolvedValue({ data: [], error: null })
+    mocks.replaceMealConfirmation.mockResolvedValue({ data: [], error: null })
   })
 
   it('las tres líneas se pintan en la tarjeta con sus gramos, estimados los «a gusto», y menú ⋯', async () => {
@@ -183,5 +185,82 @@ describe('ConfirmMealPage · sueltos «a gusto» (issue 290)', () => {
     expect(logOf('u1').macros!.kcal).toBeCloseTo(expected.kcal, 5)
     expect(logOf('u1').macros!.protein).toBeCloseTo(expected.protein, 5)
     expect(linesOf('u1')).toContainEqual(expect.objectContaining({ foodId: QUESO.id, quantity: 50 }))
+  })
+})
+
+// Issue 298: el desayuno confirmado de la ronda QA. La confirmación guardada no lleva `detail` y sus
+// salidas salieron a nombre de la comida (para los dos), así que al editar a una persona el formulario
+// parte del plan: sus kcal recalculadas no son las guardadas (430) y mandar las líneas otra vez
+// restaría aguacate y jamón por segunda vez, porque lo de la comida no se devuelve mientras la otra
+// persona siga confirmada.
+const PAN298 = makeFood('f-pan-298', 'Pan integral', 250, 9, 45, 3, { category: 'carb' })
+const JAMON298 = makeFood('f-jamon-298', 'Jamón serrano', 240, 30, 0, 13, { category: 'protein' })
+const AGUACATE298 = makeFood('f-aguacate-298', 'Aguacate', 160, 2, 9, 15, { category: 'other' })
+const LECHE298 = makeFood('f-leche-298', 'Leche entera', 64, 3.2, 4.8, 3.6, { category: 'other', stockMode: 'by_pack' })
+
+function withConfirmedBreakfast() {
+  const base = dayData()
+  const diet = base.dietsById.get('d1')!
+  const breakfast = option('Tostadas con jamón y aguacate', [
+    foodItem(PAN298, 80),
+    foodItem(JAMON298, 20),
+    foodItem(AGUACATE298, 38),
+    foodItem(LECHE298, 150),
+  ])
+  const withFoods = { ...diet, slots: [...diet.slots.filter((item) => item.meal !== 'breakfast'), slot('breakfast', [breakfast])] }
+  const log = (userId: string, kcal: number): MealLog => ({
+    userId,
+    status: 'eaten',
+    awaySize: null,
+    macros: { kcal, protein: 24, carbs: 46, fat: 15 },
+    fromPot: true,
+  })
+  return dayData({
+    foods: [...Object.values(FOODS), PAN298, JAMON298, AGUACATE298, LECHE298],
+    diets: [withFoods],
+    dietsById: new Map([[withFoods.id, withFoods]]),
+    stock: [pack('s-pan-298', PAN298.id, 640), pack('s-jamon-298', JAMON298.id, 120), pack('s-aguacate-298', AGUACATE298.id, 224), pack('s-leche-298', LECHE298.id, 1000)],
+    confirmations: [{ date: DAY, meal: 'breakfast', missing: [], logs: [log('u1', 430), log('u2', 390)] }],
+  })
+}
+
+describe('ConfirmMealPage · editar sueltos sin tocar nada (issue 298)', () => {
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-04T10:00:00'))
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.useAuth.mockReturnValue({ status: 'signedIn', session: { user: { id: 'u1' } }, membership: { householdId: 'h1' } })
+    mocks.fetchDayData.mockResolvedValue({ data: withConfirmedBreakfast(), error: null })
+    mocks.confirmMeal.mockResolvedValue({ data: [], error: null })
+    mocks.replaceMealConfirmation.mockResolvedValue({ data: [], error: null })
+  })
+
+  it('«Guardar cambios» sin tocar nada no reescribe la confirmación: ni kcal ni stock', async () => {
+    const user = userEvent.setup()
+    const router = setup(`/comida/${DAY}/breakfast?para=u1&editar=1`)
+    await screen.findAllByRole('textbox', { name: /^Jamón serrano ·/ })
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(mocks.replaceMealConfirmation).not.toHaveBeenCalled()
+    expect(mocks.confirmMeal).not.toHaveBeenCalled()
+  })
+
+  it('editar de verdad sigue guardando: bajar el jamón manda el reemplazo con su línea nueva', async () => {
+    const user = userEvent.setup()
+    const router = setup(`/comida/${DAY}/breakfast?para=u1&editar=1`)
+    const field = await screen.findAllByRole('textbox', { name: /^Jamón serrano ·/ }).then((fields) => fields[0])
+    await user.clear(field)
+    await user.type(field, '10')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(mocks.replaceMealConfirmation).toHaveBeenCalledTimes(1))
+    const sent = mocks.replaceMealConfirmation.mock.calls[0][1]
+    expect(sent.logs.map((log: MealLog) => log.userId)).toEqual(['u1'])
+    expect(sent.lines).toContainEqual(expect.objectContaining({ foodId: JAMON298.id, quantity: 10, userId: 'u1' }))
+    expect(sent.lines).toContainEqual(expect.objectContaining({ foodId: AGUACATE298.id, quantity: 38, userId: 'u1' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 })

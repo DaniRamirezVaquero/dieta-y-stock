@@ -265,6 +265,13 @@ export function ConfirmMealForm(props: FormProps) {
   })
   // Si confirmar fue bien pero congelar falló, al reintentar no se vuelve a confirmar ni a mover lo ya movido.
   const confirmedRef = useRef(false)
+  // Issue 298: firma de lo que mandaría el formulario al abrirse editando, para no reescribir la
+  // confirmación si se guarda sin tocar nada (ver submit). Con el batido por marcar o un borrador
+  // de «Fuera» sin guardar, abrir ya trae un cambio y no vale.
+  const initialPayloadRef = useRef<string | null>(null)
+  const [presetChange] = useState(
+    () => takeShake || (editing !== undefined && loadDraft(draftKey(editing.userId, date, meal)) !== null),
+  )
   // Quienes acaban de confirmar que comieron: «Hoy» hace el gesto en esa tarjeta.
   const eatenBy = useRef<string[]>([])
   const movedRef = useRef<Set<string>>(new Set())
@@ -978,6 +985,26 @@ export function ConfirmMealForm(props: FormProps) {
       }
     })
 
+  // Lo que se mandaría al guardar ahora mismo: registros, salidas del stock, tanda y «Se acabó».
+  const payloadOf = () => {
+    const { lines, cooked, fromPot } = confirmationConsumption({
+      proposal,
+      plan: eaters.length > 0 ? parsed : [],
+      others: stockOthers,
+      catalog: view.catalog,
+      place: cookedPlace,
+      started,
+    })
+    return { logs: logs(fromPot), lines, cooked, finished: finishedIds, fromPot }
+  }
+  const payloadSignature = () => {
+    const { logs: sentLogs, lines, cooked, finished } = payloadOf()
+    return JSON.stringify({ logs: sentLogs, lines, cooked, finished })
+  }
+  if (editing && !presetChange && initialPayloadRef.current === null) {
+    initialPayloadRef.current = payloadSignature()
+  }
+
   // Devuelve por qué no se ha guardado, o null si se ha guardado.
   const submit = async (): Promise<string | null> => {
     const invalid = (message: string) => {
@@ -1002,18 +1029,22 @@ export function ConfirmMealForm(props: FormProps) {
     if (eyeInvalid) {
       return invalid(`Revisa la cantidad de ${eyeInvalid.name}.`)
     }
+    // Issue 298: guardar una edición sin tocar nada no reescribe lo apuntado. El formulario parte
+    // del plan (sin `detail`, o con el plan cambiado desde que se confirmó), así que reenviarlo
+    // cambiaría las kcal guardadas y volvería a restar líneas que el reemplazo no devuelve (las
+    // que salieron a nombre de la comida mientras la otra persona siga confirmada).
+    if (editing && initialPayloadRef.current !== null && payloadSignature() === initialPayloadRef.current) {
+      for (const item of included) clearDraft(draftKey(item.member.userId, date, meal))
+      // Como un guardado que fue bien: salir no pregunta, aunque se hubiera tecleado y deshecho.
+      confirmedRef.current = true
+      navigate(back)
+      return null
+    }
     setBusy(true)
     if (!confirmedRef.current) {
-      const { lines, cooked, fromPot } = confirmationConsumption({
-        proposal,
-        plan: eaters.length > 0 ? parsed : [],
-        others: stockOthers,
-        catalog: view.catalog,
-        place: cookedPlace,
-        started,
-      })
+      const { logs: sentLogs, lines, cooked, finished, fromPot } = payloadOf()
       const send = editing ? replaceMealConfirmation : confirmMeal
-      const result = await send(householdId, { date, meal, logs: logs(fromPot), lines, cooked, finished: finishedIds })
+      const result = await send(householdId, { date, meal, logs: sentLogs, lines, cooked, finished })
       if (result.error) {
         setBusy(false)
         if (result.error.message === ALREADY_CONFIRMED) onStale(ALREADY_CONFIRMED)

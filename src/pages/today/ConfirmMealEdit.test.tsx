@@ -163,13 +163,16 @@ describe('ConfirmMealPage · editar, «otra cosa» directa, ✕ y cambiar', () =
 
     expect(await screen.findByRole('textbox', { name: `${MAIN.foodName} · Daniel` })).toHaveValue('100')
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    // Guardar sin tocar nada no reescribe lo apuntado (issue 298): se toca la principal para guardar.
+    await user.clear(mainField())
+    await user.type(mainField(), '110')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() => expect(mocks.replaceMealConfirmation).toHaveBeenCalledTimes(1))
     expect(mocks.confirmMeal).not.toHaveBeenCalled()
     const logs = mocks.replaceMealConfirmation.mock.calls[0][1].logs as MealLog[]
     expect(logs.map((log) => log.userId)).toEqual(['u1'])
-    expect(logs[0].detail!.mains[MAIN.ingredientId]).toBe(100)
+    expect(logs[0].detail!.mains[MAIN.ingredientId]).toBe(110)
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
@@ -207,7 +210,9 @@ describe('ConfirmMealPage · editar, «otra cosa» directa, ✕ y cambiar', () =
     withSaved(savedLog())
     mocks.replaceMealConfirmation.mockResolvedValue({ data: null, error: { message: 'Ya no existe. Vuelve a la lista y recarga.' } })
     setup(`/comida/${DAY}/lunch?para=u1&editar=1`)
-    await user.click(await screen.findByRole('button', { name: 'Guardar cambios' }))
+    await user.clear(await screen.findByRole('textbox', { name: `${MAIN.foodName} · Daniel` }))
+    await user.type(mainField(), '10')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByText(/Alguien deshizo esta comida/)).toBeInTheDocument()
     await waitFor(() => expect(mocks.fetchDayData).toHaveBeenCalledTimes(2))
   })
@@ -217,7 +222,9 @@ describe('ConfirmMealPage · editar, «otra cosa» directa, ✕ y cambiar', () =
     withSaved(savedLog())
     mocks.replaceMealConfirmation.mockResolvedValue({ data: null, error: { message: 'Algo de lo que salió ya ha cambiado en el stock.' } })
     const router = setup(`/comida/${DAY}/lunch?para=u1&editar=1`)
-    await user.click(await screen.findByRole('button', { name: 'Guardar cambios' }))
+    await user.clear(await screen.findByRole('textbox', { name: `${MAIN.foodName} · Daniel` }))
+    await user.type(mainField(), '10')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/ya ha cambiado/)
     expect(router.state.location.pathname).toContain('/comida/')
   })

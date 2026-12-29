@@ -34,6 +34,9 @@ commit docs/producto.md docs2
 check "push múltiple con código anterior construye" 1 "VERCEL_GIT_PREVIOUS_SHA=$BASE"
 commit public/icon.png public;           check "public construye" 1
 commit package.json deps;                check "package.json construye" 1
+commit index.html index;                 check "index.html construye" 1
+echo nuevo > herramienta.config.js; git add -A; git commit -qm desconocido
+check "archivo desconocido construye" 1
 check "base inválida cae a HEAD^" 1 "VERCEL_GIT_PREVIOUS_SHA=0000000000000000000000000000000000000000"
 check "redespliegue mismo commit construye" 1 "VERCEL_GIT_PREVIOUS_SHA=$(git rev-parse HEAD)"
 exit $fail

@@ -188,6 +188,9 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await expect(page.getByRole('button', { name: 'Comprado', exact: true })).toBeVisible()
   await takeShots(page, 'compra-editor', scheme)
   await page.getByRole('button', { name: 'Congelador' }).click()
+  // Si la fila va «a gusto» el editor abre vacío (issue 305): la cantidad la pone quien compra.
+  const editorQuantity = page.getByLabel('Cantidad', { exact: true })
+  if ((await editorQuantity.inputValue()) === '') await editorQuantity.fill('500')
   await page.getByRole('button', { name: 'Comprado', exact: true }).click()
   await progress(page, 2)
   // La fila queda marcada en «Comprado» y la tienda baja su recuento (o desaparece si era la última).
@@ -362,7 +365,13 @@ test('compra: se añade comida a mano desde el «+», se arrastra y se quita o s
   await expect(page.getByRole('checkbox', { name: /Naranja/ })).toHaveCount(0)
 
   // Comprar el perejil (su extra se borra al comprar): como el plan no lo pide, sale de la lista.
+  // Va «a ojo», así que marcarlo pide la cantidad en vez de inventar gramos (issue 305).
   await page.getByRole('checkbox', { name: /Perejil/ }).click()
+  await expect(page.getByLabel('Cantidad', { exact: true })).toHaveValue('')
+  await page.getByLabel('Cantidad', { exact: true }).fill('50')
+  // La casilla se marca antes de que el servidor conteste: sin esperar a que guarde, recargar aborta la compra.
+  await andSaved(page, 'add_stock', () => page.getByRole('button', { name: 'Comprado', exact: true }).click())
+  await expect(page.getByRole('checkbox', { name: /Perejil/ })).toBeChecked()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Compra', exact: true })).toBeVisible()
   await expect(page.getByRole('checkbox').first()).toBeVisible()

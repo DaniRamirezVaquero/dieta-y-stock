@@ -1081,8 +1081,11 @@ describe('ShoppingPage editor de la fila', () => {
     openBought()
     await openAdjust(user, 'Pechuga de pollo')
     expect(screen.queryByRole('button', { name: 'Comprado' })).not.toBeInTheDocument()
+    // A peso no se precarga el paso de compra (issue 305): la cantidad la pone quien compra.
+    expect(screen.getByLabelText('Cantidad')).toHaveValue('')
+    await user.type(screen.getByLabelText('Cantidad'), '500')
     await user.click(screen.getByRole('button', { name: 'Comprar más' }))
-    expect(mocks.addStock).toHaveBeenCalledWith('h1', expect.objectContaining({ kind: 'purchase', foodId: FOODS.pollo.id }))
+    expect(mocks.addStock).toHaveBeenCalledWith('h1', expect.objectContaining({ kind: 'purchase', foodId: FOODS.pollo.id, quantity: 500 }))
   })
 
   it('Escape cierra el editor y devuelve el foco al botón', async () => {
@@ -1958,6 +1961,34 @@ describe('ShoppingPage comida añadida a mano', () => {
     expect(within(sheet).queryByRole('button', { name: /a mano/ })).not.toBeInTheDocument()
     await user.type(within(sheet).getByRole('searchbox', { name: 'Buscar' }), 'agua')
     expect(within(sheet).getByRole('button', { name: /^Crear «agua» a mano/ })).toBeInTheDocument()
+  })
+
+  it('marcar un extra «a gusto» pide la cantidad en vez de inventar 10 g en stock (issue 305)', async () => {
+    extras = [{ ...extra(null), foodId: FOODS.gambas.id }]
+    const { user } = setup()
+    await user.click(await screen.findByRole('checkbox', { name: /Gambas/ }))
+
+    // No compra nada todavía: abre el editor vacío y la fila sigue sin marcar.
+    const quantity = await screen.findByLabelText('Cantidad')
+    expect(quantity).toHaveValue('')
+    expect(mocks.addStock).not.toHaveBeenCalled()
+    expect(rowOf('Gambas')).not.toBeChecked()
+
+    // Cerrar y volver a marcar no resucita lo escrito antes: abre vacío otra vez.
+    await user.type(quantity, '999')
+    await user.click(screen.getByRole('button', { name: 'Cambiar la cantidad de Gambas' }))
+    await user.click(rowOf('Gambas'))
+    expect(await screen.findByLabelText('Cantidad')).toHaveValue('')
+
+    await user.type(screen.getByLabelText('Cantidad'), '250')
+    await user.click(screen.getByRole('button', { name: 'Comprado' }))
+    expect(mocks.addStock).toHaveBeenCalledWith('h1', {
+      kind: 'purchase',
+      foodId: FOODS.gambas.id,
+      quantity: 250,
+      location: FOODS.gambas.location,
+      listWeek: MONDAY,
+    })
   })
 
   it('comprar una fila que solo es lo añadido a mano tampoco saca aviso con «Deshacer»', async () => {

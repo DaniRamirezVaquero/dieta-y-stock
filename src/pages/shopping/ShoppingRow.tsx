@@ -137,8 +137,11 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   const amountId = useId()
   const detailsId = useId()
   const wantedId = useId()
-  // En una fila ya comprada, el editor propone una unidad más; si no, lo que falta.
-  const proposal = checked || !row.toBuy ? roundPurchase(1, food) : row.toBuy
+  // En una fila ya comprada por envases, el editor propone un envase más; si no, lo que falta. Sin cantidad
+  // que proponer («a gusto» o comprar más a peso) el editor abre vacío: precargar el paso de compra
+  // inventaba gramos que nadie ha comprado (issue 305).
+  const purchaseFmt = purchaseFormat(food)
+  const proposal = !checked && row.toBuy ? row.toBuy : checked && purchaseFmt.kind === 'unit' ? roundPurchase(1, food) : null
   // Las unidades del alimento y, si se compra por el envase de su producto de Mercadona, esa unidad también.
   const units = withPurchaseUnit(food)
   const editorRef = useRef<HTMLDivElement>(null)
@@ -179,14 +182,21 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
     if (showWanted) wantedBoxRef.current?.focus()
   }, [showWanted])
 
-  function openEditor(origin: { current: HTMLButtonElement | null }) {
-    if (!editing) {
-      editorOrigin.current = origin.current
-      setQuantity(formatNumber(proposal.units ?? proposal.grams, 2).replace('.', ','))
-      setUnit(proposal.unitName ?? GRAMS_UNIT.key)
+  // Cada apertura del editor parte de la propuesta (o vacío, issue 305), también cuando lo abre marcar una
+  // fila «a gusto» desde la casilla y no un botón de la fila: nada de lo escrito en una apertura anterior.
+  const [wasEditing, setWasEditing] = useState(false)
+  if (editing !== wasEditing) {
+    setWasEditing(editing)
+    if (editing) {
+      setQuantity(proposal ? formatNumber(proposal.units ?? proposal.grams, 2).replace('.', ',') : '')
+      setUnit(proposal?.unitName ?? (purchaseFmt.kind === 'unit' ? purchaseFmt.name : GRAMS_UNIT.key))
       setLocation(food.location)
       setFormError(null)
     }
+  }
+
+  function openEditor(origin: { current: HTMLButtonElement | null }) {
+    if (!editing) editorOrigin.current = origin.current
     onPanel(editing ? null : 'edit')
   }
 
@@ -494,6 +504,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
         )}
         {editing && (
           <div id={editorId} ref={editorRef} tabIndex={-1} role="group" aria-label={`Ajuste de ${row.name}`} className="mb-2 flex flex-col gap-3 rounded-inner bg-secondary p-2.5">
+            {!checked && row.toBuy === null && <p className="text-label text-muted-foreground">Va «a gusto», sin cantidad en la lista: pon cuánto has comprado.</p>}
             <AmountWithUnit label="Cantidad" value={quantity} onChange={setQuantity} unit={chosenUnit} units={unitChoices} onUnitChange={changeUnit} />
             <Segmented label="Dónde lo guardas" showLabel inPanel options={LOCATION_OPTIONS} value={location} onChange={setLocation} />
             <Button type="button" disabled={busy} onClick={() => void buy()}>

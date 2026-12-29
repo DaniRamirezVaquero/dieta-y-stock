@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(8);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -48,7 +48,18 @@ select lives_ok(
   'la propia persona actualiza su mínimo'
 );
 
--- 5. Otra casa no cambia nada
+-- 5. #329: en Recomendado la proteína sale con dos decimales (1,76) y el mínimo se recorta a ese valor;
+-- guardarlo no puede fallar por redondeo ni quedar por encima del objetivo.
+select lives_ok(
+  $$ update public.person_profiles set protein_g_per_kg = 1.76, protein_min_g_per_kg = 1.76 where user_id = auth.uid() $$,
+  'el mínimo recortado a la proteína recomendada (1,76) se guarda'
+);
+select is(
+  (select protein_min_g_per_kg from public.person_profiles where user_id = auth.uid()), 1.76,
+  'el mínimo se guarda tal cual (1,76), sin redondear a 1,8'
+);
+
+-- 6. Otra casa no cambia nada
 select pg_temp.login('33333333-3333-3333-3333-333333333333');
 select is_empty(
   $$ update public.person_profiles set protein_min_g_per_kg = 1.0 where user_id = '11111111-1111-1111-1111-111111111111' returning user_id $$,

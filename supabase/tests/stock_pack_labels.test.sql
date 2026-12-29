@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(25);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -42,6 +42,12 @@ select ok((select quantity = 300 and pack_meal_date = '2026-12-22' and pack_meal
 select ok((select count(*) = 1 and min(quantity) = 99.5 and bool_and(list_week = '2026-12-21')
   from public.stock_levels where food_id = pg_temp.t('pollo') and pack_no is null),
   'lo que no cubren los paquetes va en un envase más sin número (1000 − 900,5)');
+select ok((select bool_and(pack_leftover) from public.stock_levels
+  where food_id = pg_temp.t('pollo') and pack_no is null),
+  'ese resto va marcado como resto de un reparto ya guardado (issue 304): no se vuelve a proponer');
+select ok((select bool_and(not pack_leftover) from public.stock_levels
+  where food_id = pg_temp.t('pollo') and pack_no is not null),
+  'los paquetes numerados no llevan la marca de resto');
 
 -- 4-5. Numeración con huecos que se reutilizan (y otro alimento comparte la serie del hogar)
 select public.undo_purchase(pg_temp.t('hid'), (select id from public.stock_levels where pack_no = 2));

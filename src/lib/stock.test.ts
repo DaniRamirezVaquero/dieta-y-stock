@@ -253,6 +253,7 @@ describe('fetchListPurchases', () => {
         { id: 's4', food_id: 'f4', list_week: '2026-11-09', location: 'fridge', created_at: 'c4', opened_on: null, stock_movements: [{ kind: 'purchase', delta: 100 }, { kind: 'discard', delta: -100 }] },
         { id: 's5', food_id: null, list_week: '2026-11-09', location: 'fridge', created_at: 'c5', opened_on: null, stock_movements: [] },
         { id: 's6', food_id: 'f6', list_week: '2026-11-09', location: 'fridge', created_at: 'c6', opened_on: null, pack_no: 4, stock_movements: [{ kind: 'purchase', delta: '400.00' }] },
+        { id: 's7', food_id: 'f6', list_week: '2026-11-09', location: 'freezer', created_at: 'c6', opened_on: null, pack_no: null, pack_leftover: true, stock_movements: [{ kind: 'purchase', delta: 200 }] },
       ],
       error: null,
     })
@@ -266,10 +267,12 @@ describe('fetchListPurchases', () => {
     // El envase vacío (s4) y el que no es un alimento (s5) no cuentan; s6 es un paquete numerado (fase 54).
     expect(data).toEqual([
       // s1 solo tiene un cambio de sitio: sigue siendo la compra intacta.
-      { itemId: 's1', foodId: 'f1', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c1', grams: 300, openedOn: null, touched: false, moved: true, packed: false },
-      { itemId: 's2', foodId: 'f2', listWeek: '2026-11-16', location: 'freezer', createdAt: 'c2', grams: 150, openedOn: null, touched: true, moved: false, packed: false },
-      { itemId: 's3', foodId: 'f3', listWeek: '2026-11-09', location: 'pantry', createdAt: 'c3', grams: 80, openedOn: '2026-11-10', touched: true, moved: false, packed: false },
-      { itemId: 's6', foodId: 'f6', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c6', grams: 400, openedOn: null, touched: false, moved: false, packed: true },
+      { itemId: 's1', foodId: 'f1', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c1', grams: 300, openedOn: null, touched: false, moved: true, packed: false, leftover: false },
+      { itemId: 's2', foodId: 'f2', listWeek: '2026-11-16', location: 'freezer', createdAt: 'c2', grams: 150, openedOn: null, touched: true, moved: false, packed: false, leftover: false },
+      { itemId: 's3', foodId: 'f3', listWeek: '2026-11-09', location: 'pantry', createdAt: 'c3', grams: 80, openedOn: '2026-11-10', touched: true, moved: false, packed: false, leftover: false },
+      { itemId: 's6', foodId: 'f6', listWeek: '2026-11-09', location: 'fridge', createdAt: 'c6', grams: 400, openedOn: null, touched: false, moved: false, packed: true, leftover: false },
+      // s7 es el resto sin numerar de ese reparto (issue 304): cuenta como comprado, pero ya está guardado.
+      { itemId: 's7', foodId: 'f6', listWeek: '2026-11-09', location: 'freezer', createdAt: 'c6', grams: 200, openedOn: null, touched: false, moved: false, packed: false, leftover: true },
     ])
   })
 

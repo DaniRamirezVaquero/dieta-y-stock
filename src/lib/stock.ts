@@ -58,6 +58,9 @@ export type WeekPurchase = {
   moved: boolean
   // Ya es un paquete numerado de la carnicería (fase 54): no se vuelve a proponer en «Dónde guardar».
   packed?: boolean
+  // Resto sin numerar de un reparto en paquetes ya guardado (issue 304): tampoco se vuelve a proponer, aunque
+  // sigue contando como comprado de su semana.
+  leftover?: boolean
 }
 
 // 'consume' = gasto manual (consumido); 'discard' = tirado; 'adjust' = corrección (sube o baja).
@@ -111,7 +114,7 @@ export async function fetchStock(householdId: string): Promise<Result<StockItem[
 export async function fetchListPurchases(householdId: string, mondays: string[]): Promise<Result<WeekPurchase[]>> {
   const { data, error } = await supabase
     .from('stock_items')
-    .select('id, food_id, list_week, location, created_at, opened_on, pack_no, stock_movements(kind, delta)')
+    .select('id, food_id, list_week, location, created_at, opened_on, pack_no, pack_leftover, stock_movements(kind, delta)')
     .eq('household_id', householdId)
     .in('list_week', mondays)
     .order('created_at')
@@ -135,6 +138,7 @@ export async function fetchListPurchases(householdId: string, mondays: string[])
           touched: row.opened_on !== null || row.stock_movements.some((movement) => movement.kind !== 'purchase' && movement.kind !== 'move'),
           moved: row.stock_movements.some((movement) => movement.kind === 'move'),
           packed: typeof row.pack_no === 'number',
+          leftover: row.pack_leftover === true,
         },
       ]
     }),

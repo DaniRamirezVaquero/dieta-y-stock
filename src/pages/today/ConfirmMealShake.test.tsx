@@ -60,6 +60,14 @@ function setup(url: string, log?: MealLog, { others = [], ...data }: Partial<Day
   render(<RouterProvider router={router} />)
 }
 
+// Guardar una edición sin tocar nada no manda nada (issue 298): cuando el caso mira lo que se
+// manda al guardar, se toca antes el yogur de la merienda.
+async function touchSnack(user: ReturnType<typeof userEvent.setup>) {
+  const field = await screen.findByRole('textbox', { name: /^Yogur natural ·/ })
+  await user.clear(field)
+  await user.type(field, '100')
+}
+
 async function saved(mock: ReturnType<typeof vi.fn>, button: RegExp) {
   await userEvent.click(await screen.findByRole('button', { name: button }))
   await waitFor(() => expect(mock).toHaveBeenCalled())
@@ -133,6 +141,7 @@ describe('ConfirmMealPage · el batido solo cuenta si se marca (fase 46)', () =>
   it('un aviso tocado tarde, con el batido ya tomado en otra comida, no apunta otro', async () => {
     const atLunch: MealConfirmation = { date: DAY, meal: 'lunch', missing: [], logs: [withLine(shake.grams)] }
     setup(`/comida/${DAY}/snack?para=u1&batido=1`, autoLog, { others: [atLunch] })
+    await touchSnack(userEvent.setup())
     const { log } = await saved(mocks.replaceMealConfirmation, /^Guardar cambios/)
     expect(log.detail!.lines[KEY] ?? 0).toBe(0)
   })
@@ -140,6 +149,7 @@ describe('ConfirmMealPage · el batido solo cuenta si se marca (fase 46)', () =>
   it('un aviso tocado tarde, con el batido ya tomado en esta comida, respeta los gramos guardados', async () => {
     const grams = shake.grams + 10
     setup(`/comida/${DAY}/snack?para=u1&batido=1`, withLine(grams))
+    await touchSnack(userEvent.setup())
     const { log } = await saved(mocks.replaceMealConfirmation, /^Guardar cambios/)
     expect(log.detail!.lines[KEY]).toBe(grams)
     expect(screen.queryByText(/incluido\. Guarda para apuntarlo/)).not.toBeInTheDocument()
@@ -155,6 +165,7 @@ describe('ConfirmMealPage · el batido solo cuenta si se marca (fase 46)', () =>
 
   it('editar una comida apuntada sola sin pedirlo no cuela el batido', async () => {
     setup(`/comida/${DAY}/snack?para=yo&editar=1`, autoLog)
+    await touchSnack(userEvent.setup())
     const { log, whey } = await saved(mocks.replaceMealConfirmation, /^Guardar cambios/)
     expect(whey.reduce((sum, line) => sum + line.quantity, 0)).toBe(0)
     expect(log.detail!.lines[KEY]).toBe(0)
@@ -198,6 +209,7 @@ describe('ConfirmMealPage · el batido solo cuenta si se marca (fase 46)', () =>
     setup(`/comida/${DAY}/snack?para=yo&editar=1`, autoLog)
     await choose(user, 'Daniel', 'away')
     await choose(user, 'Daniel', 'eaten')
+    await touchSnack(user)
     const { log, whey } = await saved(mocks.replaceMealConfirmation, /^Guardar cambios/)
     expect(whey.reduce((sum, line) => sum + line.quantity, 0)).toBe(0)
     expect(log.detail!.lines[KEY]).toBe(0)

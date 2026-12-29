@@ -188,6 +188,9 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await expect(page.getByRole('button', { name: 'Comprado', exact: true })).toBeVisible()
   await takeShots(page, 'compra-editor', scheme)
   await page.getByRole('button', { name: 'Congelador' }).click()
+  // Si la fila va «a gusto» el editor abre vacío (issue 305): la cantidad la pone quien compra.
+  const editorQuantity = page.getByLabel('Cantidad', { exact: true })
+  if ((await editorQuantity.inputValue()) === '') await editorQuantity.fill('500')
   await page.getByRole('button', { name: 'Comprado', exact: true }).click()
   await progress(page, 2)
   // La fila queda marcada en «Comprado» y la tienda baja su recuento (o desaparece si era la última).

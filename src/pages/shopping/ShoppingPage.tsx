@@ -31,7 +31,7 @@ import { STORE_ICON } from '@/lib/storeIcons'
 import { deleteFood, fetchFoods, quickFoodDraft, setFoodStore, type Food } from '@/lib/foods'
 import { fetchShoppingMargin } from '@/lib/household'
 import { fetchMercadonaAisles, type MercadonaAisle } from '@/lib/mercadona'
-import { purchaseAmountText, roundPurchase } from '@/lib/purchaseRounding'
+import { purchaseAmountText } from '@/lib/purchaseRounding'
 import { rowKey, SHOPPING_MARGIN_DEFAULT, splitBought, splitFreshWeeks, STORE_ORDER, type ShoppingRow as Row } from '@/lib/shoppingList'
 import { saveFoodSwap } from '@/lib/foodSwaps'
 import { shoppingListFor, shoppingNeedsFor } from '@/lib/shoppingAssemble'
@@ -621,10 +621,15 @@ export function ShoppingPage() {
       }
       return
     }
+    // «A gusto» (sin cantidad en la fila) no se marca a ciegas: inventar los gramos del paso de compra
+    // metería en stock algo que nadie ha comprado (issue 305). Se pide la cantidad en el editor de la fila.
+    if (!row.presence && row.toBuy === null) {
+      setOpenPanel({ key, panel: 'edit' })
+      return
+    }
     // La fila se queda en su sitio, marcada, hasta que pasa la espera.
     setSettling((now) => [...now, key])
-    const proposal = row.toBuy ?? roundPurchase(1, food)
-    if (await buy(row, proposal.grams, food.location)) startSettleTimer(row)
+    if (await buy(row, row.toBuy?.grams ?? 0, food.location)) startSettleTimer(row)
     else cancelSettling(key)
   }
 

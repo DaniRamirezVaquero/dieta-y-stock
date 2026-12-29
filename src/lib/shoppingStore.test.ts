@@ -83,6 +83,22 @@ describe('storeLines', () => {
     expect(lines[0]).toMatchObject({ butcher: true, listWeek: MONDAY })
   })
 
+  // Issue 304: guardar 400 g en un paquete de 200 g deja un resto sin numerar de 200 g en el congelador.
+  // Al reentrar no se propone reempaquetarlo para la misma comida: ese resto ya quedó guardado.
+  it('no propone el resto sin numerar de un reparto en paquetes ya guardado', () => {
+    const butcher = makeFood('f3', 'Muslo de pollo', 110, 23, 0, 1.5, { store: 'butcher' as const, location: 'fridge' as const })
+    const lines = storeLines({
+      purchases: [
+        purchase({ itemId: 'paquete', foodId: 'f3', location: 'freezer', grams: 200, packed: true }),
+        purchase({ itemId: 'resto', foodId: 'f3', location: 'freezer', grams: 200, leftover: true }),
+      ],
+      foods: new Map([...foods, ['f3', butcher]]),
+      needs: needsOf([need('f3', '2026-11-30')]),
+      today: TODAY,
+    })
+    expect(lines).toEqual([])
+  })
+
   it('una compra ya movida de sitio sigue apareciendo', () => {
     const lines = storeLines({ purchases: [purchase({ location: 'freezer' })], foods, needs: needsOf([]), today: TODAY })
     expect(lines).toHaveLength(1)

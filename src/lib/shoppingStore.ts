@@ -52,7 +52,7 @@ export function storeLines(input: {
   const lines: StoreLine[] = []
   for (const purchase of purchases) {
     const food = foods.get(purchase.foodId)
-    if (!food || purchase.touched || purchase.packed || todayISO(new Date(purchase.createdAt)) !== today) continue
+    if (!food || purchase.touched || purchase.packed || purchase.leftover || todayISO(new Date(purchase.createdAt)) !== today) continue
     // Lo que se compra en su semana se usa dentro de ella; el resto, desde el primer día de la lista.
     const need =
       food.keeping === 'weekly' ? needs.byWeek.get(purchase.listWeek)?.get(food.id) : needs.needs.get(food.id)

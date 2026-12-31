@@ -110,6 +110,34 @@ describe('StockPage', () => {
     expect(within(row).getByText('nevera y congelador')).toBeInTheDocument()
   })
 
+  it('lo recién comprado no hereda el aviso: la fila dice cuánto es lo abierto (#306)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-04T12:00:00') })
+    mocks.fetchFoods.mockResolvedValue(ok([{ ...FOODS.salmon, openDays: 2 }]))
+    mocks.fetchStock.mockResolvedValue(
+      ok([
+        item({ id: 'a', foodId: FOODS.salmon.id, quantity: 320, openedOn: '2026-11-03' }),
+        item({ id: 'b', foodId: FOODS.salmon.id, quantity: 400 }),
+      ]),
+    )
+    setup()
+
+    const row = await screen.findByRole('link', { name: /Salmón/ })
+    expect(within(row).getByText('720 g')).toBeInTheDocument()
+    expect(within(row).getByText('Abierto ayer: 320 g · gástalo mañana')).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('si todo lo que hay es lo abierto, el aviso no repite la cantidad', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-04T12:00:00') })
+    mocks.fetchFoods.mockResolvedValue(ok([{ ...FOODS.salmon, openDays: 2 }]))
+    mocks.fetchStock.mockResolvedValue(ok([item({ id: 'a', foodId: FOODS.salmon.id, quantity: 320, openedOn: '2026-11-03' })]))
+    setup()
+
+    const row = await screen.findByRole('link', { name: /Salmón/ })
+    expect(within(row).getByText('Abierto ayer · gástalo mañana')).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
   it('buscar muestra todos los sitios, quita el filtro y se acuerda del texto', async () => {
     const view = setup()
     await screen.findByText('Pechuga de pollo')

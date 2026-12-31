@@ -92,7 +92,7 @@ export function MorePage() {
         {!summary && <PersonSummarySkeleton height={lastHeight()} />}
         {selectedMember && summary && (
           <div ref={keepHeight}>
-            {canSeeProgress(selectedMember, auth.session.user.id) ? <PersonSummary member={selectedMember} profile={selectedProfile} measurements={selectedMeasurements} activity={summary.activity} periods={summary.periods} today={today} canEdit={canEdit} /> : <PrivateSummary member={selectedMember} />}
+            {canSeeProgress(selectedMember, auth.session.user.id) ? <PersonSummary member={selectedMember} profile={selectedProfile} measurements={selectedMeasurements} activity={summary.activity} periods={summary.periods} today={today} canEdit={canEdit} own={selectedMember.userId === auth.session.user.id} /> : <PrivateSummary member={selectedMember} />}
           </div>
         )}
       </>}

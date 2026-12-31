@@ -26,6 +26,8 @@ type Props = {
   // Verdadero si el veredicto habla de recomposición (la cintura o el % graso bajan con el peso quieto).
   recomposition: boolean
   canEdit: boolean
+  // Falso cuando el admin mira la de otra persona.
+  own?: boolean
   onProfileChange: (changes: KcalProfileChange) => void
   // Avisa de si hay una propuesta que decidir (lo anuncia la entrada a «Cómo ha ido»).
   onReady?: (ready: boolean) => void
@@ -74,6 +76,7 @@ function Formula({ proposal }: { proposal: KcalProposal }) {
 }
 
 type ReadyProps = {
+  own?: boolean
   // Dónde se ve y se quita lo aceptado.
   profileHref?: string
   proposal: KcalProposal
@@ -87,12 +90,12 @@ type ReadyProps = {
   note?: string
 }
 
-export function KcalProposalReady({ profileHref, proposal, today, saving, error, onAccept, onDecline, stacked = false, note }: ReadyProps) {
+export function KcalProposalReady({ own = true, profileHref, proposal, today, saving, error, onAccept, onDecline, stacked = false, note }: ReadyProps) {
   return (
     <Card>
       <CardTitle>Propuesta de ajuste</CardTitle>
       <p>
-        Con lo que has comido y cómo cambia tu peso, tu gasto real ronda las <b className="tabular-nums">{kcal(proposal.spendKcal)} kcal</b>.
+        {own ? 'Con lo que has comido y cómo cambia tu peso, tu' : 'Con lo que ha comido y cómo cambia su peso, su'} gasto real ronda las <b className="tabular-nums">{kcal(proposal.spendKcal)} kcal</b>.
       </p>
       <Formula proposal={proposal} />
       <div className="flex flex-col items-start gap-0.5">
@@ -141,7 +144,7 @@ export function KcalProposalReady({ profileHref, proposal, today, saving, error,
 
 // «Propuesta de ajuste» (fase 43 E): cada 14 días como mucho, con 21 días de tendencia y casi todas las comidas apuntadas.
 // Nada cambia solo: «Usar» deja la corrección en el perfil (con su fecha) y «Ahora no» la aparca hasta la siguiente ventana.
-export function KcalProposalCard({ canEdit, onReady, ...input }: Props) {
+export function KcalProposalCard({ canEdit, own = true, onReady, ...input }: Props) {
   const { state, pending, saving, error, accept, decline } = useKcalProposal({ ...input, enabled: canEdit })
   const { profile, today } = input
   const ready = canEdit && !pending && state.kind === 'ready'
@@ -178,22 +181,22 @@ export function KcalProposalCard({ canEdit, onReady, ...input }: Props) {
         // Con corrección, la fecha ya va en su fila.
         return correction !== 0 ? null : <NoteRow icon={Pause} title="Propuesta de kcal aparcada" detail={`La siguiente llega como pronto el ${formatDayRecent(state.nextOn, today)}.`} />
       case 'moreWeighIns':
-        return <NoteRow icon={Scale} title="Pésate más días para poder proponerte algo" detail={`${state.weighIns} de ${state.needed} pesajes en los últimos 21 días.`} />
+        return <NoteRow icon={Scale} title={own ? 'Pésate más días para poder proponerte algo' : 'Faltan pesajes para poder proponer algo'} detail={`${state.weighIns} de ${state.needed} pesajes en los últimos 21 días.`} />
       case 'moreDays':
         return (
           <NoteRow
             icon={Utensils}
-            title="Registra más días para poder proponerte algo"
+            title={own ? 'Registra más días para poder proponerte algo' : 'Faltan días apuntados para poder proponer algo'}
             detail={`${state.logged} de ${state.window} días completos; hacen falta ${state.needed}.`}
           />
         )
       case 'fits':
-        return <NoteRow icon={Check} title="Tu objetivo encaja con tu gasto real" detail="No hay nada que cambiar por ahora." />
+        return <NoteRow icon={Check} title={own ? 'Tu objetivo encaja con tu gasto real' : 'Su objetivo encaja con su gasto real'} detail="No hay nada que cambiar por ahora." />
       case 'recomposition':
-        return <NoteRow icon={Info} title="No te proponemos bajar kcal" detail="El peso apenas baja, pero tu cuerpo sí cambia: mira la cintura." />
+        return <NoteRow icon={Info} title={own ? 'No te proponemos bajar kcal' : 'No proponemos bajar kcal'} detail={`El peso apenas baja, pero ${own ? 'tu' : 'su'} cuerpo sí cambia: mira la cintura.`} />
       case 'ready': {
         const { proposal } = state
-        return <KcalProposalReady profileHref={profilePath(input.userId)} proposal={proposal} today={today} saving={saving} error={error} onAccept={() => void accept(proposal)} onDecline={() => void decline()} />
+        return <KcalProposalReady own={own} profileHref={profilePath(input.userId)} proposal={proposal} today={today} saving={saving} error={error} onAccept={() => void accept(proposal)} onDecline={() => void decline()} />
       }
       default:
         return null

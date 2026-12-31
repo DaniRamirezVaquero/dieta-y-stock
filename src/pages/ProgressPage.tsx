@@ -64,7 +64,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
   const reviewedOn = useReviewedOn(householdId, userId, ownPhotos)
   const [draft] = useState(() => (ownPhotos ? loadReviewDraft(userId, todayISO()) : null))
   const member = members.find((item) => item.userId === userId)
-  const progress = useMemo(() => buildProgressView(profile, measurements, activity, periods, today, new Date(`${today}T12:00:00`)), [profile, measurements, activity, periods, today])
+  const progress = useMemo(() => buildProgressView(profile, measurements, activity, periods, today, new Date(`${today}T12:00:00`), userId === meId), [profile, measurements, activity, periods, today, userId, meId])
   const groups = useMemo(() => measureGroups(measurements, profile?.goal ?? null), [measurements, profile])
   if (!member) return <Navigate to={ROUTES.more} replace />
   // #339: quien no comparte su progreso no se ve ni con el enlace directo.
@@ -117,7 +117,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
           onChange={onView}
         />
         {tab === 'comida' ? (
-          <FoodTab householdId={householdId} userId={userId} name={member.displayName} person={person} today={today} activity={activity} shakeFoodId={profile?.shakeFoodId ?? null} />
+          <FoodTab householdId={householdId} userId={userId} name={member.displayName} own={userId === meId} person={person} today={today} activity={activity} shakeFoodId={profile?.shakeFoodId ?? null} />
         ) : (
           <>
           <VerdictCard verdict={progress.verdict} rate={progress.rate} />
@@ -146,6 +146,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
             today={today}
             recomposition={progress.verdict.kind === 'recomposition'}
             canEdit={canEdit}
+            own={userId === meId}
             onReady={setProposalReady}
             onProfileChange={(changes) => setProfile((current) => (current ? { ...current, ...changes } : current))}
           />
@@ -186,7 +187,9 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
           <h2 className="pt-[18px] text-section">Medidas</h2>
           {groups.length === 0 ? (
             <Card>
-              <p className="text-body text-muted-foreground">Aún no hay medidas. Apunta tu peso de hoy o añade la de tu última sesión.</p>
+              <p className="text-body text-muted-foreground">
+                {userId === meId ? 'Aún no hay medidas. Apunta tu peso de hoy o añade la de tu última sesión.' : 'Aún no hay medidas. Se apuntan con el peso de hoy o añadiendo la de la última sesión.'}
+              </p>
             </Card>
           ) : (
             <MeasureCards

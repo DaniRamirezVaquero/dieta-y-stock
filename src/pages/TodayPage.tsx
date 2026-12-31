@@ -153,6 +153,7 @@ export function TodayPage() {
   const today = todayISO(now)
   const requested = params.get(DAY_PARAM) ?? ''
   const date = isValidISODate(requested) ? requested : today
+  const badDate = requested !== '' && !isValidISODate(requested)
   const loadedDay = useDayPortions(householdId, date, { live: true })
   const dayDirection = useSlideDirection(date)
   const takenShakes = useShakeMarks(householdId, date)
@@ -394,6 +395,11 @@ export function TodayPage() {
         subtitle={dietLabel ?? (day.status === 'loading' ? <TodaySubtitleSkeleton /> : undefined)}
         action={<DayNav date={date} today={today} scope={scope} />}
       />
+      {badDate && (
+        <p role="status" className="mb-2 text-body text-muted-foreground">
+          La fecha del enlace no es válida. Se muestra hoy.
+        </p>
+      )}
       {contentReady && inviteCode && (
         <Card className="mb-2">
           <CardTitle>Invita a tu pareja</CardTitle>

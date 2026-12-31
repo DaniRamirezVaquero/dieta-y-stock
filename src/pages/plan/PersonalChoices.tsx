@@ -65,7 +65,7 @@ function PersonChoice({ meal, person, busy, onChoosePerson, optionInfo, ref }: P
   )
 }
 
-// «Distinta para cada uno»: bajo la elección de la casa, una por persona. Solo si hay algo que elegir y más de una
+// «Elegir una para cada uno»: bajo la elección de la casa, una por persona. Solo si hay algo que elegir y más de una
 // persona; queda abierto mientras alguien coma otra cosa.
 export function PersonalChoices(props: PersonalChoicesProps) {
   const { meal, people, busy, house } = props
@@ -146,7 +146,7 @@ export function PersonalChoices(props: PersonalChoicesProps) {
             }}
           >
             <Users strokeWidth={1.9} aria-hidden />
-            Distinta para cada uno
+            Elegir una para cada uno
           </Button>
         )}
         {open && (

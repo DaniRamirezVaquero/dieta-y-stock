@@ -362,7 +362,7 @@ describe('PendingPage', () => {
     await vi.waitFor(() => expect(mocks.fetchDayData.mock.calls.length).toBeGreaterThan(calls))
     await vi.waitFor(() => expect(screen.queryByText('Para hoy')).not.toBeInTheDocument())
     expect(await screen.findByText('Todo al día')).toBeInTheDocument()
-    expect(screen.getAllByRole('status')[0]).toHaveTextContent('Salmón pasado a la nevera.')
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('En la nevera: Salmón.')
   })
 
   it('el aviso de descongelar no es una región «status» y es una lista sin tinte de aviso', async () => {

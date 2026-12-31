@@ -164,14 +164,16 @@ export function macrosText(macros: Pick<OptionMacros, 'protein' | 'kcal'>): stri
 // «hay en casa» / «falta pollo» / «falta pollo (30 g)» / «falta pollo y 2 más» / «casi: faltan 30 g de pollo».
 export function stockText(stock: OptionStock): string {
   if (stock.state === 'ok') return 'hay en casa'
-  const [name, ...rest] = stock.names
+  const [first, ...rest] = stock.names
+  // A media frase: «falta manzana», no «falta Manzana».
+  const name = first.charAt(0).toLowerCase() + first.slice(1)
   const more = rest.length === 0 ? '' : ` y ${rest.length} más`
   if (stock.state === 'near') {
     const verb = stock.shortG === 1 ? 'falta' : 'faltan'
-    return `casi: ${verb} ${stock.shortG} g de ${name.charAt(0).toLowerCase()}${name.slice(1)}${more}`
+    return `casi: ${verb} ${stock.shortG} g de ${name}${more}`
   }
-  const first = stock.shortG ? `${name} (${stock.shortG} g)` : name
-  return `falta ${first}${more}`
+  const amount = stock.shortG ? `${name} (${stock.shortG} g)` : name
+  return `falta ${amount}${more}`
 }
 
 // Aviso corto de lo que queda muy por debajo de lo que le toca a la comida; null si está en rango.

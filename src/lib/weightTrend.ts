@@ -146,17 +146,20 @@ export type VerdictInput = {
   changeOn: string | null
   today: string
   recomposition: Recomposition | null
+  // Falso cuando lo lee otra persona (la pareja, el admin o el nutricionista): se habla en tercera persona.
+  own?: boolean
 }
 
-function shortDetail(rate: Extract<WeeklyRate, { status: 'short' }>): string {
+function shortDetail(rate: Extract<WeeklyRate, { status: 'short' }>, own: boolean): string {
   const { reason } = rate
   if (reason.kind === 'stale') {
-    return `Tu último pesaje es del ${Number(reason.lastDay.slice(8))}/${Number(reason.lastDay.slice(5, 7))}. Pésate hoy para ver el ritmo.`
+    const last = `${Number(reason.lastDay.slice(8))}/${Number(reason.lastDay.slice(5, 7))}`
+    return own ? `Tu último pesaje es del ${last}. Pésate hoy para ver el ritmo.` : `Su último pesaje es del ${last}. Con uno reciente se verá el ritmo.`
   }
   if (reason.kind === 'history') {
-    return `Llevas ${reason.days} ${reason.days === 1 ? 'día' : 'días'} desde el primer pesaje; el ritmo sale a partir de ${RATE_WINDOW_DAYS}.`
+    return `${own ? 'Llevas' : 'Lleva'} ${reason.days} ${reason.days === 1 ? 'día' : 'días'} desde el primer pesaje; el ritmo sale a partir de ${RATE_WINDOW_DAYS}.`
   }
-  return `${rate.weighIns} de ${RATE_MIN_WEIGHINS} pesajes en ${RATE_WINDOW_DAYS} días. Pésate cada mañana en las mismas condiciones.`
+  return `${rate.weighIns} de ${RATE_MIN_WEIGHINS} pesajes en ${RATE_WINDOW_DAYS} días. ${own ? 'Pésate' : 'Conviene pesarse'} cada mañana en las mismas condiciones.`
 }
 
 const pct = (value: number) => `${formatSigned(value, 2)} %/sem`
@@ -179,15 +182,18 @@ function recompositionTitle(signal: Recomposition): string {
 }
 
 export function progressVerdict(input: VerdictInput): Verdict {
-  const { rate, expected, adjustmentPct, changeOn, today, recomposition } = input
+  const { rate, expected, adjustmentPct, changeOn, today, recomposition, own = true } = input
+  const your = own ? 'tu' : 'su'
+  const Your = own ? 'Tu' : 'Su'
   if (rate.trendKg === null) {
-    return { kind: 'noData', title: 'Aún no hay pesajes', detail: 'Apunta tu peso de hoy para empezar.', tone: 'neutral' }
+    return { kind: 'noData', title: 'Aún no hay pesajes', detail: own ? 'Apunta tu peso de hoy para empezar.' : 'Con el primer peso apuntado se empieza.', tone: 'neutral' }
   }
   if (rate.status === 'short') {
     return {
       kind: 'short',
-      title: 'Aún faltan datos para ver el ritmo',
-      detail: shortDetail(rate),
+      // Con meses de historial pero sin pesajes recientes, «aún faltan datos» sonaba a que no había ninguno.
+      title: rate.reason.kind === 'history' ? 'Aún faltan datos para ver el ritmo' : 'Faltan pesajes recientes para ver el ritmo',
+      detail: shortDetail(rate, own),
       tone: 'neutral',
     }
   }
@@ -205,12 +211,12 @@ export function progressVerdict(input: VerdictInput): Verdict {
     return {
       kind: 'tooFast',
       title: 'Va más rápido de lo previsto',
-      detail: `${pct(actual)}. Perder más de un 1 % a la semana se lleva músculo. Coméntalo con tu nutricionista y revisa que estés apuntando todo lo que comes.`,
+      detail: `${pct(actual)}. Perder más de un 1 % a la semana se lleva músculo. ${own ? 'Coméntalo con tu nutricionista y revisa que estés apuntando todo lo que comes.' : 'Conviene comentarlo con el nutricionista y revisar que se apunte todo lo que come.'}`,
       tone: 'warning',
     }
   }
   if (expected === null) {
-    return { kind: 'noGoal', title: 'Rellena tu perfil para comparar con tu objetivo', detail: `Tu ritmo: ${rateText(rate)}.`, tone: 'neutral' }
+    return { kind: 'noGoal', title: own ? 'Rellena tu perfil para comparar con tu objetivo' : 'Falta el perfil para comparar con su objetivo', detail: `${Your} ritmo: ${rateText(rate)}.`, tone: 'neutral' }
   }
   // Sin ajuste se mantiene: manda la banda de ±0,15 %/semana.
   const goal = adjustmentPct === 0 || expected.pctPerWeek === 0 ? null : expected
@@ -227,17 +233,17 @@ export function progressVerdict(input: VerdictInput): Verdict {
   }
   const going = actual > 0 ? 'subiendo' : 'bajando'
   if (!goal) {
-    if (within) return { kind: 'stable', title: 'Estable', detail: `${pct(actual)}. Tu objetivo es mantener el peso.`, tone: 'neutral' }
-    return { kind: 'faster', title: `Estás ${going}, y tu objetivo es mantenerte`, detail: `${pct(actual)}.`, tone: 'neutral' }
+    if (within) return { kind: 'stable', title: 'Estable', detail: `${pct(actual)}. ${Your} objetivo es mantener el peso.`, tone: 'neutral' }
+    return { kind: 'faster', title: own ? `Estás ${going}, y tu objetivo es mantenerte` : `Está ${going}, y su objetivo es mantenerse`, detail: `${pct(actual)}.`, tone: 'neutral' }
   }
-  const expectedLine = `Tu objetivo (${formatSigned(adjustmentPct, 0)} %) espera unos ${kg(goal.kgPerWeek)}.`
-  if (within) return { kind: 'onTrack', title: 'Vas al ritmo de tu objetivo', detail: expectedLine, tone: 'neutral' }
+  const expectedLine = `${Your} objetivo (${formatSigned(adjustmentPct, 0)} %) espera unos ${kg(goal.kgPerWeek)}.`
+  if (within) return { kind: 'onTrack', title: `${own ? 'Vas' : 'Va'} al ritmo de ${your} objetivo`, detail: expectedLine, tone: 'neutral' }
   // Ir en sentido contrario no es «ir lento»: se dice hacia dónde va y hacia dónde quería ir.
   const opposite = actual * expectedPct < 0 && !flat
   return {
     kind: lagging ? 'slower' : 'faster',
     title: opposite
-      ? `Estás ${going}, y tu objetivo es ${expectedPct < 0 ? 'bajar' : 'subir'}`
+      ? `${own ? 'Estás' : 'Está'} ${going}, y ${your} objetivo es ${expectedPct < 0 ? 'bajar' : 'subir'}`
       : lagging ? 'Va más lento de lo previsto' : 'Va más rápido de lo previsto',
     detail: expectedLine,
     tone: 'neutral',

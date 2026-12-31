@@ -30,6 +30,7 @@ export function buildProgressView(
   periods: readonly TargetPeriod[],
   today: string,
   now: Date,
+  own = true,
 ): ProgressView {
   const series = trendSeries(dailyWeights(measurements))
   const rate = weeklyRate(series, today)
@@ -48,6 +49,7 @@ export function buildProgressView(
     changeOn: latestDay(profile ? lastObjectiveChange(periods, profile.userId, today) : null, correction !== 0 ? (profile?.kcalCorrectionOn ?? null) : null),
     today,
     recomposition: recompositionSignal(measurements),
+    own,
   })
   return { series, rate, verdict, expectedKgPerWeek: expected?.kgPerWeek ?? null }
 }

@@ -38,7 +38,7 @@ describe('MorePage', () => {
     const link = await screen.findByRole('link', { name: 'Progreso de Daniel' })
     expect(link).toHaveAttribute('href', '/mas/progreso?persona=u1')
     expect(link).toHaveTextContent('80 kg de tendencia')
-        expect(link).toHaveTextContent('Aún faltan datos')
+        expect(link).toHaveTextContent('Faltan pesajes recientes')
   })
 
   it('enlaza al perfil y objetivo de quien se ve', async () => {

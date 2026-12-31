@@ -1,25 +1,24 @@
-import { useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
-import { Field } from '@/components/Field'
 import { CookingCardSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { PersonDot } from '@/components/PersonDot'
 import { ShownQuantityText } from '@/components/ShownQuantityText'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
-import { buildCookingCard, potGrams, type CookingCard } from '@/lib/cookingCard'
+import { buildCookingCard, type CookingCard } from '@/lib/cookingCard'
 import { isValidISODate, todayISO } from '@/lib/dates'
 import { mealUsage } from '@/lib/mealConsumption'
-import { formatDecimal, parseDecimal } from '@/lib/decimal'
 import { cn } from '@/lib/utils'
 import { MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import type { MenuEntry } from '@/lib/dayMenu'
 import type { DayPortions } from '@/lib/dayPortions'
 import { mealGroups, personEntry } from '@/lib/dayView'
+import { buildServingSplit, type ServingSplit } from '@/lib/servingShares'
 import { stockNotices } from '@/lib/stockView'
 import { editDishPath, foodPath, ROUTES, DAY_PARAM, scopeFrom, withScope } from '@/routes/paths'
+import { ServingCard } from './serving/ServingCard'
 import { StockNotices } from './StockNotices'
 import type { DayPerson, DayState } from './useDayPortions'
 import { useDayPortions } from './useDayPortions'
@@ -29,7 +28,7 @@ const DAY_FORMAT = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'num
 const LOAD_FAILED = 'No se ha podido cargar la ficha. Inténtalo de nuevo.'
 const NO_RECIPE = 'Esta comida no tiene receta.'
 const NO_TARGETS = 'Falta el perfil o una medida de alguien para calcular las cantidades.'
-const POT_DINERS = 2
+const SHARED_DINERS = 2
 
 // Vuelve a «Hoy» en ese día y con la vista desde la que se abrió la ficha.
 function useTodayLink(date: string): string {
@@ -38,60 +37,12 @@ function useTodayLink(date: string): string {
 }
 const dayText = (date: string) => DAY_FORMAT.format(new Date(`${date}T12:00:00`)).replace(/[.,]/g, '')
 
-type PotProps = { share: Array<{ userId: string; pct: number }>; people: DayPerson[] }
-
-// Reparto de la olla: el porcentaje de cada uno y, escribiendo el peso, los gramos que le tocan.
-function PotCard({ share, people, apart }: PotProps & { apart: boolean }) {
-  const [weight, setWeight] = useState('')
-  const total = parseDecimal(weight)
-  const grams = total !== null && total > 0 ? potGrams(total, share) : null
-  const personOf = (userId: string) => people.find((item) => item.member.userId === userId) as DayPerson
-
-  return (
-    <Card>
-      <CardTitle>Reparto de la olla</CardTitle>
-      <p className="text-label font-normal text-muted-foreground">
-        Reparto según lo que come cada uno{apart ? ', sin contar lo que va aparte' : ''}.
-      </p>
-      <Field
-        label="Peso de la comida cocinada, sin la olla (g)"
-        placeholder="Ej. 1850"
-        inputMode="decimal"
-        autoComplete="off"
-        className="tabular-nums"
-        value={weight}
-        onChange={(event) => setWeight(event.target.value)}
-      />
-      <ul className="flex flex-col gap-2">
-        {share.map((item, index) => {
-          const { member, person } = personOf(item.userId)
-          return (
-            <li key={item.userId} className="flex min-h-11 items-center justify-between gap-2">
-              <PersonDot name={member.displayName} person={person} />
-              <span className="text-quantity tabular-nums">
-                {item.pct}
-                <small className="text-label font-normal text-muted-foreground"> %</small>
-                {grams && (
-                  <span className="ml-3">
-                    {formatDecimal(grams[index].grams, 0)}
-                    <small className="text-label font-normal text-muted-foreground"> g</small>
-                  </span>
-                )}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-    </Card>
-  )
-}
-
 type Cook = DayPerson & { portions: DayPortions }
-type Recipe = { optionId: string; card: CookingCard; cooks: Cook[]; changes: CookChanges[] }
+type Recipe = { optionId: string; card: CookingCard; split: ServingSplit; cooks: Cook[]; changes: CookChanges[] }
 
-// Ingredientes, pasos y reparto de la olla de una opción, para quienes la comen.
+// Ingredientes, pasos y cómo repartir una opción, para quienes la comen.
 function RecipeCards({ recipe }: { recipe: Recipe }) {
-  const { card, cooks, changes } = recipe
+  const { card, split, cooks, changes } = recipe
   const notices = cookNotices(changes)
   const location = useLocation()
   // «Atrás» en la ficha del alimento vuelve aquí.
@@ -166,7 +117,16 @@ function RecipeCards({ recipe }: { recipe: Recipe }) {
           </div>
         ))}
       </Card>
-      {cooks.length >= POT_DINERS && <PotCard share={card.potShare} people={cooks} apart={notices.length > 0} />}
+      {cooks.length >= SHARED_DINERS && (
+        <ServingCard
+          dishKey={recipe.optionId || card.steps[0]?.dishId || ''}
+          dishNames={card.steps.map((group) => group.dish)}
+          split={split}
+          share={card.potShare}
+          people={cooks}
+          apart={notices.length > 0}
+        />
+      )}
     </>
   )
 }
@@ -184,8 +144,10 @@ function CookingCardContent({ day, date, meal }: ContentProps) {
       const cooks = group.people.filter((item): item is Cook => item.portions !== null)
       if (cooks.length === 0) return []
       const entries = cooks.map((cook) => personEntry(group.entry, cook, day.catalog))
-      const card = buildCookingCard(group.entry, cooks.map((item) => item.portions), day.catalog, entries)
-      return [{ optionId: group.entry.option?.id ?? '', card, cooks, changes: cookChanges(cooks, entries, day.catalog) }]
+      const portions = cooks.map((item) => item.portions)
+      const card = buildCookingCard(group.entry, portions, day.catalog, entries)
+      const split = buildServingSplit(group.entry, portions, day.catalog, entries)
+      return [{ optionId: group.entry.option?.id ?? '', card, split, cooks, changes: cookChanges(cooks, entries, day.catalog) }]
     })
   // Con todos fuera sigue habiendo receta (la de lo que comería cada uno): lo que falta son cantidades para alguien.
   const atHome = mealGroups(day, meal)
@@ -204,7 +166,7 @@ function CookingCardContent({ day, date, meal }: ContentProps) {
 
   const single = recipes.length === 1
   const total = recipes.reduce((sum, recipe) => sum + recipe.cooks.length, 0)
-  const diners = total === POT_DINERS ? 'los 2' : String(total)
+  const diners = total === SHARED_DINERS ? 'los 2' : String(total)
 
   return (
     <>

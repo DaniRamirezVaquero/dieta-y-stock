@@ -237,6 +237,8 @@ export function validateMeasurement(draft: MeasurementDraft, today: string): Res
   if (draft.measuredOn > today) return failure('La fecha no puede ser futura.')
   if (!Number.isFinite(draft.weightKg)) return failure('Apunta el peso.')
   if (!inRange(draft.weightKg, WEIGHT_KG)) return failure(`El peso va de ${WEIGHT_KG.min} a ${WEIGHT_KG.max} kg.`)
+  // La columna es numeric(5,2): un tercer decimal se redondearía sin decirlo.
+  if (Math.abs(draft.weightKg * 100 - Math.round(draft.weightKg * 100)) > 1e-6) return failure('El peso admite hasta 2 decimales.')
 
   for (const [field, rule] of Object.entries(OPTIONAL_RANGES) as [keyof typeof OPTIONAL_RANGES, (typeof OPTIONAL_RANGES)[keyof typeof OPTIONAL_RANGES]][]) {
     const value = draft[field]

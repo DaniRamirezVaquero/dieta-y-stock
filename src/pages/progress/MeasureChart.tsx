@@ -28,6 +28,7 @@ export function MeasureChart({ metric, points, second = [], revisions, today, na
   const scale = makeScale(first.day, last.day, every.map((point) => point.value))
   const color = person === 1 ? 'stroke-person-1' : 'stroke-person-2'
   const unit = UNIT_ARIA[metric.unit]
+  const count = (total: number) => `${total} ${total === 1 ? 'medida' : 'medidas'}`
   return (
     <>
     {unit && <p className="text-label font-normal text-muted-foreground">En {unit}</p>}
@@ -39,8 +40,8 @@ export function MeasureChart({ metric, points, second = [], revisions, today, na
       digits={metric.digits}
       ariaLabel={
         second.length > 0
-          ? `${metric.title} de ${name}, derecho e izquierdo: ${points.length} medidas del derecho y ${second.length} del izquierdo`
-          : `${metric.title} de ${name}: ${points.length} medidas, de ${formatDecimal(first.value, metric.digits)} a ${formatDecimal(last.value, metric.digits)}${unit ? ` ${unit}` : ''}`
+          ? `${metric.title} de ${name}, derecho e izquierdo: ${count(points.length)} del derecho y ${second.length} del izquierdo`
+          : `${metric.title} de ${name}: ${count(points.length)}, ${points.length === 1 ? '' : `de ${formatDecimal(first.value, metric.digits)} a `}${formatDecimal(last.value, metric.digits)}${unit ? ` ${unit}` : ''}`
       }
     >
       {segments.map((segment) =>

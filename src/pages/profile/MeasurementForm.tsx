@@ -124,7 +124,8 @@ export function MeasurementForm({ initial, defaultSource, today, history = [], o
 
   return (
     <Card>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      {/* El error era de lo que había escrito antes: al cambiar un campo se quita (no convive con el aviso de fecha futura). */}
+      <form onSubmit={handleSubmit} onChange={() => setError(null)} className="flex flex-col gap-3">
         <Field
           label="Fecha"
           type="date"

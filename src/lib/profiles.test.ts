@@ -142,6 +142,7 @@ describe('profiles', () => {
       [{ measuredOn: '2026-11-02' }, 'La fecha no puede ser futura.'],
       [{ weightKg: Number.NaN }, 'Apunta el peso.'],
       [{ weightKg: 15 }, 'El peso va de 20 a 350 kg.'],
+      [{ weightKg: 78.125 }, 'El peso admite hasta 2 decimales.'],
       [{ bodyFatPct: 80 }, 'El % de grasa va de 2 a 75 %.'],
       [{ visceralFat: 70 }, 'La grasa visceral va de 1 a 59.'],
       [{ notes: 'x'.repeat(201) }, 'Las notas admiten hasta 200 caracteres.'],

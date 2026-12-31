@@ -14,7 +14,7 @@ import { parseDecimal } from '@/lib/decimal'
 import { GIRTH_FIELDS, type GirthKey } from '@/lib/girths'
 import { formatNumber } from '@/lib/nutrition'
 import { compressImage } from '@/lib/imageCompress'
-import { saveMeasurement, saveNextReview, validateMeasurement, WEIGHT_KG, type Measurement } from '@/lib/profiles'
+import { saveMeasurement, saveNextReview, validateMeasurement, WEIGHT_KG, type Measurement, type Profile } from '@/lib/profiles'
 import { POSE_INLINE, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
 import { linkDayPhotos, savePhoto } from '@/lib/progressPhotosData'
 import { useJumpConfirm } from '@/lib/useJumpConfirm'
@@ -22,6 +22,7 @@ import { clearReviewDraft, loadReviewDraft, saveReviewDraft, type ReviewStep as 
 import {
   buildReviewDraft,
   defaultNextReview,
+  emptyReviewChoice,
   lastDevice,
   type GirthsInput,
   type ReviewDevice,
@@ -73,6 +74,7 @@ type WizardProps = {
   userId: string
   today: string
   name: string
+  profile: Profile | null
   measurements: Measurement[]
   onMeasurement: (saved: Measurement) => void
 }
@@ -87,7 +89,7 @@ function Steps({ step }: { step: Step }) {
   )
 }
 
-function ReviewWizard({ householdId, userId, today, name, measurements, onMeasurement }: WizardProps) {
+function ReviewWizard({ householdId, userId, today, name, profile, measurements, onMeasurement }: WizardProps) {
   const navigate = useNavigate()
   // El borrador de hoy, si se salió a medias. Si la medida que guardó ya no existe, se empieza de ella en blanco.
   const [draft] = useState(() => loadReviewDraft(userId, today))
@@ -258,24 +260,30 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     }
   }
 
-  async function finish(to: string) {
+  function leave(to: string) {
+    finished.current = true
+    clearReviewDraft(userId)
+    void navigate(to)
+  }
+
+  async function finish(to: string, day: string | null = nextOn || null) {
     setBusy(true)
     setError(null)
-    const { error: failure } = await saveNextReview(householdId, userId, nextOn || null)
+    const { error: failure } = await saveNextReview(householdId, userId, day)
     setBusy(false)
     if (failure) {
       setError(failure.message)
       return
     }
-    finished.current = true
-    clearReviewDraft(userId)
-    void navigate(to)
+    leave(to)
   }
 
   const subtitle = step === 'done' ? formatDayInline(today) : `Paso ${STEP_INDEX[step]} de 3 · ${step === 'girths' ? 'solo lo que midas' : formatDayInline(today)}`
 
   const previous = PREVIOUS_STEP[step]
   const balanceDone = reviewedOn?.includes(today) ?? false
+  // Sin medida ni fotos, la revisión no se da por hecha: la fecha solo se mueve si se elige.
+  const emptyChoice = !measuresSaved && photosDone.length === 0 ? emptyReviewChoice(profile, today) : null
   const girthsSaved = GIRTH_FIELDS.filter(({ key }) => girths[key].trim() !== '').length
   const scaleSaved = Object.values(tanita).some((value) => value.trim() !== '')
   const measuresSummary = [scaleSaved ? 'Báscula' : null, girthsSaved ? `${girthsSaved} ${girthsSaved === 1 ? 'perímetro' : 'perímetros'}` : null]
@@ -387,7 +395,28 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
             </p>
           </>
         )}
-        {step === 'done' && (
+        {step === 'done' && emptyChoice && (
+          <>
+            <Card>
+              <div className="flex flex-col gap-1">
+                <h2 className="text-section">No has apuntado nada</h2>
+                <p className="text-muted-foreground">{emptyChoice.text}</p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Button type="button" className="min-h-11" disabled={busy} onClick={() => leave(progressPath(userId))}>
+                  {emptyChoice.keepLabel}
+                </Button>
+                {emptyChoice.moveLabel && (
+                  <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void finish(progressPath(userId), defaultNextReview(today))}>
+                    {busy ? 'Guardando…' : emptyChoice.moveLabel}
+                  </Button>
+                )}
+              </div>
+            </Card>
+            <Alert error={error} />
+          </>
+        )}
+        {step === 'done' && !emptyChoice && (
           <>
             <Card>
               <ul className="flex flex-col gap-2 text-body">
@@ -508,6 +537,7 @@ export function ReviewPage() {
       userId={meId}
       today={todayISO()}
       name={member?.displayName ?? ''}
+      profile={state.profile}
       measurements={state.measurements}
       onMeasurement={(saved) => changeMeasurements((current) => [...current.filter((item) => item.id !== saved.id), saved])}
     />

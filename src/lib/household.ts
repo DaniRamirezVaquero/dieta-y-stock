@@ -17,7 +17,13 @@ export type Member = {
   role: HouseholdRole
   displayName: string
   color: 'p1' | 'p2'
+  // #339: si deja que la otra persona de casa vea su «Progreso»; ausente = sí.
+  sharesProgress?: boolean
 }
+
+// «Progreso», medidas y tendencia de una persona: los suyos siempre; los de otra, si los comparte.
+export const canSeeProgress = (member: Member, viewerId: string | null): boolean =>
+  member.userId === viewerId || member.sharesProgress !== false
 
 const HOUSEHOLD_NAME_MAX = 60
 const MEMBER_NAME_MAX = 40
@@ -60,24 +66,38 @@ export async function fetchMyMembership(userId: string): Promise<Result<Membersh
   }
 }
 
+type MemberRow = Pick<Database['public']['Tables']['household_members']['Row'], 'user_id' | 'role' | 'display_name' | 'color'>
+
+const toMember = (row: MemberRow): Member => ({
+  userId: row.user_id,
+  role: row.role,
+  displayName: row.display_name,
+  color: row.color === 'p2' ? 'p2' : 'p1',
+})
+
 export async function fetchMembers(householdId: string): Promise<Result<Member[]>> {
+  const full = await supabase
+    .from('household_members')
+    .select('user_id, role, display_name, color, shares_progress')
+    .eq('household_id', householdId)
+    .order('joined_at')
+  if (!full.error) return { data: full.data.map((row) => ({ ...toMember(row), sharesProgress: row.shares_progress })), error: null }
+
+  // Sin la migración de #339 (el cliente puede llegar antes): se lee sin la columna y todos comparten.
   const { data, error } = await supabase
     .from('household_members')
     .select('user_id, role, display_name, color')
     .eq('household_id', householdId)
     .order('joined_at')
-
   if (error) return failure(error.message)
+  return { data: data.map(toMember), error: null }
+}
 
-  return {
-    data: data.map((row) => ({
-      userId: row.user_id,
-      role: row.role,
-      displayName: row.display_name,
-      color: row.color === 'p2' ? 'p2' : 'p1',
-    })),
-    error: null,
-  }
+// Solo cambia lo de quien la llama: la función usa su sesión.
+export async function setProgressSharing(householdId: string, shares: boolean): Promise<Result<boolean>> {
+  const { data, error } = await supabase.rpc('set_progress_sharing', { hid: householdId, shares })
+  if (error || data === null) return failure('No se ha podido guardar. Inténtalo de nuevo.')
+  return { data, error: null }
 }
 
 export async function createHousehold(householdName: string, memberName: string): Promise<Result<string>> {

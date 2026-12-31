@@ -18,6 +18,7 @@ import { PROTEIN_MEALS, proteinMealDots } from '@/lib/proteinMeals'
 import { planKcalGap } from '@/lib/planCoverage'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { todayISO } from '@/lib/dates'
+import { canSeeProgress } from '@/lib/household'
 import { formatDecimal, formatSigned } from '@/lib/decimal'
 import { addMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
 import { usePersistedState, asBoolean } from '@/lib/usePersistedState'
@@ -375,7 +376,7 @@ export function DaySummary({ view, people, menu, confirmations, date, now, isTod
             <>
               <UnrecordedNote confirmations={confirmations} userId={member.userId} />
               {isToday && <FitNowButton view={view} entry={entry} confirmations={confirmations} date={date} />}
-              {isToday && entry.trend && <TrendLink trend={entry.trend} userId={member.userId} />}
+              {isToday && entry.trend && canSeeProgress(member, userId) && <TrendLink trend={entry.trend} userId={member.userId} />}
             </>
           )
           const row = portions && { view, entry, portions, menu, people, confirmations, date, now }

@@ -358,6 +358,9 @@ describe('ProgressPage', () => {
   })
 })
 
+// #339: la otra persona no comparte su progreso.
+const PRIVATE = [MEMBERS[0], { ...MEMBERS[1], sharesProgress: false }]
+
 describe('MeasureDetailPage', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
@@ -480,5 +483,38 @@ describe('MeasureDetailPage', () => {
       expect(biceps).toHaveTextContent('I 36,4')
       expect(biceps).toHaveTextContent('dif. 0,7 cm')
     })
+  })
+})
+
+describe('Progreso sin compartir (#339)', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchMembers.mockResolvedValue({ data: PRIVATE, error: null })
+    mocks.fetchProfiles.mockResolvedValue({ data: [PROFILE], error: null })
+    mocks.fetchMeasurements.mockResolvedValue({ data: sorted(DAILY), error: null })
+    mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
+    mocks.fetchPhotos.mockResolvedValue({ data: [], error: null })
+    mocks.signedUrls.mockResolvedValue(new Map())
+    mocks.loadFoodRange.mockResolvedValue({ data: { views: [], confirmations: [] }, error: null })
+    mocks.fetchProgressReviews.mockResolvedValue({ data: [], error: null })
+  })
+
+  it.each([
+    ['Progreso', '/mas/progreso?persona=u2'],
+    ['el detalle de una medida', '/mas/progreso/peso?persona=u2'],
+  ])('el enlace directo a %s ajeno lleva al propio, sin selector', async (_screen, route) => {
+    setup('u1', route)
+
+    // Los pesajes son de u1: el peso de tendencia solo sale en lo propio.
+    expect(await screen.findByRole('button', { name: 'Comida' })).toBeInTheDocument()
+    expect(mocks.fetchMeasurements).toHaveBeenLastCalledWith('h1', 'u1')
+    expect(screen.queryByRole('button', { name: 'Ana' })).not.toBeInTheDocument()
+  })
+
+  it('quien no comparte sí ve lo suyo y lo de quien comparte', async () => {
+    setup('u2', '/mas/progreso?persona=u2')
+
+    expect(await screen.findByRole('button', { name: 'Ana' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Daniel' })).toBeInTheDocument()
   })
 })

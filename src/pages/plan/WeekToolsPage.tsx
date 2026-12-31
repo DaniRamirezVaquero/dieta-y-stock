@@ -16,7 +16,8 @@ import { awayRuns, entriesOn, plannedMealsOn } from '@/lib/planAway'
 import type { PlanAway } from '@/lib/planResolve'
 import { savePlan } from '@/lib/plan'
 import { batchMealsBrokenBy, type ChoiceChange } from '@/lib/planBatches'
-import { copyWeekChoices } from '@/lib/planCopy'
+import { copyWeekChoices, withoutDoneMeals } from '@/lib/planCopy'
+import { isConfirmedByAll } from '@/lib/planDone'
 import { OPEN_PARAM, planPath, type WeekTool } from '@/routes/paths'
 import { AwayRange, type MarkedAway } from './AwayRange'
 import { AwayRules } from './AwayRules'
@@ -29,6 +30,7 @@ import { MarkedAwayList } from './MarkedAwayList'
 import { removeAbsence, restoreAbsence, RESTORED_TEXT } from './removeAbsence'
 
 const NOTHING_TO_COPY = 'No había nada que copiar.'
+const KEPT_TODAY = 'Lo de hoy ya confirmado no cambia.'
 const TOOLS: WeekTool[] = ['fuera', 'reglas', 'rotacion', 'copiar']
 const toolFrom = (param: string | null): WeekTool | null => TOOLS.find((tool) => tool === param) ?? null
 
@@ -118,9 +120,14 @@ export function WeekToolsPage() {
       setWorking(false)
       return
     }
-    const changes = copyWeekChoices(source.data.days, current.days, todayISO())
+    const userIds = current.people.map((person) => person.userId)
+    const { changes, kept } = withoutDoneMeals(
+      copyWeekChoices(source.data.days, current.days, todayISO()),
+      current.days,
+      (planned) => isConfirmedByAll(planned, userIds, current.confirmations ?? []),
+    )
     if (changes.length === 0) {
-      setNotice(NOTHING_TO_COPY)
+      setNotice(kept ? KEPT_TODAY : NOTHING_TO_COPY)
       setWorking(false)
       return
     }
@@ -135,7 +142,7 @@ export function WeekToolsPage() {
     if (saved.error) setCopyError(saved.error.message)
     else {
       const copied = changes.length === 1 ? 'Copiada 1 elección.' : `Copiadas ${changes.length} elecciones.`
-      setNotice(copied + leftBatchesText(dropped.length))
+      setNotice(copied + (kept ? ` ${KEPT_TODAY}` : '') + leftBatchesText(dropped.length))
       setUndoCopy({ previous, dropped: dropped.length })
       reload()
     }

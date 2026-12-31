@@ -8,6 +8,26 @@ export const REVIEW_EVERY_DAYS = 14
 // La fecha propuesta para la siguiente revisión, contada desde el día de la que se acaba de hacer.
 export const defaultNextReview = (from: string): string => addDays(from, REVIEW_EVERY_DAYS)
 
+export type EmptyReviewChoice = {
+  text: string
+  // Sale sin tocar la fecha.
+  keepLabel: string
+  // Guarda `defaultNextReview(today)`; null si no hay nada que mover.
+  moveLabel: string | null
+}
+
+// Al acabar el asistente sin apuntar nada: qué se pregunta sobre la fecha. `profile` null = sin perfil (no hay dónde guardarla).
+export function emptyReviewChoice(profile: { nextReviewOn?: string | null | undefined } | null, today: string): EmptyReviewChoice {
+  const noDate = 'Aún no tienes fecha para la próxima revisión.'
+  if (!profile) return { text: noDate, keepLabel: 'Volver a Progreso', moveLabel: null }
+  const current = profile.nextReviewOn
+  const proposed = defaultNextReview(today)
+  if (!current) return { text: noDate, keepLabel: 'Dejarla sin fecha', moveLabel: `Ponerla el ${formatDayInline(proposed)}` }
+  const moveLabel = current < proposed ? `Pasar al ${formatDayInline(proposed)}` : null
+  if (current <= today) return { text: 'La revisión sigue pendiente. Puedes hacerla otro día o pasar a la siguiente.', keepLabel: 'Dejarla pendiente', moveLabel }
+  return { text: `Tu próxima revisión sigue siendo el ${formatDayInline(current)}.`, keepLabel: 'Mantener la fecha', moveLabel }
+}
+
 export type ReviewStatus =
   | { kind: 'none'; title: string; detail: string }
   | { kind: 'later' | 'today' | 'overdue'; days: number; title: string; detail: string }

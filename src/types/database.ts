@@ -700,14 +700,14 @@ isOneToOne: false
                   ]
                 },"household_members": {
                   Row: {
-                    "color": string,"display_name": string,"household_id": string,"joined_at": string,"role": Database["public"]['Enums']["household_role"],"user_id": string
+                    "color": string,"display_name": string,"household_id": string,"joined_at": string,"role": Database["public"]['Enums']["household_role"],"shares_progress": boolean,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "color"?: string,"display_name": string,"household_id": string,"joined_at"?: string,"role": Database["public"]['Enums']["household_role"],"user_id": string
+                    "color"?: string,"display_name": string,"household_id": string,"joined_at"?: string,"role": Database["public"]['Enums']["household_role"],"shares_progress"?: boolean,"user_id": string
                   }
                   Update: {
-                    "color"?: string,"display_name"?: string,"household_id"?: string,"joined_at"?: string,"role"?: Database["public"]['Enums']["household_role"],"user_id"?: string
+                    "color"?: string,"display_name"?: string,"household_id"?: string,"joined_at"?: string,"role"?: Database["public"]['Enums']["household_role"],"shares_progress"?: boolean,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1784,6 +1784,9 @@ isOneToOne: false
                            },
 "set_plan_away":
 { Args: { "away": boolean,"hid": string,"on_date": string,"person": string,"which_meal": Database["public"]['Enums']["meal_type"] }; Returns: undefined
+                           },
+"set_progress_sharing":
+{ Args: { "hid": string,"shares": boolean }; Returns: boolean
                            },
 "set_shopping_margin":
 { Args: { "hid": string,"pct": number }; Returns: number

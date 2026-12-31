@@ -15,6 +15,7 @@ import { compressImage } from '@/lib/imageCompress'
 import { changeBetween, metricById } from '@/lib/measureStats'
 import type { Measurement } from '@/lib/profiles'
 import {
+  chronological,
   daysWithPose,
   measurementDetails,
   measurementSummary,
@@ -247,9 +248,16 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
   const [viewing, setViewing] = useState<ProgressPhoto | null>(null)
   const measurementById = useMemo(() => new Map(measurements.map((item) => [item.id, item])), [measurements])
   const days = daysWithPose(photos, pose)
-  // Después = la elegida o la más reciente; antes = la elegida o la anterior a «después».
-  const after = afterDay && days.includes(afterDay) ? afterDay : (days[0] ?? null)
-  const before = beforeDay && days.includes(beforeDay) && beforeDay !== after ? beforeDay : (days.find((day) => day !== after) ?? null)
+  // Se parte de la elegida (o la más reciente) y la elegida (o la anterior a esa) y se ordenan por fecha: así tampoco
+  // quedan cruzadas al borrar una foto o al entrar con la fecha de la más antigua.
+  const second = afterDay && days.includes(afterDay) ? afterDay : (days[0] ?? null)
+  const first = beforeDay && days.includes(beforeDay) && beforeDay !== second ? beforeDay : (days.find((day) => second && day < second) ?? days.find((day) => day !== second) ?? null)
+  const [before, after] = first && second ? chronological(first, second) : [first, second]
+  function choose(a: string, b: string) {
+    const [older, newer] = chronological(a, b)
+    setBeforeDay(older)
+    setAfterDay(newer)
+  }
   const photoBefore = before ? photoOf(photos, before, pose) : null
   const photoAfter = after ? photoOf(photos, after, pose) : null
   const measureOf = (photo: ProgressPhoto | null) => (photo?.measurementId ? (measurementById.get(photo.measurementId) ?? null) : null)
@@ -299,8 +307,8 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
             </div>
             {days.length > 1 && (
               <div className="grid grid-cols-2 gap-3">
-                <NativeSelect label="Antes" value={before ?? ''} onChange={setBeforeDay} options={options.filter((option) => option.value !== after)} />
-                <NativeSelect label="Después" value={after ?? ''} onChange={setAfterDay} options={options.filter((option) => option.value !== before)} />
+                <NativeSelect label="Antes" value={before ?? ''} onChange={(day) => after && choose(day, after)} options={options.filter((option) => option.value !== after)} />
+                <NativeSelect label="Después" value={after ?? ''} onChange={(day) => before && choose(before, day)} options={options.filter((option) => option.value !== before)} />
               </div>
             )}
             {changes.length > 0 && photoBefore && photoAfter && (

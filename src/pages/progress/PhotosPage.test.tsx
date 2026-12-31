@@ -120,6 +120,40 @@ describe('PhotosPage', () => {
     expect(within(change).getByText(/−3,1 cm/)).toBeInTheDocument()
   })
 
+  it('«Antes» nunca es posterior a «Después», ni al elegir ni al borrar', async () => {
+    const MIDDLE = addDays(TODAY, -30)
+    mocks.fetchPhotos.mockResolvedValue({ data: [photo('p2', RECENT, 'front', 'm2'), photo('p4', MIDDLE, 'front', null), photo('p1', OLD, 'front', 'm1')], error: null })
+    mocks.deletePhoto.mockResolvedValue({ data: 'p2', error: null })
+    setup()
+    const expectDays = (before: string, after: string) => {
+      expect(screen.getByLabelText('Antes')).toHaveValue(before)
+      expect(screen.getByLabelText('Después')).toHaveValue(after)
+    }
+
+    await screen.findByLabelText('Antes')
+    expectDays(MIDDLE, RECENT)
+    // Elegir como «Antes» la más reciente, con «Después» en la del medio, las intercambia.
+    await userEvent.selectOptions(screen.getByLabelText('Antes'), OLD)
+    await userEvent.selectOptions(screen.getByLabelText('Después'), MIDDLE)
+    expectDays(OLD, MIDDLE)
+    await userEvent.selectOptions(screen.getByLabelText('Antes'), RECENT)
+    expectDays(MIDDLE, RECENT)
+
+    await userEvent.click(screen.getAllByRole('button', { name: /Abrir/ })[1])
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Borrar foto' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Pulsa otra vez para borrar la foto' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expectDays(OLD, MIDDLE)
+  })
+
+  it('entrar con la fecha de la foto más antigua la deja en «Antes»', async () => {
+    setup(`/mas/progreso/fotos?fecha=${OLD}`)
+
+    expect(await screen.findByLabelText('Antes')).toHaveValue(OLD)
+    expect(screen.getByLabelText('Después')).toHaveValue(RECENT)
+  })
+
   it('cambiar de postura cambia las fotos; sin dos fechas no hay «Antes/Después»', async () => {
     setup()
 

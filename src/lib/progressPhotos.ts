@@ -74,6 +74,9 @@ export const daysWithPose = (photos: readonly ProgressPhoto[], pose: Pose): stri
     .map((photo) => photo.takenOn)
     .sort((a, b) => b.localeCompare(a))
 
+// Las dos fechas de una comparación, siempre de la antigua a la reciente: «Antes» nunca es posterior a «Después».
+export const chronological = (a: string, b: string): [string, string] => (a <= b ? [a, b] : [b, a])
+
 // «2 fotos en 1 revisión» para la cabecera del plegable.
 export function photosSummary(photos: readonly ProgressPhoto[]): string {
   const days = new Set(photos.map((photo) => photo.takenOn)).size

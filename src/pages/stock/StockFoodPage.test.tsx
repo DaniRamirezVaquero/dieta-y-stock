@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   setStockQuantity: vi.fn(),
   moveStock: vi.fn(),
   openStock: vi.fn(),
+  moveStockPart: vi.fn(),
+  moveStockRefrozen: vi.fn(),
+  clearStockThawed: vi.fn(),
   spendStockItem: vi.fn(),
   closeStock: vi.fn(),
   setStockOpenedOn: vi.fn(),
@@ -33,6 +36,9 @@ vi.mock('@/lib/stock', () => ({
   setStockOpenedOn: mocks.setStockOpenedOn,
   moveStock: mocks.moveStock,
   openStock: mocks.openStock,
+  moveStockPart: mocks.moveStockPart,
+  moveStockRefrozen: mocks.moveStockRefrozen,
+  clearStockThawed: mocks.clearStockThawed,
 }))
 vi.mock('@/lib/foods', () => ({ fetchFoods: mocks.fetchFoods }))
 vi.mock('@/lib/foodPresence', async (importOriginal) => ({
@@ -85,6 +91,7 @@ describe('StockFoodPage', () => {
     mocks.setStockQuantity.mockResolvedValue(ok(null))
     mocks.spendStockItem.mockResolvedValue(ok(100))
     mocks.closeStock.mockResolvedValue(ok(null))
+    mocks.clearStockThawed.mockResolvedValue(ok(null))
     mocks.setStockOpenedOn.mockResolvedValue(ok(null))
     mocks.fetchStock.mockResolvedValue(
       ok([
@@ -111,7 +118,7 @@ describe('StockFoodPage', () => {
     // Con un envase en cada sitio no hay subtotales.
     expect(screen.getAllByText('310 g')).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Stock' })).toHaveAttribute('href', '/stock?sitio=freezer')
-    expect(screen.queryByRole('group', { name: 'Mover a' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('group', { name: 'Mover' })).toHaveLength(1)
 
     await userEvent.click(frozen)
     expect(frozen).toHaveAttribute('aria-expanded', 'true')
@@ -150,10 +157,10 @@ describe('StockFoodPage', () => {
     expect(await screen.findByRole('heading', { name: 'Envase' })).toBeInTheDocument()
     expect(screen.getByText('En la nevera')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Cerrado\s*500 g/ })).toHaveAttribute('href', '/stock/a')
-    const move = screen.getByRole('group', { name: 'Mover a' })
-    expect(within(move).getAllByRole('button').map((button) => button.textContent)).toEqual(['Nevera', 'Despensa', 'Congelador'])
+    const move = screen.getByRole('group', { name: 'Mover' })
+    expect(within(move).getAllByRole('button', { name: /^Mover / }).map((button) => button.textContent)).toEqual(['A la despensa', 'Al congelador'])
 
-    await userEvent.click(screen.getByRole('button', { name: 'Congelador' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mover todo al congelador' }))
     expect(mocks.moveStock).toHaveBeenCalledWith('h1', 'a', 'freezer')
     expect(await screen.findByText(`${FOODS.pollo.name}: ahora en congelador.`)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
@@ -161,6 +168,41 @@ describe('StockFoodPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Marcar abierto' }))
     expect(mocks.openStock).toHaveBeenCalledWith('h1', 'a')
+  })
+
+  it('con varios envases se mueve una parte y «Deshacer» la devuelve sin marcarla como descongelada', async () => {
+    mocks.moveStockPart.mockResolvedValue(ok('nuevo'))
+    mocks.moveStock.mockResolvedValue(ok(null))
+    mocks.clearStockThawed.mockResolvedValue(ok(null))
+    setup(FOODS.pollo.id)
+    await userEvent.click(await screen.findByRole('button', { name: 'Una parte' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mover 160 g al congelador' }))
+
+    expect(mocks.moveStockPart).toHaveBeenCalledWith('h1', 'a', 160, 'freezer')
+    expect(await screen.findByText(`${FOODS.pollo.name}: 160 g al congelador.`)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(mocks.moveStock).toHaveBeenCalledWith('h1', 'nuevo', 'fridge')
+    expect(mocks.clearStockThawed).toHaveBeenCalledWith('h1', 'nuevo')
+  })
+
+  it('avisa antes de dejar en la despensa algo del congelador', async () => {
+    mocks.fetchStock.mockResolvedValue(ok([item({ id: 'b', location: 'freezer' })]))
+    mocks.moveStock.mockResolvedValue(ok(null))
+    setup(FOODS.pollo.id)
+    await userEvent.click(await screen.findByRole('button', { name: 'Mover todo a la despensa' }))
+
+    expect(screen.getByText(/En la despensa se estropea/)).toBeInTheDocument()
+    expect(mocks.moveStock).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Mover a la despensa' }))
+    expect(mocks.moveStock).toHaveBeenCalledWith('h1', 'b', 'pantry')
+  })
+
+  it('sin ninguno abierto despliega el primero', async () => {
+    mocks.fetchStock.mockResolvedValue(ok([item({ id: 'b', location: 'freezer' }), item({ id: 'a', quantity: 200 })]))
+    setup(FOODS.pollo.id)
+
+    expect(await screen.findByRole('button', { name: /Cerrado\s*200 g/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByRole('group', { name: 'Mover' })).toHaveLength(1)
   })
 
   it('avisa de lo abierto que hay que gastar hoy', async () => {
@@ -318,8 +360,10 @@ describe('StockFoodPage', () => {
     setup('leche')
 
     expect(await screen.findByTestId('food-total')).toHaveTextContent('7 briks')
-    expect(screen.getByRole('link', { name: /Cerrados\s*6 briks/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Envase abierto\s*1 brik/ })).toBeInTheDocument()
+    // Con varios envases se despliegan como los demás (lo abierto, de entrada) y «Se acabó» no hace falta desplegar.
+    expect(screen.getByRole('button', { name: /Envase abierto\s*1 brik/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /Cerrados\s*6 briks/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Se acabó uno: Leche, despensa' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Un día más' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Añadir al stock' })).toHaveAttribute('href', '/stock/nuevo?alimento=leche')
 

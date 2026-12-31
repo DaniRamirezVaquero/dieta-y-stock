@@ -4,11 +4,9 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { ConfirmFinish } from '@/components/ConfirmFinish'
-import { FloatingNotice } from '@/components/FloatingNotice'
 import { backFrom, useBackTarget } from '@/components/useBackTarget'
 import { StockFoodSkeleton } from '@/components/screenSkeletons'
 import { ProductThumb } from '@/components/ProductThumb'
-import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
@@ -17,20 +15,21 @@ import { isLooseFood } from '@/lib/foodPack'
 import { setFoodPresence } from '@/lib/foodPresence'
 import type { Food } from '@/lib/foods'
 import { mealText } from '@/lib/packDraft'
-import { closeStock, moveStock, moveStockRefrozen, openStock, spendStockItem, type StockItem } from '@/lib/stock'
+import { closeStock, openStock, spendStockItem, type StockItem } from '@/lib/stock'
 import { usedNotice, type UsedUnit } from '@/lib/stockUse'
-import { asksIfThawed } from '@/lib/thawYield'
 import { groupByFood } from '@/lib/stockView'
 import { ROUTES, foodPath, newStockPath, stockItemPath, stockLocationPath } from '@/routes/paths'
 import { TEXT_LINK } from '../today/textLink'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { emptyFoodRequest, finishItemRequest, lotLeft } from './finishItem'
 import { foodAmount, foodAmountText, isUrgent } from './foodAmount'
+import { FinishNoticeBar } from './FinishNoticeBar'
 import { FoodTotal } from './FoodTotal'
-import { FOOD_LOCATION_ORDER, LOCATION_ICON, fromText, whereText } from './locationView'
+import { LOCATION_ICON, fromText, whereText } from './locationView'
+import { MoveControl, type MoveOptions } from './MoveControl'
+import { moveWithUndo } from './moveRequest'
 import { OpenedDays } from './OpenedDays'
 import { PackItem } from './PackItem'
-import { RefreezeQuestion } from './RefreezeQuestion'
 import { UseInsteadOf } from './UseInsteadOf'
 import { UsePackForm } from './UsePackForm'
 import { RELOAD_FAILED, useFinish } from './useFinish'
@@ -40,7 +39,6 @@ import { useStockData } from './useStockData'
 const FOOD_PHOTO_SIZE = 56
 // Clave de «No queda nada» en `useFinish`: no es la de ningún envase.
 const EMPTY_KEY = 'empty'
-const MOVE_OPTIONS = FOOD_LOCATION_ORDER.map((value) => ({ value, label: LOCATION_LABEL[value] }))
 const isLocation = (value: string | null): value is StorageLocation => value !== null && value in LOCATION_LABEL
 // Lo abierto primero y, los paquetes de la carnicería, por número.
 const byState = (a: StockItem, b: StockItem) =>
@@ -90,9 +88,7 @@ export function StockFoodPage() {
   const { busy, notice, finish, tell, clear } = useFinish(reload)
   const openedDays = useOpenedDays(householdId, data?.foods.get(foodId)?.name ?? '', reload, tell)
   const noticeRef = useRef<HTMLDivElement>(null)
-  // Envase que va de la nevera al congelador y espera saber si se descongeló del todo (mejora 88).
-  const [refreezing, setRefreezing] = useState<string | null>(null)
-  // Envase desplegado. Sin tocar nada (undefined), el primero abierto; null = todos recogidos.
+  // Envase desplegado. Sin tocar nada (undefined), el primero abierto o el primero de la lista; null = todos recogidos.
   const [expanded, setExpanded] = useState<string | null | undefined>(undefined)
   // El envase acabado desaparece con su botón enfocado: el foco pasa al aviso en lugar de perderse.
   useEffect(() => {
@@ -117,29 +113,16 @@ export function StockFoodPage() {
   const byPresence = food.stockMode === 'presence'
   const present = data.presence.get(foodId)?.inStock === true
   const single = rows.length === 1
-  const openRow = expanded === undefined ? (rows.find((item) => item.openedOn !== null)?.id ?? null) : expanded
+  const first = rows.find((item) => item.openedOn !== null) ?? rows.find((item) => item.location === group?.locations[0])
+  const openRow = expanded === undefined ? (first?.id ?? null) : expanded
   // Desde la ficha del envase se vuelve aquí.
   const backHere = backFrom(`${here.pathname}${here.search}`, food.name)
 
-  // `thawed`: respuesta a la pregunta del recongelado; sin ella, si toca preguntar, no se mueve nada.
-  const move = (item: StockItem, to: StorageLocation, thawed?: boolean) => {
+  const move = (item: StockItem, to: StorageLocation, options: MoveOptions) => {
     if (!householdId) return
-    if (thawed === undefined && asksIfThawed(item, food, to)) return setRefreezing(item.id)
-    setRefreezing(null)
-    const from = item.location
-    // Deshacer quita también la marca.
-    const request = (target: StorageLocation, mark: boolean) => async () => {
-      const { error } = thawed
-        ? await moveStockRefrozen(householdId, item.id, target, mark)
-        : await moveStock(householdId, item.id, target)
-      return error ? { data: null, error } : { data: null, error: null }
-    }
-    void finish(
-      item.id,
-      `${food.name}: ahora en ${LOCATION_LABEL[to].toLowerCase()}.`,
-      request(to, true),
-      () => void finish(item.id, `${food.name}: vuelve a ${LOCATION_LABEL[from].toLowerCase()}.`, request(from, false)),
-    )
+    // Se queda desplegado aunque cambie de sitio.
+    setExpanded(item.id)
+    moveWithUndo(finish, { householdId, item, food, name: food.name, to, options })
   }
   // «No queda nada»: vacía de una vez todos los envases y lo «hay». Con envases no se puede deshacer (un envase vacío
   // no revive), así que pregunta antes; solo «hay / no hay» se deshace.
@@ -192,7 +175,7 @@ export function StockFoodPage() {
     const { name, cut } = packName(item, food)
     const saving = openedDays.pending[item.id] !== undefined
     const working = busy.has(item.id) || saving
-    const toggles = weighed && !single
+    const toggles = !single
     const link = { to: stockItemPath(item.id), state: backHere }
     const detailsId = `pack-${item.id}`
     const left = lotLeft(item, food)
@@ -209,7 +192,6 @@ export function StockFoodPage() {
         onClose={() => close(item)}
       />
     )
-    const hasPanel = weighed || byPack || single || item.openedOn !== null
     return (
       <PackItem
         key={item.id}
@@ -222,61 +204,55 @@ export function StockFoodPage() {
         toggle={
           toggles ? { expanded: openRow === item.id, onToggle: () => setExpanded(openRow === item.id ? null : item.id) } : undefined
         }
+        footer={
+          byPack &&
+          householdId && (
+            <ConfirmFinish
+              label={finishText}
+              ariaLabel={`${finishText}: ${food.name}, ${LOCATION_LABEL[item.location].toLowerCase()}`}
+              ariaDescribedBy={detailsId}
+              variant="ghost"
+              question={left === null ? '¿Seguro que se acabó?' : `¿Se acabó uno? Quedarán ${left}.`}
+              detail="No se puede deshacer."
+              busy={working}
+              onConfirm={() => {
+                const { done, action } = finishItemRequest(householdId, item, food, food.name)
+                void finish(item.id, done, action)
+              }}
+              className="min-h-11 self-end"
+              panelClassName="bg-secondary"
+            />
+          )
+        }
       >
-        {hasPanel && (
-          <>
-            {weighed && (
-              <UsePackForm
-                food={food}
-                busy={working}
-                pack={{ grams: item.quantity, amount: foodAmountText(group, food, [item]), several: left !== null, opened: item.openedOn !== null }}
-                onUse={(grams, unit) => use(item, grams, unit)}
-              />
-            )}
-            {days}
-            {byPack && householdId && (
-              <ConfirmFinish
-                label={finishText}
-                ariaLabel={`${finishText}: ${food.name}, ${LOCATION_LABEL[item.location].toLowerCase()}`}
-                ariaDescribedBy={detailsId}
-                variant="ghost"
-                question={left === null ? '¿Seguro que se acabó?' : `¿Se acabó uno? Quedarán ${left}.`}
-                detail="No se puede deshacer."
-                busy={working}
-                onConfirm={() => {
-                  const { done, action } = finishItemRequest(householdId, item, food, food.name)
-                  void finish(item.id, done, action)
-                }}
-                className="min-h-11 self-end"
-                panelClassName="bg-secondary"
-              />
-            )}
-            {single && (
-              <div className="flex flex-col gap-3 border-t border-border pt-3">
-                <Segmented
-                  label="Mover a"
-                  showLabel
-                  options={MOVE_OPTIONS}
-                  value={item.location}
-                  onChange={(to) => !working && to !== item.location && move(item, to)}
-                />
-                {refreezing === item.id && (
-                  <RefreezeQuestion busy={working} onAnswer={(thawed) => move(item, 'freezer', thawed)} onCancel={() => setRefreezing(null)} />
-                )}
-                {item.openedOn === null && !isLooseFood(food) && (
-                  <Button type="button" variant="outline" disabled={working} onClick={() => open(item)}>
-                    <PackageOpen strokeWidth={1.9} aria-hidden />
-                    Marcar abierto
-                  </Button>
-                )}
-              </div>
-            )}
-            {toggles && (
-              <Link to={link.to} state={link.state} className={`${TEXT_LINK} self-start text-muted-foreground`}>
-                Corregir o desechar
-              </Link>
-            )}
-          </>
+        {weighed && (
+          <UsePackForm
+            food={food}
+            busy={working}
+            pack={{ grams: item.quantity, amount: foodAmountText(group, food, [item]), several: left !== null, opened: item.openedOn !== null }}
+            onUse={(grams, unit) => use(item, grams, unit)}
+          />
+        )}
+        {days}
+        <div className={weighed || days ? 'border-t border-border pt-2' : undefined}>
+          <MoveControl
+            key={`${item.quantity}-${item.location}`}
+            item={item}
+            food={food}
+            busy={working}
+            onMove={(to, options) => move(item, to, options)}
+          />
+        </div>
+        {single && item.openedOn === null && !isLooseFood(food) && (
+          <Button type="button" variant="outline" disabled={working} onClick={() => open(item)}>
+            <PackageOpen strokeWidth={1.9} aria-hidden />
+            Marcar abierto
+          </Button>
+        )}
+        {toggles && (
+          <Link to={link.to} state={link.state} className={`${TEXT_LINK} self-start text-muted-foreground`}>
+            Corregir o desechar
+          </Link>
         )}
       </PackItem>
     )
@@ -384,13 +360,7 @@ export function StockFoodPage() {
           )}
         </div>
       </div>
-      <FloatingNotice ref={noticeRef} message={notice && !notice.failed ? notice.text : null} onUndo={notice?.onUndo} onDismiss={clear}>
-        {notice?.failed && (
-          <p role="alert" className="rounded-card bg-card p-3 text-body text-destructive shadow-flotante dark:ring-1 dark:ring-border">
-            {notice.text}
-          </p>
-        )}
-      </FloatingNotice>
+      <FinishNoticeBar ref={noticeRef} notice={notice} onDismiss={clear} />
     </>
   )
 }

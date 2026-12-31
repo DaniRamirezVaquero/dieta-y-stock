@@ -52,7 +52,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 - Ficha del alimento (`StockFoodPage`): envases por sitio (nevera, despensa, congelador). Con **uno solo**, su panel está siempre a la vista (también trasladar y abrir); con varios de un `weighed`, se despliega al tocar la fila; los demás enlazan a la ficha del envase (con `state.back`; al quedar a 0 se vuelve a la del alimento).
 - «He usado» gasta de **ese** envase (`use_stock_item`, solo `weighed`; misma regla que `consume_food` para un envase). `use_food_stock` sigue en la base de datos (lo usa el MCP) pero la app ya no lo llama.
 - Los días abierto se corrigen en la fila (`useOpenedDays`: un guardado en marcha por envase y al acabar se guarda lo último pedido).
-- «Stock» agrupa una fila por alimento (`groupByFood`); ficha en `/stock/alimento/:foodId`. «Repasar el stock» edita un borrador y guarda en serie; lo que falla se queda.
+- «Stock» agrupa una fila por alimento (`groupByFood`); ficha en `/stock/alimento/:foodId`. La fila suma envases, pero cada compra sigue siendo el suyo: si hay un abierto urgente y además otros, su aviso dice cuánto es lo abierto (`urgentBadge`, #306). «Repasar el stock» edita un borrador y guarda en serie; lo que falla se queda.
 - «Poner en la dieta en lugar de…» (`replace_diet_food`, no toca stock). Las funciones de RPC no empiezan por `use` (regla de hooks): `spendStockItem`.
 - Un envase abierto del congelador no avisa si lo de fuera cubre lo pendiente.
 - Cabecera de Stock (#233): solo «+»; «Repasar» y «Ticket» van bajo el buscador.

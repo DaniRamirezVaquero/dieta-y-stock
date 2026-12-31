@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -121,6 +121,7 @@ describe('StockItemPage', () => {
     mocks.setFoodPresence.mockResolvedValue({ data: null, error: null })
     mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
     mocks.fetchDishes.mockResolvedValue(ok([...DISHES.values()]))
+    mocks.clearStockThawed.mockResolvedValue(ok(null))
   })
 
   describe('volver a congelar algo que merma al descongelar (mejora 88)', () => {
@@ -129,7 +130,7 @@ describe('StockItemPage', () => {
       mocks.moveStock.mockResolvedValue(ok(null))
       mocks.moveStockRefrozen.mockResolvedValue(ok('s1'))
       setup([item()])
-      await userEvent.click(await screen.findByRole('button', { name: 'Congelador' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Mover todo al congelador' }))
       expect(screen.getByText('¿Se ha descongelado del todo?')).toBeInTheDocument()
       expect(mocks.moveStock).not.toHaveBeenCalled()
     }
@@ -164,45 +165,49 @@ describe('StockItemPage', () => {
     expect(screen.getByRole('button', { name: 'Marcar abierto' })).toBeInTheDocument()
   })
 
-  it('«Mover una parte» saca un brik de la despensa a la nevera', async () => {
+  it('«Una parte» saca un brik de la despensa a la nevera y «Deshacer» lo devuelve', async () => {
     mocks.fetchFoods.mockResolvedValue(ok([...Object.values(FOODS), LECHE]))
     mocks.moveStockPart.mockResolvedValue(ok('s2'))
+    mocks.moveStock.mockResolvedValue(ok(null))
     setup([item({ foodId: LECHE.id, location: 'pantry', quantity: 7000 })])
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Mover una parte' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Una parte' }))
     expect(screen.getByLabelText('Cantidad')).toHaveValue('1')
-    await userEvent.click(screen.getByRole('button', { name: 'Mover' }))
+    await userEvent.click(screen.getByRole('button', { name: /a la nevera$/ }))
 
     expect(mocks.moveStockPart).toHaveBeenCalledWith('h1', 's1', 1000, 'fridge')
+    await userEvent.click(await screen.findByRole('button', { name: 'Deshacer' }))
+    expect(mocks.moveStock).toHaveBeenCalledWith('h1', 's2', 'pantry')
   })
 
-  it('«Mover una parte» en gramos para lo que no tiene paquete', async () => {
+  it('«Una parte» en gramos para lo que no tiene paquete', async () => {
     mocks.moveStockPart.mockResolvedValue(ok('s2'))
     setup([item({ quantity: 1400 })])
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Mover una parte' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Una parte' }))
     expect(screen.getByLabelText('Cantidad (g)')).toHaveValue('700')
     await userEvent.click(screen.getByRole('button', { name: 'Más' }))
-    await userEvent.click(within(screen.getByRole('group', { name: 'A' })).getByRole('button', { name: 'Congelador' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Mover' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mover 750 g al congelador' }))
 
     expect(mocks.moveStockPart).toHaveBeenCalledWith('h1', 's1', 750, 'freezer')
+    expect(await screen.findByText('Pechuga de pollo: 750 g al congelador.')).toBeInTheDocument()
   })
 
-  it('«Mover una parte» enseña el error si falla', async () => {
+  it('si mover una parte falla enseña el error', async () => {
     mocks.moveStockPart.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar.' } })
     setup([item({ quantity: 1400 })])
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Mover una parte' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Mover' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Una parte' }))
+    await userEvent.click(screen.getByRole('button', { name: /al congelador$/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar.')
   })
 
-  it('un plato no ofrece «Mover una parte»', async () => {
+  it('un plato no se puede partir', async () => {
     setup([item({ foodId: null, dishId: LENTEJAS_ID, quantity: 3 })])
     await screen.findByRole('heading', { level: 1 })
-    expect(screen.queryByRole('button', { name: 'Mover una parte' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Una parte' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mover todo al congelador' })).toBeInTheDocument()
   })
 
   it('«Está cerrado» solo sale en un envase abierto', async () => {
@@ -252,20 +257,19 @@ describe('StockItemPage', () => {
     await screen.findByRole('heading', { level: 1, name: 'Pechuga de pollo' })
     mocks.fetchStock.mockResolvedValue(ok([item({ location: 'freezer' })]))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Congelador' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mover todo al congelador' }))
 
     expect(mocks.moveStock).toHaveBeenCalledWith('h1', 's1', 'freezer')
     expect(await screen.findByText('500 g · Congelador')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Congelador' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Mover todo a la nevera' })).toBeInTheDocument()
   })
 
-  it('tocar el sitio actual no hace nada', async () => {
+  it('no ofrece mover al sitio en el que ya está, y hay un solo control de mover', async () => {
     setup([item()])
     await screen.findByRole('heading', { level: 1, name: 'Pechuga de pollo' })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Nevera' }))
-
-    expect(mocks.moveStock).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('group', { name: 'Mover' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /a la nevera$/ })).not.toBeInTheDocument()
   })
 
   it('si mover falla muestra el error junto a la acción y no cambia nada', async () => {
@@ -273,10 +277,10 @@ describe('StockItemPage', () => {
     setup([item()])
     await screen.findByRole('heading', { level: 1, name: 'Pechuga de pollo' })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Despensa' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mover todo a la despensa' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar')
-    expect(screen.getByRole('button', { name: 'Nevera' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('500 g · Nevera')).toBeInTheDocument()
   })
 
   it('marcar abierto sobre el mismo envase recarga y enseña «Abierto hoy»', async () => {
@@ -492,13 +496,13 @@ describe('StockItemPage', () => {
     await screen.findByRole('heading', { level: 1, name: 'Pechuga de pollo' })
     mocks.fetchStock.mockResolvedValue({ data: null, error: { message: 'boom' } })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Congelador' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mover todo al congelador' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar')
+    expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Pechuga de pollo' })).toBeInTheDocument()
     mocks.fetchStock.mockResolvedValue(ok([item({ location: 'freezer' })]))
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument())
   })
 
   it('un plato enseña cuándo se hizo', async () => {
@@ -546,22 +550,31 @@ describe('StockItemPage: descongelado (#313)', () => {
   })
 
   it.each([
-    ['Despensa', /En la despensa se estropea/, 'Mover a la despensa', 'pantry'],
-    ['Congelador', /no conviene volver a congelarlo/, 'Congelar', 'freezer'],
+    ['a la despensa', /En la despensa se estropea/, 'Mover a la despensa', 'pantry'],
+    ['al congelador', /no conviene volver a congelarlo/, 'Congelar', 'freezer'],
   ])('pregunta antes de mover lo descongelado a %s', async (place, question, confirm, to) => {
     setup([item({ thawedOn: todayISO() })])
 
-    await userEvent.click(await screen.findByRole('button', { name: place }))
+    await userEvent.click(await screen.findByRole('button', { name: `Mover todo ${place}` }))
     expect(screen.getByText(question)).toBeInTheDocument()
     expect(mocks.moveStock).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: confirm }))
     expect(mocks.moveStock).toHaveBeenCalledWith('h1', 's1', to)
   })
 
+  it('recongelar lo descongelado no ofrece «Deshacer»: le daría plazo de más', async () => {
+    setup([item({ thawedOn: todayISO() })])
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Mover todo al congelador' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Congelar' }))
+    expect(await screen.findByText(/ahora en congelador/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
+  })
+
   it('cancelar no mueve nada', async () => {
     setup([item({ thawedOn: todayISO() })])
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Despensa' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Mover todo a la despensa' }))
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByText(/se estropea/)).not.toBeInTheDocument()
     expect(mocks.moveStock).not.toHaveBeenCalled()

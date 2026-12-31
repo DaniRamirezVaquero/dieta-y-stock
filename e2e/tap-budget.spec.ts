@@ -327,7 +327,7 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await page.goto('/stock')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: /Pechuga de pollo/ }).first())
-  await taps.tap(page.getByRole('group', { name: 'Mover a' }).getByRole('button', { name: 'Congelador' }))
+  await taps.tap(page.getByRole('button', { name: 'Mover todo al congelador' }))
   await expect(page.getByText('Pechuga de pollo: ahora en congelador.')).toBeVisible()
   taps.within('trasladarEnvase')
   // Vuelta a la nevera (no cuenta), para que los flujos siguientes partan de lo de siempre.

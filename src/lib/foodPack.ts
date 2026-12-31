@@ -17,12 +17,22 @@ export function foodPack(food: Food | undefined): Pack | null {
 
 const PIECE_UNIT = /^(ud|uds|unidad|pieza)\b/i
 
-// Suelto (al peso o por piezas) y sin caducidad al abrirlo: no hay envase que abrir. Espejo de private.food_is_loose.
+// Sin la marca, lo dice el formato: al peso o por piezas y sin caducidad al abrirlo, no hay envase que abrir.
+export function looseByFormat(format: { expires: boolean; openUnit: boolean; byWeight: boolean; unitName: string | undefined }): boolean {
+  if (format.expires || format.openUnit) return false
+  return format.byWeight || (format.unitName !== undefined && PIECE_UNIT.test(format.unitName))
+}
+
+// No hay envase que abrir: manda `opens` y, sin marca, el formato. Espejo de private.food_is_loose.
 export function isLooseFood(food: Food | undefined): boolean {
-  if (!food || food.openDays !== null || food.openUnitId) return false
-  if (food.purchaseUnitId === null) return food.purchaseStepG !== null
-  const unit = food.units.find((candidate) => candidate.id === food.purchaseUnitId)
-  return unit !== undefined && PIECE_UNIT.test(unit.name)
+  if (!food) return false
+  if (typeof food.opens === 'boolean') return !food.opens
+  return looseByFormat({
+    expires: food.openDays !== null,
+    openUnit: Boolean(food.openUnitId),
+    byWeight: food.purchaseUnitId === null && food.purchaseStepG !== null,
+    unitName: food.units.find((candidate) => candidate.id === food.purchaseUnitId)?.name,
+  })
 }
 
 // Lo que se cuenta como «uno» de lo que va por envases: la unidad suelta del multipack (la lata) y, sin ella, el envase.

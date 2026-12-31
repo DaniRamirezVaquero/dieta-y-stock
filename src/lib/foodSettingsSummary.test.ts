@@ -29,6 +29,12 @@ describe('foodSettingsSummary', () => {
     expect(summary({ openExpires: true }).open).toBe('Faltan los días · no se mueve')
   })
 
+  it('lo que no se abre, por marca o por formato', () => {
+    expect(summary({ opens: false, purchaseUnit: 'Malla' }).open).toBe('No es un envase que se abra')
+    expect(summary({ purchaseStepG: '500' }).open).toBe('No es un envase que se abra')
+    expect(summary({ purchaseStepG: '500', opens: true }).open).toBe('No caduca · no se mueve')
+  })
+
   it('unidades con sus gramos, sin las filas sin nombre', () => {
     const units = [
       { key: 'a', name: 'lata', grams: '80' },

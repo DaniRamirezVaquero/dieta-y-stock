@@ -1,4 +1,5 @@
 import { LOCATION_LABEL } from '@/lib/catalogLabels'
+import { looseByFormat } from '@/lib/foodPack'
 import type { FoodDraft } from '@/lib/foods'
 import { mainKindOptionLabel } from '@/lib/mainKinds'
 import { formatNumber, parseDecimal } from '@/lib/nutrition'
@@ -23,6 +24,19 @@ export function openExpires(draft: FoodDraft): boolean {
   return draft.openExpires ?? draft.openDays.trim() !== ''
 }
 
+// La casilla «Es un envase que se abre»: la marca guardada o tocada y, sin ella, lo que dice el formato de compra.
+export function opensPack(draft: FoodDraft): boolean {
+  return (
+    draft.opens ??
+    !looseByFormat({
+      expires: openExpires(draft),
+      openUnit: (draft.openUnit ?? '') !== '',
+      byWeight: draft.purchaseUnit === '' && draft.purchaseStepG.trim() !== '',
+      unitName: draft.purchaseUnit === '' ? undefined : draft.purchaseUnit,
+    })
+  )
+}
+
 const number = (text: string) => {
   const value = parseDecimal(text)
   return value === null ? null : formatNumber(value)
@@ -45,6 +59,7 @@ function keepSummary(draft: FoodDraft): string {
 }
 
 function openSummary(draft: FoodDraft): string {
+  if (!opensPack(draft)) return 'No es un envase que se abra'
   const days = draft.openDays.trim()
   const expiry = !openExpires(draft) ? 'No caduca' : days === '' ? 'Faltan los días' : `Dura ${days} ${days === '1' ? 'día' : 'días'}`
   const place = draft.openedLocation

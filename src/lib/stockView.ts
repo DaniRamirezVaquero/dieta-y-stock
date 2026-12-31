@@ -206,6 +206,7 @@ export type StockNotice =
   | {
       kind: 'opened'
       itemId: string
+      foodId: string
       foodName: string
       location: StorageLocation
       text: string
@@ -284,6 +285,7 @@ export function stockNotices(
       {
         kind: 'opened',
         itemId: item.id,
+        foodId: item.foodId,
         foodName: food.name,
         location: item.location,
         text: openedText(item.openedOn, today).toLowerCase(),

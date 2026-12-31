@@ -74,14 +74,14 @@ describe('UnmarkedShakes', () => {
   const show = (confirmations: MealConfirmation[], mine = true, now = NOW, people = [daniel], additions = api()) =>
     render(
       <MemoryRouter>
-        <UnmarkedShakes view={view} people={people} mine={mine} tinted meal="mid_morning" confirmations={confirmations} date={DAY} now={now} additions={additions} />
+        <UnmarkedShakes view={view} people={people} mine={mine} meal="mid_morning" confirmations={confirmations} date={DAY} now={now} additions={additions} />
       </MemoryRouter>,
     )
   const house = [daniel, { ...daniel, member: { ...daniel.member, userId: 'u2', displayName: 'Laura' } }]
 
   it('con la comida apuntada sola, el batido sigue a la vista con «Mover» y «Lo he tomado»', () => {
     const { container } = show([auto])
-    expect(container).toHaveTextContent(new RegExp(`Batido ${grams} g · sin marcar`))
+    expect(container).toHaveTextContent(new RegExp(`Tu batido\\s*${grams} g · sin marcar`))
     expect(screen.getByRole('button', { name: 'Mover el batido de Daniel a la merienda' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Lo he tomado: batido de Daniel' })).toHaveAttribute(
       'href',
@@ -102,12 +102,11 @@ describe('UnmarkedShakes', () => {
     expect(screen.getByRole('link')).toHaveTextContent('Lo he tomado')
   })
 
-  it('el fallo de «Mover» va debajo de los dos botones, no entre ellos', async () => {
+  it('el fallo de «Mover» va debajo de su botón', async () => {
     show([auto], true, NOW, [daniel], api({ error: 'No se ha podido guardar.' }))
-    await userEvent.click(screen.getByRole('button', { name: /^Mover el batido/ }))
-    const row = screen.getByRole('alert').parentElement!
-    expect(row.className).toContain('[&_[role=alert]]:order-last')
-    expect(row.className).toContain('[&_[role=alert]]:w-full')
+    const move = screen.getByRole('button', { name: /^Mover el batido/ })
+    await userEvent.click(move)
+    expect(move.compareDocumentPosition(screen.getByRole('alert'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('no sale con la comida sin apuntar', () => {

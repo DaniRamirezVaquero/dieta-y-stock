@@ -42,7 +42,7 @@ async function expandMeals(page: Page) {
   // Recién confirmada, la tarjeta está un instante bajo la tapa antes de recogerse.
   await expect(page.locator('[data-confirm-lid]')).toHaveCount(0)
   // «Cambiar …» y el aviso de proteína también llevan aria-expanded: solo las cabeceras de comida.
-  const toggles = page.locator('article button[aria-expanded="false"]:not([aria-haspopup])').filter({ hasNotText: /^Cambiar|Cómo solucionarlo/ })
+  const toggles = page.locator('article button[aria-expanded="false"]:not([aria-haspopup])').filter({ hasNotText: /^Cambiar|de proteína/ })
   await expect(toggles.first()).toBeVisible()
   for (let index = 0; index < MEALS_PER_DAY; index += 1) await toggles.first().click()
 }

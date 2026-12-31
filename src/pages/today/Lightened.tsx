@@ -1,6 +1,5 @@
-import { Snowflake } from 'lucide-react'
+import { Feather, Snowflake } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Notice } from '@/components/Notice'
 import { Button } from '@/components/ui/button'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { useHeightTransition } from '@/components/useHeightTransition'
@@ -12,18 +11,12 @@ import { MealToggle } from './MealToggle'
 import { PanelShell } from './PanelShell'
 import { PersonRows } from './PersonRows'
 import type { PersonMealState } from './personState'
-import { MEAL_NOTICE_CLASS } from './mealNoticeClass'
-import type { CompensationActions } from './useCompensation'
+import { MealNoticeRow } from './MealNoticeRow'
+import { ownSubstitution, type Lightened } from './ownSubstitution'
 
 // Lo de «Hoy» para una comida aligerada (issue 108).
 
-// Lo que la tarjeta de comida necesita saber: de quién es la compensación y cómo deshacerla.
-export type Lightened = {
-  userId: string
-  actions: CompensationActions
-  // La cena sustituida de quien mira: el plato que tocaba y lo suyo que ya está descongelado.
-  substituted?: { original: string; thawed: string[] }
-}
+export type { Lightened }
 
 type UndoProps = { userId: string; meal: MealType; light?: Lightened; className?: string }
 
@@ -43,9 +36,6 @@ export function BackToNormal({ userId, meal, light, className }: UndoProps) {
   )
 }
 
-const ownSubstitution = (people: DayPerson[], meal: MealType, light?: Lightened) =>
-  people.some((item) => item.member.userId === light?.userId && item.substituted?.includes(meal)) ? light?.substituted : undefined
-
 type NoteProps = { people: DayPerson[]; meal: MealType; light?: Lightened }
 
 // Lo descongelado para la cena que ya no se va a comer.
@@ -53,24 +43,19 @@ export function ThawedLeftover({ people, meal, light }: NoteProps) {
   const own = ownSubstitution(people, meal, light)
   if (!own || own.thawed.length === 0) return null
   return (
-    <div data-meal-notice className={MEAL_NOTICE_CLASS}>
-      <Notice
-        icon={Snowflake}
-        title={`Ya descongelado: ${own.thawed.join(', ').toLocaleLowerCase('es')}`}
-        detail="Gástalo mañana o vuelve a congelarlo."
-      />
-    </div>
+    <MealNoticeRow
+      icon={Snowflake}
+      urgent
+      name={`Ya descongelado: ${own.thawed.join(', ').toLocaleLowerCase('es')}`}
+      detail="Gástalo mañana o vuelve a congelarlo."
+    />
   )
 }
 
 export function InsteadOf({ people, meal, light }: NoteProps) {
   const own = ownSubstitution(people, meal, light)
   if (!own) return null
-  return (
-    <p className="text-label font-normal break-words text-muted-foreground">
-      En lugar de: {own.original}. Lo que no uses sigue en tu stock.
-    </p>
-  )
+  return <MealNoticeRow icon={Feather} note name={`En lugar de: ${own.original}. Lo que no uses sigue en tu stock.`} />
 }
 
 type CardProps = {

@@ -16,11 +16,16 @@ type ConfirmFinishProps = {
   onConfirm: () => void
   className?: string
   panelClassName?: string
+  hideIcon?: boolean
+  // El botón que confirma; «Sí, se acabó» si no se dice otra cosa.
+  confirmLabel?: string
+  // Otra respuesta afirmativa, p. ej. acabar solo uno de varios envases.
+  alternative?: { label: string; onConfirm: () => void }
 }
 
 // «Se acabó» de un envase: no se puede deshacer, así que se pregunta en el sitio antes de guardarlo.
 export function ConfirmFinish(props: ConfirmFinishProps) {
-  const { label, ariaLabel, ariaDescribedBy, variant, question, detail, busy, onConfirm, className, panelClassName } = props
+  const { label, ariaLabel, ariaDescribedBy, variant, question, detail, busy, onConfirm, className, panelClassName, hideIcon, confirmLabel = 'Sí, se acabó', alternative } = props
   const [asking, setAsking] = useState(false)
   const questionId = useId()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -59,7 +64,7 @@ export function ConfirmFinish(props: ConfirmFinishProps) {
           if (!busy) setAsking(true)
         }}
       >
-        <PackageX strokeWidth={1.9} aria-hidden />
+        {!hideIcon && <PackageX strokeWidth={1.9} aria-hidden />}
         {label}
       </Button>
     )
@@ -86,8 +91,21 @@ export function ConfirmFinish(props: ConfirmFinishProps) {
             onConfirm()
           }}
         >
-          Sí, se acabó
+          {confirmLabel}
         </Button>
+        {alternative && (
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            onClick={() => {
+              close()
+              alternative.onConfirm()
+            }}
+          >
+            {alternative.label}
+          </Button>
+        )}
         <Button ref={cancel} type="button" variant="outline" onClick={close}>
           Cancelar
         </Button>

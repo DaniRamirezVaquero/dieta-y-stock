@@ -621,9 +621,9 @@ describe('TodayPage', () => {
     await expandAll()
 
     const lunch = (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
-    expect(within(lunch).getByText('Envase abierto de pechuga de pollo')).toBeInTheDocument()
-    expect(within(lunch).getByText('En la despensa. Usa ese antes de abrir otro.')).toBeInTheDocument()
-    expect(lunch.querySelector('.bg-warning-soft')).toBeNull()
+    const row = within(lunch).getByRole('link', { name: /Abierto: Pechuga de pollo/ })
+    expect(row).toHaveTextContent('En la despensa · úsalo antes de abrir otro')
+    expect(row.querySelector('.text-warning')).toBeNull()
   })
 
   it('avisa en la comida que lo usa del envase abierto y no en las demás', async () => {
@@ -634,10 +634,11 @@ describe('TodayPage', () => {
     await expandAll()
 
     const lunch = (await screen.findByRole('heading', { name: 'Lentejas con pollo' })).closest('article') as HTMLElement
-    expect(within(lunch).getByText('Envase abierto de pechuga de pollo')).toBeInTheDocument()
-    expect(within(lunch).getByText(/^En la nevera · abierto hace \d+ días · ya pasó su fecha/)).toBeInTheDocument()
+    const row = within(lunch).getByRole('link', { name: /Abierto: Pechuga de pollo/ })
+    expect(row).toHaveTextContent(/Ya pasó su fecha · 200\sg/)
+    expect(row.querySelector('.text-warning')).not.toBeNull()
     const dinner = screen.getByRole('heading', { name: 'Salmón con patata' }).closest('article') as HTMLElement
-    expect(within(dinner).queryByText(/Envase abierto/)).not.toBeInTheDocument()
+    expect(within(dinner).queryByText(/Abierto:/)).not.toBeInTheDocument()
   })
 
   describe('con la comida ya confirmada', () => {
@@ -670,7 +671,7 @@ describe('TodayPage', () => {
       setup()
       const lunch = await lunchCard()
 
-      expect(within(lunch).queryByText(/Envase abierto/)).not.toBeInTheDocument()
+      expect(within(lunch).queryByText(/Abierto:/)).not.toBeInTheDocument()
     })
 
     it('del que queda poco sigue preguntando «¿Se acabó?», sin fechas ni consejos de antes de cocinar', async () => {

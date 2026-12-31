@@ -17,6 +17,9 @@ import {
   openedText,
   openState,
   preparedByDish,
+  spoilState,
+  startedText,
+  usableStock,
   stockNotices,
   stockQuantity,
   stockQuantityText,
@@ -510,5 +513,34 @@ describe('multipacks: se cuenta la unidad suelta', () => {
 
   it('«Se acabó» de un pack cerrado gasta una sola', () => {
     expect(afterFinishing({ ...item, quantity: 480 }, { ...yogur, stockMode: 'by_pack' })).toBe(360)
+  })
+})
+
+describe('descongelado (#313)', () => {
+  const today = '2026-11-10'
+
+  it('se gasta en 2 días desde que sale del congelador', () => {
+    expect(spoilState({ openedOn: null, thawedOn: today }, null, today)).toEqual({
+      perishable: true,
+      deadline: '2026-11-12',
+      urgent: false,
+    })
+  })
+
+  it('abierto además, manda la fecha que antes llegue; lo abierto antes de congelar no cuenta desde entonces', () => {
+    expect(spoilState({ openedOn: today, thawedOn: today }, 1, today).deadline).toBe('2026-11-11')
+    expect(spoilState({ openedOn: '2026-10-01', thawedOn: today }, 4, today).deadline).toBe('2026-11-12')
+  })
+
+  it('lo dice con sus palabras', () => {
+    expect(startedText({ openedOn: null, thawedOn: '2026-11-09' }, today)).toBe('Descongelado ayer')
+    expect(startedText({ openedOn: today, thawedOn: today }, today)).toBe('Descongelado hoy y abierto hoy')
+  })
+
+  it('pasada la fecha ya no cuenta como que hay, tampoco un plato hecho', () => {
+    const old = item({ id: 'a', thawedOn: '2026-11-07' })
+    const dish = item({ id: 'b', foodId: null, dishId: 'd1', thawedOn: '2026-11-07' })
+    const lastDay = item({ id: 'c', thawedOn: '2026-11-08' })
+    expect(usableStock([old, dish, lastDay], new Map(), today).map((entry) => entry.id)).toEqual(['c'])
   })
 })

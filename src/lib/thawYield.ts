@@ -31,6 +31,22 @@ export function asksIfThawed(
   return item.location === 'fridge' && to === 'freezer' && !item.refrozen && thawYieldOf(food) !== null
 }
 
+export type MoveWarning = 'pantry' | 'refreeze'
+
+// Sitios que no convienen (#313): a la despensa algo descongelado, del congelador o un plato hecho; y volver a
+// congelar lo descongelado. Lo que se usa sin descongelar (el pan) no avisa al salir del congelador.
+export function moveWarning(
+  item: { location: StorageLocation; dishId: string | null; thawedOn?: string },
+  food: { thawNeeded: boolean } | undefined,
+  to: StorageLocation,
+): MoveWarning | null {
+  if (to === item.location) return null
+  if (to === 'freezer') return item.thawedOn ? 'refreeze' : null
+  if (to !== 'pantry') return null
+  const fromFreezer = item.location === 'freezer' && food?.thawNeeded !== false
+  return item.thawedOn || item.dishId !== null || fromFreezer ? 'pantry' : null
+}
+
 // Fracción útil de lo que de verdad se saca: los envases recongelados rinden el 100 %.
 export function yieldOfParts(parts: ReadonlyArray<{ grams: number; refrozen?: boolean }>, yieldRatio: number): number {
   const useful = parts.reduce((sum, part) => sum + part.grams, 0)

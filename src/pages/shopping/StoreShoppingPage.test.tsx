@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   loadShoppingStatic: vi.fn(),
   loadShoppingStock: vi.fn(),
   moveStock: vi.fn(),
+  clearStockThawed: vi.fn(),
   repackPurchase: vi.fn(),
   fetchMealNeeds: vi.fn(),
   proposePacks: vi.fn(),
@@ -27,7 +28,7 @@ vi.mock('@/lib/shoppingWeek', async (importOriginal) => ({
   loadShoppingStatic: mocks.loadShoppingStatic,
   loadShoppingStock: mocks.loadShoppingStock,
 }))
-vi.mock('@/lib/stock', () => ({ moveStock: mocks.moveStock, repackPurchase: mocks.repackPurchase }))
+vi.mock('@/lib/stock', () => ({ moveStock: mocks.moveStock, clearStockThawed: mocks.clearStockThawed, repackPurchase: mocks.repackPurchase }))
 vi.mock('@/lib/mealNeedsSync', () => ({ fetchMealNeeds: mocks.fetchMealNeeds, withOptionNames: (_householdId: string, needs: unknown) => needs }))
 vi.mock('@/lib/packProposal', () => ({ proposePacks: mocks.proposePacks }))
 
@@ -73,6 +74,7 @@ beforeEach(() => {
   })
   mocks.loadShoppingStock.mockImplementation(async () => ok({ stock: [], purchases, presence: new Map(), extras: [] }))
   mocks.moveStock.mockResolvedValue(ok(null))
+  mocks.clearStockThawed.mockResolvedValue(ok(null))
   mocks.repackPurchase.mockResolvedValue(ok(null))
   mocks.fetchMealNeeds.mockResolvedValue(ok([]))
   mocks.proposePacks.mockReturnValue({ packs: [], leftover: 0 })

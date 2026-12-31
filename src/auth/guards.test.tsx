@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, Link, RouterProvider, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RequireAdmin, RequireAuth, RequireHousehold } from './guards'
 
@@ -45,6 +45,26 @@ describe('guardas de ruta', () => {
       renderGuard(<RequireAuth />)
 
       expect(await screen.findByText('Pantalla de entrada')).toBeInTheDocument()
+    })
+
+    it.each([
+      ['abriendo un enlace sin sesión, lo guarda para volver', false, '/privada'],
+      ['al cerrar sesión desde dentro, no guarda la pantalla', true, undefined],
+    ])('%s', async (_name, startsSignedIn, expected) => {
+      const signedOut = { status: 'signedOut', ...actions }
+      useAuth.mockReturnValue(startsSignedIn ? { status: 'signedIn', session, membership: null, ...actions } : signedOut)
+      const Entry = () => <p>Desde: {useLocation().state?.from?.pathname ?? 'ninguna'}</p>
+      const routes = [
+        { path: '/entrar', element: <Entry /> },
+        { element: <RequireAuth />, children: [{ path: '/privada', element: <Link to="/privada?x=1">Recargar</Link> }] },
+      ]
+      render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/privada'] })} />)
+      if (startsSignedIn) {
+        useAuth.mockReturnValue(signedOut)
+        await userEvent.click(screen.getByRole('link', { name: 'Recargar' }))
+      }
+
+      expect(await screen.findByText(`Desde: ${expected ?? 'ninguna'}`)).toBeInTheDocument()
     })
 
     it('ofrece reintentar si no se pudo cargar la casa', async () => {

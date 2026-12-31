@@ -52,6 +52,25 @@ describe('SignInPage', () => {
     expect(await screen.findByText('Página de inicio')).toBeInTheDocument()
   })
 
+  it('vuelve al enlace que trajo aquí con su consulta', async () => {
+    mocks.signInWithPassword.mockResolvedValue({ error: null })
+    const router = createMemoryRouter(
+      [
+        { path: '/entrar', element: <SignInPage /> },
+        { path: '/', element: <p>Página de inicio</p> },
+      ],
+      { initialEntries: [{ pathname: '/entrar', state: { from: { pathname: '/', search: '?vista=mia', hash: '' } } }] },
+    )
+    render(<RouterProvider router={router} />)
+
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.com')
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'secreto1')
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(await screen.findByText('Página de inicio')).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?vista=mia')
+  })
+
   it('muestra el error traducido', async () => {
     mocks.signInWithPassword.mockResolvedValue({ error: { code: 'invalid_credentials' } })
     renderPage(<SignInPage />, '/entrar')

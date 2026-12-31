@@ -55,9 +55,13 @@ describe('stepQuantity', () => {
     expect(stepQuantity(150, 80, 1, false)).toBe(230)
   })
 
-  it('un resto de menos de medio gramo por redondeos de la unidad queda en 0', () => {
+  it('al bajar, un resto de menos de 1 g por redondeos de la unidad queda en 0', () => {
     expect(stepQuantity(100, 33.33, -1, false)).toBe(66.67)
     expect(stepQuantity(33.34, 33.33, -1, false)).toBe(0)
+    // 500 g en 24 unidades de 20,8 g: tras 23 toques quedan 21,6 g y el último deja 0,8 g.
+    expect(stepQuantity(21.6, 20.8, -1, false)).toBe(0)
+    expect(stepQuantity(0, 0.3, 1, false)).toBe(0.3)
+    expect(stepQuantity(0.6, 0.3, -1, false)).toBe(0.3)
   })
 
   it('no baja de 0 ni pasa del máximo', () => {

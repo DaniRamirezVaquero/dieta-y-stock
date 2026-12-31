@@ -7,7 +7,7 @@ export const REVIEW_FALLBACK_STEP_G = 50
 const MAX_GRAMS = 100000
 const MAX_SERVINGS = 100
 const DECIMALS = 100
-const MIN_GRAMS = 0.5
+const LEFTOVER_GRAMS = 1
 const COLLATOR = new Intl.Collator('es')
 
 export type ReviewFilter = StorageLocation | 'all'
@@ -30,7 +30,7 @@ export function reviewStep(item: StockItem, food: Food | undefined): number | nu
 export function stepQuantity(current: number, step: number, direction: -1 | 1, isDish: boolean): number {
   const next = round2(current + direction * step)
   // Restos de redondeo de unidades como 33,33 g: no dejan «0 g» sin marcar como acabado.
-  if (!isDish && next < MIN_GRAMS) return 0
+  if (!isDish && direction === -1 && next < Math.min(LEFTOVER_GRAMS, step / 2)) return 0
   return Math.min(isDish ? MAX_SERVINGS : MAX_GRAMS, Math.max(0, next))
 }
 

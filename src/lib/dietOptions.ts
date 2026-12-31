@@ -56,6 +56,18 @@ export function drinkItems(optionId: string, drink: BreakfastDrink): DietItem[] 
   return items
 }
 
+// La bebida que le falta a un desayuno. Si la opción ya trae el café (alimento suelto), no se repite, ni tampoco la
+// leche si la trae también; la leche sola no cuenta, que puede ser la de la receta (un porridge).
+function missingDrinks(optionId: string, drink: BreakfastDrink, eaten: DietItem[]): DietItem[] {
+  const loose = eaten.filter((item) => item.dishId === null)
+  const brings = (foodId: string | null, name: string) =>
+    loose.some((item) => item.foodId === foodId || ownNameKey(item.name) === ownNameKey(name))
+  const drinks = drinkItems(optionId, drink)
+  if (!drink.coffeeFoodId || !brings(drink.coffeeFoodId, drink.coffeeName ?? 'Café')) return drinks
+  if (brings(drink.milkFoodId, drink.milkName ?? 'Leche')) return []
+  return drinks.filter((item) => item.foodId !== drink.coffeeFoodId)
+}
+
 const plainItem = (item: RawItem): DietItem => ({
   id: item.id,
   dishId: item.dishId,
@@ -84,7 +96,8 @@ export function eatenItems(items: RawItem[]): DietItem[] {
 }
 
 export function resolveOption(raw: RawOption, meal: MealType, drink: BreakfastDrink): DietOption {
-  const drinks = meal === 'breakfast' ? drinkItems(raw.id, drink) : []
+  const eaten = eatenItems(raw.items)
+  const drinks = meal === 'breakfast' ? missingDrinks(raw.id, drink, eaten) : []
   return {
     id: raw.id,
     name: raw.name,
@@ -93,7 +106,7 @@ export function resolveOption(raw: RawOption, meal: MealType, drink: BreakfastDr
     own: raw.own,
     ...(raw.ownOptionId ? { ownOptionId: raw.ownOptionId } : {}),
     ...(raw.archived ? { archived: true } : {}),
-    items: [...eatenItems(raw.items), ...drinks],
+    items: [...eaten, ...drinks],
     itemGroups: itemGroups(raw.items),
   }
 }

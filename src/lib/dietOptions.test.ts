@@ -121,6 +121,63 @@ describe('café con leche', () => {
   })
 })
 
+describe('la bebida no se repite en el desayuno', () => {
+  const own = (id: string, foodId: string, name: string, over: Partial<RawItem> = {}): RawItem => ({
+    ...raw(id),
+    foodId,
+    name,
+    ...over,
+  })
+  const coffee = own('cafe', FOODS.aove.id, 'Café', { amount: null })
+  const milk = own('leche', FOODS.yogur.id, 'Leche', { amount: 100 })
+  const ids = (items: RawItem[], drink = DRINK) =>
+    resolveOption(rawOption('o1', true, items), 'breakfast', drink).items.map((item) => item.id)
+
+  it('sin nada de esto, añade café y leche', () => {
+    expect(ids([raw('pan')])).toEqual(['pan', 'drink-coffee:o1', 'drink-milk:o1'])
+  })
+
+  it('con café y sin leche, añade solo la leche', () => {
+    expect(ids([coffee])).toEqual(['cafe', 'drink-milk:o1'])
+  })
+
+  it('con café y leche, no añade nada', () => {
+    expect(ids([coffee, milk])).toEqual(['cafe', 'leche'])
+  })
+
+  it('con leche y sin café, añade los dos', () => {
+    expect(ids([milk])).toEqual(['leche', 'drink-coffee:o1', 'drink-milk:o1'])
+  })
+
+  it('reconoce el café y la leche por el nombre aunque sean otro alimento', () => {
+    const items = [own('cafe', 'otro-cafe', ' cafe '), own('leche', 'otra-leche', 'LECHE')]
+    expect(ids(items)).toEqual(['cafe', 'leche'])
+  })
+
+  it('un café dentro de un «o» no elegido no cuenta', () => {
+    const items = [own('te', 'f-te', 'Té', { altGroup: 1 }), { ...coffee, altGroup: 1, selected: false }]
+    expect(ids(items)).toEqual(['te', 'drink-coffee:o1', 'drink-milk:o1'])
+  })
+
+  it('no mira dentro de los platos', () => {
+    const dish = own('plato', FOODS.aove.id, 'Café', { dishId: 'p1', foodId: null })
+    expect(ids([dish])).toEqual(['plato', 'drink-coffee:o1', 'drink-milk:o1'])
+  })
+
+  it('con café y leche propios, la leche no cuenta dos veces', () => {
+    const option = resolveOption(rawOption('o-propio', true, [coffee, milk]), 'breakfast', DRINK)
+    const diet = makeDiet('d1', '2026-10-26', [slot('breakfast', [option])])
+    const menu = buildDayMenu(new Map([[diet.id, diet]]), [diet], DAY)
+    const person = { userId: 'u1', target: makeTarget(2600, 120, 70, 290), profile: makeProfile('u1') }
+    const portions = computeDayPortions(menu, person, { foods: FOOD_MAP, dishes: DISHES }, 2)
+    expect(portions.meals.breakfast?.macros.kcal).toBeCloseTo(FOODS.yogur.kcal, 0)
+    const data = dayData({ diets: [diet], dietsById: new Map([[diet.id, diet]]) })
+    const days = [{ date: '2026-11-02', view: buildDayView(data, '2026-11-02') }]
+    const { needs } = computeNeeds({ days, batches: [], prepared: new Map(), today: '2026-11-01' })
+    expect(needs.get(FOODS.yogur.id)?.grams).toBe(200)
+  })
+})
+
 // La resolución llega sola al resto de la app: porciones, compra y plan.
 describe('integración', () => {
   const option = resolveOption(rawOption('o-desayuno'), 'breakfast', DRINK)

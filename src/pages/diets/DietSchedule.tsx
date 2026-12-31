@@ -107,6 +107,16 @@ function OptionList({ options, isFree }: { options: DietOption[]; isFree: boolea
   )
 }
 
+// Un alimento suelto con cantidad y sin papel es la misma cantidad para cada persona (el motor no lo ajusta).
+const hasFixedAmounts = (slots: DietSlot[]): boolean =>
+  slots.some(
+    (slot) =>
+      !slot.isFree &&
+      slot.options.some((option) =>
+        option.items.some((item) => !item.dishId && !item.mainRole && item.amount !== null && !isDrinkItem(item)),
+      ),
+  )
+
 function DayName({ day }: { day: Weekday | null }) {
   if (!day) return null
   return (
@@ -238,6 +248,11 @@ export function DietSchedule({ diet, currentWeek, copy }: DietScheduleProps) {
         return (
           <section key={meal} className="flex flex-col gap-2">
             <h2 className="text-section">{MEAL_LABEL[meal]}</h2>
+            {meal === 'breakfast' && hasFixedAmounts(slots) && (
+              <p className="text-label font-normal text-muted-foreground">
+                Las cantidades fijas son iguales para todos; la diferencia se ajusta en almuerzo y cena.
+              </p>
+            )}
             {daily.map((slot) => (
               <DailySlot key={slot.id} slot={slot} />
             ))}

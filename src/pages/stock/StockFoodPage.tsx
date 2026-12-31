@@ -21,9 +21,11 @@ import { emptyFoodRequest } from './finishItem'
 import { foodAmount, foodAmountText } from './foodAmount'
 import { FinishNoticeBar } from './FinishNoticeBar'
 import { FoodTotal } from './FoodTotal'
+import { FoodUsesFold } from './FoodUsesFold'
 import { LOCATION_ICON, fromText, whereText } from './locationView'
 import { PackCard } from './PackCard'
 import { UseInsteadOf } from './UseInsteadOf'
+import { useFoodUses } from './useFoodUses'
 import { RELOAD_FAILED, useFinish } from './useFinish'
 import { useStockData } from './useStockData'
 
@@ -57,12 +59,14 @@ export function StockFoodPage() {
   const auth = useAuth()
   const householdId = auth.status === 'signedIn' ? (auth.membership?.householdId ?? null) : null
   const { foodId = '' } = useParams()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const here = useLocation()
   const from = params.get('sitio')
   const target = useBackTarget({ to: isLocation(from) ? stockLocationPath(from) : ROUTES.stock, label: 'Stock' })
   const { data, loadError, reload } = useStockData(householdId)
   const { busy, notice, finish, tell, clear } = useFinish(reload)
+  const today = todayISO()
+  const usesData = useFoodUses(householdId, today, foodId, data?.items, data?.foods)
   const noticeRef = useRef<HTMLDivElement>(null)
   // Fila desplegada. Sin tocar nada (undefined), la primera abierta o la primera de la lista; null = todas recogidas.
   const [expanded, setExpanded] = useState<string | null | undefined>(undefined)
@@ -81,7 +85,6 @@ export function StockFoodPage() {
     data.items.filter((item) => item.foodId === foodId),
     data.foods,
   )
-  const today = todayISO()
   const rows = (group?.items ?? []).toSorted(byState)
   // «Hay / no hay» no tiene envases: se dice si hay, no que no queda.
   const byPresence = food.stockMode === 'presence'
@@ -115,6 +118,27 @@ export function StockFoodPage() {
   }
 
   const nothing = !group && !byPresence
+  // Abierto queda en la URL: al volver del plan el desglose sigue como estaba.
+  const usesOpen = params.get('gastos') === '1'
+  const uses = !food.household && (
+    <FoodUsesFold
+      food={food}
+      state={usesData.state}
+      today={today}
+      open={usesOpen}
+      onRetry={usesData.retry}
+      onToggle={() =>
+        setParams(
+          (current) => {
+            if (usesOpen) current.delete('gastos')
+            else current.set('gastos', '1')
+            return current
+          },
+          { replace: true, state: here.state },
+        )
+      }
+    />
+  )
   const addPath = newStockPath(food.id)
 
   return (
@@ -137,9 +161,13 @@ export function StockFoodPage() {
           </Button>
         </header>
         {loadError && <PlanLoadError message={loadError} onRetry={() => void reload()} />}
-        {group && <FoodTotal group={group} food={food} today={today} />}
+        {group && (
+          <FoodTotal group={group} food={food} today={today}>
+            {uses}
+          </FoodTotal>
+        )}
         {nothing && (
-          <Card>
+          <Card className="overflow-hidden">
             <p className="text-section">No queda nada en casa</p>
             <p className="text-muted-foreground">Al añadirlo verás aquí cuánto hay y dónde.</p>
             <Button asChild>
@@ -148,11 +176,13 @@ export function StockFoodPage() {
                 Añadir al stock
               </Link>
             </Button>
+            {uses}
           </Card>
         )}
         {!group && byPresence && (
-          <Card>
+          <Card className="overflow-hidden">
             <p>{present ? 'Hay en casa.' : 'No hay en casa.'}</p>
+            {uses}
           </Card>
         )}
         {group &&

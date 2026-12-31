@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   fetchDishes: vi.fn(),
   replaceDietFood: vi.fn(),
   setFoodPresence: vi.fn(),
+  loadShoppingStatic: vi.fn(),
 }))
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
@@ -51,6 +52,7 @@ vi.mock('@/lib/foodPresence', async (importOriginal) => ({
   setFoodPresence: mocks.setFoodPresence,
 }))
 vi.mock('@/lib/dishes', () => ({ fetchDishes: mocks.fetchDishes }))
+vi.mock('@/lib/shoppingWeek', () => ({ loadShoppingStatic: mocks.loadShoppingStatic }))
 vi.mock('@/lib/replaceFood', () => ({ replaceDietFood: mocks.replaceDietFood }))
 
 const ok = <T,>(data: T) => ({ data, error: null })
@@ -92,6 +94,7 @@ describe('StockFoodPage', () => {
     mocks.fetchFoodPresence.mockResolvedValue(ok(new Map()))
     mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
     mocks.fetchDishes.mockResolvedValue(ok([]))
+    mocks.loadShoppingStatic.mockResolvedValue(ok({ views: [], after: [], data: { plan: { batches: [] } } }))
     mocks.setStockQuantity.mockResolvedValue(ok(null))
     mocks.removeStock.mockResolvedValue(ok(['m1']))
     mocks.undoRemoveStock.mockResolvedValue(ok(null))
@@ -467,6 +470,7 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
     mocks.useAuth.mockReturnValue({ status: 'signedIn', membership: { householdId: 'h1' } })
     mocks.fetchFoodPresence.mockResolvedValue(ok(new Map()))
     mocks.fetchDishes.mockResolvedValue(ok([]))
+    mocks.loadShoppingStatic.mockResolvedValue(ok({ views: [], after: [], data: { plan: { batches: [] } } }))
     mocks.setStockQuantity.mockResolvedValue(ok(null))
   })
 
@@ -504,6 +508,7 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
   it('«Poner en la dieta en lugar de…» cambia en la dieta el alimento elegido por este, tras ver los macros', async () => {
     mocks.fetchFoodPresence.mockResolvedValue(ok(new Map()))
     mocks.fetchDishes.mockResolvedValue(ok([]))
+    mocks.loadShoppingStatic.mockResolvedValue(ok({ views: [], after: [], data: { plan: { batches: [] } } }))
     mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
     mocks.replaceDietFood.mockResolvedValue(ok(3))
     mocks.fetchStock.mockResolvedValue(ok([item({ quantity: 900 })]))
@@ -525,6 +530,7 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
   it('un fallo al cambiar se dice en el panel', async () => {
     mocks.fetchFoodPresence.mockResolvedValue(ok(new Map()))
     mocks.fetchDishes.mockResolvedValue(ok([]))
+    mocks.loadShoppingStatic.mockResolvedValue(ok({ views: [], after: [], data: { plan: { batches: [] } } }))
     mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
     mocks.replaceDietFood.mockResolvedValue({ data: null, error: { message: 'Algún plato ya lleva ese alimento.' } })
     mocks.fetchStock.mockResolvedValue(ok([item({ quantity: 900 })]))

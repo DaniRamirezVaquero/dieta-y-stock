@@ -399,6 +399,9 @@ Cuando una pantalla tiene un protagonista numérico, va a 44px/800 tabular con l
 - **Mover** (el panel de «Mover» de la tarjeta de envase): «Mover» a la izquierda y el segmentado «Todo / Una parte» a la derecha; con «Una parte», la cantidad con −/+ y «Se queda 1 paquete en la nevera»; debajo, un botón de contorno por cada destino («A la despensa», «Al congelador») que mueve al tocarlo. La pregunta del descongelado, la del resto que quedaría en el congelador o el aviso de sitio ocupan el lugar de los destinos.
 - **Proteína en «Progreso › Comida»:** la media en grande, «Con batido N de M días» en Label, la gráfica con la línea del objetivo (y la del mínimo, solo de referencia) y «Días con poca proteína»: los que quedan por debajo del objetivo −8 %, la misma vara que en «Hoy». Sin insignias «Cumple» ni «Por debajo del mínimo».
 
+### Fila plegable de la tarjeta del total
+Dentro de la tarjeta de la cifra grande, a sangre tras un separador: botón con `aria-expanded` (≥ 44 px), título y detalle a la izquierda, resultado a la derecha (lo que falta, en etiqueta `warning-soft`) y barra de lo gastado solo si alcanza. Desplegada, una fila enlace por elemento (cuándo, qué, cifra por persona con punto y nombre, total) y lo que no cuenta, al final sobre `background`.
+
 ### Patrones aprobados (04-12-2026, implementados)
 
 Elegidos por usuario 1 sobre tres bocetos (captura: `docs/design/referencia/patrones-*.png`). Sustituyen a lo que hay hoy en esas pantallas; hasta que se implementen, lo descrito arriba sobre esas piezas es el estado actual, no el objetivo.

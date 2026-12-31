@@ -458,6 +458,7 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de ambos 
 | Pasos de «Repasar el stock» (#345, 31-12-2026) | − y + suman o restan justo lo que anuncian (120 g − 50 g = 70 g), también con unidades (2,5 latas − 1 = 1,5) | Saltar al múltiplo del paso y avisarlo | El botón decía «Quitar 50 g» y quitaba 20 |
 | Revisión saltada entera (#336, 31-12-2026) | Si al acabar no se ha guardado ni una medida ni una foto, la última pantalla lo dice y pregunta qué hacer con la fecha; solo se mueve si se elige | Fijar siempre la siguiente en hoy + 14 | Saltarlo todo daba la revisión por hecha y quitaba el aviso de «Hoy» |
 | Rediseño de Stock (#362, 31-12-2026) | Cabecera de dos filas, envases iguales juntos y una tarjeta de envase con los botones solo en el que se toca; tirar o acabar un envase se deshace 10 minutos | Botones siempre a la vista; preguntar antes de cada cosa irreversible | Paquetes y desechar eran liosos; deshacer sustituye a la pregunta |
+| En qué comidas se gasta un alimento (#359, 31-12-2026) | Desglose plegado en la ficha de Stock y buscador en el Plan; cuenta de hoy al domingo, como la compra; lo de después va aparte; cada comida abre su día en Plan | Solo Stock; previsión más larga | Hay que poder decidir un cambio sin mirar comida a comida y con las mismas cifras que la compra |
 
 ---
 

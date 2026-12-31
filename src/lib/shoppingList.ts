@@ -334,7 +334,8 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
       const weeks = index === 0 ? mondays.filter((week) => !claimed.has(week)) : [monday]
       const boughtGrams = weeks.reduce((sum, week) => sum + (boughtOf.get(rowKey({ listWeek: week, foodId: food.id })) ?? 0), 0)
       const coverage = coverWithEquivalent(need, food, leftover + boughtGrams, foods, spare, swaps, frozen)
-      if (coverage.swap?.accepted) via = coverage.swap
+      // Con lo «de su semana» el equivalente cubre en varias: se suman, y vale lo que había libre al empezar.
+      if (coverage.swap?.accepted) via = { ...(via ?? coverage.swap), grams: (via?.grams ?? 0) + coverage.swap.grams }
       const result = rowFor(coverage.need, food, leftover, boughtGrams, monday, weeks, marginPct, index === 0 ? restock : 0)
       if (result.row && !result.row.checked && coverage.swap) result.row.swap = coverage.swap
       leftover = result.leftover

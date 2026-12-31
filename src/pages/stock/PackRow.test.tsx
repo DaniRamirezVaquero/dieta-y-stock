@@ -7,7 +7,7 @@ import { PackRow } from './PackRow'
 const row = (draft: DraftPack) =>
   render(
     <ul>
-      <PackRow draft={draft} number={3} onGrams={vi.fn()} onReset={vi.fn()} onLabel={vi.fn()} onRemove={vi.fn()} />
+      <PackRow draft={draft} number={3} onGrams={vi.fn()} onReset={vi.fn()} onRemove={vi.fn()} />
     </ul>,
   )
 
@@ -45,10 +45,11 @@ describe('PackRow', () => {
     expect(screen.getByText('en filetes')).toBeInTheDocument()
   })
 
-  it('el paquete sin comida sigue igual: «Sin comida», etiqueta y quitar', () => {
-    row({ key: 'free-1', proposal: null, grams: '250', label: '' })
-    expect(screen.getByText('Sin comida')).toBeInTheDocument()
-    expect(screen.getByLabelText('Etiqueta del paquete 3')).toBeInTheDocument()
+  it('el paquete de restos se lee «Restos», sin comida asignada, y se puede quitar', () => {
+    row({ key: 'free-1', proposal: null, grams: '250', label: 'Restos' })
+    expect(screen.getByText('Restos')).toBeInTheDocument()
+    expect(screen.getByText('Sin comida asignada')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /Etiqueta/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Quitar' })).toBeInTheDocument()
   })
 })

@@ -89,6 +89,7 @@ describe('thawReminders', () => {
         freezerItems: [stock[0], stock[1]],
         missingGrams: null,
         pack: null,
+        food: FOODS.salmon,
         thawYield: null,
         cuts: [],
         packs: [],

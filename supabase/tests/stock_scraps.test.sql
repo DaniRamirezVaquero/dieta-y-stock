@@ -31,8 +31,9 @@ create function pg_temp.item(food uuid, loc public.storage_location, q numeric) 
 $$;
 create function pg_temp.mov(item uuid, k public.stock_movement_kind, d numeric, days int, m public.meal_type default null)
 returns void language sql as $$
-  insert into public.stock_movements (household_id, item_id, kind, delta, created_at, plan_date, meal)
-  values (pg_temp.t('hid'), item, k, d, now() - make_interval(days => days), case when m is null then null else current_date - days end, m);
+  insert into public.stock_movements (household_id, item_id, kind, delta, created_at, plan_date, meal, from_location, to_location)
+  values (pg_temp.t('hid'), item, k, d, now() - make_interval(days => days), case when m is null then null else current_date - days end, m,
+    case when k = 'move' then 'freezer'::public.storage_location end, case when k = 'move' then 'fridge'::public.storage_location end);
 $$;
 create function pg_temp.scraps() returns uuid[] language sql as $$
   select coalesce(array_agg(item_id order by item_id), '{}') from public.stock_scraps(pg_temp.t('hid'))

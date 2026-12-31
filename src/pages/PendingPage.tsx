@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
+import { FloatingNotice } from '@/components/FloatingNotice'
 import { Notice } from '@/components/Notice'
 import { PendingMealsSkeleton, PendingSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
@@ -22,12 +23,15 @@ import { DAY_LOAD_FAILED } from '@/lib/today'
 import { THAWED_PARAM, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
 import { DayWarnings } from './today/DayWarnings'
 import { ScopeSwitch } from './today/ScopeSwitch'
+import { ScrapSection } from './today/ScrapSection'
 import { ThawNotice } from './today/ThawNotice'
 import { useDayPortions, type DayPerson } from './today/useDayPortions'
 import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useMealTimes } from './today/useMealTimes'
 import { useMissingShopping } from './today/useMissingShopping'
 import { useReservedStock } from './today/useReservedStock'
+import { useScrapAnswers } from './today/useScrapAnswers'
+import { useStockScraps } from './today/useStockScraps'
 import { useAppNow } from './today/useAppNow'
 import { usePendingMeals, type PendingMealsState } from './today/usePendingMeals'
 import { useThawDone } from './today/useThawDone'
@@ -37,6 +41,7 @@ const PENDING_FAILED = 'No se han podido cargar las comidas pendientes.'
 const MISSING_UNCHECKED = 'No se ha podido comprobar lo que falta comprar.'
 const THAW_UNCHECKED = 'No se ha podido comprobar qué hay que descongelar.'
 const BOTH_UNCHECKED = 'No se ha podido comprobar qué hay que descongelar ni lo que falta comprar.'
+const SCRAPS_UNCHECKED = 'No se han podido comprobar los restos por revisar.'
 // Al llegar a una sección desde un aviso de «Hoy», su título no queda pegado al borde.
 const SECTION_CLASS = 'scroll-mt-(--notice-top) text-section'
 
@@ -248,13 +253,24 @@ export function PendingPage() {
     day.status === 'ready' ? day.confirmations.reduce((count, item) => count + item.logs.length, 0) : 0,
   )
   const missingCount = missing.today.length + missing.tomorrow.length
+  // Restos del stock por revisar (issue 420): son de la casa, se miren sus comidas o no.
+  const stockKey =
+    day.status === 'ready'
+      ? `${day.confirmations.reduce((count, item) => count + item.logs.length, 0)}|${day.stock.reduce((sum, item) => sum + item.quantity, 0)}`
+      : ''
+  const scraps = useStockScraps(householdId, today, day.status === 'ready' ? day : null, stockKey)
+  const scrapAnswers = useScrapAnswers(householdId, () => {
+    scraps.retry()
+    if (day.status === 'ready') day.reload()
+  })
+  const scrapRows = scrapAnswers.visible(scraps.groups)
   // El exceso de kcal que «Hoy» propone aligerar: aquí se dice y se lleva allí.
   const offer = day.status === 'ready' && userId ? compensationState(day, userId, today, now).offer : null
   const hasWarnings = warnings.length > 0 || offer !== null
   // «Casa» en una casa de varios: se dice a quién le falta cada comida.
   const wholeHouse = choosable && !mine
   // Las secciones salen a la vez: una que llega tarde empujaría a las de debajo (issue 354).
-  const contentReady = useSettled(today, day.status === 'ready', meals.status !== 'loading' && missingLoaded && thawLoaded)
+  const contentReady = useSettled(today, day.status === 'ready', meals.status !== 'loading' && missingLoaded && thawLoaded && scraps.loaded)
   // Al llegar con #sección, se va a ella una vez, cuando lo de encima ya está pintado.
   const arrived = useRef(false)
   useEffect(() => {
@@ -265,11 +281,13 @@ export function PendingPage() {
     target.scrollIntoView?.({ block: 'start' })
   })
   // Nada que descongelar ni revisar, y nada por confirmar en la vista.
-  const unchecked =
+  const uncheckedDay =
     thawFailed && missingFailed ? BOTH_UNCHECKED : thawFailed ? THAW_UNCHECKED : missingFailed ? MISSING_UNCHECKED : null
+  const unchecked = [uncheckedDay, scraps.failed ? SCRAPS_UNCHECKED : null].filter(Boolean).join(' ') || null
   const retryUnchecked = () => {
     if (thawFailed) retryThaw()
     if (missingFailed) retryMissing()
+    if (scraps.failed) scraps.retry()
   }
   const upToDate =
     unchecked === null &&
@@ -278,6 +296,8 @@ export function PendingPage() {
     !hasWarnings &&
     missingLoaded &&
     missingCount === 0 &&
+    scraps.loaded &&
+    scrapRows.length === 0 &&
     meals.status === 'ready' &&
     pendingOf(meals.meals, onlyUserId).length === 0
 
@@ -329,11 +349,12 @@ export function PendingPage() {
           <MealsSection
             state={meals}
             userId={onlyUserId}
-            sayWhenDone={thaw.length > 0 || hasWarnings || missingCount > 0}
+            sayWhenDone={thaw.length > 0 || hasWarnings || missingCount > 0 || scrapRows.length > 0}
             today={today}
             scope={scope}
             people={wholeHouse ? shown : []}
           />
+          {scrapRows.length > 0 && <ScrapSection groups={scrapRows} today={today} onAnswer={scrapAnswers.request} titleClassName={SECTION_CLASS} />}
           {hasWarnings && (
             <section className="flex flex-col gap-2" aria-labelledby="pending-warnings">
               <h2 id="pending-warnings" className={SECTION_CLASS}>
@@ -380,6 +401,13 @@ export function PendingPage() {
           )}
         </div>
       )}
+      <FloatingNotice message={scrapAnswers.message} onDismiss={scrapAnswers.commit} onUndo={scrapAnswers.undo} className="mt-2">
+        {scrapAnswers.error && (
+          <p role="alert" className="rounded-card bg-card p-3 text-body text-destructive shadow-flotante dark:ring-1 dark:ring-border">
+            {scrapAnswers.error}
+          </p>
+        )}
+      </FloatingNotice>
     </>
   )
 }

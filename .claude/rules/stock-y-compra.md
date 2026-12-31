@@ -45,9 +45,16 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 - Se saca lo justo (`thawAmount`, `pickFreezerItems`, `move_stock_part`).
 - El texto del push agrupa por corte (`dish_ingredients.prep`, `cuts`).
 
+## Restos por revisar (issue 420)
+
+- Resto = envase pesado con ≤ ¼ de lo que se gastó o se sacó de él, sin unidades enteras (`lib/isScrap.ts`; la lectura, RPC `stock_scraps`; «Sigue ahí», `keep_stock_scraps`, vale para la casa hasta que cambie la cantidad).
+- Se pregunta al sacar del congelador («Descongelar» y «Mover una parte»; cifras de «Descongelar» en peso congelado; ni paquetes numerados ni platos), al confirmar (`consumo-y-plan.md`) y en «Pendientes», con aviso en «Hoy» (el último).
+- En «Pendientes» la respuesta se guarda al cerrarse el aviso, al contestar otra o al salir (`useScrapAnswers`): un envase vacío no revive, y antes de dejar a 0 se vuelve a leer la cantidad.
+
 ## Paquetes de carnicería
 
 - Solo `store = 'butcher'` y al congelador. `add_stock` acepta `entry.packs` (peso y etiqueta: comida o texto ≤ 24). `pack_no` = menor libre del hogar; no se recalcula si cambia el plan. `proposePacks` es puro; `freeNumbers` replica el reparto del servidor.
+- Lo que sobra al pesar (issue 420, `spareOf`, `ScrapQuestion`): hasta ¼ de lo repartido se pregunta («Repartirlos» / «Paquete de restos»; la fila se despliega sola); más, o nada contestado al guardar, va a un paquete «Restos». El «Restos» calculado no está en el borrador hasta que se toca; las ediciones de otros paquetes parten de lo guardado y los números se piden para `draftsToSave`.
 - En «Dónde guardar», meter los paquetes y quitar lo marcado es **una** RPC (`repack_purchase`): en dos llamadas, reintentar tras un fallo duplicaba los paquetes.
 
 ## Pantallas

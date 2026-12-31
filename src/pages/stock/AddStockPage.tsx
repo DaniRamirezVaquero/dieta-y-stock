@@ -28,7 +28,7 @@ import {
 } from '@/lib/foods'
 import { focusInvalid } from '@/lib/forms'
 import { todayISO } from '@/lib/dates'
-import { freeNumbers, packsAreValid, toPackInputs } from '@/lib/packDraft'
+import { draftsToSave, freeNumbers, packsAreValid, toPackInputs } from '@/lib/packDraft'
 import { proposePacks } from '@/lib/packProposal'
 import type { FoodPrefill } from '@/lib/productDraft'
 import type { SearchOption } from '@/lib/optionSearch'
@@ -160,7 +160,7 @@ export function AddStockPage() {
   const { draftsOf, setDrafts } = usePackDraft({ [PACKS_KEY]: proposed })
   const packDrafts = draftsOf(PACKS_KEY)
   const [revealPacks, setRevealPacks] = useState(0)
-  const packNumbers = freeNumbers((data?.items ?? []).flatMap((item) => (item.pack ? [item.pack.no] : [])), packDrafts.length)
+  const packNumbers = freeNumbers((data?.items ?? []).flatMap((item) => (item.pack ? [item.pack.no] : [])), draftsToSave(packDrafts, boughtGrams).length)
   const invalid = (field: FormField) => (error?.field === field ? errorId : undefined)
   // El mensaje va justo debajo del campo que falla.
   const fieldError = (field: FormField) =>
@@ -316,7 +316,7 @@ export function AddStockPage() {
           quantity: grams,
           location,
           opened,
-          ...(packs ? { packs: toPackInputs(packs) } : {}),
+          ...(packs ? { packs: toPackInputs(draftsToSave(packs, grams)) } : {}),
         })
     } else {
       if (dishId === NOT_CHOSEN) return fail('Elige un plato.', 'dish')

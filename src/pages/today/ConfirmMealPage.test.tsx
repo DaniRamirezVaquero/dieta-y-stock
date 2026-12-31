@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   confirmMeal: vi.fn(),
   fetchBatchPlan: vi.fn(),
   moveStock: vi.fn(),
+  fetchStockScraps: vi.fn(),
+  keepStockScraps: vi.fn(),
 }))
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
@@ -27,6 +29,11 @@ vi.mock('@/lib/today', async (importOriginal) => ({
 vi.mock('@/lib/mealLogs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mealLogs')>()),
   confirmMeal: mocks.confirmMeal,
+}))
+vi.mock('@/lib/stockScraps', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/stockScraps')>()),
+  fetchStockScraps: mocks.fetchStockScraps,
+  keepStockScraps: mocks.keepStockScraps,
 }))
 vi.mock('@/lib/plan', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/plan')>()),
@@ -122,6 +129,8 @@ describe('ConfirmMealPage', () => {
     mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [fridgePollo] }), error: null })
     mocks.confirmMeal.mockResolvedValue({ data: [], error: null })
     mocks.moveStock.mockResolvedValue({ data: null, error: null })
+    mocks.fetchStockScraps.mockResolvedValue({ data: [], error: null })
+    mocks.keepStockScraps.mockResolvedValue({ data: null, error: null })
   })
 
   it('confirmar en dos toques manda las líneas y los registros con las macros planificadas', async () => {
@@ -156,7 +165,8 @@ describe('ConfirmMealPage', () => {
     const carrot = { ...fridgePollo, id: 's3', foodId: FOODS.zanahoria.id, location: 'pantry' as const, openedOn: DAY, quantity }
     mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [carrot] }), error: null })
   }
-  // La zanahoria de Laura es la última línea: ahí se ofrece el culillo.
+  // La zanahoria de Laura es la última línea: ahí va el resto.
+  const GONE = /^Ya no queda/
   const carrotField = () => screen.getByRole('textbox', { name: 'Zanahoria · Laura' })
   const sentCarrot = () => sentGrams(FOODS.zanahoria.id)
   const sentStatuses = () => mocks.confirmMeal.mock.calls[0][1].logs.map((log: { status: string }) => log.status)
@@ -165,44 +175,47 @@ describe('ConfirmMealPage', () => {
     await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalled())
   }
 
-  it('«Usar todo» suma el culillo a la línea sin marcar la comida como ajustada', async () => {
+  it('«Ya no queda» suma el resto a la línea sin marcar la comida como ajustada', async () => {
     withOpenedCarrot(200)
     const user = userEvent.setup()
     setup(`/comida/${DAY}/lunch`)
-    expect(await screen.findByText(/quedarían 40 g/)).toBeInTheDocument()
+    expect(await screen.findByText(/Salen 160 g y quedarían 40 g en la despensa\./)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Usar todo' }))
+    await user.click(screen.getByRole('button', { name: GONE }))
 
-    expect(carrotField()).toHaveValue('120')
-    expect(screen.getByText(/se acaba el envase/)).toBeInTheDocument()
+    expect(screen.getByText('Ya no queda. Se quitan los 40 g; lo comido no cambia.')).toBeInTheDocument()
     expect(screen.queryByText(/quedarían/)).not.toBeInTheDocument()
+    await expandStock(user)
+    expect(carrotField()).toHaveValue('120')
     await confirm(user)
     expect(sentCarrot()).toBe(200)
     expect(sentStatuses()).toEqual(['eaten', 'eaten'])
   })
 
-  it('«Deshacer» vuelve a la cantidad propuesta', async () => {
+  it('«Deshacer» vuelve a la cantidad propuesta y a preguntar', async () => {
     withOpenedCarrot(200)
     const user = userEvent.setup()
     setup(`/comida/${DAY}/lunch`)
-    await user.click(await screen.findByRole('button', { name: 'Usar todo' }))
+    await user.click(await screen.findByRole('button', { name: GONE }))
 
-    await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+    await user.click(screen.getByRole('button', { name: 'Deshacer: Zanahoria' }))
 
+    await expandStock(user)
     expect(carrotField()).toHaveValue('80')
     await confirm(user)
     expect(sentCarrot()).toBe(160)
     expect(sentStatuses()).toEqual(['eaten', 'eaten'])
   })
 
-  it('editar a mano después de «Usar todo» vuelve a contar como cambio', async () => {
+  it('editar a mano después de «Ya no queda» vuelve a contar como cambio', async () => {
     withOpenedCarrot(200)
     const user = userEvent.setup()
     setup(`/comida/${DAY}/lunch`)
-    await user.click(await screen.findByRole('button', { name: 'Usar todo' }))
+    await user.click(await screen.findByRole('button', { name: GONE }))
+    await expandStock(user)
     await user.clear(carrotField())
     await user.type(carrotField(), '100')
-    expect(screen.queryByText(/se acaba el envase/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Ya no queda\. Se quitan/)).not.toBeInTheDocument()
 
     await confirm(user)
 
@@ -211,20 +224,21 @@ describe('ConfirmMealPage', () => {
     expect(sentStatuses()).toEqual(['eaten', 'adjusted'])
   })
 
-  it('con una cantidad escrita distinta de la propuesta no se ofrece el culillo', async () => {
+  it('con una cantidad escrita distinta de la propuesta no se pregunta por el resto', async () => {
     withOpenedCarrot(200)
     const user = userEvent.setup()
     setup(`/comida/${DAY}/lunch`)
-    await screen.findByRole('button', { name: 'Usar todo' })
+    await screen.findByRole('button', { name: GONE })
+    await expandStock(user)
 
     await user.clear(carrotField())
     await user.type(carrotField(), '100')
 
-    expect(screen.queryByRole('button', { name: 'Usar todo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: GONE })).not.toBeInTheDocument()
     expect(screen.queryByText(/quedarían/)).not.toBeInTheDocument()
   })
 
-  it('si otra persona apunta lo mismo en «Otra cosa», el culillo cuenta lo suyo', async () => {
+  it('si otra persona apunta lo mismo en «Otra cosa», el resto cuenta lo suyo', async () => {
     withOpenedCarrot(200)
     const user = userEvent.setup()
     setup(`/comida/${DAY}/lunch`)
@@ -236,23 +250,40 @@ describe('ConfirmMealPage', () => {
 
     // 80 g del plan + 90 g de Laura: quedan 30 g en el envase.
     expect(screen.getByText(/quedarían 30 g/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Usar todo' }))
+    await user.click(screen.getByRole('button', { name: GONE }))
     await confirm(user)
 
     expect(sentCarrot()).toBe(200)
   })
 
-  it('en una comida mixta, «Usar todo» manda los dos decimales del envase', async () => {
-    withOpenedCarrot(100.25)
+  it('en una comida mixta, «Ya no queda» manda los dos decimales del envase', async () => {
+    withOpenedCarrot(99.75)
     const user = userEvent.setup()
     setup(`/comida/${DAY}/lunch`)
     await choose(user, 'Laura', 'other')
     await addOther(user, 'Salmón con patata')
 
-    await user.click(screen.getByRole('button', { name: 'Usar todo' }))
+    await user.click(screen.getByRole('button', { name: GONE }))
     await confirm(user)
 
-    expect(sentCarrot()).toBe(100.25)
+    expect(sentCarrot()).toBe(99.75)
+  })
+
+  it('«Sigue ahí» no cambia lo que sale y, al guardar, recuerda ese envase', async () => {
+    withOpenedCarrot(200)
+    mocks.fetchStockScraps.mockResolvedValue({
+      data: [{ itemId: 's3', foodId: FOODS.zanahoria.id, location: 'pantry', quantity: 40, taken: 160, since: '2026-11-03T12:00:00Z' }],
+      error: null,
+    })
+    const user = userEvent.setup()
+    setup(`/comida/${DAY}/lunch`)
+
+    await user.click(await screen.findByRole('button', { name: 'Sigue ahí: Zanahoria' }))
+
+    expect(screen.getByText('Siguen 40 g en la despensa.')).toBeInTheDocument()
+    await confirm(user)
+    expect(sentCarrot()).toBe(160)
+    await waitFor(() => expect(mocks.keepStockScraps).toHaveBeenCalledWith('h1', ['s3']))
   })
 
   it('en «Otra cosa» una cantidad de mil gramos se escribe sin punto de millar', async () => {
@@ -341,6 +372,7 @@ describe('ConfirmMealPage', () => {
     withOpenedCarrot(200)
     const user = userEvent.setup()
     setup(`/comida/${DAY}/lunch`)
+    await expandStock(user)
     const field = await screen.findByRole('textbox', { name: 'Zanahoria · Laura' })
     await user.clear(field)
     await user.type(field, '95')
@@ -1224,6 +1256,7 @@ describe('ConfirmMealPage', () => {
       expect(field).toHaveAccessibleDescription(/De 0 a 100.000 g\./)
       // El aviso del campo no se repite a la vista: solo el general.
       expect(screen.getByText(/^De 0 a 100.000 g\./)).toHaveClass('sr-only')
+      await expandStock(user)
       expect(stockCard().getByText('—')).toBeInTheDocument()
       expect(mocks.confirmMeal).not.toHaveBeenCalled()
     })
@@ -1282,7 +1315,7 @@ describe('ConfirmMealPage', () => {
       expect(sentOf(FOODS.lentejas.id, 'u2')).toBeUndefined()
     })
 
-    it('«Usar todo» sobre una principal gasta el envase sin tocar sus kcal, y corregirla lo descarta', async () => {
+    it('«Ya no queda» sobre una principal gasta el envase sin tocar sus kcal, y corregirla lo descarta', async () => {
       const grams = view.people[0].portions!.meals.lunch!.mains.find((main) => main.foodId === FOODS.pollo.id)!.grams
       const second = view.people[1].portions!.meals.lunch!.mains.find((main) => main.foodId === FOODS.pollo.id)!.grams
       const pack = { ...fridgePollo, openedOn: '2026-11-01', quantity: grams + second + 10 }
@@ -1291,13 +1324,13 @@ describe('ConfirmMealPage', () => {
       setup(`/comida/${DAY}/lunch`)
       const field = await screen.findByRole('textbox', { name: 'Pechuga de pollo · Laura' })
 
-      await user.click(await screen.findByRole('button', { name: 'Usar todo' }))
+      await user.click(await screen.findByRole('button', { name: /^Ya no queda/ }))
       expect(field).toHaveValue(String(second))
-      expect(stockCard().getByRole('button', { name: 'Deshacer' })).toBeInTheDocument()
+      expect(stockCard().getByRole('button', { name: /^Deshacer/ })).toBeInTheDocument()
       await retype(user, field, String(second + 1))
-      expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Deshacer/ })).not.toBeInTheDocument()
       await retype(user, field, String(second))
-      await user.click(screen.getByRole('button', { name: 'Usar todo' }))
+      await user.click(screen.getByRole('button', { name: /^Ya no queda/ }))
       await confirm(user)
 
       expect(sentLog('u2')).toMatchObject({ status: 'eaten' })

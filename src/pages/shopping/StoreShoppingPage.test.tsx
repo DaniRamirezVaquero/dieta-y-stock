@@ -206,9 +206,10 @@ describe('StoreShoppingPage', () => {
       const fold = screen.getByRole('button', { name: /Paquetes/ })
       expect(fold).toHaveTextContent('2 paquetes (nº 2–3) · confirma los pesos')
       expect(mocks.proposePacks).toHaveBeenLastCalledWith(expect.objectContaining({ foodId: FOODS.pollo.id, quantity: 600, purchaseDate: '2026-11-02' }))
-      await user.click(fold)
+      // Sobra poco: se despliega sola para preguntar.
+      expect(fold).toHaveAttribute('aria-expanded', 'true')
       expect(weight(2)).toHaveValue('250')
-      expect(screen.getByText('Sobran 50 g')).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: '¿Qué haces con ellos?' })).toHaveTextContent('Sobran 50 g.')
     })
 
     it('guarda los paquetes y quita el envase entero en una sola operación, sin moverlo', async () => {
@@ -216,7 +217,6 @@ describe('StoreShoppingPage', () => {
       const { user, router } = setup()
       await screen.findByRole('group', { name: 'Dónde guardar Pechuga de pollo' })
       await user.click(screen.getByRole('button', { name: 'Congelador' }))
-      await user.click(screen.getByRole('button', { name: /Paquetes/ }))
       await user.clear(weight(2))
       await user.type(weight(2), '288')
       expect(screen.getByText('era 300 g')).toBeInTheDocument()
@@ -233,6 +233,8 @@ describe('StoreShoppingPage', () => {
         packs: [
           { grams: 250, mealDate: '2026-11-04', meal: 'lunch', cut: 'en filetes' },
           { grams: 288, mealDate: '2026-11-05', meal: 'dinner', cut: null },
+          // Sin contestar, lo que sobra se guarda en su paquete.
+          { grams: 62, mealDate: null, meal: null, cut: 'Restos' },
         ],
       })
       expect(mocks.moveStock).not.toHaveBeenCalled()

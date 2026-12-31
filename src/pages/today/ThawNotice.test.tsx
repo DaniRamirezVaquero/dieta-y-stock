@@ -6,7 +6,8 @@ import type { StockItem } from '@/lib/stock'
 import type { ThawReminder } from '@/lib/thawReminders'
 import { ThawNotice } from './ThawNotice'
 
-const mocks = vi.hoisted(() => ({ moveStock: vi.fn(), moveStockPart: vi.fn() }))
+const mocks = vi.hoisted(() => ({ moveStock: vi.fn(), moveStockPart: vi.fn(), keepStockScraps: vi.fn() }))
+vi.mock('@/lib/stockScraps', () => ({ keepStockScraps: mocks.keepStockScraps }))
 vi.mock('@/lib/stock', () => ({ moveStock: mocks.moveStock, moveStockPart: mocks.moveStockPart }))
 
 const TODAY = '2026-11-03'
@@ -69,14 +70,14 @@ describe('ThawNotice', () => {
   })
 
   it('dice cuánto sacar y mueve solo eso', async () => {
-    setup([reminder({})])
-    expect(screen.getByText('300 g')).toBeInTheDocument()
+    setup([reminder({ missingGrams: 200 })])
+    expect(screen.getByText('200 g')).toBeInTheDocument()
     expect(screen.getByText(/de un paquete de 360 g/)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Pasar a la nevera: Gambas peladas' }))
 
     expect(mocks.moveStockPart).toHaveBeenCalledTimes(1)
-    expect(mocks.moveStockPart).toHaveBeenCalledWith('h1', 's1', 300, 'fridge')
+    expect(mocks.moveStockPart).toHaveBeenCalledWith('h1', 's1', 200, 'fridge')
     expect(onMoved).toHaveBeenCalledWith('Gambas peladas')
   })
 
@@ -109,7 +110,7 @@ describe('ThawNotice', () => {
 
   it('si un movimiento falla, para y lo avisa', async () => {
     mocks.moveStockPart.mockResolvedValueOnce({ data: 'x', error: null }).mockResolvedValueOnce({ data: null, error: { message: 'x' } })
-    setup([reminder({ missingGrams: 700 })])
+    setup([reminder({ missingGrams: 540 })])
     await userEvent.click(screen.getByRole('button', { name: 'Pasar a la nevera: Gambas peladas' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido pasar a la nevera')
@@ -162,5 +163,50 @@ describe('ThawNotice', () => {
   it('el nombre lleva a la ficha del alimento (#314)', () => {
     setup([reminder({})])
     expect(screen.getByRole('link', { name: /Gambas peladas/ })).toHaveAttribute('href', '/stock/alimento/f-gambas')
+  })
+
+  describe('si quedaría un resto en el congelador (issue 420)', () => {
+    const open = () => userEvent.click(screen.getByRole('button', { name: 'Pasar a la nevera: Gambas peladas' }))
+
+    it('pregunta antes de mover y no repite cuánto queda', async () => {
+      setup([reminder({})])
+      await open()
+
+      expect(screen.getByText(/Quedarían 60 g en el congelador\./)).toBeInTheDocument()
+      expect(screen.getByText('¿Los sacas también?')).toBeInTheDocument()
+      expect(screen.queryByText(/quedan /)).not.toBeInTheDocument()
+      expect(mocks.moveStockPart).not.toHaveBeenCalled()
+    })
+
+    it('«Sacar» mueve el envase entero', async () => {
+      setup([reminder({})])
+      await open()
+      await userEvent.click(screen.getByRole('button', { name: 'Sacar los 360 g: Gambas peladas' }))
+
+      expect(mocks.moveStock).toHaveBeenCalledWith('h1', 's1', 'fridge')
+      expect(mocks.moveStockPart).not.toHaveBeenCalled()
+      expect(mocks.keepStockScraps).not.toHaveBeenCalled()
+      expect(onMoved).toHaveBeenCalled()
+    })
+
+    it('«Dejar» mueve lo justo y lo recuerda; si recordarlo falla no es un error', async () => {
+      mocks.keepStockScraps.mockResolvedValue({ data: null, error: { message: 'x' } })
+      setup([reminder({})])
+      await open()
+      await userEvent.click(screen.getByRole('button', { name: 'Dejar 60 g: Gambas peladas' }))
+
+      expect(mocks.moveStockPart).toHaveBeenCalledWith('h1', 's1', 300, 'fridge')
+      expect(mocks.keepStockScraps).toHaveBeenCalledWith('h1', ['s1'])
+      expect(onMoved).toHaveBeenCalled()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('con rendimiento las cifras van en peso congelado', async () => {
+      setup([reminder({ missingGrams: 300, pack: null, thawYield: 0.75 })])
+      await open()
+
+      expect(screen.getByText(/Quedarían 80 g en el congelador\./)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Sacar los 480 g: Gambas peladas' })).toBeInTheDocument()
+    })
   })
 })

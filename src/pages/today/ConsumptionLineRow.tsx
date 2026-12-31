@@ -1,5 +1,4 @@
 import { useId, useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import type { Food } from '@/lib/foods'
 import { lowerFirst } from '@/lib/foodExclusionsView'
 import { formatDecimal } from '@/lib/decimal'
@@ -12,7 +11,6 @@ import { pluralizeUnit } from '@/lib/text'
 import { cn } from '@/lib/utils'
 import { AmountField } from './AmountField'
 import { RemovedNote, RowButtons, useRestoreFocus, type RowEdit } from './RowActions'
-import type { Culillo } from './useCulillos'
 import type { DayView } from './useDayPortions'
 import { useShownUnit } from './useShownUnit'
 
@@ -33,8 +31,6 @@ type LineRowProps = {
   stock: DayView['stock']
   invalid: boolean
   byEye?: boolean
-  culillo?: Culillo | null
-  onToggleCulillo?: () => void
   // La cantidad se cambia en otro sitio: aquí solo se enseña (y `onChange` no se usa).
   readOnly?: boolean
   // Quitarla, cambiarla por otro alimento o deshacerlo (solo las líneas con dueño).
@@ -47,8 +43,8 @@ type LineRowProps = {
 // Una línea de lo que sale del stock: su nombre, de dónde saldría y la cantidad editable.
 // En pantallas estrechas la cantidad baja de línea antes que partir las palabras del nombre.
 export function LineRow(props: LineRowProps) {
-  const { line, label = line.name, text, onChange, stock, invalid, byEye = false, culillo = null } = props
-  const { onToggleCulillo, readOnly = false, edit, food, reserveEditSlot = true } = props
+  const { line, label = line.name, text, onChange, stock, invalid, byEye = false } = props
+  const { readOnly = false, edit, food, reserveEditSlot = true } = props
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   useRestoreFocus(edit?.removed ?? false, inputRef)
@@ -67,10 +63,6 @@ export function LineRow(props: LineRowProps) {
   // Lo «a ojo» solo llega aquí desde «Otra cosa»: su cantidad cuenta en los macros, pero no sale del stock.
   const allocation = byEye ? { text: BY_EYE, short: 0 } : allocationText(shownLine, stock)
   const forWhom = forWhomText(line.diners)
-  // El culillo se calcula sobre lo propuesto: con otra cantidad escrita ni se ofrece ni se da por acabado.
-  const asProposed = culillo !== null && quantity !== null && Math.abs(quantity - culillo.base) < 0.01
-  // La cifra no se separa de su unidad al partir la línea.
-  const culilloText = !asProposed ? null : culillo.used ? 'se acaba el envase' : `quedarían ${formatDecimal(culillo.grams)}\u00a0g`
   if (edit?.removed) {
     return (
       <li className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5">
@@ -101,14 +93,8 @@ export function LineRow(props: LineRowProps) {
           {allocation.short > 0 && allocation.text !== 'No hay en casa'
             ? `${allocation.text} · faltan ${formatDecimal(allocation.short)} ${quantityLabel(line, allocation.short)}`
             : allocation.text}
-          {householdText ? ` · ${householdText}` : line.hint && !unit && allocation.short === 0 && !culillo?.used ? ` · ${line.hint}` : ''}
-          {culilloText && <span className="tabular-nums"> · {culilloText}</span>}
+          {householdText ? ` · ${householdText}` : line.hint && !unit && allocation.short === 0 ? ` · ${line.hint}` : ''}
         </span>
-        {culillo && (culillo.used || asProposed) && (
-          <Button type="button" variant="outline" className="mt-1 self-start" aria-describedby={infoId} onClick={onToggleCulillo}>
-            {culillo.used ? 'Deshacer' : 'Usar todo'}
-          </Button>
-        )}
         {invalid && !readOnly && (
           <span id={errorId} className="text-label font-normal text-destructive">
             {line.unit === 'servings' ? BAD_SERVINGS : unit ? badUnits(line) : BAD_GRAMS}

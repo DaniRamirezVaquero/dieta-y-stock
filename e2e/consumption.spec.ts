@@ -89,7 +89,7 @@ async function addOpenedChicken(page: Page, grams: number, place: 'Nevera' | 'Co
   await expect(page).toHaveURL(/\/stock\?sitio=/)
 }
 
-test('culillos: «Usar todo» al confirmar y «¿Se acabó?» en el aviso del abierto', async ({ page }, testInfo) => {
+test('restos: la pregunta al confirmar y «¿Se acabó?» en el aviso del abierto', async ({ page }, testInfo) => {
   const today = isoDaysAgo(0)
   await page.clock.setFixedTime(new Date(`${today}T22:00:00`))
   await setupHouse(page, `culillos+${testInfo.project.name}-${Date.now()}@test.local`)
@@ -98,10 +98,10 @@ test('culillos: «Usar todo» al confirmar y «¿Se acabó?» en el aviso del ab
   const field = page.getByRole('textbox', { name: 'Pechuga de pollo' })
   const stockCard = page.getByRole('group', { name: 'Sale del stock' })
 
-  // Un abierto un 30 % mayor que lo que pide el almuerzo, y otro de 20 g en el congelador (el último en gastarse).
+  // Un abierto un 20 % mayor que lo que pide el almuerzo (sobra como mucho ¼ de lo que sale), y otro de 20 g en el congelador (el último en gastarse).
   await page.goto(confirmUrl)
   const planned = Number((await field.inputValue()).replace(',', '.'))
-  const pack = Math.round(planned * 1.3)
+  const pack = Math.round(planned * 1.2)
   await addOpenedChicken(page, pack, 'Nevera')
   await addOpenedChicken(page, 20, 'Congelador')
 
@@ -109,17 +109,18 @@ test('culillos: «Usar todo» al confirmar y «¿Se acabó?» en el aviso del ab
   await expect(page.getByText(/quedarían [\d,]+\sg/)).toBeVisible()
   const shots = SHOTS_DIR && testInfo.project.name === 'mobile-chrome'
   const offered = async () => {
-    await expect(page.getByRole('button', { name: 'Usar todo' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Ya no queda/ })).toBeVisible()
   }
   if (shots) {
     await shoot(page, 'culillo', confirmUrl, offered)
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto(confirmUrl)
   }
-  await page.getByRole('button', { name: 'Usar todo' }).click()
+  await page.getByRole('button', { name: /^Ya no queda/ }).click()
+  await expect(page.getByText(/Ya no queda\. Se quitan los [\d,]+\sg/)).toBeVisible()
+  await stockCard.getByRole('button', { name: /^Ver todo lo que sale/ }).click()
   await expect(stockCard.getByText(String(pack), { exact: true })).toBeVisible()
   await expect(field).toHaveValue(String(planned))
-  await expect(page.getByText(/se acaba el envase/)).toBeVisible()
   if (shots) {
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme })

@@ -16,6 +16,7 @@ import { addDays, daysBetween, formatDayRecent, todayISO } from '@/lib/dates'
 import { parseAmount } from '@/lib/fractions'
 import { amountFieldText, convertText, foodAmountUnits, GRAMS_UNIT, unitNamed, SERVINGS_UNIT, type AmountUnit } from '@/lib/amountUnits'
 import type { Result } from '@/lib/result'
+import { keepStockScraps } from '@/lib/stockScraps'
 import { isLooseFood } from '@/lib/foodPack'
 import { clearStockThawed, closeStock, moveStock, moveStockPart, moveStockRefrozen, openStock, setStockOpenedOn, setStockQuantity, type StockItem } from '@/lib/stock'
 import { partSetup } from '@/lib/stockPart'
@@ -111,29 +112,33 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
   // Movimiento parado a la espera de saber si se descongeló del todo (mejora 88); sin `grams`, el envase entero.
   const [refreezing, setRefreezing] = useState<{ grams?: number } | null>(null)
   // Movimiento a un sitio que no le conviene, parado hasta que se confirme (#313).
-  const [warned, setWarned] = useState<{ warning: MoveWarning; to: StorageLocation; grams?: number } | null>(null)
-  const runMove = (to: StorageLocation, grams?: number) => {
+  const [warned, setWarned] = useState<{ warning: MoveWarning; to: StorageLocation; grams?: number; keep?: boolean } | null>(null)
+  const runMove = (to: StorageLocation, grams?: number, keep?: boolean) => {
     setRefreezing(null)
     setWarned(null)
-    void run<unknown>(grams === undefined ? 'move' : 'part', () =>
-      grams === undefined ? moveStock(householdId, item.id, to) : moveStockPart(householdId, item.id, grams, to),
-    )
+    void run<unknown>(grams === undefined ? 'move' : 'part', async () => {
+      if (grams === undefined) return moveStock(householdId, item.id, to)
+      const moved = await moveStockPart(householdId, item.id, grams, to)
+      // Si no se puede recordar, se preguntará en «Pendientes»: el movimiento ya está hecho.
+      if (keep && !moved.error) await keepStockScraps(householdId, [item.id])
+      return moved
+    })
   }
-  const requestMove = (to: StorageLocation, grams?: number) => {
+  const requestMove = (to: StorageLocation, grams?: number, keep?: boolean) => {
     // La pregunta del glaseado ya dice que se vuelve a congelar: no se pregunta dos veces.
     if (asksIfThawed(item, food, to)) {
       setWarned(null)
       return setRefreezing({ grams })
     }
     const warning = moveWarning(item, food, to)
-    if (!warning) return runMove(to, grams)
+    if (!warning) return runMove(to, grams, keep)
     setRefreezing(null)
-    setWarned({ warning, to, grams })
+    setWarned({ warning, to, grams, keep })
   }
   const move = (to: StorageLocation) => {
     if (!busy && to !== item.location) requestMove(to)
   }
-  const movePart = (grams: number, to: StorageLocation) => requestMove(to, grams)
+  const movePart = (grams: number, to: StorageLocation, keep?: boolean) => requestMove(to, grams, keep)
   const refreeze = (thawed: boolean) => {
     if (!refreezing) return
     const { grams } = refreezing
@@ -213,14 +218,14 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
       <div className="flex flex-col gap-1.5">
         <Segmented label="Mover a" showLabel options={LOCATION_OPTIONS} value={item.location} onChange={move} />
         {errorOf('move')}
-        {setup && <MovePart item={item} setup={setup} busy={busy} onMove={movePart} />}
+        {setup && <MovePart item={item} setup={setup} food={food} busy={busy} onMove={movePart} />}
         {errorOf('part')}
         {refreezing && <RefreezeQuestion busy={busy} onAnswer={refreeze} onCancel={() => setRefreezing(null)} />}
         {warned && (
           <MoveConfirm
             warning={warned.warning}
             busy={busy}
-            onConfirm={() => runMove(warned.to, warned.grams)}
+            onConfirm={() => runMove(warned.to, warned.grams, warned.keep)}
             onCancel={() => setWarned(null)}
           />
         )}

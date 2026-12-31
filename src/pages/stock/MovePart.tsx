@@ -1,14 +1,17 @@
 import { Minus, Plus, Scissors } from 'lucide-react'
 import { useState } from 'react'
 import { AmountWithUnit } from '@/components/AmountWithUnit'
+import { ScrapQuestion } from '@/components/ScrapQuestion'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
 import { convertText, GRAMS_UNIT, type AmountUnit } from '@/lib/amountUnits'
 import { LOCATION_LABEL, options, type StorageLocation } from '@/lib/catalogLabels'
+import type { Food } from '@/lib/foods'
 import { parseAmount } from '@/lib/fractions'
 import { formatNumber } from '@/lib/nutrition'
 import type { StockItem } from '@/lib/stock'
 import { partGrams, type PartSetup } from '@/lib/stockPart'
+import { isScrap } from '@/lib/isScrap'
 import { PACK_TOLERANCE_G } from '@/lib/thawAmount'
 
 const GRAM_STEP = 50
@@ -17,13 +20,15 @@ const LOCATIONS: StorageLocation[] = ['pantry', 'fridge', 'freezer']
 type Props = {
   item: StockItem
   setup: PartSetup
+  food?: Food
   busy: boolean
-  // Gramos que se mandan y destino; quien lo usa hace la llamada y recarga.
-  onMove: (grams: number, to: StorageLocation) => void
+  // Gramos que se mandan y destino; quien lo usa hace la llamada y recarga. `keep`: lo que queda es un resto que se
+  // quiere dejar ahí (issue 420) y no hay que volver a preguntar.
+  onMove: (grams: number, to: StorageLocation, keep?: boolean) => void
 }
 
 // «Mover una parte»: lo que se saca del envase (paquetes enteros si se conoce el paquete, si no gramos) y a dónde.
-export function MovePart({ item, setup, busy, onMove }: Props) {
+export function MovePart({ item, setup, food, busy, onMove }: Props) {
   const [open, setOpen] = useState(false)
   const units: AmountUnit[] = setup.pack ? [{ key: 'pack', label: setup.pack.name, grams: setup.pack.grams }, GRAMS_UNIT] : [GRAMS_UNIT]
   const [unitKey, setUnitKey] = useState(units[0].key)
@@ -36,7 +41,11 @@ export function MovePart({ item, setup, busy, onMove }: Props) {
   const [to, setTo] = useState<StorageLocation>(others.includes('fridge') ? 'fridge' : others[0])
   const [error, setError] = useState<string | null>(null)
 
+  // Lo que se iba a mover cuando dejaría un resto en el congelador.
+  const [asking, setAsking] = useState<number | null>(null)
+
   const write = (value: string) => {
+    setAsking(null)
     setText(value)
     setError(null)
   }
@@ -62,8 +71,12 @@ export function MovePart({ item, setup, busy, onMove }: Props) {
       setError(`Pon una cantidad de 1 a ${formatNumber(max)}${inGrams ? ' g' : ''}.`)
       return
     }
-    onMove(inGrams ? value : partGrams(value, setup, item), to)
+    const grams = inGrams ? value : partGrams(value, setup, item)
+    if (item.location === 'freezer' && to !== 'freezer' && isScrap(item.quantity - grams, grams, food)) return setAsking(grams)
+    onMove(grams, to)
   }
+
+  const gramsText = (grams: number) => `${formatNumber(Math.round(grams))} g`
 
   const stepButton = (dir: 1 | -1, name: string, Icon: typeof Minus) => (
     <Button type="button" size="icon" variant="outline" aria-label={name} disabled={busy} onClick={() => nudge(dir)}>
@@ -93,20 +106,36 @@ export function MovePart({ item, setup, busy, onMove }: Props) {
         before={stepButton(-1, 'Menos', Minus)}
         after={stepButton(1, 'Más', Plus)}
       />
-      <Segmented label="A" showLabel inPanel options={options(LOCATION_LABEL).filter((option) => others.includes(option.value))} value={to} onChange={setTo} />
+      <Segmented label="A" showLabel inPanel options={options(LOCATION_LABEL).filter((option) => others.includes(option.value))} value={to}
+        onChange={(next) => {
+          setAsking(null)
+          setTo(next)
+        }}
+      />
       {error && (
         <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}
-      <div className="flex gap-2">
-        <Button type="button" disabled={busy} className="flex-1" onClick={submit}>
-          {busy ? 'Moviendo…' : 'Mover'}
-        </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>
-          Cancelar
-        </Button>
-      </div>
+      {asking === null ? (
+        <div className="flex gap-2">
+          <Button type="button" disabled={busy} className="flex-1" onClick={submit}>
+            {busy ? 'Moviendo…' : 'Mover'}
+          </Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+            Cancelar
+          </Button>
+        </div>
+      ) : (
+        <ScrapQuestion
+          fact={`Quedarían ${gramsText(item.quantity - asking)} en el congelador.`}
+          question="¿Los sacas también?"
+          first={{ label: `Sacar los ${gramsText(item.quantity)}`, onClick: () => onMove(item.quantity, to) }}
+          second={{ label: `Dejar ${gramsText(item.quantity - asking)}`, onClick: () => onMove(asking, to, true) }}
+          disabled={busy}
+          bare
+        />
+      )}
     </div>
   )
 }

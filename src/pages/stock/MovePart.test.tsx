@@ -49,4 +49,20 @@ describe('MovePart', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mover' }))
     expect(onMove).toHaveBeenCalledWith(1199.6, 'fridge')
   })
+
+  it('si al sacar del congelador quedaría un resto, pregunta antes (issue 420)', async () => {
+    const onMove = vi.fn()
+    const frozen = { ...item, location: 'freezer' as const, quantity: 360 }
+    render(<MovePart item={frozen} setup={{ pack: null, initial: 300, max: 360 }} busy={false} onMove={onMove} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Mover una parte' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mover' }))
+
+    expect(screen.getByText(/Quedarían 60 g en el congelador\./)).toBeInTheDocument()
+    expect(onMove).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dejar 60 g' }))
+    expect(onMove).toHaveBeenLastCalledWith(300, 'fridge', true)
+    await userEvent.click(screen.getByRole('button', { name: 'Sacar los 360 g' }))
+    expect(onMove).toHaveBeenLastCalledWith(360, 'fridge')
+  })
 })

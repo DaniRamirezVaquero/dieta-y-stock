@@ -4,6 +4,7 @@ import type { ThawReminder } from '@/lib/thawReminders'
 import { thawAmountFor } from './thawAmount'
 import { canMoveDirectly, moveThawReminder } from './thawMove'
 
+vi.mock('@/lib/stockScraps', () => ({ keepStockScraps: vi.fn() }))
 vi.mock('@/lib/stock', () => ({ moveStock: vi.fn(), moveStockPart: vi.fn() }))
 
 const item = (id: string, quantity: number) => ({ id, quantity, openedOn: null }) as ThawReminder['freezerItems'][number]

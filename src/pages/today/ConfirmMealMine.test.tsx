@@ -253,18 +253,18 @@ describe('ConfirmMealPage desde «Mi día»', () => {
     createdAt: '2026-11-01T10:00:00Z', quantity: 100,
   }
 
-  it('el resto que cubre la parte pendiente de la otra persona no se ofrece como culillo (bug 61)', async () => {
+  it('el resto que cubre la parte pendiente de la otra persona no se pregunta como resto (bug 61)', async () => {
     withDay({ stock: [carrot] })
     setup()
     await screen.findByRole('button', { name: /^Confirmar/ })
-    expect(screen.queryByRole('button', { name: 'Usar todo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Ya no queda/ })).not.toBeInTheDocument()
   })
 
-  it('«Usar todo» sube solo mi línea', async () => {
+  it('«Ya no queda» sube solo mi línea', async () => {
     withDay({ stock: [carrot], ...lauraAway })
     const user = userEvent.setup()
     setup()
-    await user.click(await screen.findByRole('button', { name: 'Usar todo' }))
+    await user.click(await screen.findByRole('button', { name: /^Ya no queda/ }))
     await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
 
     await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalledTimes(1))

@@ -5,7 +5,7 @@
 alter table public.stock_items add column scrap_kept numeric(10, 2);
 
 -- Envases pesados en los que queda como mucho ¼ de lo que se llevó la última salida: la comida entera (todo lo que gastó
--- de ese alimento) o lo que se sacó o se usó a mano. El mismo ¼ está en src/lib/stockScraps.ts (SCRAP_SHARE).
+-- de ese alimento) o lo que se sacó o se usó a mano. El mismo ¼ está en src/lib/isScrap.ts (SCRAP_SHARE).
 -- Si lo último fue un ajuste, alguien miró lo que había: no se pregunta. Las unidades enteras (una lata) las descarta el
 -- cliente, que conoce las unidades del alimento. `security invoker`: manda la RLS de las tablas.
 create function public.stock_scraps(hid uuid)

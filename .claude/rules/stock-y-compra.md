@@ -35,6 +35,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 
 - En la tarjeta de «Hoy» los abiertos se agrupan por alimento y sitio (`mealStockGroups.ts`): la fila de un grupo de varios enlaza al alimento y «¿Se acabó?» los guarda en serie (`useFinishPack`), o solo uno. La receta sigue con un `Notice` por envase (`StockNotices`).
 - El aviso de envase abierto (comida y receta) enlaza a la ficha del envase, con vuelta a la comida (`state.back`). Allí se corrigen los días abierto (RPC `set_stock_opened_on`, solo sobre envases ya abiertos).
+- Los avisos de la tarjeta de comida de «Hoy» salen de lo que come quien se ve (`stockNotices` recibe `{ ...day, people: shown }`); las cantidades (`mealUsage`, cobertura del congelador, «¿Se acabó?») siguen siendo de toda la casa (#366).
 
 ## Descongelar
 

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DAY, DANIEL_PROFILE, dayData } from '@/test/dayData'
+import { FOODS, foodItem, option } from '@/test/dayFixtures'
 import { DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
 import type { MealLog } from '@/lib/mealLogs'
 import { DEFAULT_NOTIFICATION_SETTINGS } from '@/lib/notifications'
@@ -17,6 +18,12 @@ const mocks = vi.hoisted(() => ({
   fetchMealTimes: vi.fn(),
   fetchMealNeeds: vi.fn(),
   fetchNotificationSettings: vi.fn(),
+  setPersonChoices: vi.fn(),
+}))
+
+vi.mock('@/lib/plan', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/plan')>()),
+  setPersonChoices: mocks.setPersonChoices,
 }))
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
@@ -113,6 +120,52 @@ describe('TodayPage · «Mi día · Casa»', () => {
       'href',
       `/comida/${DAY}/lunch?como=fuera&para=yo`,
     )
+  })
+
+  it('al cambiar mi merienda, los envases abiertos son los de la nueva, aunque la otra persona siga con la anterior', async () => {
+    const base = dayData()
+    const diet = base.dietsById.get('d1')!
+    const snack = diet.slots.find((item) => item.meal === 'snack')!
+    const options = [option('Yogur solo', [foodItem(FOODS.yogur, 125)]), option('Pan solo', [foodItem(FOODS.pan, 60)])]
+    const withTwo = { ...diet, slots: diet.slots.map((item) => (item === snack ? { ...snack, options, allOptions: options } : item)) }
+    const opened = (food: (typeof FOODS)[keyof typeof FOODS]) => ({
+      id: `s-${food.id}`, foodId: food.id, dishId: null, location: 'pantry' as const, openedOn: DAY, listWeek: null,
+      createdAt: `${DAY}T08:00:00Z`, quantity: 500,
+    })
+    // Es ayer: de los abiertos solo quedan los que se estropean.
+    const foods = Object.values(FOODS).map((food) => ({ ...food, openDays: 3 }))
+    const data = (own: boolean) => ({
+      foods,
+      diets: [withTwo],
+      dietsById: new Map([[withTwo.id, withTwo]]),
+      stock: [opened(FOODS.yogur), opened(FOODS.pan)],
+      plan: {
+        choices: [{ date: DAY, meal: 'snack' as const, optionId: options[0].id }],
+        personChoices: own ? [{ date: DAY, meal: 'snack' as const, userId: 'u1', optionId: options[1].id }] : [],
+        away: [],
+        batches: [],
+      },
+    })
+    withDay(data(false))
+    mocks.setPersonChoices.mockImplementation(async () => {
+      withDay(data(true))
+      return { data: null, error: null }
+    })
+    setup()
+
+    const titles = await screen.findAllByText(/^Merienda ·/)
+    const article = titles.map((node) => node.closest('article')).find(Boolean) as HTMLElement
+    const card = within(article)
+    const toggle = article.querySelector<HTMLElement>('button[aria-expanded="false"]')
+    if (toggle) await click(toggle)
+    expect(card.getByRole('link', { name: /Abierto: Yogur natural/ })).toBeInTheDocument()
+    expect(card.queryByRole('link', { name: /Abierto: Pan integral/ })).not.toBeInTheDocument()
+
+    await click(card.getByRole('button', { name: 'Cambiar merienda' }))
+    await click(card.getByRole('button', { name: 'Pan solo' }))
+
+    expect(await card.findByRole('link', { name: /Abierto: Pan integral/ })).toBeInTheDocument()
+    expect(card.queryByRole('link', { name: /Abierto: Yogur natural/ })).not.toBeInTheDocument()
   })
 
   it('cada móvil abre en lo suyo', async () => {

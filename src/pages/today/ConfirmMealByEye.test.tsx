@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openStock, rowAction } from '@/test/confirmChoice'
+import { openCards, openStock, rowAction } from '@/test/confirmChoice'
 import { buildMealDetail } from '@/lib/mealDetail'
 import type { MealLog } from '@/lib/mealLogs'
 import { DAY, dayData } from '@/test/dayData'
@@ -126,12 +126,14 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
   })
 
   it('enseña el pan y el jamón por envase y el aguacate, cada uno una vez', async () => {
+    const user = userEvent.setup()
     setup(`/comida/${DAY}/breakfast`)
     const list = await card()
     for (const food of [PAN, JAMON, AGUACATE]) {
       expect(list.getAllByRole('button', { name: new RegExp(`^(No queda|Se acabó[^:]*): ${food.name}$`) })).toHaveLength(1)
     }
     expect(screen.getByRole('textbox', { name: 'Pan integral · Daniel' })).toHaveValue('2')
+    await openCards(user)
     expect(screen.getByRole('textbox', { name: 'Jamón serrano · Laura' })).toHaveValue('20')
   })
 
@@ -225,6 +227,7 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
     setup(`/comida/${DAY}/breakfast`)
     await card()
     const before = kcalOf(1)
+    await openCards(user)
     await user.click(screen.getByRole('button', { name: /^Añadir alimento a lo de Laura/ }))
     await user.click(await screen.findByRole('button', { name: ACEITE.name }))
     expect(screen.getByRole('textbox', { name: `${ACEITE.name} · Laura` })).toHaveValue('10')
@@ -250,6 +253,7 @@ describe('ConfirmMealPage · todo lo «a ojo»', () => {
       expect(screen.getByRole('menuitem', { name: /^Cambiar por…/ })).toBeInTheDocument()
       await user.keyboard('{Escape}')
     }
+    await openCards(user)
     await user.click(screen.getByRole('button', { name: /^Añadir alimento a lo de Laura/ }))
     await user.click(await screen.findByRole('button', { name: ACEITE.name }))
     await user.click(screen.getByRole('button', { name: `Opciones de ${ACEITE.name} · Laura` }))

@@ -5,7 +5,8 @@ import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatDecimal, parseDecimal } from '@/lib/decimal'
-import { NOTES_MAX, type Measurement, type MeasurementDraft, type MeasurementSource } from '@/lib/profiles'
+import { useJumpConfirm } from '@/lib/useJumpConfirm'
+import { NOTES_MAX, validateMeasurement, type Measurement, type MeasurementDraft, type MeasurementSource } from '@/lib/profiles'
 import { GIRTH_FIELDS, type GirthKey } from '@/lib/girths'
 import { SOURCE_LABEL } from '@/pages/profile/sources'
 import { VisitCheckbox } from '@/pages/profile/VisitCheckbox'
@@ -37,14 +38,17 @@ type MeasurementFormProps = {
   initial: Measurement | null
   defaultSource: MeasurementSource
   today: string
+  // Las medidas ya guardadas, para avisar de un salto grande respecto a la anterior.
+  history?: readonly Measurement[]
   // Devuelven el mensaje de error o null si ha ido bien.
   onSubmit: (draft: MeasurementDraft) => Promise<string | null>
   onDelete?: () => Promise<string | null>
   onCancel: () => void
 }
 
-export function MeasurementForm({ initial, defaultSource, today, onSubmit, onDelete, onCancel }: MeasurementFormProps) {
+export function MeasurementForm({ initial, defaultSource, today, history = [], onSubmit, onDelete, onCancel }: MeasurementFormProps) {
   const errorId = useId()
+  const confirmJump = useJumpConfirm()
   const [measuredOn, setMeasuredOn] = useState(initial?.measuredOn ?? today)
   const [source, setSource] = useState<MeasurementSource>(
     initial?.source === 'health_connect' || (!initial && defaultSource === 'health_connect')
@@ -71,9 +75,8 @@ export function MeasurementForm({ initial, defaultSource, today, onSubmit, onDel
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSaving(true)
     const bmr = optionalNumber(optional.deviceBmrKcal)
-    const message = await onSubmit({
+    const draft: MeasurementDraft = {
       measuredOn,
       source,
       weightKg: parseDecimal(weight) ?? Number.NaN,
@@ -93,7 +96,15 @@ export function MeasurementForm({ initial, defaultSource, today, onSubmit, onDel
       gluteCm: optionalNumber(girths.gluteCm),
       notes: notes.trim() === '' ? null : notes.trim(),
       visit,
-    })
+    }
+    // Primero lo imposible (lo dice `onSubmit`); el aviso de salto solo sobre una medida que se podría guardar.
+    const jump = validateMeasurement(draft, today).error ? null : confirmJump(draft, history, initial)
+    if (jump) {
+      setError(jump)
+      return
+    }
+    setSaving(true)
+    const message = await onSubmit(draft)
     setSaving(false)
     setError(message)
   }

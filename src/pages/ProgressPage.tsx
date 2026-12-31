@@ -165,6 +165,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
                 userId={userId}
                 today={today}
                 existing={todayEntry}
+                history={measurements}
                 onSaved={(saved) => {
                   changeMeasurements((current) => [...current.filter((item) => item.id !== saved.id), saved])
                   setQuick(false)

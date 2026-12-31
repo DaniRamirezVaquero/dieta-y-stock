@@ -98,3 +98,17 @@ describe('MeasurementForm: visita con el nutricionista (fase 59)', () => {
     expect(screen.getByRole('checkbox', { name: 'Visita con el nutricionista' })).toBeChecked()
   })
 })
+
+describe('MeasurementForm: salto respecto a la anterior (issue 334)', () => {
+  it('avisa antes de guardar y guarda al repetir', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(null)
+    render(<MeasurementForm initial={null} defaultSource="manual" today="2026-11-14" history={[IMPORTED]} onSubmit={onSubmit} onCancel={vi.fn()} />)
+    await userEvent.type(screen.getByLabelText('Peso (kg)'), '95')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar medida' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/Peso: 95 kg.*eran 80.*vuelve a pulsar/)
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar medida' }))
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+})

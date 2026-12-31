@@ -16,7 +16,7 @@ import { formatNumber } from '@/lib/nutrition'
 import { compressImage } from '@/lib/imageCompress'
 import { saveMeasurement, saveNextReview, validateMeasurement, WEIGHT_KG, type Measurement } from '@/lib/profiles'
 import { POSE_INLINE, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
-import { savePhoto } from '@/lib/progressPhotosData'
+import { linkDayPhotos, savePhoto } from '@/lib/progressPhotosData'
 import { useJumpConfirm } from '@/lib/useJumpConfirm'
 import { clearReviewDraft, loadReviewDraft, saveReviewDraft, type ReviewStep as Step, type TanitaKey } from '@/lib/reviewDraft'
 import {
@@ -111,6 +111,8 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const todayMeasurement = measurements.find((item) => item.measuredOn === today) ?? null
+  // A qué medidas van las fotos: sin medidas de hoy se quedan sin vincular, y la pantalla lo dice.
+  const linkedId = savedId ?? todayMeasurement?.id ?? null
   // La medida de hoy tal como estaba al empezar: al volver atrás y borrar una cifra ya guardada, no se conserva.
   const [baseline] = useState(draft && draftSaved ? draft.baseline : todayMeasurement)
   const [visit, setVisit] = useState(draft?.visit ?? baseline?.visit ?? false)
@@ -178,6 +180,13 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     }
     onMeasurement(data)
     setSavedId(data.id)
+    if (photosDone.length > 0) {
+      const { error: unlinked } = await linkDayPhotos(householdId, userId, today, data.id)
+      if (unlinked) {
+        setError(unlinked.message)
+        return false
+      }
+    }
     return true
   }
 
@@ -233,7 +242,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     setError(null)
     try {
       const image = await compressImage(file)
-      const { error: failure } = await savePhoto(householdId, userId, today, pose, image, savedId ?? todayMeasurement?.id ?? null)
+      const { error: failure } = await savePhoto(householdId, userId, today, pose, image, linkedId)
       if (failure) {
         setError(failure.message)
         return
@@ -373,7 +382,9 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
             <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={() => nextPose(pose, photosDone)}>
               {POSES.indexOf(pose) === POSES.length - 1 ? 'Saltar y terminar' : 'Saltar esta foto'}
             </Button>
-            <p className="text-center text-label font-normal text-muted-foreground">Solo tú ves tus fotos, y tu nutricionista si le das acceso. Se vinculan a las medidas de hoy.</p>
+            <p className="text-center text-label font-normal text-muted-foreground">Solo tú ves tus fotos, y tu nutricionista si le das acceso.{' '}
+              {linkedId ? 'Se vinculan a las medidas de hoy.' : 'Sin medidas de hoy, se guardan sin vincular.'}
+            </p>
           </>
         )}
         {step === 'done' && (
@@ -386,7 +397,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
                 <Tick done={photosDone.length > 0}>
                   {photosDone.length === 0
                     ? 'Sin fotos.'
-                    : `${photosDone.length === 3 ? '3 fotos' : `${photosDone.length} de 3 fotos`}, vinculadas a las medidas de hoy`}
+                    : `${photosDone.length === 3 ? '3 fotos' : `${photosDone.length} de 3 fotos`}, ${photosLinkText(photosDone.length, linkedId !== null)}`}
                 </Tick>
               </ul>
               <Field
@@ -436,6 +447,12 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       />
     </>
   )
+}
+
+// «1 de 3 fotos, sin vincular»: el resumen solo afirma el vínculo si hay medidas de hoy.
+function photosLinkText(count: number, linked: boolean): string {
+  if (!linked) return 'sin vincular a unas medidas'
+  return count === 1 ? 'vinculada a las medidas de hoy' : 'vinculadas a las medidas de hoy'
 }
 
 function Tick({ done, detail, children }: { done: boolean; detail?: string; children: string }) {

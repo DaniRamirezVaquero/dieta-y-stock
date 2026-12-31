@@ -226,10 +226,12 @@ describe('TodayPage', () => {
 
     const card = (await screen.findByText(/^Almuerzo · /)).closest('article')!
     const header = within(card).getByRole('button', { name: /Almuerzo/ })
-    expect(card.querySelector('[data-confirm-lid]') !== null).toBe(lid)
+    // La tapa cae cuando la tarjeta ya se ve, no al montar.
+    expect(card.querySelector('[data-confirm-lid]')).toBeNull()
+    if (lid) await waitFor(() => expect(card.querySelector('[data-confirm-lid]')).not.toBeNull())
     // Bajo la tapa sigue abierta; acabado el gesto queda plegada.
     expect(header).toHaveAttribute('aria-expanded', String(lid))
-    await waitFor(() => expect(card.querySelector('[data-confirm-lid]')).toBeNull())
+    await waitFor(() => expect(card.querySelector('[data-confirm-lid]')).toBeNull(), { timeout: 2000 })
     expect(header).toHaveAttribute('aria-expanded', 'false')
     clearConfirmed()
   })

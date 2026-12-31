@@ -14,13 +14,15 @@ export type Choice = 'eaten' | 'away' | 'skipped' | 'other'
 export type PersonState = { choice: Choice; size: AwaySize; estimate: EstimateDraft }
 
 // Quien mira habla en primera persona; de otra persona, en tercera.
-function choiceOptions(first: boolean, alone: boolean) {
-  return [
+function choiceOptions(first: boolean, alone: boolean, planless: boolean) {
+  const options = [
     { value: 'eaten', label: first ? 'Comí' : 'Comió', icon: STATUS_ICON.eaten },
     { value: 'other', label: 'Otra cosa', icon: STATUS_ICON.other },
     { value: 'away', label: 'Fuera', icon: STATUS_ICON.away },
     { value: 'skipped', label: first && !alone ? 'Me la salté' : alone ? 'Saltada' : 'Se la saltó', icon: STATUS_ICON.skipped },
   ] as const
+  // Sin plan de ese día no hay «comí lo del plan».
+  return planless ? options.filter((option) => option.value !== 'eaten') : options
 }
 
 type Props = {
@@ -33,6 +35,8 @@ type Props = {
   first: boolean
   // Con una sola persona la elección va en botones grandes con icono; con varias, en pastillas (arriba está la de todos).
   alone?: boolean
+  // Ninguna dieta cubre ya la comida (issue 302).
+  planless?: boolean
   onChange: (state: PersonState) => void
   // Con varias personas y la elección común arriba: la de cada una se resume y solo se despliega para cambiarla, o si
   // difiere de la de las demás (mejora 45 (3): un solo «¿Cómo fue?»).
@@ -47,10 +51,10 @@ type Props = {
 }
 
 // Cómo comió una persona: una tarjeta por persona, una debajo de otra (los campos no caben en media pantalla).
-export function PersonPanel({ item, option, state, kcal, first, alone = false, compact = false, differs = false, onChange, away, other, children }: Props) {
+export function PersonPanel({ item, option, state, kcal, first, alone = false, planless = false, compact = false, differs = false, onChange, away, other, children }: Props) {
   const name = item.member.displayName
   const [changing, setChanging] = useState(false)
-  const options = choiceOptions(first, alone)
+  const options = choiceOptions(first, alone, planless)
   const folded = compact && !differs && !changing
   return (
     <Card role="group" aria-label={name} className="min-w-0">
@@ -60,7 +64,7 @@ export function PersonPanel({ item, option, state, kcal, first, alone = false, c
         {state.choice !== 'skipped' && state.choice !== 'other' && (
           <span className="shrink-0 text-label font-normal tabular-nums text-muted-foreground">
             {kcal === null ? (
-              'Sin objetivo'
+              planless ? 'Sin cifras' : 'Sin objetivo'
             ) : state.choice === 'away' && state.estimate.source !== null ? (
               <>
                 <b className="text-body font-bold text-foreground">{formatDecimal(kcal, 0)}</b> kcal

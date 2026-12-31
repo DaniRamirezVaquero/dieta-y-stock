@@ -5,6 +5,7 @@ import { BackLink } from '@/components/BackLink'
 import { PageHeader } from '@/components/PageHeader'
 import { MealFormSkeleton } from '@/components/screenSkeletons'
 import { Button } from '@/components/ui/button'
+import { recordedEntry } from '@/lib/dayMenu'
 import { dayClock, formatDayInline, isValidISODate, todayISO } from '@/lib/dates'
 import { MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { shakeLogged } from '@/lib/mealAdditionsView'
@@ -54,7 +55,7 @@ function ConfirmMealContent({ householdId, userId, day, date, meal }: ContentPro
   // Se vuelve a «Hoy» con la vista desde la que se vino: con ?para=yo, «Mi día».
   const scope: DayScope = para === FOR_ME || day.people.length < 2 ? 'mine' : 'house'
   const back = todayPath(date, todayISO(now), undefined, scope)
-  const entry = day.menu.find((candidate) => candidate.meal === meal)
+  const planned = day.menu.find((candidate) => candidate.meal === meal)
 
   const allLogs = day.confirmations.find((item) => item.date === date && item.meal === meal)?.logs ?? []
   const forShake = params.get(SHAKE_PARAM) === '1'
@@ -66,6 +67,8 @@ function ConfirmMealContent({ householdId, userId, day, date, meal }: ContentPro
   const wantsEdit = params.get(EDIT_PARAM) === '1' || forShake
   const editing = wantsEdit && target ? allLogs.find((log) => log.userId === target.member.userId && !log.auto) : undefined
   const confirmed = editing ? allLogs.filter((log) => log !== editing) : allLogs
+  // Issue 302: lo apuntado de un día que ya no cubre ninguna dieta se sigue pudiendo corregir.
+  const entry = planned ?? (editing && editing.status !== 'free' ? recordedEntry(date, meal) : undefined)
   const asked = target && day.people.length > 1 ? [target] : day.people
   if (asked.every((person) => confirmed.some((log) => log.userId === person.member.userId))) {
     const done = asked.length < day.people.length ? (mine ? ALREADY_MINE : alreadyOf(asked[0].member.displayName)) : ALREADY

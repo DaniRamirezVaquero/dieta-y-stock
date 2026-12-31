@@ -1,7 +1,7 @@
 import { findOption } from '@/lib/dietOptions'
 import { isoWeekday } from '@/lib/dates'
 import type { Dish } from '@/lib/dishes'
-import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
+import { MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { rotationWeekOn, type Diet, type DietOption, type DietSlot, type DietSummary } from '@/lib/diets'
 import { rotationOption } from '@/lib/planRotation'
 import type { PersonChoice, PlanChoice } from '@/lib/planResolve'
@@ -79,6 +79,31 @@ export function buildDayMenu(
     if (!summary || !slot) return []
     return [{ meal, diet: summary, slot, option: slot.isFree ? null : pickOption(slot, summary), isFree: slot.isFree }]
   })
+}
+
+// Issue 302: comidas con algo apuntado ese día que ninguna dieta vigente tiene ya (cambió la vigencia o se borró la
+// dieta). Lo derivado de un «fuera» del plan no cuenta: no es un registro.
+export function recordedMeals(
+  menu: MenuEntry[],
+  confirmations: { date: string; meal: MealType; logs: { userId: string; auto?: true }[] }[],
+  date: string,
+  userIds: string[],
+): MealType[] {
+  return MEAL_ORDER.filter(
+    (meal) =>
+      !menu.some((entry) => entry.meal === meal) &&
+      confirmations.some(
+        (item) => item.date === date && item.meal === meal && item.logs.some((log) => !log.auto && userIds.includes(log.userId)),
+      ),
+  )
+}
+
+// La entrada con la que se corrige una de esas comidas: sin plato ni dieta, solo para decir qué fue de verdad.
+export function recordedEntry(date: string, meal: MealType): MenuEntry {
+  const option = { id: 'recorded', name: MEAL_LABEL[meal], description: null, selected: true, own: false, itemGroups: [], items: [] }
+  const diet: DietSummary = { id: '', name: '', startsOn: date, firstMeal: 'breakfast', rotationWeeks: 1, weekShifts: [] }
+  const slot = { id: `recorded-${meal}`, meal, week: null, weekday: null, isFree: false, options: [option], allOptions: [option] }
+  return { meal, diet, slot, option, isFree: false }
 }
 
 // Las dietas (1 o 2) de las que hay que cargar el detalle ese día.

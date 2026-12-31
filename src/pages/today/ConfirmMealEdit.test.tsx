@@ -287,4 +287,22 @@ describe('ConfirmMealPage · editar, «otra cosa» directa, ✕ y cambiar', () =
     setup(`/comida/${DAY}/lunch?para=u1&editar=1`)
     expect(await screen.findByRole('textbox', { name: 'Pavo · Daniel' })).toHaveValue('120')
   })
+
+  it('sin dieta que cubra el día, lo apuntado se corrige sin «Comí» y se reemplaza (issue 302)', async () => {
+    const user = userEvent.setup()
+    mocks.fetchDayData.mockResolvedValue({
+      data: dayData({ diets: [], dietsById: new Map(), confirmations: [{ date: DAY, meal: 'lunch', missing: [], logs: [savedLog()] }] }),
+      error: null,
+    })
+    setup(`/comida/${DAY}/lunch?para=yo&editar=1`)
+
+    const save = await screen.findByRole('button', { name: 'Guardar cambios' })
+    expect(screen.queryByText('Comí')).not.toBeInTheDocument()
+    expect(await chosen('Daniel')).toBe('other')
+    await user.click(screen.getByRole('button', { name: 'Saltada' }))
+    await user.click(save)
+
+    await waitFor(() => expect(mocks.replaceMealConfirmation).toHaveBeenCalled())
+    expect(sentLog(mocks.replaceMealConfirmation, 'u1').status).toBe('skipped')
+  })
 })

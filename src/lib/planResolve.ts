@@ -1,5 +1,6 @@
 import { addDays, isoWeekday } from '@/lib/dates'
 import { dietForMeal, slotFor } from '@/lib/dayMenu'
+import { findOption } from '@/lib/dietOptions'
 import { MEAL_ORDER, type MealType, type Weekday } from '@/lib/dietLabels'
 import { rotationOption } from '@/lib/planRotation'
 import { type Diet, type DietOption, type DietSlot, type DietSummary } from '@/lib/diets'
@@ -91,12 +92,12 @@ export function resolveWeek(monday: string, diets: Diet[], records: PlanRecords)
       const slot = diet ? slotFor(diet, date, meal) : null
       if (!diet || !slot) continue
       const key = mealKey(date, meal)
-      const saved = slot.options.find((option) => option.id === chosen.get(key))
+      const saved = findOption(slot.options, chosen.get(key))
       const defaultOption = slot.isFree ? null : rotationOption(slot, diet.startsOn, date)
       const option = slot.isFree ? null : (saved ?? defaultOption)
       const personOptions = Object.fromEntries(
         (option ? (personal.get(key) ?? []) : []).flatMap((choice) => {
-          const own = slot.options.find((candidate) => candidate.id === choice.optionId)
+          const own = findOption(slot.options, choice.optionId)
           return own && own.id !== option?.id ? [[choice.userId, own] as const] : []
         }),
       )

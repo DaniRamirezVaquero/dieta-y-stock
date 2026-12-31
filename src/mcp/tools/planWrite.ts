@@ -1,3 +1,5 @@
+import type { DietOption } from '@/lib/diets'
+import { findOption, findOwnRow } from '@/lib/dietOptions'
 import { addDays, todayISO } from '@/lib/dates'
 import { MEAL_LABEL, mealWithArticle, type MealType } from '@/lib/dietLabels'
 import { buildDayView } from '@/lib/dayView'
@@ -29,14 +31,14 @@ function keptOwnOption(
   fecha: string,
   meal: MealType,
   userId: string,
-  entry: { slot: { options: Array<{ id: string; name: string }> } },
+  entry: { slot: { options: DietOption[] } },
   pickedId: string,
 ): { id: string; name: string } | null {
   const choice = data.plan.personChoices.find(
     (item) => item.date === fecha && item.meal === meal && item.userId === userId,
   )
   if (!choice || choice.optionId === pickedId) return null
-  return entry.slot.options.find((option) => option.id === choice.optionId) ?? null
+  return findOption(entry.slot.options, choice.optionId) ?? null
 }
 
 const REASONS: Record<string, string> = {
@@ -173,7 +175,7 @@ export async function assignOwnOption(
   if (!me) return fail(REASONS.not_member)
 
   // allOptions: también si la propia se desmarcó en la app, asignarla expresamente la pone ese día.
-  const picked = entry.slot.allOptions.find((option) => option.ownOptionId === pickedOwn.id)
+  const picked = findOwnRow(entry.slot.allOptions, pickedOwn.id)
   if (!picked) {
     return fail(
       `La opción propia «${pickedOwn.name}» no está en la dieta de ese día (puede ser de una dieta ya terminada): no se asigna nada.`,

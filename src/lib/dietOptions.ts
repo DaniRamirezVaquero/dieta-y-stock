@@ -1,6 +1,7 @@
 // Qué se come de cada dieta: las opciones marcadas, el elegido de cada «o» y el café con leche del desayuno.
 // Se resuelve al leer (toDiet), así Hoy, Plan, la compra, los avisos y la confirmación solo ven lo marcado.
 import type { MealType } from '@/lib/dietLabels'
+import { ownNameKey } from '@/lib/ownName'
 import type { BreakfastDrink, DietItem, DietOption, DietSlot, ItemGroup } from '@/lib/diets'
 
 export type RawItem = DietItem & { altGroup: number | null; selected: boolean }
@@ -97,9 +98,44 @@ export function resolveOption(raw: RawOption, meal: MealType, drink: BreakfastDr
   }
 }
 
-// options = las marcadas; si un bloque no tuviera ninguna (la base lo impide), todas.
+// Lo que hace que dos opciones sean la misma: nombre, ingredientes y cantidades (en cualquier orden).
+const signature = (option: RawOption): string =>
+  JSON.stringify([
+    ownNameKey(option.name),
+    option.items
+      .map((item) =>
+        JSON.stringify([item.dishId, item.foodId, item.amount, item.unitName, item.mainRole ?? null, item.altGroup]),
+      )
+      .sort(),
+  ])
+
+// Una opción por su id, o por el de la propia idéntica que no se enseña (lo ya elegido en «Plan» puede apuntar a ella).
+export const findOption = (options: DietOption[], id: string | undefined): DietOption | undefined =>
+  options.find((option) => option.id === id) ?? options.find((option) => option.twins?.some((twin) => twin.id === id))
+
+// La fila de una opción propia de la casa en un bloque: la suya o la de la dieta idéntica que la sustituye.
+export const findOwnRow = (options: DietOption[], ownOptionId: string): DietOption | undefined =>
+  options.find((option) => option.ownOptionId === ownOptionId && !option.archived) ??
+  options.find((option) => option.twins?.some((twin) => twin.ownOptionId === ownOptionId))
+
+// options = las marcadas; si un bloque no tuviera ninguna (la base lo impide), todas. Una propia idéntica a una de la
+// dieta no sale: queda apuntada en `twins` de la de la dieta, que sale también si la marcada era solo la propia.
 export function resolveSlot(raw: RawSlot, drink: BreakfastDrink): DietSlot {
-  const allOptions = raw.options.map((option) => resolveOption(option, raw.meal, drink))
-  const marked = allOptions.filter((option) => option.selected)
+  const fromDiet = new Map(raw.options.filter((option) => !option.own).map((option) => [signature(option), option.id]))
+  const twinOf = (option: RawOption) => (option.own ? fromDiet.get(signature(option)) : undefined)
+  const allOptions = raw.options
+    .filter((option) => twinOf(option) === undefined)
+    .map((option): DietOption => {
+      const twins = raw.options
+        .filter((other) => twinOf(other) === option.id)
+        .map((other) => ({ id: other.id, ownOptionId: other.ownOptionId ?? null, selected: other.selected }))
+      const resolved = resolveOption(option, raw.meal, drink)
+      return twins.length > 0 ? { ...resolved, twins } : resolved
+    })
+  // Las que entran por la propia van al final: no cambian la que toca sin elegir.
+  const marked = [
+    ...allOptions.filter((option) => option.selected),
+    ...allOptions.filter((option) => !option.selected && option.twins?.some((twin) => twin.selected)),
+  ]
   return { ...raw, options: marked.length > 0 ? marked : allOptions, allOptions }
 }

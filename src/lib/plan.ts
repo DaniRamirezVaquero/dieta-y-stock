@@ -1,3 +1,4 @@
+import type { PlannedChoice } from '@/lib/dietChoicesPlan'
 import { DELETE_FAILED, LOAD_FAILED, SAVE_FAILED, catalogErrorMessage } from '@/lib/catalogErrors'
 import { addDays, daysBetween, todayInMadrid } from '@/lib/dates'
 import { MEAL_ORDER, type MealType, type Weekday } from '@/lib/dietLabels'
@@ -83,6 +84,21 @@ function groupBatches(rows: BatchMealRow[]): CookingBatch[] {
 // Elecciones, ausencias y tandas de la semana que empieza en `monday`.
 export function fetchPlanRecords(householdId: string, monday: string): Promise<Result<PlanRecords>> {
   return fetchPlanRange(householdId, monday, addDays(monday, DAYS_PER_WEEK - 1))
+}
+
+// Lo elegido en «Plan» de `from` en adelante, de la casa y de cada persona (para «Elige tus opciones»).
+export async function fetchUpcomingChoices(householdId: string, from: string): Promise<Result<PlannedChoice[]>> {
+  const upcoming = (table: 'plan_choices' | 'plan_person_choices') =>
+    supabase.from(table).select('plan_date, option_id').eq('household_id', householdId).gte('plan_date', from).order('plan_date')
+  const [house, personal] = await Promise.all([upcoming('plan_choices'), upcoming('plan_person_choices')])
+  if (house.error || personal.error) return failure(LOAD_FAILED)
+  const toChoices = (rows: unknown, isPersonal: boolean): PlannedChoice[] =>
+    (rows as Array<{ plan_date: string; option_id: string }>).map((row) => ({
+      date: row.plan_date,
+      optionId: row.option_id,
+      personal: isPersonal,
+    }))
+  return { data: [...toChoices(house.data, false), ...toChoices(personal.data, true)], error: null }
 }
 
 // Elecciones, ausencias y tandas entre `from` y `to` (ambos incluidos). Las ausencias son las efectivas: las

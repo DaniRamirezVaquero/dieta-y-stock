@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { BackLink } from '@/components/BackLink'
 import { useAuth } from '@/auth/useAuth'
@@ -20,7 +20,9 @@ import {
   measurementDetails,
   measurementSummary,
   nearestMeasurement,
+  photoDayProblem,
   photoOf,
+  PHOTO_MIN_DAY,
   POSE_LABEL,
   POSES,
   type Pose,
@@ -126,6 +128,8 @@ function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinke
   const [other, setOther] = useState(false)
   const [chosen, setChosen] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  const dayErrorId = useId()
+  const dayProblem = photoDayProblem(day, today)
   const proposal = saved ? nearestMeasurement(measurements, saved.takenOn) : null
 
   async function handleFile(file: File) {
@@ -168,7 +172,12 @@ function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinke
   return (
     <Card>
       <Segmented label="Postura" showLabel options={POSES.map((item) => ({ value: item, label: POSE_LABEL[item] }))} value={pose} onChange={setPose} />
-      <Field label="Fecha" type="date" max={today} value={day} onChange={(event) => setDay(event.target.value)} hint="Si ya hay una de esa postura ese día, la sustituye." />
+      <Field label="Fecha" type="date" min={PHOTO_MIN_DAY} max={today} value={day} onChange={(event) => setDay(event.target.value)} hint="Si ya hay una de esa postura ese día, la sustituye." errorId={dayProblem ? dayErrorId : undefined} />
+      {dayProblem && (
+        <p id={dayErrorId} role="alert" className="text-body text-destructive">
+          {dayProblem}
+        </p>
+      )}
       <input
         ref={input}
         type="file"
@@ -178,10 +187,10 @@ function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinke
         tabIndex={-1}
         onChange={(event) => {
           const file = event.target.files?.[0]
-          if (file && day) void handleFile(file)
+          if (file && !dayProblem) void handleFile(file)
         }}
       />
-      <Button type="button" className="min-h-11" disabled={busy || !day} onClick={() => input.current?.click()}>
+      <Button type="button" className="min-h-11" disabled={busy || dayProblem !== null} onClick={() => input.current?.click()}>
         {busy ? 'Subiendo…' : 'Elegir foto'}
       </Button>
       {error && (

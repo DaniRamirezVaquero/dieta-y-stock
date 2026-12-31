@@ -14,6 +14,8 @@ type SegmentedProps<T extends string> = {
   inPanel?: boolean
   // Con muchas opciones (4), en dos filas de dos para que quepan en el móvil.
   twoColumns?: boolean
+  // Cada opción tan ancha como su texto (#362: los sitios de Stock), sin píldora que se desliza.
+  fit?: boolean
 }
 
 export function Segmented<T extends string>({
@@ -24,6 +26,7 @@ export function Segmented<T extends string>({
   showLabel = false,
   inPanel = false,
   twoColumns = false,
+  fit = false,
 }: SegmentedProps<T>) {
   const labelId = useId()
 
@@ -45,14 +48,14 @@ export function Segmented<T extends string>({
           inPanel ? 'bg-background' : 'bg-secondary dark:bg-card',
         )}
       >
-        <SlidingPill
+        {!fit && <SlidingPill
           index={options.findIndex((option) => option.value === value)}
           count={options.length}
           columns={twoColumns ? 2 : options.length}
           pad={4}
           gap={twoColumns ? 4 : 0}
           className="rounded-inner bg-card shadow-elegido dark:bg-secondary"
-        />
+        />}
         {options.map((option) => (
           <button
             key={option.value}
@@ -62,6 +65,8 @@ export function Segmented<T extends string>({
             className={cn(
               'relative inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-inner px-2 text-sm font-[650] text-muted-foreground transition-colors duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
               option.value === value && 'text-foreground',
+              fit && 'flex-auto',
+              fit && option.value === value && 'bg-card shadow-elegido dark:bg-secondary',
             )}
           >
             {option.leading}<span className="truncate">{option.label}</span>

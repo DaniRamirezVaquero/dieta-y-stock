@@ -247,3 +247,24 @@ export async function setStockOpenedOn(householdId: string, itemId: string, open
   const { error } = await supabase.rpc('set_stock_opened_on', { hid: householdId, item: itemId, on_date: openedOn })
   return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data: null, error: null }
 }
+
+// Cuánto sale de cada envase.
+export type StockPart = { itemId: string; quantity: number }
+
+const UNDO_TOO_LATE = 'Ese envase ya ha cambiado: no se puede deshacer.'
+
+// «Tirar» o acabar envases, todo o nada. Devuelve los movimientos creados, que es lo que se puede deshacer.
+export async function removeStock(householdId: string, parts: StockPart[], reason: 'discard' | 'consume'): Promise<Result<string[]>> {
+  const { data, error } = await supabase.rpc('remove_stock', {
+    hid: householdId,
+    parts: parts.map(({ itemId, quantity }) => ({ item: itemId, quantity })),
+    reason,
+  })
+  return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data, error: null }
+}
+
+export async function undoRemoveStock(householdId: string, movements: string[]): Promise<Result<null>> {
+  const { error } = await supabase.rpc('undo_remove_stock', { hid: householdId, movements })
+  if (!error) return { data: null, error: null }
+  return failure(error.message.includes('stock_changed') ? UNDO_TOO_LATE : catalogErrorMessage(error, SAVE_FAILED))
+}

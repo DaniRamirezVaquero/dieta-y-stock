@@ -84,10 +84,10 @@ describe('StockPage', () => {
     expect(screen.queryByText(/productos en casa/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Nevera' })).toHaveAttribute('aria-pressed', 'true')
     const yogur = screen.getByRole('link', { name: /Yogur natural/ })
-    expect(within(yogur).getByText('nevera · 1 abierto')).toBeInTheDocument()
+    expect(within(yogur).getByText('1 abierto')).toBeInTheDocument()
     const pollo = screen.getByRole('link', { name: /Pechuga de pollo/ })
     expect(within(pollo).getByText('900 g')).toBeInTheDocument()
-    expect(within(pollo).getByText('nevera')).toBeInTheDocument()
+    expect(within(pollo).getByText('1 cerrado')).toBeInTheDocument()
     expect(within(screen.getByRole('link', { name: /Huevo/ })).getByText('8 ud')).toBeInTheDocument()
     const prepared = screen.getByRole('heading', { name: 'Platos preparados' }).closest('section') as HTMLElement
     expect(within(prepared).getByText('Lentejas con pollo')).toBeInTheDocument()
@@ -96,7 +96,7 @@ describe('StockPage', () => {
     expect(screen.queryByText('Arroz')).not.toBeInTheDocument()
   })
 
-  it('el mismo alimento en dos sitios es una fila; con texto suma toda la casa', async () => {
+  it('con texto suma toda la casa y desglosa por sitio', async () => {
     mocks.fetchStock.mockResolvedValue(
       ok([item({ id: 'a', quantity: 600 }), item({ id: 'b', location: 'freezer', quantity: 800 })]),
     )
@@ -107,7 +107,7 @@ describe('StockPage', () => {
     const row = screen.getByRole('link', { name: /Pechuga de pollo/ })
     expect(screen.getAllByRole('link', { name: /Pechuga de pollo/ })).toHaveLength(1)
     expect(within(row).getByText('1,4 kg')).toBeInTheDocument()
-    expect(within(row).getByText('nevera y congelador')).toBeInTheDocument()
+    expect(within(row).getByText('Nevera 600 g · Congelador 800 g')).toBeInTheDocument()
   })
 
   it('lo recién comprado no hereda el aviso: la fila dice cuánto es lo abierto (#306)', async () => {
@@ -138,7 +138,18 @@ describe('StockPage', () => {
     vi.useRealTimers()
   })
 
-  it('buscar muestra todos los sitios, quita el filtro y se acuerda del texto', async () => {
+  it('en un sitio dice lo que hay en él y, aparte, lo que hay en otro', async () => {
+    mocks.fetchStock.mockResolvedValue(
+      ok([item({ id: 'a', quantity: 600 }), item({ id: 'b', location: 'freezer', quantity: 800 })]),
+    )
+    setup()
+
+    const row = await screen.findByRole('link', { name: /Pechuga de pollo/ })
+    expect(within(row).getByText('600 g')).toBeInTheDocument()
+    expect(within(row).getByText('y 800 g en el congelador')).toBeInTheDocument()
+  })
+
+  it('buscar muestra todos los sitios, cuenta lo que sale y se acuerda del texto', async () => {
     const view = setup()
     await screen.findByText('Pechuga de pollo')
 
@@ -147,12 +158,15 @@ describe('StockPage', () => {
     expect(screen.getByText('Arroz')).toBeInTheDocument()
     expect(screen.queryByText('Pechuga de pollo')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nevera' })).not.toBeInTheDocument()
+    expect(screen.getByText('En todos los sitios')).toBeInTheDocument()
+    expect(screen.getByText('1 alimento')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Arroz/ })).toHaveAttribute('href', '/stock/alimento/f-arroz')
     await view.router.navigate('/stock/nuevo')
     await view.router.navigate('/stock')
     expect(screen.getByRole('searchbox', { name: '¿Tengo…?' })).toHaveValue('arro')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Vaciar la búsqueda' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByRole('searchbox', { name: '¿Tengo…?' })).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Nevera' })).toBeInTheDocument()
   })
 
@@ -165,23 +179,14 @@ describe('StockPage', () => {
     expect(buttons.some((link) => link.getAttribute('href') === '/stock/nuevo')).toBe(true)
   })
 
-  it.each([
-    ['con datos', '/stock'],
-    ['en «Hogar»', '/stock?apartado=casa'],
-  ])('%s, «Repasar» y «Ticket» van con su nombre bajo el buscador y en la cabecera solo «+»', async (_, url) => {
-    setup(url)
-    await screen.findByRole('searchbox')
+  it('«Repasar» y «Ticket» van en «⋯», junto a «+»', async () => {
+    setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'Más acciones de Stock' }))
 
-    const review = screen.getByRole('link', { name: 'Repasar el stock' })
-    const ticket = screen.getByRole('link', { name: 'Leer ticket de Mercadona' })
-    expect(review).toHaveAttribute('href', '/stock/revisar')
-    expect(review).toHaveTextContent('Repasar')
-    expect(ticket).toHaveAttribute('href', '/stock/ticket')
-    expect(ticket).toHaveTextContent('Ticket')
-    expect(screen.getByRole('searchbox').compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    const header = screen.getByRole('heading', { name: 'Stock', level: 1 }).closest('header') as HTMLElement
-    expect(within(header).getAllByRole('link')).toHaveLength(1)
-    expect(within(header).getByRole('link', { name: 'Añadir al stock' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Repasar el stock/ })).toHaveAttribute('href', '/stock/revisar')
+    expect(screen.getByRole('menuitem', { name: /Ticket de Mercadona/ })).toHaveAttribute('href', '/stock/ticket')
+    expect(screen.getByRole('link', { name: 'Añadir al stock' })).toHaveAttribute('href', '/stock/nuevo')
+    expect(screen.queryByRole('button', { name: 'Hogar' })).not.toBeInTheDocument()
   })
 
   it('cambiar de sitio actualiza la dirección y la lista', async () => {
@@ -212,7 +217,6 @@ describe('StockPage', () => {
     expect(await screen.findByText('No hay nada en la nevera.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Añadir' })).toHaveAttribute('href', '/stock/nuevo')
     expect(screen.getByRole('link', { name: 'Añadir al stock' })).toHaveAttribute('href', '/stock/nuevo')
-    expect(screen.getByRole('link', { name: 'Leer ticket de Mercadona' })).toHaveAttribute('href', '/stock/ticket')
   })
 
   it('sin nada en casa no hay subtítulo de resumen', async () => {

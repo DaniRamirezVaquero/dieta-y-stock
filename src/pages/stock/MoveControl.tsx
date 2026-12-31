@@ -9,6 +9,7 @@ import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Food } from '@/lib/foods'
 import { parseAmount } from '@/lib/fractions'
 import { isScrap } from '@/lib/isScrap'
+import type { Pack } from '@/lib/foodPack'
 import { formatNumber } from '@/lib/nutrition'
 import type { StockItem } from '@/lib/stock'
 import { partGrams, partSetup, type PartSetup } from '@/lib/stockPart'
@@ -37,6 +38,8 @@ export type MoveOptions = { grams?: number; thawed?: boolean; keep?: boolean }
 type Props = {
   item: StockItem
   food: Food | undefined
+  // El paquete de una fila de varios envases iguales (#362): `item` lleva entonces el total de la fila.
+  pack?: Pack
   busy: boolean
   // Solo se llama con el movimiento ya decidido: las preguntas y avisos se resuelven aquí.
   onMove: (to: StorageLocation, options: MoveOptions) => void
@@ -46,9 +49,9 @@ type Pending = { to: StorageLocation; grams?: number; ask: 'thawed' | 'scrap' | 
 
 // «Mover» (#315): el mismo bloque en cada envase de la ficha del alimento y en la del envase. «Todo» o «Una parte»
 // (paquetes enteros si se conoce el paquete, si no gramos) y un botón por cada sitio al que puede ir.
-export function MoveControl({ item, food, busy, onMove }: Props) {
+export function MoveControl({ item, food, pack, busy, onMove }: Props) {
   const labelId = useId()
-  const setup = partSetup(item, food)
+  const setup = partSetup(item, food, pack)
   const [mode, setMode] = useState<'all' | 'part'>('all')
   const [unitKey, setUnitKey] = useState(setup?.pack ? 'pack' : GRAMS_UNIT.key)
   const [text, setText] = useState(() => formatNumber(setup?.initial ?? 0))

@@ -4,9 +4,10 @@ import type { StockItem } from '@/lib/stock'
 
 export type PartSetup = { pack: Pack | null; initial: number; max: number }
 
-export function partSetup(item: StockItem, food: Food | undefined): PartSetup | null {
+// `override` es el paquete de una fila de varios envases iguales (#362).
+export function partSetup(item: StockItem, food: Food | undefined, override?: Pack): PartSetup | null {
   if (item.dishId !== null || item.quantity <= 1) return null
-  const pack = foodPack(food)
+  const pack = override ?? foodPack(food)
   const packs = pack ? Math.floor((item.quantity + 0.5) / pack.grams) : 0
   return pack && packs >= 2
     ? { pack, initial: 1, max: packs }

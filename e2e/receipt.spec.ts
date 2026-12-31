@@ -69,7 +69,8 @@ test('ticket de Mercadona: leer, decidir lo nuevo, importar, repetir y reconocer
 
   // 1. Desde Stock al lector; subir el primer ticket
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
-  await page.getByRole('link', { name: 'Leer ticket de Mercadona' }).click()
+  await page.getByRole('button', { name: 'Más acciones de Stock' }).click()
+  await page.getByRole('menuitem', { name: /Ticket/ }).click()
   await expect(page.getByRole('heading', { name: 'Ticket de Mercadona', level: 1 })).toBeVisible()
   await takeShots(page, 'ticket-subida', scheme)
   await page.getByLabel('PDF del ticket').setInputFiles(TICKET)
@@ -118,8 +119,8 @@ test('ticket de Mercadona: leer, decidir lo nuevo, importar, repetir y reconocer
   await expect(page.getByText('Ticket añadido')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Ver la lista' })).toHaveAttribute('href', '/compra?semana=2026-10-26')
   await page.getByRole('link', { name: 'Ver stock' }).click()
-  // Stock agrupa por alimento (fase 35): las dos compras son una fila, con dos envases en su ficha.
+  // Stock agrupa por alimento (fase 35): las dos compras son una fila, con su ficha.
   await expect(page.getByRole('link', { name: /Pechuga de pollo/ })).toHaveCount(1)
   await page.getByRole('link', { name: /Pechuga de pollo/ }).click()
-  await expect(page.locator('li[data-pack]')).toHaveCount(2)
+  await expect(page.locator('li[data-pack]').first()).toBeVisible()
 })

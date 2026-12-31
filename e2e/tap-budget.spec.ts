@@ -39,10 +39,10 @@ const BUDGET = {
   anadirExtraCompra: 5, // «+» + buscar + elegir + «Añadir a la lista» + «Cerrar» (la hoja queda para añadir más)
   // Stock: lo semanal tras la compra.
   anadirAlStock: 6, // «Añadir al stock» + abrir el selector + buscar + elegir + la cantidad + «Añadir»
-  usarDelStock: 3, // el alimento + la cantidad + «Usar»
-  repasarStock: 3, // «Repasar el stock» + el ajuste de una fila + «Guardar 1 cambio»
-  trasladarEnvase: 2, // el alimento + el sitio de destino (con un solo envase)
-  abrirEnvase: 2, // el alimento + «Marcar abierto»
+  usarDelStock: 4, // el alimento + «Usar» + la cantidad + «Usar 50 g» (#362: las acciones van tras su botón)
+  repasarStock: 4, // «⋯» + «Repasar» + el ajuste de una fila + «Guardar 1 cambio» (#362)
+  trasladarEnvase: 3, // el alimento + «Mover» + el sitio de destino (con un solo envase, #362)
+  abrirEnvase: 4, // el alimento + «Corregir» + «Abierto» + «Guardar» (#362)
   // Más: llegar y guardar, sin confirmaciones redundantes.
   apuntarPeso: 4, // «Progreso» + «Corregir peso de hoy» + el peso + «Guardar»
   guardarPerfil: 3, // «Perfil» + el grupo + «Guardar»
@@ -319,14 +319,17 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await page.goto('/stock')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: /Pechuga de pollo/ }).first())
-  await taps.tap(page.getByRole('button', { name: 'Marcar abierto' }))
-  await expect(page.getByText('Pechuga de pollo: marcado abierto.')).toBeVisible()
+  await taps.tap(page.getByRole('button', { name: 'Corregir' }))
+  await taps.tap(page.getByRole('button', { name: 'Abierto', exact: true }))
+  await taps.tap(page.getByRole('button', { name: 'Guardar', exact: true }))
+  await expect(page.getByText('Pechuga de pollo: guardado.')).toBeVisible()
   taps.within('abrirEnvase')
 
   // Stock · Trasladarlo a otro sitio.
   await page.goto('/stock')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: /Pechuga de pollo/ }).first())
+  await taps.tap(page.getByRole('button', { name: 'Mover', exact: true }))
   await taps.tap(page.getByRole('button', { name: 'Mover todo al congelador' }))
   await expect(page.getByText('Pechuga de pollo: ahora en congelador.')).toBeVisible()
   taps.within('trasladarEnvase')
@@ -338,15 +341,17 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await page.goto('/stock')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: /Pechuga de pollo/ }).first())
-  await taps.fill(page.getByLabel('Cantidad usada de este envase (g)'), '50')
   await taps.tap(page.getByRole('button', { name: 'Usar', exact: true }))
+  await taps.fill(page.getByLabel('Cantidad usada (g)'), '50')
+  await taps.tap(page.getByRole('button', { name: 'Usar 50 g' }))
   await expect(page.getByText(/^Usados 50 g de pechuga de pollo\./)).toBeVisible()
   taps.within('usarDelStock')
 
   // Stock · Repasar el stock y guardar un ajuste.
   await page.goto('/stock')
   taps = new Taps()
-  await taps.tap(page.getByRole('link', { name: 'Repasar el stock' }))
+  await taps.tap(page.getByRole('button', { name: 'Más acciones de Stock' }))
+  await taps.tap(page.getByRole('menuitem', { name: /Repasar/ }))
   await expect(page.getByRole('heading', { name: 'Repasar el stock', level: 1 })).toBeVisible()
   await taps.tap(page.locator('li').filter({ hasText: 'Pechuga de pollo' }).getByRole('button', { name: /^Quitar 50 g/ }))
   await taps.tap(page.getByRole('button', { name: 'Guardar 1 cambio' }))

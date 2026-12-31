@@ -155,10 +155,10 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await progress(page, 1)
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await page.getByRole('link', { name: new RegExp(bought) }).first().click()
-  // Stock agrupa por alimento (fase 35): de la ficha del alimento se entra al envase.
-  await page.locator('li[data-pack]').first().getByRole('link').click()
-  await expect(page.getByRole('button', { name: 'Desechar' })).toBeVisible()
-  await page.getByRole('button', { name: 'Marcar abierto' }).click()
+  // Stock agrupa por alimento (fase 35): con un solo envase sus acciones ya están en la ficha del alimento.
+  await page.getByRole('button', { name: 'Corregir' }).click()
+  await page.getByRole('button', { name: 'Abierto', exact: true }).click()
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(page.getByText('Abierto hoy').first()).toBeVisible()
   await page.getByRole('navigation').getByRole('link', { name: 'Compra', exact: true }).click()
   await openBought(page)

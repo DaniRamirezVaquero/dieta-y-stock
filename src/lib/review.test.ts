@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildReviewDraft, defaultNextReview, emptyGirths, reviewStatus, type TanitaInput } from '@/lib/review'
+import { buildReviewDraft, defaultNextReview, emptyGirths, emptyReviewChoice, reviewStatus, type TanitaInput } from '@/lib/review'
 import type { Measurement } from '@/lib/profiles'
 
 const existing: Measurement = {
@@ -96,5 +96,46 @@ describe('medidas de la revisión', () => {
     const result = buildReviewDraft(null, tanita, { ...emptyGirths(), waistCm: 83.6 }, '2026-12-28')
     expect(result).toMatchObject({ kind: 'draft', existingId: null })
     expect(result.kind === 'draft' && result.draft).toMatchObject({ measuredOn: '2026-12-28', waistCm: 83.6, source: 'tanita' })
+  })
+})
+
+describe('terminar la revisión sin apuntar nada', () => {
+  const today = '2026-12-31'
+  const move = 'Pasar al jueves 14 ene'
+
+  it('hoy o pasada: sigue pendiente y se puede pasar', () => {
+    for (const nextReviewOn of [today, '2026-12-20']) {
+      expect(emptyReviewChoice({ nextReviewOn }, today)).toEqual({
+        text: 'La revisión sigue pendiente. Puedes hacerla otro día o pasar a la siguiente.',
+        keepLabel: 'Dejarla pendiente',
+        moveLabel: move,
+      })
+    }
+  })
+
+  it('futura antes de hoy + 14: se puede mantener o pasar', () => {
+    expect(emptyReviewChoice({ nextReviewOn: '2027-01-03' }, today)).toEqual({
+      text: 'Tu próxima revisión sigue siendo el domingo 3 ene.',
+      keepLabel: 'Mantener la fecha',
+      moveLabel: move,
+    })
+  })
+
+  it('en hoy + 14 o después solo se mantiene', () => {
+    for (const nextReviewOn of ['2027-01-14', '2027-02-01']) {
+      expect(emptyReviewChoice({ nextReviewOn }, today)).toMatchObject({ keepLabel: 'Mantener la fecha', moveLabel: null })
+    }
+  })
+
+  it('sin fecha, con perfil', () => {
+    expect(emptyReviewChoice({ nextReviewOn: null }, today)).toEqual({
+      text: 'Aún no tienes fecha para la próxima revisión.',
+      keepLabel: 'Dejarla sin fecha',
+      moveLabel: 'Ponerla el jueves 14 ene',
+    })
+  })
+
+  it('sin perfil no hay dónde guardarla', () => {
+    expect(emptyReviewChoice(null, today)).toEqual({ text: 'Aún no tienes fecha para la próxima revisión.', keepLabel: 'Volver a Progreso', moveLabel: null })
   })
 })

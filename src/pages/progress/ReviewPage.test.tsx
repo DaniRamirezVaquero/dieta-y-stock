@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, todayISO } from '@/lib/dates'
+import { addDays, formatDayInline, todayISO } from '@/lib/dates'
 import type { Measurement } from '@/lib/profiles'
 import { loadReviewDraft, saveReviewDraft } from '@/lib/reviewDraft'
 import { ReviewPage } from './ReviewPage'
@@ -74,24 +74,86 @@ describe('ReviewPage', () => {
     mocks.compressImage.mockResolvedValue(new Blob(['x'], { type: 'image/jpeg' }))
   })
 
-  it('cada paso se puede saltar: sin nada apuntado no guarda medidas y fija la próxima revisión a 14 días', async () => {
-    const router = setup()
-
-    expect(await screen.findByRole('heading', { name: 'Revisión · Báscula' })).toBeInTheDocument()
+  async function skipEverything() {
+    await userEvent.click(await screen.findByRole('button', { name: 'Saltar' }))
     await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
-    expect(await screen.findByRole('heading', { name: 'Revisión · Perímetros' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
-    expect(await screen.findByRole('heading', { name: 'Revisión · Fotos' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Saltar esta foto' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Saltar esta foto' }))
     await userEvent.click(screen.getByRole('button', { name: 'Saltar esta foto' }))
     await userEvent.click(screen.getByRole('button', { name: 'Saltar y terminar' }))
+  }
+
+  const withProfile = (nextReviewOn: string | null) => mocks.fetchProfiles.mockResolvedValue({ data: [{ userId: 'u1', nextReviewOn }], error: null })
+  const MOVE = `Pasar al ${formatDayInline(addDays(TODAY, 14))}`
+
+  it('saltarlo todo pregunta por la fecha; dejarla pendiente no guarda nada y vuelve a Progreso', async () => {
+    withProfile(TODAY)
+    const router = setup()
+    await skipEverything()
+
+    expect(screen.getByRole('heading', { name: 'No has apuntado nada' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Próxima revisión')).not.toBeInTheDocument()
+    expect(screen.queryByText('Te queda la segunda parte')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Dejarla pendiente' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/mas/progreso'))
+    expect(mocks.saveMeasurement).not.toHaveBeenCalled()
+    expect(mocks.savePhoto).not.toHaveBeenCalled()
+    expect(mocks.saveNextReview).not.toHaveBeenCalled()
+    expect(loadReviewDraft('u1', TODAY)).toBeNull()
+  })
+
+  it('pasar a la siguiente guarda hoy + 14 y vuelve a Progreso', async () => {
+    withProfile(addDays(TODAY, 3))
+    const router = setup()
+    await skipEverything()
+
+    await userEvent.click(screen.getByRole('button', { name: MOVE }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/mas/progreso'))
+    expect(mocks.saveNextReview).toHaveBeenCalledWith('h1', 'u1', addDays(TODAY, 14))
+  })
+
+  it('si falla al pasar la fecha, lo dice y no sale', async () => {
+    withProfile(TODAY)
+    mocks.saveNextReview.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar.' } })
+    const router = setup()
+    await skipEverything()
+
+    await userEvent.click(screen.getByRole('button', { name: MOVE }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar.')
+    expect(router.state.location.pathname).toBe('/mas/progreso/revision')
+  })
+
+  it('«Siguiente» con todo vacío da la misma pantalla', async () => {
+    withProfile(TODAY)
+    setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Saltar esta foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar esta foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar y terminar' }))
+
+    expect(screen.getByRole('heading', { name: 'No has apuntado nada' })).toBeInTheDocument()
+    expect(mocks.saveMeasurement).not.toHaveBeenCalled()
+  })
+
+  it('con solo una foto, la pantalla y la fecha son las de siempre', async () => {
+    withProfile(TODAY)
+    const router = setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Saltar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+    await userEvent.upload(await screen.findByLabelText('Foto de frente'), new File(['x'], 'frente.png', { type: 'image/png' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Saltar esta foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar y terminar' }))
+    expect(screen.queryByRole('heading', { name: 'No has apuntado nada' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Próxima revisión')).toHaveValue(addDays(TODAY, 14))
     await userEvent.click(screen.getByRole('button', { name: 'Ahora no' }))
 
-    expect(mocks.saveMeasurement).not.toHaveBeenCalled()
-    expect(mocks.savePhoto).not.toHaveBeenCalled()
-    expect(mocks.saveNextReview).toHaveBeenCalledWith('h1', 'u1', addDays(TODAY, 14))
     await waitFor(() => expect(router.state.location.pathname).toBe('/mas/progreso'))
+    expect(mocks.saveNextReview).toHaveBeenCalledWith('h1', 'u1', addDays(TODAY, 14))
   })
 
   it('Tanita y perímetros se guardan en una sola medida y las fotos se vinculan a ella', async () => {

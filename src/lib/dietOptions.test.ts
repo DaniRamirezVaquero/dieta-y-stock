@@ -8,6 +8,8 @@ import {
   NO_DRINK,
   drinkItems,
   eatenItems,
+  findOption,
+  findOwnRow,
   itemGroups,
   resolveOption,
   resolveSlot,
@@ -164,5 +166,33 @@ describe('integración', () => {
       DRINK,
     )
     expect(withBread.items).toHaveLength(3)
+  })
+})
+
+describe('propia idéntica a una de la dieta', () => {
+  const diet = (selected = true): RawOption => ({ ...rawOption('diet', selected, [raw('a'), raw('b')]), name: 'Pollo al horno' })
+  const own = (selected = true, items = [raw('b'), raw('a')]): RawOption => ({
+    ...rawOption('mine', selected, items),
+    name: ' pollo  al HORNO ',
+    own: true,
+    ownOptionId: 'house-1',
+  })
+
+  it('solo sale la de la dieta, y la elección o la propia siguen llevando a ella', () => {
+    const slot = resolveSlot(rawSlot([diet(), own()]), NO_DRINK)
+    expect(slot.options.map((option) => option.id)).toEqual(['diet'])
+    expect(slot.allOptions.map((option) => option.id)).toEqual(['diet'])
+    expect(findOption(slot.options, 'mine')?.id).toBe('diet')
+    expect(findOwnRow(slot.allOptions, 'house-1')?.id).toBe('diet')
+  })
+
+  it('si la marcada era solo la propia, sale la de la dieta detrás de las demás', () => {
+    const slot = resolveSlot(rawSlot([diet(false), rawOption('other'), own()]), NO_DRINK)
+    expect(slot.options.map((option) => option.id)).toEqual(['other', 'diet'])
+  })
+
+  it('con otra cantidad salen las dos', () => {
+    const slot = resolveSlot(rawSlot([diet(), own(true, [raw('a'), { ...raw('b'), amount: 20 }])]), NO_DRINK)
+    expect(slot.options.map((option) => option.id)).toEqual(['diet', 'mine'])
   })
 })

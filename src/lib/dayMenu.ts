@@ -1,3 +1,4 @@
+import { findOption } from '@/lib/dietOptions'
 import { isoWeekday } from '@/lib/dates'
 import type { Dish } from '@/lib/dishes'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
@@ -25,7 +26,7 @@ export const firstOption: PickOption = (slot) => slot.options[0] ?? null
 export function plannedOption(choices: PlanChoice[], date: string): PickOption {
   return (slot, diet) => {
     const choice = choices.find((item) => item.date === date && item.meal === slot.meal)
-    return slot.options.find((option) => option.id === choice?.optionId) ?? rotationOption(slot, diet.startsOn, date)
+    return findOption(slot.options, choice?.optionId) ?? rotationOption(slot, diet.startsOn, date)
   }
 }
 
@@ -34,7 +35,7 @@ export function personMenu(menu: MenuEntry[], personChoices: PersonChoice[], dat
   return menu.map((entry) => {
     if (entry.option === null) return entry
     const choice = personChoices.find((item) => item.date === date && item.meal === entry.meal && item.userId === userId)
-    const own = entry.slot.options.find((option) => option.id === choice?.optionId)
+    const own = findOption(entry.slot.options, choice?.optionId)
     return own ? { ...entry, option: own } : entry
   })
 }

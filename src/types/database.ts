@@ -1731,7 +1731,7 @@ isOneToOne: false
 { Args: { "hid": string,"sub": Json }; Returns: string
                            },
 "search_mercadona_products":
-{ Args: { "lim"?: number,"q": string }; Returns: {
+{ Args: { "lim"?: number,"q": string,"scope"?: string }; Returns: {
               "approx_size": boolean,
 "category_id": number | null,
 "display_name": string,
@@ -1784,7 +1784,7 @@ isOneToOne: false
 { Args: { "hid": string,"item": string,"quantity": number,"reason": Database["public"]['Enums']["stock_movement_kind"] }; Returns: undefined
                            },
 "suggest_mercadona_products":
-{ Args: { "queries": (string)[] }; Returns: {
+{ Args: { "queries": (string)[],"scope"?: string }; Returns: {
               "product_id": string,"query": string,"rank": number
             }[]
                            },

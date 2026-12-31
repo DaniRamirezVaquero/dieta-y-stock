@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Field } from '@/components/Field'
 import { ProductRows, ProductSkeleton } from '@/components/ProductRows'
 import { Button } from '@/components/ui/button'
+import type { MercadonaSearchScope } from '@/lib/mercadona'
 import type { MercadonaProduct } from '@/lib/mercadonaFormat'
 import { useMercadonaSearch } from '@/lib/useMercadonaSearch'
 
@@ -16,17 +17,19 @@ type MercadonaPickerProps = {
   initialQuery?: string
   // Nombre accesible de las listas (varias filas del ticket pueden estar abiertas a la vez).
   label?: string
+  // Ámbito de la búsqueda: comida por defecto (ficha de alimento); el ticket pide 'all'.
+  scope?: MercadonaSearchScope
 }
 
 // Propuestas y buscador en línea (sin modal). Con propuestas, el buscador queda tras «Buscar otro producto»; sin ellas
 // (la ficha del alimento, una línea sin parecido) aparece directamente. La búsqueda espera DEBOUNCE_MS y descarta
 // respuestas viejas; mientras llega la nueva no se enseñan ni se pueden pulsar los resultados de la anterior.
-export function MercadonaPicker({ suggestions, selectedId, onChoose, initialQuery = '', label = 'Productos' }: MercadonaPickerProps) {
+export function MercadonaPicker({ suggestions, selectedId, onChoose, initialQuery = '', label = 'Productos', scope = 'food' }: MercadonaPickerProps) {
   const [query, setQuery] = useState(initialQuery)
   const [searchOpen, setSearchOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const showField = suggestions.length === 0 || searchOpen
-  const { status, products } = useMercadonaSearch(query, showField)
+  const { status, products } = useMercadonaSearch(query, showField, scope)
 
   function openSearch() {
     setSearchOpen(true)

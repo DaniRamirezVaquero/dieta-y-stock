@@ -105,6 +105,7 @@ describe('FoodSearchSelect', () => {
     const sheet = await open(user, 'leche')
     await within(sheet).findByRole('button', { name: /^Hummus de garbanzos,/ })
 
+    expect(search).toHaveBeenCalledWith('leche', 'food')
     expect(position(sheet, 'Tus alimentos')).toBeLessThan(position(sheet, 'En Mercadona'))
     expect(position(sheet, 'En Mercadona')).toBeLessThan(position(sheet, 'Crear «Leche» a mano'))
     expect(within(sheet).queryByRole('button', { name: 'Crear alimento nuevo…' })).not.toBeInTheDocument()

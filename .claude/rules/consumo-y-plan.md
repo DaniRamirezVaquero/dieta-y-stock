@@ -96,3 +96,4 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 
 - Una comida con registro real que ninguna dieta vigente trae (vigencia cambiada, dieta borrada o nueva sin esa comida) sale igual en «Hoy» (`recordedMeals`, `RecordedMealCard`), con «Cambiar» y «Deshacer». No se mete en el menú: cantidades, avisos y pendientes no la ven.
 - «Cambiar» abre la revisión con `recordedEntry` y sin «Comí» (no hay plan que repetir); una libre así solo se deshace.
+- Mientras dura el gesto de recién confirmada la tarjeta lleva `data-celebrating`: un E2E que vaya a tocar algo dentro espera a que no quede ninguno (issue 386; la tapa tarda 350 ms en salir y no sirve de señal).

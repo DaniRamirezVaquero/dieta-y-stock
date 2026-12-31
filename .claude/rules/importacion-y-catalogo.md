@@ -49,6 +49,7 @@ Alimentos, ficha y platos en `alimentos-y-platos.md`.
 ## Vigencia en la revisión (mejora 63)
 
 - Los textos de la tarjeta «Vigencia» salen de `dietImportValidity.ts`. El nombre propuesto lleva el rango de un ciclo y se rehace al cambiar fecha o semanas solo si sigue siendo el propuesto.
+- Aviso de elecciones de «Plan» que dejan de verse (#317): `useHiddenChoices` lee desde el inicio del borrador (o hoy) y `countMealsMovingToNewDiet` (`dietValidity.ts`) cuenta comidas distintas con `dietForMeal`. No bloquea; si la lectura falla no sale.
 - El borrador guarda `fileTitle` y `fileWeeks`. Bajar de `fileWeeks` avisa y `toImportPayload` deja fuera las comidas que sobran; una semana por encima de `fileWeeks` sigue siendo error (fichero incoherente).
 
 - Final de la importación (#227): `dietArrival.ts` lleva el `state` (`fromImport` / `dietSaved`) con el que la ficha enseña `DietSavedCard`; las fechas de la compra salen de `listRange` y las medidas que faltan, de `targetFor`.

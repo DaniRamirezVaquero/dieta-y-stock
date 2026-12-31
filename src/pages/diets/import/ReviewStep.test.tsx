@@ -54,15 +54,17 @@ type HarnessProps = {
   focusId?: string | null
   onSave?: () => void
   onSaveProposed?: () => void
+  hiddenChoices?: number
 }
 
-function Harness({ initial, diets = [], foodData = card(), focusId = null, onSave = vi.fn(), onSaveProposed = vi.fn() }: HarnessProps) {
+function Harness({ initial, diets = [], foodData = card(), focusId = null, onSave = vi.fn(), onSaveProposed = vi.fn(), hiddenChoices }: HarnessProps) {
   const [draft, setDraft] = useState(initial)
   return (
     <ReviewStep
       draft={draft}
       catalog={catalog}
       diets={diets}
+      hiddenChoices={hiddenChoices}
       onChange={setDraft}
       onEditDish={vi.fn()}
       onEditFood={vi.fn()}
@@ -84,6 +86,16 @@ describe('ReviewStep', () => {
   beforeEach(() => {
     window.scrollTo = vi.fn()
     Element.prototype.scrollIntoView = vi.fn()
+  })
+
+  it.each([
+    [1, 'Hay 1 comida ya elegida en Plan que pasará a esta dieta: esa elección dejará de verse.'],
+    [3, 'Hay 3 comidas ya elegidas en Plan que pasarán a esta dieta: esas elecciones dejarán de verse.'],
+  ])('avisa de %i comidas elegidas en Plan sin bloquear el guardado', (count, text) => {
+    render(<Harness initial={build([{ alimento: 'Pechuga de pollo', cantidad: 100 }])} hiddenChoices={count} />)
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar y dejar las opciones propuestas' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Guardar y elegir las opciones' })).toBeEnabled()
   })
 
   describe('resumen de pendientes', () => {

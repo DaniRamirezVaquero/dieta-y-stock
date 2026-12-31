@@ -39,6 +39,7 @@ import { UploadCard } from './import/UploadCard'
 import { PROBLEMS_PANEL_ID } from './import/ProblemsPanel'
 import { ReviewStep } from './import/ReviewStep'
 import { useFoodDataCard } from './import/useFoodDataCard'
+import { useHiddenChoices } from './import/useHiddenChoices'
 
 // Lo pegado sobrevive a salir de la pantalla y a cerrar la app (p. ej. al ir a Alimentos) hasta que se guarda la dieta;
 // el borrador de la revisión se guarda aparte (`dietImportDraftStore`) y se ofrece retomarlo.
@@ -132,6 +133,7 @@ export function ImportDietPage() {
     setError(null)
     setDraft(next)
   })
+  const hiddenChoices = useHiddenChoices(householdId, draft, loaded?.diets ?? [])
 
   useEffect(() => {
     if (!householdId) return
@@ -408,6 +410,7 @@ export function ImportDietPage() {
           draft={draft}
           catalog={catalog}
           diets={diets}
+          hiddenChoices={hiddenChoices}
           onChange={(next) => {
             setError(null)
             setDraft(next)

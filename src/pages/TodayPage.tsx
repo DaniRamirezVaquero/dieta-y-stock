@@ -519,9 +519,11 @@ export function TodayPage() {
                 ref={entry.meal === scrollMeal ? nowCard : undefined}
                 isNow={entry.meal === nowMeal && nowExtraId === null}
                 date={date}
+                // Solo de lo que come quien se ve: en «Mi día», no lo de la opción de la otra persona (#366). Las
+                // cantidades siguen siendo las de toda la casa.
                 notices={stockNotices(
                   entry,
-                  day,
+                  { ...day, people: shown },
                   day.stock,
                   today,
                   mealUsage(entry, day, date),

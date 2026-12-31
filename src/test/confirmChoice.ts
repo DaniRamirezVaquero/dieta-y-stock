@@ -15,16 +15,24 @@ const SIZE_NAME: Record<Size, RegExp> = { light: /^Ligera$/, normal: /^Normal$/,
 // Las píldoras de «¿Cómo fue?» de una persona.
 export const choiceGroup = async (name: string) => within(await screen.findByRole('group', { name: `Cómo comió ${name}` }))
 
+// Con varias personas las tarjetas salen plegadas salvo la de quien mira (#361), y la de «también» siempre.
+export async function openCards(user: UserEvent) {
+  await screen.findAllByRole('group')
+  const closed = document.querySelectorAll<HTMLElement>('[data-person-card] button[aria-expanded="false"][aria-controls$="-body"]')
+  for (const toggle of closed) await user.click(toggle)
+}
+
 // Con varias personas las píldoras de cada una van plegadas tras «Cambiar» (un solo «¿Cómo fue?» arriba): se despliegan.
 async function openChoice(user: UserEvent, name: string) {
   await screen.findByRole('group', { name })
+  await openCards(user)
   const toggle = screen.queryByRole('button', { name: `Cambiar cómo comió ${name}` })
   if (toggle) await user.click(toggle)
 }
 
 // Despliega las píldoras de todas las personas (con varias, van plegadas tras «Cambiar»).
 export async function openChoices(user: UserEvent) {
-  await screen.findAllByRole('group')
+  await openCards(user)
   for (const toggle of screen.queryAllByRole('button', { name: /^Cambiar cómo comió / })) await user.click(toggle)
 }
 

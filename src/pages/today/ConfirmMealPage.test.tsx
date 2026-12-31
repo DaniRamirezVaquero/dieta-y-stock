@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALREADY_CONFIRMED } from '@/lib/catalogErrors'
 import { buildDayView } from '@/lib/dayView'
-import { choose, chooseAll, chooseSize, chosen, expandStock, openStock } from '@/test/confirmChoice'
+import { choose, chooseAll, chooseSize, chosen, expandStock, openCards, openStock } from '@/test/confirmChoice'
 import { DAY, dayData } from '@/test/dayData'
 import { FOODS, LENTEJAS_CON_POLLO, SALMON_CON_PATATA, dishItem, option } from '@/test/dayFixtures'
 import { ConfirmMealPage } from './ConfirmMealPage'
@@ -1246,7 +1246,8 @@ describe('ConfirmMealPage', () => {
     it('una cantidad mal escrita avisa en el panel, lleva el foco y no envía', async () => {
       const user = userEvent.setup()
       setup(`/comida/${DAY}/lunch`)
-      const field = await screen.findByRole('textbox', { name: 'Pechuga de pollo · Laura' })
+      await openCards(user)
+      const field = screen.getByRole('textbox', { name: 'Pechuga de pollo · Laura' })
 
       await retype(user, field, 'abc')
       await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
@@ -1265,6 +1266,7 @@ describe('ConfirmMealPage', () => {
       const user = userEvent.setup()
       setup(`/comida/${DAY}/lunch`)
       await retype(user, await findPolloField(), 'abc')
+      await openCards(user)
       await retype(user, screen.getByRole('textbox', { name: 'Pechuga de pollo · Laura' }), 'xyz')
       await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
 
@@ -1322,7 +1324,8 @@ describe('ConfirmMealPage', () => {
       mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [pack] }), error: null })
       const user = userEvent.setup()
       setup(`/comida/${DAY}/lunch`)
-      const field = await screen.findByRole('textbox', { name: 'Pechuga de pollo · Laura' })
+      await openCards(user)
+      const field = screen.getByRole('textbox', { name: 'Pechuga de pollo · Laura' })
 
       await user.click(await screen.findByRole('button', { name: /^Ya no queda/ }))
       expect(field).toHaveValue(String(second))

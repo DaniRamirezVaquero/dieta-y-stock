@@ -27,9 +27,10 @@ const mealCard = (page: Page, dish: string) =>
 
 // Las comidas de «Hoy» arrancan plegadas (salvo la actual): se despliega la del plato antes de usarla.
 async function expand(page: Page, dish: string) {
-  await expect(page.locator('article').first()).toBeVisible()
-  // Recién confirmada, la tarjeta está un instante bajo la tapa antes de recogerse.
-  await expect(page.locator('[data-confirm-lid]')).toHaveCount(0)
+  await expect(mealCard(page, dish)).toBeVisible()
+  // Recién confirmada, la tarjeta sigue abierta un momento y luego se recoge sola: hay que dejar que acabe, o se
+  // llevaría por delante lo que se esté tocando dentro. La tapa no vale como señal: tarda un poco en salir.
+  await expect(page.locator('[data-celebrating]')).toHaveCount(0)
   // El botón de la cabecera cubre hora y título sin contener texto; el «⋯» y «Cambiar …» también llevan aria-expanded.
   const toggle = mealCard(page, dish).locator('button[aria-expanded="false"]:not([aria-haspopup])').filter({ hasNotText: /^Cambiar/ })
   if ((await toggle.count()) > 0) await toggle.click()

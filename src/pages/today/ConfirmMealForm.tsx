@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useNavigate } from 'react-router'
+import { Collapse } from '@/components/Collapse'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { BackLink } from '@/components/BackLink'
 import { CheckboxRow } from '@/components/CheckboxRow'
 import { PageHeader } from '@/components/PageHeader'
 import { StickySaveBar } from '@/components/StickySaveBar'
 import { PersonDot } from '@/components/PersonDot'
-import { Ban, MapPin, Shuffle, Utensils } from 'lucide-react'
+import { Ban, ChevronDown, MapPin, Shuffle, Utensils } from 'lucide-react'
 import { Pills } from '@/components/Pills'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
@@ -25,7 +27,7 @@ import { eatingAtHome, isNoPlanDay, shownEntry } from '@/lib/dayView'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import type { BatchContext } from '@/lib/mealBatch'
 import { confirmationConsumption } from '@/lib/mealConfirm'
-import { logText } from '@/lib/mealConfirmationText'
+import { logText, SIZE_TEXT } from '@/lib/mealConfirmationText'
 import { MEAL_ORDER } from '@/lib/dietLabels'
 import { consumptionProposal, freshKey, MAX_GRAMS, MAX_SERVINGS, mealUsage, type ProposalLine } from '@/lib/mealConsumption'
 import { adjustMacros, byEyeRows } from '@/lib/mealByEye'
@@ -35,24 +37,28 @@ import { byEyeKey, editStart, EYE_ROW_PREFIX, eyeRowKey, lineKey, mainKey, type 
 import { ateAtHome, intakeFor, plannedMealMacros, type MealExtra } from '@/lib/mealIntake'
 import { confirmMeal, replaceMealConfirmation, type ConsumptionLine, type MealLog, type MealStatus } from '@/lib/mealLogs'
 import { writtenGrams, type MainField } from '@/lib/mealMains'
-import { amountText, gramsFromText, lineAmount, type FieldUnit } from '@/lib/mealUnits'
+import { amountText, fieldUnit, gramsFromText, lineAmount, type FieldUnit } from '@/lib/mealUnits'
+import { formatNumber } from '@/lib/nutrition'
 import { compensation, equivalentGrams, swapMacro, type SwapMacro } from '@/lib/mealSwap'
 import { leftShakeOut, shakeGramsIn, shakeLineKey, shakeLogged, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
 import { swapOptions } from '@/lib/mealSwapOptions'
 import type { SearchOption } from '@/lib/optionSearch'
 import { shakeDoseFor } from '@/lib/shakeDose'
-import { defaultAddedGrams, otherChoices, otherConsumption, otherIntake } from '@/lib/mealOther'
+import { defaultAddedGrams, hasOtherContent, invalidOtherName, otherChoices, otherConsumption, otherIntake } from '@/lib/mealOther'
 import { quickFoodDraft, type Food } from '@/lib/foods'
 import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
 import { useNewFood } from '@/pages/catalog/useNewFood'
 import { moveStock, moveStockRefrozen } from '@/lib/stock'
 import { ByEyeList } from './ByEyeList'
+import { CardError } from './CardError'
+import { eatenStatus, summarizeRows, type CardRow, type CardSummary } from './cardSummary'
 import type { FruitChoices } from './FruitChips'
 import { freezable } from './freezable'
 import { FreezeCard } from './FreezeCard'
 import { lineLabels } from './lineLabels'
 import { MainsEditor, type AddedRow, type EyeRow, type LooseRow } from './MainsEditor'
-import { UnitMemoryScope } from './unitMemory'
+import { recallUnit, UnitMemoryScope } from './unitMemory'
+import { shownAmount } from './useShownUnit'
 import { OtherMealCard } from './OtherMealCard'
 import { clearEstimate, draftFromLog, draftMacros, EMPTY_DRAFT, logEstimate, type EstimateDraft } from '@/lib/mealEstimateDraft'
 import { clearDraft, draftKey, loadDraft, saveDraft, sweepDrafts } from '@/lib/mealEstimateStore'
@@ -257,6 +263,29 @@ export function ConfirmMealForm(props: FormProps) {
     return { ...day, catalog: { ...day.catalog, foods } }
   }, [day, createdFoods])
   const other = useOtherMeal(view, entry, start.other)
+  // #361: con varias personas cada tarjeta se pliega. Se abre la de quien mira (o la primera) y la que esté en
+  // «Otra cosa» sin nada apuntado; las de «también», plegadas.
+  const [fold, setFold] = useState<{ open: Record<string, boolean>; instant: boolean }>(() => {
+    const own = asked.find((item) => item.member.userId === me) ?? asked[0]
+    const open = asked.map((item): [string, boolean] => {
+      const { userId } = item.member
+      return [userId, userId === own?.member.userId || (states[userId]?.choice === 'other' && other.itemsOf(userId).length === 0)]
+    })
+    return { open: Object.fromEntries(open), instant: false }
+  })
+  const openCards = (userIds: string[], instant = false) =>
+    setFold((current) => ({ open: { ...current.open, ...Object.fromEntries(userIds.map((id) => [id, true])) }, instant }))
+  const toggleCard = (userId: string) =>
+    setFold((current) => ({ open: { ...current.open, [userId]: !current.open[userId] }, instant: false }))
+  // La tarjeta a la que llevar el foco tras un intento de guardar con errores.
+  const [focusCard, setFocusCard] = useState<{ userId: string } | null>(null)
+  useEffect(() => {
+    if (!focusCard) return
+    const card = [...document.querySelectorAll<HTMLElement>('[data-person-card]')].find((item) => item.dataset.personCard === focusCard.userId)
+    const input = card?.querySelector<HTMLElement>('input[aria-invalid="true"]')
+    input?.focus()
+    input?.scrollIntoView?.({ block: 'center' })
+  }, [focusCard])
   const addCreatedFood = (food: Food) =>
     setCreatedFoods((current) => (current.some((item) => item.id === food.id) ? current : [...current, food]))
   const newFood = useNewFood(householdId, {
@@ -408,6 +437,7 @@ export function ConfirmMealForm(props: FormProps) {
     const changed = Object.entries(states).filter(([, state]) => state.choice !== choice)
     setStates((current) => Object.fromEntries(Object.entries(current).map(([id, state]) => [id, { ...state, choice }])))
     if (changed.length === 0) return
+    if (choice === 'other') openCards(changed.map(([id]) => id).filter((id) => other.itemsOf(id).length === 0))
     // La olla solo se recalcula si cambia quién come de ella.
     resetEdits(new Set(changed.map(([id]) => id)), choice === 'eaten' || changed.some(([, state]) => state.choice === 'eaten'))
   }
@@ -416,6 +446,7 @@ export function ConfirmMealForm(props: FormProps) {
     setStates((current) => ({ ...current, [userId]: next }))
     // Cambiar el tamaño de lo de fuera, o tocar lo ya elegido, no mueve ninguna cantidad.
     if (before.choice === next.choice) return
+    if (next.choice === 'other' && other.itemsOf(userId).length === 0) openCards([userId])
     resetEdits(new Set([userId]), before.choice === 'eaten' || next.choice === 'eaten')
   }
   // Lo escrito en «¿Qué comiste?» no toca las cantidades de nadie.
@@ -949,11 +980,85 @@ export function ConfirmMealForm(props: FormProps) {
       ]),
   )
 
-  const mainsOf = (item: DayPerson, own: boolean) => (
+  // Las filas de la tarjeta de quien comió lo del plan, en el orden en que se ven.
+  const cardRowsOf = (item: DayPerson): CardRow[] => {
+    const { userId } = item.member
+    const scope = `${date}|${meal}|${userId}`
+    const shown = (food: Food | undefined, base: FieldUnit | null, grams: number | null, prefer: FieldUnit | null = null) =>
+      grams === null ? '' : shownAmount(food, base, grams, food ? recallUnit(scope, food.id) : null, prefer)
+    const textOfMain = mains.textsOf(userId)
+    const fields = mains.fieldsOf(item).map((field): CardRow => {
+      const key = mainKey(userId, field.ingredientId)
+      const grams = writtenGrams(field, textOfMain(field))
+      return { key, name: field.name, grams, planned: field.grams, removed: rows.isRemoved(key), shown: shown(foods.get(field.foodId), field.unit, grams) }
+    })
+    const loose = looseRowsOf(item).map((row): CardRow => {
+      const line = planned.find((candidate) => candidate.key === row.key)
+      const grams = row.invalid ? null : gramsFromText(row.text, row.unit)
+      return { key: lineKey(row.lineKey), name: row.name, grams, planned: line ? culillos.baseOf(line) : 0, removed: row.edit.removed, shown: shown(row.food, row.unit, grams) }
+    })
+    const eye = eyeRowsOf(item).map((row): CardRow => {
+      const grams = gramsFromText(row.text, row.unit)
+      const planned = eyeRows.find((candidate) => candidate.foodId === row.key)?.people.find((person) => person.userId === userId)?.grams ?? 0
+      return {
+        key: eyeRowKey(row.key, userId),
+        name: row.name,
+        grams,
+        planned,
+        removed: row.edit?.removed,
+        // Su campo no cambia de unidad.
+        shown: grams === null ? '' : shownAmount(undefined, row.unit, grams, null),
+      }
+    })
+    const added = rows.added
+      .filter((entryAdded) => entryAdded.userId === userId)
+      .map((entryAdded): CardRow => {
+        const food = foods.get(entryAdded.foodId)
+        const grams = rows.gramsOf(entryAdded)
+        const prefer = food ? fieldUnit(food, entryAdded.grams) : null
+        return { added: true, replaces: entryAdded.replaces, name: food?.name ?? 'Alimento', grams, planned: 0, shown: shown(food, null, grams, prefer) }
+      })
+    return [...fields, ...loose, ...eye, ...added]
+  }
+
+  // Lo que dice la cabecera plegada de una tarjeta.
+  const summaryOf = (item: DayPerson): CardSummary => {
+    const { userId } = item.member
+    const state = stateOf(item)
+    const none = { list: null, error: null, kcal: null }
+    if (state.choice === 'skipped') return { ...none, status: firstPerson ? 'Me la salté' : 'Se la saltó' }
+    if (state.choice === 'away') return { ...none, status: estimatedOf(item) ? 'Fuera' : `Fuera · ${SIZE_TEXT[state.size]}` }
+    if (state.choice === 'other') {
+      const items = other.appliedOf(item)
+      const invalid = invalidOtherName(items, day.catalog)
+      const filled = hasOtherContent(items)
+      const list = items.map((entryItem) => {
+        if (entryItem.kind === 'dish') return day.catalog.dishes.get(entryItem.dishId)?.name ?? 'Plato'
+        if (entryItem.kind === 'leftover') {
+          const servings = entryItem.servings
+          return `${day.catalog.dishes.get(entryItem.dishId)?.name ?? 'Plato'} ${formatNumber(servings)}\u00a0${servings === 1 ? 'ración' : 'raciones'}`
+        }
+        const food = view.catalog.foods.get(entryItem.foodId)
+        const unit = food ? recallUnit(`${date}|${meal}|${userId}`, food.id) : null
+        return `${food?.name ?? 'Alimento'} ${shownAmount(food, null, entryItem.grams, unit)}`
+      })
+      return {
+        status: 'Otra cosa',
+        list: invalid === null && filled ? list.join(', ') : null,
+        error: invalid !== null ? `Revisa la cantidad de ${invalid}.` : filled ? null : `Falta decir qué ${firstPerson ? 'comiste' : 'comió'}.`,
+        kcal: items.length > 0 ? otherIntake(items, view, item, entry).kcal : null,
+      }
+    }
+    const { changes, list, invalid } = summarizeRows(cardRowsOf(item))
+    return { status: eatenStatus(firstPerson, changes), list, error: invalid === null ? null : `Revisa la cantidad de ${invalid}.`, kcal: null }
+  }
+
+  const mainsOf = (item: DayPerson, own: boolean, untitled = false) => (
     <UnitMemoryScope value={`${date}|${meal}|${item.member.userId}`}>
       <MainsEditor
         name={item.member.displayName}
         own={own}
+        untitled={untitled}
         fields={mains.fieldsOf(item)}
         foods={foods}
         textOf={mains.textsOf(item.member.userId)}
@@ -1054,10 +1159,17 @@ export function ConfirmMealForm(props: FormProps) {
     // Cada aviso de cantidades sale en su tarjeta, en el orden en que se ven; aquí abajo solo los del guardado.
     setError(null)
     setPlanError(null)
-    // En el orden en que se ven: primero quienes se preguntan y después los de «también».
-    if (!mains.check([...asked, ...also].filter((item) => choiceOf(item) === 'eaten'))) return CHECK_AMOUNTS
-    if (!other.check(otherPeople, firstPerson)) return CHECK_AMOUNTS
-    const bad = planned.find((line) => invalidKeys.has(line.key))
+    // En el orden en que se ven (primero quienes se preguntan y después los de «también»): se despliega la primera
+    // tarjeta con un error y lo suyo es lo que se avisa.
+    const cards = [...asked, ...also]
+    const wrong = cards.find((item) => summaryOf(item).error !== null)
+    if (wrong) openCards([wrong.member.userId], true)
+    const checked = wrong ? [wrong] : cards
+    if (!mains.check(checked.filter((item) => choiceOf(item) === 'eaten'))) return CHECK_AMOUNTS
+    if (!other.check(checked.filter((item) => choiceOf(item) === 'other'), firstPerson)) return CHECK_AMOUNTS
+    // Sueltos, añadidos y «a ojo» de esa tarjeta: el foco lo lleva esta pantalla.
+    if (wrong) setFocusCard({ userId: wrong.member.userId })
+    const bad = planned.find((line) => invalidKeys.has(line.key) && line.owner === wrong?.member.userId) ?? planned.find((line) => invalidKeys.has(line.key))
     if (bad) {
       const message = `Revisa la cantidad de ${lineLabels(planned, day.people).get(bad.key)}.`
       setPlanError({ message })
@@ -1150,6 +1262,42 @@ export function ConfirmMealForm(props: FormProps) {
   const [stockOpen, setStockOpen] = useState<boolean | null>(null)
   const hasLogistics = (eaters.length > 0 && (outgoing.length > 0 || finishRows.length > 0 || proposal.batch !== null)) || candidates.length > 0
 
+  // Lo de quien se añade con «también», plegado tras su resumen (#361).
+  const alsoPanel = (item: DayPerson) => {
+    const { userId, displayName } = item.member
+    const open = fold.open[userId] ?? false
+    const { list, error: cardError } = summaryOf(item)
+    const titleId = `also-${userId}`
+    return (
+      <div data-person-card={userId} className="rounded-inner bg-secondary">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`${titleId}-body`}
+          aria-labelledby={titleId}
+          className="flex min-h-12 w-full items-center gap-2 rounded-inner px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+          onClick={() => toggleCard(userId)}
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span id={titleId} className="text-body font-[650] break-words">
+              Lo que comió {displayName}
+            </span>
+            {!open && list && <span className="line-clamp-2 text-[13.5px] tabular-nums break-words text-muted-foreground">{list}</span>}
+            {!open && cardError && <CardError message={cardError} />}
+          </span>
+          <ChevronDown
+            className={`size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+            strokeWidth={1.9}
+            aria-hidden
+          />
+        </button>
+        <Collapse id={`${titleId}-body`} open={open} instant={fold.instant}>
+          <div className="px-2.5 pb-2.5">{mainsOf(item, false, true)}</div>
+        </Collapse>
+      </div>
+    )
+  }
+
   const sent = useRef(false)
   useEffect(() => {
     if (!direct || sent.current) return
@@ -1215,6 +1363,16 @@ export function ConfirmMealForm(props: FormProps) {
             compact={asked.length > 1}
             differs={allChoice === 'mixed'}
             other={otherCardOf(item)}
+            fold={
+              asked.length > 1
+                ? {
+                    ...summaryOf(item),
+                    open: fold.open[item.member.userId] ?? false,
+                    instant: fold.instant,
+                    onToggle: () => toggleCard(item.member.userId),
+                  }
+                : undefined
+            }
             onChange={(next) => setPerson(item.member.userId, next)}
             away={
               <EatOutEstimate
@@ -1255,7 +1413,7 @@ export function ConfirmMealForm(props: FormProps) {
                   checked={alsoIds.has(item.member.userId)}
                   onChange={(checked) => toggleAlso(item.member.userId, checked)}
                 />
-                {also.includes(item) && <div className="rounded-inner bg-secondary p-2.5">{mainsOf(item, false)}</div>}
+                {also.includes(item) && alsoPanel(item)}
               </div>
             ))}
           </Card>
@@ -1283,6 +1441,7 @@ export function ConfirmMealForm(props: FormProps) {
                 onScrap={answerScrap}
                 editOf={lineEdit}
                 fieldKeys={mainFieldKeys}
+                onReveal={(userId) => flushSync(() => openCards([userId], true))}
               />
             </UnitMemoryScope>
           )}

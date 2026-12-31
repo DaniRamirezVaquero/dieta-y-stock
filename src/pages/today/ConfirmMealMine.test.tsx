@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALREADY_CONFIRMED } from '@/lib/catalogErrors'
 import type { MealLog } from '@/lib/mealLogs'
 import type { DayData } from '@/lib/today'
-import { chosen } from '@/test/confirmChoice'
+import { chosen, openCards } from '@/test/confirmChoice'
 import { DAY, dayData } from '@/test/dayData'
 import { FOODS } from '@/test/dayFixtures'
 import { ConfirmMealPage } from './ConfirmMealPage'
@@ -94,6 +94,7 @@ describe('ConfirmMealPage desde «Mi día»', () => {
     setup()
     expect(await screen.findByRole('textbox', { name: /Pechuga de pollo/ })).toBeInTheDocument()
     await user.click(alsoBox()!)
+    await openCards(user)
     // Sus principales se pueden corregir debajo de la casilla.
     expect(screen.getByRole('textbox', { name: 'Pechuga de pollo · Laura' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
@@ -118,6 +119,7 @@ describe('ConfirmMealPage desde «Mi día»', () => {
     const user = userEvent.setup()
     setup()
     await user.click(await screen.findByRole('checkbox', { name: new RegExp(`^${ALSO}`) }))
+    await openCards(user)
     const field = screen.getByRole('textbox', { name: 'Pechuga de pollo · Laura' })
     await user.clear(field)
     await user.type(field, '999')
@@ -132,6 +134,7 @@ describe('ConfirmMealPage desde «Mi día»', () => {
     const user = userEvent.setup()
     setup()
     await user.click(await screen.findByRole('checkbox', { name: new RegExp(`^${ALSO}`) }))
+    await openCards(user)
     const field = screen.getByRole('textbox', { name: 'Pechuga de pollo · Laura' })
     const proposed = (field as HTMLInputElement).value
 

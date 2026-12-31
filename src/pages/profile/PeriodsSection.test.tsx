@@ -131,4 +131,20 @@ describe('PeriodsSection', () => {
     const update = onChange.mock.calls[0][0] as (c: TargetPeriod[]) => TargetPeriod[]
     expect(update([navidad])).toEqual([])
   })
+
+  it('no enseña vista previa con un ajuste fuera de rango (#331)', async () => {
+    const user = userEvent.setup()
+    setup([])
+    await user.click(screen.getByRole('button', { name: '+ Nueva etapa' }))
+    await user.type(screen.getByLabelText('Ajuste de kcal (%)'), '300')
+    expect(screen.queryByText('Con tus datos de hoy saldría')).not.toBeInTheDocument()
+  })
+
+  it('avisa en la vista previa si la etapa queda bajo el basal (#331)', async () => {
+    const user = userEvent.setup()
+    setup([])
+    await user.click(screen.getByRole('button', { name: '+ Nueva etapa' }))
+    await user.type(screen.getByLabelText('Ajuste de kcal (%)'), '-40')
+    expect(screen.getByRole('status')).toHaveTextContent(/Por debajo de tu basal: \d[\d.]* kcal menos/)
+  })
 })

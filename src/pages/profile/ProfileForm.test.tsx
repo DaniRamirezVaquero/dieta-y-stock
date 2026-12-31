@@ -87,6 +87,47 @@ describe('ProfileForm: modo y sexo (#72)', () => {
   })
 })
 
+describe('ProfileForm: validar antes de la vista previa y la confirmación (#331)', () => {
+  it.each(['', 'abc', '-41'])('con el ajuste «%s» avisa del rango, sin NaN ni confirmación', async (value) => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(async () => null)
+    render(<ProfileForm userId="u1" profile={profile} onSubmit={onSubmit} proteinFoods={[]} statusFor={READY} />)
+    await user.click(screen.getByRole('button', { name: /^Objetivo/ }))
+    await user.clear(screen.getByLabelText('Ajuste (%)'))
+    if (value) await user.type(screen.getByLabelText('Ajuste (%)'), value)
+    expect(document.body).not.toHaveTextContent('NaN')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('El ajuste va de -40 a 40 %.')
+    expect(screen.queryByRole('group', { name: 'Confirmar objetivo por debajo del basal' })).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('NaN')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('en Manual, con la proteína mínima por encima de la objetivo, no pide confirmar lo que no se puede guardar', async () => {
+    const user = userEvent.setup()
+    render(<ProfileForm userId="u1" profile={{ ...profile, goalAdjustmentPct: -35, proteinMinGPerKg: 2.5 }} onSubmit={vi.fn(async () => null)} proteinFoods={[]} statusFor={READY} />)
+    await user.click(screen.getByRole('button', { name: /^Objetivo/ }))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('La proteína mínima no puede pasar de la proteína objetivo.')
+    expect(screen.queryByRole('group', { name: 'Confirmar objetivo por debajo del basal' })).not.toBeInTheDocument()
+  })
+
+  it('en Recomendado no cambia por su cuenta una proteína mínima que no es un número', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(async () => null)
+    render(<ProfileForm userId="u1" profile={{ ...profile, targetMode: 'recommended' }} onSubmit={onSubmit} proteinFoods={[]} statusFor={READY} />)
+    await user.click(screen.getByRole('button', { name: /^Objetivo/ }))
+    await user.clear(screen.getByLabelText('Proteína mínima (g/kg)'))
+    await user.type(screen.getByLabelText('Proteína mínima (g/kg)'), 'abc')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('La proteína mínima va de')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+})
+
 describe('ProfileForm: aviso de basal desde otro grupo (#186)', () => {
   const low = { ...profile, goalAdjustmentPct: -35 }
 

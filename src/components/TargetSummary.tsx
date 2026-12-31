@@ -226,7 +226,8 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
   const recommended = mode === 'recommended' && !periodName
   const Icon = periodName ? ClipboardCheck : recommended ? Calculator : SlidersHorizontal
   const badge = periodName ? `Etapa «${periodName}»` : recommended ? 'Recomendado' : 'Manual'
-  const belowBasal = mode === 'manual' && !periodName && target.kcal < target.bmrKcal
+  // En Manual y con etapa. El Recomendado ya tiene el basal como suelo (y el redondeo podría fingir 1 kcal de menos).
+  const belowBasal = !recommended && target.kcal < target.bmrKcal
   const [open, setOpen] = useState(false)
   const stepsId = useId()
 
@@ -261,7 +262,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
           <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
           <p>
             <strong>Por debajo de tu basal.</strong> Son {formatDecimal(target.bmrKcal - target.kcal, 0)} kcal menos de las{' '}
-            {formatDecimal(target.bmrKcal, 0)} que gasta tu cuerpo en reposo. Coméntalo con tu nutricionista o recorta menos.
+            {formatDecimal(target.bmrKcal, 0)} que gasta tu cuerpo en reposo. Coméntalo con tu nutricionista{periodName ? '' : ' o recorta menos'}.
           </p>
         </div>
       )}

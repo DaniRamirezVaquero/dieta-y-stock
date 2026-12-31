@@ -191,28 +191,38 @@ function toMeasurement(row: Omit<MeasurementRow, 'household_id' | 'created_at'>)
 
 const inRange = (value: number, range: Range): boolean => value >= range.min && value <= range.max
 
+const outOfRange = (value: number, range: Range): boolean => !Number.isFinite(value) || !inRange(value, range)
+
+// Lo que mueve las kcal y los macros: con algo de esto mal no se enseña vista previa (saldría «NaN kcal» o 0 g).
+export function targetInputError(
+  input: Pick<Profile, 'heightCm' | 'targetMode' | 'goalAdjustmentPct' | 'proteinGPerKg' | 'fatGPerKg'>,
+): string | null {
+  if (outOfRange(input.heightCm, HEIGHT_CM)) return `La altura va de ${HEIGHT_CM.min} a ${HEIGHT_CM.max} cm.`
+  // En Recomendado el ajuste, la proteína y la grasa no se escriben.
+  if (input.targetMode === 'recommended') return null
+  if (outOfRange(input.goalAdjustmentPct, GOAL_ADJUSTMENT_PCT)) {
+    return `El ajuste va de ${GOAL_ADJUSTMENT_PCT.min} a ${GOAL_ADJUSTMENT_PCT.max} %.`
+  }
+  if (outOfRange(input.proteinGPerKg, PROTEIN_G_PER_KG)) {
+    return `La proteína va de ${PROTEIN_G_PER_KG.min} a ${PROTEIN_G_PER_KG.max} g por kg.`
+  }
+  if (outOfRange(input.fatGPerKg, FAT_G_PER_KG)) return `La grasa va de ${FAT_G_PER_KG.min} a ${FAT_G_PER_KG.max} g por kg.`
+  return null
+}
+
 export function validateProfile(profile: Profile, today: string): Result<Profile> {
   if (!profile.birthDate) return failure('Apunta tu fecha de nacimiento.')
   if (profile.birthDate < BIRTH_DATE_MIN || profile.birthDate > today) {
     return failure('La fecha de nacimiento no es válida.')
   }
-  if (!Number.isFinite(profile.heightCm) || !inRange(profile.heightCm, HEIGHT_CM)) {
-    return failure(`La altura va de ${HEIGHT_CM.min} a ${HEIGHT_CM.max} cm.`)
-  }
-  if (!Number.isFinite(profile.goalAdjustmentPct) || !inRange(profile.goalAdjustmentPct, GOAL_ADJUSTMENT_PCT)) {
-    return failure(`El ajuste va de ${GOAL_ADJUSTMENT_PCT.min} a ${GOAL_ADJUSTMENT_PCT.max} %.`)
-  }
-  if (!Number.isFinite(profile.proteinGPerKg) || !inRange(profile.proteinGPerKg, PROTEIN_G_PER_KG)) {
-    return failure(`La proteína va de ${PROTEIN_G_PER_KG.min} a ${PROTEIN_G_PER_KG.max} g por kg.`)
-  }
-  if (!Number.isFinite(profile.proteinMinGPerKg) || !inRange(profile.proteinMinGPerKg, PROTEIN_MIN_G_PER_KG)) {
+  // Se guardan también en Recomendado: se validan todos.
+  const inputError = targetInputError({ ...profile, targetMode: 'manual' })
+  if (inputError) return failure(inputError)
+  if (outOfRange(profile.proteinMinGPerKg, PROTEIN_MIN_G_PER_KG)) {
     return failure(`La proteína mínima va de ${PROTEIN_MIN_G_PER_KG.min} a ${PROTEIN_MIN_G_PER_KG.max} g por kg.`)
   }
   if (profile.proteinMinGPerKg > profile.proteinGPerKg) {
     return failure('La proteína mínima no puede pasar de la proteína objetivo.')
-  }
-  if (!Number.isFinite(profile.fatGPerKg) || !inRange(profile.fatGPerKg, FAT_G_PER_KG)) {
-    return failure(`La grasa va de ${FAT_G_PER_KG.min} a ${FAT_G_PER_KG.max} g por kg.`)
   }
   if (!Number.isFinite(profile.lunchSharePct) || !inRange(profile.lunchSharePct, LUNCH_SHARE_PCT)) {
     return failure(`Almuerzo va de ${LUNCH_SHARE_PCT.min} a ${LUNCH_SHARE_PCT.max} %.`)

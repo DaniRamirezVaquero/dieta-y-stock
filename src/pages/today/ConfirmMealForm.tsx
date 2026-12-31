@@ -51,6 +51,7 @@ import { useNewFood } from '@/pages/catalog/useNewFood'
 import { moveStock, moveStockRefrozen } from '@/lib/stock'
 import { ByEyeList } from './ByEyeList'
 import { CardError } from './CardError'
+import { useConfirmDraft } from './confirmDraft'
 import { eatenStatus, summarizeRows, type CardRow, type CardSummary } from './cardSummary'
 import type { FruitChoices } from './FruitChips'
 import { freezable } from './freezable'
@@ -228,7 +229,13 @@ export function ConfirmMealForm(props: FormProps) {
   const asked = missing.filter((item) => only === null || item.member.userId === only)
   // A quién se puede añadir desde «Mi día»: quien aún no ha confirmado y no come fuera según el plan.
   const companions = mine && !editing ? missing.filter((item) => !asked.includes(item) && !item.awayMeals.includes(meal)) : []
-  const [alsoIds, setAlsoIds] = useState<ReadonlySet<string>>(new Set())
+  const draft = useConfirmDraft(
+    direct
+      ? null
+      : [me, date, meal, editing?.userId, only, mine, startAs, takeShake, ...confirmed.map((log) => log.userId)].join('|'),
+  )
+  const { restored } = draft
+  const [alsoIds, setAlsoIds] = useState<ReadonlySet<string>>(() => new Set(restored?.alsoIds))
   const also = companions.filter((item) => alsoIds.has(item.member.userId))
   // Quienes se confirman al guardar.
   const included = day.people.filter((item) => asked.includes(item) || also.includes(item))
@@ -236,20 +243,24 @@ export function ConfirmMealForm(props: FormProps) {
   const started = confirmed.some((log) => log.fromPot)
   const [editedShake] = useState(() => shakeStart(day, meal, editing, takeShake))
   const [start] = useState(() => editStart(editing, editedShake))
-  const [states, setStates] = useState(() => initialStates(asked, entry, day.menu, date, startAs, editing, planless))
-  const [edits, setEdits] = useState<Record<string, string>>({})
+  const [states, setStates] = useState(
+    () => restored?.states ?? initialStates(asked, entry, day.menu, date, startAs, editing, planless),
+  )
+  const [edits, setEdits] = useState<Record<string, string>>(restored?.edits ?? {})
   // Lo guardado al confirmar (gramos): hasta que se escribe algo, el campo lo enseña en su unidad.
-  const [savedLines, setSavedLines] = useState<Record<string, number>>(start.lines)
+  const [savedLines, setSavedLines] = useState<Record<string, number>>(restored?.savedLines ?? start.lines)
   const [swap, setSwap] = useState<SwapTarget | null>(null)
-  const rows = useRowEdits({ removed: start.removed, added: start.added })
-  const [place, setPlace] = useState<StorageLocation | null>(null)
-  const [finished, setFinished] = useState<ReadonlySet<string>>(() => new Set(start.finished))
+  const rows = useRowEdits(
+    restored ? { removed: restored.removed, added: restored.added, texts: restored.addedTexts } : { removed: start.removed, added: start.added },
+  )
+  const [place, setPlace] = useState<StorageLocation | null>(restored?.place ?? null)
+  const [finished, setFinished] = useState<ReadonlySet<string>>(() => new Set(restored?.finished ?? start.finished))
   // Lo «a ojo» cambiado: lo guardado (gramos) y lo escrito desde entonces, por «alimento:persona».
-  const [savedByEye, setSavedByEye] = useState<Record<string, number>>(start.byEye)
-  const [byEyeEdits, setByEyeEdits] = useState<Record<string, string>>({})
-  const [frozen, setFrozen] = useState<ReadonlySet<string>>(new Set())
+  const [savedByEye, setSavedByEye] = useState<Record<string, number>>(restored?.savedByEye ?? start.byEye)
+  const [byEyeEdits, setByEyeEdits] = useState<Record<string, string>>(restored?.byEyeEdits ?? {})
+  const [frozen, setFrozen] = useState<ReadonlySet<string>>(() => new Set(restored?.frozen))
   // De lo que se congela, lo que se había descongelado del todo (mejora 88).
-  const thawedRef = useRef(new Set<string>())
+  const thawedRef = useRef(new Set<string>(restored?.thawed))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [planError, setPlanError] = useState<PlanError | null>(null)
@@ -262,7 +273,7 @@ export function ConfirmMealForm(props: FormProps) {
     for (const food of createdFoods) foods.set(food.id, food)
     return { ...day, catalog: { ...day.catalog, foods } }
   }, [day, createdFoods])
-  const other = useOtherMeal(view, entry, start.other)
+  const other = useOtherMeal(view, entry, restored?.others ?? start.other, restored?.otherTexts)
   // #361: con varias personas cada tarjeta se pliega. Se abre la de quien mira (o la primera) y la que esté en
   // «Otra cosa» sin nada apuntado; las de «también», plegadas.
   const [fold, setFold] = useState<{ open: Record<string, boolean>; instant: boolean }>(() => {
@@ -304,7 +315,7 @@ export function ConfirmMealForm(props: FormProps) {
   // Issue 298: firma de lo que mandaría el formulario al abrirse editando, para no reescribir la
   // confirmación si se guarda sin tocar nada (ver submit). Con el batido por marcar o un borrador
   // de «Fuera» sin guardar, abrir ya trae un cambio y no vale.
-  const initialPayloadRef = useRef<string | null>(null)
+  const initialPayloadRef = useRef<string | null>(draft.payload)
   const [presetChange] = useState(
     () => takeShake || (editing !== undefined && loadDraft(draftKey(editing.userId, date, meal)) !== null),
   )
@@ -312,7 +323,7 @@ export function ConfirmMealForm(props: FormProps) {
   const eatenBy = useRef<string[]>([])
   const movedRef = useRef<Set<string>>(new Set())
   // Algo escrito a mano (no lo que vive en hojas aparte): salir sin confirmar pregunta antes.
-  const typedRef = useRef(false)
+  const typedRef = useRef(restored !== null)
 
   // Lo que escribe quien come fuera se guarda en el móvil por si Android cierra la app al ir a la de Gemini.
   useEffect(() => {
@@ -384,7 +395,7 @@ export function ConfirmMealForm(props: FormProps) {
       ...line,
       name: 'dishId' in line.target ? names(line.target.dishId, line.name) : line.name,
     }))
-  const mains = useMains({ day, meal, lines: planned, batchDishId: batch?.dishId ?? null, eaters, saved: start.mains })
+  const mains = useMains({ day, meal, lines: planned, batchDishId: batch?.dishId ?? null, eaters, saved: restored?.mainSaved ?? start.mains, written: restored?.mainTexts })
   // Lo escrito en una línea; lo de las principales se escribe en el panel de su persona.
   const savedLineText = (line: ProposalLine) =>
     savedLines[line.key] === undefined ? undefined : amountText(savedLines[line.key], line.fieldUnit ?? null)
@@ -415,6 +426,7 @@ export function ConfirmMealForm(props: FormProps) {
     lines: outgoing,
     currentOf: (line) => lineAmount(line, writtenOf(line) ?? '') ?? line.quantity,
     others: stockOthers,
+    initial: restored?.scraps,
   })
 
   const textOf = (line: ProposalLine) => writtenOf(line) ?? amountText(culillos.baseOf(line), line.fieldUnit ?? null)
@@ -1150,6 +1162,30 @@ export function ConfirmMealForm(props: FormProps) {
     initialPayloadRef.current = payloadSignature()
   }
 
+  draft.keep(
+    {
+      states,
+      edits,
+      savedLines,
+      savedByEye,
+      byEyeEdits,
+      finished: [...finished],
+      alsoIds: [...alsoIds],
+      place,
+      frozen: [...frozen],
+      thawed: [...thawedRef.current],
+      removed: rows.removedKeys(),
+      added: rows.added,
+      addedTexts: rows.texts,
+      mainTexts: mains.texts,
+      mainSaved: mains.saved,
+      others: other.others,
+      otherTexts: other.texts,
+      scraps: [...culillos.answers],
+    },
+    initialPayloadRef.current,
+  )
+
   // Devuelve por qué no se ha guardado, o null si se ha guardado.
   const submit = async (): Promise<string | null> => {
     const invalid = (message: string) => {
@@ -1189,6 +1225,7 @@ export function ConfirmMealForm(props: FormProps) {
       for (const item of included) clearDraft(draftKey(item.member.userId, date, meal))
       // Como un guardado que fue bien: salir no pregunta, aunque se hubiera tecleado y deshecho.
       confirmedRef.current = true
+      draft.finish()
       navigate(back)
       return null
     }
@@ -1205,6 +1242,7 @@ export function ConfirmMealForm(props: FormProps) {
         return result.error.message
       }
       confirmedRef.current = true
+      draft.finish()
       await keepAnswered(householdId, scrapAsks.filter((ask) => ask.answer === 'kept'))
       if (!editing) {
         // Fuera o saltada no llevan gesto: la tarjeta no queda «confirmada», sino sin comer.

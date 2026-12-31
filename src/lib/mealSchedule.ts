@@ -1,5 +1,5 @@
 import { isoWeekday, todayISO } from '@/lib/dates'
-import type { MealType } from '@/lib/dietLabels'
+import { MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 
 // Horas por defecto de cada comida. Se repiten en SQL (private.default_meal_time): tienen que coincidir.
 export const DEFAULT_MEAL_TIME: Record<MealType, string> = {
@@ -39,4 +39,21 @@ export function currentMeal(meals: MealType[], now: Date, times: MealTimes = DEF
   const nowMinutes = now.getHours() * MINUTES_PER_HOUR + now.getMinutes()
   const today = todayISO(now)
   return meals.find((meal) => minutesOf(mealTimeOf(times, meal, today)) + NOW_WINDOW_MIN > nowMinutes) ?? null
+}
+
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
+
+export type MealOrderErrors = Partial<Record<MealType, string>>
+
+// Las comidas que caen antes que la anterior, contando el día desde que empieza (`dayStart`): una cena a las 00:30 vale.
+export function mealOrderErrors(times: Record<MealType, string>, dayStart: string): MealOrderErrors {
+  const sinceStart = (meal: MealType) => (minutesOf(times[meal]) - minutesOf(dayStart) + MINUTES_PER_DAY) % MINUTES_PER_DAY
+  const errors: MealOrderErrors = {}
+  MEAL_ORDER.slice(1).forEach((meal, index) => {
+    const previous = MEAL_ORDER[index]
+    if (sinceStart(meal) < sinceStart(previous)) {
+      errors[meal] = `No puede ser antes que ${MEAL_LABEL[previous].toLowerCase()} (${times[previous]}).`
+    }
+  })
+  return errors
 }

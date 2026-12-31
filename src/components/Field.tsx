@@ -8,13 +8,16 @@ type FieldProps = {
   hint?: string
   // id del mensaje de error del formulario; marca el campo como inválido y lo enlaza.
   errorId?: string
+  // Error de este campo: se dice debajo de él.
+  error?: string | undefined
   trailing?: ReactNode
 } & Omit<ComponentProps<typeof Input>, 'id'>
 
-export function Field({ label, hint, errorId, trailing, className, ...inputProps }: FieldProps) {
+export function Field({ label, hint, errorId, error, trailing, className, ...inputProps }: FieldProps) {
   const id = useId()
   const hintId = `${id}-hint`
-  const describedBy = [hint ? hintId : null, errorId].filter(Boolean).join(' ') || undefined
+  const ownErrorId = `${id}-error`
+  const describedBy = [hint ? hintId : null, error ? ownErrorId : null, errorId].filter(Boolean).join(' ') || undefined
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -22,13 +25,18 @@ export function Field({ label, hint, errorId, trailing, className, ...inputProps
       <div className="relative">
         <Input
           id={id}
-          aria-invalid={errorId ? true : undefined}
+          aria-invalid={errorId || error ? true : undefined}
           aria-describedby={describedBy}
           className={trailing ? `pr-12 ${className ?? ''}` : className}
           {...inputProps}
         />
         {trailing && <div className="absolute inset-y-0 right-0 flex items-center">{trailing}</div>}
       </div>
+      {error && (
+        <p id={ownErrorId} role="alert" className="text-label font-normal text-destructive">
+          {error}
+        </p>
+      )}
       {hint && (
         <p id={hintId} className="text-label font-normal text-muted-foreground">
           {hint}

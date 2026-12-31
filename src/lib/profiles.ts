@@ -5,7 +5,8 @@ import { DAY_KINDS, DEFAULT_MEAL_TIMES, type DayKind, type MealTimes } from '@/l
 import { supabase } from '@/lib/supabase'
 import { failure, success, type Result } from '@/lib/result'
 import { markPlanChanged } from '@/lib/scheduleSignal'
-import type { ActivityLevel, BodyGoal, Sex, TargetMode } from '@/lib/targets'
+import { formatDecimal } from '@/lib/decimal'
+import { ageOn, type ActivityLevel, type BodyGoal, type Sex, type TargetMode } from '@/lib/targets'
 import type { Database } from '@/types/database'
 
 export type MeasurementSource = Database['public']['Enums']['measurement_source']
@@ -78,6 +79,7 @@ type Range = { min: number; max: number }
 
 // Mismos rangos que los CHECK de la migración.
 export const HEIGHT_CM: Range = { min: 100, max: 250 }
+export const AGE_YEARS: Range = { min: 14, max: 100 }
 export const GOAL_ADJUSTMENT_PCT: Range = { min: -40, max: 40 }
 export const PROTEIN_G_PER_KG: Range = { min: 0.8, max: 3.5 }
 export const PROTEIN_MIN_G_PER_KG: Range = PROTEIN_G_PER_KG
@@ -194,56 +196,79 @@ const inRange = (value: number, range: Range): boolean => value >= range.min && 
 
 const outOfRange = (value: number, range: Range): boolean => !Number.isFinite(value) || !inRange(value, range)
 
-// Lo que mueve las kcal y los macros: con algo de esto mal no se enseña vista previa (saldría «NaN kcal» o 0 g).
-export function targetInputError(
-  input: Pick<Profile, 'heightCm' | 'targetMode' | 'goalAdjustmentPct' | 'proteinGPerKg' | 'fatGPerKg'>,
-): string | null {
-  if (outOfRange(input.heightCm, HEIGHT_CM)) return `La altura va de ${HEIGHT_CM.min} a ${HEIGHT_CM.max} cm.`
+// «va de 0,8 a 3,5», con coma decimal.
+const span = ({ min, max }: Range): string => `va de ${formatDecimal(min)} a ${formatDecimal(max)}`
+
+export type ProfileField =
+  | 'birthDate'
+  | 'heightCm'
+  | 'goalAdjustmentPct'
+  | 'proteinGPerKg'
+  | 'proteinMinGPerKg'
+  | 'fatGPerKg'
+  | 'lunchSharePct'
+  | 'shakeFoodId'
+export type ProfileFieldError = { field: ProfileField; message: string }
+
+type TargetInput = Pick<Profile, 'heightCm' | 'targetMode' | 'goalAdjustmentPct' | 'proteinGPerKg' | 'fatGPerKg'>
+
+function targetFieldError(input: TargetInput): ProfileFieldError | null {
+  if (outOfRange(input.heightCm, HEIGHT_CM)) return { field: 'heightCm', message: `La altura ${span(HEIGHT_CM)} cm.` }
   // En Recomendado el ajuste, la proteína y la grasa no se escriben.
   if (input.targetMode === 'recommended') return null
   if (outOfRange(input.goalAdjustmentPct, GOAL_ADJUSTMENT_PCT)) {
-    return `El ajuste va de ${GOAL_ADJUSTMENT_PCT.min} a ${GOAL_ADJUSTMENT_PCT.max} %.`
+    return { field: 'goalAdjustmentPct', message: `El ajuste ${span(GOAL_ADJUSTMENT_PCT)} %.` }
   }
   if (outOfRange(input.proteinGPerKg, PROTEIN_G_PER_KG)) {
-    return `La proteína va de ${PROTEIN_G_PER_KG.min} a ${PROTEIN_G_PER_KG.max} g por kg.`
+    return { field: 'proteinGPerKg', message: `La proteína ${span(PROTEIN_G_PER_KG)} g por kg.` }
   }
-  if (outOfRange(input.fatGPerKg, FAT_G_PER_KG)) return `La grasa va de ${FAT_G_PER_KG.min} a ${FAT_G_PER_KG.max} g por kg.`
+  if (outOfRange(input.fatGPerKg, FAT_G_PER_KG)) return { field: 'fatGPerKg', message: `La grasa ${span(FAT_G_PER_KG)} g por kg.` }
+  return null
+}
+
+// Lo que mueve las kcal y los macros: con algo de esto mal no se enseña vista previa (saldría «NaN kcal» o 0 g).
+export const targetInputError = (input: TargetInput): string | null => targetFieldError(input)?.message ?? null
+
+// El primer dato del perfil que no vale, con su campo para decirlo junto a él.
+export function profileFieldError(profile: Profile, today: string): ProfileFieldError | null {
+  const birth = (message: string): ProfileFieldError => ({ field: 'birthDate', message })
+  if (!profile.birthDate) return birth('Apunta tu fecha de nacimiento.')
+  if (profile.birthDate < BIRTH_DATE_MIN || profile.birthDate > today) return birth('La fecha de nacimiento no es válida.')
+  const age = ageOn(profile.birthDate, new Date(`${today}T12:00:00`))
+  if (!inRange(age, AGE_YEARS)) return birth(`La edad ${span(AGE_YEARS)} años. Revisa el año.`)
+  // Se guardan también en Recomendado: se validan todos.
+  const inputError = targetFieldError({ ...profile, targetMode: 'manual' })
+  if (inputError) return inputError
+  if (outOfRange(profile.proteinMinGPerKg, PROTEIN_MIN_G_PER_KG)) {
+    return { field: 'proteinMinGPerKg', message: `La proteína mínima ${span(PROTEIN_MIN_G_PER_KG)} g por kg.` }
+  }
+  if (profile.proteinMinGPerKg > profile.proteinGPerKg) {
+    return { field: 'proteinMinGPerKg', message: 'La proteína mínima no puede pasar de la proteína objetivo.' }
+  }
+  if (outOfRange(profile.lunchSharePct, LUNCH_SHARE_PCT)) {
+    return { field: 'lunchSharePct', message: `Almuerzo ${span(LUNCH_SHARE_PCT)} %.` }
+  }
+  if (profile.shakeEnabled && profile.shakeFoodId === null) return { field: 'shakeFoodId', message: 'Elige la proteína del batido.' }
   return null
 }
 
 export function validateProfile(profile: Profile, today: string): Result<Profile> {
-  if (!profile.birthDate) return failure('Apunta tu fecha de nacimiento.')
-  if (profile.birthDate < BIRTH_DATE_MIN || profile.birthDate > today) {
-    return failure('La fecha de nacimiento no es válida.')
-  }
-  // Se guardan también en Recomendado: se validan todos.
-  const inputError = targetInputError({ ...profile, targetMode: 'manual' })
-  if (inputError) return failure(inputError)
-  if (outOfRange(profile.proteinMinGPerKg, PROTEIN_MIN_G_PER_KG)) {
-    return failure(`La proteína mínima va de ${PROTEIN_MIN_G_PER_KG.min} a ${PROTEIN_MIN_G_PER_KG.max} g por kg.`)
-  }
-  if (profile.proteinMinGPerKg > profile.proteinGPerKg) {
-    return failure('La proteína mínima no puede pasar de la proteína objetivo.')
-  }
-  if (!Number.isFinite(profile.lunchSharePct) || !inRange(profile.lunchSharePct, LUNCH_SHARE_PCT)) {
-    return failure(`Almuerzo va de ${LUNCH_SHARE_PCT.min} a ${LUNCH_SHARE_PCT.max} %.`)
-  }
-  if (profile.shakeEnabled && profile.shakeFoodId === null) return failure('Elige la proteína del batido.')
-  return success(profile)
+  const error = profileFieldError(profile, today)
+  return error ? failure(error.message) : success(profile)
 }
 
 export function validateMeasurement(draft: MeasurementDraft, today: string): Result<MeasurementDraft> {
   if (!draft.measuredOn) return failure('Apunta la fecha de la medida.')
   if (draft.measuredOn > today) return failure('La fecha no puede ser futura.')
   if (!Number.isFinite(draft.weightKg)) return failure('Apunta el peso.')
-  if (!inRange(draft.weightKg, WEIGHT_KG)) return failure(`El peso va de ${WEIGHT_KG.min} a ${WEIGHT_KG.max} kg.`)
+  if (!inRange(draft.weightKg, WEIGHT_KG)) return failure(`El peso ${span(WEIGHT_KG)} kg.`)
   // La columna es numeric(5,2): un tercer decimal se redondearía sin decirlo.
   if (Math.abs(draft.weightKg * 100 - Math.round(draft.weightKg * 100)) > 1e-6) return failure('El peso admite hasta 2 decimales.')
 
   for (const [field, rule] of Object.entries(OPTIONAL_RANGES) as [keyof typeof OPTIONAL_RANGES, (typeof OPTIONAL_RANGES)[keyof typeof OPTIONAL_RANGES]][]) {
     const value = draft[field]
     if (value !== null && !inRange(value, rule)) {
-      return failure(`${rule.label} va de ${rule.min} a ${rule.max}${rule.unit ? ` ${rule.unit}` : ''}.`)
+      return failure(`${rule.label} ${span(rule)}${rule.unit ? ` ${rule.unit}` : ''}.`)
     }
   }
   const incoherence = measurementIncoherence(draft)

@@ -7,6 +7,8 @@ export type AmountUnit = { key: string; label: string; grams: number }
 // Lo que puede salir en el desplegable: además de una unidad, una opción sin gramos («A ojo»).
 export type UnitChoice = { key: string; label: string; grams: number | null }
 export const GRAMS_UNIT: AmountUnit = { key: 'g', label: 'g', grams: 1 }
+// Las raciones de un plato no pesan nada conocido: su `grams` 1 solo evita convertir y no se enseña en gramos.
+export const SERVINGS_UNIT: AmountUnit = { key: 'servings', label: 'raciones', grams: 1 }
 
 const sameName = (name: string) => name.toLocaleLowerCase('es')
 

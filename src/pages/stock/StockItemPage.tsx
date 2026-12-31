@@ -14,7 +14,7 @@ import { Card } from '@/components/ui/card'
 import { LOCATION_LABEL, options, type StorageLocation } from '@/lib/catalogLabels'
 import { addDays, daysBetween, formatDayRecent, todayISO } from '@/lib/dates'
 import { parseAmount } from '@/lib/fractions'
-import { amountFieldText, convertText, foodAmountUnits, GRAMS_UNIT, unitNamed, type AmountUnit } from '@/lib/amountUnits'
+import { amountFieldText, convertText, foodAmountUnits, GRAMS_UNIT, unitNamed, SERVINGS_UNIT, type AmountUnit } from '@/lib/amountUnits'
 import type { Result } from '@/lib/result'
 import { isLooseFood } from '@/lib/foodPack'
 import { clearStockThawed, closeStock, moveStock, moveStockPart, moveStockRefrozen, openStock, setStockOpenedOn, setStockQuantity, type StockItem } from '@/lib/stock'
@@ -45,9 +45,6 @@ type PanelProps = {
   householdId: string
   reload: () => Promise<boolean>
 }
-
-// Las raciones de un plato no tienen otras unidades.
-const SERVINGS_UNIT: AmountUnit = { key: 'servings', label: 'raciones', grams: 1 }
 
 // Las unidades del campo y con cuál se abre: la de la lista (ración de huevo, lata…) si son unidades exactas; si no, gramos.
 function quantityUnits(item: StockItem, data: StockData): { units: AmountUnit[]; initial: AmountUnit } {

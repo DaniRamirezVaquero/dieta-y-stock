@@ -126,7 +126,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
     const base = dayData()
     const diet = base.dietsById.get('d1')!
     const snack = diet.slots.find((item) => item.meal === 'snack')!
-    const options = [option('Yogur solo', [foodItem(FOODS.yogur)]), option('Pan solo', [foodItem(FOODS.pan)])]
+    const options = [option('Yogur solo', [foodItem(FOODS.yogur, 125)]), option('Pan solo', [foodItem(FOODS.pan, 60)])]
     const withTwo = { ...diet, slots: diet.slots.map((item) => (item === snack ? { ...snack, options, allOptions: options } : item)) }
     const opened = (food: (typeof FOODS)[keyof typeof FOODS]) => ({
       id: `s-${food.id}`, foodId: food.id, dishId: null, location: 'pantry' as const, openedOn: DAY, listWeek: null,

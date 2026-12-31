@@ -265,6 +265,21 @@ describe('PendingPage', () => {
     expect(screen.queryByRole('heading', { name: 'Descongelar' })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['lo que falta comprar', mocks.fetchMissingShopping, { today: [], tomorrow: [] }, 'No se ha podido comprobar lo que falta comprar.'],
+    ['el descongelado', mocks.fetchMealNeeds, [], 'No se ha podido comprobar qué hay que descongelar.'],
+  ])('si no se puede comprobar %s, lo dice sin «Todo al día» y «Reintentar» lo vuelve a mirar', async (_, fetcher, data, message) => {
+    fetcher.mockResolvedValue({ data: null, error: { message: 'sin red' } })
+    setup()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+    fetcher.mockResolvedValue({ data, error: null })
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('Todo al día')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('sin nada pendiente muestra «Todo al día»', async () => {
     setup()
 

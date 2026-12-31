@@ -68,13 +68,15 @@ export const emptyGirths = (): GirthsInput => Object.fromEntries(GIRTH_FIELDS.ma
 
 export type ReviewDevice = 'tanita' | 'renpho'
 
-// La báscula de la última vez (lo escrito a mano o lo del reloj no dicen cuál fue).
-export function lastDevice(measurements: Measurement[]): ReviewDevice {
+// La báscula de la última vez (lo escrito a mano o lo del reloj no dicen cuál fue); null si no hay ninguna.
+export function lastScale(measurements: Measurement[]): ReviewDevice | null {
   const last = measurements
     .filter((item) => item.source === 'tanita' || item.source === 'renpho')
     .reduce<Measurement | null>((found, item) => (!found || item.measuredOn > found.measuredOn ? item : found), null)
-  return last?.source === 'renpho' ? 'renpho' : 'tanita'
+  return (last?.source as ReviewDevice | undefined) ?? null
 }
+
+export const lastDevice = (measurements: Measurement[]): ReviewDevice => lastScale(measurements) ?? 'tanita'
 
 export type ReviewDraft =
   | { kind: 'nothing' }

@@ -335,6 +335,17 @@ describe('ProgressPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('la nueva medida marca la última báscula usada, no un peso apuntado a mano después', async () => {
+    const data = [measure(7, { id: 's1', source: 'renpho' }), measure(0, { id: 'w1', source: 'manual' })]
+    mocks.fetchMeasurements.mockResolvedValue({ data: sorted(data), error: null })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Historial de medidas' }))
+    await userEvent.click(screen.getByRole('button', { name: '+ Nueva medida' }))
+
+    expect(screen.getByRole('button', { name: 'RENPHO' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('las notas de una medida se leen en el historial sin abrirla', async () => {
     mocks.fetchMeasurements.mockResolvedValue({ data: [measure(0, { notes: 'Dato atípico: comida salada' })], error: null })
     setup('u1')

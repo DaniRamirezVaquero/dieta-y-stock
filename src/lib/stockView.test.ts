@@ -217,6 +217,7 @@ describe('stockNotices', () => {
       {
         kind: 'opened',
         itemId: 's1',
+        foodId: FOODS.pollo.id,
         foodName: 'Pechuga de pollo',
         location: 'fridge',
         text: 'abierto hace 4 días',

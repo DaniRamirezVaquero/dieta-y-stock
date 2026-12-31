@@ -32,6 +32,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 - `undo_purchase` no cuenta `move` como «tocado».
 - Cantidades: cuartos (`fractions.ts`); ¼–1 en singular.
 
+- En la tarjeta de «Hoy» los abiertos se agrupan por alimento y sitio (`mealStockGroups.ts`): la fila de un grupo de varios enlaza al alimento y «¿Se acabó?» los guarda en serie (`useFinishPack`), o solo uno. La receta sigue con un `Notice` por envase (`StockNotices`).
 - El aviso de envase abierto (comida y receta) enlaza a la ficha del envase, con vuelta a la comida (`state.back`). Allí se corrigen los días abierto (RPC `set_stock_opened_on`, solo sobre envases ya abiertos).
 
 ## Descongelar

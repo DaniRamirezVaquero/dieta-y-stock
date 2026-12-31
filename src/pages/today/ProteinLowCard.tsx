@@ -1,4 +1,4 @@
-import { Beef, ChevronDown, GlassWater } from 'lucide-react'
+import { Beef, Plus } from 'lucide-react'
 import { useContext, useEffect, useId, useState } from 'react'
 import { FitNowNoticeSkeleton } from '@/components/screenSkeletons'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import { belowProteinTarget } from '@/lib/targetTolerance'
 import { cn } from '@/lib/utils'
 import { FitNowContext } from './fitNowContext'
 import { FitNowProposals } from './FitNowProposals'
-import { MEAL_NOTICE_CLASS } from './mealNoticeClass'
+import { MealNoticeRow, ROW_ACTION_CLASS } from './MealNoticeRow'
 import { leftText } from './proteinLeftText'
 import { proteinLowTitle } from './proteinLowTitle'
 import { ProteinSuggestions } from './ProteinSuggestions'
@@ -32,12 +32,14 @@ type Props = {
   date: string
   now: Date
   additions: AdditionApi
+  // La tarjeta ya está teñida (terminada).
+  tinted?: boolean
 }
 
 // Aviso del mismo día (fase 36 C): la previsión de proteína queda por debajo del objetivo. Propone el batido (o subir el
 // que ya llevaba el plan) y, si ni así llega, qué añadir de lo que hay en casa. Un solo botón principal: el aviso usa «outline».
-// Es una fila de la tarjeta de comida, sin caja propia.
-export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, date, now, additions }: Props) {
+// Es una fila de la tarjeta de comida: el batido se añade desde ella y, al tocarla, sale el resto.
+export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, date, now, additions, tinted }: Props) {
   const { userId, displayName } = person.member
   const fit = useContext(FitNowContext)
   // Plegado al salir: ocupa una fila y quien quiera ignorarlo no tiene que pasar por las opciones.
@@ -74,7 +76,7 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
   const missingG = low.targetG - low.forecastG
   // «Mínimo»: el margen por debajo del objetivo desde el que ya no se avisa.
   const shakeReaches = !belowProteinTarget(low.forecastG + low.addedG, low.targetG)
-  const shakeTitle = shakeReaches ? (self ? 'Llegas al mínimo' : 'Llega al mínimo') : self ? 'Te acercas más' : 'Se acerca más'
+  const shakeResult = shakeReaches ? (self ? 'llegas al mínimo' : 'llega al mínimo') : self ? 'te acercas más' : 'se acerca más'
   const otherTitle = !dose
     ? `${self ? 'Come' : 'Puede comer'} ahora algo que sobra en casa:`
     : `Si no ${self ? 'te' : 'le'} apetece, algo que sobra en casa suma:`
@@ -83,52 +85,59 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
   const summary = `${later}${later ? who : who.charAt(0).toUpperCase() + who.slice(1)} ~${formatDecimal(missingG, 0)} g de proteína`
   const forecast = proteinLowTitle({ self, isToday: date === todayISO(now), name: displayName, forecastG: low.forecastG })
 
+  const addShake = () => {
+    if (!dose) return
+    const who = { name: displayName, meal }
+    const input = { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' as const, proposed: true }
+    if (low.upgrade) additions.raiseShake(who, input, current, doseText(dose.grams))
+    else additions.add(who, input, 'Batido')
+  }
+  const shakeDetail = dose
+    ? `${low.upgrade ? 'Subiendo el batido a' : 'Con un batido de'} ${doseText(dose.grams)} ${shakeResult}`
+    : 'Cómo solucionarlo'
+
   return (
-    <div role="group" aria-label="Aviso de proteína" data-meal-notice className={cn('flex flex-col gap-2.5 text-body', MEAL_NOTICE_CLASS)}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 w-full items-center gap-2.5 rounded-inner text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-      >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
-          <Beef className="size-5" strokeWidth={1.9} aria-hidden />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-px tabular-nums">
-          <span className="text-body leading-snug font-[650] break-words text-foreground">{summary}</span>{' '}
-          <span className="text-label font-normal text-muted-foreground">Cómo solucionarlo</span>
-        </span>
-        <ChevronDown className={cn('size-5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} strokeWidth={1.9} aria-hidden />
-      </button>
-      <div id={panelId} hidden={!open} className={cn(open && 'flex flex-col gap-2.5')}>
+    <div role="group" aria-label="Aviso de proteína" className="flex flex-col">
+      <MealNoticeRow
+        icon={Beef}
+        urgent
+        name={summary}
+        detail={shakeDetail}
+        expanded={open}
+        controls={panelId}
+        onToggle={() => setOpen((value) => !value)}
+        action={
+          dose && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={additions.busy}
+              aria-label={`${low.upgrade ? 'Subir el batido' : 'Añadir batido'} · ${doseText(dose.grams)}`}
+              className={ROW_ACTION_CLASS}
+              onClick={addShake}
+            >
+              {low.upgrade ? (
+                'Subir batido'
+              ) : (
+                <>
+                  <Plus strokeWidth={2.2} aria-hidden />
+                  Batido
+                </>
+              )}
+            </Button>
+          )
+        }
+      />
+      <div id={panelId} hidden={!open} className={cn(open && 'mb-2 flex flex-col gap-2 rounded-inner p-2.5 text-body', tinted ? 'bg-card' : 'bg-secondary')}>
         {open && (
           <>
             <p className="text-label font-normal tabular-nums text-muted-foreground">
               {forecast}. {self ? 'Tu' : 'Su'} objetivo es {formatDecimal(low.targetG, 0)}.
             </p>
             {dose && (
-              <div className="flex flex-col items-start gap-1">
-                <p className="text-label">{shakeTitle}</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={additions.busy}
-                  className="h-auto min-h-11 justify-start py-2 text-left whitespace-normal text-foreground"
-                  onClick={() => {
-                    const who = { name: displayName, meal }
-                    const input = { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' as const, proposed: true }
-                    if (low.upgrade) additions.raiseShake(who, input, current, doseText(dose.grams))
-                    else additions.add(who, input, 'Batido')
-                  }}
-                >
-                  <GlassWater strokeWidth={1.9} aria-hidden />
-                  {low.upgrade ? 'Subir el batido' : 'Añadir batido'} · {doseText(dose.grams)}
-                </Button>
-                <p className="text-label font-normal tabular-nums text-muted-foreground">
-                  +{formatDecimal(low.addedG, 0)} g de proteína · {leftText(missingG - low.addedG).toLowerCase()}
-                </p>
-              </div>
+              <p className="text-label font-normal tabular-nums text-muted-foreground">
+                El batido suma +{formatDecimal(low.addedG, 0)} g de proteína · {leftText(missingG - low.addedG).toLowerCase()}
+              </p>
             )}
             {surplusLoading && <FitNowNoticeSkeleton />}
             {fit && proposals.length > 0 && (

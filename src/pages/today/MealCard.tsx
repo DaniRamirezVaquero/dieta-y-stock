@@ -28,16 +28,18 @@ import { FixedSummary, sharedFixedText } from './FixedSummary'
 import { FreeMealSizes } from './FreeMealSizes'
 import { InsteadOf, ThawedLeftover, type Lightened } from './Lightened'
 import { MealConfirmation } from './MealConfirmation'
-import { MEAL_NOTICE_CLASS } from './mealNoticeClass'
+import { MealNoticeBlock, type InfoNotice } from './MealNotices'
 import { MealPanel, type PanelContext } from './MealPanel'
+import { OpenedRow, PreparedRow } from './MealStockRows'
+import { groupOpened, type OpenedGroup, type PreparedStock } from './mealStockGroups'
 import { MealSwitch } from './MealSwitch'
 import { MealToggle } from './MealToggle'
 import { MissingNotice } from './MissingNotice'
+import { ownSubstitution } from './ownSubstitution'
 import { PersonRows } from './PersonRows'
 import { atePlan, personMealState } from './personState'
 import { ProteinLowCard } from './ProteinLowCard'
 import { UnmarkedShakes } from './ShakeActions'
-import { StockNotices } from './StockNotices'
 import { useAdditions, type AdditionNotice } from './useAdditions'
 import type { DayPerson, DayView } from './useDayPortions'
 import type { FinishPack } from './useFinishPack'
@@ -257,7 +259,6 @@ export function MealCard({
       view={view}
       people={people}
       mine={mine}
-      tinted={finished}
       meal={entry.meal}
       confirmations={dayConfirmations}
       date={date}
@@ -282,6 +283,36 @@ export function MealCard({
       ? changeLines(mealChanges(view, present[0].member.userId, entry.meal))
       : []
 
+  // Avisos del pie de la tarjeta abierta. Sin comer no se gasta nada: los de stock son de la casa y viven en
+  // «Pendientes». De un día pasado, igual que ya confirmada: «usa el abierto» era para antes de cocinar.
+  const stockNotices = nobodyAte ? [] : finished || date < todayISO(now) ? afterMealNotices(notices, finished) : notices
+  const opened = groupOpened(stockNotices)
+  const openedRow = (group: OpenedGroup) => (
+    <OpenedRow
+      key={group.key}
+      group={group}
+      finish={finishPack}
+      eaten={finished}
+      placed={opened.some((other) => other !== group && other.foodId === group.foodId)}
+    />
+  )
+  const urgentOpened = opened.filter((group) => group.urgent)
+  const info: InfoNotice[] = [
+    ...opened
+      .filter((group) => !group.urgent)
+      .map((group) => ({ key: group.key, node: openedRow(group), opened: { location: group.location, count: group.items.length } })),
+    ...stockNotices
+      .filter((notice): notice is PreparedStock => notice.kind === 'prepared')
+      .map((notice) => ({ key: `${notice.dishId}-${notice.location}`, node: <PreparedRow notice={notice} /> })),
+    ...(ownSubstitution(people, entry.meal, light)
+      ? [{ key: 'instead', node: <InsteadOf people={people} meal={entry.meal} light={light} /> }]
+      : []),
+    ...(missing.length > 0 ? [{ key: 'missing', node: <MissingNotice missing={missing} catalog={catalog} /> }] : []),
+  ]
+  // Con la propuesta de aligerar delante, su proteína espera (ver `shownWarnings`).
+  const proteinPeople = date >= todayISO(now) ? people.filter((item) => !(light?.userId === item.member.userId && light.actions.offer)) : []
+  const thawed = ownSubstitution(people, entry.meal, light)?.thawed.length ?? 0
+
   return (
     <article ref={card} id={cardId} aria-current={isNow ? 'time' : undefined} className={cardClass}>
       {celebrating && stamped && <ConfirmLid />}
@@ -304,7 +335,7 @@ export function MealCard({
         </p>
       ))}
       {!open && showRows && <PersonRows rows={rows} mine={mine} />}
-      {!open && unmarked}
+      {!open && <MealNoticeBlock>{unmarked}</MealNoticeBlock>}
       {quickCollapsed && (
         <CollapsedActions
           entry={entry}
@@ -359,38 +390,6 @@ export function MealCard({
             </div>
           )}
           {scalable && <FixedSummary lines={fixed} />}
-          <InsteadOf people={people} meal={entry.meal} light={light} />
-          <ThawedLeftover people={people} meal={entry.meal} light={light} />
-          {/* Sin comer no se gasta nada: los avisos de stock son de la casa y viven en «Pendientes». */}
-          {/* De un día pasado, igual que ya confirmada: «usa el abierto» era para antes de cocinar. */}
-          {!nobodyAte && (
-            <StockNotices
-              notices={finished || date < todayISO(now) ? afterMealNotices(notices, finished) : notices}
-              finish={finishPack}
-              onCard={finished}
-              eaten={finished}
-              className={cn(MEAL_NOTICE_CLASS, 'py-0')}
-              inMeal
-            />
-          )}
-          {date >= todayISO(now) &&
-            people
-              // Con la propuesta de aligerar delante, su proteína espera (ver `shownWarnings`).
-              .filter((item) => !(light?.userId === item.member.userId && light.actions.offer))
-              .map((item) => (
-                <ProteinLowCard
-                  key={item.member.userId}
-                  view={view}
-                  person={item}
-                  meal={entry.meal}
-                  confirmations={dayConfirmations}
-                  date={date}
-                  now={now}
-                  additions={additions}
-                />
-              ))}
-          {unmarked}
-          <MissingNotice missing={missing} catalog={catalog} onCard={finished} />
           {hasDish && !finished && (
             <Button asChild variant="outline" className="w-full">
               <Link to={cookingCardPath(date, entry.meal, scope)}>
@@ -412,6 +411,24 @@ export function MealCard({
               confirmation={confirmation}
             />
           )}
+          <MealNoticeBlock info={info} hasUrgent={urgentOpened.length > 0 || thawed > 0}>
+            {proteinPeople.map((item) => (
+              <ProteinLowCard
+                key={item.member.userId}
+                view={view}
+                person={item}
+                meal={entry.meal}
+                confirmations={dayConfirmations}
+                date={date}
+                now={now}
+                additions={additions}
+                tinted={finished}
+              />
+            ))}
+            {unmarked}
+            {urgentOpened.map(openedRow)}
+            <ThawedLeftover people={people} meal={entry.meal} light={light} />
+          </MealNoticeBlock>
         </div>
       )}
     </article>

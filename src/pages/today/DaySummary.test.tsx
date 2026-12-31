@@ -459,6 +459,13 @@ describe('DaySummary: línea de tendencia (fase 43)', () => {
     expect(screen.queryByRole('link', { name: /Ver progreso/ })).not.toBeInTheDocument()
   })
 
+  it('no sale la de quien no comparte su progreso (#339)', () => {
+    // Sin sesión en este test, nadie es «yo»: solo cuenta lo que comparte cada persona.
+    const list = people().map((person) => ({ ...person, trend, member: { ...person.member, sharesProgress: false } }))
+    setup(true, list)
+    expect(screen.queryByRole('link', { name: /Ver progreso/ })).not.toBeInTheDocument()
+  })
+
   it('en otro día no sale', () => {
     setup(false, people().map((person) => ({ ...person, trend })))
     expect(screen.queryByRole('link', { name: /Ver progreso/ })).not.toBeInTheDocument()

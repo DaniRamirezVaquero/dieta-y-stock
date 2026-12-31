@@ -4,6 +4,7 @@ const { from, rpc } = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: { from, rpc } }))
 
 import {
+  canSeeProgress,
   createHousehold,
   fetchInviteCode,
   fetchMembers,
@@ -13,6 +14,7 @@ import {
   normalizeInviteCode,
   fetchShoppingMargin,
   renameHousehold,
+  setProgressSharing,
   setShoppingMargin,
 } from './household'
 
@@ -68,6 +70,43 @@ describe('household', () => {
       from.mockReturnValue(queryChain({ data: null, error: { message: 'boom' } }))
 
       expect((await fetchMyMembership('u1')).error).toEqual({ message: 'boom' })
+    })
+  })
+
+  describe('compartir el progreso (#339)', () => {
+    const member = { userId: 'u2', role: 'viewer', displayName: 'Pareja', color: 'p2' } as const
+
+    it('lo propio se ve siempre; lo ajeno, salvo que no se comparta', () => {
+      expect(canSeeProgress({ ...member, sharesProgress: false }, 'u2')).toBe(true)
+      expect(canSeeProgress({ ...member, sharesProgress: false }, 'u1')).toBe(false)
+      expect(canSeeProgress(member, 'u1')).toBe(true)
+    })
+
+    it('lee la marca de cada persona', async () => {
+      from.mockReturnValue(queryChain({ data: [{ user_id: 'u2', role: 'viewer', display_name: 'Pareja', color: 'p2', shares_progress: false }], error: null }))
+
+      expect((await fetchMembers('h1')).data).toEqual([{ ...member, sharesProgress: false }])
+    })
+
+    it('sin la columna todavía, lee los miembros sin ella', async () => {
+      from
+        .mockReturnValueOnce(queryChain({ data: null, error: { message: 'column does not exist' } }))
+        .mockReturnValueOnce(queryChain({ data: [{ user_id: 'u2', role: 'viewer', display_name: 'Pareja', color: 'p2' }], error: null }))
+
+      expect((await fetchMembers('h1')).data).toEqual([member])
+    })
+
+    it('guarda con la función de la base de datos', async () => {
+      rpc.mockResolvedValue({ data: false, error: null })
+
+      expect(await setProgressSharing('h1', false)).toEqual({ data: false, error: null })
+      expect(rpc).toHaveBeenCalledWith('set_progress_sharing', { hid: 'h1', shares: false })
+    })
+
+    it('si falla al guardar lo dice en español', async () => {
+      rpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
+
+      expect((await setProgressSharing('h1', false)).error?.message).toBe('No se ha podido guardar. Inténtalo de nuevo.')
     })
   })
 

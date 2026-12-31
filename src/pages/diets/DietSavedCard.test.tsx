@@ -88,6 +88,16 @@ describe('DietSavedCard', () => {
     expect(href('Apuntar medidas')).toBe('/mas/progreso?persona=u2')
   })
 
+  it('a quien no comparte su progreso no se le apuntan medidas (#339)', async () => {
+    mocks.fetchMembers.mockResolvedValue({ data: house.members.map((m) => (m.userId === 'u2' ? { ...m, sharesProgress: false } : m)), error: null })
+    mocks.fetchMeasurements.mockResolvedValue({ data: house.measurements.filter((m) => m.userId !== 'u2'), error: null })
+    setup('2026-12-21')
+
+    expect(await screen.findByText('Sus raciones principales no están en la compra hasta que las apunte.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Apuntar medidas' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Elegir opciones' })).toBeInTheDocument()
+  })
+
   it('sin perfil ni medidas de nadie, en una dieta futura: los nombra y lleva al perfil de quien mira', async () => {
     mocks.fetchProfiles.mockResolvedValue({ data: [], error: null })
     setup('2027-01-04')

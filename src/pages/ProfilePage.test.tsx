@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   fetchMyReader: vi.fn(),
   fetchTargetPeriods: vi.fn(),
   saveKcalCorrection: vi.fn(),
+  setProgressSharing: vi.fn(),
   restoreKcalCorrection: vi.fn(),
 }))
 
@@ -39,6 +40,7 @@ vi.mock('@/lib/activity', async (importOriginal) => ({
 vi.mock('@/lib/household', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/household')>()),
   fetchMembers: mocks.fetchMembers,
+  setProgressSharing: mocks.setProgressSharing,
 }))
 vi.mock('@/lib/foods', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/foods')>()),
@@ -561,6 +563,7 @@ describe('ProfilePage', () => {
       'Perfil',
       'Etapas',
       'Horario',
+      'Tu progreso en casa',
       'Tu nutricionista',
     ])
     expect(screen.getByRole('link', { name: 'Progreso' })).toHaveAttribute('href', '/mas/progreso?persona=u1')
@@ -697,3 +700,68 @@ describe('ProfilePage', () => {
   })
 })
 
+
+// #339: «Compartir mi progreso» y el perfil de quien no lo comparte.
+describe('ProfilePage: compartir el progreso', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchMembers.mockResolvedValue({ data: MEMBERS, error: null })
+    mocks.fetchProfiles.mockResolvedValue({ data: [PROFILE, { ...PROFILE, userId: 'u2', kcalCorrection: 100, kcalCorrectionOn: '2026-10-01' }], error: null })
+    mocks.fetchMeasurements.mockResolvedValue({ data: [MEASUREMENT, { ...MEASUREMENT, id: 'm2', userId: 'u2' }], error: null })
+    mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
+    mocks.fetchFoods.mockResolvedValue({ data: FOODS, error: null })
+    mocks.fetchMealTimes.mockResolvedValue({ data: DEFAULT_MEAL_TIMES, error: null })
+    mocks.fetchDayCutoff.mockResolvedValue({ data: '04:00', error: null })
+    mocks.fetchMyReader.mockResolvedValue({ data: { kind: 'none' }, error: null })
+    mocks.fetchTargetPeriods.mockResolvedValue({ data: [], error: null })
+  })
+
+  const toggle = () => screen.findByRole('switch', { name: 'Compartir mi progreso' })
+
+  it('está encendido de inicio y se apaga al tocarlo', async () => {
+    mocks.setProgressSharing.mockResolvedValue({ data: false, error: null })
+    setup('u1', 'u1')
+    expect(await toggle()).toBeChecked()
+
+    await userEvent.click(await toggle())
+
+    expect(mocks.setProgressSharing).toHaveBeenCalledWith('h1', false)
+    expect(await toggle()).not.toBeChecked()
+  })
+
+  it('si no se puede guardar, vuelve a como estaba y lo dice', async () => {
+    mocks.setProgressSharing.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar. Inténtalo de nuevo.' } })
+    setup('u1', 'u1')
+
+    await userEvent.click(await toggle())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar')
+    expect(await toggle()).toBeChecked()
+  })
+
+  it('ni el admin lo ve en el perfil de otra persona', async () => {
+    setup('u1', 'u2')
+    await screen.findByRole('heading', { name: 'Objetivo diario' })
+    expect(screen.queryByRole('switch', { name: 'Compartir mi progreso' })).not.toBeInTheDocument()
+  })
+
+  it('sin nadie más en casa no sale', async () => {
+    mocks.fetchMembers.mockResolvedValue({ data: [MEMBERS[0]], error: null })
+    setup('u1', 'u1')
+    await screen.findByRole('heading', { name: 'Objetivo diario' })
+    expect(screen.queryByRole('switch', { name: 'Compartir mi progreso' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['comparte', true],
+    ['no comparte', false],
+  ])('el perfil de quien %s su progreso', async (_case, shares) => {
+    mocks.fetchMembers.mockResolvedValue({ data: [MEMBERS[0], { ...MEMBERS[1], sharesProgress: shares }], error: null })
+    setup('u1', 'u2')
+    await screen.findByRole('heading', { name: 'Objetivo diario' })
+
+    expect(screen.queryByRole('link', { name: 'Progreso' }) !== null).toBe(shares)
+    expect(screen.queryByRole('link', { name: 'Ver por qué' }) !== null).toBe(shares)
+    expect(screen.queryByRole('button', { name: /Cómo sale/ }) !== null).toBe(shares)
+  })
+})

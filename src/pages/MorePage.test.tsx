@@ -46,6 +46,17 @@ describe('MorePage', () => {
     expect(await screen.findByRole('link', { name: 'Perfil de Daniel' })).toHaveAttribute('href', '/mas/perfil/u1')
   })
 
+  it('de quien no comparte su progreso solo quedan el aviso y el perfil (#339)', async () => {
+    mocks.fetchMembers.mockResolvedValue({ data: [MEMBERS[0], { ...MEMBERS[1], sharesProgress: false }], error: null })
+    setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'Pareja' }))
+
+    expect(screen.getByText('No comparte su progreso en casa.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Progreso de Pareja' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/65 kg/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Perfil de Pareja' })).toHaveAttribute('href', '/mas/perfil/u2')
+  })
+
   it('el selector cambia el resumen a la otra persona', async () => {
     setup()
     await userEvent.click(await screen.findByRole('button', { name: 'Pareja' }))

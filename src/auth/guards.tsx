@@ -45,10 +45,13 @@ function MembershipErrorScreen() {
 export function RequireAuth() {
   const auth = useAuth()
   const location = useLocation()
+  // Tras cerrar sesión desde dentro no se guarda la pantalla: quien entre después empieza en «Hoy».
+  const [hadSession, setHadSession] = useState(false)
+  if (auth.status === 'signedIn' && !hadSession) setHadSession(true)
 
   if (auth.status === 'loading') return <FullScreenSpinner />
   if (auth.status === 'signedOut') {
-    return <Navigate to={ROUTES.signIn} replace state={{ from: location }} />
+    return <Navigate to={ROUTES.signIn} replace state={hadSession ? null : { from: location }} />
   }
   if (auth.status === 'membershipError') return <MembershipErrorScreen />
   return <Outlet />

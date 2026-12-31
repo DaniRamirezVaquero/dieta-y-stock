@@ -7,7 +7,9 @@ import { CredentialsForm } from './CredentialsForm'
 export function SignInPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const destination: string = location.state?.from?.pathname ?? ROUTES.today
+  // Con su consulta: el enlace que trajo aquí (p. ej. ?vista=mia) sigue mandando tras entrar.
+  const from = location.state?.from
+  const destination: string = from ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}` : ROUTES.today
 
   async function handleSubmit(email: string, password: string) {
     const { error } = await supabase.auth.signInWithPassword({ email, password })

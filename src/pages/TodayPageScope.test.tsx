@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -122,6 +122,29 @@ describe('TodayPage · «Mi día · Casa»', () => {
 
     expect(card.getByRole('group', { name: 'Laura' })).toBeInTheDocument()
     expect(screen.queryByText('Daniel')).not.toBeInTheDocument()
+  })
+
+  it('la vista elegida por una persona no la hereda otra en el mismo móvil', async () => {
+    localStorage.clear()
+    localStorage.setItem('app:today:scope:u1', '"house"')
+    as('u2')
+    setup()
+    await screen.findByText('Almuerzo · 14:30')
+
+    expect(pressed('Mi día')).toBe('true')
+  })
+
+  it('un enlace ?vista=mia manda sobre «Casa» y se sigue en «Mi día» al quitarse de la dirección', async () => {
+    localStorage.clear()
+    localStorage.setItem('app:today:scope:u1', '"house"')
+    const router = setup(`?dia=${DAY}&vista=mia`)
+    await screen.findByText('Almuerzo · 14:30')
+    expect(pressed('Mi día')).toBe('true')
+
+    await act(() => router.navigate(`/?dia=${DAY}`))
+
+    expect(pressed('Mi día')).toBe('true')
+    expect(localStorage.getItem('app:today:scope:u1')).toBe('"mine"')
   })
 
   it('«Casa» enseña a los dos y lo deja en la dirección; «Mi día» la limpia', async () => {

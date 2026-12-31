@@ -11,7 +11,7 @@ const section = (page: Page, title: string) =>
 async function openFirstItem(page: Page, name: RegExp) {
   await page.getByRole('link', { name }).first().click()
   await page.locator('li[data-pack]').first().getByRole('link').click()
-  // La ficha del envase: la del alimento también tiene «Mover a», así que se espera a lo que solo está allí.
+  // La ficha del envase: la del alimento también tiene «Mover», así que se espera a lo que solo está allí.
   await expect(page.getByRole('button', { name: 'Desechar' })).toBeVisible()
 }
 
@@ -68,14 +68,14 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await openFirstItem(page, /Pechuga de pollo/)
   await expect(page.getByRole('heading', { name: 'Pechuga de pollo', level: 1 })).toBeVisible()
   await takeShots(page, 'envase', scheme)
-  await page.getByRole('button', { name: 'Congelador' }).click()
+  await page.getByRole('button', { name: 'Mover todo al congelador' }).click()
   await expect(page.getByText('500 g · Congelador')).toBeVisible()
   await page.goto('/stock')
   await expect(page.getByText('No hay nada en la nevera.')).toBeVisible()
   await page.getByRole('button', { name: 'Congelador' }).click()
   await expect(page.getByRole('link', { name: /Pechuga de pollo/ })).toBeVisible()
   await openFirstItem(page, /Pechuga de pollo/)
-  await page.getByRole('button', { name: 'Nevera' }).click()
+  await page.getByRole('button', { name: 'Mover todo a la nevera' }).click()
   await expect(page.getByText('500 g · Nevera')).toBeVisible()
 
   // 4. Marcar abierto

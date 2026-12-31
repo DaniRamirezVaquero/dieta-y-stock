@@ -14,7 +14,7 @@ const MOVE_FAILED = 'No se ha podido pasar a la nevera. Prueba otra vez.'
 type RowProps = { reminder: ThawReminder; when: string; householdId: string; onMoved: (name: string) => void }
 
 // Una tarea de la lista «Descongelar»: qué sacar (en grande), el total y lo que queda (en secundario) y una sola
-// acción. Se saca siempre lo justo; para otra cantidad está «Mover una parte» en la ficha del envase.
+// acción. Se saca siempre lo justo; para otra cantidad está «Mover» en la ficha del envase.
 export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

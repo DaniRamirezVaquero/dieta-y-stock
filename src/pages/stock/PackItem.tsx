@@ -19,12 +19,14 @@ type PackItemProps = {
   toggle?: { expanded: boolean; onToggle: () => void }
   // Id del nombre y la cantidad, para que «Se acabó» diga de qué fila es.
   detailsId?: string
+  // Lo que se ve siempre bajo la fila, también recogida («Se acabó»).
+  footer?: ReactNode
   // Lo que se puede hacer con el envase sin salir; en una fila que se despliega, solo desplegada.
   children?: ReactNode
 }
 
 // Una fila por envase: cómo está y cuánto queda.
-export function PackItem({ name, cut, amount, urgent, link, toggle, detailsId, children }: PackItemProps) {
+export function PackItem({ name, cut, amount, urgent, link, toggle, detailsId, footer, children }: PackItemProps) {
   const panelId = useId()
   const Chevron = link ? ChevronRight : toggle?.expanded ? ChevronUp : ChevronDown
   const content = (
@@ -57,6 +59,7 @@ export function PackItem({ name, cut, amount, urgent, link, toggle, detailsId, c
           {content}
         </button>
       )}
+      {footer && <div className="flex flex-col px-3.5 pb-1 empty:hidden">{footer}</div>}
       {(!toggle || toggle.expanded) && children && (
         <div id={panelId} className="flex flex-col gap-2 px-3.5 pb-3 empty:hidden">
           {children}

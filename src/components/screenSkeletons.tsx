@@ -297,7 +297,7 @@ export const StockItemSkeleton = () => (
   <Screen variant="stock-item">
     <TitleBars />
     <FormCard fields={1}>
-      <SegmentedSkeleton options={3} />
+      <SegmentedSkeleton options={2} />
     </FormCard>
   </Screen>
 )

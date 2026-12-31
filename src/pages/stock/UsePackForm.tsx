@@ -68,10 +68,10 @@ export function UsePackForm({ food, busy, pack, onUse }: UsePackFormProps) {
     }
     // La misma cuenta que `use_stock_item`: de un cerrado, medio gramo de resto se va con lo demás.
     if (grams >= pack.grams - (pack.opened ? 0 : 0.5)) return setEmptying(grams)
-    await use(grams)
+    await save(grams)
   }
 
-  async function use(grams: number) {
+  async function save(grams: number) {
     const saved = await onUse(grams, unit.key === GRAMS_UNIT.key ? null : { name: unit.label, grams: unit.grams })
     if (saved) setText('')
   }
@@ -105,7 +105,7 @@ export function UsePackForm({ food, busy, pack, onUse }: UsePackFormProps) {
           confirmLabel="Sí, vaciar"
           onConfirm={() => {
             closeQuestion()
-            if (!busy) void use(emptying)
+            if (!busy) void save(emptying)
           }}
           onCancel={closeQuestion}
           className="bg-secondary"

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatDayInline, formatDayRecent, mondayOf, todayISO } from '@/lib/dates'
 import type { DietSummary } from '@/lib/diets'
-import { fetchMembers, type Member } from '@/lib/household'
+import { canSeeProgress, fetchMembers, type Member } from '@/lib/household'
 import { fetchMeasurements, fetchProfiles } from '@/lib/profiles'
 import { listRange } from '@/lib/shoppingRange'
 import { targetFor } from '@/lib/targets'
@@ -80,7 +80,10 @@ export function DietSavedCard({ householdId, userId, diet, diets }: Props) {
   const today = todayISO()
   const names = joinNames(unmeasured.map((member) => member.displayName))
   // Las medidas de quien mira primero; después, las de quien falte.
-  const target = unmeasured.find((member) => member.userId === userId) ?? unmeasured[0]
+  // A quien no comparte su progreso solo le puede apuntar medidas esa persona.
+  const reachable = unmeasured.filter((member) => member.status === 'missingProfile' || canSeeProgress(member, userId ?? null))
+  const target = reachable.find((member) => member.userId === userId) ?? reachable[0]
+  const canMeasure = unmeasured.length === 0 || target !== undefined
   const measuresPath = target?.status === 'missingProfile' ? profilePath(target.userId) : progressPath(target?.userId ?? userId)
   const week = mondayOf(diet.startsOn > today ? diet.startsOn : today)
 
@@ -107,7 +110,7 @@ export function DietSavedCard({ householdId, userId, diet, diets }: Props) {
               {names} {unmeasured.length === 1 ? 'no tiene' : 'no tienen'} medidas
             </span>
             <span className="text-label font-normal text-muted-foreground">
-              Sus raciones principales no están en la compra hasta que las apuntéis.
+              Sus raciones principales no están en la compra hasta que {canMeasure ? 'las apuntéis' : 'las apunte'}.
             </span>
           </p>
         </div>
@@ -119,10 +122,12 @@ export function DietSavedCard({ householdId, userId, diet, diets }: Props) {
             <ArrowRight aria-hidden />
           </Link>
         </Button>
-        <div className="grid grid-cols-2 gap-2">
-          <Button asChild variant="outline" className="min-h-11 px-2">
-            <Link to={measuresPath}>Apuntar medidas</Link>
-          </Button>
+        <div className={canMeasure ? 'grid grid-cols-2 gap-2' : 'grid gap-2'}>
+          {canMeasure && (
+            <Button asChild variant="outline" className="min-h-11 px-2">
+              <Link to={measuresPath}>Apuntar medidas</Link>
+            </Button>
+          )}
           <Button asChild variant="outline" className="min-h-11 px-2">
             <Link to={dietChoicesPath(diet.id)}>Elegir opciones</Link>
           </Button>

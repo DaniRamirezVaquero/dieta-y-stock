@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '@/auth/useAuth'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import { addDays, todayISO } from '@/lib/dates'
-import { fetchMembers, type Member } from '@/lib/household'
+import { canSeeProgress, fetchMembers, type Member } from '@/lib/household'
 import { fetchMeasurements, fetchProfiles, type Measurement, type Profile } from '@/lib/profiles'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { watchWrites } from '@/lib/dataCache'
@@ -12,7 +12,7 @@ import { useDataVersion } from '@/lib/useDataVersion'
 import { HouseSettings } from './more/HouseSettings'
 import { KitchenList } from './more/KitchenList'
 import { MoreHeader } from './more/MoreHeader'
-import { PersonSummary } from './more/PersonSummary'
+import { PersonSummary, PrivateSummary } from './more/PersonSummary'
 import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
 // El alto de la última tarjeta de resumen, para que el esqueleto reserve justo ese (issue 354).
@@ -92,7 +92,7 @@ export function MorePage() {
         {!summary && <PersonSummarySkeleton height={lastHeight()} />}
         {selectedMember && summary && (
           <div ref={keepHeight}>
-            <PersonSummary member={selectedMember} profile={selectedProfile} measurements={selectedMeasurements} activity={summary.activity} periods={summary.periods} today={today} canEdit={canEdit} />
+            {canSeeProgress(selectedMember, auth.session.user.id) ? <PersonSummary member={selectedMember} profile={selectedProfile} measurements={selectedMeasurements} activity={summary.activity} periods={summary.periods} today={today} canEdit={canEdit} /> : <PrivateSummary member={selectedMember} />}
           </div>
         )}
       </>}

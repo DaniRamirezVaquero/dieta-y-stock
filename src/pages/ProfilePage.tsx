@@ -14,7 +14,7 @@ import { addDays, defaultDayCutoff, todayISO } from '@/lib/dates'
 import { fetchFoodExclusions } from '@/lib/foodExclusionsData'
 import { exclusionCountText } from '@/pages/exclusions/exclusionCount'
 import { fetchFoods } from '@/lib/foods'
-import { fetchMembers, type Member, type Membership } from '@/lib/household'
+import { canSeeProgress, fetchMembers, type Member, type Membership } from '@/lib/household'
 import {
   fetchDayCutoff,
   fetchMealTimes,
@@ -41,6 +41,7 @@ import { KcalCorrectionCard } from '@/pages/profile/KcalCorrectionCard'
 import { TargetOffer } from '@/pages/profile/TargetOffer'
 import { shouldOfferRecommended } from '@/lib/recommendedTarget'
 import { PeriodsSection } from '@/pages/profile/PeriodsSection'
+import { ProgressSharing } from '@/pages/profile/ProgressSharing'
 import { ReaderSection } from '@/pages/profile/ReaderSection'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { exclusionsPath, profilePath, progressPath, ROUTES, weighPath } from '@/routes/paths'
@@ -92,6 +93,7 @@ type ProfileContentProps = {
   dayStart: string
   meId: string
   otherName: string | null
+  onSharingChange: (shares: boolean) => void
   onProfileSaved: (profile: Profile) => void
   onPeriodsChange: (update: (current: TargetPeriod[]) => TargetPeriod[]) => void
 }
@@ -112,11 +114,13 @@ function ProfileContent({
   dayStart,
   meId,
   otherName,
+  onSharingChange,
   onProfileSaved,
   onPeriodsChange,
 }: ProfileContentProps) {
   const today = todayISO()
   const now = new Date()
+  const progressVisible = canSeeProgress(member, meId)
   const status = targetFor(profile, measurements, now, activity, periods)
   // Cambia al aceptar la oferta, para que el formulario vuelva a partir de lo guardado.
   const [formVersion, setFormVersion] = useState(0)
@@ -212,6 +216,7 @@ function ProfileContent({
         profile={profile}
         today={today}
         canEdit={canEdit}
+        showWhy={progressVisible}
         onChange={(changes) => onProfileSaved({ ...profile, ...changes })}
         onRemoved={(last) => {
           setUndoError(null)
@@ -279,7 +284,8 @@ function ProfileContent({
                 </Button>
               )
             }
-            measurePath={progressPath(member.userId)}
+            measurePath={progressVisible ? progressPath(member.userId) : undefined}
+            showSteps={progressVisible}
             ownProfile={member.userId === meId}
             correction={correction}
             offer={
@@ -298,7 +304,7 @@ function ProfileContent({
               ) : undefined
             }
           />
-        ) : canEdit ? (
+        ) : canEdit && (progressVisible || !profile) ? (
           <FirstSteps
             key={member.userId}
             profileForm={profile ? null : <ProfileForm {...formProps} title="Paso 1 de 2: tus datos" />}
@@ -310,7 +316,9 @@ function ProfileContent({
             <p className="text-body text-muted-foreground">
               {status.status === 'missingProfile'
                 ? 'Falta el perfil: rellénalo para calcular el objetivo.'
-                : 'Añade una medida para calcular el objetivo.'}
+                : progressVisible
+                  ? 'Añade una medida para calcular el objetivo.'
+                  : `Falta una medida para calcular el objetivo: solo ${member.displayName} puede añadirla.`}
             </p>
             {correction}
           </Card>
@@ -388,6 +396,10 @@ function ProfileContent({
             onDayStartSubmit={handleDayStartSubmit}
           />
         </Section>
+      )}
+
+      {member.userId === meId && otherName && (
+        <ProgressSharing householdId={membership.householdId} shares={member.sharesProgress !== false} onChange={onSharingChange} />
       )}
 
       {/* El acceso lo da cada persona a lo suyo: ni el admin lo ve en el perfil de otra. */}
@@ -482,12 +494,14 @@ export function ProfilePage() {
         person={member ? (member.color === 'p2' ? 2 : 1) : undefined}
         action={
           <div className="flex shrink-0 gap-2">
-            <Button asChild variant="outline" className="min-h-11">
-              <Link to={progressPath(userId)} state={backFrom(profilePath(userId), 'Perfil')}>
-                <ChartLine strokeWidth={1.9} aria-hidden />
-                Progreso
-              </Link>
-            </Button>
+            {(!member || canSeeProgress(member, auth.session.user.id)) && (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link to={progressPath(userId)} state={backFrom(profilePath(userId), 'Perfil')}>
+                  <ChartLine strokeWidth={1.9} aria-hidden />
+                  Progreso
+                </Link>
+              </Button>
+            )}
             <Button asChild variant="outline" size="icon">
               <Link to={back.to} aria-label={`Volver a ${back.label}`}>
                 <ArrowLeft strokeWidth={1.9} aria-hidden />
@@ -523,6 +537,13 @@ export function ProfilePage() {
           dayStart={state.dayStart}
           meId={auth.session.user.id}
           otherName={state.members.find((item) => item.userId !== auth.session.user.id)?.displayName ?? null}
+          onSharingChange={(sharesProgress) =>
+            setState((current) =>
+              current.status === 'ready'
+                ? { ...current, members: current.members.map((item) => (item.userId === userId ? { ...item, sharesProgress } : item)) }
+                : current,
+            )
+          }
           onProfileSaved={(profile) => setState((current) => (current.status === 'ready' ? { ...current, profile } : current))}
           onPeriodsChange={(update) =>
             setState((current) => (current.status === 'ready' ? { ...current, periods: update(current.periods) } : current))

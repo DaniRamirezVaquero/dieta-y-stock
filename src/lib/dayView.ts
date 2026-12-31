@@ -1,5 +1,6 @@
 import { applyCompensation, applyToPerson, type Lightening } from '@/lib/compensationApply'
 import type { CompensationRecord } from '@/lib/compensationRecord'
+import type { Reserved } from '@/lib/lightDinnerStock'
 import { acceptedSwaps } from '@/lib/foodEquivalence'
 import { personalEntry, sameVariant, type PersonExclusions } from '@/lib/foodExclusions'
 import { personExclusions } from '@/lib/foodExclusionsDay'
@@ -76,6 +77,9 @@ export type DayView = {
   records?: CompensationRecord[]
   // Opciones propias marcadas «Sirve como cena ligera».
   lightDinnerIds?: string[]
+  // Lo que el resto del plan tiene pedido hasta la próxima compra (issue 274). Sin cargar (o si falla) no se ofrece
+  // cena ligera; `null` mientras llega, y la propuesta espera.
+  reserved?: Reserved | null
   // El día sin aligerar, para reevaluar; solo si hay algo aplicado.
   uncompensated?: DayView
 }

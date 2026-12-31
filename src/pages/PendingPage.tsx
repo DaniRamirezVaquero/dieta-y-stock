@@ -27,6 +27,7 @@ import { useDayPortions, type DayPerson } from './today/useDayPortions'
 import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useMealTimes } from './today/useMealTimes'
 import { useMissingShopping } from './today/useMissingShopping'
+import { useReservedStock } from './today/useReservedStock'
 import { useAppNow } from './today/useAppNow'
 import { usePendingMeals, type PendingMealsState } from './today/usePendingMeals'
 import { useThawDone } from './today/useThawDone'
@@ -181,7 +182,7 @@ export function PendingPage() {
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
   const now = useAppNow()
   const today = todayISO(now)
-  const day = useDayPortions(householdId, today)
+  const day = useReservedStock(useDayPortions(householdId, today), householdId, userId, today)
   const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
   const { reminders: thaw, loaded: thawLoaded } = useThawReminders({
     householdId,

@@ -5,11 +5,12 @@ import { estimatedServingG, SHORTFALL_SHOW_G } from '@/lib/dayPortions'
 import type { DayPerson, DayView } from '@/lib/dayView'
 import type { DietOption } from '@/lib/diets'
 import type { Food } from '@/lib/foods'
+import { freeGrams } from '@/lib/lightDinnerStock'
 import { dishServing } from '@/lib/mealOther'
 import { addMacros, gramsOf, macrosOfGrams, ZERO_MACROS, type Macros } from '@/lib/nutrition'
 import { normalizeSearch } from '@/lib/text'
 
-// La cena ligera (issue 169): qué se cena, con lo que hay en casa, cuando ni aligerando todo cuadra el día. Puro y sin
+// La cena ligera (issue 169): qué se cena, con lo que hay libre en casa (lightDinnerStock.ts), cuando ni aligerando todo cuadra el día. Puro y sin
 // catálogo propio: primero las opciones propias de cena marcadas y, si no, fruta o algo magro que se come sin cocinar.
 
 // Tope del plato magro cuando falta proteína y no quedan kcal.
@@ -40,18 +41,11 @@ export const lightMacros = (view: Pick<DayView, 'catalog'>, items: LightItem[]):
     return food ? addMacros(sum, macrosOfGrams(food, item.grams)) : sum
   }, ZERO_MACROS)
 
-// Gramos que hay a mano (lo congelado no cuenta: habría que descongelarlo).
-function atHome(view: DayView, food: Food): number {
-  const items = view.stock.filter((item) => item.foodId === food.id && item.location !== 'freezer' && item.quantity > 0)
-  if (food.stockMode === 'weighed') return items.reduce((sum, item) => sum + item.quantity, 0)
-  return items.length > 0 || view.presence.get(food.id)?.inStock === true ? Number.POSITIVE_INFINITY : 0
-}
-
 const portionUnit = (food: Food) => food.units.find((unit) => unit.id === food.portionUnitId) ?? null
 
 // La cantidad práctica más cercana a `raw` sin pasar de `maxG` (ni de lo que hay): unidades enteras o de 50 en 50 g.
 function portion(view: DayView, food: Food, raw: number, minG: number, maxG: number): LightItem | null {
-  const top = Math.min(maxG, atHome(view, food))
+  const top = Math.min(maxG, freeGrams(view, food))
   const unit = portionUnit(food)
   if (unit) {
     const most = Math.floor(top / unit.grams + 1e-9)
@@ -81,7 +75,7 @@ function leanFoods(view: DayView): Food[] {
         food.protein >= LEAN_MIN_PROTEIN_G &&
         (food.protein * PROTEIN_KCAL_PER_G) / food.kcal >= LEAN_PROTEIN_SHARE &&
         READY_LEAN.test(normalizeSearch(food.name)) &&
-        atHome(view, food) > 0,
+        freeGrams(view, food) > 0,
     )
     .sort((a, b) => b.protein / b.kcal - a.protein / a.kcal || byName(a, b))
 }
@@ -89,7 +83,7 @@ function leanFoods(view: DayView): Food[] {
 function fruits(view: DayView): Food[] {
   const genericLast = (food: Food) => (/^fruta/.test(normalizeSearch(food.name)) ? 1 : 0)
   return [...view.catalog.foods.values()]
-    .filter((food) => usable(food) && food.kcal <= FRUIT_MAX_KCAL_100G && FRUIT.test(normalizeSearch(food.name)) && atHome(view, food) > 0)
+    .filter((food) => usable(food) && food.kcal <= FRUIT_MAX_KCAL_100G && FRUIT.test(normalizeSearch(food.name)) && freeGrams(view, food) > 0)
     .sort((a, b) => genericLast(a) - genericLast(b) || byName(a, b))
 }
 
@@ -170,23 +164,35 @@ function ownLines(view: DayView, person: DayPerson, entry: MenuEntry, option: Di
   return lines
 }
 
-// Encoge la ración hasta `capKcal`; null si habría que dejarla en menos de la mitad o falta algo en casa.
+// Encoge la ración hasta `capKcal` y hasta lo que haya libre; null si habría que dejarla en menos de la mitad.
 function fitOwn(view: DayView, lines: { foodId: string; grams: number }[], capKcal: number): LightItem[] | null {
   const merged = new Map<string, number>()
   for (const line of lines) merged.set(line.foodId, (merged.get(line.foodId) ?? 0) + line.grams)
   const full = lightMacros(view, [...merged].map(([foodId, grams]) => ({ foodId, grams, units: null }))).kcal
-  const factor = full > capKcal ? capKcal / full : 1
+  const foods = view.catalog.foods
+  const stocked = [...merged].map(([foodId, grams]) => {
+    const food = foods.get(foodId)
+    return food ? freeGrams(view, food) / grams : 0
+  })
+  const factor = Math.min(1, full > capKcal ? capKcal / full : 1, ...stocked)
   if (factor < OWN_MIN_FACTOR) return null
   const items: LightItem[] = []
   for (const [foodId, grams] of merged) {
-    const food = view.catalog.foods.get(foodId)
+    const food = foods.get(foodId)
     if (!food) return null
+    const free = freeGrams(view, food)
     const unit = portionUnit(food)
     const scaled = grams * factor
-    const units = unit ? Math.max(1, Math.floor(scaled / unit.grams + 0.25)) : null
-    const rounded = unit && units !== null ? units * unit.grams : Math.max(1, factor === 1 ? Math.round(scaled) : Math.floor(scaled / OWN_STEP_G) * OWN_STEP_G)
-    if (!food.isStaple && atHome(view, food) < rounded) return null
-    if (rounded > 0) items.push({ foodId, grams: rounded, units })
+    if (unit) {
+      const units = Math.min(Math.floor(free / unit.grams + 1e-9), Math.max(1, Math.floor(scaled / unit.grams + 0.25)))
+      if (units < 1) return null
+      items.push({ foodId, grams: units * unit.grams, units })
+      continue
+    }
+    const wanted = factor === 1 ? Math.round(scaled) : Math.floor(scaled / OWN_STEP_G) * OWN_STEP_G
+    const rounded = Math.max(1, Math.min(wanted, Math.floor(free)))
+    if (rounded > free) return null
+    items.push({ foodId, grams: rounded, units: null })
   }
   return items.some((item) => !view.catalog.foods.get(item.foodId)?.isStaple) ? items : null
 }

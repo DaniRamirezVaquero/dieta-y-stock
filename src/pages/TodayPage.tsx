@@ -46,6 +46,7 @@ import { useShakeMarks } from './today/useShakeMarks'
 import type { AdditionNotice } from './today/useAdditions'
 import { ScopeSwitch } from './today/ScopeSwitch'
 import { useDayPortions } from './today/useDayPortions'
+import { useReservedStock } from './today/useReservedStock'
 import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useFinishPack } from './today/useFinishPack'
 import { useMealTimes } from './today/useMealTimes'
@@ -149,10 +150,11 @@ export function TodayPage() {
   const today = todayISO(now)
   const requested = params.get(DAY_PARAM) ?? ''
   const date = isValidISODate(requested) ? requested : today
-  const day = useDayPortions(householdId, date, { live: true })
+  const loadedDay = useDayPortions(householdId, date, { live: true })
   const dayDirection = useSlideDirection(date)
   const takenShakes = useShakeMarks(householdId, date)
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
+  const day = useReservedStock(loadedDay, householdId, userId, date)
   const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
   const requestedMeal = MEAL_ORDER.find((meal) => meal === params.get(MEAL_PARAM)) ?? null
   const nowCard = useRef<HTMLElement>(null)

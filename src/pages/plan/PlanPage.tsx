@@ -18,9 +18,9 @@ import { loadPlanWeek, type PlanWeek } from '@/lib/planWeek'
 import { watchWrites } from '@/lib/dataCache'
 import { recall, remember } from '@/lib/screenMemory'
 import { useBackgroundRefresh } from '@/lib/useDataVersion'
-import { wholeWeekReach } from '@/lib/planWholeWeek'
+import { wholeWeekOpenDays, wholeWeekReach } from '@/lib/planWholeWeek'
 import { currentDiet, latestDiet, needsNewDiet } from '@/lib/planDiet'
-import { doneMeal, loggedLines } from '@/lib/planDone'
+import { doneMeal, isConfirmedByAll, loggedLines } from '@/lib/planDone'
 import { removeAwayEntries } from '@/lib/plan'
 import { awayRuns, plannedMealsOn } from '@/lib/planAway'
 import { dietChoicesPath, ownOptionPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
@@ -379,7 +379,16 @@ export function PlanPage() {
                     actions.clearMessages()
                     own.open(target)
                   }}
-                  wholeWeekReach={meal.option ? wholeWeekReach(current.days, meal.meal, meal.option, today) : 0}
+                  wholeWeekReach={meal.option
+                      ? wholeWeekReach(
+                          wholeWeekOpenDays(current.days, meal.meal, meal.option, today, (planned) =>
+                            isConfirmedByAll(planned, userIds, current.confirmations ?? []),
+                          ).days,
+                          meal.meal,
+                          meal.option,
+                          today,
+                        )
+                      : 0}
                   onWholeWeek={actions.wholeWeek}
                   onAway={actions.away}
                   onEatHome={actions.eatHome}

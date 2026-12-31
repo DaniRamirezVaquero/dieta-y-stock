@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { diet, option, slot, weekDiet } from '@/lib/planTestKit'
 import { resolveWeek, type PlanChoice } from './planResolve'
-import { wholeWeekChanges, wholeWeekMissing, wholeWeekReach } from './planWholeWeek'
+import { wholeWeekChanges, wholeWeekMissing, wholeWeekOpenDays, wholeWeekReach } from './planWholeWeek'
 import type { Weekday } from './dietLabels'
 import type { Diet } from './diets'
 
@@ -52,6 +52,26 @@ describe('«Para toda la semana» con la semana empezada', () => {
   it('en una semana ya pasada no queda nada que cambiar', () => {
     expect(wholeWeekChanges(days([weekDiet()]), 'breakfast', YOGUR, '2026-11-09')).toEqual([])
     expect(wholeWeekReach(days([weekDiet()]), 'breakfast', YOGUR, '2026-11-09')).toBe(0)
+  })
+})
+
+describe('«Para toda la semana» con la comida de hoy ya hecha', () => {
+  const done = (planned: { date: string }) => planned.date === MONDAY
+
+  it('la deja fuera si le cambiaría la opción', () => {
+    const open = wholeWeekOpenDays(days([weekDiet()]), 'breakfast', YOGUR, MONDAY, done)
+
+    expect(open.kept).toBe(true)
+    expect(wholeWeekChanges(open.days, 'breakfast', YOGUR, MONDAY).map((change) => change.date)).not.toContain(MONDAY)
+    expect(wholeWeekReach(open.days, 'breakfast', YOGUR, MONDAY)).toBe(6)
+    expect(wholeWeekMissing(open.days, 'breakfast', YOGUR, MONDAY)).toEqual([])
+  })
+
+  it('si ya tenía esa opción sigue contando', () => {
+    const open = wholeWeekOpenDays(days([weekDiet()]), 'breakfast', TOSTADA, MONDAY, done)
+
+    expect(open.kept).toBe(false)
+    expect(wholeWeekReach(open.days, 'breakfast', TOSTADA, MONDAY)).toBe(7)
   })
 })
 

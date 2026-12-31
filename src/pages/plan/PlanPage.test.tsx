@@ -1569,6 +1569,20 @@ describe('PlanPage lo terminado (solo lectura)', () => {
     expect(within(card).getByRole('link', { name: /^Corregir lo que comimos/ })).toHaveAttribute('href', '/?comida=breakfast&vista=casa')
   })
 
+  it('«Para toda la semana» desde otro día no cambia la comida de hoy ya confirmada (issue 414)', async () => {
+    withConfirmations([{ date: MONDAY, meal: 'breakfast', missing: [], logs: [log('u1', 420), log('u2', 310)] }])
+    const { user } = setup()
+    await screen.findByText('Confirmada')
+    await user.click(screen.getByRole('button', { name: /^Martes 3 nov/ }))
+    await pickFromMenu(user, /^Más acciones: desayuno del martes 3 nov/, /^Para toda la semana/)
+
+    const changes = [4, 6, 8].map((day) => ({ date: `2026-11-0${day}`, meal: 'breakfast', optionId: 'o-yogur' }))
+    expect(mocks.savePlan).toHaveBeenCalledWith('h1', changes, [])
+    expect(
+      await screen.findByText('«Yogur» en los 6 desayunos de la semana. El de hoy no cambia: ya está confirmado.'),
+    ).toBeInTheDocument()
+  })
+
   it('con solo una persona confirmada la comida sigue abierta', async () => {
     withConfirmations([{ date: MONDAY, meal: 'breakfast', missing: [], logs: [log('u1', 420)] }])
     setup()

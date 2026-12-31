@@ -1,4 +1,4 @@
-import { Printer } from 'lucide-react'
+import { Printer, Search } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
@@ -24,7 +24,7 @@ import { dismissDietNotice, dismissedDietNotice } from '@/lib/dietNoticeDismisse
 import { doneMeal, isConfirmedByAll, loggedLines } from '@/lib/planDone'
 import { removeAwayEntries } from '@/lib/plan'
 import { awayRuns, plannedMealsOn } from '@/lib/planAway'
-import { dietChoicesPath, ownOptionPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
+import { dietChoicesPath, ownOptionPath, planSearchPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
 import { DietEndingCard, DietLine, NoDietWeekCard } from './DietNotices'
 import { DoneMealCard } from './DoneMealCard'
 import { BatchEditor } from './BatchEditor'
@@ -40,6 +40,7 @@ import { PlanLoadError } from './PlanLoadError'
 import { AwayBlock } from './AwayBlock'
 import type { MarkedAway } from './AwayRange'
 import { PlanMealCard } from './PlanMealCard'
+import { PlanSearch } from './PlanSearch'
 import { markedAwayText } from './planText'
 import { RESTORED_TEXT } from './removeAbsence'
 import { mealKey, usePlanActions } from './usePlanActions'
@@ -126,15 +127,22 @@ export function PlanPage() {
     })
 
   const current = week?.monday === monday ? week : null
-  // Al llegar desde «en qué comidas se gasta» (?comida=), la primera vez que hay semana se baja hasta ella.
+  // Al llegar desde «en qué comidas se gasta» (?dia=, ?comida=) se abre ese día y se baja hasta la comida, también
+  // viniendo de «Buscar en el plan», que es esta misma pantalla.
+  const dayParam = params.get('dia')
+  const [openedKey, setOpenedKey] = useState(location.key)
+  if (dayParam && openedKey !== location.key) {
+    setOpenedKey(location.key)
+    setSelectedDate(dayParam)
+  }
   const targetMeal = params.get('comida')
-  const scrolled = useRef(false)
+  const scrolled = useRef<string | null>(null)
   const hasWeek = current !== null
   useEffect(() => {
-    if (!targetMeal || !hasWeek || scrolled.current) return
-    scrolled.current = true
+    if (!targetMeal || !hasWeek || scrolled.current === location.key) return
+    scrolled.current = location.key
     document.querySelector(`[data-meal="${CSS.escape(targetMeal)}"]`)?.scrollIntoView?.({ block: 'start' })
-  }, [targetMeal, hasWeek])
+  }, [targetMeal, hasWeek, location.key])
   const actions = usePlanActions({ householdId, current, setWeek, reload })
   // Tras «Deshacer», el día pulsa cuando vuelve a como estaba.
   const dayContent = useRef<HTMLDivElement>(null)
@@ -196,7 +204,14 @@ export function PlanPage() {
     inForce !== null && (dismissedNow === inForce.diet.id || dismissedDietNotice(viewerId ?? '') === inForce.diet.id)
 
   const tools: RowMenuItem[] = [
-    { label: 'Fuera varios días', to: planWeekPath(monday, 'fuera') },
+    {
+      label: 'Buscar en el plan',
+      to: planSearchPath(monday),
+      // Al cerrar se vuelve a la misma semana y el mismo día.
+      state: { fromPlan: true, day: activeDate },
+      icon: <Search className="size-4 shrink-0" strokeWidth={1.9} aria-hidden />,
+    },
+    { label: 'Fuera varios días', to: planWeekPath(monday, 'fuera'), separatorBefore: true },
     { label: 'Fuera cada semana', to: planWeekPath(monday, 'reglas') },
     ...(current && eligibleDiets(current.diets, monday).length > 0
       ? [{ label: 'Semana de la dieta', to: planWeekPath(monday, 'rotacion') }]
@@ -244,6 +259,28 @@ export function PlanPage() {
       />
     </>
   )
+
+  // «Buscar en el plan» (?buscar=): el atrás del móvil sale de él. Cambiar de semana o escribir no suma historial.
+  const query = params.get('buscar')
+  if (query !== null) {
+    const searching = location.state as { fromPlan?: boolean; day?: string } | null
+    const search = (week: string, text: string) => setParams({ semana: week, buscar: text }, { replace: true, state: location.state })
+    return (
+      <PlanSearch
+        householdId={householdId}
+        monday={monday}
+        today={today}
+        query={query}
+        onQuery={(text) => search(monday, text)}
+        onWeek={(week) => search(week, query)}
+        onClose={() => {
+          if (searching?.day) setSelectedDate(searching.day)
+          if (searching?.fromPlan) navigate(-1)
+          else setParams({ semana: monday }, { replace: true })
+        }}
+      />
+    )
+  }
 
   if (!current) {
     return (

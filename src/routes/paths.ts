@@ -92,6 +92,8 @@ export const planPath = (monday: string, dishId?: string) =>
 // «Plan» con ese día a la vista y, con `meal`, esa comida.
 export const planDayPath = (date: string, meal?: MealType | null) =>
   `${ROUTES.plan}?semana=${mondayOf(date)}&dia=${date}${meal ? `&comida=${meal}` : ''}`
+// «Plan» con «Buscar en el plan» abierto y lo escrito.
+export const planSearchPath = (monday: string, query = '') => `${ROUTES.plan}?semana=${monday}&buscar=${encodeURIComponent(query)}`
 // Herramientas de la semana (ausencias, reglas, rotación de la dieta, copiar), con una abierta si se indica.
 export type WeekTool = 'fuera' | 'reglas' | 'rotacion' | 'copiar'
 export const OPEN_PARAM = 'abrir'

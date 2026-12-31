@@ -16,6 +16,10 @@ export type RowMenuItem = {
   group?: { id: string; label: string; icon?: ReactNode }
   // Abre un grupo nuevo: una línea por encima.
   separatorBefore?: boolean
+  // Delante del texto (p. ej. la lupa de «Buscar en el plan»).
+  icon?: ReactNode
+  // Lo que viaja en el historial al seguir `to`.
+  state?: unknown
   // Una segunda línea, que explica lo que hace.
   hint?: string
   // Tras elegirlo, el foco vuelve al botón del menú (si lo elegido no abre nada).
@@ -89,18 +93,20 @@ export function RowMenu({ name, items, label = `Más acciones de ${name}`, trigg
     const className = cn(
       'flex min-h-11 items-center rounded-control text-left text-body font-[650] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none',
       grouped ? 'justify-center px-2 whitespace-nowrap text-primary' : 'px-3 break-words',
+      item.icon && 'gap-2.5',
       item.hint && 'flex-col items-start justify-center py-2',
       item.destructive && !grouped && 'text-destructive',
     )
     const text = (
       <>
+        {item.icon}
         {item.label}
         {(item.srName ?? name) !== '' && <span className="sr-only"> {item.srName ?? name}</span>}
         {item.hint && <span className="text-label font-normal text-muted-foreground">{item.hint}</span>}
       </>
     )
     return item.to ? (
-      <Link key={item.label} to={item.to} role="menuitem" className={className} onClick={() => setOpen(false)}>
+      <Link key={item.label} to={item.to} state={item.state} role="menuitem" className={className} onClick={() => setOpen(false)}>
         {text}
       </Link>
     ) : (

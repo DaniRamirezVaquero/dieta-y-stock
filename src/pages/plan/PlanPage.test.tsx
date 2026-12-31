@@ -287,6 +287,7 @@ describe('PlanPage cabecera', () => {
     await user.click(tools())
     const items = screen.getAllByRole('menuitem')
     expect(items.map((item) => item.textContent)).toEqual([
+      'Buscar en el plan',
       'Fuera varios días',
       'Fuera cada semana',
       'Copiar de otra semana',
@@ -295,6 +296,7 @@ describe('PlanPage cabecera', () => {
       'Importar dieta',
     ])
     expect(items.map((item) => item.getAttribute('href'))).toEqual([
+      `/plan?semana=${MONDAY}&buscar=`,
       `/plan/semana?semana=${MONDAY}&abrir=fuera`,
       `/plan/semana?semana=${MONDAY}&abrir=reglas`,
       `/plan/semana?semana=${MONDAY}&abrir=copiar`,

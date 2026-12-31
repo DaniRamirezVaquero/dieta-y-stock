@@ -57,3 +57,4 @@ paths:
 - Pantallas: la lista vive en `/mas/perfil/:userId/no-como` (en el perfil solo una fila de altura fija); la hoja es `pages/exclusions/ExclusionFlow` y la usan la lista, la ficha del alimento («Quién no lo come») y «No lo como nunca…» al confirmar. Un principal exige sustituto y no se marca algo que ya es sustituto de otra suya.
 
 - Una propia idéntica a una opción de la dieta (mismo nombre, ingredientes y cantidades) no se enseña: `resolveSlot` la apunta en `twins` de la de la dieta. Lo guardado con su id sigue valiendo: busca una opción por id con `findOption` / `findOwnRow` (`dietOptions.ts`), nunca con `find`.
+- **Buscar en el plan (#359):** primera entrada del «⋮»; modo `?buscar=` sobre `PlanPage` (`PlanSearch`), que al cerrar restaura semana y día. Datos de `loadShoppingStatic` (`planSearch.ts`), mismas filas que la ficha de Stock; lo pasado de la semana va apagado al final y no cuenta.

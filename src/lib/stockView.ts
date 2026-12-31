@@ -226,6 +226,16 @@ export function stockQuantityText(item: StockItem, food: Food | undefined, exact
   return stockQuantity(item, food, exactOnly).primary
 }
 
+// La cifra de «Repasar el stock»: cada −/+ (de `step` g) la tiene que cambiar (issue 396). Por eso los kilos no
+// se redondean a un decimal y lo que se mueve en menos de una unidad contable va en gramos.
+export function reviewQuantityText(item: StockItem, food: Food | undefined, step: number | null): string {
+  if (item.dishId !== null || !food || food.stockMode !== 'weighed') return stockQuantityText(item, food)
+  const unit = countableUnit(food)
+  if (unit && (step === null || step >= unit.grams)) return stockQuantityText(item, food)
+  if (item.quantity < GRAMS_PER_KG) return exactGramsText(item.quantity)
+  return `${formatNumber(item.quantity / GRAMS_PER_KG, 3)} kg`
+}
+
 // «de la nevera» / «en la nevera»: el sitio dentro de una frase.
 export const LOCATION_FROM: Record<StorageLocation, string> = {
   pantry: 'de la despensa',

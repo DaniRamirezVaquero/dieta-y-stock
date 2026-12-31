@@ -2,6 +2,7 @@ import { ArrowRight, Undo2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { pulse } from '@/components/usePulseOnChange'
 import { cn } from '@/lib/utils'
 
 // Lo que tarda en irse solo un aviso de «hecho».
@@ -44,6 +45,12 @@ export function FloatingNotice({ message, onDismiss, onUndo, action, ref, classN
   const withUndo = message === null ? (last?.undo ?? false) : onUndo !== undefined
   const link = message === null ? last?.action : action
   const surface = useRef<HTMLDivElement>(null)
+  // Un aviso que cambia sin irse («Copiadas…» → «Vuelve a como estaba.») no vuelve a entrar: pulsa.
+  const said = useRef(message)
+  useLayoutEffect(() => {
+    if (message !== null && said.current !== null && said.current !== message) pulse(surface.current)
+    said.current = message
+  }, [message])
   // Sin animación que esperar (reducida del todo o sin estilos), se quita ya.
   useLayoutEffect(() => {
     if (!leaving || !surface.current) return

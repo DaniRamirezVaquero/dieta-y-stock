@@ -4,7 +4,7 @@ import { MEAL_LABEL, MEAL_ORDER, WEEKDAY_LABEL, type MealType } from '@/lib/diet
 import type { Food } from '@/lib/foods'
 import { countingPack } from '@/lib/foodPack'
 import { NEEDS_HORIZON_DAYS } from '@/lib/mealNeeds'
-import { formatNumber } from '@/lib/nutrition'
+import { formatDecimal } from '@/lib/decimal'
 import { pluralizeUnit } from '@/lib/text'
 import type { NeedLine } from '@/lib/shoppingNeeds'
 import type { StockItem } from '@/lib/stock'
@@ -76,7 +76,7 @@ function batchNote(days: string[], cookOn: string, today: string): string {
 
 const OUT_VERB: Partial<Record<MealType, [string, string]>> = { lunch: ['come', 'comen'], dinner: ['cena', 'cenan'] }
 
-function buildRows(lines: NeedLine[], days: readonly ViewDay[], foods: ReadonlyMap<string, Food>, today: string): FoodUseRow[] {
+export function buildRows(lines: NeedLine[], days: readonly ViewDay[], foods: ReadonlyMap<string, Food>, today: string): FoodUseRow[] {
   const views = new Map(days.map(({ date, view }) => [date, view]))
   const members = new Map(
     days.flatMap(({ view }) => view.people.map((person) => [person.member.userId, { name: person.member.displayName, person: person.person }] as const)),
@@ -130,6 +130,7 @@ function buildRows(lines: NeedLine[], days: readonly ViewDay[], foods: ReadonlyM
     .sort((a, b) => a.date.localeCompare(b.date) || mealRank(a.meal) - mealRank(b.meal))
 }
 
+export const effectiveLineDate = effectiveDate
 export function foodUses({ foodId, lines, days, stock, foods, today }: FoodUsesInput): FoodUses {
   const nextMonday = addDays(mondayOf(today), DAYS_PER_WEEK)
   const limit = addDays(today, NEEDS_HORIZON_DAYS)
@@ -161,7 +162,7 @@ export type UsesSummary = {
 }
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-const gramsText = (grams: number) => `${formatNumber(Math.round(grams))} g`
+const gramsText = (grams: number) => `${formatDecimal(Math.round(grams), 0)} g`
 
 // La fila plegable de la ficha. null = ninguna comida lo lleva esta semana.
 export function usesSummary(uses: FoodUses, food: Food): UsesSummary | null {

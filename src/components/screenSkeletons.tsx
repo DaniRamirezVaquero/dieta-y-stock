@@ -273,6 +273,13 @@ export const CookingCardSkeleton = () => (
   </Screen>
 )
 
+export const PlanSearchSkeleton = () => (
+  <Screen variant="plan-search">
+    <Heading />
+    <RowCards rows={4} />
+  </Screen>
+)
+
 // --- Stock y compra ---
 
 export const StockFoodSkeleton = () => (

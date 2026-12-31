@@ -402,6 +402,9 @@ Cuando una pantalla tiene un protagonista numérico, va a 44px/800 tabular con l
 ### Fila plegable de la tarjeta del total
 Dentro de la tarjeta de la cifra grande, a sangre tras un separador: botón con `aria-expanded` (≥ 44 px), título y detalle a la izquierda, resultado a la derecha (lo que falta, en etiqueta `warning-soft`) y barra de lo gastado solo si alcanza. Desplegada, una fila enlace por elemento (cuándo, qué, cifra por persona con punto y nombre, total) y lo que no cuenta, al final sobre `background`.
 
+### Tira de búsqueda del plan
+La tira de días en modo búsqueda (≥ 64 px): resaltados los días en que sale lo buscado, con sus gramos (o «2 com.» si son varios alimentos; un punto si va a gusto) debajo; tocar uno baja hasta él. Debajo, resumen, enlace a Stock y una tarjeta por día con las filas de la fila plegable.
+
 ### Patrones aprobados (04-12-2026, implementados)
 
 Elegidos por usuario 1 sobre tres bocetos (captura: `docs/design/referencia/patrones-*.png`). Sustituyen a lo que hay hoy en esas pantallas; hasta que se implementen, lo descrito arriba sobre esas piezas es el estado actual, no el objetivo.

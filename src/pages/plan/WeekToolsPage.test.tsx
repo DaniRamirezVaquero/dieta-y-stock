@@ -210,6 +210,29 @@ describe('WeekToolsPage copiar', () => {
     expect(await screen.findByText('Copiadas 2 elecciones.')).toBeInTheDocument()
   })
 
+  it('no cambia la comida de hoy ya confirmada y lo dice (issue 430)', async () => {
+    const previous = '2026-10-26'
+    diets = [weekDiet(previous)]
+    const source: PlanRecords = {
+      ...EMPTY,
+      choices: [
+        { date: previous, meal: 'breakfast', optionId: 'o-tostada' },
+        { date: '2026-10-27', meal: 'lunch', optionId: 'o-ensalada' },
+      ],
+    }
+    const log = (userId: string) => ({ userId, status: 'eaten' as const, awaySize: null, macros: { kcal: 1, protein: 1, carbs: 1, fat: 1 } })
+    mocks.loadPlanWeek.mockImplementation(async (_hid: string, monday: string) =>
+      ok({
+        ...planWeek(monday, diets, monday === previous ? source : EMPTY),
+        confirmations: monday === MONDAY ? [{ date: MONDAY, meal: 'breakfast', missing: [], logs: [log('u1'), log('u2')] }] : [],
+      }),
+    )
+    const { user } = setup(`/plan/semana?semana=${MONDAY}&abrir=copiar`)
+    await user.click(await screen.findByRole('button', { name: 'Copiar elecciones' }))
+    expect(await screen.findByText('Copiada 1 elección. Lo de hoy ya confirmado no cambia.')).toBeInTheDocument()
+    expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: '2026-11-03', meal: 'lunch', optionId: 'o-ensalada' }], [])
+  })
+
   it('avisa si no había nada que copiar', async () => {
     const { user } = await setupCopy()
     await user.click(screen.getByRole('button', { name: 'Copiar elecciones' }))

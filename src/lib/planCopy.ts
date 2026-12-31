@@ -1,6 +1,6 @@
 import { addDays } from '@/lib/dates'
 import type { ChoiceChange } from '@/lib/planBatches'
-import { choiceIdFor, type PlanDay } from '@/lib/planResolve'
+import { choiceIdFor, type PlanDay, type PlannedMeal } from '@/lib/planResolve'
 
 export const COPY_WEEKS_BACK = 4
 const DAYS_PER_WEEK = 7
@@ -27,4 +27,18 @@ export function copyWeekChoices(source: PlanDay[], target: PlanDay[], today: str
     }
   })
   return changes
+}
+
+// Quita de la copia las comidas ya hechas (la de hoy ya confirmada). `kept` dice si se ha quitado alguna.
+export function withoutDoneMeals(
+  changes: ChoiceChange[],
+  target: PlanDay[],
+  isDone: (planned: PlannedMeal) => boolean,
+): { changes: ChoiceChange[]; kept: boolean } {
+  const meals = target.flatMap((day) => day.meals)
+  const open = changes.filter((change) => {
+    const planned = meals.find((meal) => meal.date === change.date && meal.meal === change.meal)
+    return !planned || !isDone(planned)
+  })
+  return { changes: open, kept: open.length < changes.length }
 }

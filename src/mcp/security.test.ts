@@ -61,7 +61,7 @@ describe('readOnlyFetch', () => {
     const url = 'https://x.supabase.co/rest/v1/rpc/lightened_meals?hid=h'
     expect(() => assertReadOnly('GET', url)).not.toThrow()
     expect(() => assertReadOnly('POST', url)).toThrow()
-    const mercadona = 'https://x.supabase.co/rest/v1/rpc/search_mercadona_products?q=pollo&lim=5'
+    const mercadona = 'https://x.supabase.co/rest/v1/rpc/search_mercadona_products?q=toallitas&lim=5&scope=household'
     expect(() => assertReadOnly('GET', mercadona)).not.toThrow()
     expect(() => assertReadOnly('POST', mercadona)).toThrow()
     expect(() => assertReadOnly('GET', 'https://x.supabase.co/rest/v1/mercadona_products?select=id')).not.toThrow()

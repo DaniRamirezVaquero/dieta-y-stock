@@ -5,6 +5,7 @@ import { LIGHT_MEALS } from '@/lib/dietOptions'
 import { fetchDishes, validateDishDraft, type Dish, type DishDraft } from '@/lib/dishes'
 import { emptyFoodDraft, fetchFoods, validateFoodDraft, type Food, type FoodDraft } from '@/lib/foods'
 import { MAIN_KIND_FROM_JSON, type MainKindJson } from '@/lib/mainKinds'
+import type { MercadonaSearchScope } from '@/lib/mercadona'
 import {
   productFormatText,
   productGrams,
@@ -56,14 +57,15 @@ async function callCreate(name: string, args: Record<string, unknown>): Promise<
 
 export const MERCADONA_SEARCH_MAX = 5
 
-export type SearchMercadona = (query: string, limit: number) => Promise<MercadonaProduct[]>
+export type SearchMercadona = (query: string, limit: number, scope: MercadonaSearchScope) => Promise<MercadonaProduct[]>
 
 // La misma copia y la misma búsqueda que la app (`search_mercadona_products`), por GET para que pase la barrera de
-// solo lectura. La consulta se normaliza igual que en `searchMercadonaProducts`.
-const searchMercadona: SearchMercadona = async (query, limit) => {
+// solo lectura. La consulta se normaliza igual que en `searchMercadonaProducts`. El ámbito va siempre explícito:
+// sin él la RPC cae en 'food' y los productos de casa (toallitas, lavaparabrisas…) no aparecen nunca.
+const searchMercadona: SearchMercadona = async (query, limit, scope) => {
   const q = normalizeSearch(query)
   if (q.length < 2) return []
-  const { data, error } = await supabase.rpc('search_mercadona_products', { q, lim: limit }, { get: true })
+  const { data, error } = await supabase.rpc('search_mercadona_products', { q, lim: limit, scope }, { get: true })
   if (error) throw new Error(error.message)
   return (data as unknown as ProductRowInput[]).map(toMercadonaProduct)
 }
@@ -94,16 +96,21 @@ export function mercadonaCandidateOut(product: MercadonaProduct) {
 }
 
 export async function searchMercadonaTool(
-  input: { texto: string; limite?: number },
+  input: { texto: string; limite?: number; ambito?: MercadonaSearchScope },
   search: SearchMercadona = searchMercadona,
 ): Promise<{ candidatos: ReturnType<typeof mercadonaCandidateOut>[]; aviso?: string }> {
   const limit = Math.min(Math.max(input.limite ?? MERCADONA_SEARCH_MAX, 1), MERCADONA_SEARCH_MAX)
-  const products = await search(input.texto, limit)
+  const products = await search(input.texto, limit, input.ambito ?? 'food')
   const candidatos = products.slice(0, limit).map(mercadonaCandidateOut)
   return {
     candidatos,
     ...(candidatos.length === 0
-      ? { aviso: 'Sin resultados en la copia de Mercadona: se puede crear el alimento sin vínculo, con los datos a mano.' }
+      ? {
+          aviso:
+            input.ambito === 'household' || input.ambito === 'all'
+              ? 'Sin resultados en la copia de Mercadona con ese ámbito: prueba con otro nombre o con ámbito «all».'
+              : 'Sin resultados en la copia de Mercadona: se puede crear el alimento sin vínculo, con los datos a mano.',
+        }
       : candidatos.some((candidate) => !candidate.con_imagen)
         ? { aviso: 'Algún candidato no tiene imagen en la fuente: identifícalo solo por nombre y formato, o pregunta.' }
         : {}),

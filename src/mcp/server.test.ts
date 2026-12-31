@@ -198,6 +198,13 @@ describe('servidor MCP', () => {
     expect(JSON.parse(result.content[0].text)).toBeTypeOf('object')
   })
 
+  it('buscar_mercadona acepta ámbito de casa y rechaza uno inválido', async () => {
+    const house = await callTool('buscar_mercadona', { texto: 'toallitas bebé', ambito: 'household' })
+    expect(house.isError).toBeFalsy()
+    const bad = await rpc('tools/call', { name: 'buscar_mercadona', arguments: { texto: 'toallitas', ambito: 'casa' } })
+    expect(JSON.stringify(bad)).toMatch(/ambito|invalid/i)
+  })
+
   it('pide el día indicado y rechaza una fecha imposible', async () => {
     expect(JSON.parse((await callTool('plan_del_dia', { fecha: DAY })).content[0].text).fecha).toBe(DAY)
     const bad = await rpc('tools/call', { name: 'plan_del_dia', arguments: { fecha: '2026-02-30' } })

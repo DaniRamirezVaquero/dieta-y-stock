@@ -36,14 +36,18 @@ export function registerMercadonaSearchTool(server: McpServer, { answer }: Pick<
     {
       title: 'Buscar productos de Mercadona',
       description:
-        'Busca en la copia del surtido de Mercadona que ya usa la app y devuelve como máximo 5 candidatos con id, nombre, envase/formato y foto (thumbnail_url) siempre que la fuente la tenga. Mira la foto junto al nombre y el formato y enséñasela a la persona antes de proponer vincular un producto: muchos no se reconocen por el nombre. Si un candidato viene sin imagen (con_imagen: false), dilo y no vincules a ciegas. La copia no tiene precio ni macros: no los prometas ni los inventes. Sin resultados devuelve la lista vacía.',
+        'Busca en la copia del surtido de Mercadona que ya usa la app y devuelve como máximo 5 candidatos con id, nombre, envase/formato y foto (thumbnail_url) siempre que la fuente la tenga. El ámbito decide qué se busca: «food» (por defecto) solo comida y bebida, para crear alimentos o platos; «household» solo productos de casa (papel higiénico, detergente, toallitas, lavaparabrisas…), para la lista de la compra; «all» todo, cuando no se sabe si es comida o casa. Sin ámbito de casa, un producto de casa nunca aparece. Mira la foto junto al nombre y el formato y enséñasela a la persona antes de proponer vincular un producto o añadirlo a la lista: muchos no se reconocen por el nombre. Si un candidato viene sin imagen (con_imagen: false), dilo y no vincules a ciegas. La copia no tiene precio ni macros: no los prometas ni los inventes. Sin resultados devuelve la lista vacía.',
       inputSchema: z.object({
-        texto: z.string().trim().min(2).max(80).describe('Qué buscar, p. ej. «hamburguesa de espinacas»'),
+        texto: z.string().trim().min(2).max(80).describe('Qué buscar, p. ej. «hamburguesa de espinacas» o «toallitas bebé»'),
         limite: z.number().int().min(1).max(MERCADONA_SEARCH_MAX).default(MERCADONA_SEARCH_MAX),
+        ambito: z
+          .enum(['food', 'household', 'all'])
+          .default('food')
+          .describe('«food» comida (defecto, crear alimentos); «household» solo casa; «all» todo (lista de la compra)'),
       }),
       annotations: READ_ONLY,
     },
-    ({ texto, limite }) => answer('buscar_mercadona', () => searchMercadonaTool({ texto, limite })),
+    ({ texto, limite, ambito }) => answer('buscar_mercadona', () => searchMercadonaTool({ texto, limite, ambito })),
   )
 }
 

@@ -160,6 +160,7 @@ describe('PhotosPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Perfil' }))
     expect(screen.getAllByRole('figure')).toHaveLength(1)
     expect(screen.queryByLabelText('Antes')).not.toBeInTheDocument()
+    expect(screen.getByText('Para comparar falta una foto de perfil de otro día.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Espalda' }))
     expect(screen.getByText(/Aún no hay fotos de espalda/)).toBeInTheDocument()
   })
@@ -237,6 +238,20 @@ describe('PhotosPage', () => {
 
     expect(await screen.findByText(/Sigue vinculada a las medidas del/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Dejar sin vincular' })).not.toBeInTheDocument()
+  })
+
+  it('al subir otra postura enseña lo guardado en la comparación y junto al formulario', async () => {
+    mocks.savePhoto.mockResolvedValue({ data: photo('p9', TODAY, 'back', null), error: null })
+    setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Añadir una foto suelta' }))
+    await userEvent.click(screen.getAllByRole('button', { name: 'Espalda' }).at(-1) as HTMLElement)
+    await userEvent.upload(screen.getByLabelText('Elegir la foto suelta'), new File(['x'], 'a.png', { type: 'image/png' }))
+
+    expect(await screen.findByText('Para comparar falta una foto de espalda de otro día.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Espalda, .*Abrir/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Espalda' })[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(mocks.signedUrls).toHaveBeenCalledWith([`h1/u1/${TODAY}/back.jpg`])
   })
 
   it('sin fotos abre directamente «Foto suelta»', async () => {

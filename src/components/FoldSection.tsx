@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Collapse } from '@/components/Collapse'
 import { cn } from '@/lib/utils'
 
 type FoldSectionProps = {
@@ -54,17 +55,9 @@ export function FoldSection({ id, icon, title, headingLevel: Heading = 'h2', sum
           onClick={onToggle}
         />
       </div>
-      <div
-        inert={!open}
-        aria-hidden={!open}
-        className={cn(
-          'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
-          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-          bleed && '-mx-3.5',
-        )}
-      >
-        <div className="min-h-0 overflow-hidden">{children}</div>
-      </div>
+      <Collapse open={open} className={bleed ? '-mx-3.5' : undefined}>
+        {children}
+      </Collapse>
     </section>
   )
 }

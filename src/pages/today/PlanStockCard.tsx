@@ -82,6 +82,8 @@ type Props = {
   // Las líneas que tienen campo en la tarjeta de su persona (principales y sueltos sin plato, issue 290):
   // aquí solo se enseñan y a esas se puede subir.
   fieldKeys?: ReadonlySet<string>
+  // Antes de subir a un campo: despliega la tarjeta de esa persona.
+  onReveal?: (userId: string) => void
 }
 
 // Sube al campo de la tarjeta de la persona (`data-main-line` en `MainsEditor`); si está quitado, a su «Deshacer».
@@ -94,7 +96,7 @@ function jumpToField(keys: string[]) {
 
 // Lo que sale del stock por quienes comen lo del plan, con cada cantidad editable: lo de cada persona y lo de la olla.
 export function PlanStockCard(props: Props) {
-  const { lines, people, textOf, invalid, stock, foods, error, onText, scraps, onScrap, editOf, fieldKeys } = props
+  const { lines, people, textOf, invalid, stock, foods, error, onText, scraps, onScrap, editOf, fieldKeys, onReveal } = props
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
   const labels = lineLabels(lines, people)
@@ -193,7 +195,10 @@ export function PlanStockCard(props: Props) {
                         type="button"
                         aria-label={onlyMains ? `Cambiar arriba lo principal de ${person.member.displayName}` : `Cambiar arriba lo de ${person.member.displayName}`}
                         className="inline-flex min-h-11 items-center gap-2 text-body font-[650] text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-                        onClick={() => jumpToField(jumpKeys)}
+                        onClick={() => {
+                          onReveal?.(person.member.userId)
+                          jumpToField(jumpKeys)
+                        }}
                       >
                         Cambiar arriba
                         <ArrowUp className="size-[18px]" strokeWidth={1.9} aria-hidden />

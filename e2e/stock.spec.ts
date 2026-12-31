@@ -132,8 +132,8 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
 
   await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
   // Sin días de abierto no es un aviso: solo una nota discreta
-  await expect(page.getByText('Envase abierto de salmón').first()).toBeVisible()
-  await expect(page.getByText(/^En la nevera\. Usa ese antes de abrir otro\./).first()).toBeVisible()
+  const openSalmon = page.getByRole('link', { name: /Abierto: Salmón/ }).first()
+  await expect(openSalmon).toContainText('En la nevera · úsalo antes de abrir otro')
   await takeShots(page, 'hoy-nota-abierto', scheme)
 
   // Con días de abierto sí avisa, con su fecha límite
@@ -146,8 +146,7 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect(page).toHaveURL(/\/mas\/alimentos$/)
   await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
-  await expect(page.getByText('Envase abierto de salmón').first()).toBeVisible()
-  await expect(page.getByText(/^En la nevera · abierto hoy · gástalo/).first()).toBeVisible()
+  await expect(openSalmon).toContainText(/Gástalo/)
   await takeShots(page, 'hoy-aviso', scheme)
 
   // El plato preparado de la comida avisa en «Hoy» (la ficha exige perfil y la cubre su test unitario)

@@ -55,7 +55,7 @@ async function expandMeals(page: Page) {
   // Recién confirmada, la tarjeta está un instante bajo la tapa antes de recogerse.
   await expect(page.locator('[data-confirm-lid]')).toHaveCount(0)
   // «Cambiar …» y el aviso de proteína también llevan aria-expanded: solo las cabeceras de comida.
-  const toggles = page.locator('article button[aria-expanded="false"]:not([aria-haspopup])').filter({ hasNotText: /^Cambiar|Cómo solucionarlo/ })
+  const toggles = page.locator('article button[aria-expanded="false"]:not([aria-haspopup])').filter({ hasNotText: /^Cambiar|de proteína/ })
   while ((await toggles.count()) > 0) await toggles.first().click()
 }
 
@@ -308,7 +308,7 @@ test('Si la previsión de proteína no llega al mínimo, «Hoy» propone el bati
 
   const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Te faltan ~\d+ g de proteína/ })
   await expect(warning).toBeVisible()
-  await warning.getByRole('button', { name: /Cómo solucionarlo/ }).click()
+  await warning.getByRole('button', { expanded: false }).click()
   await shotBoth(page, testInfo, 'aviso-batido')
   await warning.getByRole('button', { name: /^(Añadir|Subir el) batido/ }).click()
   await expect(page.getByText(/^Batido (añadido|subido a .*) en /)).toBeVisible()
@@ -339,7 +339,7 @@ test('Si aun con el batido falta proteína, el aviso sugiere lo que hay en casa 
   await skipBreakfast(page)
 
   const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Te faltan ~\d+ g de proteína/ })
-  await warning.getByRole('button', { name: /Cómo solucionarlo/ }).click()
+  await warning.getByRole('button', { expanded: false }).click()
   await expect(warning.getByText(/Aun así faltan/)).toBeVisible()
   const suggestion = warning.getByRole('button', { name: /de pechuga de pollo en la merienda/ })
   await expect(suggestion).toBeVisible()
@@ -356,7 +356,7 @@ test('Sin batido en el plan, el aviso propone «Añadir batido» y la comida lo 
 
   const warning = page.getByRole('group', { name: 'Aviso de proteína' }).filter({ hasText: /Te faltan ~\d+ g de proteína/ })
   await expect(warning).toBeVisible()
-  await warning.getByRole('button', { name: /Cómo solucionarlo/ }).click()
+  await warning.getByRole('button', { expanded: false }).click()
   await shotBoth(page, testInfo, 'anadir-batido')
   await warning.getByRole('button', { name: /^Añadir batido/ }).click()
   await expect(page.getByText(/^Batido añadido en /)).toBeVisible()

@@ -550,7 +550,7 @@ describe('equivalente aceptado (mejora 87)', () => {
   })
 })
 
-describe('sueltos «a gusto» sin plato (issue 290)', () => {
+describe('sueltos «a gusto» (issues 290 y 356)', () => {
   // La merienda del caso real: queso y avena «a gusto» (sin cantidad ni papel) y cacao con gramos.
   const queso = makeFood('f-queso-fresco', 'Queso fresco 0 %', 45, 8, 3, 0.2, { category: 'protein' })
   const cacao = makeFood('f-cacao', 'Cacao puro', 228, 20, 12, 11, { category: 'other' })
@@ -593,13 +593,11 @@ describe('sueltos «a gusto» sin plato (issue 290)', () => {
     }
   })
 
-  it('con plato en la opción se confirma como hasta ahora: el «a gusto» no sale y el suelto no es de la tarjeta', () => {
+  it('con un plato al lado, el suelto «a gusto» también sale y se corrige en la tarjeta de su persona (issue 356)', () => {
     const withDish = option('Lentejas con cacao', [dishItem(LENTEJAS_CON_POLLO), foodItem(queso, null), foodItem(cacao, 10)])
     const lines = propose('lunch', withDish)
-    expect(amount(lines, queso.id)).toBeUndefined()
-    const cacaoLine = lines.find((line) => line.key === `fixed:${cacao.id}:u1`)
-    expect(cacaoLine?.quantity).toBe(10)
-    expect(cacaoLine?.loose).toBeUndefined()
-    expect(lines.some((line) => line.estimated)).toBe(false)
+    expect(lines.find((line) => line.key === `fixed:${queso.id}:u1`)).toMatchObject({ quantity: 100, loose: true, estimated: true })
+    expect(lines.find((line) => line.key === `fixed:${cacao.id}:u1`)).toMatchObject({ quantity: 10, loose: true })
   })
+
 })

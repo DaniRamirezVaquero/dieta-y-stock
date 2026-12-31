@@ -65,15 +65,19 @@ describe('computeSurplus', () => {
     expect(surplusOf(stock, {}, { additions, confirmations }).get(FOODS.yogur.id)!.surplusG).toBe(875)
   })
 
-  it('lo que el plan pide «a gusto» queda entero reservado', () => {
+  // La merienda de la dieta, sin cantidades.
+  function tasteSurplus(foodId: string) {
     const data = dayData()
-    const view = buildDayView(data, DAY)
     const diet = data.dietsById.get('d1')!
     const taste = { ...diet, slots: diet.slots.map((slot) => (slot.meal === 'snack' ? { ...slot, options: [{ ...slot.options[0], items: slot.options[0].items.map((entry) => ({ ...entry, amount: null })) }] } : slot)) }
     const loose = buildDayView(dayData({ dietsById: new Map([['d1', taste]]) }), DAY)
-    const stock = [item(FOODS.yogur.id, 1000)]
-    const result = computeSurplus({ days: [{ date: DAY, view: loose }], batches: [], stock, foods: view.catalog.foods, today: DAY })
-    expect(result.get(FOODS.yogur.id)!.surplusG).toBe(0)
+    const stock = [item(foodId, 1000)]
+    return computeSurplus({ days: [{ date: DAY, view: loose }], batches: [], stock, foods: loose.catalog.foods, today: DAY }).get(foodId)!
+  }
+
+  it('lo «a gusto» con ración estimada reserva esa ración, no el stock entero (issue 356)', () => {
+    // 125 g de yogur por persona.
+    expect(tasteSurplus(FOODS.yogur.id).surplusG).toBe(750)
   })
 
   it('el congelado cubre lo reservado pero no se ofrece, salvo que no haya que descongelarlo', () => {

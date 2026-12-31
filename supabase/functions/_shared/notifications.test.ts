@@ -293,6 +293,21 @@ describe('buildPayload — antes de cocinar', () => {
     expect(buildPayload(due({ kind: 'cooking', meal: 'lunch', items })).body).toContain('hoy')
   })
 
+  it('avisa de lo descongelado con su fecha, también en los platos preparados', () => {
+    const items: NotificationItem[] = [
+      { type: 'thawed', name: 'Pollo', location: 'fridge', thawed_on: '2026-11-15', opened_on: null, open_days: null },
+      { type: 'thawed', name: 'Caldo', location: 'fridge', thawed_on: '2026-11-16', opened_on: '2026-11-16', open_days: 1 },
+      { type: 'prepared', name: 'Lentejas', servings: 2, location: 'fridge', thawed_on: '2026-11-14' },
+    ]
+    expect(buildPayload(due({ kind: 'cooking', meal: 'lunch', today: '2026-11-16', items })).lines).toEqual([
+      'Descongelado:',
+      '• pollo (en la nevera, descongelado ayer, gástalo mañana)',
+      '• caldo (en la nevera, descongelado hoy y abierto hoy, gástalo mañana)',
+      'Preparado:',
+      '• lentejas, 2 rac. (en la nevera, descongelado hace 2 días, gástalo hoy)',
+    ])
+  })
+
   it('sin comida cae en el almuerzo', () => {
     expect(buildPayload(due({ kind: 'cooking', meal: null, has_recipe: true })).title).toBe('Antes de cocinar el almuerzo')
   })

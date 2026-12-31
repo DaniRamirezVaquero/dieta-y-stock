@@ -16,7 +16,8 @@ import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { addDays, isValidISODate, todayISO } from '@/lib/dates'
 import { fetchInviteCode, fetchMembers } from '@/lib/household'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
-import { placeExtraMeals } from '@/lib/extraMeals'
+import { placeExtraMeals, type ExtraMeal } from '@/lib/extraMeals'
+import { recordedMeals } from '@/lib/dayMenu'
 import { withAutoAway } from '@/lib/mealAutoAway'
 import { mealUsage } from '@/lib/mealConsumption'
 import { hasResolvableMeal } from '@/lib/mealRange'
@@ -39,6 +40,7 @@ import { useFitNow } from './today/useFitNow'
 import { extraIsNow } from './today/extraMealView'
 import { DroppedMealCard } from './today/Lightened'
 import { PendingSummary } from './today/PendingSummary'
+import { RecordedMealCard } from './today/RecordedMealCard'
 import { ReviewNotice } from './today/ReviewNotice'
 import { MealCard } from './today/MealCard'
 import { peekConfirmed } from './today/justConfirmed'
@@ -253,7 +255,17 @@ export function TodayPage() {
   const visibleExtras = (day.status === 'ready' ? (day.extraMeals ?? []) : []).filter((extra) =>
     extra.people.some((person) => shownIds.includes(person.userId)),
   )
-  const dayRows = day.status === 'ready' ? placeExtraMeals(day.menu.map((entry) => entry.meal), visibleExtras, date, mealTimes) : []
+  // Issue 302: lo apuntado en comidas que ya no cubre ninguna dieta se sigue viendo y corrigiendo.
+  const recorded = day.status === 'ready' ? recordedMeals(day.menu, confirmations, date, shownIds) : []
+  const dayMeals =
+    day.status === 'ready' ? MEAL_ORDER.filter((meal) => recorded.includes(meal) || day.menu.some((entry) => entry.meal === meal)) : []
+  const dayRows = day.status === 'ready' ? placeExtraMeals(dayMeals, visibleExtras, date, mealTimes) : []
+  // Sin menú pero con algo apuntado por alguien de la casa (en «Mi día» puede ser solo de la otra persona).
+  const hasHistory =
+    day.status === 'ready' &&
+    day.menu.length === 0 &&
+    (recordedMeals([], confirmations, date, day.people.map((person) => person.member.userId)).length > 0 ||
+      (day.extraMeals?.length ?? 0) > 0)
   // «Ahora» es la primera puntual pendiente cuya hora ha llegado y va antes de la comida que toca.
   const nowExtraId =
     dayRows.flatMap((row) => (row.kind === 'extra' && extraIsNow({ extra: row.extra, today, now, nowMeal, times: mealTimes }) ? [row.extra.id] : []))[0] ?? null
@@ -340,6 +352,38 @@ export function TodayPage() {
       />
     ) : null
 
+  const extraCard = (extra: ExtraMeal) =>
+    day.status === 'ready' && (
+      <ExtraMealCard
+        key={extra.id}
+        extra={extra}
+        people={shown}
+        catalog={day.catalog}
+        householdId={householdId ?? ''}
+        today={today}
+        isNow={extra.id === nowExtraId}
+        scope={scope}
+        onChanged={day.reload}
+      />
+    )
+  const recordedCard = (meal: MealType) =>
+    day.status === 'ready' && (
+      <RecordedMealCard
+        key={meal}
+        meal={meal}
+        date={date}
+        people={shown}
+        mine={mine}
+        confirmation={confirmations.find((item) => item.date === date && item.meal === meal)}
+        householdId={householdId ?? ''}
+        now={now}
+        times={mealTimes}
+        ref={meal === scrollMeal ? nowCard : undefined}
+        onNotice={showAdded}
+        onChanged={day.reload}
+      />
+    )
+
   return (
     <>
       <PageHeader
@@ -368,7 +412,7 @@ export function TodayPage() {
           </Button>
         </Card>
       )}
-      {date !== today && !(day.status === 'ready' && day.menu.length === 0) && (
+      {date !== today && !(day.status === 'ready' && day.menu.length === 0 && !hasHistory) && (
         <Button asChild variant="outline" className="mb-2 min-h-11 self-start">
           <Link to={todayLink}>Volver a hoy</Link>
         </Button>
@@ -377,7 +421,18 @@ export function TodayPage() {
       {contentReady && day.status === 'ready' && day.menu.length === 0 && pendingRow && (
         <div className="mb-2 flex flex-col gap-2 empty:hidden">{pendingRow}</div>
       )}
-      {contentReady && day.status === 'ready' && day.menu.length === 0 && (
+      {contentReady && hasHistory && (
+        <div className="mb-2 flex flex-col gap-2">
+          {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
+          <p className="text-body text-muted-foreground">
+            {dayRows.length > 0
+              ? 'Ninguna dieta cubre este día. Esto es lo que quedó apuntado.'
+              : 'Ninguna dieta cubre este día y no apuntaste nada. En «Casa» está lo demás.'}
+          </p>
+          {dayRows.map((row) => (row.kind === 'extra' ? extraCard(row.extra) : recordedCard(row.meal)))}
+        </div>
+      )}
+      {contentReady && day.status === 'ready' && day.menu.length === 0 && (!hasHistory || isToday) && (
         <NoDietCard hasDiets={day.hasDiets} isToday={date === today} back={todayLink} />
       )}
       {contentReady && day.status === 'ready' && day.menu.length > 0 && (
@@ -419,23 +474,9 @@ export function TodayPage() {
               </Button>
             )}
             {dayRows.flatMap((row) => {
-              if (row.kind === 'extra') {
-                return (
-                  <ExtraMealCard
-                    key={row.extra.id}
-                    extra={row.extra}
-                    people={shown}
-                    catalog={day.catalog}
-                    householdId={householdId ?? ''}
-                    today={today}
-                    isNow={row.extra.id === nowExtraId}
-                    scope={scope}
-                    onChanged={day.reload}
-                  />
-                )
-              }
+              if (row.kind === 'extra') return [extraCard(row.extra)]
               const entry = day.menu.find((candidate) => candidate.meal === row.meal)
-              if (!entry) return []
+              if (!entry) return [recordedCard(row.meal)]
               const here = entry.meal === noticeMeal && notice ? [notice] : []
               const before = entry.meal === nowMeal ? [] : here
               const after = entry.meal === nowMeal ? here : []

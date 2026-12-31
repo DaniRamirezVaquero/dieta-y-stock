@@ -90,3 +90,8 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 - Lo que se reparte sale de `buildServingSplit` (`servingShares.ts`): principales y fijo por ración que no es igual para todos, sin básicos, «a gusto» ni tanda. Cucharones usa `potShare` (la olla), no esos alimentos.
 - Vista de partida: cucharones si algún plato empieza por una palabra de `POT_DISHES`; la elegida se recuerda en `localStorage` por opción.
 - Dibujos sin un gráfico por alimento: `foodShape` (palabras del nombre y, si no, `main_kind`) elige silueta y tono; `plateLayout` es determinista y el área de cada persona es proporcional a sus gramos **dentro de cada alimento** (hay test). Como mucho 4 alimentos dibujados.
+
+## Apuntado en días sin dieta (issue 302)
+
+- Una comida con registro real que ninguna dieta vigente trae (vigencia cambiada, dieta borrada o nueva sin esa comida) sale igual en «Hoy» (`recordedMeals`, `RecordedMealCard`), con «Cambiar» y «Deshacer». No se mete en el menú: cantidades, avisos y pendientes no la ven.
+- «Cambiar» abre la revisión con `recordedEntry` y sin «Comí» (no hay plan que repetir); una libre así solo se deshace.

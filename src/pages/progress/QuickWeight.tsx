@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatDecimal, parseDecimal } from '@/lib/decimal'
 import { saveMeasurement, type Measurement, type MeasurementDraft } from '@/lib/profiles'
+import { SOURCE_LABEL } from '@/pages/profile/sources'
 
 type QuickWeightProps = {
   householdId: string
@@ -15,7 +16,20 @@ type QuickWeightProps = {
   onCancel: () => void
 }
 
-// «Apuntar peso de hoy»: solo el peso, para cuando la báscula no sincroniza. Si hoy ya hay una medida propia, cambia su peso.
+// «Apuntar peso de hoy»: solo el peso, para cuando la báscula no sincroniza. Si hoy ya hay una medida propia, cambia su peso
+// (y lo dice antes de guardar, para que no sea una reescritura a ciegas).
+// Qué pasa con lo que ya hay hoy al guardar.
+function replaceNotice(existing: Measurement): string {
+  const weight = `${formatDecimal(existing.weightKg, 2)} kg`
+  if (existing.source === 'health_connect') {
+    const fat = existing.bodyFatPct === null ? '' : ' y se quita su % de grasa'
+    return `Hoy ya llegó un peso de Health Connect (${weight}). El que guardes lo sustituye${fat}.`
+  }
+  if (existing.source === 'manual') return `Hoy ya apuntaste ${weight}. Guardar lo corrige.`
+  const fat = existing.bodyFatPct === null ? '' : ' Los kg de grasa se recalculan con el peso nuevo.'
+  return `Hoy ya hay una medida de ${SOURCE_LABEL[existing.source]} (${weight}). Guardar cambia solo su peso.${fat}`
+}
+
 export function QuickWeight({ householdId, userId, today, existing, onSaved, onCancel }: QuickWeightProps) {
   const errorId = useId()
   const editable = existing && existing.source !== 'health_connect' ? existing : undefined
@@ -68,6 +82,7 @@ export function QuickWeight({ householdId, userId, today, existing, onSaved, onC
           required
           autoFocus
           errorId={error ? errorId : undefined}
+          hint={existing ? replaceNotice(existing) : undefined}
           value={weight}
           onChange={(event) => setWeight(event.target.value)}
         />

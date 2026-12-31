@@ -365,7 +365,7 @@ test('presupuesto de toques en Más', async ({ page }, testInfo) => {
   await taps.tap(page.getByRole('button', { name: 'Apuntar peso de hoy' }))
   await taps.fill(page.getByLabel('Peso de hoy (kg)'), '82,5')
   await taps.tap(page.getByRole('button', { name: 'Guardar', exact: true }))
-  await expect(page.getByRole('button', { name: 'Apuntar peso de hoy' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Corregir peso de hoy' })).toBeVisible()
   taps.within('apuntarPeso')
 
   // Más · Guardar el perfil.

@@ -24,7 +24,7 @@ const foods = new Map([
   food('f-papel', 'Papel de cocina', { household: true }),
 ].map((item) => [item.id, item]))
 
-vi.mock('./tools/shopping', () => ({ loadCurrentShopping: async () => ({ list, foods, monday: '2026-12-14' }) }))
+vi.mock('./tools/shopping', () => ({ loadCurrentShopping: async () => ({ list, foods, stock: [], monday: '2026-12-14' }) }))
 
 const OWNER = { userId: 'u1', householdId: 'h1' }
 beforeEach(() => {

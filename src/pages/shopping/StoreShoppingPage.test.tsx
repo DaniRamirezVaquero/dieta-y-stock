@@ -86,6 +86,19 @@ afterEach(() => {
 })
 
 describe('StoreShoppingPage', () => {
+  it('dos compras iguales son una línea, dice lo que había y mueve las dos (issue 307)', async () => {
+    purchases = [purchase(), purchase({ itemId: 'p2', grams: 400 })]
+    const had = { id: 'old', foodId: FOODS.pollo.id, dishId: null, location: 'fridge', openedOn: null, listWeek: null, createdAt: '', quantity: 720 }
+    mocks.loadShoppingStock.mockImplementation(async () => ok({ stock: [had], purchases, presence: new Map(), extras: [] }))
+    const { user } = setup()
+    await user.click(await screen.findByRole('button', { name: /1 cosa ya en su sitio/ }))
+    expect(screen.getByText('Ya había 720 g en la nevera')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Congelador' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
+    await waitFor(() => expect(mocks.moveStock).toHaveBeenCalledWith('h1', 'p2', 'freezer'))
+    expect(mocks.moveStock).toHaveBeenCalledWith('h1', 'p1', 'freezer')
+  })
+
   it('mueve el envase a la ubicación elegida y vuelve a la lista', async () => {
     const { user, router } = setup()
     await screen.findByRole('group', { name: 'Dónde guardar Pechuga de pollo' })

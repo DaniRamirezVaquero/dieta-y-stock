@@ -2,7 +2,7 @@ import type { StorageLocation } from '@/lib/catalogLabels'
 import { addDays, todayISO } from '@/lib/dates'
 import type { Food } from '@/lib/foods'
 import type { NeedsResult } from '@/lib/shoppingNeeds'
-import type { WeekPurchase } from '@/lib/stock'
+import type { StockItem, WeekPurchase } from '@/lib/stock'
 
 // «Dónde guardar» (fase 19, parte C): tras la compra, propone nevera, congelador o despensa según el próximo uso.
 // Lo que se usa hoy o mañana va a la nevera; lo de más adelante, al congelador si el alimento se congela.
@@ -10,7 +10,11 @@ export const FRIDGE_DAYS = 1
 
 export type StoreReason = 'soon' | 'later' | 'noFreeze' | 'default'
 export type StoreLine = {
+  // El primer envase de la línea (su clave) y todos los que se guardan con ella.
   itemId: string
+  itemIds: string[]
+  // Lo que ya había en casa antes de las compras de hoy, por sitio (issue 307).
+  atHome: Array<{ location: StorageLocation; grams: number }>
   foodId: string
   name: string
   grams: number
@@ -27,6 +31,30 @@ export type StoreLine = {
 }
 
 const COLLATOR = new Intl.Collator('es')
+const PLACES: readonly StorageLocation[] = ['fridge', 'pantry', 'freezer']
+
+// Dónde entra una compra (issue 307): donde ya está lo fresco del alimento, para no partir el stock en dos sitios. Si no
+// queda nada o está repartido, su sitio habitual. No cuentan el congelador ni lo que está fuera de paso (abierto que se
+// guarda en otro sitio, descongelándose).
+export function purchaseLocation(
+  food: Pick<Food, 'id' | 'location' | 'openedLocation'>,
+  stock: readonly StockItem[],
+): StorageLocation {
+  if (food.location === 'freezer') return food.location
+  const places = new Set(
+    stock
+      .filter(
+        (item) =>
+          item.foodId === food.id &&
+          item.location !== 'freezer' &&
+          !item.thawedOn &&
+          !(item.openedOn && item.location === food.openedLocation && food.openedLocation !== food.location),
+      )
+      .map((item) => item.location),
+  )
+  const [only] = places
+  return places.size === 1 ? only : food.location
+}
 
 export function proposeLocation(
   food: Pick<Food, 'location' | 'keeping'>,
@@ -46,20 +74,44 @@ export function storeLines(input: {
   purchases: WeekPurchase[]
   foods: Map<string, Food>
   needs: NeedsResult
+  stock: readonly StockItem[]
   today: string
 }): StoreLine[] {
-  const { purchases, foods, needs, today } = input
+  const { purchases, foods, needs, stock, today } = input
+  const bought = purchases.filter((purchase) => todayISO(new Date(purchase.createdAt)) === today)
+  const boughtIds = new Set(bought.map((purchase) => purchase.itemId))
+  const before = stock.filter((item) => !boughtIds.has(item.id))
   const lines: StoreLine[] = []
-  for (const purchase of purchases) {
+  // Dos compras iguales del mismo alimento son una sola línea: por separado no se distinguían.
+  const merged = new Map<string, StoreLine>()
+  for (const purchase of bought) {
     const food = foods.get(purchase.foodId)
-    if (!food || purchase.touched || purchase.packed || purchase.leftover || todayISO(new Date(purchase.createdAt)) !== today) continue
+    if (!food || purchase.touched || purchase.packed || purchase.leftover) continue
     // Lo que se compra en su semana se usa dentro de ella; el resto, desde el primer día de la lista.
     const need =
       food.keeping === 'weekly' ? needs.byWeek.get(purchase.listWeek)?.get(food.id) : needs.needs.get(food.id)
     const nextUse = need?.firstDate ?? null
-    const { location, reason } = proposeLocation(food, nextUse, today)
-    lines.push({
+    const place = purchaseLocation(food, before)
+    const { location, reason } =
+      place === food.location ? proposeLocation(food, nextUse, today) : { location: place, reason: 'default' as const }
+    // La carnicería no se junta: sus paquetes se reparten compra a compra.
+    const butcher = food.store === 'butcher'
+    const key = butcher ? purchase.itemId : [food.id, purchase.location, location, purchase.moved].join(':')
+    const same = merged.get(key)
+    if (same) {
+      same.itemIds.push(purchase.itemId)
+      same.grams = Math.round((same.grams + purchase.grams) * 100) / 100
+      continue
+    }
+    const line: StoreLine = {
       itemId: purchase.itemId,
+      itemIds: [purchase.itemId],
+      atHome: PLACES.flatMap((at) => {
+        const grams = before
+          .filter((item) => item.foodId === food.id && item.location === at)
+          .reduce((total, item) => total + item.quantity, 0)
+        return grams > 0 ? [{ location: at, grams: Math.round(grams * 100) / 100 }] : []
+      }),
       foodId: food.id,
       name: food.name,
       grams: purchase.grams,
@@ -69,8 +121,10 @@ export function storeLines(input: {
       reason,
       moved: purchase.moved,
       listWeek: purchase.listWeek,
-      butcher: food.store === 'butcher',
-    })
+      butcher,
+    }
+    merged.set(key, line)
+    lines.push(line)
   }
   return lines.sort((a, b) => COLLATOR.compare(a.name, b.name))
 }
@@ -97,6 +151,6 @@ export function storeMoves(
 ): Array<{ itemId: string; to: StorageLocation }> {
   return lines.flatMap((line) => {
     const to = chosen.get(line.itemId) ?? line.proposed
-    return to === line.current ? [] : [{ itemId: line.itemId, to }]
+    return to === line.current ? [] : line.itemIds.map((itemId) => ({ itemId, to }))
   })
 }

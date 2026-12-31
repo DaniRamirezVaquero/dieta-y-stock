@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,9 +24,14 @@ const mocks = vi.hoisted(() => ({
   consume: vi.fn(),
   fetchAgentDraft: vi.fn(),
   discardAgentDraft: vi.fn(),
+  fetchChosenMeals: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/dietValidity', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/dietValidity')>()),
+  fetchChosenMeals: mocks.fetchChosenMeals,
+}))
 vi.mock('@/lib/mercadona', () => ({ searchMercadonaProducts: vi.fn().mockResolvedValue({ data: [], error: null }), fetchProductEan: vi.fn() }))
 // La búsqueda automática de macros por nombre sale a la red: aquí no encuentra nada.
 vi.mock('@/lib/dietFoodSearch', async (importOriginal) => ({
@@ -141,6 +146,7 @@ describe('ImportDietPage', () => {
     mocks.fetchDiets.mockResolvedValue({ data: [], error: null })
     mocks.fetchLatestDrink.mockResolvedValue({ data: null, error: null })
     mocks.ensureGenerics.mockResolvedValue({ data: 0, error: null })
+    mocks.fetchChosenMeals.mockResolvedValue({ data: [], error: null })
     noAgentDraft()
     localStorage.clear()
   })
@@ -171,6 +177,23 @@ describe('ImportDietPage', () => {
       await screen.findByText('Importar dieta')
       expect(screen.queryByText('Tu asistente te ha dejado una dieta')).toBeNull()
     })
+  })
+
+  it('avisa de lo elegido en Plan y lo recalcula al cambiar la fecha', async () => {
+    mocks.fetchChosenMeals.mockImplementation(async (_house: string, from: string) => ({
+      data: [{ date: '2026-11-03', meal: 'lunch' }, { date: '2026-11-10', meal: 'dinner' }].filter((meal) => meal.date >= from),
+      error: null,
+    }))
+    mocks.fetchAgentDraft.mockResolvedValue({ data: { text: DIET_JSON, createdAt: '2026-12-19T10:00:00Z' }, error: null })
+    setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'Revisar la dieta' }))
+    expect(await screen.findByText(/Hay 2 comidas ya elegidas en Plan/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Empieza el'), { target: { value: '2026-11-09' } })
+    expect(await screen.findByText(/Hay 1 comida ya elegida en Plan/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Empieza el'), { target: { value: '' } })
+    expect(screen.queryByText(/ya elegid. en Plan/)).toBeNull()
   })
 
   it('avisa si no puede preparar la importación', async () => {
@@ -1019,6 +1042,7 @@ describe('ImportDietPage: «o» y café con leche', () => {
 
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchChosenMeals.mockResolvedValue({ data: [], error: null })
     noAgentDraft()
     mocks.useAutoImport.mockReturnValue({ state: { phase: 'idle' }, start: vi.fn(), cancel: vi.fn(), consume: mocks.consume })
     window.scrollTo = vi.fn()
@@ -1088,6 +1112,7 @@ describe('ImportDietPage: «o» y café con leche', () => {
 describe('ImportDietPage: copiar y pegar, archivo .json y un solo guardado', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchChosenMeals.mockResolvedValue({ data: [], error: null })
     noAgentDraft()
     mocks.useAutoImport.mockReturnValue({ state: { phase: 'idle' }, start: vi.fn(), cancel: vi.fn(), consume: mocks.consume })
     window.scrollTo = vi.fn()

@@ -34,6 +34,14 @@ export function validityLine(startsOn: string, firstMeal: MealType, hasPreviousD
   return `${start}; ${rest} sigue con la dieta anterior.`
 }
 
+// Aviso de lo elegido en «Plan» que dejará de verse al pasar a la dieta nueva. No bloquea.
+export function hiddenChoicesWarning(count: number): string | null {
+  if (count < 1) return null
+  return count === 1
+    ? 'Hay 1 comida ya elegida en Plan que pasará a esta dieta: esa elección dejará de verse.'
+    : `Hay ${count} comidas ya elegidas en Plan que pasarán a esta dieta: esas elecciones dejarán de verse.`
+}
+
 const listText = (items: number[]): string =>
   items.length === 1 ? `${items[0]}` : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`
 

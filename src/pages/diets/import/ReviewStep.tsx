@@ -8,7 +8,7 @@ import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { type Catalog, type ImportDraft } from '@/lib/dietImport'
-import { DIET_NAME_MAX, droppedWeeksWarning, validityLine, withProposedName } from '@/lib/dietImportValidity'
+import { DIET_NAME_MAX, droppedWeeksWarning, hiddenChoicesWarning, validityLine, withProposedName } from '@/lib/dietImportValidity'
 import { MEAL_LABEL, MEAL_ORDER, ROTATION_WEEKS } from '@/lib/dietLabels'
 import { findProblems } from '@/lib/dietProblems'
 import { type ImportField } from '@/lib/dietPayload'
@@ -47,6 +47,8 @@ type ReviewStepProps = {
   catalog: Catalog
   // Las dietas de la casa: la fecha de inicio no puede coincidir con la de otra.
   diets: DietSummary[]
+  // Comidas elegidas en «Plan» que pasarían a esta dieta.
+  hiddenChoices?: number
   onChange: (draft: ImportDraft) => void
   onEditDish: (id: string) => void
   onEditFood: (id: string) => void
@@ -74,6 +76,7 @@ export function ReviewStep({
   draft,
   catalog,
   diets,
+  hiddenChoices = 0,
   onChange,
   onEditDish,
   onEditFood,
@@ -111,6 +114,7 @@ export function ReviewStep({
   const dateErrorId = useId()
   const line = validityLine(draft.startsOn, draft.firstMeal, diets.some((diet) => diet.startsOn < draft.startsOn))
   const weeksWarning = droppedWeeksWarning(draft.fileWeeks, draft.rotationWeeks)
+  const choicesWarning = hiddenChoicesWarning(hiddenChoices)
   // Fecha y semanas arrastran el nombre propuesto mientras nadie lo haya tocado.
   const changeCycle = (next: ImportDraft) => onChange(withProposedName(draft, next))
   const errorFor = (field: ImportField) => (error?.field === field ? errorId : undefined)
@@ -160,6 +164,11 @@ export function ReviewStep({
             onChange={(firstMeal) => onChange({ ...draft, firstMeal })}
           />
           {line && <p className="-mt-2 text-label font-normal text-muted-foreground">{line}</p>}
+          {choicesWarning && (
+            <p role="status" className="rounded-inner bg-warning px-3 py-2 text-body text-warning-foreground">
+              {choicesWarning}
+            </p>
+          )}
           <Segmented
             label="Semanas"
             showLabel
@@ -209,7 +218,7 @@ export function ReviewStep({
           {!blocked && (
             <p className="px-1 text-label font-normal text-muted-foreground">
               {diets.length > 0
-                ? 'Lo que ya elegiste en la dieta anterior se mantiene; lo nuevo, con la primera opción.'
+                ? 'Las opciones que marcaste en la dieta anterior se mantienen; lo nuevo, con la primera opción.'
                 : 'Cada comida con alternativa, con la primera opción.'}
             </p>
           )}

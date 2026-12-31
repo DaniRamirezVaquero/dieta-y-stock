@@ -115,6 +115,9 @@ expect(optionInfo(eaten, DAY, 'dinner', salmon, DAY).stock).toEqual({ state: 'ok
   it('si hay algo pero no llega, dice cuántos gramos faltan', () => {
     expect(stockText({ state: 'missing', names: ['Salmón'], main: true, shortG: 30 })).toBe('falta Salmón (30 g)')
     expect(stockText({ state: 'missing', names: ['Salmón', 'Arroz'], main: true, shortG: 30 })).toBe('falta Salmón (30 g) y 1 más')
+    expect(stockText({ state: 'near', names: ['Salmón'], shortG: 30 })).toBe('casi: faltan 30 g de salmón')
+    expect(stockText({ state: 'near', names: ['Salmón'], shortG: 1 })).toBe('casi: falta 1 g de salmón')
+    expect(stockText({ state: 'near', names: ['Salmón', 'Arroz'], shortG: 30 })).toBe('casi: faltan 30 g de salmón y 1 más')
     const { diet, lentejas } = twoLunches()
     const data = dayData({
       diets: [diet],
@@ -123,6 +126,23 @@ expect(optionInfo(eaten, DAY, 'dinner', salmon, DAY).stock).toEqual({ state: 'ok
     })
     const stock = optionInfo(data, DAY, 'lunch', lentejas, DAY).stock
     expect(stock).toMatchObject({ state: 'missing', names: ['Zanahoria'], shortG: expect.any(Number) })
+  })
+
+  it('con el 90 % o más en casa dice «casi», como el aviso de «Falta comprar», que calla', () => {
+    const { diet, lentejas } = twoLunches()
+    const base = { diets: [diet], dietsById: new Map([[diet.id, diet]]) }
+    const needs = computeNeeds({ days: [{ date: DAY, view: buildDayView(dayData(base), DAY) }], batches: [], prepared: new Map(), today: DAY })
+    const carrot = needs.needs.get(FOODS.zanahoria.id)!.grams
+    const withCarrot = (grams: number) =>
+      optionInfo(
+        dayData({ ...base, stock: [stockOf(FOODS.pollo.id, 5000), stockOf(FOODS.lentejas.id, 5000), stockOf(FOODS.zanahoria.id, grams)] }),
+        DAY,
+        'lunch',
+        lentejas,
+        DAY,
+      ).stock
+    expect(withCarrot(carrot * 0.92)).toMatchObject({ state: 'near', names: ['Zanahoria'], shortG: expect.any(Number) })
+    expect(withCarrot(carrot * 0.85)).toMatchObject({ state: 'missing' })
   })
 
   it('marca una opción con muy poca proteína y kcal, y no la bloquea', () => {

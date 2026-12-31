@@ -1203,6 +1203,29 @@ describe('ShoppingPage editor de la fila', () => {
     expect(mocks.addStock).not.toHaveBeenCalled()
   })
 
+  it('con 0 en el editor, la casilla tampoco compra la cantidad de la lista (issue 308)', async () => {
+    const { user } = setup()
+    await screen.findByRole('heading', { name: 'Carnicería' })
+    await openAdjust(user, 'Pechuga de pollo')
+    await user.clear(screen.getByLabelText('Cantidad'))
+    await user.type(screen.getByLabelText('Cantidad'), '0')
+    await user.click(screen.getByRole('checkbox', { name: /Pechuga de pollo/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('mayor que 0')
+    expect(screen.getByRole('checkbox', { name: /Pechuga de pollo/ })).not.toBeChecked()
+    expect(mocks.addStock).not.toHaveBeenCalled()
+  })
+
+  it('con el editor abierto, la casilla compra lo escrito (issue 308)', async () => {
+    const { user } = setup()
+    await screen.findByRole('heading', { name: 'Carnicería' })
+    await openAdjust(user, 'Pechuga de pollo')
+    await user.clear(screen.getByLabelText('Cantidad'))
+    await user.type(screen.getByLabelText('Cantidad'), '2')
+    await user.click(screen.getByRole('checkbox', { name: /Pechuga de pollo/ }))
+    await waitFor(() => expect(mocks.addStock).toHaveBeenCalledTimes(1))
+    expect(mocks.addStock.mock.calls[0][1]).toMatchObject({ kind: 'purchase', quantity: 2 })
+  })
+
   it('el botón informa de si el editor está desplegado', async () => {
     const { user } = setup()
     await screen.findByRole('heading', { name: 'Carnicería' })

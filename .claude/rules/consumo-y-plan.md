@@ -4,6 +4,7 @@ paths:
   - "src/lib/{pendingMeals,extraMeals,freeMeal}*"
   - "src/pages/today/**"
   - "src/pages/{Today,Pending,ResolveRange}Page*"
+  - "src/lib/{cookingCard,servingShares,foodShape,plateDrawing}*"
   - "supabase/functions/meal-estimate/**"
   - "supabase/functions/_shared/mealEstimate*"
   - "supabase/migrations/*{meal_confirm,meal_range,meal_other,meal_person,meal_edit,meal_auto,meal_by_eye,meal_free,meal_estimate,extra_meals}*.sql"
@@ -80,3 +81,10 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 - Edge Function `meal-estimate` (solo texto, nunca fotos; cupos por casa; reserva de modelo; 503 `unavailable` → el cliente ofrece copiar el prompt). **Confirmar nunca depende de la IA** y no se registra el texto del usuario.
 - `estimate_source` (`google`, `gemini_app`, `manual`, `sizes`) solo en `away`/`free`. Con cifras se guarda `away_size = 'normal'` y mandan los macros. El borrador vive en `localStorage` 2 días. Vía «Tengo foto»: se copia un prompt a la app de Gemini y se pega la respuesta; la foto no llega a la API.
 - Trampa de tests: `beforeEach(() => mock.mockReset())` sin llaves lo llama como limpieza.
+
+## «Cómo repartirlo» (issue 365)
+
+- En la ficha de cocina con ≥ 2 comensales, `ServingCard` (`src/pages/today/serving/`): `FoldSection` siempre plegado; el SVG se construye al abrirlo la primera vez.
+- Lo que se reparte sale de `buildServingSplit` (`servingShares.ts`): principales y fijo por ración que no es igual para todos, sin básicos, «a gusto» ni tanda. Cucharones usa `potShare` (la olla), no esos alimentos.
+- Vista de partida: cucharones si algún plato empieza por una palabra de `POT_DISHES`; la elegida se recuerda en `localStorage` por opción.
+- Dibujos sin un gráfico por alimento: `foodShape` (palabras del nombre y, si no, `main_kind`) elige silueta y tono; `plateLayout` es determinista y el área de cada persona es proporcional a sus gramos **dentro de cada alimento** (hay test). Como mucho 4 alimentos dibujados.

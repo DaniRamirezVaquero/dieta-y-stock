@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -119,6 +119,7 @@ beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset())
   records = EMPTY
   diets = [weekDiet()]
+  localStorage.clear()
   mocks.useAuth.mockReturnValue({
     status: 'signedIn',
     session: { user: { id: 'u1' } },
@@ -201,6 +202,33 @@ describe('PlanPage carga', () => {
     expect(await screen.findByText('La dieta acaba el domingo 8 de noviembre')).toBeInTheDocument()
     expect(screen.getByText(/Quedan 3 días/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Importar dieta' })).toHaveAttribute('href', '/mas/dietas/importar')
+  })
+  it('el aviso cerrado no vuelve, queda «repitiéndose» y sale otra vez con una dieta nueva', async () => {
+    vi.setSystemTime(new Date(2026, 10, 10, 12))
+    const old = weekDiet('2026-11-02')
+    diets = [old]
+    const url = '/plan?semana=2026-11-09'
+    const { user } = setup(url)
+    await user.click(await screen.findByRole('button', { name: 'Cerrar aviso' }))
+    expect(screen.queryByText(/La dieta acabó/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Dieta actual.*semana 1 · repitiéndose/ })).toBeInTheDocument()
+
+    cleanup()
+    setup(url)
+    expect(await screen.findByRole('link', { name: /repitiéndose/ })).toBeInTheDocument()
+    expect(screen.queryByText(/La dieta acabó/)).not.toBeInTheDocument()
+
+    cleanup()
+    diets = [{ ...old, id: 'otra-dieta' }]
+    setup(url)
+    expect(await screen.findByText(/La dieta acabó/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /repitiéndose/ })).not.toBeInTheDocument()
+  })
+  it('cerrar el aviso es de cada persona', async () => {
+    vi.setSystemTime(new Date(2026, 10, 10, 12))
+    localStorage.setItem('taper.dietNotice.u2', diets[0].id)
+    setup('/plan?semana=2026-11-09')
+    expect(await screen.findByText(/La dieta acabó/)).toBeInTheDocument()
   })
   it('avisa si no se puede cargar y deja reintentar', async () => {
     mocks.loadPlanWeek.mockResolvedValueOnce(failed('No se han podido cargar. Inténtalo de nuevo.'))

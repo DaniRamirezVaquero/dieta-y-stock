@@ -20,6 +20,7 @@ import { recall, remember } from '@/lib/screenMemory'
 import { useBackgroundRefresh } from '@/lib/useDataVersion'
 import { wholeWeekOpenDays, wholeWeekReach } from '@/lib/planWholeWeek'
 import { currentDiet, latestDiet, needsNewDiet } from '@/lib/planDiet'
+import { dismissDietNotice, dismissedDietNotice } from '@/lib/dietNoticeDismissed'
 import { doneMeal, isConfirmedByAll, loggedLines } from '@/lib/planDone'
 import { removeAwayEntries } from '@/lib/plan'
 import { awayRuns, plannedMealsOn } from '@/lib/planAway'
@@ -65,6 +66,8 @@ export function PlanPage() {
   // Al entrar directo en «Nueva opción» (recarga), se vuelve al día de esa comida.
   const [selectedDate, setSelectedDate] = useState(() => marked?.from ?? params.get('opcion')?.split('.')[0] ?? today)
   const [reloads, setReloads] = useState(0)
+  // La dieta cuyo aviso se ha cerrado ahora; lo cerrado otras veces se lee del móvil.
+  const [dismissedNow, setDismissedNow] = useState<string | null>(null)
 
   const dayHeading = useRef<HTMLHeadingElement>(null)
   const noticeRegion = useRef<HTMLDivElement>(null)
@@ -180,6 +183,8 @@ export function PlanPage() {
   // La de hoy; si aún no ha empezado ninguna, la que viene.
   const chooseIn = inForce?.diet ?? latestDiet(summaries)
   const hasMeals = current?.days.some((candidate) => candidate.meals.length > 0) ?? false
+  const noticeDismissed =
+    inForce !== null && (dismissedNow === inForce.diet.id || dismissedDietNotice(viewerId ?? '') === inForce.diet.id)
 
   const tools: RowMenuItem[] = [
     { label: 'Fuera varios días', to: planWeekPath(monday, 'fuera') },
@@ -216,6 +221,7 @@ export function PlanPage() {
         <DietLine
           current={shown}
           label={shown.diet.id === inForce?.diet.id ? 'Dieta actual' : shown.diet.startsOn > today ? 'Próxima dieta' : 'Dieta anterior'}
+          repeating={noticeDismissed && shown.diet.id === inForce?.diet.id && shown.over && inForce.over}
         />
       )}
       <WeekNav
@@ -309,7 +315,17 @@ export function PlanPage() {
     <>
       {header}
       {loadError && <PlanLoadError message={loadError} onRetry={reload} />}
-      {hasMeals && inForce && needsNewDiet(inForce) && <DietEndingCard current={inForce} />}
+      {hasMeals && inForce && needsNewDiet(inForce) && !noticeDismissed && (
+        <DietEndingCard
+          current={inForce}
+          onDismiss={() => {
+            dismissDietNotice(viewerId ?? '', inForce.diet.id)
+            setDismissedNow(inForce.diet.id)
+            // El botón desaparece con el aviso: el foco vuelve al título del día.
+            dayHeading.current?.focus({ preventScroll: true })
+          }}
+        />
+      )}
       {!hasMeals ? (
         <NoDietWeekCard diets={summaries} monday={monday} />
       ) : (

@@ -38,6 +38,7 @@ paths:
 
 ## Pantallas
 
+- El aviso de dieta que acaba o se repite (`DietEndingCard`) se cierra con su ×, por persona y móvil (`dietNoticeDismissed.ts`, `localStorage` con el id de la dieta, issue 363). Cerrado, solo queda «· repitiéndose» en `DietLine` cuando la vuelta ya acabó.
 - Sin elegir en «Elige tus opciones» = bloque con varias marcadas; en almuerzo y cena las propias van aparte y no desplazan a la elegida.
 - «Elige tus opciones» parte de lo elegido en «Plan» de hoy en adelante (`dietChoicesPlan.ts`, issue 323): manda sobre la propuesta de la dieta anterior (etiqueta «Como en Plan») y avisa bajo la comida si al guardar cambiaría un día ya elegido (también las elecciones personales).
 - «Para toda la semana» no toca días pasados ni la comida de hoy ya confirmada por todos (`wholeWeekOpenDays`, issue 414); «Copiar semana» tampoco (`withoutDoneMeals`, issue 430). No añade la opción donde no existe (eso cambiaría la dieta): el aviso dice en cuántas comidas queda y qué días no la tienen (`wholeWeekMissing`, issue 318). Las herramientas de semana viven en `/plan/semana` (`WeekToolsPage`); la cabecera de Plan no lleva subtítulo ni resumen (decisión).

@@ -20,7 +20,7 @@ import { recall, remember } from '@/lib/screenMemory'
 import { useBackgroundRefresh } from '@/lib/useDataVersion'
 import { wholeWeekReach } from '@/lib/planWholeWeek'
 import { currentDiet, latestDiet, needsNewDiet } from '@/lib/planDiet'
-import { doneMeal } from '@/lib/planDone'
+import { doneMeal, loggedLines } from '@/lib/planDone'
 import { removeAwayEntries } from '@/lib/plan'
 import { awayRuns, plannedMealsOn } from '@/lib/planAway'
 import { dietChoicesPath, ownOptionPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
@@ -344,13 +344,9 @@ export function PlanPage() {
             />
             {day && day.meals.length > 0 ? (
               day.meals.map((meal) => {
-                const done = doneMeal(
-                  meal,
-                  current.people.map((person) => person.userId),
-                  current.confirmations ?? [],
-                  today,
-                  { foods: current.foodNames ?? new Map(), dishes: current.dishes },
-                )
+                const userIds = current.people.map((person) => person.userId)
+                const names = { foods: current.foodNames ?? new Map<string, string>(), dishes: current.dishes }
+                const done = doneMeal(meal, userIds, current.confirmations ?? [], today, names)
                 return done ? (
                   <DoneMealCard
                     key={meal.meal}
@@ -370,6 +366,7 @@ export function PlanPage() {
                   key={meal.meal}
                   meal={meal}
                   people={current.people}
+                  logged={loggedLines(meal, userIds, current.confirmations ?? [], names)}
                   busy={actions.busyKeys.includes(mealKey(meal))}
                   error={actions.mealErrors[mealKey(meal)] ?? null}
                   onChoose={actions.choose}

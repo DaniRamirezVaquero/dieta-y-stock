@@ -7,6 +7,8 @@ import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { Card } from '@/components/ui/card'
 import { OptionName } from './OptionName'
 import { OptionInfoLine } from './OptionInfoLine'
+import { LoggedLines } from './LoggedLines'
+import type { LoggedLine } from '@/lib/planDone'
 import { awaySummary, everyWeekdayText, onlyThisMealText } from './planText'
 import type { OptionInfo } from '@/lib/planOptionInfo'
 import { formatDayInline, formatDayLong, mondayOf } from '@/lib/dates'
@@ -40,6 +42,8 @@ type PlanMealCardProps = {
   // Quienes tienen una regla semanal de «fuera» que cubre esta comida (esté marcada o anulada ese día).
   ruleUserIds?: string[]
   onAddOption: (meal: PlannedMeal) => void
+  // Lo que ya se apuntó en «Hoy» (una comida a medias).
+  logged?: LoggedLine[]
   // Cantidades y stock de cada opción de esta comida (`comida|opción`).
   optionInfo?: Map<string, OptionInfo>
 }
@@ -154,10 +158,13 @@ function AwayChip({ summary, open, onCard }: { summary: string; open: boolean; o
 
 // Una comida del día: dieta que manda, opción elegida y quién está fuera. Una comida libre solo dice quién está fuera.
 export function PlanMealCard(props: PlanMealCardProps) {
-  const { meal, people, busy, error, onChoose, onAway, onEatHome } = props
+  const { meal, people, busy, error, onChoose, onAway, onEatHome, logged = [] } = props
+  // Quien ya la tiene apuntada no tiene ración por delante ni se le marca «fuera».
+  const loggedIds = new Set(logged.map((line) => line.userId))
+  const pending = people.filter((person) => !loggedIds.has(person.userId))
   const { slot, option } = meal
   const away = people.filter((person) => meal.awayUserIds.includes(person.userId))
-  const present = people.filter((person) => !meal.awayUserIds.includes(person.userId))
+  const present = pending.filter((person) => !meal.awayUserIds.includes(person.userId))
   const byRule = away.filter((person) => props.ruleUserIds?.includes(person.userId))
   const awayTexts = Object.fromEntries(byRule.map((person) => [person.userId, `Fuera ${everyWeekdayText(meal.date)}`]))
   const where = `${MEAL_LABEL[meal.meal].toLowerCase()} del ${formatDayInline(meal.date)}`
@@ -249,6 +256,7 @@ export function PlanMealCard(props: PlanMealCardProps) {
           )}
         </div>
       </div>
+      <LoggedLines lines={logged} people={people} />
       {slot.isFree || !option ? (
         <p className="text-body text-muted-foreground">Comida libre</p>
       ) : nobody ? (
@@ -267,7 +275,7 @@ export function PlanMealCard(props: PlanMealCardProps) {
             onSameForAll={props.onSameForAll}
             onRestore={props.onRestore}
             optionInfo={props.optionInfo}
-            house={<OptionChoice meal={meal} people={people} busy={busy} onChoose={onChoose} optionInfo={props.optionInfo} awayTexts={awayTexts} />}
+            house={<OptionChoice meal={meal} people={pending} busy={busy} onChoose={onChoose} optionInfo={props.optionInfo} awayTexts={awayTexts} />}
           />
           <BatchNotes meal={meal} people={people} batchDishId={props.batchDishId} />
         </>

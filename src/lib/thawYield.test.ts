@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MercadonaProduct } from '@/lib/mercadonaFormat'
-import { asksIfThawed, frozenFromUseful, thawYieldOf, yieldOfParts } from '@/lib/thawYield'
+import { asksIfThawed, moveWarning, frozenFromUseful, thawYieldOf, yieldOfParts } from '@/lib/thawYield'
 
 const product = (patch: Partial<MercadonaProduct>): MercadonaProduct => ({
   id: '1', name: 'Brócoli Hacendado ultracongelado', packaging: null, thumbnailUrl: null, sizeFormat: 'kg', unitSize: 1,
@@ -58,5 +58,21 @@ describe('recongelado (mejora 88)', () => {
     expect(yieldOfParts([{ grams: 100, refrozen: true }], 0.8)).toBe(1)
     expect(yieldOfParts([{ grams: 100 }], 0.8)).toBe(0.8)
     expect(yieldOfParts([{ grams: 100, refrozen: true }, { grams: 200 }], 0.8)).toBeCloseTo(300 / 350)
+  })
+})
+
+describe('moveWarning', () => {
+  const here = { location: 'freezer' as const, dishId: null }
+
+  it('avisa al pasar del congelador a la despensa, salvo lo que se usa sin descongelar', () => {
+    expect(moveWarning(here, { thawNeeded: true }, 'pantry')).toBe('pantry')
+    expect(moveWarning(here, { thawNeeded: false }, 'pantry')).toBeNull()
+    expect(moveWarning(here, { thawNeeded: true }, 'fridge')).toBeNull()
+  })
+
+  it('avisa de un plato hecho a la despensa y de volver a congelar lo descongelado', () => {
+    expect(moveWarning({ location: 'fridge', dishId: 'd1' }, undefined, 'pantry')).toBe('pantry')
+    expect(moveWarning({ location: 'fridge', dishId: null, thawedOn: '2026-11-10' }, undefined, 'freezer')).toBe('refreeze')
+    expect(moveWarning({ location: 'fridge', dishId: null }, undefined, 'freezer')).toBeNull()
   })
 })

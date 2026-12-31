@@ -10,7 +10,7 @@ import { foodPack } from '@/lib/foodPack'
 import { emptyNeed, type FoodNeed, type NeedNote, type NeedUse, type NeedsResult, type PersonWithoutTarget } from '@/lib/shoppingNeeds'
 import type { StockItem, WeekPurchase } from '@/lib/stock'
 import { filterAisles, groupByAisle, type ShoppingAisle } from '@/lib/shoppingAisles'
-import { availableByFood, openState, usableStock } from '@/lib/stockView'
+import { availableByFood, spoilState, usableStock } from '@/lib/stockView'
 
 // Por debajo de esto (un céntimo de gramo) una diferencia es ruido de coma flotante, no una falta.
 const GRAMS_TOLERANCE = 0.01
@@ -286,8 +286,8 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
   for (const purchase of purchases) {
     // Lo comprado para esta lista pero ya abierto y caducado no cubre: el mismo criterio que el stock en casa
     // (`usableStock`) y que el aviso de falta. El congelador no caduca y el día límite aún cuenta.
-    if (today !== undefined && purchase.openedOn !== null && purchase.location !== 'freezer') {
-      const { deadline } = openState(purchase.openedOn, foods.get(purchase.foodId)?.openDays ?? null, today)
+    if (today !== undefined && purchase.location !== 'freezer') {
+      const { deadline } = spoilState(purchase, foods.get(purchase.foodId)?.openDays ?? null, today)
       if (deadline !== null && deadline < today) continue
     }
     const key = rowKey({ listWeek: purchase.listWeek, foodId: purchase.foodId })

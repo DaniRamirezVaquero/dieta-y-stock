@@ -9,7 +9,7 @@ import type { MealType } from '@/lib/dietLabels'
 import type { CookingBatch } from '@/lib/planResolve'
 import { computeNeeds } from '@/lib/shoppingNeeds'
 import type { StockItem } from '@/lib/stock'
-import { openState, preparedByDish } from '@/lib/stockView'
+import { spoilState, preparedByDish } from '@/lib/stockView'
 
 // «Qué encaja ahora» (issue 117): lo que sobra en casa es el stock de un alimento menos lo que el plan de toda la casa
 // reserva de hoy a hoy + 7. Conservador: ante la duda, se queda reservado. Todo puro.
@@ -76,7 +76,7 @@ export function computeSurplus(input: SurplusInput): Map<string, FoodSurplus> {
     if (!food || !countable(food) || item.quantity <= 0) continue
     const current = sums.get(food.id) ?? { total: 0, ready: 0, frozen: 0, deadline: null, expiredOn: null }
     sums.set(food.id, current)
-    const { deadline } = item.openedOn === null ? { deadline: null } : openState(item.openedOn, food.openDays, today)
+    const { deadline } = spoilState(item, food.openDays, today)
     if (deadline !== null && deadline < today) {
       current.expiredOn = current.expiredOn !== null && current.expiredOn > deadline ? current.expiredOn : deadline
       continue

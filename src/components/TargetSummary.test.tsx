@@ -148,6 +148,12 @@ describe('TargetBreakdown en Recomendado y con avisos', () => {
     expect(screen.getByText('Pocos hidratos')).toBeInTheDocument()
   })
 
+  it('con una etapa bajo el basal también lo avisa (#331)', () => {
+    breakdown({ goalAdjustmentPct: -40, periodName: 'Definición', target: { ...CUT, kcal: 1665 } })
+    expect(screen.getByText('Por debajo de tu basal.')).toBeInTheDocument()
+    expect(screen.queryByText(/recorta menos/)).not.toBeInTheDocument()
+  })
+
   it('«Cómo sale» llega plegado y se despliega con su botón', async () => {
     breakdown({ target: CUT }, { open: false })
     const button = screen.getByRole('button', { name: /Cómo sale/ })

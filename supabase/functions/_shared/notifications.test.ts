@@ -52,6 +52,18 @@ describe('buildPayload — pesarse (fase 43 D)', () => {
 })
 
 describe('buildPayload — descongelar', () => {
+  it('la puesta al día del fijado cambia sin sonar, con el mismo tag (#360)', () => {
+    const due = {
+      log_id: 1, user_id: 'u', kind: 'thaw' as const, meal_date: '2026-11-17', meal: null, today: '2026-11-16',
+      items: [{ type: 'dish' as const, name: 'Lentejas', quantity: 2, meal: 'lunch' as const }], subscriptions: [],
+    }
+    const first = buildPayload(due)
+    const update = buildPayload({ ...due, silent: true })
+    expect(first).toMatchObject({ channel: 'descongelar', tag: 'thaw-2026-11-17' })
+    expect(first.silent).toBeUndefined()
+    expect(update).toMatchObject({ channel: 'descongelar_cambios', tag: 'thaw-2026-11-17', silent: true, requireInteraction: true })
+  })
+
   it('lista un alimento y un plato con su comida y raciones', () => {
     const items: NotificationItem[] = [
       { type: 'food', name: 'Pechuga de pollo', quantity: 500, meal: 'lunch' },

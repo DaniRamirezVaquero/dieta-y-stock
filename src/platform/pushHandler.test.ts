@@ -57,6 +57,13 @@ describe('push-handler: destino del aviso', () => {
     expect(options[1].renotify).toBe(renotify)
   })
 
+  it('un aviso puesto al día (silent) sustituye al anterior sin sonar', () => {
+    const { listeners, self } = loadHandler()
+    listeners.push({ data: { json: () => ({ title: 'T', body: 'B', tag: 'thaw-2026-11-17', silent: true }) }, waitUntil: vi.fn() })
+    const options = self.registration.showNotification.mock.calls[0] as unknown as [string, { renotify: boolean; silent: boolean }]
+    expect(options[1]).toMatchObject({ renotify: false, silent: true })
+  })
+
   it('guarda en el aviso solo la ruta segura', async () => {
     const { listeners, self } = loadHandler()
     listeners.push({

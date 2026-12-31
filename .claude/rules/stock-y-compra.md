@@ -41,6 +41,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 - Mover a la despensa lo descongelado, lo del congelador o un plato, y recongelar lo descongelado, pregunta antes (`moveWarning`). «No está descongelado» (`clear_stock_thawed`) quita la marca; «Dónde guardar» la quita si la compra estaba propuesta para el congelador.
 - Se avisa solo si lo de fuera no cubre lo de ese día: `coverageOutsideFreezer` (`freezerCoverage.ts`), **repetido en SQL** (`private.covered_outside_freezer` en `claim_due_notifications`). `thaw_needed = false` no avisa. Con menos del 10 % de lo que se come ese día en el congelador tampoco (`MIN_FROZEN_SHARE`, repetido en `private.thaw_items`): es un resto y ya sale en «falta» (#314).
 - El aviso de «Hoy» dice cuánto sacar (`thawGrams`) y el nombre de cada fila de «Descongelar» lleva a su ficha. `useThawReminders` vuelve a leer al subirse el plan (`onNeedsSynced`).
+- «Pendientes» no dice «Todo al día» sin haberlo comprobado (#217): `useThawReminders` y `useMissingShopping` dan `failed` y `retry`, y la pantalla avisa con «Reintentar». En «Hoy» el fallo sigue callado.
 - Se saca lo justo (`thawAmount`, `pickFreezerItems`, `move_stock_part`).
 - El texto del push agrupa por corte (`dish_ingredients.prep`, `cuts`).
 

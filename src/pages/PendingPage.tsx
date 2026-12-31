@@ -34,6 +34,9 @@ import { useThawDone } from './today/useThawDone'
 import { useThawReminders } from './today/useThawReminders'
 
 const PENDING_FAILED = 'No se han podido cargar las comidas pendientes.'
+const MISSING_UNCHECKED = 'No se ha podido comprobar lo que falta comprar.'
+const THAW_UNCHECKED = 'No se ha podido comprobar qué hay que descongelar.'
+const BOTH_UNCHECKED = 'No se ha podido comprobar qué hay que descongelar ni lo que falta comprar.'
 // Al llegar a una sección desde un aviso de «Hoy», su título no queda pegado al borde.
 const SECTION_CLASS = 'scroll-mt-(--notice-top) text-section'
 
@@ -184,7 +187,12 @@ export function PendingPage() {
   const today = todayISO(now)
   const day = useReservedStock(useDayPortions(householdId, today), householdId, userId, today)
   const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
-  const { reminders: thaw, loaded: thawLoaded } = useThawReminders({
+  const {
+    reminders: thaw,
+    loaded: thawLoaded,
+    failed: thawFailed,
+    retry: retryThaw,
+  } = useThawReminders({
     householdId,
     userId,
     today,
@@ -228,7 +236,12 @@ export function PendingPage() {
   const warnings =
     day.status === 'ready' ? shownWarnings(day, withAutoAway(day, today, now), today, now, { userId, mine }) : []
   // Lo que falta comprar, con el mismo cálculo que la notificación; se recuenta al confirmar (cambia el stock).
-  const { missing, loaded: missingLoaded } = useMissingShopping(
+  const {
+    missing,
+    loaded: missingLoaded,
+    failed: missingFailed,
+    retry: retryMissing,
+  } = useMissingShopping(
     householdId,
     today,
     onlyUserId,
@@ -252,7 +265,15 @@ export function PendingPage() {
     target.scrollIntoView?.({ block: 'start' })
   })
   // Nada que descongelar ni revisar, y nada por confirmar en la vista.
+  const unchecked =
+    thawFailed && missingFailed ? BOTH_UNCHECKED : thawFailed ? THAW_UNCHECKED : missingFailed ? MISSING_UNCHECKED : null
+  const retryUnchecked = () => {
+    if (thawFailed) retryThaw()
+    if (missingFailed) retryMissing()
+  }
   const upToDate =
+    unchecked === null &&
+    thawLoaded &&
     thaw.length === 0 &&
     !hasWarnings &&
     missingLoaded &&
@@ -285,6 +306,16 @@ export function PendingPage() {
       {contentReady && day.status === 'ready' && (
         <div className="flex flex-col gap-4">
           {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
+          {unchecked && (
+            <Card className="items-start">
+              <p role="alert" className="text-body text-destructive">
+                {unchecked}
+              </p>
+              <Button type="button" variant="outline" onClick={retryUnchecked}>
+                Reintentar
+              </Button>
+            </Card>
+          )}
           {thaw.length > 0 && householdId && (
             <section className="flex flex-col gap-2" aria-labelledby="pending-thaw">
               <h2 id="pending-thaw" className={SECTION_CLASS}>

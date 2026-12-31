@@ -1413,3 +1413,61 @@ describe('ConfirmMealPage', () => {
     expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
   })
 })
+
+// Issue 327: al recargar React no desmonta nada; aquí se simula guardando el almacenamiento antes de desmontar.
+describe('recargar a mitad de confirmar', () => {
+  afterEach(() => vi.useRealTimers())
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-04T10:00:00'))
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.useAuth.mockReturnValue({ status: 'signedIn', session: { user: { id: 'u1' } }, membership: { householdId: 'h1' } })
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [fridgePollo] }), error: null })
+    mocks.confirmMeal.mockResolvedValue({ data: [], error: null })
+  })
+  const stored = () => Object.entries({ ...sessionStorage }).filter(([key]) => key.startsWith('confirm-draft:'))
+  const reload = () => {
+    const kept = stored()
+    cleanup()
+    for (const [key, value] of kept) sessionStorage.setItem(key, value as string)
+    setup(`/comida/${DAY}/lunch`)
+  }
+
+  it('conserva los gramos cambiados', async () => {
+    const user = userEvent.setup()
+    setup(`/comida/${DAY}/lunch`)
+    const field = await findPolloField()
+    expect(stored()).toHaveLength(0)
+    await user.clear(field)
+    await user.type(field, '222')
+
+    reload()
+
+    expect(await findPolloField()).toHaveValue('222')
+  })
+
+  it('al salir de la pantalla se olvida', async () => {
+    const user = userEvent.setup()
+    setup(`/comida/${DAY}/lunch`)
+    const field = await findPolloField()
+    await user.clear(field)
+    await user.type(field, '222')
+    expect(stored()).toHaveLength(1)
+
+    cleanup()
+
+    expect(stored()).toHaveLength(0)
+  })
+
+  it('al confirmar se olvida', async () => {
+    const user = userEvent.setup()
+    setup(`/comida/${DAY}/lunch`)
+    const field = await findPolloField()
+    await user.clear(field)
+    await user.type(field, '222')
+    await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
+    await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalledTimes(1))
+
+    expect(stored()).toHaveLength(0)
+  })
+})

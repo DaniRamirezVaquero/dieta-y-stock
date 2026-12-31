@@ -22,6 +22,7 @@ type Input = {
   eaters: string[]
   // Lo guardado al confirmar (gramos por «persona:ingrediente»), al editar.
   saved?: Record<string, number>
+  written?: Record<string, string>
 }
 
 // Lo que cada persona corrige de sus principales. Es suyo: no se pierde porque cambie quién más come.
@@ -31,8 +32,8 @@ export const BY_EYE_PREFIX = 'byeye:'
 const withAdded = (portion: MealPortion | undefined, added: Macros | undefined): MealPortion | undefined =>
   portion && added ? { ...portion, macros: addMacros(portion.macros, added) } : portion
 
-export function useMains({ day, meal, lines, batchDishId, eaters, saved: initial = {} }: Input) {
-  const [texts, setTexts] = useState<Record<string, string>>({})
+export function useMains({ day, meal, lines, batchDishId, eaters, saved: initial = {}, written = {} }: Input) {
+  const [texts, setTexts] = useState<Record<string, string>>(written)
   const [saved, setSaved] = useState(initial)
   const [error, setError] = useState<MainError | null>(null)
   const idOf = (userId: string, ingredientId: string) => `${userId}:${ingredientId}`
@@ -124,6 +125,8 @@ export function useMains({ day, meal, lines, batchDishId, eaters, saved: initial
   }
 
   return {
+    texts,
+    saved,
     fieldsOf,
     textsOf,
     set,

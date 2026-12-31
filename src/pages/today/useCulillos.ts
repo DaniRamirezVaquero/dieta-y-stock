@@ -21,6 +21,7 @@ type Input = {
   // Gramos de cada alimento que aún tienen que gastar comidas pendientes (la parte de quien no confirma ahora…):
   // un resto que cubren no es un culillo, tiene dueño (bug 61).
   pendingOf?: (foodId: string) => number
+  initial?: Array<[string, ScrapAnswer]>
 }
 
 const PENDING_TOLERANCE_G = 0.05
@@ -46,9 +47,9 @@ export const foodOfLine = (line: ProposalLine) => ('foodId' in line.target ? lin
 // La pregunta por los restos al confirmar (issue 420): qué líneas dejarían un resto y qué se ha contestado. Se calcula
 // en la última línea de cada alimento (puede haber una por persona), contando lo que sacan las demás. Con «Ya no queda»
 // la cantidad con el resto es la nueva base de la línea, así que no cuenta como ajuste.
-export function useCulillos({ stock, foods, lines, currentOf, others, pendingOf }: Input) {
+export function useCulillos({ stock, foods, lines, currentOf, others, pendingOf, initial = [] }: Input) {
   // Por alimento.
-  const [answers, setAnswers] = useState<ReadonlyMap<string, ScrapAnswer>>(new Map())
+  const [answers, setAnswers] = useState<ReadonlyMap<string, ScrapAnswer>>(() => new Map(initial))
 
   const culilloOf = (line: ProposalLine): Culillo | null => {
     const foodId = foodOfLine(line)
@@ -90,5 +91,5 @@ export function useCulillos({ stock, foods, lines, currentOf, others, pendingOf 
     })
   }
 
-  return { culilloOf, baseOf, answer, drop }
+  return { answers, culilloOf, baseOf, answer, drop }
 }

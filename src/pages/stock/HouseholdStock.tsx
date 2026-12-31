@@ -2,20 +2,11 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription } from '@/components/ui/card'
 import { STORE_LABEL } from '@/lib/catalogLabels'
-import { matchFoods } from '@/lib/foodAppearances'
 import type { Food } from '@/lib/foods'
 import { formatWanted, wantedQuantity } from '@/lib/householdUnits'
 import { ROUTES } from '@/routes/paths'
 import { HouseholdRow } from './HouseholdRow'
-import type { StockData } from './useStockData'
-
-const COLLATOR = new Intl.Collator('es')
-
-// Los productos de casa (los que no son comida), por nombre y filtrados por lo escrito.
-function householdProducts(data: StockData, query: string): Food[] {
-  const all = [...data.foods.values()].filter((food) => food.household).sort((a, b) => COLLATOR.compare(a.name, b.name))
-  return query === '' ? all : matchFoods(all, query)
-}
+import { householdProducts, type StockData } from './useStockData'
 
 function subtitleOf(food: Food, data: StockData, have: boolean): string {
   if (have) return STORE_LABEL[food.store]

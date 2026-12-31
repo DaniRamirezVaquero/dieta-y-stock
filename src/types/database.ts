@@ -1791,6 +1791,12 @@ isOneToOne: false
 "set_shopping_margin":
 { Args: { "hid": string,"pct": number }; Returns: number
                            },
+"remove_stock":
+{ Args: { "hid": string,"parts": Json,"reason": Database["public"]['Enums']["stock_movement_kind"] }; Returns: string[]
+                           },
+"undo_remove_stock":
+{ Args: { "hid": string,"movements": string[] }; Returns: undefined
+                           },
 "set_stock_quantity":
 { Args: { "hid": string,"item": string,"quantity": number,"reason": Database["public"]['Enums']["stock_movement_kind"] }; Returns: undefined
                            },

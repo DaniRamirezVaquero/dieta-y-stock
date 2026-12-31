@@ -1,28 +1,28 @@
-import { Eye } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ProductThumb } from '@/components/ProductThumb'
-import { Badge } from '@/components/ui/badge'
 import type { StockQuantity } from '@/lib/stockView'
 import { QuantityAmount } from './QuantityAmount'
 
-export const FOOD_THUMB_SIZE = 64
+export const FOOD_THUMB_SIZE = 56
 
 type FoodStockRowProps = {
   to: string
   name: string
-  // «nevera y congelador · 1 abierto».
-  places: string
+  // «1 abierto · 2 cerrados», o buscando «Nevera 270 g · Congelador 900 g».
+  envelopes: string
   quantity: StockQuantity
   thumbnailUrl: string | null
-  // El alimento se usa a ojo por envase: la fila lo dice.
-  byEye?: boolean
+  // «y 900 g en el congelador», con el icono de ese sitio.
+  elsewhere?: { text: string; icon: LucideIcon } | null
   // El abierto que corre prisa, si lo hay.
   urgent?: ReactNode
 }
 
-// Recipiente de un alimento: foto, nombre y sitios a la izquierda, total a la derecha. El enlace ocupa toda la fila.
-export function FoodStockRow({ to, name, places, quantity, thumbnailUrl, byEye = false, urgent }: FoodStockRowProps) {
+// Recipiente de un alimento: foto, nombre y envases a la izquierda, lo que hay a la derecha. El enlace ocupa toda la fila.
+export function FoodStockRow({ to, name, envelopes, quantity, thumbnailUrl, elsewhere, urgent }: FoodStockRowProps) {
+  const Icon = elsewhere?.icon
   return (
     <li className="rounded-card bg-card shadow-recipiente dark:ring-1 dark:ring-border">
       <Link
@@ -31,13 +31,14 @@ export function FoodStockRow({ to, name, places, quantity, thumbnailUrl, byEye =
       >
         <ProductThumb url={thumbnailUrl} size={FOOD_THUMB_SIZE} fallback="icon" />
         <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-          <span className="text-body font-[650]">{name}</span>
-          <span className="text-label font-normal text-muted-foreground">{places}</span>
+          <span className="text-body font-[650] break-words">{name}</span>
+          <span className="text-label font-normal tabular-nums text-muted-foreground">{envelopes}</span>
           {urgent}
-          {byEye && (
-            <Badge>
-              <Eye aria-hidden />A ojo
-            </Badge>
+          {elsewhere && Icon && (
+            <span className="flex items-start gap-1 text-label font-normal tabular-nums text-muted-foreground">
+              <Icon className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.9} aria-hidden />
+              <span className="min-w-0">{elsewhere.text}</span>
+            </span>
           )}
         </span>
         <span className="pr-1">

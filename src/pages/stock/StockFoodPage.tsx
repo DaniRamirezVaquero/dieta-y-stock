@@ -1,4 +1,4 @@
-import { PackageOpen, PackageX, Pencil, Plus } from 'lucide-react'
+import { PackageX, Pencil, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
@@ -11,29 +11,20 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
-import { isLooseFood } from '@/lib/foodPack'
 import { setFoodPresence } from '@/lib/foodPresence'
-import type { Food } from '@/lib/foods'
-import { mealText } from '@/lib/packDraft'
-import { closeStock, openStock, spendStockItem, type StockItem } from '@/lib/stock'
-import { usedNotice, type UsedUnit } from '@/lib/stockUse'
+import type { StockItem } from '@/lib/stock'
+import { stockRowGroups } from '@/lib/stockRows'
 import { groupByFood } from '@/lib/stockView'
-import { ROUTES, foodPath, newStockPath, stockItemPath, stockLocationPath } from '@/routes/paths'
-import { TEXT_LINK } from '../today/textLink'
+import { ROUTES, foodPath, newStockPath, stockLocationPath } from '@/routes/paths'
 import { PlanLoadError } from '../plan/PlanLoadError'
-import { emptyFoodRequest, finishItemRequest, lotLeft } from './finishItem'
-import { foodAmount, foodAmountText, isUrgent } from './foodAmount'
+import { emptyFoodRequest } from './finishItem'
+import { foodAmount, foodAmountText } from './foodAmount'
 import { FinishNoticeBar } from './FinishNoticeBar'
 import { FoodTotal } from './FoodTotal'
 import { LOCATION_ICON, fromText, whereText } from './locationView'
-import { MoveControl, type MoveOptions } from './MoveControl'
-import { moveWithUndo } from './moveRequest'
-import { OpenedDays } from './OpenedDays'
-import { PackItem } from './PackItem'
+import { PackCard } from './PackCard'
 import { UseInsteadOf } from './UseInsteadOf'
-import { UsePackForm } from './UsePackForm'
 import { RELOAD_FAILED, useFinish } from './useFinish'
-import { daysOpenOf, useOpenedDays } from './useOpenedDays'
 import { useStockData } from './useStockData'
 
 const FOOD_PHOTO_SIZE = 56
@@ -43,20 +34,6 @@ const isLocation = (value: string | null): value is StorageLocation => value !==
 // Lo abierto primero y, los paquetes de la carnicería, por número.
 const byState = (a: StockItem, b: StockItem) =>
   Number(b.openedOn !== null) - Number(a.openedOn !== null) || (a.pack?.no ?? 0) - (b.pack?.no ?? 0)
-
-// Cómo se llama cada envase en su fila.
-function packName(item: StockItem, food: Food): { name: string; cut: string | null } {
-  const { pack } = item
-  if (pack) {
-    // Sin comida, la etiqueta que se le puso viaja como corte.
-    const meal = pack.meal && pack.mealDate ? mealText({ meal: pack.meal, mealDate: pack.mealDate }) : null
-    const label = meal ?? pack.cut
-    return { name: label ? `Paquete ${pack.no} · ${label}` : `Paquete ${pack.no}`, cut: meal ? pack.cut : null }
-  }
-  if (item.openedOn !== null) return { name: 'Envase abierto', cut: null }
-  if (item.refrozen && item.location === 'freezer') return { name: 'Recongelado', cut: null }
-  return { name: lotLeft(item, food) === null ? 'Cerrado' : 'Cerrados', cut: null }
-}
 
 // Bajo el nombre, dónde está; con un solo sitio, con su icono.
 function Whereabouts({ locations }: { locations: StorageLocation[] }) {
@@ -86,9 +63,8 @@ export function StockFoodPage() {
   const target = useBackTarget({ to: isLocation(from) ? stockLocationPath(from) : ROUTES.stock, label: 'Stock' })
   const { data, loadError, reload } = useStockData(householdId)
   const { busy, notice, finish, tell, clear } = useFinish(reload)
-  const openedDays = useOpenedDays(householdId, data?.foods.get(foodId)?.name ?? '', reload, tell)
   const noticeRef = useRef<HTMLDivElement>(null)
-  // Envase desplegado. Sin tocar nada (undefined), el primero abierto o el primero de la lista; null = todos recogidos.
+  // Fila desplegada. Sin tocar nada (undefined), la primera abierta o la primera de la lista; null = todas recogidas.
   const [expanded, setExpanded] = useState<string | null | undefined>(undefined)
   // El envase acabado desaparece con su botón enfocado: el foco pasa al aviso en lugar de perderse.
   useEffect(() => {
@@ -107,23 +83,17 @@ export function StockFoodPage() {
   )
   const today = todayISO()
   const rows = (group?.items ?? []).toSorted(byState)
-  const byPack = food.stockMode === 'by_pack'
-  const weighed = food.stockMode === 'weighed'
   // «Hay / no hay» no tiene envases: se dice si hay, no que no queda.
   const byPresence = food.stockMode === 'presence'
   const present = data.presence.get(foodId)?.inStock === true
-  const single = rows.length === 1
-  const first = rows.find((item) => item.openedOn !== null) ?? rows.find((item) => item.location === group?.locations[0])
-  const openRow = expanded === undefined ? (first?.id ?? null) : expanded
-  // Desde la ficha del envase se vuelve aquí.
+  const packs = stockRowGroups(rows, food)
+  const single = packs.length === 1
+  const first = packs.find((row) => row.items[0].openedOn !== null) ?? packs.find((row) => row.location === group?.locations[0])
+  // Sin tocar nada, o si la fila desplegada ya no está, la primera abierta o la primera.
+  const openRow = expanded === null || packs.some((row) => row.key === expanded) ? expanded : (first?.key ?? null)
+  // Desde la ficha del alimento se vuelve aquí.
   const backHere = backFrom(`${here.pathname}${here.search}`, food.name)
 
-  const move = (item: StockItem, to: StorageLocation, options: MoveOptions) => {
-    if (!householdId) return
-    // Se queda desplegado aunque cambie de sitio.
-    setExpanded(item.id)
-    moveWithUndo(finish, { householdId, item, food, name: food.name, to, options })
-  }
   // «No queda nada»: vacía de una vez todos los envases y lo «hay». Con envases no se puede deshacer (un envase vacío
   // no revive), así que pregunta antes; solo «hay / no hay» se deshace.
   const empty = () => {
@@ -141,120 +111,6 @@ export function StockFoodPage() {
       rows.length === 0
         ? () => void finish(EMPTY_KEY, `${food.name}: vuelve a estar en casa.`, () => setFoodPresence(householdId, foodId, true))
         : undefined,
-    )
-  }
-  const open = (item: StockItem) => {
-    if (!householdId) return
-    void finish(item.id, `${food.name}: marcado abierto.`, async () => {
-      const { error } = await openStock(householdId, item.id)
-      return error ? { data: null, error } : { data: null, error: null }
-    })
-  }
-  const close = (item: StockItem) => {
-    if (!householdId) return
-    void finish(item.id, `${food.name}: marcado como cerrado.`, () => closeStock(householdId, item.id))
-  }
-  const use = (item: StockItem, grams: number, unit: UsedUnit) => {
-    if (!householdId) return Promise.resolve(false)
-    // Se queda desplegado aunque al usarlo cambie cuál es el primer abierto.
-    setExpanded(item.id)
-    let taken = 0
-    return finish(
-      item.id,
-      () => usedNotice(food.name, taken, grams, unit, item.quantity - taken),
-      async () => {
-        const result = await spendStockItem(householdId, item.id, grams)
-        if (result.error) return { data: null, error: result.error }
-        taken = result.data
-        return { data: null, error: null }
-      },
-    )
-  }
-
-  const renderPack = (item: StockItem) => {
-    const { name, cut } = packName(item, food)
-    const saving = openedDays.pending[item.id] !== undefined
-    const working = busy.has(item.id) || saving
-    const toggles = !single
-    const link = { to: stockItemPath(item.id), state: backHere }
-    const detailsId = `pack-${item.id}`
-    const left = lotLeft(item, food)
-    const finishText = left === null ? 'Se acabó' : 'Se acabó uno'
-    const days = item.openedOn !== null && (
-      <OpenedDays
-        days={openedDays.pending[item.id] ?? daysOpenOf(item.openedOn)}
-        busy={busy.has(item.id)}
-        saving={saving}
-        onChange={(next) => {
-          setExpanded(item.id)
-          openedDays.change(item, next)
-        }}
-        onClose={() => close(item)}
-      />
-    )
-    return (
-      <PackItem
-        key={item.id}
-        name={name}
-        cut={cut}
-        amount={foodAmount(group, food, [item])}
-        urgent={isUrgent(item, food, today)}
-        detailsId={detailsId}
-        link={toggles ? undefined : link}
-        toggle={
-          toggles ? { expanded: openRow === item.id, onToggle: () => setExpanded(openRow === item.id ? null : item.id) } : undefined
-        }
-        footer={
-          byPack &&
-          householdId && (
-            <ConfirmFinish
-              label={finishText}
-              ariaLabel={`${finishText}: ${food.name}, ${LOCATION_LABEL[item.location].toLowerCase()}`}
-              ariaDescribedBy={detailsId}
-              variant="ghost"
-              question={left === null ? '¿Seguro que se acabó?' : `¿Se acabó uno? Quedarán ${left}.`}
-              detail="No se puede deshacer."
-              busy={working}
-              onConfirm={() => {
-                const { done, action } = finishItemRequest(householdId, item, food, food.name)
-                void finish(item.id, done, action)
-              }}
-              className="min-h-11 self-end"
-              panelClassName="bg-secondary"
-            />
-          )
-        }
-      >
-        {weighed && (
-          <UsePackForm
-            food={food}
-            busy={working}
-            pack={{ grams: item.quantity, amount: foodAmountText(group, food, [item]), several: left !== null, opened: item.openedOn !== null }}
-            onUse={(grams, unit) => use(item, grams, unit)}
-          />
-        )}
-        {days}
-        <div className={weighed || days ? 'border-t border-border pt-2' : undefined}>
-          <MoveControl
-            key={`${item.quantity}-${item.location}`}
-            item={item}
-            food={food}
-            busy={working}
-            onMove={(to, options) => move(item, to, options)}
-          />
-        </div>
-        {single && item.openedOn === null && !isLooseFood(food) && (
-          <Button type="button" variant="outline" disabled={working} onClick={() => open(item)}>
-            <PackageOpen strokeWidth={1.9} aria-hidden />
-            Marcar abierto
-          </Button>
-        )}
-        {toggles && (
-          <Link to={link.to} state={link.state} className={`${TEXT_LINK} self-start text-muted-foreground`}>
-            Corregir o desechar
-          </Link>
-        )}
-      </PackItem>
     )
   }
 
@@ -300,7 +156,9 @@ export function StockFoodPage() {
           </Card>
         )}
         {group &&
+          householdId &&
           group.locations.map((location) => {
+            const here = packs.filter((row) => row.location === location)
             const items = rows.filter((item) => item.location === location)
             const Icon = LOCATION_ICON[location]
             const titleId = `packs-${location}`
@@ -311,11 +169,31 @@ export function StockFoodPage() {
                   <h2 id={titleId} className="min-w-0 flex-1 text-section">
                     {single ? 'Envase' : LOCATION_LABEL[location]}
                   </h2>
-                  {items.length > 1 && (
+                  {here.length > 1 && (
                     <span className="text-body font-[650] tabular-nums text-muted-foreground">{foodAmountText(group, food, items)}</span>
                   )}
                 </div>
-                <ul className="rounded-card bg-card shadow-recipiente dark:ring-1 dark:ring-border">{items.map(renderPack)}</ul>
+                <ul className="rounded-card bg-card shadow-recipiente dark:ring-1 dark:ring-border">
+                  {here.map((row) => (
+                    <PackCard
+                      key={row.key}
+                      row={row}
+                      food={food}
+                      name={food.name}
+                      amount={foodAmount(group, food, row.items)}
+                      today={today}
+                      householdId={householdId}
+                      busy={busy.has(row.key)}
+                      finish={finish}
+                      reload={reload}
+                      toggle={
+                        single
+                          ? undefined
+                          : { expanded: openRow === row.key, onToggle: () => setExpanded(openRow === row.key ? null : row.key) }
+                      }
+                    />
+                  ))}
+                </ul>
               </section>
             )
           })}

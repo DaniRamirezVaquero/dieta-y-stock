@@ -296,18 +296,17 @@ export const StockFoodSkeleton = () => (
 export const StockItemSkeleton = () => (
   <Screen variant="stock-item">
     <TitleBars />
-    <FormCard fields={1}>
-      <div aria-hidden className="flex items-center justify-between gap-2">
-        <Bar className="h-4 w-14" />
-        <div className="w-56 max-w-[75%]">
-          <SegmentedSkeleton options={2} />
-        </div>
+    <Shell>
+      <div aria-hidden className="flex justify-between gap-2">
+        <Bar className="h-[22px] w-2/5" />
+        <Bar className="h-[22px] w-16" />
       </div>
-      <div aria-hidden className="flex gap-2 *:flex-1">
-        <ButtonShape />
-        <ButtonShape />
+      <div aria-hidden className="flex gap-1.5 *:h-14 *:flex-1">
+        {range(4).map((button) => (
+          <Block key={button} className="" />
+        ))}
       </div>
-    </FormCard>
+    </Shell>
   </Screen>
 )
 

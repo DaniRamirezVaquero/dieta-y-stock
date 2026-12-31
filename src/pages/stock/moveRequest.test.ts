@@ -14,7 +14,7 @@ const move = async (keep: boolean) => {
     result = await action()
     return true
   })
-  moveWithUndo(finish, { householdId: 'h', item, food: undefined, name: 'Pollo', to: 'fridge', options: { grams: 300, ...(keep ? { keep } : {}) } })
+  moveWithUndo(finish, { householdId: 'h', items: [item], food: undefined, name: 'Pollo', to: 'fridge', options: { grams: 300, ...(keep ? { keep } : {}) } })
   await vi.waitFor(() => expect(result).toBeDefined())
   return result
 }

@@ -59,13 +59,13 @@ describe('Stock › Hogar', () => {
     mocks.fetchDishes.mockResolvedValue(ok([]))
   })
 
-  it('el selector Alimentos / Hogar va bajo el buscador y Casa no pide sitio', async () => {
+  it('Hogar es un sitio más del selector', async () => {
     setup()
 
     expect(await screen.findByText('Agua mineral 1,5 L')).toBeInTheDocument()
-    expect(screen.getByRole('searchbox', { name: 'Buscar en Hogar' })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: '¿Tengo…?' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Hogar' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('button', { name: 'Nevera' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nevera' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.queryByText('Pechuga de pollo')).not.toBeInTheDocument()
   })
 
@@ -97,7 +97,7 @@ describe('Stock › Hogar', () => {
     setup()
     await screen.findByText('Agua mineral 1,5 L')
 
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar en Hogar' }), 'lej')
+    await user.type(screen.getByRole('searchbox', { name: '¿Tengo…?' }), 'lej')
 
     expect(screen.getByText('Lejía Estrella con detergente aroma limón')).toBeInTheDocument()
     expect(screen.queryByText('Agua mineral 1,5 L')).not.toBeInTheDocument()
@@ -111,7 +111,7 @@ describe('Stock › Hogar', () => {
     expect(screen.getByRole('link', { name: 'Ir a la compra' })).toHaveAttribute('href', '/compra')
   })
 
-  it('cambiar entre Alimentos y Hogar: en Alimentos no salen los productos de casa', async () => {
+  it('cambiar entre Hogar y un sitio: en los sitios no salen los productos de casa', async () => {
     const user = userEvent.setup()
     setup('/stock')
     await screen.findByRole('button', { name: 'Hogar' })
@@ -119,7 +119,7 @@ describe('Stock › Hogar', () => {
 
     await user.click(screen.getByRole('button', { name: 'Hogar' }))
     expect(await screen.findByText('Agua mineral 1,5 L')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Alimentos' }))
+    await user.click(screen.getByRole('button', { name: 'Nevera' }))
     expect(screen.queryByText('Agua mineral 1,5 L')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Nevera' })).toBeInTheDocument()
   })

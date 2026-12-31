@@ -1,12 +1,13 @@
+import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import { formatNumber } from '@/lib/nutrition'
 import { Button } from '@/components/ui/button'
-import { thawAmountDetail, thawAmountMain } from '@/lib/thawAmount'
-import { canMoveDirectly, moveThawReminder, thawAmountFor } from '@/lib/thawMove'
+import { thawAmountDetail, thawAmountFor, thawAmountMain } from '@/lib/thawAmount'
+import { canMoveDirectly, moveThawReminder } from '@/lib/thawMove'
 import type { ThawReminder } from '@/lib/thawReminders'
-import { stockLocationPath } from '@/routes/paths'
+import { dishPath, stockFoodPath, stockLocationPath } from '@/routes/paths'
 
 const MOVE_FAILED = 'No se ha podido pasar a la nevera. Prueba otra vez.'
 
@@ -55,10 +56,16 @@ export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
   return (
     <li className="flex flex-col gap-1.5 py-3">
       <div className="flex flex-col">
-        <span className="text-body font-[650]">
-          {reminder.name}
-          {cutLabel && ` (${cutLabel})`}
-        </span>
+        <Link
+          to={reminder.kind === 'food' ? stockFoodPath(reminder.id) : dishPath(reminder.id)}
+          className="inline-flex min-h-11 items-center justify-between gap-2 text-body font-[650] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+        >
+          <span className="min-w-0 break-words">
+            {reminder.name}
+            {cutLabel && ` (${cutLabel})`}
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
+        </Link>
         <span className="text-label text-muted-foreground">{when}</span>
       </div>
       {packs.length === 0 && reminder.cuts.length > 1 && (

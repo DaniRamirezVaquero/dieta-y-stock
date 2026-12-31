@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronRight, Plus } from 'lucide-react'
+import { CalendarClock, ChevronRight, Plus, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
@@ -8,7 +8,8 @@ import { dietPath, ROUTES } from '@/routes/paths'
 import { dayMonthText, daysLeftText, weekdayDayMonthText } from './planText'
 
 // Bajo el título: la dieta del día que se ve, que se abre.
-export function DietLine({ current, label }: { current: CurrentDiet; label: string }) {
+// `repeating`: acabó su vuelta y el aviso está cerrado; es lo único que queda de él.
+export function DietLine({ current, label, repeating }: { current: CurrentDiet; label: string; repeating?: boolean }) {
   return (
     <Link
       to={dietPath(current.diet.id)}
@@ -17,6 +18,7 @@ export function DietLine({ current, label }: { current: CurrentDiet; label: stri
       <span className="min-w-0">
         <b className="font-[650] text-foreground">{label}</b>, semana {current.week}
         {!current.over && `, hasta el ${dayMonthText(current.endsOn)}`}
+        {repeating && ' · repitiéndose'}
       </span>
       <ChevronRight className="size-4.5 shrink-0" strokeWidth={1.9} aria-hidden />
     </Link>
@@ -35,7 +37,7 @@ function ImportButton() {
 }
 
 // La dieta está a punto de acabar (o ya acabó su vuelta) y no hay otra importada.
-export function DietEndingCard({ current }: { current: CurrentDiet }) {
+export function DietEndingCard({ current, onDismiss }: { current: CurrentDiet; onDismiss: () => void }) {
   const day = weekdayDayMonthText(current.endsOn)
   return (
     <Card className="mb-3">
@@ -43,7 +45,7 @@ export function DietEndingCard({ current }: { current: CurrentDiet }) {
         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
           <CalendarClock className="size-5" strokeWidth={1.9} />
         </span>
-        <div className="flex min-w-0 flex-col gap-0.5 pt-0.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
           <p className="text-body font-[650]">
             La dieta {current.over ? 'acabó' : 'acaba'} el {day}
           </p>
@@ -52,6 +54,16 @@ export function DietEndingCard({ current }: { current: CurrentDiet }) {
             planificar y comprar la semana que viene.
           </p>
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="-mt-1 -mr-2 shrink-0 text-muted-foreground"
+          aria-label="Cerrar aviso"
+          onClick={onDismiss}
+        >
+          <X strokeWidth={1.9} aria-hidden />
+        </Button>
       </div>
       <ImportButton />
     </Card>

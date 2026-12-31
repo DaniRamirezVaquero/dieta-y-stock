@@ -39,7 +39,7 @@ export type ProposalLine = {
   ingredientIds?: string[]
   // Issue 244: lo que sale en vez de otro alimento que su dueño no come.
   replaces?: string
-  // Issue 290: alimento suelto de una opción sin plato. Se corrige en la tarjeta de su persona, como las
+  // Issue 290: alimento suelto de la opción. Se corrige en la tarjeta de su persona, como las
   // principales, y en «Sale del stock» solo se enseña.
   loose?: boolean
   // Issue 290: la cantidad (o parte de ella) es la estimación de un «a gusto» sin gramos en el plan.
@@ -241,14 +241,12 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
   people.forEach((person, index) => {
     const userId = person.member.userId
     const own = personEntry(entry, person, catalog)
-    // Issue 290: en una opción sin plato, lo suelto «a gusto» sale con sus gramos estimados (los que ya
-    // cuentan en los macros) para poder cambiarlo, quitarlo o corregirlos al confirmar. Con plato, como
-    // hasta ahora: ni sale ni se toca lo de la olla.
-    const dishless = !(own.option?.items ?? []).some((item) => item.dishId !== null)
+    // Issues 290 y 356: lo suelto de la opción, lleve o no plato al lado, se corrige en la tarjeta de su persona;
+    // si va «a gusto», sale con los gramos estimados (los que ya cuentan en los macros y en la compra).
     for (const line of fixedLines(own, catalog)) {
       const { dishId, foodId, replaces } = line
-      const estimated = line.grams === null && dishless && dishId === null ? line.estimatedG : null
-      const grams = line.grams ?? estimated
+      // estimatedG solo lo llevan los sueltos (dishLines lo deja en null).
+      const grams = line.grams ?? line.estimatedG
       if (line.isStaple || grams === null || (dishId !== null && covered.has(dishId))) continue
       const household = householdOf(line.unitName, line.unitGrams)
       // Solo las líneas de un plato van «para varios días» (la olla, de la primera persona) o a la tanda.
@@ -257,8 +255,8 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
         // Lo de cada ración de la tanda se suma persona a persona (addSaved).
       } else if (!(cooking && dishId !== null && dishId === batchDishId)) {
         totals.add('fixed', foodId, userId, grams, [userId], household, replaces, {
-          loose: dishless && dishId === null,
-          estimated: estimated !== null,
+          loose: dishId === null,
+          estimated: line.grams === null,
         })
       }
     }

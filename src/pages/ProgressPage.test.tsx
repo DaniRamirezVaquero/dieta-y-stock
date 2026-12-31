@@ -434,7 +434,7 @@ describe('MeasureDetailPage', () => {
   it('una medida desconocida vuelve a Progreso', async () => {
     setup('u1', '/mas/progreso/loquesea?persona=u1')
 
-    expect(await screen.findByRole('heading', { name: /Aún faltan datos/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Faltan pesajes recientes/ })).toBeInTheDocument()
   })
 
   describe('revisión y fotos (fase 43 C)', () => {

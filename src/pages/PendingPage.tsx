@@ -218,7 +218,7 @@ export function PendingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const handleMoved = (name: string) => {
-    setAnnouncement(`${name} pasado a la nevera.`)
+    setAnnouncement(`En la nevera: ${name}.`)
     if (day.status === 'ready') day.reload()
   }
   // «Ya lo saqué» de la notificación (?sacado=fecha).

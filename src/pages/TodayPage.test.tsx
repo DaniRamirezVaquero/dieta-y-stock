@@ -2174,3 +2174,12 @@ describe('TodayPage', () => {
     })
   })
 })
+
+describe('TodayPage con una fecha inválida en el enlace', () => {
+  it('lo dice y enseña hoy', async () => {
+    mocks.fetchDayData.mockResolvedValue({ data: null, error: null })
+    setup('/?dia=2026-13-40', 'mia')
+
+    expect(await screen.findByText('La fecha del enlace no es válida. Se muestra hoy.')).toBeInTheDocument()
+  })
+})

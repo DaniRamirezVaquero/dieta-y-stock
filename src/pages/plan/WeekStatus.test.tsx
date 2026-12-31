@@ -29,7 +29,7 @@ describe('OptionInfoLine', () => {
   it('dice qué falta', () => {
     const info: OptionInfo = { macros: macros(), stock: { state: 'missing', names: ['Pollo', 'Zanahoria'], main: true } }
     render(<OptionInfoLine info={info} userId="u1" />)
-    expect(screen.getByText(/Falta Pollo y 1 más/)).toBeInTheDocument()
+    expect(screen.getByText(/Falta pollo y 1 más/)).toBeInTheDocument()
   })
 
   it('dice de quien falta que es cada semana', () => {

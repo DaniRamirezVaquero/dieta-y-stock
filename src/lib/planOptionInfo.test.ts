@@ -113,8 +113,8 @@ expect(optionInfo(eaten, DAY, 'dinner', salmon, DAY).stock).toEqual({ state: 'ok
   })
 
   it('si hay algo pero no llega, dice cuántos gramos faltan', () => {
-    expect(stockText({ state: 'missing', names: ['Salmón'], main: true, shortG: 30 })).toBe('falta Salmón (30 g)')
-    expect(stockText({ state: 'missing', names: ['Salmón', 'Arroz'], main: true, shortG: 30 })).toBe('falta Salmón (30 g) y 1 más')
+    expect(stockText({ state: 'missing', names: ['Salmón'], main: true, shortG: 30 })).toBe('falta salmón (30 g)')
+    expect(stockText({ state: 'missing', names: ['Salmón', 'Arroz'], main: true, shortG: 30 })).toBe('falta salmón (30 g) y 1 más')
     expect(stockText({ state: 'near', names: ['Salmón'], shortG: 30 })).toBe('casi: faltan 30 g de salmón')
     expect(stockText({ state: 'near', names: ['Salmón'], shortG: 1 })).toBe('casi: falta 1 g de salmón')
     expect(stockText({ state: 'near', names: ['Salmón', 'Arroz'], shortG: 30 })).toBe('casi: faltan 30 g de salmón y 1 más')

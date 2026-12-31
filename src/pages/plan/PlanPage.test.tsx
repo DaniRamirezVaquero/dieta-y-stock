@@ -426,7 +426,7 @@ describe('PlanPage elegir opción y fuera', () => {
 
 describe('PlanPage opción por persona', () => {
   const lunchCard = async () => cardOf(await screen.findByRole('group', { name: 'Almuerzo del Lunes 2 nov' }))
-  const splitButton = (card: HTMLElement) => within(card).queryByRole('button', { name: 'Distinta para cada uno' })
+  const splitButton = (card: HTMLElement) => within(card).queryByRole('button', { name: 'Elegir una para cada uno' })
   const optionsOf = (card: HTMLElement, name: string) => within(card).getByRole('group', { name: new RegExp(`^Opción de ${name}`) })
   const own = { date: MONDAY, meal: 'lunch' as const, userId: 'u2', optionId: 'o-ensalada' }
 
@@ -537,7 +537,7 @@ describe('PlanPage opción por persona', () => {
     diets = [diet('d', MONDAY, [slot('s-one', 'lunch', null, null, [option('o-solo', 'Solo')])])]
     setup()
     await screen.findAllByText('Solo')
-    expect(screen.queryByRole('button', { name: 'Distinta para cada uno' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Elegir una para cada uno' })).not.toBeInTheDocument()
   })
 
   it('avisa de quién sale de la tanda ese día', async () => {
@@ -1009,7 +1009,7 @@ describe('PlanPage «Para toda la semana»', () => {
   const chosenToday: PlanRecords = { ...EMPTY, choices: [{ date: MONDAY, meal: 'breakfast', optionId: 'o-yogur' }] }
   const whole = (user: User) => pickFromMenu(user, MENU, WHOLE)
 
-  it('está en el «⋯» de la tarjeta, junto a «Añadir opción»; no hay botones anchos y la fila inferior solo trae «Distinta para cada uno»', async () => {
+  it('está en el «⋯» de la tarjeta, junto a «Añadir opción»; no hay botones anchos y la fila inferior solo trae «Elegir una para cada uno»', async () => {
     records = chosenToday
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Yogur' })
@@ -1024,7 +1024,7 @@ describe('PlanPage «Para toda la semana»', () => {
       'Para toda la semana «Yogur»',
       'Añadir opción',
     ])
-    expect(within(card).getByRole('button', { name: 'Distinta para cada uno' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Elegir una para cada uno' })).toBeInTheDocument()
   })
 
   it('pone la opción en los demás días y lo dice en un aviso flotante con Deshacer', async () => {
@@ -1565,7 +1565,7 @@ describe('PlanPage cantidades por opción', () => {
     const yogur = within(snack).getByText('Yogur').closest('label')!
     const carrot = within(snack).getByText('Zanahoria').closest('label')!
     await waitFor(() => expect(yogur).toHaveTextContent(/\d+ g proteína · \d+ kcal/))
-    expect(yogur).toHaveTextContent(/Falta Yogur natural/)
+    expect(yogur).toHaveTextContent(/Falta yogur natural/)
     expect(yogur).not.toHaveTextContent('Muy baja')
     expect(carrot).toHaveTextContent('Muy baja en proteína')
     // La muy baja (la del turno de hoy) se puede dejar y la otra elegir, igual que sin avisos.

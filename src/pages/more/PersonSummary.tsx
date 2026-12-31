@@ -41,7 +41,7 @@ export function PrivateSummary({ member }: { member: Member }) {
   )
 }
 
-export function PersonSummary({ member, profile, measurements, activity, periods, today, canEdit }: {
+export function PersonSummary({ own, member, profile, measurements, activity, periods, today, canEdit }: {
   member: Member
   profile: Profile | null
   measurements: Measurement[]
@@ -49,9 +49,10 @@ export function PersonSummary({ member, profile, measurements, activity, periods
   periods: TargetPeriod[]
   today: string
   canEdit: boolean
+  own: boolean
 }) {
   const now = new Date(`${today}T12:00:00`)
-  const view = buildProgressView(profile, measurements, activity, periods, today, now)
+  const view = buildProgressView(profile, measurements, activity, periods, today, now, own)
   const latest = view.series.at(-1)
   // La misma cifra y el mismo veredicto que «Progreso»: aquí no se decide nada por cuenta propia.
   const { rate, verdict } = view
@@ -98,14 +99,14 @@ export function PersonSummary({ member, profile, measurements, activity, periods
                   <span><b className="text-foreground">G</b> {target.target.fatG} g</span>
                   <span><b className="text-foreground">H</b> {target.target.carbsG} g</span>
                 </div>
-              ) : <p className="mt-1 text-label text-muted-foreground">{target.status === 'missingProfile' ? 'Completa tu perfil para calcular el objetivo.' : 'Añade una medida para calcular el objetivo.'}</p>}
+              ) : <p className="mt-1 text-label text-muted-foreground">{target.status === 'missingProfile' ? own ? 'Completa tu perfil para calcular el objetivo.' : 'Falta completar el perfil para calcular el objetivo.' : 'Añade una medida para calcular el objetivo.'}</p>}
             </div>
             {nextReview && <p className="mt-3 flex flex-wrap items-center gap-1.5 text-label text-muted-foreground"><CalendarCheck aria-hidden className="size-4 shrink-0" />Próxima revisión: <b className="font-[650] text-foreground">{reviewLabel}</b>{daysToReview !== null && <span className="rounded-full bg-secondary px-2 py-1 tabular-nums">{daysToReview === 0 ? 'hoy' : daysToReview > 0 ? `en ${daysToReview} ${daysToReview === 1 ? 'día' : 'días'}` : `hace ${Math.abs(daysToReview)} días`}</span>}</p>}
           </>
         ) : (
           <div className="mt-3">
             <p className="text-title">Aún no hay peso</p>
-            <p className="mt-1 text-body text-muted-foreground">{profile ? 'Con la primera medida calculamos el objetivo diario y empezamos a ver la tendencia.' : 'Rellena el perfil y apunta un peso para tener objetivo y ver la tendencia.'}</p>
+            <p className="mt-1 text-body text-muted-foreground">{profile ? 'Con la primera medida calculamos el objetivo diario y empezamos a ver la tendencia.' : own ? 'Rellena el perfil y apunta un peso para tener objetivo y ver la tendencia.' : 'Con el perfil y un peso habrá objetivo y tendencia.'}</p>
             <p className="mt-3 flex items-center gap-1.5 text-label text-muted-foreground"><CalendarCheck aria-hidden className="size-4" />Próxima revisión: <b className="font-[650] text-foreground">sin fecha</b></p>
           </div>
         )}

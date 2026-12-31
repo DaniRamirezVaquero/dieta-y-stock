@@ -36,7 +36,7 @@ export function useThawDone({ householdId, date, today, reminders, onDone }: Inp
       }
       const rest = due.length - moved.length
       if (rest === 0) await cancelNotice(`thaw-${date}`)
-      const done = moved.length > 0 ? `${listed(moved)} pasado a la nevera.` : ''
+      const done = moved.length > 0 ? `En la nevera: ${listed(moved)}.` : ''
       onDone([done, rest > 0 ? THAW_DONE_CHOOSE : ''].filter(Boolean).join(' '))
     })()
   }, [householdId, date, today, reminders, onDone])

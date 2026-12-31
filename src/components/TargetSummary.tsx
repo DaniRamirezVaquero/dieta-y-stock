@@ -67,8 +67,8 @@ type TargetBreakdownProps = {
 const NBSP = ' '
 
 export const ACTIVITY_UNAVAILABLE_TEXT = 'No se ha podido cargar tu actividad: se usa el nivel'
-export const insufficientText = (days: number, level: string): string =>
-  `Solo ${days} de los últimos ${ACTIVITY_WINDOW_DAYS} días tienen actividad válida (hacen falta ${ACTIVITY_MIN_DAYS}): se usa tu nivel «${level}».`
+export const insufficientText = (days: number, level: string, own = true): string =>
+  `Solo ${days} de los últimos ${ACTIVITY_WINDOW_DAYS} días tienen actividad válida (hacen falta ${ACTIVITY_MIN_DAYS}): se usa ${own ? 'tu' : 'su'} nivel «${level}».`
 export const staleActivityText = (days: number): string =>
   `Actividad de hace ${days} días: abre Mi Fitness para sincronizar.`
 
@@ -106,25 +106,27 @@ export function formulaTokens({ target, activityLevel, goalAdjustmentPct, kcalCo
 }
 
 // «−20 % sobre tu gasto · ritmo estimado 0,55 %/semana», o la pauta de la etapa.
-export function adjustmentText({ target, goalAdjustmentPct, mode, periodName }: TargetBreakdownProps): string {
+export function adjustmentText({ target, goalAdjustmentPct, mode, periodName, ownProfile = true }: TargetBreakdownProps): string {
+  const your = ownProfile ? 'tu' : 'su'
   const digits = mode === 'recommended' && !periodName ? 0 : 1
   const rounded = Number(goalAdjustmentPct.toFixed(digits))
   const pct = rounded === 0 ? 'Sin ajuste' : `${rounded < 0 ? '−' : '+'}${formatDecimal(Math.abs(rounded), digits)}${NBSP}%`
-  if (periodName) return `Manda la pauta de tu nutricionista: ${pct.toLowerCase()} sobre tu gasto`
+  if (periodName) return `Manda la pauta de ${your} nutricionista: ${pct.toLowerCase()} sobre ${your} gasto`
   const pace = target.weightKg ? Math.abs(paceOf(target.tdeeKcal, target.kcal, target.weightKg)) : 0
   const paceText = pace >= 0.005 ? ` · ritmo estimado ${formatDecimal(pace, 2)}${NBSP}%/semana` : ''
-  return `${pct} sobre tu gasto${paceText}`
+  return `${pct} sobre ${your} gasto${paceText}`
 }
 
 // De dónde sale la basal y, si la actividad se midió, de cuántos días. El peso es el de tendencia a la fecha de la última
 // medida, no el de esa medida: se dice, para que la masa magra cuadre.
-export function basalSource({ target, measuredOn, bodyFatOn }: TargetBreakdownProps): string {
+export function basalSource({ target, measuredOn, bodyFatOn, ownProfile = true }: TargetBreakdownProps): string {
+  const your = ownProfile ? 'tu' : 'su'
   const day = formatDayRecent(measuredOn, todayISO())
   const fatDay = formatDayRecent(bodyFatOn ?? measuredOn, todayISO())
-  const weight = target.weightKg ? `tu peso de tendencia (${formatDecimal(target.weightKg)} kg el ${day})` : `tu peso (medida del ${day})`
+  const weight = target.weightKg ? `${your} peso de tendencia (${formatDecimal(target.weightKg)} kg el ${day})` : `${your} peso (medida del ${day})`
   const basal =
     target.method === 'katch_mcardle' && target.leanMassKg !== null
-      ? `Basal por tu masa magra de ${formatDecimal(target.leanMassKg)} kg: sale de ${weight} y del % de grasa del ${fatDay}.`
+      ? `Basal por ${your} masa magra de ${formatDecimal(target.leanMassKg)} kg: sale de ${weight} y del % de grasa del ${fatDay}.`
       : `Sin % de grasa: basal estimada con altura, edad y ${weight}.`
   if (target.activity.source !== 'measured') return basal
   const { days, discarded } = target.activity
@@ -234,6 +236,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
   const belowBasal = !recommended && target.kcal < target.bmrKcal
   const [open, setOpen] = useState(false)
   const stepsId = useId()
+  const your = ownProfile ? 'tu' : 'su'
 
   return (
     <Card>
@@ -265,8 +268,8 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         <div role="status" className={WARNING_BOX}>
           <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
           <p>
-            <strong>Por debajo de tu basal.</strong> Son {formatDecimal(target.bmrKcal - target.kcal, 0)} kcal menos de las{' '}
-            {formatDecimal(target.bmrKcal, 0)} que gasta tu cuerpo en reposo. Coméntalo con tu nutricionista{periodName ? '' : ' o recorta menos'}.
+            <strong>Por debajo de {your} basal.</strong> Son {formatDecimal(target.bmrKcal - target.kcal, 0)} kcal menos de las{' '}
+            {formatDecimal(target.bmrKcal, 0)} que gasta {your} cuerpo en reposo. {ownProfile ? 'Coméntalo con tu' : 'Conviene comentarlo con el'} nutricionista{periodName ? '' : ownProfile ? ' o recorta menos' : ' o recortar menos'}.
           </p>
         </div>
       )}
@@ -274,7 +277,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         <div role="status" className={WARNING_BOX}>
           <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
           <p>
-            <strong>Pocos hidratos</strong>: {target.carbsG} g al día, por debajo de lo habitual si entrenas. Coméntalo con tu nutricionista.
+            <strong>Pocos hidratos</strong>: {target.carbsG} g al día, por debajo de lo habitual si {ownProfile ? 'entrenas. Coméntalo con tu' : 'entrena. Conviene comentarlo con el'} nutricionista.
           </p>
         </div>
       )}
@@ -304,7 +307,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
       {correction}
       {periodName && (
         <StageNotice endsOn={periodEndsOn}>
-          {comparisonKcal !== undefined && `Después vuelve tu perfil: unas ${formatDecimal(comparisonKcal, 0)} kcal.`}
+          {comparisonKcal !== undefined && `Después vuelve ${your} perfil: unas ${formatDecimal(comparisonKcal, 0)} kcal.`}
         </StageNotice>
       )}
       {action}
@@ -346,7 +349,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
       )}
       {target.activity.source === 'insufficient' && (
         <p role="status" className="text-label tabular-nums text-muted-foreground">
-          {insufficientText(target.activity.days, ACTIVITY_LEVEL_LABEL[props.activityLevel])}{' '}
+          {insufficientText(target.activity.days, ACTIVITY_LEVEL_LABEL[props.activityLevel], ownProfile)}{' '}
           {ownProfile && (
             <Link to={ROUTES.health} state={fromHere} className="text-primary underline">
               Ver Salud
@@ -358,7 +361,9 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         target.activity.lastDay !== null &&
         daysBetween(target.activity.lastDay, todayISO()) > ACTIVITY_STALE_NOTICE_DAYS && (
           <p role="status" className="text-label tabular-nums text-muted-foreground">
-            {staleActivityText(daysBetween(target.activity.lastDay, todayISO()))}{' '}
+            {ownProfile
+              ? staleActivityText(daysBetween(target.activity.lastDay, todayISO()))
+              : `Actividad de hace ${daysBetween(target.activity.lastDay, todayISO())} días.`}{' '}
             {ownProfile && (
               <Link to={ROUTES.health} state={fromHere} className="text-primary underline">
                 Ver Salud
@@ -387,7 +392,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         </p>
       )}
       <p className="text-label font-normal text-muted-foreground">
-        Es una orientación: manda la pauta de tu nutricionista.
+        Es una orientación: manda la pauta de {your} nutricionista.
       </p>
     </Card>
   )

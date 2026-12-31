@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { BackLink } from '@/components/BackLink'
 import { useAuth } from '@/auth/useAuth'
@@ -132,10 +132,9 @@ function PhotoView({ photo, measurements, measurement, today, onLinked, onClose,
   )
 }
 
-type SlotProps = { photo: ProgressPhoto | null; measurement: Measurement | null; today: string; onOpen: (photo: ProgressPhoto) => void }
+type SlotProps = { photo: ProgressPhoto; measurement: Measurement | null; today: string; onOpen: (photo: ProgressPhoto) => void }
 
 function ComparisonPhoto({ photo, measurement, today, onOpen }: SlotProps) {
-  if (!photo) return <div className="flex aspect-[3/4] items-center justify-center rounded-card bg-secondary p-2 text-center text-label font-normal text-muted-foreground dark:bg-border">Sin foto</div>
   const summary = measurementSummary(measurement)
   return (
     <figure className="flex min-w-0 flex-col gap-1.5">
@@ -155,12 +154,26 @@ type LooseProps = {
   userId: string
   today: string
   measurements: Measurement[]
+  saves: number
   onSaved: (photo: ProgressPhoto) => void
   onLinked: (photo: ProgressPhoto) => void
 }
 
+// Miniatura de lo que se acaba de guardar, para verlo sin moverse del formulario.
+function SavedPhoto({ photo, today, children }: { photo: ProgressPhoto; today: string; children?: React.ReactNode }) {
+  const name = `${POSE_LABEL[photo.pose]} · ${formatDayRecent(photo.takenOn, today)}`
+  return (
+    <div className="flex items-center gap-3">
+      <PhotoImage path={photo.storagePath} alt={`Foto guardada: ${name}`} className="aspect-[3/4] w-16 shrink-0 rounded-inner" />
+      <p className="min-w-0 text-body">
+        <b className="tabular-nums">{name}</b> guardada.{children}
+      </p>
+    </div>
+  )
+}
+
 // «Foto suelta»: postura y fecha (hoy por defecto); al guardarla ofrece vincularla a las medidas más cercanas.
-function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinked }: LooseProps) {
+function LoosePhoto({ householdId, userId, today, measurements, saves, onSaved, onLinked }: LooseProps) {
   const [pose, setPose] = useState<Pose>('front')
   const [day, setDay] = useState(today)
   const [busy, setBusy] = useState(false)
@@ -169,6 +182,11 @@ function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinke
   const [other, setOther] = useState(false)
   const [chosen, setChosen] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  const confirmation = useRef<HTMLDivElement>(null)
+  // Lo recién guardado puede quedar bajo el borde de la pantalla: se lleva a la vista una vez.
+  useEffect(() => {
+    if (saved) confirmation.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [saved])
   const dayErrorId = useId()
   const dayProblem = photoDayProblem(day, today)
   const proposal = saved ? nearestMeasurement(measurements, saved.takenOn) : null
@@ -241,21 +259,16 @@ function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinke
         </p>
       )}
       {saved?.measurementId && (
-        <p className="border-t border-border pt-3 text-body" aria-live="polite">
-          <b>
-            {POSE_LABEL[saved.pose]} · {formatDayRecent(saved.takenOn, today)}
-          </b>{' '}
-          guardada. Sigue vinculada a las medidas{linked ? ` del ${formatDayRecent(linked.measuredOn, today)}` : ' que tenía'}.
-        </p>
+        <div ref={confirmation} className="scroll-mb-24 border-t border-border pt-3" aria-live="polite">
+          <SavedPhoto key={saves} photo={saved} today={today}>
+            {' '}
+            Sigue vinculada a las medidas{linked ? ` del ${formatDayRecent(linked.measuredOn, today)}` : ' que tenía'}.
+          </SavedPhoto>
+        </div>
       )}
       {saved && !saved.measurementId && (
-        <div className="flex flex-col gap-2 border-t border-border pt-3" aria-live="polite">
-          <p className="text-body">
-            <b>
-              {POSE_LABEL[saved.pose]} · {formatDayRecent(saved.takenOn, today)}
-            </b>{' '}
-            guardada.
-          </p>
+        <div ref={confirmation} className="flex scroll-mb-24 flex-col gap-2 border-t border-border pt-3" aria-live="polite">
+          <SavedPhoto key={saves} photo={saved} today={today} />
           {proposal ? (
             <p className="text-label font-normal text-muted-foreground">
               ¿La vinculamos a las medidas del {formatDayRecent(proposal.measuredOn, today)}? Es el conjunto más cercano.
@@ -305,6 +318,8 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
   const [afterDay, setAfterDay] = useState<string | null>(initialDay)
   const [adding, setAdding] = useState(photos.length === 0)
   const [viewing, setViewing] = useState<ProgressPhoto | null>(null)
+  // Sustituir una foto reutiliza su ruta: al subir se vuelven a pedir las imágenes.
+  const [saves, setSaves] = useState(0)
   const measurementById = useMemo(() => new Map(measurements.map((item) => [item.id, item])), [measurements])
   const days = daysWithPose(photos, pose)
   // Se parte de la elegida (o la más reciente) y la elegida (o la anterior a esa) y se ordenan por fecha: así tampoco
@@ -333,6 +348,15 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
   })
 
   const updatePhoto = (photo: ProgressPhoto) => changePhotos((current) => current.map((item) => (item.id === photo.id ? photo : item)))
+
+  // La comparación pasa a la postura y la fecha de lo recién subido.
+  function showSaved(photo: ProgressPhoto) {
+    changePhotos((current) => [...current.filter((item) => item.id !== photo.id), photo])
+    setPose(photo.pose)
+    setBeforeDay(null)
+    setAfterDay(photo.takenOn)
+    setSaves((current) => current + 1)
+  }
 
   async function handleDelete(photo: ProgressPhoto): Promise<string | null> {
     const { error } = await deletePhoto(photo)
@@ -363,8 +387,14 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <ComparisonPhoto photo={photoBefore} measurement={mBefore} today={today} onOpen={setViewing} />
-              <ComparisonPhoto photo={photoAfter} measurement={mAfter} today={today} onOpen={setViewing} />
+              {[photoBefore, photoAfter].map(
+                (photo) => photo && <ComparisonPhoto key={`${photo.id}-${saves}`} photo={photo} measurement={measureOf(photo)} today={today} onOpen={setViewing} />,
+              )}
+              {days.length === 1 && (
+                <p className="flex aspect-[3/4] items-center justify-center rounded-card bg-secondary p-3 text-center text-label font-normal text-muted-foreground dark:bg-border">
+                  Para comparar falta una foto de {POSE_LABEL[pose].toLowerCase()} de otro día.
+                </p>
+              )}
             </div>
             {days.length > 1 && (
               <div className="grid grid-cols-2 gap-3">
@@ -397,7 +427,8 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
               userId={userId}
               today={today}
               measurements={measurements}
-              onSaved={(photo) => changePhotos((current) => [...current.filter((item) => item.id !== photo.id), photo])}
+              saves={saves}
+              onSaved={showSaved}
               onLinked={updatePhoto}
             />
           </>

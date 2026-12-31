@@ -225,7 +225,14 @@ export function StockFoodPage() {
       >
         {hasPanel && (
           <>
-            {weighed && <UsePackForm food={food} busy={working} onUse={(grams, unit) => use(item, grams, unit)} />}
+            {weighed && (
+              <UsePackForm
+                food={food}
+                busy={working}
+                pack={{ grams: item.quantity, amount: foodAmountText(group, food, [item]), several: left !== null, opened: item.openedOn !== null }}
+                onUse={(grams, unit) => use(item, grams, unit)}
+              />
+            )}
             {days}
             {byPack && householdId && (
               <ConfirmFinish

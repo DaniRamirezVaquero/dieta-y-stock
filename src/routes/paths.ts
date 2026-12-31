@@ -1,4 +1,5 @@
 import type { StorageLocation } from '@/lib/catalogLabels'
+import { mondayOf } from '@/lib/dates'
 import type { MealType } from '@/lib/dietLabels'
 import type { ListScope } from '@/lib/shoppingRange'
 
@@ -88,6 +89,9 @@ export const dietChoicesPath = (id: string) => `${dietPath(id)}/opciones`
 // «Plan» en una semana y, con `dishId`, la revisión de la tanda de ese plato.
 export const planPath = (monday: string, dishId?: string) =>
   `${ROUTES.plan}?semana=${monday}${dishId ? `&tanda=${dishId}` : ''}`
+// «Plan» con ese día a la vista y, con `meal`, esa comida.
+export const planDayPath = (date: string, meal?: MealType | null) =>
+  `${ROUTES.plan}?semana=${mondayOf(date)}&dia=${date}${meal ? `&comida=${meal}` : ''}`
 // Herramientas de la semana (ausencias, reglas, rotación de la dieta, copiar), con una abierta si se indica.
 export type WeekTool = 'fuera' | 'reglas' | 'rotacion' | 'copiar'
 export const OPEN_PARAM = 'abrir'

@@ -56,3 +56,4 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 - «Poner en la dieta en lugar de…» (`replace_diet_food`, no toca stock). Las funciones de RPC no empiezan por `use` (regla de hooks): `spendStockItem`.
 - Un envase abierto del congelador no avisa si lo de fuera cubre lo pendiente.
 - Cabecera de Stock (#233): solo «+»; «Repasar» y «Ticket» van bajo el buscador.
+- **En qué comidas se gasta (#359):** fila plegable en la tarjeta del total (`FoodUsesFold`, `?gastos=1`). Cálculo puro en `foodUses.ts` sobre `lines` de `computeNeeds` (cada aportación suelta; no toca `uses`, lo de la compra) y los datos de `loadShoppingStatic` en alcance «semana»: cuenta de hoy al domingo; de la compra del lunes a hoy + 7 va aparte. Sobra/falta solo en lo que se pesa. Las filas (`FoodUseRow`) llevan a `planDayPath` (`?dia=&comida=`).

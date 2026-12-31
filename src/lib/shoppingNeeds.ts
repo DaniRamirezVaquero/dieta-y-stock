@@ -5,6 +5,7 @@ import { dishOf } from '@/lib/foodExclusions'
 import { additionsOf, replacesShake } from '@/lib/mealAdditionsView'
 import type { MealType } from '@/lib/dietLabels'
 import { mondayOf } from '@/lib/dates'
+import { extraTitle } from '@/lib/extraMeals'
 import type { CookingBatch } from '@/lib/planResolve'
 
 export type PersonWithoutTarget = { userId: string; name: string }
@@ -34,6 +35,23 @@ export type FoodNeed = {
   firstDate: string | null
   // De qué comidas sale (en el total y en cada semana); las de «a gusto» no llevan gramos y no entran.
   uses: NeedUse[]
+}
+// Cada aportación suelta a una necesidad, sin agrupar (issue 359: en qué comidas se gasta un alimento). No la usa la
+// compra: va aparte de `uses` para no cambiar lo que ella enseña.
+export type NeedLine = {
+  foodId: string
+  // El día de la comida (no el de cocinar).
+  date: string
+  // null = comida puntual.
+  meal: MealType | null
+  // Plato u opción; null = batido.
+  dishName: string | null
+  // null = «a gusto».
+  grams: number | null
+  // null = lo de la olla común, sin repartir.
+  userId: string | null
+  batch?: CookingBatch
+  replaces?: string
 }
 export type CoveredMeal = { date: string; meal: MealType; dishId: string }
 export type NeedsResult = {
@@ -118,7 +136,8 @@ class Accumulator {
 // tanda ni las principales de sus platos en las comidas pendientes. Quien ya tiene la comida apuntada
 // (`view.confirmations`) no pide nada: lo suyo ya salió del stock; y la olla de un plato que alguien ya sacó,
 // tampoco se pide para quien falta.
-export function computeNeeds({ days, batches, prepared, today, from = today, until }: NeedsInput): NeedsResult & { preparedLeft: Map<string, number> } {
+export function computeNeeds({ days, batches, prepared, today, from = today, until }: NeedsInput): NeedsResult & { preparedLeft: Map<string, number>; lines: NeedLine[] } {
+  const detail_lines: NeedLine[] = []
   const acc = new Accumulator()
   const servingsLeft = new Map(prepared)
   const coveredMeals: CoveredMeal[] = []
@@ -164,6 +183,7 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
         const isShake = addition.kind === 'shake'
         const name = isShake ? null : (view.catalog.foods.get(addition.foodId)?.name ?? null)
         acc.add(addition.foodId, grams, date, { meal: entry.meal, dishName: name, added: true }, isShake ? 'shake' : undefined)
+        detail_lines.push({ foodId: addition.foodId, date, meal: entry.meal, dishName: isShake ? null : 'Añadido', grams, userId: person.member.userId })
       }
     }
   }
@@ -197,7 +217,11 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
           withoutTarget.push({ userId: person.member.userId, name: person.member.displayName })
         }
         // Sin objetivo no hay gramos, pero un suelto con papel sigue haciendo falta: va sin cantidad.
-        for (const item of own.option?.items ?? []) if (item.mainRole && item.foodId && !isAfter(date)) acc.markToTaste(item.foodId, date)
+        for (const item of own.option?.items ?? []) {
+          if (!item.mainRole || !item.foodId || isAfter(date)) continue
+          acc.markToTaste(item.foodId, date)
+          detail_lines.push({ foodId: item.foodId, date, meal: entry.meal, dishName: entry.option.name, grams: null, userId: person.member.userId })
+        }
         continue
       }
       for (const main of person.portions.meals[entry.meal]?.mains ?? []) {
@@ -206,9 +230,13 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
         const batch = batchOfDish(dishId)
         if (!counts(date, batch)) continue
         acc.add(main.foodId, main.grams, date, { meal: entry.meal, dishName: dishName(dishId), prep: prepOf(own, dishId, main.foodId), ...replacing(main.replaces, person.member.userId) }, batch ? 'batch' : undefined, true, batch?.cookOn)
+        detail_lines.push({ foodId: main.foodId, date, meal: entry.meal, dishName: dishName(dishId), grams: main.grams, userId: person.member.userId, batch, replaces: main.replaces })
       }
       const shake = person.portions.shake
-      if (shake && shake.meal === entry.meal && !isAfter(date)) acc.add(shake.foodId, shake.grams, date, { meal: entry.meal, dishName: null }, 'shake')
+      if (shake && shake.meal === entry.meal && !isAfter(date)) {
+        acc.add(shake.foodId, shake.grams, date, { meal: entry.meal, dishName: null }, 'shake')
+        detail_lines.push({ foodId: shake.foodId, date, meal: entry.meal, dishName: null, grams: shake.grams, userId: person.member.userId })
+      }
     }
 
     // Lo de la olla es común a quienes comen la opción (foodExclusionsDay.ts); lo demás, persona a persona.
@@ -220,9 +248,14 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
     for (const { line, own, userId } of lines) {
       if (line.alwaysAtHome || (line.dishId !== null && coveredDishes.has(line.dishId))) continue
       if (line.basis === 'batch' && potsOut.has(line.dishId)) continue
+      // Para `lines`: de quién es (lo de la olla, de nadie) y a qué sustituye.
+      const detail = { foodId: line.foodId, date, meal: entry.meal, dishName: dishName(line.dishId), userId: line.basis === 'batch' ? null : userId, replaces: line.basis === 'batch' ? undefined : line.replaces }
       if (line.isStaple || line.grams === null) {
         const pot = line.basis === 'batch' ? batchOfDish(line.dishId) : undefined
-        if (counts(date, pot)) acc.markToTaste(line.foodId, pot?.cookOn ?? date)
+        if (counts(date, pot)) {
+          acc.markToTaste(line.foodId, pot?.cookOn ?? date)
+          detail_lines.push({ ...detail, grams: null, batch: pot })
+        }
         continue
       }
       const use = {
@@ -238,14 +271,19 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
         if (batchesSeen.has(key)) continue
         batchesSeen.add(key)
         acc.add(line.foodId, line.grams, date, use, 'batch', false, batch.cookOn)
+        detail_lines.push({ ...detail, grams: line.grams, batch })
       } else if (line.basis === 'batch') {
         // Dos opciones de la misma comida con el mismo plato comparten la olla.
         const pot = `${date}|${entry.meal}|${line.dishId}`
         const owner = pots.get(pot) ?? entry.option.id
         pots.set(pot, owner)
-        if (owner === entry.option.id) acc.add(line.foodId, line.grams, date, use)
+        if (owner === entry.option.id) {
+          acc.add(line.foodId, line.grams, date, use)
+          detail_lines.push({ ...detail, grams: line.grams })
+        }
       } else {
         acc.add(line.foodId, line.grams, date, use)
+        detail_lines.push({ ...detail, grams: line.grams })
       }
     }
   }
@@ -257,9 +295,12 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
       if (extra.date !== date || extra.away) continue
       for (const person of extra.people) {
         if (person.source !== 'foods' || person.confirmedAt !== null) continue
-        for (const item of person.items) acc.addExtra(item.foodId, item.grams, date)
+        for (const item of person.items) {
+          acc.addExtra(item.foodId, item.grams, date)
+          detail_lines.push({ foodId: item.foodId, date, meal: null, dishName: extraTitle(extra), grams: item.grams, userId: person.userId })
+        }
       }
     }
   }
-  return { needs: acc.needs, byWeek: acc.byWeek, coveredMeals, peopleWithoutTarget: withoutTarget, preparedLeft: servingsLeft }
+  return { needs: acc.needs, byWeek: acc.byWeek, coveredMeals, peopleWithoutTarget: withoutTarget, preparedLeft: servingsLeft, lines: detail_lines }
 }

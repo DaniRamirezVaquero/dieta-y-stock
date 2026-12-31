@@ -148,6 +148,14 @@ afterEach(() => {
 })
 
 describe('PlanPage carga', () => {
+  it('con ?dia= abre ese día y con ?comida= baja hasta esa comida', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    setup(`/plan?semana=${MONDAY}&dia=2026-11-05&comida=lunch`)
+    expect(await screen.findByRole('heading', { level: 2, name: /Jueves 5/ })).toBeInTheDocument()
+    await waitFor(() => expect(scroll).toHaveBeenCalled())
+  })
+
   it('muestra la semana, la dieta y las comidas del día', async () => {
     setup()
     expect(await screen.findByRole('radio', { name: 'Tostada' })).toBeInTheDocument()

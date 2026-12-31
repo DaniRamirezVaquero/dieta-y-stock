@@ -62,7 +62,7 @@ export function PlanPage() {
   // Recién marcado en «Fuera varios días»: se abre su primer día, con el bloque y «Deshacer».
   const [marked] = useState(() => (location.state as { marked?: MarkedAway } | null)?.marked)
   // Al entrar directo en «Nueva opción» (recarga), se vuelve al día de esa comida.
-  const [selectedDate, setSelectedDate] = useState(() => marked?.from ?? params.get('opcion')?.split('.')[0] ?? today)
+  const [selectedDate, setSelectedDate] = useState(() => marked?.from ?? params.get('opcion')?.split('.')[0] ?? params.get('dia') ?? today)
   const [reloads, setReloads] = useState(0)
 
   const dayHeading = useRef<HTMLHeadingElement>(null)
@@ -122,6 +122,15 @@ export function PlanPage() {
     })
 
   const current = week?.monday === monday ? week : null
+  // Al llegar desde «en qué comidas se gasta» (?comida=), la primera vez que hay semana se baja hasta ella.
+  const targetMeal = params.get('comida')
+  const scrolled = useRef(false)
+  const hasWeek = current !== null
+  useEffect(() => {
+    if (!targetMeal || !hasWeek || scrolled.current) return
+    scrolled.current = true
+    document.querySelector(`[data-meal="${CSS.escape(targetMeal)}"]`)?.scrollIntoView?.({ block: 'start' })
+  }, [targetMeal, hasWeek])
   const actions = usePlanActions({ householdId, current, setWeek, reload })
   const viewerId = auth.status === 'signedIn' ? auth.session.user.id : undefined
   const own = useOwnOption({
@@ -340,9 +349,8 @@ export function PlanPage() {
                   today,
                   { foods: current.foodNames ?? new Map(), dishes: current.dishes },
                 )
-                return done ? (
+                const card = done ? (
                   <DoneMealCard
-                    key={meal.meal}
                     meal={meal}
                     people={current.people}
                     done={done}
@@ -356,7 +364,6 @@ export function PlanPage() {
                   />
                 ) : (
                 <PlanMealCard
-                  key={meal.meal}
                   meal={meal}
                   people={current.people}
                   busy={actions.busyKeys.includes(mealKey(meal))}
@@ -379,6 +386,11 @@ export function PlanPage() {
                     ?.filter((entry) => entry.date === meal.date && entry.meal === meal.meal)
                     .map((entry) => entry.userId)}
                 />
+                )
+                return (
+                  <div key={meal.meal} data-meal={meal.meal} className="scroll-mt-4">
+                    {card}
+                  </div>
                 )
               })
             ) : null}

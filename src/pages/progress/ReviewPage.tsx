@@ -14,9 +14,10 @@ import { parseDecimal } from '@/lib/decimal'
 import { GIRTH_FIELDS, type GirthKey } from '@/lib/girths'
 import { formatNumber } from '@/lib/nutrition'
 import { compressImage } from '@/lib/imageCompress'
-import { saveMeasurement, saveNextReview, validateMeasurement, type Measurement } from '@/lib/profiles'
+import { saveMeasurement, saveNextReview, validateMeasurement, WEIGHT_KG, type Measurement } from '@/lib/profiles'
 import { POSE_INLINE, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
 import { savePhoto } from '@/lib/progressPhotosData'
+import { useJumpConfirm } from '@/lib/useJumpConfirm'
 import { clearReviewDraft, loadReviewDraft, saveReviewDraft, type ReviewStep as Step, type TanitaKey } from '@/lib/reviewDraft'
 import {
   buildReviewDraft,
@@ -52,8 +53,8 @@ const DEVICE_OPTIONS: ReadonlyArray<{ value: ReviewDevice; label: string }> = [
   { value: 'renpho', label: 'RENPHO' },
 ]
 const NOT_A_NUMBER = 'Hay una cifra que no es un número. Usa solo cifras, con coma o punto.'
-// Un peso cualquiera dentro de rango, para validar el resto de cifras cuando aún no se ha apuntado el peso.
-const PROBE_WEIGHT_KG = 70
+// Para validar el resto de cifras cuando aún no se ha apuntado el peso: el máximo, así el músculo no «sobra» por inventarlo.
+const PROBE_WEIGHT_KG = WEIGHT_KG.max
 const HEADER_BUTTON =
   'inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring'
 
@@ -106,6 +107,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
   const finished = useRef(false)
   const measuresSaved = savedId !== null
   const [error, setError] = useState<string | null>(null)
+  const confirmJump = useJumpConfirm()
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const todayMeasurement = measurements.find((item) => item.measuredOn === today) ?? null
@@ -164,6 +166,11 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       setError(valid.error.message)
       return false
     }
+    const jump = confirmJump(draft, measurements, baseline)
+    if (jump) {
+      setError(jump)
+      return false
+    }
     const { data, error: failure } = await saveMeasurement(householdId, userId, draft, today, savedId ?? baseline?.id)
     if (failure) {
       setError(failure.message)
@@ -191,7 +198,8 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       setVisit(baseline?.visit ?? false)
     } else {
       // Cada paso se valida al salir de él: un dedazo se corrige donde se ha escrito.
-      const problem = tanitaProblem()
+      const input = tanitaValues()
+      const problem = tanitaProblem() ?? confirmJump({ ...input, measuredOn: today, source: device }, measurements, baseline)
       if (problem) {
         setError(problem)
         return

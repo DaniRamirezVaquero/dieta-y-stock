@@ -73,3 +73,7 @@ paths:
 - Un perfil nuevo no ofrece modo ni comidas: nace en Recomendado. En E2E, `createManualProfile` y `saveProfileGroup` (`e2e/helpers.ts`).
 - Resumen en «Casa» (#227): `DaySummary` con `folded` solo con dos o más personas; `TargetRow` y `FoldedRow` comparten `useTargetFigures` y `RowHead`.
 - Perfil (#233): «Cómo sale» empieza plegado; «Cambiar objetivo» usa `ProfileFormHandle.openGoal()`; el primer uso está en `FirstSteps`.
+
+## Medidas imposibles (#334)
+
+- `measureCoherence.ts`: lo imposible (grasa + agua > 100 %, músculo + grasa + hueso > peso + 2 %) lo rechaza `validateMeasurement`; un salto grande (peso o músculo > 10 %, grasa > 8 puntos, contra la anterior de menos de 90 días) solo avisa y se guarda al repetir (`useJumpConfirm`). Toda pantalla nueva que guarde medidas usa las dos cosas. No hay restricción en la base de datos: las filas antiguas incoherentes siguen editables tras corregirlas.

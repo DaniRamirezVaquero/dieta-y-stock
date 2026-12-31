@@ -1,3 +1,4 @@
+import { measurementIncoherence } from '@/lib/measureCoherence'
 import { defaultDayCutoff, MAX_DAY_CUTOFF } from '@/lib/dates'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { DAY_KINDS, DEFAULT_MEAL_TIMES, type DayKind, type MealTimes } from '@/lib/mealSchedule'
@@ -243,6 +244,8 @@ export function validateMeasurement(draft: MeasurementDraft, today: string): Res
       return failure(`${rule.label} va de ${rule.min} a ${rule.max}${rule.unit ? ` ${rule.unit}` : ''}.`)
     }
   }
+  const incoherence = measurementIncoherence(draft)
+  if (incoherence) return failure(incoherence)
   if (draft.notes !== null && draft.notes.length > NOTES_MAX) {
     return failure(`Las notas admiten hasta ${NOTES_MAX} caracteres.`)
   }

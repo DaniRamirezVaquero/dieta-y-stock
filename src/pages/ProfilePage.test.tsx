@@ -598,10 +598,36 @@ describe('ProfilePage', () => {
     expect(screen.getByText(/^Después vuelve tu perfil: unas [\d.]+ kcal\.$/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Cambiar objetivo' }))
     expect(screen.getAllByText(/^Ahora manda la etapa, hasta el /)).toHaveLength(2)
-    expect(screen.getByText(/^Lo que cambies aquí cuenta cuando acabe\. Hasta entonces, [\d.]+ kcal\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Hasta que acabe manda su ajuste; lo demás que guardes cuenta desde hoy\. Hoy, [\d.]+ kcal\.$/)).toBeInTheDocument()
     expect(screen.getByText(/^Sin etapa: −20 %/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Ver la etapa' }))
     expect(screen.getByRole('heading', { name: 'Etapas' })).toHaveFocus()
+  })
+
+  it('con una etapa activa dice qué cambia hoy al tocar la proteína, y no el ajuste', async () => {
+    mocks.fetchTargetPeriods.mockResolvedValue({ data: [PERIOD], error: null })
+    setup('u1', 'u1')
+    await openGroup('Objetivo')
+
+    // El ajuste lo fija la etapa: cambiarlo no mueve nada hoy.
+    await userEvent.clear(screen.getByLabelText('Ajuste (%)'))
+    await userEvent.type(screen.getByLabelText('Ajuste (%)'), '-10')
+    expect(screen.queryByText(/^Al guardar cambia ya lo de hoy/)).not.toBeInTheDocument()
+
+    await userEvent.clear(screen.getByLabelText('Proteína (g/kg)'))
+    await userEvent.type(screen.getByLabelText('Proteína (g/kg)'), '2,5')
+    expect(screen.getByText(/^Al guardar cambia ya lo de hoy: proteína \d+ → \d+ g\.$/)).toBeInTheDocument()
+  })
+
+  it('con una etapa que trae proteína, cambiarla en el perfil no promete cambios hoy', async () => {
+    mocks.fetchTargetPeriods.mockResolvedValue({ data: [{ ...PERIOD, proteinGPerKg: 2.2 }], error: null })
+    setup('u1', 'u1')
+    await openGroup('Objetivo')
+
+    expect(screen.getByText(/^Hasta que acabe mandan su ajuste y su proteína;/)).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Proteína (g/kg)'))
+    await userEvent.type(screen.getByLabelText('Proteína (g/kg)'), '2,5')
+    expect(screen.queryByText(/^Al guardar cambia ya lo de hoy/)).not.toBeInTheDocument()
   })
 
   it('la corrección va dentro del objetivo, con «Ver por qué» y «Quitar»', async () => {

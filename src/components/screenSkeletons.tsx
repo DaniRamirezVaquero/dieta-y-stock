@@ -107,6 +107,26 @@ function Screen({ variant, children }: { variant: string; children: ReactNode })
   )
 }
 
+// --- Hojas de «Hoy» ---
+
+// «Elige tu cena ligera»: opciones con su radio, nombre, ingredientes y cifras.
+export const LightDinnerSheetSkeleton = () => (
+  <Screen variant="light-dinner">
+    <SoftBar className="h-4 w-32" />
+    {range(2).map((row) => (
+      <div key={row} className="flex min-h-11 items-start gap-3 px-3 py-2.5">
+        <span aria-hidden className="size-[22px] shrink-0 rounded-full border-2 border-border" />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <Bar className="h-[22px]" width={width(row)} />
+          <SoftBar className="h-4 w-4/5" />
+          <SoftBar className="h-4 w-1/2" />
+        </span>
+      </div>
+    ))}
+    <ButtonShape />
+  </Screen>
+)
+
 // --- Catálogo (alimentos, platos, opciones propias) ---
 
 export const FoodsSkeleton = () => (

@@ -69,10 +69,10 @@ describe('cena ligera', () => {
     const view = build(dataWith())
     const meal = lightOf(view)!
     expect(meal.light!.items.map((item) => item.foodId)).toContain(YOGUR.id)
-    expect(meal.light!.items.find((item) => item.foodId === YOGUR.id)!.units).toBe(1)
+    expect(meal.light!.items.find((item) => item.foodId === YOGUR.id)!.units).toBe(2)
     expect(lightMacros(view, meal.light!.items).kcal).toBeLessThanOrEqual(250)
     expect(meal.after.kcal).toBeLessThan(meal.before.kcal)
-    expect(meal.light!.name).toBe('Queso fresco batido 0 % con yogur proteico natural')
+    expect(meal.light!.name).toBe('Yogur proteico natural con manzana')
   })
 
   it('con la proteína cubierta propone fruta', () => {

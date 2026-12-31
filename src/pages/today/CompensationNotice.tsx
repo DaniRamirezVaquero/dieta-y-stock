@@ -1,10 +1,10 @@
-import { Feather, Flame, Undo2 } from 'lucide-react'
-import type { Ref } from 'react'
+import { ChevronRight, Feather, Flame, Undo2, UtensilsCrossed } from 'lucide-react'
+import { useRef, useState, type Ref } from 'react'
 import { Notice } from '@/components/Notice'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { remainingKcal, type CompensatedMeal, type Compensation } from '@/lib/compensation'
-import { applyCompensation } from '@/lib/compensationApply'
+import { applyCompensation, type LightDinner } from '@/lib/compensationApply'
 import { projectedDay } from '@/lib/dayProjection'
 import type { Catalog } from '@/lib/dayPortions'
 import type { DayPerson, DayView } from '@/lib/dayView'
@@ -12,12 +12,15 @@ import { formatDecimal } from '@/lib/decimal'
 import { mealWithArticle } from '@/lib/dietLabels'
 import { withAutoAway } from '@/lib/mealAutoAway'
 import type { MealTimes } from '@/lib/mealSchedule'
+import { dinnerView } from '@/lib/lightDinner'
 import { proteinLow } from '@/lib/proteinForecast'
 import { targetFit } from '@/lib/targetTolerance'
 import { cn } from '@/lib/utils'
 import { lightenedSummary, lineUnits, mealHeading } from './compensationView'
+import { LightDinnerSheet } from './LightDinnerSheet'
 import { Quantity } from './Quantity'
 import type { CompensationActions } from './useCompensation'
+import { useLightChoice, type LightChoice } from './useLightChoice'
 
 // Desde cuántas comidas el aviso dice el número («las 3 comidas»).
 const COUNTED_MEALS = 3
@@ -36,6 +39,20 @@ type Props = {
 }
 
 const kcal = (value: number) => formatDecimal(value, 0)
+const SAVE_DINNER_FAILED = 'No se ha podido guardar la cena. Sigue elegida: comprueba la conexión y vuelve a intentarlo.'
+
+// Cómo queda el día con una propuesta: la proteína, con el mismo aviso que se vería con ella aplicada.
+function dayWith(offer: Compensation, view: DayView, person: DayPerson, date: string, now: Date) {
+  const confirmations = withAutoAway(view, date, now)
+  const saved = offer.meals.reduce((sum, meal) => sum + meal.before.protein - meal.after.protein, 0)
+  // El aviso de proteína se calcula sobre el día ya aligerado (el batido no se reduce antes que el plato).
+  const low = proteinLow(applyCompensation(view, date, offer), confirmations, date, now, person.member.userId)
+  return {
+    low,
+    protein: low ? low.forecastG : projectedDay(view, person, confirmations, date).protein - saved,
+    targetProtein: person.status.status === 'ready' ? person.status.target.proteinG : 0,
+  }
+}
 
 function BeforeAmount({ catalog, foodId, grams }: { catalog: Catalog; foodId: string; grams: number }) {
   const { units, unitName } = lineUnits(catalog, foodId, grams)
@@ -49,7 +66,18 @@ function BeforeAmount({ catalog, foodId, grams }: { catalog: Catalog; foodId: st
   )
 }
 
-function OfferedMeal({ meal, person, catalog, times, date }: { meal: CompensatedMeal; person: DayPerson; catalog: Catalog; times: MealTimes; date: string }) {
+type OfferedProps = {
+  meal: CompensatedMeal
+  person: DayPerson
+  catalog: Catalog
+  times: MealTimes
+  date: string
+  edited: boolean
+  onChooseDinner: () => void
+  chooseRef: Ref<HTMLButtonElement>
+}
+
+function OfferedMeal({ meal, person, catalog, times, date, edited, onChooseDinner, chooseRef }: OfferedProps) {
   const name = person.menu.find((item) => item.meal === meal.meal)?.option?.name
   return (
     <li className="flex flex-col gap-1 border-b border-border py-2.5">
@@ -69,7 +97,15 @@ function OfferedMeal({ meal, person, catalog, times, date }: { meal: Compensated
         {name}
       </span>
       {meal.dropped && <Badge className="bg-card">Se quita entera</Badge>}
-      {meal.light && <span className="text-body font-[650]">Cena ligera</span>}
+      {meal.light && (
+        <>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Badge className="bg-card">Cena ligera</Badge>
+            {edited && <span className="text-label text-primary">Cambiada por ti</span>}
+          </span>
+          <span className="text-body font-[650] break-words">{meal.light.name}</span>
+        </>
+      )}
       {meal.light?.items.map((item) => {
         const { units, unitName } = lineUnits(catalog, item.foodId, item.grams)
         return (
@@ -81,6 +117,18 @@ function OfferedMeal({ meal, person, catalog, times, date }: { meal: Compensated
           </div>
         )
       })}
+      {meal.light && (
+        <Button
+          ref={chooseRef}
+          type="button"
+          variant="outline"
+          className="mt-1.5 h-auto min-h-11 w-full justify-between py-2 whitespace-normal"
+          onClick={onChooseDinner}
+        >
+          Elegir otra cena ligera
+          <ChevronRight strokeWidth={1.9} aria-hidden />
+        </Button>
+      )}
       {meal.lines.map((line) => {
         const { units, unitName } = lineUnits(catalog, line.foodId, line.grams)
         return (
@@ -97,15 +145,17 @@ function OfferedMeal({ meal, person, catalog, times, date }: { meal: Compensated
   )
 }
 
-function Offer({ offer, compensation, view, person, date, now, times, onRejected }: Props & { offer: Compensation }) {
-  const { userId } = person.member
-  const confirmations = withAutoAway(view, date, now)
-  const saved = offer.meals.reduce((sum, meal) => sum + meal.before.protein - meal.after.protein, 0)
-  const protein = projectedDay(view, person, confirmations, date).protein - saved
-  const targetProtein = person.status.status === 'ready' ? person.status.target.proteinG : 0
-  // El aviso de proteína se calcula sobre el día ya aligerado (el batido no se reduce antes que el plato).
-  const after = applyCompensation(view, date, offer)
-  const low = proteinLow(after, confirmations, date, now, userId)
+type OfferProps = Props & {
+  offer: Compensation
+  choice: LightChoice
+  failed: boolean
+  onFailed: (failed: boolean) => void
+  onChooseDinner: () => void
+  chooseRef: Ref<HTMLButtonElement>
+}
+
+function Offer({ offer, choice, failed, onFailed, onChooseDinner, chooseRef, compensation, view, person, date, now, times, onRejected }: OfferProps) {
+  const { low, protein, targetProtein } = dayWith(offer, view, person, date, now)
   const fits = targetFit(offer.afterKcal, offer.targetKcal) !== 'above'
   const count = offer.meals.length
   const many = count >= COUNTED_MEALS
@@ -129,7 +179,17 @@ function Offer({ offer, compensation, view, person, date, now, times, onRejected
       <div className="rounded-inner bg-secondary px-2.5 py-0.5">
         <ul>
           {offer.meals.map((meal) => (
-            <OfferedMeal key={meal.meal} meal={meal} person={person} catalog={view.catalog} times={times} date={date} />
+            <OfferedMeal
+              key={meal.meal}
+              meal={meal}
+              person={person}
+              catalog={view.catalog}
+              times={times}
+              date={date}
+              edited={choice.selected?.edited ?? false}
+              onChooseDinner={onChooseDinner}
+              chooseRef={chooseRef}
+            />
           ))}
         </ul>
         <div className="flex items-baseline justify-between gap-3 py-2.5">
@@ -144,7 +204,7 @@ function Offer({ offer, compensation, view, person, date, now, times, onRejected
             </span>
             <span className="text-label font-normal text-muted-foreground">
               proteína {low ? '~' : ''}
-              {kcal(low ? low.forecastG : protein)} de {kcal(targetProtein)} g
+              {kcal(protein)} de {kcal(targetProtein)} g
             </span>
           </span>
         </div>
@@ -155,8 +215,30 @@ function Offer({ offer, compensation, view, person, date, now, times, onRejected
           {low.dose && ` Si aligeras, podrás añadir el batido en ${mealWithArticle(low.meal)}.`}
         </p>
       )}
+      {choice.none && view.reserved && !light && (
+        <Notice
+          icon={UtensilsCrossed}
+          level="note"
+          title="Hoy no hay cena ligera"
+          detail="Lo que hay en casa está guardado para las comidas de aquí a la compra del lunes."
+        />
+      )}
+      {failed && (
+        <p role="alert" className="text-body text-destructive">
+          {SAVE_DINNER_FAILED}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" className="min-h-11 flex-auto" disabled={compensation.busy} onClick={() => void compensation.accept()}>
+        <Button
+          type="button"
+          className="min-h-11 flex-auto"
+          disabled={compensation.busy}
+          onClick={async () => {
+            onFailed(false)
+            const ok = await compensation.accept(offer)
+            onFailed(!ok && light)
+          }}
+        >
           {action}
         </Button>
         <Button
@@ -213,8 +295,13 @@ function Status({ compensation, view, person, date, now, others }: Props) {
 // El aviso de «Hoy» sobre lo que queda del día: la propuesta, o lo ya aceptado. La región viva está siempre montada y
 // solo dice qué hay, sin leer la lista entera.
 export function CompensationNotice(props: Props) {
-  const { compensation, ref } = props
-  const { offer, accepted, uncompensatedKcal, error } = compensation
+  const { compensation, view, person, date, now, ref } = props
+  const { accepted, uncompensatedKcal, error } = compensation
+  const choice = useLightChoice(view, person.member.userId, date, now, compensation.offer)
+  const { offer } = choice
+  const [choosing, setChoosing] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const chooseButton = useRef<HTMLButtonElement>(null)
   const answered = !offer && (accepted !== null || uncompensatedKcal > 0)
   const announcement = offer
     ? 'Hay una propuesta para aligerar lo que queda.'
@@ -233,8 +320,40 @@ export function CompensationNotice(props: Props) {
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      {offer ? <Offer {...props} offer={offer} /> : answered && <Status {...props} />}
-      {error && (
+      {offer ? (
+        <Offer
+          {...props}
+          offer={offer}
+          choice={choice}
+          failed={failed}
+          onFailed={setFailed}
+          onChooseDinner={() => setChoosing(true)}
+          chooseRef={chooseButton}
+        />
+      ) : (
+        answered && <Status {...props} />
+      )}
+      {choosing && (
+        <LightDinnerSheet
+          open
+          onClose={() => {
+            setChoosing(false)
+            // Al desmontarse, Radix no llega a devolver el foco.
+            requestAnimationFrame(() => chooseButton.current?.focus())
+          }}
+          // Con las reservas en camino todavía no hay entre qué elegir.
+          choice={view.reserved === null ? null : choice}
+          view={dinnerView(view, person)}
+          dayAfter={(dinner: LightDinner) => {
+            const chosen = choice.compose(dinner)
+            if (!chosen) return null
+            const { protein, targetProtein } = dayWith(chosen, view, person, date, now)
+            return { kcal: chosen.afterKcal, targetKcal: chosen.targetKcal, protein, targetProtein }
+          }}
+          onCloseFocus={() => chooseButton.current?.focus()}
+        />
+      )}
+      {error && !(offer && failed) && (
         <p role="alert" className="text-body text-destructive">
           {error}
         </p>

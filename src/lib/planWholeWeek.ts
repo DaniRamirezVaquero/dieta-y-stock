@@ -23,6 +23,15 @@ function offers(days: PlanDay[], meal: MealType, option: DietOption, today: stri
   )
 }
 
+// Los días que quedan cuya comida tiene otras opciones pero no esta: ahí no se puede poner. Las libres no cuentan.
+export function wholeWeekMissing(days: PlanDay[], meal: MealType, option: DietOption, today: string): string[] {
+  const offered = new Set(offers(days, meal, option, today).map((offer) => offer.meal.date))
+  return days
+    .filter((day) => day.date >= today && !offered.has(day.date))
+    .filter((day) => day.meals.some((planned) => planned.meal === meal && planned.option))
+    .map((day) => day.date)
+}
+
 // Solo los días que aún no la tienen. optionId null si es la del turno de ese día.
 export function wholeWeekChanges(days: PlanDay[], meal: MealType, option: DietOption, today: string): ChoiceChange[] {
   return offers(days, meal, option, today)

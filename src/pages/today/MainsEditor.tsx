@@ -31,6 +31,8 @@ type Props = {
   name: string
   // Quien mira habla de sí: «Lo que comí».
   own: boolean
+  // Dentro de un panel que ya se titula «Lo que comió X», el rótulo queda solo para lectores de pantalla.
+  untitled?: boolean
   fields: MainField[]
   // El catálogo, para ofrecer las unidades caseras de cada alimento al escribir la cantidad.
   foods?: ReadonlyMap<string, Food>
@@ -196,7 +198,7 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
 }
 
 // Lo que de verdad comió una persona de sus principales, cada una con la cantidad propuesta.
-export function MainsEditor({ name, own, fields, foods, textOf, error, onText, editOf, fruitOf, added = [], eye = [], loose = [], onAdd, finished }: Props) {
+export function MainsEditor({ name, own, untitled = false, fields, foods, textOf, error, onText, editOf, fruitOf, added = [], eye = [], loose = [], onAdd, finished }: Props) {
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
 
@@ -220,7 +222,7 @@ export function MainsEditor({ name, own, fields, foods, textOf, error, onText, e
   return (
     <div ref={ref} className="flex flex-col gap-1.5">
       {hasRows && (
-        <p id={titleId} className="text-label text-muted-foreground">
+        <p id={titleId} className={untitled ? 'sr-only' : 'text-label text-muted-foreground'}>
           {own ? 'Lo que comí' : 'Lo que comió'}
         </p>
       )}

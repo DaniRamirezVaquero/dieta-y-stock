@@ -28,6 +28,10 @@ function save(id: string, unit: string): void {
   }
 }
 
+// Lo recordado de un alimento en ese ámbito (lo que dice el resumen de una tarjeta plegada).
+export const recallUnit = (scope: string, foodId: string): string | null =>
+  load().find(([other]) => other === `${scope}|${foodId}`)?.[1] ?? null
+
 export function useUnitMemory(foodId: string | undefined): { recalled: () => string | null; remember: (unit: string) => void } {
   const scope = useContext(UnitMemoryScope)
   const id = scope === null || foodId === undefined ? null : `${scope}|${foodId}`

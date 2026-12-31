@@ -415,7 +415,7 @@ describe('StockItemPage', () => {
     mocks.fetchStock.mockResolvedValue(ok([]))
 
     await userEvent.click(screen.getByRole('button', { name: 'Desechar' }))
-    expect(screen.getByText('¿Desechar todo el Pechuga de pollo? Contará como comida tirada.')).toBeInTheDocument()
+    expect(screen.getByText('¿Desechar todo lo que queda de Pechuga de pollo? Contará como comida tirada.')).toBeInTheDocument()
     expect(mocks.setStockQuantity).not.toHaveBeenCalled()
     await userEvent.click(screen.getAllByRole('button', { name: 'Desechar' })[0])
 

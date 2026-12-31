@@ -146,7 +146,7 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect(page).toHaveURL(/\/mas\/alimentos$/)
   await page.goto(`/?dia=${currentMonday()}&comida=lunch`)
-  await expect(openSalmon).toContainText(/Gástalo/)
+  await expect(openSalmon).toContainText(/Toca gastarlo/)
   await takeShots(page, 'hoy-aviso', scheme)
 
   // El plato preparado de la comida avisa en «Hoy» (la ficha exige perfil y la cubre su test unitario)

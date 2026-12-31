@@ -34,7 +34,7 @@ export function PackItem({ name, cut, amount, urgent, link, toggle, detailsId, c
         <span className="text-body font-[650] break-words">{name}</span>
         {cut && <span className="text-label font-normal text-muted-foreground break-words">{cut}</span>}
       </span>
-      {urgent && <span className="sr-only">Gástalo ya</span>}
+      {urgent && <span className="sr-only">Toca gastarlo</span>}
       <QuantityAmount quantity={amount} />
       <Chevron className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
     </>

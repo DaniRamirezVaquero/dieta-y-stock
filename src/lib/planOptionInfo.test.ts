@@ -112,6 +112,19 @@ expect(optionInfo(eaten, DAY, 'dinner', salmon, DAY).stock).toEqual({ state: 'ok
     expect(stock).toEqual({ state: 'missing', names: ['Zanahoria'], main: false })
   })
 
+  it('si hay algo pero no llega, dice cuántos gramos faltan', () => {
+    expect(stockText({ state: 'missing', names: ['Salmón'], main: true, shortG: 30 })).toBe('falta Salmón (30 g)')
+    expect(stockText({ state: 'missing', names: ['Salmón', 'Arroz'], main: true, shortG: 30 })).toBe('falta Salmón (30 g) y 1 más')
+    const { diet, lentejas } = twoLunches()
+    const data = dayData({
+      diets: [diet],
+      dietsById: new Map([[diet.id, diet]]),
+      stock: [stockOf(FOODS.pollo.id, 5000), stockOf(FOODS.lentejas.id, 5000), stockOf(FOODS.zanahoria.id, 1)],
+    })
+    const stock = optionInfo(data, DAY, 'lunch', lentejas, DAY).stock
+    expect(stock).toMatchObject({ state: 'missing', names: ['Zanahoria'], shortG: expect.any(Number) })
+  })
+
   it('marca una opción con muy poca proteína y kcal, y no la bloquea', () => {
     const { diet, snackOptions } = twoLunches()
     const data = dayData({ diets: [diet], dietsById: new Map([[diet.id, diet]]) })

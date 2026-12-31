@@ -22,13 +22,13 @@ export function OpenedDays({ days, busy, saving, onChange, onClose }: OpenedDays
   return (
     <div className="flex flex-col items-start gap-1">
       <div role="group" aria-label="Días que lleva abierto" className="flex w-full items-center gap-2">
-        <span className="min-w-0 flex-1 text-body font-[650]">Abierto hace</span>
+        <span className="min-w-0 flex-1 text-body font-[650]">{days === 0 ? 'Abierto' : 'Abierto hace'}</span>
         {/* aria-disabled y no disabled: en el tope el foco no puede perderse. */}
         <Button type="button" size="icon" variant="outline" aria-label="Un día menos" aria-disabled={busy || days === 0 || undefined} className="aria-disabled:opacity-50" onClick={() => step(-1)}>
           <Minus strokeWidth={1.9} aria-hidden />
         </Button>
         <span aria-live="polite" className="text-quantity min-w-20 text-center tabular-nums">
-          {days} {days === 1 ? 'día' : 'días'}
+          {days === 0 ? 'hoy' : `${days} ${days === 1 ? 'día' : 'días'}`}
         </span>
         <Button type="button" size="icon" variant="outline" aria-label="Un día más" aria-disabled={busy || undefined} className="aria-disabled:opacity-50" onClick={() => step(1)}>
           <Plus strokeWidth={1.9} aria-hidden />

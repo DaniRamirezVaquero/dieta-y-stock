@@ -140,6 +140,17 @@ describe('stockQuantityText', () => {
     expect(stockQuantity(item({ foodId: lata.id, quantity: 2 }), lata)).toEqual({ primary: '2 g', secondary: null })
   })
 
+  it('por debajo de 10 g enseña el decimal y no redondea 1,5 a 2', () => {
+    expect(stockQuantity(item({ foodId: lata.id, quantity: 1.5 }), lata).primary).toBe('1,5 g')
+  })
+
+  it('una estimación en piezas va entera, sin cuartos', () => {
+    const huevo = FOODS.huevo
+    const grams = huevo.units.find((unit) => unit.name === 'ud')!.grams
+    expect(stockQuantity(item({ foodId: huevo.id, quantity: grams * 4.3 }), huevo).primary).toBe('~4 ud')
+    expect(stockQuantity(item({ foodId: huevo.id, quantity: grams * 4.25 }), huevo).primary).toBe('4¼ ud')
+  })
+
   it('«Por unidades» manda en unidades con los gramos en pequeño', () => {
     expect(stockQuantity(item({ foodId: pan.id, quantity: 210 }), pan)).toEqual({ primary: '7 rebanadas', secondary: '210 g' })
     expect(stockQuantity(item({ foodId: FOODS.huevo.id, quantity: 480 }), FOODS.huevo)).toEqual({

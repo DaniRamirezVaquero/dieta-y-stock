@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ const DISH_TRIGGER = /^Plato (?!preparado)/
 const mocks = vi.hoisted(() => ({
   fetchFoodPresence: vi.fn(),
   setFoodPresence: vi.fn(),
+  setStockOpenedOn: vi.fn(),
   useAuth: vi.fn(),
   fetchStock: vi.fn(),
   fetchFoods: vi.fn(),
@@ -26,7 +27,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
-vi.mock('@/lib/stock', () => ({ fetchStock: mocks.fetchStock, addStock: mocks.addStock }))
+vi.mock('@/lib/stock', () => ({ fetchStock: mocks.fetchStock, addStock: mocks.addStock, setStockOpenedOn: mocks.setStockOpenedOn }))
 vi.mock('@/lib/foods', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/foods')>()),
   fetchFoods: mocks.fetchFoods,
@@ -89,6 +90,18 @@ describe('AddStockPage', () => {
     })
     expect(await screen.findByText('Pantalla stock')).toBeInTheDocument()
     expect(router.state.location.search).toBe('?sitio=pantry')
+  })
+
+  it('lo que ya estaba abierto de antes apunta desde cuándo', async () => {
+    mocks.setStockOpenedOn.mockResolvedValue(ok(null))
+    setup()
+    await pickOption(await screen.findByRole('button', { name: FOOD_TRIGGER }), FOODS.huevo.name)
+    await userEvent.type(screen.getByLabelText('Cantidad'), '2')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Ya está abierto' }))
+    fireEvent.change(screen.getByLabelText('Abierto desde'), { target: { value: '2026-01-05' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
+
+    expect(mocks.setStockOpenedOn).toHaveBeenCalledWith('h1', 'new', '2026-01-05')
   })
 
   it('elegir un alimento propone su unidad y su sitio, y convierte la cantidad a gramos', async () => {

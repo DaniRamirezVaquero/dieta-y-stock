@@ -1,7 +1,7 @@
 import { formatDecimal } from '@/lib/decimal'
 import type { Food } from '@/lib/foods'
 import type { StockItem } from '@/lib/stock'
-import { groupQuantity, openState, type FoodStockGroup, type StockQuantity } from '@/lib/stockView'
+import { groupQuantity, spoilState, type FoodStockGroup, type StockQuantity } from '@/lib/stockView'
 
 export const sumOf = (items: StockItem[]) => items.reduce((sum, item) => sum + item.quantity, 0)
 
@@ -18,8 +18,8 @@ export function foodAmountText(group: FoodStockGroup, food: Food, items: StockIt
   return foodAmount(group, food, items).primary
 }
 
-// Un abierto perecedero que hay que gastar ya. Lo del congelador no se estropea.
+// Un abierto o descongelado perecedero que hay que gastar ya. Lo del congelador no se estropea.
 export function isUrgent(item: StockItem, food: Food, today: string): boolean {
-  if (item.openedOn === null || item.location === 'freezer') return false
-  return openState(item.openedOn, food.openDays, today).urgent
+  if (item.location === 'freezer') return false
+  return spoilState(item, food.openDays, today).urgent
 }

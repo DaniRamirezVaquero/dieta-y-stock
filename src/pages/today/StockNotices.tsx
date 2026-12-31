@@ -35,7 +35,7 @@ function OpenedNotice({ notice }: { notice: Opened }) {
       level={notice.perishable ? 'attention' : 'note'}
       to={stockItemPath(notice.itemId)}
       state={{ back }}
-      title={`Envase abierto de ${lowerFirst(notice.foodName)}`}
+      title={`${notice.thawed ? 'Descongelado:' : 'Envase abierto de'} ${lowerFirst(notice.foodName)}`}
       detail={openedDetail(notice)}
       className="py-3"
     />

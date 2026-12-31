@@ -37,6 +37,8 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 
 ## Descongelar
 
+- Lo que sale del congelador queda marcado (`stock_items.thawed_on`, #313): lo pone y lo quita el trigger `stock_movements_mark_thawed` sobre los `move` (`move_stock_part` y `open_stock_item` la copian al partir). `thaw_needed = false` no se marca. Se gasta en 2 días (`THAWED_DAYS` en `stockView.ts`, repetido en `private.missing_items`); la fecha límite de un envase se calcula con `spoilState`, no con `openState`.
+- Mover a la despensa lo descongelado, lo del congelador o un plato, y recongelar lo descongelado, pregunta antes (`moveWarning`). «No está descongelado» (`clear_stock_thawed`) quita la marca; «Dónde guardar» la quita si la compra estaba propuesta para el congelador.
 - Se avisa solo si lo de fuera no cubre lo de ese día: `coverageOutsideFreezer` (`freezerCoverage.ts`), **repetido en SQL** (`private.covered_outside_freezer` en `claim_due_notifications`). `thaw_needed = false` no avisa.
 - Se saca lo justo (`thawAmount`, `pickFreezerItems`, `move_stock_part`).
 - El texto del push agrupa por corte (`dish_ingredients.prep`, `cuts`).

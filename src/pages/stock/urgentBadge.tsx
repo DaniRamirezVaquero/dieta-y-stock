@@ -1,4 +1,4 @@
-import type { FoodStockGroup } from '@/lib/stockView'
+import { spoilState, type FoodStockGroup } from '@/lib/stockView'
 import { foodAmountText, isUrgent, sumOf } from './foodAmount'
 import { OpenedBadge } from './OpenedBadge'
 
@@ -9,9 +9,10 @@ export function urgentBadge(group: FoodStockGroup, today: string) {
   const { food } = group
   if (!food) return null
   const urgent = group.items.filter((item) => isUrgent(item, food, today))
-  const first = urgent.flatMap((item) => item.openedOn ?? []).sort()[0]
-  if (first === undefined) return null
-  const items = urgent.filter((item) => item.openedOn === first)
+  const deadlineOf = (item: (typeof urgent)[number]) => spoilState(item, food.openDays, today).deadline ?? ''
+  const [first] = [...urgent].sort((a, b) => deadlineOf(a).localeCompare(deadlineOf(b)))
+  if (!first) return null
+  const items = urgent.filter((item) => item.openedOn === first.openedOn && item.thawedOn === first.thawedOn)
   const amount = sumOf(items) < group.total ? foodAmountText(group, food, items) : undefined
-  return <OpenedBadge openedOn={first} openDays={food.openDays} today={today} amount={amount} />
+  return <OpenedBadge openedOn={first.openedOn} thawedOn={first.thawedOn} openDays={food.openDays} today={today} amount={amount} />
 }

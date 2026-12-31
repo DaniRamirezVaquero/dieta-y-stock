@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatDayRecent } from '@/lib/dates'
 import type { StockItem } from '@/lib/stock'
 import { stockItemPath } from '@/routes/paths'
-import type { StockQuantity } from '@/lib/stockView'
+import { isStarted, type StockQuantity } from '@/lib/stockView'
 import { OpenedBadge } from './OpenedBadge'
 import { QuantityAmount } from './QuantityAmount'
 
@@ -25,7 +25,7 @@ export function StockRow({ item, name, quantity, today }: StockRowProps) {
         <span className="flex min-w-0 flex-col items-start gap-1">
           <span className="text-body font-[650]">{name}</span>
           <span className="flex flex-wrap gap-1 empty:hidden">
-            {item.openedOn !== null && <OpenedBadge openedOn={item.openedOn} openDays={null} today={today} />}
+            {isStarted(item) && <OpenedBadge openedOn={item.openedOn} thawedOn={item.thawedOn} openDays={null} today={today} />}
             {item.dishId !== null && <Badge>Hecho el {formatDayRecent(item.createdAt.slice(0, 10), today)}</Badge>}
           </span>
         </span>

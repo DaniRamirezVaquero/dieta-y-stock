@@ -7,6 +7,7 @@ import { LeaveGuard } from '@/components/LeaveGuard'
 import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
 import { StickySaveBar } from '@/components/StickySaveBar'
+import { SwitchRow } from '@/components/SwitchRow'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { formatDecimal } from '@/lib/decimal'
@@ -36,39 +37,6 @@ type Props = {
 }
 
 const HEADING = 'text-section px-0.5'
-
-// «Fuera de casa»: un interruptor de 44 px de alto con su explicación debajo del título.
-function AwaySwitch({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
-  const id = useId()
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-labelledby={`${id}-label`}
-      aria-describedby={`${id}-hint`}
-      onClick={() => onChange(!checked)}
-      className="flex min-h-11 w-full items-center gap-3 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-    >
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span id={`${id}-label`} className="text-body font-[650]">
-          Fuera de casa
-        </span>
-        <span id={`${id}-hint`} className="text-label font-normal text-muted-foreground">
-          Se escribe qué se comió y no sale nada del stock.
-        </span>
-      </span>
-      <span aria-hidden className={cn('relative h-[26px] w-11 shrink-0 rounded-full transition-colors motion-reduce:transition-none', checked ? 'bg-primary' : 'bg-field-border')}>
-        <span
-          className={cn(
-            'absolute top-[3px] size-5 rounded-full transition-[left] motion-reduce:transition-none',
-            checked ? 'left-[21px] bg-primary-foreground' : 'left-[3px] bg-card',
-          )}
-        />
-      </span>
-    </button>
-  )
-}
 
 // Dónde cae la comida en el día: «Va entre la comida (14:00) y la merienda (18:00).»
 function placement(time: string, date: string, form: ExtraForm, meals: ReadyDay['menu']): string | null {
@@ -250,7 +218,7 @@ export function ExtraMealForm({ householdId, day, date, editing, userId, times, 
         )}
         {where && <p className="text-label font-normal text-muted-foreground">{where}</p>}
         <div className="-mx-3.5 border-t border-border" />
-        <AwaySwitch checked={state.away} onChange={form.setAway} />
+        <SwitchRow label="Fuera de casa" hint="Se escribe qué se comió y no sale nada del stock." checked={state.away} onChange={form.setAway} />
       </Card>
 
       {people.length > 1 && (

@@ -48,7 +48,7 @@ const WRITES: Partial<Record<Group | 'none', string[]>> = {
   ],
   people: [
     'rpc/import_health_measurements', 'rpc/sync_daily_activity', 'rpc/save_meal_times', 'rpc/save_day_cutoff',
-    'rpc/set_shopping_margin', 'person_profiles', 'body_measurements', 'target_periods', 'progress_reviews', 'food_exclusions',
+    'rpc/set_shopping_margin', 'rpc/set_progress_sharing', 'person_profiles', 'body_measurements', 'target_periods', 'progress_reviews', 'food_exclusions',
   ],
   none: [
     'rpc/sync_meal_needs', 'rpc/sync_meal_defaults', 'rpc/sync_shake_doses', 'rpc/missing_shopping', 'rpc/stock_scraps', 'rpc/get_invite_code',

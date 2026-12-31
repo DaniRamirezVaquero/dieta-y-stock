@@ -10,12 +10,13 @@ import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { todayISO } from '@/lib/dates'
+import { canSeeProgress } from '@/lib/household'
 import { measureGroups, type ChartPeriod } from '@/lib/measureStats'
 import { buildProgressView } from '@/lib/progressView'
 import { reviewCardView } from '@/lib/reviewCard'
 import { loadReviewDraft } from '@/lib/reviewDraft'
 import { hasWeighInOn, syncHealthForWeigh } from '@/lib/weighReminder'
-import { PERSON_PARAM, progressBalancePath, reviewPath, ROUTES, TAB_PARAM, WEIGH_PARAM, type ProgressView } from '@/routes/paths'
+import { PERSON_PARAM, progressBalancePath, progressPath, reviewPath, ROUTES, TAB_PARAM, WEIGH_PARAM, type ProgressView } from '@/routes/paths'
 import { FoodTab } from '@/pages/progress/FoodTab'
 import { MeasureCards } from '@/pages/progress/MeasureCards'
 import { MeasurementsHistory } from '@/pages/progress/MeasurementsHistory'
@@ -66,6 +67,9 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
   const progress = useMemo(() => buildProgressView(profile, measurements, activity, periods, today, new Date(`${today}T12:00:00`)), [profile, measurements, activity, periods, today])
   const groups = useMemo(() => measureGroups(measurements, profile?.goal ?? null), [measurements, profile])
   if (!member) return <Navigate to={ROUTES.more} replace />
+  // #339: quien no comparte su progreso no se ve ni con el enlace directo.
+  if (!canSeeProgress(member, meId)) return <Navigate to={progressPath()} replace />
+  const visible = members.filter((item) => canSeeProgress(item, meId))
   // La misma regla que private.can_edit_person en la base de datos.
   const canEdit = isAdmin || userId === meId
   const person = member.color === 'p2' ? 2 : 1
@@ -95,10 +99,10 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
         person={person}
       />
       <div className="flex flex-col gap-3">
-        {members.length > 1 && (
+        {visible.length > 1 && (
           <Segmented
             label="Persona"
-            options={members.map((item) => ({ value: item.userId, label: item.displayName }))}
+            options={visible.map((item) => ({ value: item.userId, label: item.displayName }))}
             value={userId}
             onChange={onPerson}
           />

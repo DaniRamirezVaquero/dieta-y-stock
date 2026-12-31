@@ -60,6 +60,8 @@ type TargetBreakdownProps = {
   correction?: ReactNode
   // Falso al mirar el perfil de otra persona: «Salud» es la de quien mira y no se enlaza.
   ownProfile?: boolean
+  // Falso si esa persona no comparte su progreso (#339): los pasos dicen su peso y su masa magra.
+  showSteps?: boolean
 }
 
 const NBSP = ' '
@@ -224,7 +226,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
   // Lo que se abre desde aquí vuelve al perfil.
   const fromHere = backFrom(useLocation().pathname, 'Perfil')
   const { target } = props
-  const { mode = 'manual', periodName, recommendation, periodEndsOn = null, comparisonKcal, measurePath, offer, correction, action, ownProfile = true } = props
+  const { mode = 'manual', periodName, recommendation, periodEndsOn = null, comparisonKcal, measurePath, offer, correction, action, ownProfile = true, showSteps = true } = props
   const recommended = mode === 'recommended' && !periodName
   const Icon = periodName ? ClipboardCheck : recommended ? Calculator : SlidersHorizontal
   const badge = periodName ? `Etapa «${periodName}»` : recommended ? 'Recomendado' : 'Manual'
@@ -306,34 +308,36 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         </StageNotice>
       )}
       {action}
-      <div className="flex flex-col rounded-inner bg-secondary px-2.5 pb-3">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={stepsId}
-          onClick={() => setOpen(!open)}
-          className="flex min-h-11 items-center justify-between gap-2 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
-        >
-          <span className="text-body font-[650]">Cómo sale</span>
-          <span className="flex items-center gap-1 text-label text-muted-foreground">
-            {open ? 'Menos' : 'Ver cada número'}
-            {open ? <ChevronUp className="size-5" strokeWidth={1.9} aria-hidden /> : <ChevronDown className="size-5" strokeWidth={1.9} aria-hidden />}
-          </span>
-        </button>
-        <Formula tokens={formulaTokens(props)} stage={Boolean(periodName)} />
-        <div id={stepsId}>
-          {open && (
-            <>
-              <ol className="mt-2.5">
-                {targetSteps(props).map((step) => (
-                  <StepItem key={step.name} step={step} />
-                ))}
-              </ol>
-              <p className="border-t border-border pt-2.5 text-label font-normal text-muted-foreground">{basalSource(props)}</p>
-            </>
-          )}
+      {showSteps && (
+        <div className="flex flex-col rounded-inner bg-secondary px-2.5 pb-3">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={stepsId}
+            onClick={() => setOpen(!open)}
+            className="flex min-h-11 items-center justify-between gap-2 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+          >
+            <span className="text-body font-[650]">Cómo sale</span>
+            <span className="flex items-center gap-1 text-label text-muted-foreground">
+              {open ? 'Menos' : 'Ver cada número'}
+              {open ? <ChevronUp className="size-5" strokeWidth={1.9} aria-hidden /> : <ChevronDown className="size-5" strokeWidth={1.9} aria-hidden />}
+            </span>
+          </button>
+          <Formula tokens={formulaTokens(props)} stage={Boolean(periodName)} />
+          <div id={stepsId}>
+            {open && (
+              <>
+                <ol className="mt-2.5">
+                  {targetSteps(props).map((step) => (
+                    <StepItem key={step.name} step={step} />
+                  ))}
+                </ol>
+                <p className="border-t border-border pt-2.5 text-label font-normal text-muted-foreground">{basalSource(props)}</p>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {recommended && recommendation?.limits.includes('underweight') && (
         <p role="status" className="text-body">Con un IMC por debajo de 18,5 no recortamos: consulta a un profesional.</p>
       )}

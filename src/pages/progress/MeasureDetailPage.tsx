@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
 import { Card } from '@/components/ui/card'
 import { formatDayRecent, todayISO } from '@/lib/dates'
+import { canSeeProgress } from '@/lib/household'
 import { formatDecimal } from '@/lib/decimal'
 import {
   changeBetween,
@@ -267,6 +268,7 @@ export function MeasureDetailPage() {
   }
   const member = state.members.find((item) => item.userId === userId)
   if (!member) return <Navigate to={ROUTES.more} replace />
+  if (!canSeeProgress(member, auth.session.user.id)) return <Navigate to={progressPath()} replace />
   return (
     <DetailContent
       key={`${userId}-${metric.id}`}

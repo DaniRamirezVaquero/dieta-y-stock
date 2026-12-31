@@ -51,6 +51,27 @@ describe('equivalentes en la lista de la compra', () => {
     expect(result.covered).toMatchObject([{ foodId: 'fresh', via: { name: 'Espárragos congelados', grams: 250 } }])
   })
 
+  it('con lo que se compra en su semana, suma lo que el equivalente cubre en cada una', () => {
+    const weekly = new Map(foods).set('fresh', { ...fresh, keeping: 'weekly' })
+    const week = (grams: number, date: string): FoodNeed => ({ ...need, grams, scalableGrams: grams, firstDate: date, uses: [{ date, meal: 'lunch', dishName: null, grams }] })
+    const result = buildShoppingList({
+      needs: {
+        ...needs,
+        byWeek: new Map([
+          ['2026-11-02', new Map([['fresh', week(100, '2026-11-02')]])],
+          ['2026-11-09', new Map([['fresh', week(150, '2026-11-09')]])],
+        ]),
+      },
+      foods: weekly,
+      stock: stock(400),
+      purchases: [],
+      mondays: ['2026-11-02', '2026-11-09'],
+      swaps: [swap(true)],
+      marginPct: 0,
+    })
+    expect(result.covered).toMatchObject([{ foodId: 'fresh', inStock: 0, via: { grams: 250, available: 400 } }])
+  })
+
   it('sin llegar a una comida, aceptado descuenta lo que haya', () => {
     expect(rowOf(list(40)).swap?.grams).toBe(0)
     expect(rowOf(list(40, [swap(true)])).toBuy?.grams).toBe(210)

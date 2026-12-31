@@ -288,8 +288,8 @@ test('compra: «Guardar la compra» mueve los envases y desmarcar sigue funciona
   await page.goto(`/compra/guardar?semana=${currentMonday()}&alcance=semana`)
 
   await expect(page.getByRole('heading', { name: 'Dónde guardar', level: 1 })).toBeVisible()
-  // Lo que va a su sitio habitual queda plegado (mejora 68): se despliega para cambiarlo a mano.
-  const usual = page.getByRole('button', { name: /en su sitio habitual/ })
+  // Lo que ya está en su sitio queda plegado (mejora 68, #310): se despliega para cambiarlo a mano.
+  const usual = page.getByRole('button', { name: /ya en su sitio/ })
   if ((await usual.count()) > 0) await usual.click()
   const line = page.getByRole('group', { name: `Dónde guardar ${bought}` })
   await expect(line).toBeVisible()

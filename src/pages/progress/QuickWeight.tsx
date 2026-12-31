@@ -82,7 +82,7 @@ export function QuickWeight({ householdId, userId, today, existing, history, onS
 
   return (
     <Card>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      <form onSubmit={handleSubmit} onChange={() => setError(null)} className="flex flex-col gap-3">
         <Field
           label="Peso de hoy (kg)"
           type="text"

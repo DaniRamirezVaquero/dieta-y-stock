@@ -4,6 +4,7 @@ paths:
   - "src/lib/{pendingMeals,extraMeals,freeMeal}*"
   - "src/pages/today/**"
   - "src/pages/{Today,Pending,ResolveRange}Page*"
+  - "src/lib/{cookingCard,servingShares,foodShape,plateDrawing}*"
   - "supabase/functions/meal-estimate/**"
   - "supabase/functions/_shared/mealEstimate*"
   - "supabase/migrations/*{meal_confirm,meal_range,meal_other,meal_person,meal_edit,meal_auto,meal_by_eye,meal_free,meal_estimate,extra_meals}*.sql"
@@ -64,6 +65,7 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 - Corregir un principal cambia los macros de esa persona (`actualMealMacros`) y la marca `adjusted`; fijos y batido se cambian en «Sale del stock» y no alteran macros. Un campo sin línea (tanda, ración hecha, «a ojo») solo cuenta en macros.
 - «Cambiar por» / «+ Añadir» (`mealSwap.ts`): gramos por `equivalentGrams`, `compensation` o 100 g. «+ Añadir» ofrece básicos con ≥ `STAPLE_KCAL_MIN` kcal, que **nunca** salen del stock.
 - «Otra cosa» (`mealOther.ts`): sobras en raciones enteras, stock o un plato cocinado; no la admite `resolve_meals`.
+- Sueltos de la opción (con o sin plato al lado): van en la tarjeta de su persona (`loose`). «A gusto» = `estimatedG` (solo sueltos; lo de dentro de un plato no lo lleva): la misma cifra en macros, propuesta de salida, `computeNeeds` y sobrante (#356). Si tocas una, tocan las cuatro.
 - «A ojo» al confirmar (`byEyeRows`): la cantidad va en la tarjeta de cada persona y ajusta macros, no stock. «Se acabó» gasta **un** envase (`by_pack`; de un lote cerrado uno solo, lo abierto entero; `packCount` en `mealFinish.ts` es su espejo en la pantalla, que enseña «Quedan N») o marca «no hay» (`presence`). La pregunta cambia según el modo (`finishTexts`).
 - Culillos: se ofrece «Usar todo» si quedaría ≤ `CULILLO_SHARE` (½) de lo usado; sube la salida, no los macros. `leftoverAfter` usa la misma holgura de 0,5 g que `private.consume_food`.
 - Tarjeta plegada (#124, `CollapsedActions.tsx`): qué comidas ofrecen acciones lo decide `MealCard` (`quickCollapsed`); a quién se confirma sigue en `MealConfirmation` (prop `compact`) y `QuickConfirm` (`compact`), y «Cambiar» en `useMealSwitch`, compartido con la desplegada. Solo se monta plegada. Sus «Cambiar …» llevan `aria-expanded`: los E2E que despliegan todo los excluyen con `hasNotText: /^Cambiar/`.
@@ -80,3 +82,10 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 - Edge Function `meal-estimate` (solo texto, nunca fotos; cupos por casa; reserva de modelo; 503 `unavailable` → el cliente ofrece copiar el prompt). **Confirmar nunca depende de la IA** y no se registra el texto del usuario.
 - `estimate_source` (`google`, `gemini_app`, `manual`, `sizes`) solo en `away`/`free`. Con cifras se guarda `away_size = 'normal'` y mandan los macros. El borrador vive en `localStorage` 2 días. Vía «Tengo foto»: se copia un prompt a la app de Gemini y se pega la respuesta; la foto no llega a la API.
 - Trampa de tests: `beforeEach(() => mock.mockReset())` sin llaves lo llama como limpieza.
+
+## «Cómo repartirlo» (issue 365)
+
+- En la ficha de cocina con ≥ 2 comensales, `ServingCard` (`src/pages/today/serving/`): `FoldSection` siempre plegado; el SVG se construye al abrirlo la primera vez.
+- Lo que se reparte sale de `buildServingSplit` (`servingShares.ts`): principales y fijo por ración que no es igual para todos, sin básicos, «a gusto» ni tanda. Cucharones usa `potShare` (la olla), no esos alimentos.
+- Vista de partida: cucharones si algún plato empieza por una palabra de `POT_DISHES`; la elegida se recuerda en `localStorage` por opción.
+- Dibujos sin un gráfico por alimento: `foodShape` (palabras del nombre y, si no, `main_kind`) elige silueta y tono; `plateLayout` es determinista y el área de cada persona es proporcional a sus gramos **dentro de cada alimento** (hay test). Como mucho 4 alimentos dibujados.

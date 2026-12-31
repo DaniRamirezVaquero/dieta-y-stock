@@ -44,7 +44,7 @@ const portionText = (portion: MainPortion): ShownQuantity =>
     : quantityText(portion.units, portion.unitName, portion.grams)
 
 // Reparte 100 en enteros proporcionales a los pesos (mayor resto); sin pesos, a partes iguales.
-function percentages(weights: number[]): number[] {
+export function percentages(weights: number[]): number[] {
   const total = weights.reduce((sum, weight) => sum + weight, 0)
   // Se afinan los decimales para que 57,49999… cuente como 57,5 y los empates se resuelvan por orden.
   const exact = weights.map((weight) =>
@@ -57,10 +57,10 @@ function percentages(weights: number[]): number[] {
   return floors.map((value, index) => value + (bumped.has(index) ? 1 : 0))
 }
 
-const mainsOf = (portions: DayPortions, meal: MenuEntry['meal']): MainPortion[] => portions.meals[meal]?.mains ?? []
+export const mainsOf = (portions: DayPortions, meal: MenuEntry['meal']): MainPortion[] => portions.meals[meal]?.mains ?? []
 
 // Lo que come una persona de un alimento: si es principal en varios platos, se suma.
-function mergeMains(mains: MainPortion[]): MainPortion | undefined {
+export function mergeMains(mains: MainPortion[]): MainPortion | undefined {
   if (mains.length === 0) return undefined
   const [first] = mains
   // El mismo alimento lleva siempre la misma unidad: todas las raciones tienen unidades o ninguna.

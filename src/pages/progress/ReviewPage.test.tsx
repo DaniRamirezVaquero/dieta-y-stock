@@ -146,6 +146,9 @@ describe('ReviewPage', () => {
 
     await waitFor(() => expect(mocks.linkDayPhotos).toHaveBeenCalledWith('h1', 'u1', TODAY, 'new'))
     expect(await screen.findByText(/Se vinculan a las medidas de hoy/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar esta foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar y terminar' }))
+    expect(screen.getByText('1 de 3 fotos, vinculadas a las medidas de hoy')).toBeInTheDocument()
   })
 
   it('perímetros sin ningún peso ese día piden el peso y no guardan hasta tenerlo', async () => {

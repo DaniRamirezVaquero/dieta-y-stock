@@ -397,7 +397,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
                 <Tick done={photosDone.length > 0}>
                   {photosDone.length === 0
                     ? 'Sin fotos.'
-                    : `${photosDone.length === 3 ? '3 fotos' : `${photosDone.length} de 3 fotos`}, ${photosLinkText(photosDone.length, linkedId !== null)}`}
+                    : `${photosDone.length === 3 ? '3 fotos' : `${photosDone.length} de 3 fotos`}, ${linkedId ? 'vinculadas a las medidas de hoy' : 'sin vincular a unas medidas'}`}
                 </Tick>
               </ul>
               <Field
@@ -447,12 +447,6 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       />
     </>
   )
-}
-
-// «1 de 3 fotos, sin vincular»: el resumen solo afirma el vínculo si hay medidas de hoy.
-function photosLinkText(count: number, linked: boolean): string {
-  if (!linked) return 'sin vincular a unas medidas'
-  return count === 1 ? 'vinculada a las medidas de hoy' : 'vinculadas a las medidas de hoy'
 }
 
 function Tick({ done, detail, children }: { done: boolean; detail?: string; children: string }) {

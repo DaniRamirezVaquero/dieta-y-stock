@@ -995,6 +995,26 @@ describe('TodayPage', () => {
     expect(screen.getByRole('link', { name: 'Volver a hoy' })).toHaveAttribute('href', '/?vista=casa')
   })
 
+  it('un día sin dieta con comidas apuntadas las enseña y deja corregirlas (issue 302)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 4, 9, 0))
+    const logs = [{ userId: 'u1', status: 'eaten', awaySize: null, macros: { kcal: 640, protein: 40, carbs: 60, fat: 20 } }]
+    mocks.fetchDayData.mockResolvedValue({
+      data: dayData({ diets: [], dietsById: new Map(), confirmations: [{ date: DAY, meal: 'lunch', missing: [], logs: logs as MealLog[] }] }),
+      error: null,
+    })
+    setup()
+
+    const card = (await screen.findByRole('heading', { name: /^Almuerzo · / })).closest('article') as HTMLElement
+    expect(card).toHaveTextContent('640 kcal')
+    expect(screen.getByText('Ninguna dieta cubre este día. Esto es lo que quedó apuntado.')).toBeInTheDocument()
+    expect(screen.queryByText('Este día queda fuera de la vigencia de tus dietas.')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a hoy' })).toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: 'Más acciones de esta comida' }))
+    expect(await screen.findByRole('menuitem', { name: /Cambiar/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Deshacer/ })).toBeInTheDocument()
+  })
+
   it('si hoy ninguna dieta cubre el día, se ofrece importar la nueva', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 10, 3, 9, 0))

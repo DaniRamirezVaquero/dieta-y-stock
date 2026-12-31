@@ -24,6 +24,17 @@ import { useStorePacks } from './useStorePacks'
 const LOCATION_OPTIONS = options(LOCATION_LABEL)
 const CHECK_PACKS = 'Revisa los pesos de los paquetes.'
 
+const PLACE_TEXT: Record<StorageLocation, string> = { fridge: 'en la nevera', pantry: 'en la despensa', freezer: 'en el congelador' }
+const LIST_FORMAT = new Intl.ListFormat('es')
+
+// La cifra de la tarjeta es solo lo de hoy; esto dice cuánto había ya y dónde (issue 307).
+function atHomeText(line: StoreLine): string {
+  const had = line.atHome.map(
+    ({ location, grams }) => `${purchaseAmountText({ grams, units: null, unitName: null })} ${PLACE_TEXT[location]}`,
+  )
+  return `Ya había ${LIST_FORMAT.format(had)}`
+}
+
 // Mismos parámetros que la lista: ?semana= (un lunes) y ?alcance=semana.
 function mondayFromParam(param: string | null): string {
   return param && isValidISODate(param) && isoWeekday(param) === 1 ? param : mondayOf(todayISO())
@@ -85,7 +96,7 @@ export function StoreShoppingPage() {
     if (!ready || !statics || !stock) return null
     const needs = shoppingNeedsFor(statics, stock, todayISO())
     const foods = new Map(statics.data.foods.map((food) => [food.id, food]))
-    return storeLines({ purchases: stock.purchases, foods, needs, today: todayISO() })
+    return storeLines({ purchases: stock.purchases, foods, needs, stock: stock.stock, today: todayISO() })
   }, [ready, statics, stock])
 
   const packs = useStorePacks({
@@ -131,6 +142,7 @@ export function StoreShoppingPage() {
             {purchaseAmountText({ grams: line.grams, units: null, unitName: null })}
           </span>
         </div>
+        {line.atHome.length > 0 && <p className="-mt-1 text-label text-muted-foreground">{atHomeText(line)}</p>}
         <Segmented
           label={`Dónde guardar ${line.name}`}
           options={LOCATION_OPTIONS}

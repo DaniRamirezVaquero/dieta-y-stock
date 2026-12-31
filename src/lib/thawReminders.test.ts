@@ -58,6 +58,24 @@ describe('thawWindowDates', () => {
 })
 
 describe('thawReminders', () => {
+  it('un resto en el congelador (menos del 10 % de lo que pide) no avisa; desde el 10 %, sí (#314)', () => {
+    const id = FOODS.salmon.id
+    const needs = [need({ foodIds: [id], foodGrams: { [id]: 200 } })]
+    expect(thawReminders(needs, [item({ foodId: id, quantity: 2 })], CATALOG, BOTH)).toEqual([])
+    expect(thawReminders(needs, [item({ foodId: id, quantity: 20 })], CATALOG, BOTH)).toHaveLength(1)
+  })
+
+  it('al cambiar la cena, el almuerzo que usa lo mismo sigue avisando con sus gramos (#314)', () => {
+    const id = FOODS.salmon.id
+    const stock = [item({ foodId: id })]
+    const lunch = need({ meal: 'lunch', foodIds: [id], foodGrams: { [id]: 150 } })
+    const dinner = need({ foodIds: [id], foodGrams: { [id]: 200 } })
+    const before = thawReminders([lunch, dinner], stock, CATALOG, BOTH)
+    expect(before).toMatchObject([{ meal: 'lunch', missingGrams: 350 }])
+    const after = thawReminders([lunch, need({ foodIds: ['otro'] })], stock, CATALOG, BOTH)
+    expect(after).toMatchObject([{ meal: 'lunch', missingGrams: 150 }])
+  })
+
   it('un alimento solo en el congelador se recuerda con sus envases', () => {
     const stock = [item({ foodId: FOODS.salmon.id }), item({ foodId: FOODS.salmon.id })]
     const result = thawReminders([need({ foodIds: [FOODS.salmon.id] })], stock, CATALOG, BOTH)

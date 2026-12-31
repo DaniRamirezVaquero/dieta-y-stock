@@ -2,7 +2,8 @@ import type { Pack } from '@/lib/foodPack'
 import type { StockItem } from '@/lib/stock'
 import { formatNumber } from '@/lib/nutrition'
 import { pluralizeUnit } from '@/lib/text'
-import { frozenFromUseful } from '@/lib/thawYield'
+import { frozenFromUseful, yieldOfParts } from '@/lib/thawYield'
+import type { ThawReminder } from '@/lib/thawReminders'
 
 export const PACK_TOLERANCE_G = 0.5
 export type ThawAmount = {
@@ -66,4 +67,28 @@ export function pickFreezerItems(items: StockItem[], grams: number): PartMove[] 
     remaining -= take
   }
   return moves
+}
+
+const freezerTotal = (reminder: ThawReminder): number => reminder.freezerItems.reduce((sum, item) => sum + item.quantity, 0)
+
+export function thawAmountFor(reminder: ThawReminder) {
+  if (reminder.missingGrams === null) return null
+  const available = freezerTotal(reminder)
+  let yieldRatio = reminder.thawYield ?? null
+  // Con envases recongelados, la fracción depende de cuáles se saquen (los mismos que moverá moveThawReminder).
+  if (yieldRatio !== null) {
+    const parts = pickFreezerItems(reminder.freezerItems, Math.min(reminder.missingGrams, available)).map((part) => ({
+      grams: part.grams,
+      refrozen: reminder.freezerItems.find((item) => item.id === part.itemId)?.refrozen,
+    }))
+    yieldRatio = yieldOfParts(parts, yieldRatio)
+  }
+  return thawAmount(reminder.missingGrams, reminder.pack, available, yieldRatio)
+}
+
+// Lo que pesa lo que hay que sacar (congelado, si pierde agua), para resumirlo en una línea; null si no se sabe.
+export function thawGrams(reminder: ThawReminder): number | null {
+  if (reminder.packs.length > 0) return reminder.packs.reduce((sum, pack) => sum + pack.grams, 0)
+  const amount = thawAmountFor(reminder)
+  return amount ? (amount.frozenGrams ?? amount.grams) : null
 }

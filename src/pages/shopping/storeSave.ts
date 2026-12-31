@@ -23,9 +23,13 @@ export async function saveStoreLine(
     return repacked.error?.message ?? null
   }
   if (to === line.current) return null
-  const moved = await moveStock(householdId, line.itemId, to)
-  if (moved.error) return moved.error.message
-  // Una compra recién hecha no venía congelada aunque su sitio propuesto fuera el congelador (#313).
-  if (line.current !== 'freezer') return null
-  return (await clearStockThawed(householdId, line.itemId)).error?.message ?? null
+  for (const itemId of line.itemIds) {
+    const moved = await moveStock(householdId, itemId, to)
+    if (moved.error) return moved.error.message
+    // Una compra recién hecha no venía congelada aunque su sitio propuesto fuera el congelador (#313).
+    if (line.current !== 'freezer') continue
+    const cleared = await clearStockThawed(householdId, itemId)
+    if (cleared.error) return cleared.error.message
+  }
+  return null
 }

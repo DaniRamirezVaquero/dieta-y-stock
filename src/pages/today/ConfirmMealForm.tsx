@@ -121,6 +121,7 @@ function initialStates(
   date: string,
   startAs: StartAs,
   editing: MealLog | undefined,
+  planless: boolean,
 ): Record<string, PersonState> {
   return Object.fromEntries(
     people.map((item): [string, PersonState] => {
@@ -130,7 +131,10 @@ function initialStates(
       const own = editing?.userId === userId ? editing : undefined
       if (own) {
         const estimate = stored ?? draftFromLog(own)
-        return [userId, { choice: stored ? 'away' : CHOICE_OF_STATUS[own.status], size: own.awaySize ?? 'normal', estimate }]
+        const saved = stored ? 'away' : CHOICE_OF_STATUS[own.status]
+        // Sin plan de ese día no hay «lo del plan» que repetir: hay que decir qué fue.
+        const choice: Choice = planless && saved === 'eaten' ? 'other' : saved
+        return [userId, { choice, size: own.awaySize ?? 'normal', estimate }]
       }
       const noPlan = isNoPlanDay(item, menu)
       // Fuera en esta comida, sin ser un día sin plan: se resuelve como fuera y no se pisa desde la tarjeta.
@@ -208,6 +212,8 @@ export function ConfirmMealForm(props: FormProps) {
   const [never, setNever] = useState<{ userId: string; foodId: string } | null>(null)
   const navigate = useNavigate()
   const meal = entry.meal
+  // Issue 302: ninguna dieta cubre ya esta comida.
+  const planless = !day.menu.some((item) => item.meal === meal)
   const firstPerson = day.people.length === 1 || mine
   const logOf = (item: DayPerson) => confirmed.find((log) => log.userId === item.member.userId)
   const missing = day.people.filter((item) => !logOf(item))
@@ -223,7 +229,7 @@ export function ConfirmMealForm(props: FormProps) {
   const started = confirmed.some((log) => log.fromPot)
   const [editedShake] = useState(() => shakeStart(day, meal, editing, takeShake))
   const [start] = useState(() => editStart(editing, editedShake))
-  const [states, setStates] = useState(() => initialStates(asked, entry, day.menu, date, startAs, editing))
+  const [states, setStates] = useState(() => initialStates(asked, entry, day.menu, date, startAs, editing, planless))
   const [edits, setEdits] = useState<Record<string, string>>({})
   // Lo guardado al confirmar (gramos): hasta que se escribe algo, el campo lo enseña en su unidad.
   const [savedLines, setSavedLines] = useState<Record<string, number>>(start.lines)
@@ -1184,6 +1190,7 @@ export function ConfirmMealForm(props: FormProps) {
             kcal={kcalOf(item)}
             first={firstPerson}
             alone={asked.length === 1}
+            planless={planless}
             compact={asked.length > 1}
             differs={allChoice === 'mixed'}
             other={otherCardOf(item)}

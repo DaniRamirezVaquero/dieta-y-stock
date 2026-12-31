@@ -153,6 +153,15 @@ describe('ProgressPage', () => {
     expect(within(card).getByRole('button', { name: 'Cambiar fecha' })).toBeInTheDocument()
   })
 
+  it('con una corrección aceptada la explica donde lleva «Ver por qué», también a quien solo mira', async () => {
+    mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, kcalCorrection: -50, kcalCorrectionOn: TODAY, kcalProposalOn: TODAY }], error: null })
+    setup('u2', '/mas/progreso?persona=u1')
+
+    expect(await screen.findByText('Corrección de −50 kcal en el objetivo')).toBeInTheDocument()
+    expect(screen.getByText(/Salió de comparar lo comido con cómo cambiaba el peso\./)).toBeInTheDocument()
+    expect(screen.queryByText('Propuesta de kcal aparcada')).not.toBeInTheDocument()
+  })
+
   it('en la pantalla de la otra persona no hay «Cómo ha ido», tampoco para el admin', async () => {
     mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, userId: 'u2' }], error: null })
     setup('u1', '/mas/progreso?persona=u2')

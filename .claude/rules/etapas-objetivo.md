@@ -36,6 +36,7 @@ paths:
 - En Recomendado el perfil guarda los valores del día en que se guardó (para clientes antiguos), pero no se usan. Con etapa manda su ajuste, y proteína y grasa las recomendadas si la etapa no las trae. La corrección 43E se suma después sin bajar del basal; cambiar de modo la pone a 0.
 - La proteína 2,8 g/kg de masa magra (banda 1 y déficit ≥ 20 %) casi no se alcanza: con el ritmo y los topes de la banda 1, el suelo de 130 g de hidratos la devuelve a 2,2.
 - «Cómo sale» (#111): los pasos los redacta `components/targetSteps.ts` (puro) con lo que ya da `targetFor` y `Recommendation` (que lleva `wantedKcal`, `capKcal` y el suelo de grasa para no recalcular en la UI). El mínimo de proteína vive en el paso de proteína. Nunca enseña disponibilidad energética.
+- «Cómo sale» y la corrección (#332): la basal cita el peso de tendencia (no el de la medida); el panel Recomendado enseña gramos; quitar la corrección ofrece «Deshacer» (`restoreKcalCorrection` conserva `kcal_correction_on`, para no cambiar días pasados); «Progreso › Peso» explica la corrección vigente.
 
 ## Progreso (fase 43, partes A+B)
 

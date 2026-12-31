@@ -114,14 +114,16 @@ export function adjustmentText({ target, goalAdjustmentPct, mode, periodName }: 
   return `${pct} sobre tu gasto${paceText}`
 }
 
-// De dónde sale la basal y, si la actividad se midió, de cuántos días.
+// De dónde sale la basal y, si la actividad se midió, de cuántos días. El peso es el de tendencia a la fecha de la última
+// medida, no el de esa medida: se dice, para que la masa magra cuadre.
 export function basalSource({ target, measuredOn, bodyFatOn }: TargetBreakdownProps): string {
   const day = formatDayRecent(measuredOn, todayISO())
-  const fatDay = bodyFatOn && bodyFatOn !== measuredOn ? ` y % de grasa del ${formatDayRecent(bodyFatOn, todayISO())}` : ''
+  const fatDay = formatDayRecent(bodyFatOn ?? measuredOn, todayISO())
+  const weight = target.weightKg ? `tu peso de tendencia (${formatDecimal(target.weightKg)} kg el ${day})` : `tu peso (medida del ${day})`
   const basal =
     target.method === 'katch_mcardle' && target.leanMassKg !== null
-      ? `Basal por tu masa magra de ${formatDecimal(target.leanMassKg)} kg (medida del ${day}${fatDay}).`
-      : `Sin % de grasa: basal estimada con peso, altura y edad (medida del ${day}).`
+      ? `Basal por tu masa magra de ${formatDecimal(target.leanMassKg)} kg: sale de ${weight} y del % de grasa del ${fatDay}.`
+      : `Sin % de grasa: basal estimada con altura, edad y ${weight}.`
   if (target.activity.source !== 'measured') return basal
   const { days, discarded } = target.activity
   const dropped = discarded > 0 ? `, ${discarded} ${discarded === 1 ? 'descartado' : 'descartados'} por atípicos` : ''

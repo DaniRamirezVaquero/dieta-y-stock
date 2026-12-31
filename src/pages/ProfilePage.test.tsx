@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   fetchMyReader: vi.fn(),
   fetchTargetPeriods: vi.fn(),
   saveKcalCorrection: vi.fn(),
+  restoreKcalCorrection: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -53,6 +54,7 @@ vi.mock('@/lib/profiles', async (importOriginal) => ({
   saveDayCutoff: mocks.saveDayCutoff,
   saveProfile: mocks.saveProfile,
   saveKcalCorrection: mocks.saveKcalCorrection,
+  restoreKcalCorrection: mocks.restoreKcalCorrection,
 }))
 
 const MEMBERS = [
@@ -641,6 +643,12 @@ describe('ProfilePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Quitar' }))
     expect(mocks.saveKcalCorrection).toHaveBeenCalledWith('h1', 'u1', 0, expect.any(String))
     expect(screen.queryByText('Corrección: −120 kcal')).not.toBeInTheDocument()
+
+    mocks.restoreKcalCorrection.mockResolvedValue({ data: { kcalCorrection: -120, kcalCorrectionOn: '2026-12-12' }, error: null })
+    expect(screen.getByText('Corrección de −120 kcal quitada.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(mocks.restoreKcalCorrection).toHaveBeenCalledWith('h1', 'u1', -120, '2026-12-12')
+    expect(await screen.findByText('Corrección: −120 kcal')).toBeInTheDocument()
   })
 
   it('una edad imposible se dice junto a «Nacimiento» y no se guarda', async () => {

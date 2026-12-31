@@ -1,11 +1,13 @@
 import { useContext, useEffect, useState } from 'react'
 import { AuthContext } from '@/auth/authContext'
-import { NativeSelect } from '@/components/NativeSelect'
+import { FoodSearchSelect } from '@/components/FoodSearchSelect'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { equivalentsOf, suggestEquivalent } from '@/lib/foodEquivalence'
 import { fetchFoods, type Food } from '@/lib/foods'
 import type { GroupChange } from '@/lib/foodSwaps'
+
+const NONE_OPTION = [{ value: '', label: 'Ninguno', pinned: true }]
 
 // Mejora 87: de qué otros alimentos es la misma base. La app solo sugiere; lo decide quien guarda.
 export function FoodEquivalents({ foodId, name, change, onChange }: { foodId?: string; name: string; change: GroupChange; onChange: (change: GroupChange) => void }) {
@@ -48,15 +50,21 @@ export function FoodEquivalents({ foodId, name, change, onChange }: { foodId?: s
         </div>
       )}
       {!leaving && others.length > 0 && (
-        <NativeSelect
+        <FoodSearchSelect
           label={group.length > 0 ? 'Añadir otro' : 'Alimento equivalente'}
           hint={
             suggested
               ? `Parece lo mismo que ${suggested.name}. Elígelo si lo es.`
               : 'Si tienes uno en casa, la app te propondrá usarlo en lugar del otro.'
           }
+          placeholder="Ninguno"
+          emptyText="Escribe para buscar entre tus alimentos."
+          foods={others}
+          // Solo alimentos de casa que ya existen: ni Mercadona ni crear (sin `onCreate`).
+          mercadona={false}
+          searchOnly
+          extraOptions={NONE_OPTION}
           value={change !== null && 'join' in change ? change.join : ''}
-          options={[{ value: '', label: 'Ninguno' }, ...others.map((food) => ({ value: food.id, label: food.name }))]}
           onChange={(value) => onChange(value === '' ? null : { join: value })}
         />
       )}

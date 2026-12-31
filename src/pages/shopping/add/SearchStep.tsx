@@ -37,7 +37,8 @@ type SearchStepProps = {
 export function SearchStep({ text, onText, foods, busy, onHouseItem, onFood, onProduct, onManual }: SearchStepProps) {
   const parsed = useMemo(() => parseQuantityQuery(text), [text])
   const query = parsed.query
-  const { status, products } = useMercadonaSearch(query)
+  // Añadir a la lista vale para comida y para casa (papel higiénico, detergente…): ámbito 'all'.
+  const { status, products } = useMercadonaSearch(query, true, 'all')
   const own = useMemo(() => (query === '' ? [] : matchFoods(foods, query)), [foods, query])
   const house = own.filter((food) => food.household).slice(0, VISIBLE_OWN)
   const catalog = own.filter((food) => !food.household).slice(0, VISIBLE_OWN)

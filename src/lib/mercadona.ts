@@ -11,6 +11,11 @@ const MIN_QUERY_LENGTH = 2
 const SEARCH_LIMIT = 20
 const NOT_FOUND_STATUS = 404
 
+// Ámbito de la búsqueda en la copia: 'food' comida y bebida (ficha de alimento, buscadores de alimentos),
+// 'household' solo casa (droguería, limpieza…) y 'all' todo (añadir a la lista, ticket). Por defecto, comida:
+// quien busque alimentos nunca recibe detergente.
+export type MercadonaSearchScope = 'food' | 'household' | 'all'
+
 // Pasillo de la tienda: la subcategoría, su sección (raíz) y su orden en la tienda online (null hasta el sync).
 export type MercadonaAisle = { name: string; rootId: number; rootName: string | null; position: number | null }
 
@@ -26,10 +31,13 @@ export async function fetchMercadonaAisles(): Promise<Result<Map<number, Mercado
 }
 
 // Búsqueda en la copia. Se normaliza aquí igual que search_name en el servidor; con menos de 2 caracteres no se llama.
-export async function searchMercadonaProducts(query: string): Promise<Result<MercadonaProduct[]>> {
+export async function searchMercadonaProducts(
+  query: string,
+  scope: MercadonaSearchScope = 'food',
+): Promise<Result<MercadonaProduct[]>> {
   const q = normalizeSearch(query)
   if (q.length < MIN_QUERY_LENGTH) return { data: [], error: null }
-  const { data, error } = await supabase.rpc('search_mercadona_products', { q, lim: SEARCH_LIMIT })
+  const { data, error } = await supabase.rpc('search_mercadona_products', { q, lim: SEARCH_LIMIT, scope })
   if (error) return failure(MERCADONA_UNAVAILABLE)
   return { data: data.map(toMercadonaProduct), error: null }
 }
@@ -37,11 +45,12 @@ export async function searchMercadonaProducts(query: string): Promise<Result<Mer
 // Propuestas para todas las líneas nuevas del ticket: una RPC y una consulta, nunca N. Clave = receiptAlias(descripción).
 export async function suggestMercadonaProducts(
   descriptions: readonly string[],
+  scope: MercadonaSearchScope = 'food',
 ): Promise<Result<Map<string, MercadonaProduct[]>>> {
   const aliases = [...new Set(descriptions.map(receiptAlias).filter((alias) => alias.length >= MIN_QUERY_LENGTH))]
   if (aliases.length === 0) return { data: new Map(), error: null }
 
-  const { data: picks, error } = await supabase.rpc('suggest_mercadona_products', { queries: aliases })
+  const { data: picks, error } = await supabase.rpc('suggest_mercadona_products', { queries: aliases, scope })
   if (error) return failure(MERCADONA_UNAVAILABLE)
   if (picks.length === 0) return { data: new Map(), error: null }
 

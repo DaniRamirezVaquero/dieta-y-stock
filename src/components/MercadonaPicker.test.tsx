@@ -56,7 +56,7 @@ describe('MercadonaPicker', () => {
       await vi.advanceTimersByTimeAsync(1)
     })
     expect(search).toHaveBeenCalledTimes(1)
-    expect(search).toHaveBeenCalledWith('pechuga')
+    expect(search).toHaveBeenCalledWith('pechuga', 'food')
     expect(screen.getByRole('button', { name: /Pechugas enteras/ })).toBeTruthy()
   })
 
@@ -69,7 +69,7 @@ describe('MercadonaPicker', () => {
     })
     await type('pechuga')
     expect(search).toHaveBeenCalledTimes(1)
-    expect(search).toHaveBeenCalledWith('pechuga')
+    expect(search).toHaveBeenCalledWith('pechuga', 'food')
   })
 
   it('muestra «Sin resultados» y el error de búsqueda', async () => {
@@ -89,10 +89,17 @@ describe('MercadonaPicker', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300)
     })
-    expect(search).toHaveBeenCalledWith('Pollo')
+    expect(search).toHaveBeenCalledWith('Pollo', 'food')
     expect(screen.getByText('Buscando productos…')).toBeTruthy()
     unmount()
     await act(async () => resolve({ data: [FILETES], error: null }))
+  })
+
+  it('con scope all busca también casa (ticket); sin scope, solo comida', async () => {
+    search.mockResolvedValue({ data: [], error: null })
+    render(<MercadonaPicker suggestions={[]} selectedId={null} onChoose={() => {}} scope="all" />)
+    await type('detergente')
+    expect(search).toHaveBeenCalledWith('detergente', 'all')
   })
 
   it('con propuestas el buscador queda tras «Buscar otro producto» (D1)', () => {

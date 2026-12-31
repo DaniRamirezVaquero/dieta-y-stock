@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(56);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -38,6 +38,12 @@ values
   ('9003', 'Pechuga de pavo', 'Bandeja', 'kg', 0.3, false, 'pechuga de pavo bandeja', true),
   ('9004', 'Pechuga de pollo vieja', 'Bandeja', 'kg', 0.4, false, 'pechuga de pollo vieja bandeja', false);
 insert into public.mercadona_categories (id, name, root_id) values (38, 'Aves y pollo', 12);
+insert into public.mercadona_categories (id, name, root_id, root_name, position, synced_at, seen_at)
+values (500, 'Detergentes', 26, 'Limpieza y hogar', 1, now(), now());
+insert into public.mercadona_products (id, display_name, packaging, category_id, size_format, unit_size, search_name, published)
+values
+  ('9101', 'Papel higiénico doble rollo', 'Paquete', 500, 'ud', 12, 'papel higienico doble rollo paquete', true),
+  ('9102', 'Detergente líquido', 'Botella', 500, 'l', 2, 'detergente liquido botella', true);
 
 select pg_temp.login('11111111-1111-1111-1111-111111111111');
 select set_config('test.hid_a', public.create_household('Casa A', 'Daniel')::text, true);
@@ -67,7 +73,7 @@ select ok(
 );
 
 -- 5-7. Lectura y escrituras rechazadas
-select is((select count(*)::int from public.mercadona_products), 4, 'authenticated lee los productos (también de otra casa)');
+select is((select count(*)::int from public.mercadona_products), 6, 'authenticated lee los productos (también de otra casa)');
 select throws_ok($$insert into public.mercadona_products (id, display_name, search_name) values ('1', 'x', 'x')$$,
   '42501', null, 'authenticated no inserta productos');
 select throws_ok($$update public.mercadona_products set display_name = 'x'$$,
@@ -95,6 +101,28 @@ select is((select count(*)::int from public.suggest_mercadona_products(array['pe
 select throws_ok(
   $$select * from public.suggest_mercadona_products((select array_agg('pechuga ' || g) from generate_series(1, 201) g))$$,
   'P0001', 'invalid_query', 'más de 200 consultas se rechaza');
+
+-- Ámbito de búsqueda (migración mercadona_household): food por defecto y en la llamada antigua, household solo
+-- casa, all todo; un ámbito desconocido no devuelve nada ni propone.
+select is((select count(*)::int from public.search_mercadona_products('papel higienico')), 0,
+  'sin ámbito (llamada antigua de 2 argumentos) no sale lo de casa');
+select is((select count(*)::int from public.search_mercadona_products('papel higienico', 12, 'food')), 0,
+  'con ámbito food no sale el papel higiénico');
+select is((select id from public.search_mercadona_products('papel higienico', 12, 'household') limit 1), '9101',
+  'con ámbito household sale el papel higiénico');
+select is((select id from public.search_mercadona_products('detergente', 12, 'all') limit 1), '9102',
+  'con ámbito all sale el detergente');
+select ok((select count(*) from public.search_mercadona_products('pechuga', 12, 'all')) > 0
+  and (select count(*) from public.search_mercadona_products('pechuga', 12, 'household')) = 0,
+  'all incluye la comida y household la excluye');
+select is((select count(*)::int from public.search_mercadona_products('papel', 12, 'casa')), 0,
+  'un ámbito desconocido no devuelve nada');
+select is((select count(*)::int from public.suggest_mercadona_products(array['detergente liquido'])), 0,
+  'las propuestas sin ámbito no proponen casa');
+select is((select product_id from public.suggest_mercadona_products(array['detergente liquido'], 'all') limit 1), '9102',
+  'las propuestas con ámbito all proponen el detergente (ticket)');
+select throws_ok($$select * from public.suggest_mercadona_products(array['detergente'], 'casa')$$,
+  'P0001', 'invalid_query', 'un ámbito desconocido en propuestas se rechaza');
 
 -- 17-20. save_food v4
 select pg_temp.login('11111111-1111-1111-1111-111111111111');
@@ -143,13 +171,13 @@ select ok(not has_function_privilege('authenticated', 'private.invoke_mercadona_
   'authenticated no ejecuta invoke_mercadona_sync');
 reset role;
 select is((select count(*)::int from cron.job where jobname = 'mercadona-sync'), 1, 'existe el job de cron');
-select ok(not has_function_privilege('anon', 'public.search_mercadona_products(text, int)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.search_mercadona_products(text, int, text)', 'execute'),
   'anon no ejecuta la búsqueda');
 
 -- 31-32. El disparo sale pronto si todo está al día (una categoría reciente y copiada)
-select ok(has_function_privilege('authenticated', 'public.suggest_mercadona_products(text[])', 'execute'),
+select ok(has_function_privilege('authenticated', 'public.suggest_mercadona_products(text[], text)', 'execute'),
   'authenticated ejecuta las propuestas');
-select ok(has_function_privilege('authenticated', 'public.search_mercadona_products(text, int)', 'execute'),
+select ok(has_function_privilege('authenticated', 'public.search_mercadona_products(text, int, text)', 'execute'),
   'authenticated ejecuta la búsqueda');
 
 -- 33-36. Arreglos (migración mercadona_fixes): save_food v5, límite de longitud y uso del índice
@@ -200,25 +228,33 @@ select vault.create_secret('secreto-de-prueba', 'notifications_cron_secret');
 create temp table sync_probe (n int);
 insert into sync_probe select count(*)::int from net.http_request_queue;
 
-update public.mercadona_categories set synced_at = now(), seen_at = now(), root_name = 'Carne', position = 0;
+update public.mercadona_categories set synced_at = now(), seen_at = now(), position = coalesce(position, 0);
+update public.mercadona_categories set root_name = 'Carne' where id = 38;
 select private.invoke_mercadona_sync();
 select is((select count(*)::int from net.http_request_queue), (select n from sync_probe),
-  'con categorías copiadas y al día no hace ninguna petición');
+  'con categorías copiadas y al día (también las de casa) no hace ninguna petición');
+
+delete from public.mercadona_categories where root_id between 20 and 26;
+select private.invoke_mercadona_sync();
+select is((select count(*)::int from net.http_request_queue), (select n + 1 from sync_probe),
+  'sin raíces de casa vuelve a pedir el árbol aunque esté al día (repoblación)');
+insert into public.mercadona_categories (id, name, root_id, root_name, position, synced_at, seen_at)
+values (500, 'Detergentes', 26, 'Limpieza y hogar', 1, now(), now());
 
 update public.mercadona_categories set synced_at = null;
 select private.invoke_mercadona_sync();
-select is((select count(*)::int from net.http_request_queue), (select n + 1 from sync_probe),
+select is((select count(*)::int from net.http_request_queue), (select n + 2 from sync_probe),
   'con una categoría sin copiar hace una petición');
 
 update public.mercadona_categories set synced_at = now(), seen_at = now() - interval '8 days';
 select private.invoke_mercadona_sync();
-select is((select count(*)::int from net.http_request_queue), (select n + 2 from sync_probe),
+select is((select count(*)::int from net.http_request_queue), (select n + 3 from sync_probe),
   'con el árbol visto hace más de 7 días vuelve a pedirlo');
 
 -- 44-46. Pasillos (migración mercadona_aisles): sin posición vuelve a pedir el árbol, y un miembro lee sección y posición
 update public.mercadona_categories set seen_at = now(), position = null;
 select private.invoke_mercadona_sync();
-select is((select count(*)::int from net.http_request_queue), (select n + 3 from sync_probe),
+select is((select count(*)::int from net.http_request_queue), (select n + 4 from sync_probe),
   'con una categoría sin posición vuelve a pedir el árbol');
 update public.mercadona_categories set position = 0;
 select throws_ok($$update public.mercadona_categories set position = -1$$, '23514', null,
@@ -234,8 +270,8 @@ reset role;
 select ok(
   not exists (
     select 1 from pg_proc p, unnest(coalesce(p.proconfig, '{}')) c
-    where p.oid in ('public.search_mercadona_products(text, int)'::regprocedure,
-      'public.suggest_mercadona_products(text[])'::regprocedure)
+    where p.oid in ('public.search_mercadona_products(text, int, text)'::regprocedure,
+      'public.suggest_mercadona_products(text[], text)'::regprocedure)
       and c like 'pg_trgm.%'),
   'las RPC de Mercadona no fijan pg_trgm en su definición');
 select set_config('pg_trgm.word_similarity_threshold', '0.7', true);

@@ -406,6 +406,7 @@ Toda carga de datos de una pantalla, menú, hoja o apartado se enseña con un **
 - **Qué pulsa:** solo lo que depende de datos. La flecha de volver, el título fijo, la navegación y los controles ya conocidos se pintan reales.
 - **Tonos:** superficies de la tarjeta (`card`, `rounded-card`, `shadow-recipiente`); texto en `border`, secundario y bloques en `secondary`, el botón principal en `primary`.
 - **Piezas:** `SkeletonFrame`, `Bar`, `SoftBar`, `Shell` y `SegmentedSkeleton` en `Skeleton.tsx`; los de cada pantalla en `screenSkeletons.tsx`.
+- **Sin saltos (issue 354):** el hueco mide lo que medirá el contenido, y una pantalla no se pinta por partes si lo que llega después empujaría lo ya pintado: «Hoy» y «Pendientes» esperan también a sus avisos (`useSettled`, tope de 2,5 s).
 - **No llevan:** acciones en curso (el botón cambia a «Guardando…»), búsquedas dentro de un desplegable ya tienen sus filas grises, y avisos opcionales que pueden no salir.
 
 ## Movimiento (issue 109)
@@ -416,7 +417,7 @@ La animación sirve a la continuidad y al acuse, nunca bloquea ni hace esperar. 
 - **Elegido que se desliza:** en la barra inferior, los segmentados y la tira de días, el fondo de la opción viaja hasta la nueva (250 ms). Las píldoras de ancho variable solo funden el color.
 - **Dirección:** al cambiar de pestaña, de día o de semana, lo nuevo entra desde el lado hacia el que se avanza, con fundido. La primera carga no se anima.
 - **Hojas inferiores:** suben desde abajo mientras el fondo se oscurece, y bajan al cerrar.
-- **Confirmar una comida (el único gesto con personalidad):** al volver a «Hoy», una tapa de táper baja sobre la tarjeta (240 ms), se dibuja el tic, la tarjeta se recoge debajo y la tapa se funde; después suben las barras del día. Acaba en 0,66 s, no recibe toques y tocar la tarjeta lo corta. Con reducir movimiento, solo el fundido con el tic ya dibujado.
+- **Confirmar una comida (el único gesto con personalidad):** al volver a «Hoy», con la tarjeta ya a la vista (350 ms después de cargar el día), una tapa de táper baja sobre la tarjeta (240 ms), se dibuja el tic, la tarjeta se recoge debajo y la tapa se funde; después suben las barras del día. Desde que cae acaba en 0,72 s (los relojes cuentan desde que se pinta), no recibe toques y tocar la tarjeta lo corta. Con reducir movimiento, solo el fundido con el tic ya dibujado.
 - **Plegar y desplegar tarjetas:** la altura se anima (340 ms al abrir, 220 ms al recoger). Toda tarjeta plegada lleva chevron, también con «⋯».
 - **Nada se anima tapado:** al irse un esqueleto, el contenido que ocupa su sitio entra con un fundido escalonado (desde el lado de la pestaña si se acaba de cambiar; si no, desde abajo). Lo hace `SkeletonFrame` solo (`revealContent.ts`): una pantalla nueva no tiene que añadir nada. Mientras la pantalla de carga tapa la app, las entradas esperan (`whenUncovered` en `src/lib/splash.ts`).
 - **Acuse y pulido:** el aviso flotante entra desde abajo y se funde al salir; las barras del día crecen y la cifra de kcal comidas cuenta; el nombre tachado en Compra aparece fundiendo la línea; el error de un formulario se sacude una vez; las líneas de las gráficas se dibujan; las listas de Hoy, Compra y Stock entran escalonadas solo la primera vez (`useFirstLoad`), nunca al hacer scroll.

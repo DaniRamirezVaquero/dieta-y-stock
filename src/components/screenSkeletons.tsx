@@ -8,6 +8,9 @@ import { cn } from '@/lib/utils'
 // `Skeleton.tsx`; el lector, en `pages/reader`). La flecha de volver y el título van reales fuera
 // siempre que no dependan de datos. Si cambia la retícula de una pantalla, cambia su esqueleto.
 
+// Alto de la tarjeta de resumen de «Más» con peso, sin peso de hoy (el caso habitual).
+const PERSON_SUMMARY_HEIGHT = 368
+
 const range = (count: number) => Array.from({ length: count }, (_, index) => index)
 const WIDTHS = [64, 48, 72, 56, 44, 60]
 const width = (index: number) => `${WIDTHS[index % WIDTHS.length]}%`
@@ -351,22 +354,28 @@ export const PrintPlanSkeleton = () => (
 
 // --- Progreso ---
 
-// La forma de la tarjeta «Revisión»: fecha y sus dos partes.
+// La forma de la tarjeta «Revisión»: fecha con «Cambiar fecha» y sus dos partes. Mide como la habitual (248 px).
 function ReviewCardShape() {
   return (
-    <Shell>
-      <span className="flex flex-col gap-1">
-        <Bar className="h-[21px] w-24" />
-        <SoftBar className="h-4 w-1/2" />
-      </span>
-      <div className="flex flex-col divide-y divide-border">
+    <Shell className="gap-0 pt-3 pb-1">
+      <div className="flex items-start justify-between gap-2 pb-1.5">
+        <span className="flex flex-col gap-0.5">
+          <Bar className="h-[23px] w-24" />
+          <SoftBar className="h-[17px] w-40" />
+        </span>
+        <SoftBar className="h-11 w-24" />
+      </div>
+      <div className="flex flex-col divide-y divide-border border-t border-border">
         {range(2).map((part) => (
-          <div key={part} className="flex min-h-[60px] items-center gap-3 py-1">
-            <Block className="size-7 shrink-0 rounded-full" />
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <Bar className="h-5 w-24" />
-              <SoftBar className="h-4 w-2/3" />
-            </span>
+          <div key={part} className={part === 0 ? 'py-1' : 'flex flex-col gap-2 pt-1 pb-3'}>
+            <div className="flex min-h-[52px] items-center gap-3">
+              <Block className="size-7 shrink-0 rounded-full" />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <Bar className="h-5 w-24" />
+                <SoftBar className="h-4 w-2/3" />
+              </span>
+            </div>
+            {part === 1 && <ButtonShape primary />}
           </div>
         ))}
       </div>
@@ -383,6 +392,8 @@ export const ReviewCardSkeleton = () => (
 
 export const ProgressSkeleton = () => (
   <Screen variant="progress">
+    {/* Persona y «Peso · Comida». */}
+    <SegmentedSkeleton options={2} />
     <SegmentedSkeleton options={2} />
     <Shell>
       <Bar className="h-9 w-32" />
@@ -470,17 +481,26 @@ export const PhotosSkeleton = () => (
 
 // --- Más: resumen, avisos, salud, pendientes y perfil ---
 
-// Resumen de la persona en «Más» (el hueco mide como la tarjeta real).
-export const PersonSummarySkeleton = () => (
-  <SkeletonFrame variant="person-summary" className="min-h-40">
-    <Shell>
-      <div className="flex items-end justify-between gap-3">
-        <Bar className="h-9 w-32" />
-        <SoftBar className="h-4 w-24" />
-      </div>
-      <SoftBar className="h-2.5 w-full rounded-full" />
-      <Lines rows={2} />
-    </Shell>
+// Resumen de la persona en «Más», con la forma y el alto de la tarjeta habitual (`PersonSummary`): el menú de debajo no
+// puede moverse al llegar. `height`: el alto que tuvo la última vez, que manda (varía con el peso de hoy o el ritmo).
+export const PersonSummarySkeleton = ({ height }: { height?: number }) => (
+  <SkeletonFrame variant="person-summary" height={height ?? PERSON_SUMMARY_HEIGHT}>
+      <Shell className="h-full gap-0">
+        <div className="flex h-[22px] items-center justify-between gap-2">
+          <Bar className="h-4 w-24" />
+          <SoftBar className="h-4 w-20" />
+        </div>
+        <Bar className="mt-3 h-10 w-44" />
+        <Bar className="mt-2 h-[22px] w-4/5" />
+        <Block className="mt-3 h-[63px]" />
+        <SoftBar className="mt-3 h-[25px] w-3/5" />
+        <span className="mt-3 flex min-h-12 items-center border-t border-border">
+          <Bar className="h-[22px] w-36" />
+        </span>
+        <div className="mt-2 border-t border-border pt-3">
+          <ButtonShape />
+        </div>
+      </Shell>
   </SkeletonFrame>
 )
 

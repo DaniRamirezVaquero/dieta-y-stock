@@ -18,20 +18,44 @@ describe('useCelebration', () => {
     expect(setup().result.current.celebration).toBeNull()
   })
 
-  it('espera a que el día esté cargado y pasa por tapa, plegado y barras', () => {
+  it('espera a que el día esté cargado y a que se vea la tarjeta antes de la tapa, plegado y barras', () => {
     markConfirmed({ date: DATE, meal: 'lunch', userIds: ['a'] })
     const { result, rerender } = setup(false)
     expect(result.current.celebration).toBeNull()
 
     rerender({ ready: true })
+    expect(result.current.celebration?.phase).toBe('arrive')
+    act(() => void vi.advanceTimersByTime(350))
     expect(result.current.celebration?.phase).toBe('cover')
+    // Los relojes empiezan con el primer pintado de la tapa.
+    act(() => void vi.advanceTimersToNextFrame())
     act(() => void vi.advanceTimersByTime(240))
     expect(result.current.celebration?.phase).toBe('fold')
     act(() => void vi.advanceTimersByTime(140))
     expect(result.current.celebration?.phase).toBe('bars')
-    act(() => void vi.advanceTimersByTime(280))
+    // La tapa dura 640 ms en CSS: a esas alturas sigue puesta.
+    act(() => void vi.advanceTimersByTime(260))
+    expect(result.current.celebration).not.toBeNull()
+    act(() => void vi.advanceTimersByTime(80))
     expect(result.current.celebration).toBeNull()
     expect(peekConfirmed(DATE)).toBeNull()
+  })
+
+  it('no empieza mientras la pantalla de carga lo tapa', () => {
+    const splash = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'splash' }))
+    markConfirmed({ date: DATE, meal: 'lunch', userIds: ['a'] })
+    const { result } = setup()
+
+    act(() => void vi.advanceTimersByTime(2000))
+    expect(result.current.celebration?.phase).toBe('arrive')
+
+    act(() => {
+      splash.classList.add('s-open')
+      document.dispatchEvent(new Event('splash:uncovered'))
+      vi.advanceTimersByTime(350)
+    })
+    expect(result.current.celebration?.phase).toBe('cover')
+    splash.remove()
   })
 
   it('tocar la tarjeta lo corta', () => {

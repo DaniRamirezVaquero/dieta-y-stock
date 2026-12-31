@@ -10,6 +10,7 @@ import { chooseUnit } from '@/test/chooseUnit'
 
 const mocks = vi.hoisted(() => ({
   moveStockRefrozen: vi.fn(),
+  clearStockThawed: vi.fn(),
   fetchFoodPresence: vi.fn(),
   setFoodPresence: vi.fn(),
   useAuth: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('@/lib/stock', () => ({
   moveStock: mocks.moveStock,
   moveStockPart: mocks.moveStockPart,
   moveStockRefrozen: mocks.moveStockRefrozen,
+  clearStockThawed: mocks.clearStockThawed,
   openStock: mocks.openStock,
   closeStock: mocks.closeStock,
   setStockOpenedOn: mocks.setStockOpenedOn,
@@ -520,5 +522,47 @@ describe('StockItemPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar')
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+  })
+})
+
+describe('StockItemPage: descongelado (#313)', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.useAuth.mockReturnValue({ status: 'signedIn', membership: { householdId: 'h1' } })
+    mocks.fetchFoodPresence.mockResolvedValue({ data: new Map(), error: null })
+    mocks.fetchFoods.mockResolvedValue(ok(Object.values(FOODS)))
+    mocks.fetchDishes.mockResolvedValue(ok([]))
+    mocks.moveStock.mockResolvedValue(ok(null))
+    mocks.clearStockThawed.mockResolvedValue(ok(null))
+  })
+
+  it('dice desde cuándo y hasta cuándo, y deja quitar la marca', async () => {
+    setup([item({ thawedOn: todayISO() })])
+
+    expect(await screen.findByText(/^Descongelado hoy · gástalo antes/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'No está descongelado' }))
+    expect(mocks.clearStockThawed).toHaveBeenCalledWith('h1', 's1')
+  })
+
+  it.each([
+    ['Despensa', /En la despensa se estropea/, 'Mover a la despensa', 'pantry'],
+    ['Congelador', /no conviene volver a congelarlo/, 'Congelar', 'freezer'],
+  ])('pregunta antes de mover lo descongelado a %s', async (place, question, confirm, to) => {
+    setup([item({ thawedOn: todayISO() })])
+
+    await userEvent.click(await screen.findByRole('button', { name: place }))
+    expect(screen.getByText(question)).toBeInTheDocument()
+    expect(mocks.moveStock).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: confirm }))
+    expect(mocks.moveStock).toHaveBeenCalledWith('h1', 's1', to)
+  })
+
+  it('cancelar no mueve nada', async () => {
+    setup([item({ thawedOn: todayISO() })])
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Despensa' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByText(/se estropea/)).not.toBeInTheDocument()
+    expect(mocks.moveStock).not.toHaveBeenCalled()
   })
 })

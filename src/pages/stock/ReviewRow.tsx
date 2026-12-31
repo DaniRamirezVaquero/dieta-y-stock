@@ -8,7 +8,7 @@ import type { Food } from '@/lib/foods'
 import { formatNumber } from '@/lib/nutrition'
 import type { StockItem } from '@/lib/stock'
 import { reviewStep, stepQuantity } from '@/lib/stockReview'
-import { afterFinishing, displayUnit, stockQuantityText } from '@/lib/stockView'
+import { afterFinishing, displayUnit, stockQuantityText, isStarted } from '@/lib/stockView'
 import { cn } from '@/lib/utils'
 import { OpenedBadge } from './OpenedBadge'
 import { REVIEW_THUMB_SIZE } from './PresenceReviewRow'
@@ -96,8 +96,8 @@ export function ReviewRow({ item, name, food, draft, showLocation, today, disabl
       <div className="flex flex-wrap items-center justify-between gap-x-2">
         <span className="flex flex-wrap items-center gap-1">
           {showLocation && <Badge>{LOCATION_LABEL[item.location]}</Badge>}
-          {item.openedOn !== null && (
-            <OpenedBadge openedOn={item.openedOn} openDays={food?.openDays ?? null} today={today} />
+          {isStarted(item) && (
+            <OpenedBadge openedOn={item.openedOn} thawedOn={item.thawedOn} openDays={food?.openDays ?? null} today={today} />
           )}
           {isDish && <Badge>Hecho el {formatDayRecent(item.createdAt.slice(0, 10), today)}</Badge>}
           {changed ? (

@@ -17,6 +17,7 @@ import {
   DEFAULT_PROTEIN_G_PER_KG,
   type ActivityLevel,
   type BodyGoal,
+  type DailyTarget,
   type Sex,
   type TargetMode,
   type TargetStatus,
@@ -89,6 +90,32 @@ function formOf(profile: Profile | null): FormState {
 const changesKey = (form: FormState): string =>
   JSON.stringify(form.mode === 'recommended' ? { ...form, adjustment: '', protein: '', fat: '' } : form)
 
+export type ActiveStage = {
+  endsOn: string | null
+  setsProtein: boolean
+  setsFat: boolean
+  // El objetivo de hoy con lo guardado y el que daría un borrador, los dos con la etapa puesta.
+  current: DailyTarget
+  statusFor: (draft: Profile) => TargetStatus
+}
+
+// Lo que se cambia hoy mismo si se guarda el borrador, con la etapa puesta.
+function changesToday(before: DailyTarget, after: DailyTarget): string {
+  return [
+    after.kcal !== before.kcal && `${formatDecimal(before.kcal, 0)} → ${formatDecimal(after.kcal, 0)} kcal`,
+    after.proteinG !== before.proteinG && `proteína ${before.proteinG} → ${after.proteinG} g`,
+    after.fatG !== before.fatG && `grasa ${before.fatG} → ${after.fatG} g`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function stageRule({ setsProtein, setsFat }: ActiveStage): string {
+  const fixed = ['su ajuste', ...(setsProtein ? ['su proteína'] : []), ...(setsFat ? ['su grasa'] : [])]
+  const list = fixed.length === 1 ? fixed[0] : `${fixed.slice(0, -1).join(', ')} y ${fixed[fixed.length - 1]}`
+  return `Hasta que acabe ${fixed.length === 1 ? 'manda' : 'mandan'} ${list}; lo demás que guardes cuenta desde hoy.`
+}
+
 // «Cambiar objetivo», desde la tarjeta del objetivo.
 export type ProfileFormHandle = { openGoal: () => void }
 
@@ -102,8 +129,8 @@ type ProfileFormProps = {
   foodsFailed?: boolean
   // #72: el objetivo (sin etapas) que saldría con ese borrador; sin ella no hay vista del cálculo ni aviso de basal.
   statusFor?: (draft: Profile) => TargetStatus
-  // La etapa que manda hoy, si la hay: lo que se cambie aquí cuenta cuando acabe.
-  stage?: { endsOn: string | null; kcal: number } | null
+  // La etapa que manda hoy, si la hay: fija su ajuste (y su proteína y grasa, si las trae); lo demás cuenta ya.
+  stage?: ActiveStage | null
   onSeeStage?: () => void
   // Primer uso: título de la tarjeta de un perfil nuevo, que recibe el foco.
   title?: string
@@ -185,6 +212,8 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
   const values = mode === 'recommended' ? recommendedValues() : draft
   const asking = confirming === JSON.stringify(values)
   const dirty = changesKey(form) !== changesKey(formOf(profile))
+  const todayDraft = stage && dirty && open === 'goal' && sex && form.birthDate && !targetInputError(draft) ? stage.statusFor(draft) : null
+  const todayChanges = stage && todayDraft?.status === 'ready' ? changesToday(stage.current, todayDraft.target) : ''
   // Con el perfil ya guardado solo se escribe dentro de un grupo abierto.
   const unsaved = dirty && (open !== null || !profile)
   useEffect(() => {
@@ -359,7 +388,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
               )
             }
           >
-            Lo que cambies aquí cuenta cuando acabe. Hasta entonces, {formatDecimal(stage.kcal, 0)} kcal.
+            {stageRule(stage)} Hoy, {formatDecimal(stage.current.kcal, 0)} kcal.
           </StageNotice>
         )}
         {goalSelector}
@@ -432,6 +461,11 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
           value={proteinMin}
           onChange={(event) => update({ proteinMin: event.target.value })}
         />
+        {todayChanges && (
+          <p role="status" className="rounded-inner bg-warning-soft px-3 py-2.5 text-body text-warning-foreground tabular-nums">
+            Al guardar cambia ya lo de hoy: {todayChanges}.
+          </p>
+        )}
       </>
     ),
     meals: () => (

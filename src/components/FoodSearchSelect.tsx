@@ -40,6 +40,8 @@ type FoodSearchSelectProps = {
   // Un alimento propio o una opción extra.
   onChange: (value: string) => void
   mercadona?: boolean
+  // Sin escribir no se enseña la lista de alimentos; con una letra ya busca.
+  searchOnly?: boolean
   // Alimentos de la casa que aquí no se pueden elegir: sus productos tampoco se ofrecen como nuevos.
   alsoLinked?: readonly Food[]
   // Sin él no se ofrece crear alimentos ni productos nuevos desde aquí (solo elegir de los que hay).
@@ -68,13 +70,14 @@ export function FoodSearchSelect({
   extraOptions = NO_EXTRA,
   onChange,
   mercadona = true,
+  searchOnly = false,
   alsoLinked,
   onCreate,
   ...field
 }: FoodSearchSelectProps) {
   const [query, setQuery] = useState('')
   const trimmed = query.trim()
-  const searching = trimmed.length >= MIN_SEARCH_LENGTH
+  const searching = trimmed.length >= (searchOnly ? 1 : MIN_SEARCH_LENGTH)
   const canCreate = onCreate !== undefined
   const search = useMercadonaSearch(query, mercadona && canCreate)
 
@@ -96,7 +99,7 @@ export function FoodSearchSelect({
     : [
         ...(canCreate ? [{ value: CREATE_FOOD, label: 'Crear alimento nuevo…', pinned: true, icon: 'plus' as const }] : []),
         ...extraOptions,
-        ...foods.map((food) => toOption(food, groupBy?.(food))),
+        ...(searchOnly ? [] : foods.map((food) => toOption(food, groupBy?.(food)))),
       ]
 
   const foodById = new Map(foods.map((food) => [food.id, food]))
@@ -122,7 +125,8 @@ export function FoodSearchSelect({
       selectedLabel={foodById.get(field.value)?.name ?? labelOfValue(extraOptions, field.value)}
       onChange={(next, typed) => (next === CREATE_FOOD ? onCreate?.({ name: sentenceCase(typed) }) : onChange(next))}
       renderMedia={renderMedia}
-      searchLimit={searching ? VISIBLE_OWN : undefined}
+      // Con `searchOnly` no hay nada debajo de lo propio a lo que dejar sitio.
+      searchLimit={searching && !searchOnly ? VISIBLE_OWN : undefined}
       noResults={searching && mercadona && canCreate && !allLinked ? nowhere : undefined}
       fixedHeight
       extra={

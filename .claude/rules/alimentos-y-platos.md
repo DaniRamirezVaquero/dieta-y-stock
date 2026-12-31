@@ -26,6 +26,7 @@ paths:
 
 - `QuickFoodForm` es una sub-vista por estado, no ruta: el borrador (plato, ticket, stock, compra) se conserva; al volver se restaura foco y se anuncia. `createFood` devuelve `savedId` para no duplicar al reintentar. En el ticket no re-emparejar al añadir.
 - `FoodSearchSelect` es el buscador de alimentos (propios + Mercadona + crear); `SearchSelect` para listas cerradas (con opciones que dependen de lo escrito, dar `selectedLabel`).
+- **Todo selector de alimento, y toda lista larga del catálogo, usa el buscador común** (`FoodSearchSelect` para alimentos, `SearchSelect` para listas cerradas), nunca un `NativeSelect` con la lista entera. Si un selector nuevo no puede usarlo, se justifica en el propio cambio. Para elegir solo de lo de casa: sin `onCreate` y `mercadona={false}`; `searchOnly` si la lista no debe salir sin escribir.
 
 ## Ficha
 

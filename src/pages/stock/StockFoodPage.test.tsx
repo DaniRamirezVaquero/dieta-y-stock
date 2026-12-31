@@ -188,6 +188,30 @@ describe('StockFoodPage', () => {
       expect(mocks.fetchStock).toHaveBeenCalledTimes(2)
     })
 
+    it('pregunta antes de vaciar el envase y no gasta si se cancela', async () => {
+      setup(FOODS.pollo.id)
+      await userEvent.type(await field(), '400')
+      await userEvent.click(screen.getByRole('button', { name: 'Usar' }))
+
+      expect(screen.getByRole('group', { name: /¿Vaciar este envase\? Hay 320 g\. No se puede deshacer\./ })).toBeInTheDocument()
+      expect(mocks.spendStockItem).not.toHaveBeenCalled()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+      expect(mocks.spendStockItem).not.toHaveBeenCalled()
+      expect(await field()).toHaveValue('400')
+      expect(screen.getByRole('button', { name: 'Usar' })).toHaveFocus()
+    })
+
+    it('gastar justo lo que hay también pregunta, y al confirmar gasta', async () => {
+      mocks.spendStockItem.mockResolvedValue(ok(320))
+      setup(FOODS.pollo.id)
+      await userEvent.type(await field(), '320')
+      await userEvent.click(screen.getByRole('button', { name: 'Usar' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Sí, vaciar' }))
+
+      expect(mocks.spendStockItem).toHaveBeenCalledWith('h1', 'a', 320)
+    })
+
     it('una cantidad que no vale no llama al servidor', async () => {
       setup(FOODS.pollo.id)
       await field()

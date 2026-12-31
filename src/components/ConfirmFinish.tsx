@@ -1,5 +1,6 @@
 import { PackageX } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ConfirmPanel } from '@/components/ConfirmPanel'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -27,7 +28,6 @@ type ConfirmFinishProps = {
 export function ConfirmFinish(props: ConfirmFinishProps) {
   const { label, ariaLabel, ariaDescribedBy, variant, question, detail, busy, onConfirm, className, panelClassName, hideIcon, confirmLabel = 'Sí, se acabó', alternative } = props
   const [asking, setAsking] = useState(false)
-  const questionId = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   // Al cerrar la pregunta (contestada o no) el foco vuelve al botón, que se acaba de volver a pintar.
@@ -42,12 +42,6 @@ export function ConfirmFinish(props: ConfirmFinishProps) {
   const close = () => {
     returnFocus.current = true
     setAsking(false)
-  }
-
-  const closeOnEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return
-    event.stopPropagation()
-    close()
   }
 
   if (!asking) {
@@ -71,45 +65,27 @@ export function ConfirmFinish(props: ConfirmFinishProps) {
   }
 
   return (
-    <div
-      role="group"
-      aria-labelledby={questionId}
-      // Con varias filas, dice de cuál se está preguntando.
-      aria-describedby={ariaDescribedBy}
-      onKeyDown={closeOnEscape}
-      className={cn('flex w-full flex-col gap-2 rounded-inner p-2.5 text-foreground', panelClassName)}
-    >
-      <p id={questionId} className="text-body tabular-nums">
-        {question} <span className="text-muted-foreground">{detail}</span>
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          className="flex-1"
-          onClick={() => {
+    <ConfirmPanel
+      cancelRef={cancel}
+      question={question}
+      detail={detail}
+      ariaDescribedBy={ariaDescribedBy}
+      className={panelClassName}
+      confirmLabel={confirmLabel}
+      onConfirm={() => {
+        close()
+        onConfirm()
+      }}
+      alternative={
+        alternative && {
+          label: alternative.label,
+          onConfirm: () => {
             close()
-            onConfirm()
-          }}
-        >
-          {confirmLabel}
-        </Button>
-        {alternative && (
-          <Button
-            type="button"
-            variant="outline"
-            className="flex-1"
-            onClick={() => {
-              close()
-              alternative.onConfirm()
-            }}
-          >
-            {alternative.label}
-          </Button>
-        )}
-        <Button ref={cancel} type="button" variant="outline" onClick={close}>
-          Cancelar
-        </Button>
-      </div>
-    </div>
+            alternative.onConfirm()
+          },
+        }
+      }
+      onCancel={close}
+    />
   )
 }

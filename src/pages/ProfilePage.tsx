@@ -137,6 +137,15 @@ function ProfileContent({
       now,
       activity,
     )
+  // El objetivo de hoy de un borrador, con la etapa puesta.
+  const statusTodayFor = (draft: Profile) =>
+    targetFor(
+      { ...draft, kcalCorrection: (draft.targetMode ?? 'manual') === savedMode ? (profile?.kcalCorrection ?? 0) : 0 },
+      measurements,
+      now,
+      activity,
+      periods,
+    )
   // Con perfil en Manual y sin etapa se compara con lo que daría el Recomendado (sin corrección: aplicarlo la quita).
   const recommended =
     profile && status.status === 'ready' ? targetFor({ ...profile, targetMode: 'recommended', kcalCorrection: 0 }, measurements, now, activity) : null
@@ -289,7 +298,17 @@ function ProfileContent({
               key={formVersion}
               ref={formRef}
               {...formProps}
-              stage={activeStage && status.status === 'ready' ? { endsOn: activeStage.endsOn, kcal: status.target.kcal } : null}
+              stage={
+                activeStage && status.status === 'ready'
+                  ? {
+                      endsOn: activeStage.endsOn,
+                      setsProtein: activeStage.proteinGPerKg !== null,
+                      setsFat: activeStage.fatGPerKg !== null,
+                      current: status.target,
+                      statusFor: statusTodayFor,
+                    }
+                  : null
+              }
               onSeeStage={seeStage}
               onDirtyChange={onProfileDirty}
             />

@@ -4,8 +4,8 @@ import { failure, type Result } from '@/lib/result'
 import { supabase } from '@/lib/supabase'
 import { shoppingPath } from '@/routes/paths'
 
-// Lo que falta comprar para hoy (almuerzo y cena) y para mañana: el mismo cálculo y alcance que la notificación de
-// «falta» (private.missing_items en el servidor, ver missing_shopping). Hoy lo enseña en su lista de avisos y
+// Lo que falta comprar para hoy y para mañana (todas las comidas sin apuntar): el mismo cálculo que la notificación de
+// «falta» (private.missing_items en el servidor, ver missing_shopping), que hoy solo mira almuerzo y cena. Hoy lo enseña en su lista de avisos y
 // «Pendientes» enseña el detalle.
 export type MissingItem = {
   name: string

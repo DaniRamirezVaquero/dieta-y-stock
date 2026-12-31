@@ -1963,6 +1963,24 @@ describe('ShoppingPage comida añadida a mano', () => {
     expect(within(sheet).getByRole('button', { name: /^Crear «agua» a mano/ })).toBeInTheDocument()
   })
 
+  it('si ya tienes algo con ese nombre no ofrece «Crear a mano» y sale el primero (issue 311)', async () => {
+    mocks.searchMercadonaProducts.mockResolvedValue(ok([]))
+    const { user } = setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Añadir a la lista' }))
+    const sheet = screen.getByRole('dialog')
+    const box = within(sheet).getByRole('searchbox', { name: 'Buscar' })
+    // En plural y con la cantidad delante sigue siendo el mismo alimento.
+    await user.type(box, '2 packs de zanahorias')
+    expect(within(sheet).getByRole('button', { name: 'Elegir Zanahoria' })).toBeInTheDocument()
+    expect(within(sheet).queryByRole('button', { name: /a mano/ })).not.toBeInTheDocument()
+
+    // Con un nombre solo parecido el botón sigue.
+    await user.clear(box)
+    await user.type(box, 'zana')
+    expect(within(sheet).getByRole('button', { name: /^Crear «zana» a mano/ })).toBeInTheDocument()
+  })
+
   it('marcar un extra «a gusto» pide la cantidad en vez de inventar 10 g en stock (issue 305)', async () => {
     extras = [{ ...extra(null), foodId: FOODS.gambas.id }]
     const { user } = setup()

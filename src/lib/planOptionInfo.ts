@@ -22,7 +22,8 @@ export type OptionMacros = {
 export type OptionStock =
   | { state: 'ok' }
   // `main`: falta algo que escala con el objetivo (la proteína o el carbohidrato principal); si no, solo periféricos.
-  | { state: 'missing'; names: string[]; main: boolean }
+  // `shortG`: cuánto falta del primero de `names`, solo si en casa hay algo pero no llega.
+  | { state: 'missing'; names: string[]; main: boolean; shortG?: number }
 
 export type OptionInfo = {
   // Por persona con objetivo; sin entrada (o null) no hay cantidades que enseñar.
@@ -91,7 +92,7 @@ export function optionInfo(
   const used = date < today ? new Map<string, FoodNeed>() : needsOf([...earlier, { date, view: upTo(false) }])
   const needs = date < today ? needsOf([{ date, view: upTo(true) }]) : needsOf([...earlier, { date, view: upTo(true) }])
   const available = availableByFood(usableStock(data.stock, view.catalog.foods, today))
-  const missing: Array<{ name: string; main: boolean }> = []
+  const missing: Array<{ name: string; main: boolean; shortG?: number }> = []
   for (const [foodId, need] of needs) {
     const food = view.catalog.foods.get(foodId)
     const before = used.get(foodId)
@@ -99,11 +100,14 @@ export function optionInfo(
     if (!food || grams <= 0) continue
     const left = Math.max(0, (available.get(foodId) ?? 0) - (before?.grams ?? 0))
     const have = food.stockMode === 'presence' ? (data.presence.get(foodId)?.inStock ? Infinity : 0) : left
-    if (have + 0.5 < grams) missing.push({ name: food.name, main: need.scalableGrams - (before?.scalableGrams ?? 0) > 0 })
+    if (have + 0.5 < grams) {
+      const shortG = food.stockMode !== 'presence' && have > 0 ? Math.ceil(grams - have) : undefined
+      missing.push({ name: food.name, main: need.scalableGrams - (before?.scalableGrams ?? 0) > 0, shortG })
+    }
   }
   missing.sort((a, b) => Number(b.main) - Number(a.main) || a.name.localeCompare(b.name, 'es'))
   const stock: OptionStock =
-    missing.length === 0 ? { state: 'ok' } : { state: 'missing', names: missing.map((item) => item.name), main: missing.some((item) => item.main) }
+    missing.length === 0 ? { state: 'ok' } : { state: 'missing', names: missing.map((item) => item.name), main: missing.some((item) => item.main), ...(missing[0].shortG ? { shortG: missing[0].shortG } : {}) }
   return { macros, stock }
 }
 
@@ -140,10 +144,11 @@ export function macrosText(macros: Pick<OptionMacros, 'protein' | 'kcal'>): stri
   return `${gramsText(macros.protein)} g proteína · ${gramsText(macros.kcal)} kcal`
 }
 
-// «hay en casa» / «falta pollo» / «falta pollo y 2 más».
+// «hay en casa» / «falta pollo» / «falta pollo (30 g)» / «falta pollo y 2 más».
 export function stockText(stock: OptionStock): string {
   if (stock.state === 'ok') return 'hay en casa'
-  const [first, ...rest] = stock.names
+  const [name, ...rest] = stock.names
+  const first = stock.shortG ? `${name} (${stock.shortG} g)` : name
   return rest.length === 0 ? `falta ${first}` : `falta ${first} y ${rest.length} más`
 }
 

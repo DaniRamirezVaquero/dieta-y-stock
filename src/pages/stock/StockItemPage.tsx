@@ -311,7 +311,7 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
 
       {asking ? (
         <div className="mt-3 flex flex-col gap-2 rounded-inner bg-secondary p-2.5">
-          <p className="text-body">¿Desechar todo el {name}? Contará como comida tirada.</p>
+          <p className="text-body">¿Desechar todo lo que queda de {name}? Contará como comida tirada.</p>
           <div className="flex gap-2">
             <Button type="button" variant="destructive" disabled={busy} onClick={discard} className="flex-1">
               {busy ? 'Desechando…' : 'Desechar'}

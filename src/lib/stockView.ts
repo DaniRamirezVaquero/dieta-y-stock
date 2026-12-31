@@ -127,12 +127,16 @@ export function displayUnit(food: Food | undefined): UnitChoice | null {
   return piece ?? purchase
 }
 
+// Por debajo de 10 g, un decimal: «1,5 g» no es «2 g» (en Compra tampoco).
+const exactGramsText = (grams: number) => `${formatNumber(grams, grams < 10 ? 1 : 0)} g`
+
 function gramsText(grams: number): string {
   if (grams >= GRAMS_PER_KG) return `${formatNumber(grams / GRAMS_PER_KG)} kg`
-  return `${formatNumber(Math.round(grams))} g`
+  return exactGramsText(grams)
 }
 
 const WHOLE_UNIT_TOLERANCE = 0.005
+const PIECE_NAMES = new Set(['ud', 'pieza'])
 
 // La unidad de ración/compra solo si la cantidad son unidades exactas; si no, null (se muestra en gramos).
 export function exactUnit(item: StockItem, food: Food | undefined): UnitChoice | null {
@@ -169,13 +173,15 @@ function countableUnit(food: Food): UnitChoice | null {
 // «7 rebanadas», «~2½ briks»: cuartos, con ~ si no es un múltiplo exacto de ¼. Null si redondea a 0.
 function unitText(quantity: number, unit: UnitChoice): string | null {
   if (unit.grams <= 0) return null
-  const count = roundToQuarter(quantity / unit.grams)
+  const raw = quantity / unit.grams
+  let count = roundToQuarter(raw)
   if (count === 0) return null
-  const exact = Math.abs(quantity / unit.grams - count) < WHOLE_UNIT_TOLERANCE
+  const exact = Math.abs(raw - count) < WHOLE_UNIT_TOLERANCE
+  // Las piezas no pesan todas igual: una estimación es «~4 ud», no «~4¼ ud».
+  if (!exact && raw >= 1 && PIECE_NAMES.has(unit.name.trim().toLowerCase())) count = Math.round(raw)
   return `${exact ? '' : '~'}${pluralizeUnit(count, unit.name)}`
 }
 
-const exactGramsText = (grams: number) => `${formatNumber(Math.round(grams))} g`
 
 // Equivalencia aproximada en la unidad de compra («~½ paquete»), solo como secundaria de lo que se pesa:
 // la unidad de compra manda en Compra y su redondeo, no en la lectura del stock.

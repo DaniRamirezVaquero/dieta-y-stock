@@ -6,6 +6,7 @@ import { fetchMealNeeds } from '@/lib/mealNeedsSync'
 import { fetchNotificationSettings, type NotificationSettings } from '@/lib/notifications'
 import { watchWrites } from '@/lib/dataCache'
 import { recall, remember } from '@/lib/screenMemory'
+import { onNeedsSynced } from '@/lib/scheduleSignal'
 import type { MealTimes } from '@/lib/mealSchedule'
 import { thawReminders, thawWindowDates, upcomingNeeds, type ThawReminder } from '@/lib/thawReminders'
 
@@ -31,6 +32,9 @@ export function useThawReminders({ householdId, userId, today, now, view, mealTi
   const [loaded, setLoaded] = useState<Loaded | null>(() => recall(`thaw|${key}`))
 
   const [failedKey, setFailedKey] = useState<string | null>(null)
+  // Lo leído puede ser de antes del último cambio del plan: se vuelve a leer al acabar de subirse.
+  const [synced, setSynced] = useState(0)
+  useEffect(() => onNeedsSynced(() => setSynced((count) => count + 1)), [])
 
   useEffect(() => {
     if (!householdId || !userId || !active) return
@@ -50,7 +54,7 @@ export function useThawReminders({ householdId, userId, today, now, view, mealTi
     return () => {
       ignore = true
     }
-  }, [householdId, userId, active, today, key])
+  }, [householdId, userId, active, today, key, synced])
 
   const stock = view?.stock
   const catalog = view?.catalog

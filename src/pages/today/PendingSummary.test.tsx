@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router'
@@ -123,6 +123,18 @@ describe('PendingSummary', () => {
     setup([meal('2026-11-12'), meal('2026-11-11')], thawOf('Salmón'))
     expect(await screen.findByRole('link', { name: '2 comidas por confirmar De días anteriores' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^Ver los/ })).not.toBeInTheDocument()
+  })
+
+  it('dice cuánto sacar de cada cosa, y sin repetir el nombre si es una (#314)', async () => {
+    const food = (name: string, grams: number): ThawReminder => ({
+      ...thawOf(name)[0], kind: 'food', missingGrams: grams,
+      freezerItems: [{ id: name, foodId: name, dishId: null, location: 'freezer', openedOn: null, listWeek: null, createdAt: '2026-11-01T10:00:00Z', quantity: 900 }],
+    })
+    setup(null, [food('Pechuga', 300), food('Merluza', 150), food('Lomo', 200)])
+    expect(await rows()).toEqual(['Descongela pechuga y 2 más Pechuga 300 g, merluza 150 g y 1 más · para el almuerzo de hoy'])
+    cleanup()
+    setup(null, [food('Pechuga', 300)])
+    expect(await rows()).toEqual(['Descongela pechuga 300 g · para el almuerzo de hoy'])
   })
 
   it('cada fila lleva a su arreglo', async () => {

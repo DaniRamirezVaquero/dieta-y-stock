@@ -158,4 +158,9 @@ describe('ThawNotice', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(onMoved).not.toHaveBeenCalled()
   })
+
+  it('el nombre lleva a la ficha del alimento (#314)', () => {
+    setup([reminder({})])
+    expect(screen.getByRole('link', { name: /Gambas peladas/ })).toHaveAttribute('href', '/stock/alimento/f-gambas')
+  })
 })

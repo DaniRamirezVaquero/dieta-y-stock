@@ -453,6 +453,7 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de ambos 
 | Descongelado (#313, 31-12-2026) | Lo que sale del congelador queda como «Descongelado», con 2 días para gastarlo; pasada la fecha no cuenta como que hay. Lo que se usa sin descongelar no se marca. Llevarlo a la despensa o volver a congelarlo pregunta antes | 1 o 3 días; reutilizar «Abierto» | Un envase sacado del congelador seguía «Cerrado» sin fecha y se movía sin avisar |
 | Resto en el congelador (#314, 31-12-2026) | Con menos de un 10 % de lo que pide la comida en el congelador no se avisa de descongelar, ni en «Hoy» ni por notificación: solo sale que falta comprar. Con una parte útil salen los dos | Los dos avisos, diciendo que solo hay ese resto | Sacar 2 g no sirve para la comida y los dos avisos se contradecían |
 | Pasos de «Repasar el stock» (#345, 31-12-2026) | − y + suman o restan justo lo que anuncian (120 g − 50 g = 70 g), también con unidades (2,5 latas − 1 = 1,5) | Saltar al múltiplo del paso y avisarlo | El botón decía «Quitar 50 g» y quitaba 20 |
+| Revisión saltada entera (#336, 31-12-2026) | Si al acabar no se ha guardado ni una medida ni una foto, la última pantalla lo dice y pregunta qué hacer con la fecha; solo se mueve si se elige | Fijar siempre la siguiente en hoy + 14 | Saltarlo todo daba la revisión por hecha y quitaba el aviso de «Hoy» |
 
 ---
 

@@ -1,5 +1,6 @@
 import { SAVE_FAILED, catalogErrorMessage } from '@/lib/catalogErrors'
 import { addDays } from '@/lib/dates'
+import { dietForMeal } from '@/lib/dayMenu'
 import type { MealType } from '@/lib/dietLabels'
 import type { DietSummary } from '@/lib/diets'
 import { failure, type Result } from '@/lib/result'
@@ -46,6 +47,34 @@ export async function countChoicesInRange(householdId: string, range: { from: st
   const error = shared.error ?? personal.error
   if (error) return failure(error.message)
   return { data: shared.total + personal.total, error: null }
+}
+
+export type ChosenMeal = { date: string; meal: MealType }
+
+// Comidas ya elegidas en Plan (de la casa y de cada persona) desde un día. Puede repetir comidas.
+export async function fetchChosenMeals(householdId: string, from: string): Promise<Result<ChosenMeal[]>> {
+  const read = (table: 'plan_choices' | 'plan_person_choices') =>
+    supabase.from(table).select('plan_date, meal').eq('household_id', householdId).gte('plan_date', from)
+  const [shared, personal] = await Promise.all([read('plan_choices'), read('plan_person_choices')])
+  const error = shared.error ?? personal.error
+  if (error) return failure(error.message)
+  const rows = [...(shared.data ?? []), ...(personal.data ?? [])]
+  return { data: rows.map((row) => ({ date: row.plan_date, meal: row.meal as MealType })), error: null }
+}
+
+const NEW_DIET_ID = 'new'
+
+// Cuántas comidas distintas, de hoy en adelante, pasarían a una dieta que empiece así (#317).
+export function countMealsMovingToNewDiet(
+  chosen: ChosenMeal[],
+  start: { startsOn: string; firstMeal: MealType },
+  today: string,
+  diets: DietSummary[],
+): number {
+  const added: DietSummary = { ...start, id: NEW_DIET_ID, name: '', rotationWeeks: 1, weekShifts: [] }
+  const all = [...diets, added]
+  const moving = chosen.filter((item) => item.date >= today && dietForMeal(all, item.date, item.meal)?.id === NEW_DIET_ID)
+  return new Set(moving.map((item) => `${item.date}|${item.meal}`)).size
 }
 
 export async function updateDietValidity(dietId: string, input: DietValidity): Promise<Result<null>> {

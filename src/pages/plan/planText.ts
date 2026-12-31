@@ -78,22 +78,39 @@ export function ownOptionNotice(optionName: string, date: string, chosen: boolea
     : `«${optionName}» se ha añadido, pero no se ha podido elegir para el ${formatDayInline(date)}: elígela en su comida.`
 }
 
-// «los 4 desayunos de hoy en adelante» si la semana ya está empezada; si no, «de la semana».
-function reachText(meal: MealType, reach: number, started: boolean): string {
+// «los 4 desayunos de hoy en adelante» si la semana ya está empezada; si no, «de la semana». Si en algún día
+// no se puede poner, «2 de los 7 desayunos de la semana».
+function reachText(meal: MealType, reach: number, started: boolean, missing: number): string {
   const [article, noun] = MEALS_PLURAL[meal]
-  return `${article} ${reach} ${noun} ${started ? 'de hoy en adelante' : 'de la semana'}`
+  const count = missing > 0 ? `${reach} de ${article} ${reach + missing}` : `${article} ${reach}`
+  return `${count} ${noun} ${started ? 'de hoy en adelante' : 'de la semana'}`
+}
+
+// «Las del mié 4 y vie 6 no la tienen como opción.»: dónde no se ha podido poner; vacía si está en todas.
+function missingText(meal: MealType, dates: string[]): string {
+  if (dates.length === 0) return ''
+  const [article] = MEALS_PLURAL[meal]
+  const one = article === 'los' ? 'El' : 'La'
+  const many = article === 'los' ? 'Los' : 'Las'
+  const days = joinNames(dates.map(shortDayLabel))
+  return dates.length === 1 ? ` ${one} del ${days} no la tiene como opción.` : ` ${many} del ${days} no la tienen como opción.`
 }
 
 // Aviso de «Para toda la semana».
-export function wholeWeekNotice(meal: MealType, optionName: string, reach: number, started: boolean): string {
-  return `«${optionName}» en ${reachText(meal, reach, started)}.`
+export function wholeWeekNotice(meal: MealType, optionName: string, reach: number, started: boolean, missing: string[]): string {
+  return `«${optionName}» en ${reachText(meal, reach, started, missing.length)}.${missingText(meal, missing)}`
 }
 
-// «Para toda la semana» sin nada que cambiar; si no la ofrecen los 7 días, dice en cuántas comidas está.
-export function wholeWeekAlreadyNotice(meal: MealType, optionName: string, reach: number, started: boolean): string {
+// «Para toda la semana» sin nada que cambiar.
+export function wholeWeekAlreadyNotice(
+  meal: MealType,
+  optionName: string,
+  reach: number,
+  started: boolean,
+  missing: string[],
+): string {
   if (reach === 7) return `«${optionName}» ya está toda la semana.`
-  const offered = started ? '' : ' que la ofrecen'
-  return `«${optionName}» ya está en ${reachText(meal, reach, started)}${offered}.`
+  return `«${optionName}» ya está en ${reachText(meal, reach, started, missing.length)}.${missingText(meal, missing)}`
 }
 
 // Cola de un aviso cuando los cambios sacan comidas de sus tandas; vacía si no sacan ninguna.

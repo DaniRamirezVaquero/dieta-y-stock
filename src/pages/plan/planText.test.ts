@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   awaySummary,
   batchExitNotice,
+  wholeWeekNotice,
   locationLabel,
   servingsLabel,
   timesLabel,
@@ -63,5 +64,23 @@ describe('textos de quitar ausencias', () => {
         { date: '2026-12-26', meal: 'dinner' },
       ]),
     ).toBe('Quitados los 2 días. Lo de «Fuera cada semana» sigue.')
+  })
+})
+
+describe('avisos de «Para toda la semana» cuando no se puede en todos los días', () => {
+  it('dice cuántas sí y qué días no', () => {
+    expect(wholeWeekNotice('dinner', 'Crema', 2, false, ['2026-11-04', '2026-11-06'])).toBe(
+      '«Crema» en 2 de las 4 cenas de la semana. Las del mié 4 y vie 6 no la tienen como opción.',
+    )
+  })
+
+  it('en singular y con la semana empezada', () => {
+    expect(wholeWeekNotice('breakfast', 'Yogur', 3, true, ['2026-11-05'])).toBe(
+      '«Yogur» en 3 de los 4 desayunos de hoy en adelante. El del jue 5 no la tiene como opción.',
+    )
+  })
+
+  it('sin días que falten no añade nada', () => {
+    expect(wholeWeekNotice('snack', 'Fruta', 7, false, [])).toBe('«Fruta» en las 7 meriendas de la semana.')
   })
 })

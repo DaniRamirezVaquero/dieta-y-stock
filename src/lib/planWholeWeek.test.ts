@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { diet, option, slot, weekDiet } from '@/lib/planTestKit'
 import { resolveWeek, type PlanChoice } from './planResolve'
-import { wholeWeekChanges, wholeWeekReach } from './planWholeWeek'
+import { wholeWeekChanges, wholeWeekMissing, wholeWeekReach } from './planWholeWeek'
 import type { Weekday } from './dietLabels'
 import type { Diet } from './diets'
 
@@ -73,6 +73,13 @@ describe('wholeWeekChanges con almuerzos distintos cada día', () => {
       { date: '2026-11-04', meal: 'lunch', optionId: 'o-otra-3' },
     ])
     expect(wholeWeekReach(week, 'lunch', chosen, MONDAY)).toBe(3)
+  })
+
+  it('dice qué días no la tienen, solo de hoy en adelante', () => {
+    expect(wholeWeekMissing(week, 'lunch', chosen, MONDAY)).toEqual(['2026-11-05'])
+    expect(wholeWeekMissing(week, 'lunch', chosen, '2026-11-06')).toEqual([])
+    // La cena libre del sábado no cuenta como día que falta.
+    expect(wholeWeekMissing(days([weekDiet()]), 'dinner', option('o-ens-d', 'Ensalada'), MONDAY)).toEqual([])
   })
 
   it('no toca las comidas libres ni otras comidas', () => {

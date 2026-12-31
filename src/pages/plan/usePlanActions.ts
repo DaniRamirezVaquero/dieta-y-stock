@@ -15,7 +15,7 @@ import {
   type PlanPerson,
   type PlanWeek,
 } from '@/lib/planWeek'
-import { wholeWeekChanges, wholeWeekReach } from '@/lib/planWholeWeek'
+import { wholeWeekChanges, wholeWeekMissing, wholeWeekReach } from '@/lib/planWholeWeek'
 import { batchExitNotice, eatsHomeText, leftBatchesText, wholeWeekAlreadyNotice, wholeWeekNotice } from './planText'
 import { removeAbsence, restoreAbsence, RESTORED_TEXT } from './removeAbsence'
 
@@ -226,8 +226,9 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
     setMealErrors((now) => Object.fromEntries(Object.entries(now).filter(([key]) => key !== mealKey(meal))))
     const announce = (text: string, undo?: () => void) => setNotice({ text, undo })
     const reach = wholeWeekReach(current.days, meal.meal, option, today)
+    const missing = wholeWeekMissing(current.days, meal.meal, option, today)
     if (changes.length === 0) {
-      announce(wholeWeekAlreadyNotice(meal.meal, option.name, reach, started))
+      announce(wholeWeekAlreadyNotice(meal.meal, option.name, reach, started, missing))
       return
     }
     const dropped = batchMealsBrokenBy(current.days, current.records.batches, changes)
@@ -265,7 +266,7 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
       setWeek((now) =>
         now && now.monday === current.monday ? withRecords(now, applyChoiceChanges(now.records, changes, dropped)) : now,
       )
-      announce(wholeWeekNotice(meal.meal, option.name, reach, started) + leftBatchesText(dropped.length), undo)
+      announce(wholeWeekNotice(meal.meal, option.name, reach, started, missing) + leftBatchesText(dropped.length), undo)
       reload()
     })
     setWorking(false)

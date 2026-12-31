@@ -1123,7 +1123,7 @@ describe('PlanPage «Para toda la semana»', () => {
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Tostada' })
     await whole(user)
-    expect(screen.getByText('«Tostada» ya está en los 2 desayunos de la semana que la ofrecen.')).toBeInTheDocument()
+    expect(screen.getByText('«Tostada» ya está en 2 de los 7 desayunos de la semana. Los del mié 4, jue 5, vie 6, sáb 7 y dom 8 no la tienen como opción.')).toBeInTheDocument()
   })
 
   it('si falla lo dice en la comida', async () => {

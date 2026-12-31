@@ -78,4 +78,8 @@ describe('mealOrderErrors', () => {
     expect(Object.keys(mealOrderErrors({ ...times, dinner: '06:00' }, '04:00'))).toEqual(['dinner'])
     expect(Object.keys(mealOrderErrors({ ...times, breakfast: '23:59' }, '04:00'))).toEqual(['mid_morning'])
   })
+
+  it('un desayuno antes de que empiece el día se marca en el desayuno', () => {
+    expect(Object.keys(mealOrderErrors({ ...times, breakfast: '05:30' }, '06:00'))).toEqual(['breakfast'])
+  })
 })

@@ -47,8 +47,12 @@ export type MealOrderErrors = Partial<Record<MealType, string>>
 
 // Las comidas que caen antes que la anterior, contando el día desde que empieza (`dayStart`): una cena a las 00:30 vale.
 export function mealOrderErrors(times: Record<MealType, string>, dayStart: string): MealOrderErrors {
-  const sinceStart = (meal: MealType) => (minutesOf(times[meal]) - minutesOf(dayStart) + MINUTES_PER_DAY) % MINUTES_PER_DAY
   const errors: MealOrderErrors = {}
+  // Un desayuno anterior al comienzo del día se dice en el desayuno, no en la comida que le sigue.
+  const early = times.breakfast !== '' && times.breakfast < dayStart && minutesOf(dayStart) - minutesOf(times.breakfast) < MINUTES_PER_DAY / 2
+  if (early) errors.breakfast = `No puede ser antes de que empiece el día (${dayStart}).`
+  const start = minutesOf(early ? times.breakfast : dayStart)
+  const sinceStart = (meal: MealType) => (minutesOf(times[meal]) - start + MINUTES_PER_DAY) % MINUTES_PER_DAY
   MEAL_ORDER.slice(1).forEach((meal, index) => {
     const previous = MEAL_ORDER[index]
     if (sinceStart(meal) < sinceStart(previous)) {

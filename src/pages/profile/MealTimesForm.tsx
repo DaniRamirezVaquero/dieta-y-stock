@@ -39,6 +39,8 @@ export function MealTimesForm({ initial, loadError = null, onSubmit, initialDayS
   const [saved, setSaved] = useState(false)
   const lastSaved = useRef(initial)
   const latest = useRef(0)
+  // commit() también se llama tras guardar el comienzo del día: tiene que ver las horas de ahora, no las de antes.
+  const current = useRef(initial)
 
   const [dayStart, setDayStart] = useState(initialDayStart)
   const lastDayStart = useRef(initialDayStart)
@@ -46,6 +48,7 @@ export function MealTimesForm({ initial, loadError = null, onSubmit, initialDayS
   const [checked, setChecked] = useState({ times: initial, dayStart: initialDayStart })
 
   async function commit() {
+    const times = current.current
     setChecked({ times, dayStart: lastDayStart.current })
     if (!allValid(times)) {
       setSaved(false)
@@ -53,7 +56,10 @@ export function MealTimesForm({ initial, loadError = null, onSubmit, initialDayS
       return
     }
     // Fuera de orden no se guarda: el aviso queda junto a la hora.
-    if (!inOrder(times, lastDayStart.current)) return setSaved(false)
+    if (!inOrder(times, lastDayStart.current)) {
+      latest.current += 1
+      return
+    }
     if (sameTimes(times, lastSaved.current)) return
     const attempt = ++latest.current
     setSaved(false)
@@ -90,7 +96,9 @@ export function MealTimesForm({ initial, loadError = null, onSubmit, initialDayS
         onChange={(kind, meal, time) => {
           setSaved(false)
           setError(null)
-          setTimes((current) => ({ ...current, [kind]: { ...current[kind], [meal]: time } }))
+          const next = { ...current.current, [kind]: { ...current.current[kind], [meal]: time } }
+          current.current = next
+          setTimes(next)
         }}
         onCommit={() => void commit()}
       />

@@ -79,6 +79,7 @@ type Range = { min: number; max: number }
 
 // Mismos rangos que los CHECK de la migración.
 export const HEIGHT_CM: Range = { min: 100, max: 250 }
+// La edad solo se mira en el cliente: la base de datos no la limita.
 export const AGE_YEARS: Range = { min: 14, max: 100 }
 export const GOAL_ADJUSTMENT_PCT: Range = { min: -40, max: 40 }
 export const PROTEIN_G_PER_KG: Range = { min: 0.8, max: 3.5 }

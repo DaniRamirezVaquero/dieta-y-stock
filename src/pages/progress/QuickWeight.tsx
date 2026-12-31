@@ -3,7 +3,8 @@ import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatDecimal, parseDecimal } from '@/lib/decimal'
-import { saveMeasurement, type Measurement, type MeasurementDraft } from '@/lib/profiles'
+import { useJumpConfirm } from '@/lib/useJumpConfirm'
+import { saveMeasurement, validateMeasurement, type Measurement, type MeasurementDraft } from '@/lib/profiles'
 
 type QuickWeightProps = {
   householdId: string
@@ -11,13 +12,15 @@ type QuickWeightProps = {
   today: string
   // La medida de hoy si ya hay una (si es de Health Connect, el peso a mano la sustituye).
   existing: Measurement | undefined
+  history: readonly Measurement[]
   onSaved: (measurement: Measurement) => void
   onCancel: () => void
 }
 
 // «Apuntar peso de hoy»: solo el peso, para cuando la báscula no sincroniza. Si hoy ya hay una medida propia, cambia su peso.
-export function QuickWeight({ householdId, userId, today, existing, onSaved, onCancel }: QuickWeightProps) {
+export function QuickWeight({ householdId, userId, today, existing, history, onSaved, onCancel }: QuickWeightProps) {
   const errorId = useId()
+  const confirmJump = useJumpConfirm()
   const editable = existing && existing.source !== 'health_connect' ? existing : undefined
   const [weight, setWeight] = useState(editable ? formatDecimal(editable.weightKg, 2) : '')
   const [error, setError] = useState<string | null>(null)
@@ -25,7 +28,6 @@ export function QuickWeight({ householdId, userId, today, existing, onSaved, onC
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSaving(true)
     const weightKg = parseDecimal(weight) ?? Number.NaN
     const draft: MeasurementDraft = editable
       ? { ...editable, weightKg }
@@ -49,6 +51,12 @@ export function QuickWeight({ householdId, userId, today, existing, onSaved, onC
           gluteCm: null,
           notes: null,
         }
+    const jump = validateMeasurement(draft, today).error ? null : confirmJump(draft, history, existing)
+    if (jump) {
+      setError(jump)
+      return
+    }
+    setSaving(true)
     const { data, error: failure } = await saveMeasurement(householdId, userId, draft, today, editable?.id)
     setSaving(false)
     if (failure) {

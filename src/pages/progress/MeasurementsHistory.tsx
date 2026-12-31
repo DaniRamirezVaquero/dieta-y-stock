@@ -53,6 +53,7 @@ export function MeasurementsHistory({ householdId, userId, displayName, today, c
             initial={editor.mode === 'edit' ? editor.measurement : null}
             defaultSource={measurements[0]?.source ?? 'manual'}
             today={today}
+            history={measurements}
             onSubmit={(draft) => handleSubmit(draft, editor.mode === 'edit' ? editor.measurement.id : undefined)}
             onDelete={editor.mode === 'edit' ? () => handleDelete(editor.measurement.id) : undefined}
             onCancel={() => setEditor({ mode: 'closed' })}

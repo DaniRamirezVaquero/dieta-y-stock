@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -194,6 +194,22 @@ describe('PhotosPage', () => {
     expect(await screen.findByText(/¿La vinculamos a las medidas del/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /^Vincular al/ }))
     await waitFor(() => expect(mocks.linkPhoto).toHaveBeenCalledWith('p9', 'm2'))
+  })
+
+  it.each([
+    ['futura', addDays(TODAY, 1), 'La fecha no puede ser futura.'],
+    ['anterior a 2000', '1999-12-31', 'La fecha no puede ser anterior al 1 ene 2000.'],
+  ])('rechaza una foto suelta con fecha %s y lo explica', async (_, day, message) => {
+    setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Añadir una foto suelta' }))
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: day } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByLabelText('Fecha')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: 'Elegir foto' })).toBeDisabled()
+    await userEvent.upload(screen.getByLabelText('Elegir la foto suelta'), new File(['x'], 'a.png', { type: 'image/png' }))
+    expect(mocks.savePhoto).not.toHaveBeenCalled()
   })
 
   it('sin fotos abre directamente «Foto suelta»', async () => {

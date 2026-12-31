@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(57);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -121,6 +121,8 @@ select is((select count(*)::int from public.suggest_mercadona_products(array['de
   'las propuestas sin ámbito no proponen casa');
 select is((select product_id from public.suggest_mercadona_products(array['detergente liquido'], 'all') limit 1), '9102',
   'las propuestas con ámbito all proponen el detergente (ticket)');
+select is((select product_id from public.suggest_mercadona_products(array['higienico doble roll'], 'all') limit 1), '9101',
+  'la línea de ticket «HIGIENICO DOBLE ROLL» propone el papel higiénico');
 select throws_ok($$select * from public.suggest_mercadona_products(array['detergente'], 'casa')$$,
   'P0001', 'invalid_query', 'un ámbito desconocido en propuestas se rechaza');
 

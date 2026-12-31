@@ -1,7 +1,8 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Field } from '@/components/Field'
 import { StickySaveBar } from '@/components/StickySaveBar'
+import { WARNING_BOX } from '@/components/targetText'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { todayISO } from '@/lib/dates'
@@ -14,6 +15,7 @@ import {
   deleteTargetPeriod,
   groupPeriods,
   periodSummary,
+  periodValuesError,
   signedPct,
   saveTargetPeriod,
   type TargetPeriod,
@@ -83,11 +85,13 @@ function PeriodRow({
   )
 }
 
+type Preview = { text: string; bmrKcal: number; belowBasalKcal: number }
+
 type PeriodFormProps = {
   initial: TargetPeriod | null
   today: string
-  // Texto de la vista previa («1.774 kcal · H 153 g · P 166 g · G 66 g») o null si no se puede calcular.
-  preview: (draft: TargetPeriodDraft) => string | null
+  // Vista previa («1.774 kcal · H 153 g · P 166 g · G 66 g») o null si no se puede calcular.
+  preview: (draft: TargetPeriodDraft) => Preview | null
   profileAdjustmentPct: number | null
   onSubmit: (draft: TargetPeriodDraft) => Promise<string | null>
   onDelete?: () => Promise<string | null>
@@ -116,7 +120,7 @@ export function PeriodForm({ initial, today, preview, profileAdjustmentPct, onSu
   }, [dirty, onDirtyChange])
   const set = (key: keyof DraftState) => (event: { target: { value: string } }) =>
     setState((current) => ({ ...current, [key]: event.target.value }))
-  const previewText = state.pct.trim() === '' ? null : preview(toDraft(state))
+  const shown = preview(toDraft(state))
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -190,11 +194,22 @@ export function PeriodForm({ initial, today, preview, profileAdjustmentPct, onSu
             />
           </div>
         </details>
-        {previewText && (
-          <p role="status" className="flex flex-col gap-0.5 rounded-inner bg-secondary px-3 py-2.5 text-body tabular-nums">
-            <span className="text-label font-normal text-muted-foreground">Con tus datos de hoy saldría</span>
-            <span className="font-[650]">{previewText}</span>
-          </p>
+        {shown && (
+          <div role="status" className="flex flex-col gap-2">
+            <p className="flex flex-col gap-0.5 rounded-inner bg-secondary px-3 py-2.5 text-body tabular-nums">
+              <span className="text-label font-normal text-muted-foreground">Con tus datos de hoy saldría</span>
+              <span className="font-[650]">{shown.text}</span>
+            </p>
+            {shown.belowBasalKcal > 0 && (
+              <p className={cn(WARNING_BOX, 'tabular-nums')}>
+                <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
+                <span>
+                  Por debajo de tu basal: {formatDecimal(shown.belowBasalKcal, 0)} kcal menos de las {formatDecimal(shown.bmrKcal, 0)} que gasta tu
+                  cuerpo en reposo.
+                </span>
+              </p>
+            )}
+          </div>
         )}
         <StickySaveBar>
           {error && (
@@ -253,14 +268,18 @@ export function PeriodsSection({ householdId, userId, canEdit, periods, profile,
   const others = periods.filter((period) => period.id !== editingId)
 
   // El objetivo con los datos de hoy y los valores del borrador (no la etapa activa).
-  function preview(draft: TargetPeriodDraft): string | null {
-    if (!profile || !Number.isFinite(draft.goalAdjustmentPct)) return null
+  function preview(draft: TargetPeriodDraft): Preview | null {
+    if (!profile || periodValuesError(draft)) return null
     // La etapa del borrador como si cubriera hoy.
     const fake: TargetPeriod = { id: 'preview', ...draft, userId, startsOn: today, endsOn: null }
     const status = targetFor(profile, measurements, new Date(), activity, [fake])
     if (status.status !== 'ready') return null
     const { target } = status
-    return `${formatDecimal(target.kcal, 0)} kcal · P ${target.proteinG} g · G ${target.fatG} g · H ${target.carbsG} g`
+    return {
+      text: `${formatDecimal(target.kcal, 0)} kcal · P ${target.proteinG} g · G ${target.fatG} g · H ${target.carbsG} g`,
+      bmrKcal: target.bmrKcal,
+      belowBasalKcal: target.bmrKcal - target.kcal,
+    }
   }
 
   // El ajuste vigente del perfil, sin etapas (en Recomendado, el calculado hoy).

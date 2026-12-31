@@ -54,7 +54,9 @@ self.addEventListener('push', (event) => {
       body: bodyFrom(data),
       tag: data.tag,
       // Un aviso que sustituye a otro con el mismo tag (el segundo del batido) también tiene que sonar.
-      renotify: Boolean(data.tag),
+      // El fijado puesto al día (issue 360) es la excepción: cambia en silencio.
+      renotify: Boolean(data.tag) && data.silent !== true,
+      silent: data.silent === true,
       data: { url: safePath(data.url), actionUrls: actionUrls(data.actions) },
       icon: data.icon ? safePath(data.icon) : ICON,
       badge: data.badge ? safePath(data.badge) : BADGE,

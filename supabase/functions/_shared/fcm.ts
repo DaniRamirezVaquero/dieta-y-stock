@@ -11,7 +11,7 @@ export const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 export const ANDROID_CHANNEL_ID = 'avisos'
 // Un canal por tipo de aviso; tienen que existir en el móvil (src/platform/push.ts, CHANNELS) antes del primer aviso:
 // si no existe, Android usa el canal por defecto del manifiesto (`avisos`).
-export const ANDROID_CHANNEL_IDS: readonly string[] = ['avisos', 'descongelar', 'cocina', 'compra', 'batido']
+export const ANDROID_CHANNEL_IDS: readonly string[] = ['avisos', 'descongelar', 'descongelar_cambios', 'cocina', 'compra', 'batido']
 export const TOKEN_LIFETIME_S = 3600
 export const TOKEN_REFRESH_MARGIN_S = 300
 // iat algo en el pasado: tolera relojes adelantados (si no, Google responde invalid_grant).

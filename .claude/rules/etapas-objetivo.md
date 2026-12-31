@@ -65,3 +65,8 @@ Migración `progress_photos` (`20261227120000`, aditiva e idempotente: el client
   - **Recordatorio de pesarse**: aviso `weigh` en `claim_due_notifications` (versión completa re-emitida; solo añade el bloque «43 D»), por persona, 7:00 laborables y 8:30 sábado y domingo (`notification_settings.weigh_*`), solo si no hay `body_measurements` de ese día y una vez por día. **`weigh_enabled` es false por defecto** (columna, RPC, cliente y `coalesce` del bucle): la migración no lo activa ni encola nada. El aviso abre `/mas/progreso?persona=…&pesar=1` (`weighPath`); `ProgressPage` sincroniza Health Connect (`syncHealthForWeigh`, con tiempo máximo) y, si no hay peso de hoy, abre «Apuntar peso de hoy». `fetchNotificationSettings` cae a las columnas antiguas si falta la migración. TTL del push: 2 h. Los festivos cuentan como laborables.
 - **Días pasados fijos** (#220): `targetFor` calcula cada día con las medidas hasta esa fecha y aplica `kcalCorrection` solo desde `kcalCorrectionOn`. Limitación: solo se guarda la última corrección y su fecha, y los demás ajustes del perfil no tienen historial.
 - Perfil (#233): el aviso de etapa es `StageNotice` (tarjeta y grupo «Objetivo»); `comparisonKcal` son las kcal del perfil sin etapas.
+
+## Validación del objetivo (#331)
+
+- Antes de calcular una vista previa: `targetInputError` (`profiles.ts`) en el perfil y `periodValuesError` (`targetPeriods.ts`) en las etapas. Con algo fuera de rango no hay cifras (salía «NaN kcal» o 0 g). `ProfileForm` pasa `validateProfile` antes de pedir la confirmación de basal.
+- El aviso «Por debajo de tu basal» sale en la tarjeta del objetivo en Manual y con etapa (el Recomendado ya tiene el basal como suelo), y en la vista previa de la etapa (avisa, no bloquea).

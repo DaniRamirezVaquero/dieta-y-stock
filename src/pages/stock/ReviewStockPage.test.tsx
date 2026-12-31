@@ -425,4 +425,19 @@ describe('ReviewStockPage: lo que se usa a ojo', () => {
 
     expect(screen.queryByText('Fruta')).not.toBeInTheDocument()
   })
+
+  it('por encima de 1 kg cada −/+ cambia la cifra que se ve (issue 396)', async () => {
+    mocks.fetchStock.mockResolvedValue(ok([item({ id: 'arroz', foodId: FOODS.arroz.id, location: 'pantry', quantity: 1120 })]))
+    mocks.fetchFoods.mockResolvedValue(ok([FOODS.arroz]))
+    const user = userEvent.setup()
+    setup()
+    const row = () => within(rowOf('Arroz'))
+    await screen.findByText('Arroz')
+    expect(row().getByText('1,12 kg')).toBeInTheDocument()
+
+    await user.click(row().getByRole('button', { name: /^Quitar/ }))
+
+    expect(row().getByText('1,07 kg')).toBeInTheDocument()
+    expect(row().getByText('antes 1,12 kg')).toBeInTheDocument()
+  })
 })

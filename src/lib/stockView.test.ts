@@ -26,6 +26,7 @@ import {
   stockSections,
   stockSummary,
   type StockNotice,
+  reviewQuantityText,
 } from './stockView'
 
 function item(extra: Partial<StockItem> = {}): StockItem {
@@ -553,5 +554,12 @@ describe('descongelado (#313)', () => {
     const dish = item({ id: 'b', foodId: null, dishId: 'd1', thawedOn: '2026-11-07' })
     const lastDay = item({ id: 'c', thawedOn: '2026-11-08' })
     expect(usableStock([old, dish, lastDay], new Map(), today).map((entry) => entry.id)).toEqual(['c'])
+  })
+})
+
+describe('reviewQuantityText', () => {
+  it('no redondea los kilos: 5 g se notan (issue 396)', () => {
+    expect(reviewQuantityText(item({ quantity: 1125 }), FOODS.pollo, 5)).toBe('1,125 kg')
+    expect(reviewQuantityText(item({ quantity: 1120 }), FOODS.pollo, 5)).toBe('1,12 kg')
   })
 })

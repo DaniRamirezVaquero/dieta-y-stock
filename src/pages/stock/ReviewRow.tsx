@@ -8,7 +8,7 @@ import type { Food } from '@/lib/foods'
 import { formatNumber } from '@/lib/nutrition'
 import type { StockItem } from '@/lib/stock'
 import { reviewStep, stepQuantity } from '@/lib/stockReview'
-import { afterFinishing, displayUnit, stockQuantityText, isStarted } from '@/lib/stockView'
+import { afterFinishing, displayUnit, reviewQuantityText, isStarted } from '@/lib/stockView'
 import { cn } from '@/lib/utils'
 import { OpenedBadge } from './OpenedBadge'
 import { REVIEW_THUMB_SIZE } from './PresenceReviewRow'
@@ -44,7 +44,7 @@ export function ReviewRow({ item, name, food, draft, showLocation, today, disabl
   const finished = changed && quantity === 0
   const label = step === null ? '' : stepLabel(item, food, step)
   const up = step === null ? quantity : stepQuantity(quantity, step, 1, isDish)
-  const shown = (value: number) => stockQuantityText({ ...item, quantity: value }, food)
+  const shown = (value: number) => reviewQuantityText({ ...item, quantity: value }, food, step)
   // De un lote cerrado de lo que va a ojo, «Se acabó» gasta uno, igual que en la ficha del alimento.
   const left = food?.stockMode === 'by_pack' ? afterFinishing({ ...item, quantity }, food) : 0
   const finishText = left > 0 ? 'Se acabó uno' : 'Se acabó'

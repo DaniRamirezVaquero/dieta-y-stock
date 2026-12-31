@@ -7,7 +7,7 @@ export const REVIEW_FALLBACK_STEP_G = 50
 const MAX_GRAMS = 100000
 const MAX_SERVINGS = 100
 const DECIMALS = 100
-const EPSILON = 1e-6
+const MIN_GRAMS = 0.5
 const COLLATOR = new Intl.Collator('es')
 
 export type ReviewFilter = StorageLocation | 'all'
@@ -26,14 +26,12 @@ export function reviewStep(item: StockItem, food: Food | undefined): number | nu
   return food.purchaseStepG && food.purchaseStepG > 0 ? food.purchaseStepG : REVIEW_FALLBACK_STEP_G
 }
 
-// Siguiente múltiplo del paso hacia abajo o hacia arriba (2,5 latas → 2 o 3), entre 0 y el máximo.
+// Suma o resta exactamente lo que anuncia el botón (120 g − 50 g = 70 g), entre 0 y el máximo.
 export function stepQuantity(current: number, step: number, direction: -1 | 1, isDish: boolean): number {
-  const count = current / step
-  const whole = Math.abs(count - Math.round(count)) < EPSILON
-  const target =
-    direction === -1 ? (whole ? Math.round(count) - 1 : Math.floor(count)) : whole ? Math.round(count) + 1 : Math.ceil(count)
-  const max = isDish ? MAX_SERVINGS : MAX_GRAMS
-  return Math.min(max, Math.max(0, round2(target * step)))
+  const next = round2(current + direction * step)
+  // Restos de redondeo de unidades como 33,33 g: no dejan «0 g» sin marcar como acabado.
+  if (!isDish && next < MIN_GRAMS) return 0
+  return Math.min(isDish ? MAX_SERVINGS : MAX_GRAMS, Math.max(0, next))
 }
 
 // Borrador (envase → cantidad nueva) a lo que hay que guardar: bajar = consumido, subir = ajuste; los iguales no.

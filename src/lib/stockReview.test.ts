@@ -48,14 +48,16 @@ describe('reviewStep', () => {
 })
 
 describe('stepQuantity', () => {
-  it('encaja en el múltiplo del paso', () => {
-    expect(stepQuantity(150, 80, -1, false)).toBe(80)
-    expect(stepQuantity(150, 80, 1, false)).toBe(160)
+  it('suma y resta exactamente el paso, sin saltar a un múltiplo (#345)', () => {
+    expect(stepQuantity(120, 50, -1, false)).toBe(70)
+    expect(stepQuantity(120, 50, 1, false)).toBe(170)
+    expect(stepQuantity(150, 80, -1, false)).toBe(70)
+    expect(stepQuantity(150, 80, 1, false)).toBe(230)
   })
 
-  it('desde un múltiplo exacto mueve un paso entero', () => {
-    expect(stepQuantity(160, 80, -1, false)).toBe(80)
-    expect(stepQuantity(160, 80, 1, false)).toBe(240)
+  it('un resto de menos de medio gramo por redondeos de la unidad queda en 0', () => {
+    expect(stepQuantity(100, 33.33, -1, false)).toBe(66.67)
+    expect(stepQuantity(33.34, 33.33, -1, false)).toBe(0)
   })
 
   it('no baja de 0 ni pasa del máximo', () => {

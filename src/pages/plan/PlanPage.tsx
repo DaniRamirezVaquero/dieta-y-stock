@@ -175,6 +175,8 @@ export function PlanPage() {
 
   const summaries = current?.summaries ?? current?.diets ?? []
   const inForce = current ? currentDiet(summaries, today) : null
+  // La del día que se ve, que en otra semana puede tener otro número o ser otra.
+  const shown = current ? currentDiet(summaries, activeDate) : null
   // La de hoy; si aún no ha empezado ninguna, la que viene.
   const chooseIn = inForce?.diet ?? latestDiet(summaries)
   const hasMeals = current?.days.some((candidate) => candidate.meals.length > 0) ?? false
@@ -210,7 +212,12 @@ export function PlanPage() {
         }
       />
       {!current && !loadError && <PlanDietLineSkeleton />}
-      {inForce && hasMeals && <DietLine current={inForce} />}
+      {shown && hasMeals && (
+        <DietLine
+          current={shown}
+          label={shown.diet.id === inForce?.diet.id ? 'Dieta actual' : shown.diet.startsOn > today ? 'Próxima dieta' : 'Dieta anterior'}
+        />
+      )}
       <WeekNav
         monday={monday}
         thisMonday={thisMonday}

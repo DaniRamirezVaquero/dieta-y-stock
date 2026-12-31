@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeFood } from '@/test/dayFixtures'
 import type { FoodNeed, NeedsResult } from './shoppingNeeds'
-import { isStoreException, pendingStoreLines, proposeLocation, splitStoreLines, storeLines, storeMoves, type StoreLine } from './shoppingStore'
+import { isPendingStoreLine, pendingStoreLines, proposeLocation, splitStoreLines, storeLines, storeMoves, type StoreLine } from './shoppingStore'
 import type { WeekPurchase } from './stock'
 
 const TODAY = '2026-11-26'
@@ -162,25 +162,26 @@ describe('excepciones de «Dónde guardar» (mejora 68)', () => {
   const line = (itemId: string, extra: Partial<StoreLine> = {}): StoreLine => ({
     itemId, foodId: 'f', name: 'x', grams: 1, current: 'fridge', proposed: 'fridge', nextUse: null, reason: 'default', moved: false, listWeek: MONDAY, butcher: false, ...extra,
   })
-  it('es excepción un congelable que se usa pronto o más adelante, lo ya movido a mano y lo que no está donde se propone', () => {
-    expect(isStoreException(line('a', { reason: 'soon' }))).toBe(true)
-    expect(isStoreException(line('b', { reason: 'later', proposed: 'freezer' }))).toBe(true)
-    expect(isStoreException(line('c', { moved: true }))).toBe(true)
-    expect(isStoreException(line('d', { proposed: 'pantry' }))).toBe(true)
+  it('queda por colocar lo que no está donde se propone', () => {
+    expect(isPendingStoreLine(line('a', { proposed: 'pantry' }))).toBe(true)
+    expect(isPendingStoreLine(line('b', { proposed: 'freezer', reason: 'later' }))).toBe(true)
   })
-  it('la carnicería que va al congelador es excepción aunque ya esté en el congelador: lleva paquetes', () => {
-    expect(isStoreException(line('g', { butcher: true, current: 'freezer', proposed: 'freezer' }))).toBe(true)
-    expect(isStoreException(line('h', { butcher: true, current: 'fridge', proposed: 'fridge' }))).toBe(false)
-    expect(isStoreException(line('i', { current: 'freezer', proposed: 'freezer' }))).toBe(false)
+  it('lo ya movido o que ya está en su sitio no, aunque se use pronto', () => {
+    expect(isPendingStoreLine(line('c', { moved: true, proposed: 'freezer' }))).toBe(false)
+    expect(isPendingStoreLine(line('d', { reason: 'soon' }))).toBe(false)
+    expect(isPendingStoreLine(line('e', { current: 'freezer', proposed: 'freezer', reason: 'later' }))).toBe(false)
   })
-  it('lo habitual no lo es: sitio de siempre y lo que no se congela', () => {
-    expect(isStoreException(line('e'))).toBe(false)
-    expect(isStoreException(line('f', { reason: 'noFreeze' }))).toBe(false)
+  it('la carnicería que va al congelador con uso previsto queda por colocar: lleva paquetes', () => {
+    const inFreezer = { butcher: true, current: 'freezer' as const, proposed: 'freezer' as const }
+    expect(isPendingStoreLine(line('g', { ...inFreezer, nextUse: '2026-11-28' }))).toBe(true)
+    expect(isPendingStoreLine(line('h', inFreezer))).toBe(false)
+    expect(isPendingStoreLine(line('i', { butcher: true, nextUse: '2026-11-28' }))).toBe(false)
   })
-  it('reparte en excepciones y habituales sin perder ninguna', () => {
-    const lines = [line('a', { reason: 'soon' }), line('b'), line('c', { moved: true })]
-    const { exceptions, usual } = splitStoreLines(lines)
-    expect(exceptions.map((l) => l.itemId)).toEqual(['a', 'c'])
-    expect(usual.map((l) => l.itemId)).toEqual(['b'])
+  it('lo que enseña la pantalla a la vista es justo lo que cuenta el botón, sin perder ninguna línea', () => {
+    const lines = [line('a', { proposed: 'freezer' }), line('b', { reason: 'soon' }), line('c', { moved: true })]
+    const { pending, placed } = splitStoreLines(lines)
+    expect(pending).toEqual(pendingStoreLines(lines))
+    expect(pending.map((l) => l.itemId)).toEqual(['a'])
+    expect(placed.map((l) => l.itemId)).toEqual(['b', 'c'])
   })
 })

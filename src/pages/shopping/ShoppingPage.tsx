@@ -1117,7 +1117,7 @@ export function ShoppingPage() {
                       </Button>
                     )}
                     <span className="tabular-nums text-muted-foreground">
-                      {item.present ? 'Hay' : purchaseAmountText({ grams: item.inStock, units: null, unitName: null })}
+                      {item.present ? 'Hay' : purchaseAmountText({ grams: item.inStock + (item.via?.grams ?? 0), units: null, unitName: null })}
                     </span>
                   </li>
                 ))}

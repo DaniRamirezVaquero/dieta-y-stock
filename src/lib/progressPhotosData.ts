@@ -35,6 +35,7 @@ export async function signedUrls(paths: readonly string[]): Promise<Map<string, 
 }
 
 // Sube la foto ya comprimida (si ya había una de esa postura ese día, la sustituye) y guarda sus metadatos.
+// Sin `measurementId`, una sustitución conserva el vínculo que tuviera.
 export async function savePhoto(
   householdId: string,
   userId: string,
@@ -46,27 +47,33 @@ export async function savePhoto(
   const path = photoPath(householdId, userId, day, pose)
   const upload = await supabase.storage.from(PHOTO_BUCKET).upload(path, image, { contentType: 'image/jpeg', upsert: true })
   if (upload.error) return failure('No hemos podido subir la foto. Inténtalo de nuevo.')
+  const failed = failure('No hemos podido guardar la foto. Inténtalo de nuevo.')
   // Sin upsert: ON CONFLICT DO UPDATE tocaría columnas sin permiso de UPDATE. Si ya hay metadatos, solo se revincula.
   const existing = await supabase
     .from('progress_photos')
-    .select('id')
+    .select(PHOTO_COLUMNS)
     .eq('household_id', householdId)
     .eq('user_id', userId)
     .eq('taken_on', day)
     .eq('pose', pose)
-  const { data, error } = existing.data?.[0]
-    ? await supabase.from('progress_photos').update({ measurement_id: measurementId }).eq('id', existing.data[0].id).select(PHOTO_COLUMNS)
-    : await supabase
+  // Sin saber si es una sustitución no se borra nada del bucket: podría ser el fichero de una foto que ya existe.
+  if (existing.error) return failed
+  const current = existing.data[0]
+  const { data, error } = !current
+    ? await supabase
         .from('progress_photos')
         .insert({ household_id: householdId, user_id: userId, taken_on: day, pose, storage_path: path, measurement_id: measurementId })
         .select(PHOTO_COLUMNS)
+    : measurementId === null
+      ? { data: [current], error: null }
+      : await supabase.from('progress_photos').update({ measurement_id: measurementId }).eq('id', current.id).select(PHOTO_COLUMNS)
   if (error || data.length === 0) {
-    // Sin metadatos la foto no se ve: no se deja huérfana en el bucket (si era una sustitución, solo habrá fallado el vínculo).
-    await supabase.storage.from(PHOTO_BUCKET).remove([path])
-    return failure('No hemos podido guardar la foto. Inténtalo de nuevo.')
+    // Sin metadatos la foto no se ve: una nueva no se deja huérfana en el bucket.
+    if (!current) await supabase.storage.from(PHOTO_BUCKET).remove([path])
+    return failed
   }
   const photo = toPhoto(data[0])[0]
-  return photo ? success(photo) : failure('No hemos podido guardar la foto. Inténtalo de nuevo.')
+  return photo ? success(photo) : failed
 }
 
 export async function linkPhoto(photoId: string, measurementId: string | null): Promise<Result<string | null>> {

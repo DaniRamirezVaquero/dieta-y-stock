@@ -195,7 +195,7 @@ test('los desayunos marcados se turnan solos y «Cambiar desayuno» guarda o vue
   await dayButton(page, 'Martes').click()
   const breakfast = page.getByRole('group', { name: /^Desayuno del Martes/ })
   await expect(breakfast.getByRole('radio', { name: /^Yogur con avena/ })).toBeChecked()
-  await expect(page.getByText('Por turno: hoy toca esta. Si eliges otra, cambia solo este día.').first()).toBeVisible()
+  await expect(page.getByText('Por turno: toca esta. Si eliges otra, cambia solo este día.').first()).toBeVisible()
 
   // Hoy (el lunes): toca la primera; «Cambiar desayuno» pone otra solo ese día
   const unfold = async () => {
@@ -222,7 +222,7 @@ test('los desayunos marcados se turnan solos y «Cambiar desayuno» guarda o vue
   await dayButton(page, 'Lunes').click()
   await expect(page.getByText('Elegida para este día.')).toBeVisible()
   await page.getByRole('button', { name: /^Volver al turno/ }).click()
-  await expect(page.getByText('Por turno: hoy toca esta. Si eliges otra, cambia solo este día.').first()).toBeVisible()
+  await expect(page.getByText('Por turno: toca esta. Si eliges otra, cambia solo este día.').first()).toBeVisible()
   await expect(page.getByRole('radio', { name: /^Tostada integral/ })).toBeChecked()
 })
 

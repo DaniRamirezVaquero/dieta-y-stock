@@ -212,6 +212,33 @@ describe('PhotosPage', () => {
     expect(mocks.savePhoto).not.toHaveBeenCalled()
   })
 
+  it('una foto sin vincular se puede vincular desde su detalle, proponiendo las medidas cercanas', async () => {
+    mocks.fetchPhotos.mockResolvedValue({ data: [photo('p2', RECENT, 'front', null)], error: null })
+    mocks.linkPhoto.mockResolvedValue({ data: 'm2', error: null })
+    setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: /Abrir/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Sin vincular a unas medidas')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Medidas del')).toHaveValue('m2')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vincular a esas medidas' }))
+
+    await waitFor(() => expect(mocks.linkPhoto).toHaveBeenCalledWith('p2', 'm2'))
+    expect(await within(dialog).findByText(/^Medidas del \d/)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Vincular a esas medidas' })).not.toBeInTheDocument()
+  })
+
+  it('al sustituir una foto vinculada dice que sigue vinculada y no vuelve a preguntar', async () => {
+    mocks.savePhoto.mockResolvedValue({ data: photo('p2', RECENT, 'front', 'm2'), error: null })
+    setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Añadir una foto suelta' }))
+    await userEvent.upload(screen.getByLabelText('Elegir la foto suelta'), new File(['x'], 'a.png', { type: 'image/png' }))
+
+    expect(await screen.findByText(/Sigue vinculada a las medidas del/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dejar sin vincular' })).not.toBeInTheDocument()
+  })
+
   it('sin fotos abre directamente «Foto suelta»', async () => {
     mocks.fetchPhotos.mockResolvedValue({ data: [], error: null })
     setup()

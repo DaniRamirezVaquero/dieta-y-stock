@@ -49,7 +49,7 @@ export function StoreShoppingPage() {
   const [chosen, setChosen] = useState<ReadonlyMap<string, StorageLocation>>(new Map())
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
-  // «En su sitio habitual» plegado: es para consultar o cambiar algo a mano.
+  // «Ya en su sitio» plegado: es para consultar o cambiar algo a mano.
   const [usualOpen, setUsualOpen] = useState(false)
   const loadRef = useRef(0)
 
@@ -119,7 +119,8 @@ export function StoreShoppingPage() {
   const hasPacks = lines.some((line) => packs.packsOf(line))
   const moved = new Set(moves.map((move) => move.itemId))
   const toSave = lines.filter((line) => moved.has(line.itemId) || packs.packsOf(line))
-  const { exceptions, usual } = splitStoreLines(lines)
+  const { pending, placed } = splitStoreLines(lines)
+  const clearError = (itemId: string) => setErrors(({ [itemId]: _gone, ...rest }) => rest)
   const renderLine = (line: StoreLine) => {
     const linePacks = packs.packsOf(line)
     return (
@@ -136,7 +137,7 @@ export function StoreShoppingPage() {
           value={chosen.get(line.itemId) ?? line.proposed}
           onChange={(location) => {
             setChosen((now) => new Map(now).set(line.itemId, location))
-            setErrors(({ [line.itemId]: _gone, ...rest }) => rest)
+            clearError(line.itemId)
           }}
         />
         {linePacks && (
@@ -145,7 +146,10 @@ export function StoreShoppingPage() {
             numbers={linePacks.numbers}
             bought={line.grams}
             reveal={linePacks.reveal}
-            onChange={(next) => packs.setDrafts(line.itemId, next)}
+            onChange={(next) => {
+              packs.setDrafts(line.itemId, next)
+              clearError(line.itemId)
+            }}
           />
         )}
         {errors[line.itemId] && (
@@ -196,22 +200,22 @@ export function StoreShoppingPage() {
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
-          {exceptions.length > 0 ? (
-            <ul className="flex flex-col gap-3">{exceptions.map(renderLine)}</ul>
+          {pending.length > 0 ? (
+            <ul className="flex flex-col gap-3">{pending.map(renderLine)}</ul>
           ) : (
             <Card>
-              <CardTitle>Todo se guarda como siempre</CardTitle>
-              <CardDescription>Nada de lo que has comprado hoy va a un sitio distinto del habitual.</CardDescription>
+              <CardTitle>Todo está en su sitio</CardTitle>
+              <CardDescription>No queda nada por colocar de lo que has comprado hoy.</CardDescription>
             </Card>
           )}
-          {usual.length > 0 && (
+          {placed.length > 0 && (
             <FoldSection
               id="usual"
-              title={`${usual.length} ${usual.length === 1 ? 'cosa' : 'cosas'} en su sitio habitual`}
+              title={`${placed.length} ${placed.length === 1 ? 'cosa' : 'cosas'} ya en su sitio`}
               open={usualOpen}
               onToggle={() => setUsualOpen((now) => !now)}
             >
-              <ul className="flex flex-col gap-3 pt-1">{usual.map(renderLine)}</ul>
+              <ul className="flex flex-col gap-3 pt-1">{placed.map(renderLine)}</ul>
             </FoldSection>
           )}
           <Button type="button" className="w-full" disabled={saving} onClick={() => void save()}>

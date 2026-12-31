@@ -291,7 +291,8 @@ begin
     (43, 'Huevos', 77, 'Huevos, leche y mantequilla', 4, now()),
     (42, 'Leche y bebidas vegetales', 77, 'Huevos, leche y mantequilla', 5, now()),
     (41, 'Yogures naturales y sabores', 72, 'Postres y yogures', 6, now()),
-    (46, 'Papel higiénico y celulosa', 21, 'Cuidado del hogar', 7, now());
+    (46, 'Papel higiénico y celulosa', 21, 'Cuidado del hogar', 7, now()),
+    (47, 'Detergentes', 26, 'Limpieza y hogar', 8, now());
   insert into public.mercadona_products (id, display_name, packaging, thumbnail_url, category_id, size_format,
     unit_size, total_units, unit_name, pack_size, drained_weight, approx_size, is_pack, search_name)
   values
@@ -312,7 +313,9 @@ begin
     ('4241', 'Aceite de oliva virgen extra', 'Botella', null, 45, 'l', 1.0, null, null, null, null, false, false,
       'aceite de oliva virgen extra botella'),
     ('5191', 'Papel higiénico doble rollo', 'Paquete', null, 46, 'ud', 12.0, null, null, null, null, false, true,
-      'papel higienico doble rollo paquete');  -- el papel higiénico sirve para probar los productos de la casa
+      'papel higienico doble rollo paquete'),  -- el papel higiénico sirve para probar los productos de la casa
+    ('9102', 'Detergente líquido', 'Botella', null, 47, 'l', 2.0, null, null, null, null, false, false,
+      'detergente liquido botella');
   update public.foods set mercadona_product_id = '2787' where household_id = hid and lower(name) = 'pechuga de pollo';
   -- 34 C: otra bandeja de pechuga que también sirve como «Pechuga de pollo» (el producto preferido es el de arriba).
   insert into public.food_products (household_id, food_id, product_id)

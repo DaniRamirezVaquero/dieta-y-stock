@@ -2,7 +2,7 @@
 // deja fuera una opción elegida para algún día, se avisa antes de guardar. Lógica pura sobre dietChoices.
 import { lightSlots, mainGroups, mainSlots, offeredOptions, type ChoiceDraft } from '@/lib/dietChoices'
 import { withDefaults, type ChoiceMatch } from '@/lib/dietChoicesMatch'
-import { LIGHT_MEALS } from '@/lib/dietOptions'
+import { findOption, LIGHT_MEALS } from '@/lib/dietOptions'
 import type { Diet, DietSlot } from '@/lib/diets'
 
 // Una elección de «Plan», de la casa o de una persona.
@@ -20,9 +20,12 @@ const choosableSlots = (diet: Diet): DietSlot[] =>
 
 // Las elecciones de ese bloque, de la más cercana a la más lejana; el mismo día, primero la de la casa.
 function choicesOf(slot: DietSlot, choices: PlannedChoice[]): PlannedChoice[] {
-  const ids = new Set(offeredOptions(slot).map((option) => option.id))
+  const offered = offeredOptions(slot)
   return choices
-    .filter((choice) => ids.has(choice.optionId))
+    .flatMap((choice) => {
+      const option = findOption(offered, choice.optionId)
+      return option ? [{ ...choice, optionId: option.id }] : []
+    })
     .sort((a, b) => a.date.localeCompare(b.date) || Number(a.personal) - Number(b.personal))
 }
 

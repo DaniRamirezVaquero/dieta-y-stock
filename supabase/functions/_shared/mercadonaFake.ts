@@ -13,6 +13,16 @@ export const FAKE_TREE = {
       name: 'Conservas, caldos y cremas',
       categories: [{ id: 40, name: 'Atún y otro pescado en conserva' }],
     },
+    {
+      id: 21,
+      name: 'Cuidado del hogar',
+      categories: [{ id: 46, name: 'Papel higiénico y celulosa' }],
+    },
+    {
+      id: 26,
+      name: 'Limpieza y hogar',
+      categories: [{ id: 47, name: 'Detergentes' }],
+    },
   ],
 }
 
@@ -61,8 +71,23 @@ const HUEVOS = {
   price_instructions: { unit_size: 24.0, size_format: 'ud' },
 }
 
+const PAPEL = {
+  id: '5191',
+  display_name: 'Papel higiénico doble rollo',
+  packaging: 'Paquete',
+  published: true,
+  price_instructions: { unit_size: 12.0, size_format: 'ud', is_pack: true },
+}
+const DETERGENTE = {
+  id: '9102',
+  display_name: 'Detergente líquido',
+  packaging: 'Botella',
+  published: true,
+  price_instructions: { unit_size: 2.0, size_format: 'l' },
+}
+
 // Respuesta de /categories/{id}/ por subcategoría.
 export function fakeCategory(id: number): unknown {
-  const products = id === 38 ? [POLLO, POLLO_ENTERO] : [ATUN, YOGUR, LECHE, HUEVOS]
+  const products = id === 38 ? [POLLO, POLLO_ENTERO] : id === 46 ? [PAPEL] : id === 47 ? [DETERGENTE] : [ATUN, YOGUR, LECHE, HUEVOS]
   return { id, categories: [{ id, products }] }
 }

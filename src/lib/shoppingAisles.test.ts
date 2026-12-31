@@ -46,6 +46,16 @@ describe('groupByAisle', () => {
     expect(groups[1]).toEqual({ id: null, name: 'Otros', rows: rows('suelto', 'raro', 'sin-cat', 'fantasma') })
   })
 
+  it('un producto de casa vinculado agrupa en su sección, en el orden del árbol', () => {
+    const withHouse = new Map([...foods, ['papel', linked(46)]])
+    const allAisles = new Map([...aisles, [46, aisle(21, 'Cuidado del hogar', 7, 'Papel higiénico y celulosa')]])
+    const groups = groupByAisle(rows('papel', 'pollo'), withHouse, allAisles)
+    expect(groups.map((group) => [group.id, group.name, group.rows.map((row) => row.foodId)])).toEqual([
+      [12, 'Carne', ['pollo']],
+      [21, 'Cuidado del hogar', ['papel']],
+    ])
+  })
+
   it('a igual posición, por nombre', () => {
     const tied = new Map([
       [38, aisle(12, 'Carne', 1)],

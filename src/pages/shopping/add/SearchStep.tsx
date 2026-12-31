@@ -38,7 +38,8 @@ type SearchStepProps = {
 export function SearchStep({ text, onText, foods, busy, onHouseItem, onFood, onProduct, onManual }: SearchStepProps) {
   const parsed = useMemo(() => parseQuantityQuery(text), [text])
   const query = parsed.query
-  const { status, products } = useMercadonaSearch(query)
+  // Añadir a la lista vale para comida y para casa (papel higiénico, detergente…): ámbito 'all'.
+  const { status, products } = useMercadonaSearch(query, true, 'all')
   // Con el mismo nombre que algo que ya tienes (misma clave que la ficha y la importación) no se ofrece crearlo:
   // ese va el primero, aunque lo escrito sea su plural y el filtro por palabras no lo encuentre (issue 311).
   const same = useMemo(() => (query === '' ? [] : foods.filter((food) => foodKey(food.name) === foodKey(query))), [foods, query])

@@ -1545,6 +1545,7 @@ describe('ShoppingPage productos de la casa', () => {
     await user.click(await screen.findByRole('button', { name: /Papel higiénico doble rollo/ }))
     await user.click(screen.getByRole('button', { name: 'Añadir a la lista' }))
 
+    expect(mocks.searchMercadonaProducts).toHaveBeenCalledWith('papel', 'all')
     expect(mocks.createHouseholdItem).toHaveBeenCalledWith('h1', {
       name: 'Papel higiénico doble rollo',
       unit: 'pack',

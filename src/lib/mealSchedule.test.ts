@@ -5,8 +5,7 @@ import {
   DEFAULT_MEAL_TIMES,
   dayKindOf,
   mealTimeOf,
-  type MealTimes,
-} from './mealSchedule'
+  type MealTimes, mealOrderErrors} from './mealSchedule'
 
 const ALL = ['breakfast', 'mid_morning', 'lunch', 'snack', 'dinner'] as const
 const at = (hours: number, minutes: number) => new Date(2026, 10, 3, hours, minutes)
@@ -64,5 +63,23 @@ describe('horario por persona', () => {
   it('sin horario propio se usan las horas por defecto', () => {
     expect(DEFAULT_MEAL_TIMES.workday).toEqual(DEFAULT_MEAL_TIME)
     expect(DEFAULT_MEAL_TIMES.weekend).toEqual(DEFAULT_MEAL_TIME)
+  })
+})
+
+describe('mealOrderErrors', () => {
+  const times = DEFAULT_MEAL_TIMES.workday
+
+  it('acepta las horas en orden, también una cena pasada la medianoche', () => {
+    expect(mealOrderErrors(times, '04:00')).toEqual({})
+    expect(mealOrderErrors({ ...times, dinner: '00:30' }, '04:00')).toEqual({})
+  })
+
+  it('rechaza una cena de madrugada y un desayuno de noche', () => {
+    expect(Object.keys(mealOrderErrors({ ...times, dinner: '06:00' }, '04:00'))).toEqual(['dinner'])
+    expect(Object.keys(mealOrderErrors({ ...times, breakfast: '23:59' }, '04:00'))).toEqual(['mid_morning'])
+  })
+
+  it('un desayuno antes de que empiece el día se marca en el desayuno', () => {
+    expect(Object.keys(mealOrderErrors({ ...times, breakfast: '05:30' }, '06:00'))).toEqual(['breakfast'])
   })
 })

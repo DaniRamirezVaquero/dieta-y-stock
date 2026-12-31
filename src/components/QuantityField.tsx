@@ -2,7 +2,7 @@ import { Check, ChevronDown, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { Fragment, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { Button } from '@/components/ui/button'
-import { GRAMS_UNIT, toGrams, type UnitChoice } from '@/lib/amountUnits'
+import { GRAMS_UNIT, SERVINGS_UNIT, toGrams, type UnitChoice } from '@/lib/amountUnits'
 import { formatDecimal } from '@/lib/decimal'
 import { parseAmount } from '@/lib/fractions'
 import { cn } from '@/lib/utils'
@@ -86,7 +86,9 @@ export function QuantityField({
   const written = parseAmount(value)
   const computed = written !== null && unit.grams !== null ? toGrams(written, { ...unit, grams: unit.grams }) : null
   const total = grams === undefined ? computed : grams
-  const equivalence = unit.key !== GRAMS_UNIT.key && unit.grams !== null && total !== null ? `= ${formatDecimal(total, 2)} g` : ''
+  // Solo las unidades de peso tienen equivalencia: en gramos sobra y en raciones no existe.
+  const weighs = unit.key !== GRAMS_UNIT.key && unit.key !== SERVINGS_UNIT.key
+  const equivalence = weighs && unit.grams !== null && total !== null ? `= ${formatDecimal(total, 2)} g` : ''
   const unitText = unit.key === GRAMS_UNIT.key ? 'gramos' : unit.label
   const chipName = `Unidad: ${unit.label}${unit.grams !== null && unit.key !== GRAMS_UNIT.key ? `, ${formatDecimal(unit.grams, 2)} g` : ''}. Cambiar unidad`
   const hasSteps = Boolean(before || after)

@@ -313,6 +313,7 @@ describe('StockItemPage', () => {
     expect(screen.getByText('3 rac. · Nevera')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Marcar abierto' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Cantidad que queda (raciones)')).toHaveValue('3')
+    expect(screen.queryByText(/=\s*3\s*g/)).not.toBeInTheDocument()
   })
 
   it('ajusta la cantidad en gramos', async () => {

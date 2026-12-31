@@ -118,10 +118,10 @@ export function periodValuesError(
     return { message: `El ajuste va de ${GOAL_ADJUSTMENT_PCT.min} a ${GOAL_ADJUSTMENT_PCT.max} %.`, field: 'goalAdjustmentPct' }
   }
   if (draft.proteinGPerKg !== null && (!Number.isFinite(draft.proteinGPerKg) || !inRange(draft.proteinGPerKg, PROTEIN_G_PER_KG))) {
-    return { message: `La proteína va de ${PROTEIN_G_PER_KG.min} a ${PROTEIN_G_PER_KG.max} g por kg.`, field: 'proteinGPerKg' }
+    return { message: `La proteína va de ${formatDecimal(PROTEIN_G_PER_KG.min)} a ${formatDecimal(PROTEIN_G_PER_KG.max)} g por kg.`, field: 'proteinGPerKg' }
   }
   if (draft.fatGPerKg !== null && (!Number.isFinite(draft.fatGPerKg) || !inRange(draft.fatGPerKg, FAT_G_PER_KG))) {
-    return { message: `La grasa va de ${FAT_G_PER_KG.min} a ${FAT_G_PER_KG.max} g por kg.`, field: 'fatGPerKg' }
+    return { message: `La grasa va de ${formatDecimal(FAT_G_PER_KG.min)} a ${formatDecimal(FAT_G_PER_KG.max)} g por kg.`, field: 'fatGPerKg' }
   }
   return null
 }

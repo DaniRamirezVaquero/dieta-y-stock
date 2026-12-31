@@ -21,9 +21,10 @@ type MealSettingsFieldsProps = {
   proteinFoods: ProteinFood[]
   // Los alimentos no han cargado: se avisa en vez de dejar la lista vacía sin explicación.
   foodsFailed?: boolean
+  lunchError?: string | undefined
 }
 
-export function MealSettingsFields({ value, onChange, proteinFoods, foodsFailed = false }: MealSettingsFieldsProps) {
+export function MealSettingsFields({ value, onChange, proteinFoods, foodsFailed = false, lunchError }: MealSettingsFieldsProps) {
   const lunchShare = parseDecimal(value.lunchShare)
   const dinnerShare = lunchShare === null ? null : PERCENT_TOTAL - lunchShare
   const preferred = proteinFoods.filter((food) => food.preferred)
@@ -47,8 +48,11 @@ export function MealSettingsFields({ value, onChange, proteinFoods, foodsFailed 
         type="text"
         inputMode="decimal"
         className="tabular-nums"
+        error={lunchError}
         hint={
-          dinnerShare === null ? 'La cena se lleva el resto.' : `La cena se lleva el resto (${formatDecimal(dinnerShare)} %).`
+          lunchShare === null || dinnerShare === null
+            ? 'Cómo se reparten las calorías entre almuerzo y cena.'
+            : `De lo que suman almuerzo y cena, el almuerzo se lleva el ${formatDecimal(lunchShare)} % y la cena el ${formatDecimal(dinnerShare)} %.`
         }
         value={value.lunchShare}
         onChange={(event) => onChange({ lunchShare: event.target.value })}

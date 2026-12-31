@@ -604,7 +604,7 @@ export function OwnOptionForm({
               <p className="flex items-start gap-2.5 text-label font-normal text-muted-foreground">
                 <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.9} aria-hidden />
                 <span>
-                  {`La dieta ya trae una «${optionName}». Puedes crear la tuya: saldrán las dos y la tuya, con «Propia».`}
+                  {`La dieta ya trae una «${optionName}». Si la tuya es igual, saldrá solo la de la dieta; si cambia algo, las dos.`}
                 </span>
               </p>
             )}

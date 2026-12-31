@@ -1,3 +1,4 @@
+import { findOption } from '@/lib/dietOptions'
 import type { PlannedChoice } from '@/lib/dietChoicesPlan'
 import { DELETE_FAILED, LOAD_FAILED, SAVE_FAILED, catalogErrorMessage } from '@/lib/catalogErrors'
 import { addDays, daysBetween, todayInMadrid } from '@/lib/dates'
@@ -360,7 +361,7 @@ async function fetchBatchOptOuts(householdId: string, dishId: string, meals: Bat
   const out = own.filter((choice) => {
     const diet = diets.get(dietIdOf(choice) ?? '')
     const slot = diet ? slotFor(diet, choice.date, choice.meal) : null
-    const option = slot?.options.find((candidate) => candidate.id === choice.optionId)
+    const option = findOption(slot?.options ?? [], choice.optionId)
     return option !== undefined && !optionHasDish(option, dishId)
   })
   return { data: out.map(({ date, meal, userId }) => ({ date, meal, userId })), error: null }

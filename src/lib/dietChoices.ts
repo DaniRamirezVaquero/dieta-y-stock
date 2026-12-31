@@ -70,7 +70,7 @@ export function optionDescription(option: DietOption): string | null {
 function slotMarks(slot: DietSlot): Array<[string, boolean]> {
   const offered = offeredOptions(slot)
   if (isLight(slot.meal)) {
-    const marked = offered.filter((option) => option.selected)
+    const marked = offered.filter((option) => option.selected || option.twins?.some((twin) => twin.selected))
     const kept = new Set((marked.length > 0 ? marked : offered).map((option) => option.id))
     return offered.map((option) => [option.id, kept.has(option.id)])
   }
@@ -211,7 +211,9 @@ export function hasChanges(base: ChoiceDraft, draft: ChoiceDraft): boolean {
 export function choicesInput(diet: Diet, draft: ChoiceDraft): DietChoicesInput {
   const options = diet.slots.flatMap(offeredOptions)
   return {
-    options: options.map((option) => ({ id: option.id, selected: draft.options[option.id] === true })),
+    options: options.flatMap((option) =>
+      [option, ...(option.twins ?? [])].map(({ id }) => ({ id, selected: draft.options[option.id] === true })),
+    ),
     items: options.flatMap((option) =>
       option.itemGroups.flatMap((group) =>
         group.alternatives.map((item) => ({

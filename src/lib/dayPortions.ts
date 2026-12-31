@@ -69,7 +69,7 @@ export type FixedLine = {
   basis: 'serving' | 'batch' | null
   counts: boolean
   // Un alimento principal «a gusto» (sin cantidad, no básico) cuenta con una ración habitual estimada en los macros
-  // del día (bug 75): gramos de esa estimación, o null si no aplica. No cambia stock, compra ni «a gusto» en pantalla.
+  // del día (bug 75): gramos de esa estimación, o null si no aplica. Es lo que se propone descontar y comprar (issues 290 y 356); en pantalla sigue «a gusto».
   estimatedG: number | null
   // Issue 244: nombre del alimento al que sustituye para esa persona.
   replaces?: string

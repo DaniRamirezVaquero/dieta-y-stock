@@ -66,12 +66,11 @@ export function byEyeRows(view: DayView, meal: MealType, eaters: string[], exclu
     }
     for (const person of group.people) {
       const own = personEntry(group.entry, person, view.catalog)
-      // Issue 290: un suelto «a ojo» y «a gusto» de una opción sin plato también gana fila, con sus gramos
-      // estimados; corregirlos o quitarlo ajusta los macros como cualquier fila «a ojo».
-      const dishless = !(own.option?.items ?? []).some((item) => item.dishId !== null)
+      // Issues 290 y 356: un suelto «a ojo» y «a gusto» también gana fila, con sus gramos estimados;
+      // corregirlos o quitarlo ajusta los macros como cualquier fila «a ojo».
       for (const line of fixedLines(own, view.catalog)) {
         const food = view.catalog.foods.get(line.foodId)
-        const planned = line.grams ?? (dishless && line.dishId === null ? line.estimatedG : null)
+        const planned = line.grams ?? line.estimatedG
         if (!food || (food.stockMode !== 'presence' && food.stockMode !== 'by_pack') || line.isStaple || food.isStaple || planned === null || excluded.has(food.id)) continue
         const unit = line.unitName && line.amount !== null && line.amount > 0 && line.grams !== null ? { name: line.unitName, gramsPer: line.grams / line.amount } : null
         // Las tandas se reparten entre todos los que confirman esta comida, igual que diners de ConfirmMealForm.

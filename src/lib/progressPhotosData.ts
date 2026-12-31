@@ -75,6 +75,19 @@ export async function linkPhoto(photoId: string, measurementId: string | null): 
   return success(measurementId)
 }
 
+// Las fotos de un día que se subieron antes de apuntar las medidas (en la revisión se puede volver atrás) se enganchan a ellas.
+export async function linkDayPhotos(householdId: string, userId: string, day: string, measurementId: string): Promise<Result<string>> {
+  const { error } = await supabase
+    .from('progress_photos')
+    .update({ measurement_id: measurementId })
+    .eq('household_id', householdId)
+    .eq('user_id', userId)
+    .eq('taken_on', day)
+    .is('measurement_id', null)
+  if (error) return failure('Las medidas se han guardado, pero no hemos podido vincular las fotos. Vuelve a intentarlo.')
+  return success(measurementId)
+}
+
 export async function deletePhoto(photo: Pick<ProgressPhoto, 'id' | 'storagePath'>): Promise<Result<string>> {
   const { data, error } = await supabase.from('progress_photos').delete().eq('id', photo.id).select('id')
   if (error || data.length === 0) return failure('No hemos podido borrar la foto. Inténtalo de nuevo.')

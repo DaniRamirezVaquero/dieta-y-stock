@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   saveMeasurement: vi.fn(),
   saveNextReview: vi.fn(),
   savePhoto: vi.fn(),
+  linkDayPhotos: vi.fn(),
   compressImage: vi.fn(),
   fetchProgressReviews: vi.fn(),
 }))
@@ -32,7 +33,7 @@ vi.mock('@/lib/profiles', async (original) => ({
   saveMeasurement: mocks.saveMeasurement,
   saveNextReview: mocks.saveNextReview,
 }))
-vi.mock('@/lib/progressPhotosData', async (original) => ({ ...(await original<object>()), savePhoto: mocks.savePhoto }))
+vi.mock('@/lib/progressPhotosData', async (original) => ({ ...(await original<object>()), savePhoto: mocks.savePhoto, linkDayPhotos: mocks.linkDayPhotos }))
 vi.mock('@/lib/progressReviews', async (original) => ({ ...(await original<object>()), fetchProgressReviews: mocks.fetchProgressReviews }))
 vi.mock('@/lib/imageCompress', () => ({ compressImage: mocks.compressImage }))
 
@@ -69,6 +70,7 @@ describe('ReviewPage', () => {
     mocks.saveMeasurement.mockResolvedValue({ data: SAVED, error: null })
     mocks.saveNextReview.mockResolvedValue({ data: null, error: null })
     mocks.savePhoto.mockResolvedValue({ data: { id: 'p1' }, error: null })
+    mocks.linkDayPhotos.mockResolvedValue({ data: 'new', error: null })
     mocks.compressImage.mockResolvedValue(new Blob(['x'], { type: 'image/jpeg' }))
   })
 
@@ -110,6 +112,43 @@ describe('ReviewPage', () => {
     expect(mocks.compressImage).toHaveBeenCalled()
     // Pasa sola a la siguiente postura.
     expect(await screen.findByRole('button', { name: 'Hacer foto de perfil' })).toBeInTheDocument()
+  })
+
+  it('sin medidas de hoy, la foto queda sin vincular y el resumen no dice otra cosa', async () => {
+    setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Saltar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+    expect(await screen.findByText(/Sin medidas de hoy, se guardan sin vincular/)).toBeInTheDocument()
+    await userEvent.upload(screen.getByLabelText('Foto de frente'), new File(['x'], 'frente.png', { type: 'image/png' }))
+    await waitFor(() => expect(mocks.savePhoto).toHaveBeenCalledWith('h1', 'u1', TODAY, 'front', expect.any(Blob), null))
+    await userEvent.click(await screen.findByRole('button', { name: 'Saltar esta foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar y terminar' }))
+
+    expect(screen.getByText('1 de 3 fotos, sin vincular a unas medidas')).toBeInTheDocument()
+    expect(screen.queryByText(/a las medidas de hoy/)).not.toBeInTheDocument()
+  })
+
+  it('si las medidas se apuntan después de la foto (volviendo atrás), se vinculan entonces', async () => {
+    setup()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Saltar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+    await userEvent.upload(await screen.findByLabelText('Foto de frente'), new File(['x'], 'frente.png', { type: 'image/png' }))
+    await screen.findByRole('button', { name: 'Hacer foto de perfil' })
+    expect(mocks.linkDayPhotos).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Volver a Perímetros' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Volver a Báscula' }))
+    await userEvent.type(screen.getByLabelText('Peso (kg)'), '77,6')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    await waitFor(() => expect(mocks.linkDayPhotos).toHaveBeenCalledWith('h1', 'u1', TODAY, 'new'))
+    expect(await screen.findByText(/Se vinculan a las medidas de hoy/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar esta foto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar y terminar' }))
+    expect(screen.getByText('1 de 3 fotos, vinculadas a las medidas de hoy')).toBeInTheDocument()
   })
 
   it('perímetros sin ningún peso ese día piden el peso y no guardan hasta tenerlo', async () => {

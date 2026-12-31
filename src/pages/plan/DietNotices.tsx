@@ -7,15 +7,15 @@ import { cycleEnd, latestDiet, type CurrentDiet } from '@/lib/planDiet'
 import { dietPath, ROUTES } from '@/routes/paths'
 import { dayMonthText, daysLeftText, weekdayDayMonthText } from './planText'
 
-// Bajo el título: la dieta de hoy, que se abre.
-export function DietLine({ current }: { current: CurrentDiet }) {
+// Bajo el título: la dieta del día que se ve, que se abre.
+export function DietLine({ current, label }: { current: CurrentDiet; label: string }) {
   return (
     <Link
       to={dietPath(current.diet.id)}
       className="-mt-3.5 mb-0.5 flex min-h-11 items-center gap-1.5 text-notice text-muted-foreground tabular-nums"
     >
       <span className="min-w-0">
-        <b className="font-[650] text-foreground">Dieta actual</b>, semana {current.week}
+        <b className="font-[650] text-foreground">{label}</b>, semana {current.week}
         {!current.over && `, hasta el ${dayMonthText(current.endsOn)}`}
       </span>
       <ChevronRight className="size-4.5 shrink-0" strokeWidth={1.9} aria-hidden />

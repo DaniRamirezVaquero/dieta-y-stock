@@ -1,24 +1,30 @@
+import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import { formatNumber } from '@/lib/nutrition'
+import { ScrapQuestion } from '@/components/ScrapQuestion'
 import { Button } from '@/components/ui/button'
-import { thawAmountDetail, thawAmountMain } from '@/lib/thawAmount'
-import { canMoveDirectly, moveThawReminder, thawAmountFor } from '@/lib/thawMove'
+import { thawAmountDetail, thawAmountFor, thawAmountMain } from '@/lib/thawAmount'
+import { canMoveDirectly, moveThawReminder, thawScrap } from '@/lib/thawMove'
 import type { ThawReminder } from '@/lib/thawReminders'
-import { stockLocationPath } from '@/routes/paths'
+import { dishPath, stockFoodPath, stockLocationPath } from '@/routes/paths'
 
 const MOVE_FAILED = 'No se ha podido pasar a la nevera. Prueba otra vez.'
 
 type RowProps = { reminder: ThawReminder; when: string; householdId: string; onMoved: (name: string) => void }
 
 // Una tarea de la lista «Descongelar»: qué sacar (en grande), el total y lo que queda (en secundario) y una sola
-// acción. Se saca siempre lo justo; para otra cantidad está «Mover una parte» en la ficha del envase.
+// acción. Se saca siempre lo justo; para otra cantidad está «Mover» en la ficha del envase.
 export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const amount = thawAmountFor(reminder)
-  const detail = amount ? thawAmountDetail(amount) : null
+  // Issue 420: al tocar «Pasar a la nevera», si quedaría un resto se pregunta aquí mismo antes de mover.
+  const [asking, setAsking] = useState(false)
+  const scrap = asking ? thawScrap(reminder) : null
+  // Mientras pregunta no se repite cuánto queda.
+  const detail = amount ? thawAmountDetail(scrap ? { ...amount, available: amount.grams } : amount) : null
   // Sin cantidad conocida: con un solo envase se mueve de un toque; con varios, que la persona elija cuál.
   const packs = reminder.packs
   const packCuts = [...new Set(packs.map((pack) => pack.cut))]
@@ -30,17 +36,29 @@ export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
     setError(MOVE_FAILED)
   }
 
-  const move = async () => {
+  const move = async (answer?: { takeAll?: string; keep?: string }) => {
     setBusy(true)
     setError(null)
-    if (!(await moveThawReminder(householdId, reminder))) return fail()
+    if (!(await moveThawReminder(householdId, reminder, answer))) return fail()
     setBusy(false)
     onMoved(reminder.name)
   }
 
-  const action =
+  const start = () => (thawScrap(reminder) ? setAsking(true) : void move())
+  const gramsText = (grams: number) => `${formatNumber(Math.round(grams))} g`
+
+  const action = scrap ? (
+    <ScrapQuestion
+      fact={`Quedarían ${gramsText(scrap.rest)} en el congelador.`}
+      question="¿Los sacas también?"
+      first={{ label: `Sacar los ${gramsText(scrap.out)}`, onClick: () => void move({ takeAll: scrap.itemId }) }}
+      second={{ label: `Dejar ${gramsText(scrap.rest)}`, onClick: () => void move({ keep: scrap.itemId }) }}
+      subject={reminder.name}
+      disabled={busy}
+    />
+  ) :
     canMoveDirectly(reminder) ? (
-      <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} aria-label={`Pasar a la nevera: ${reminder.name}`} onClick={move}>
+      <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} aria-label={`Pasar a la nevera: ${reminder.name}`} onClick={start}>
         {busy ? 'Pasando…' : 'Pasar a la nevera'}
       </Button>
     ) : (
@@ -55,10 +73,16 @@ export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
   return (
     <li className="flex flex-col gap-1.5 py-3">
       <div className="flex flex-col">
-        <span className="text-body font-[650]">
-          {reminder.name}
-          {cutLabel && ` (${cutLabel})`}
-        </span>
+        <Link
+          to={reminder.kind === 'food' ? stockFoodPath(reminder.id) : dishPath(reminder.id)}
+          className="inline-flex min-h-11 items-center justify-between gap-2 text-body font-[650] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+        >
+          <span className="min-w-0 break-words">
+            {reminder.name}
+            {cutLabel && ` (${cutLabel})`}
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
+        </Link>
         <span className="text-label text-muted-foreground">{when}</span>
       </div>
       {packs.length === 0 && reminder.cuts.length > 1 && (

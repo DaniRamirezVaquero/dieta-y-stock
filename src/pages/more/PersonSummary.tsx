@@ -15,7 +15,33 @@ import type { Measurement, Profile } from '@/lib/profiles'
 import type { TargetPeriod } from '@/lib/targetPeriods'
 import { profilePath, progressPath, weighPath } from '@/routes/paths'
 
-export function PersonSummary({ member, profile, measurements, activity, periods, today, canEdit }: {
+function PersonName({ member }: { member: Member }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${member.color === 'p2' ? 'bg-person-2' : 'bg-person-1'}`} />
+      <p title={member.displayName} className={`min-w-0 truncate text-body font-[650] ${member.color === 'p2' ? 'text-person-2' : 'text-person-1'}`}>{member.displayName}</p>
+    </span>
+  )
+}
+
+function ProfileLink({ member }: { member: Member }) {
+  return (
+    <Link to={profilePath(member.userId)} aria-label={`Perfil de ${member.displayName}`} className="mt-3 flex min-h-12 items-center justify-between gap-2 border-t border-border text-body font-[650] focus-visible:outline-2 focus-visible:outline-ring">Perfil y objetivo <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} /></Link>
+  )
+}
+
+// #339: quien ha elegido no compartir su progreso. Su perfil sigue a mano: de él salen las raciones de casa.
+export function PrivateSummary({ member }: { member: Member }) {
+  return (
+    <Card className="gap-0 p-3.5">
+      <PersonName member={member} />
+      <p className="mt-3 text-body text-muted-foreground">No comparte su progreso en casa.</p>
+      <ProfileLink member={member} />
+    </Card>
+  )
+}
+
+export function PersonSummary({ own, member, profile, measurements, activity, periods, today, canEdit }: {
   member: Member
   profile: Profile | null
   measurements: Measurement[]
@@ -23,9 +49,10 @@ export function PersonSummary({ member, profile, measurements, activity, periods
   periods: TargetPeriod[]
   today: string
   canEdit: boolean
+  own: boolean
 }) {
   const now = new Date(`${today}T12:00:00`)
-  const view = buildProgressView(profile, measurements, activity, periods, today, now)
+  const view = buildProgressView(profile, measurements, activity, periods, today, now, own)
   const latest = view.series.at(-1)
   // La misma cifra y el mismo veredicto que «Progreso»: aquí no se decide nada por cuenta propia.
   const { rate, verdict } = view
@@ -43,10 +70,7 @@ export function PersonSummary({ member, profile, measurements, activity, periods
     <Card className="gap-0 p-3.5">
       <Link to={personPath} aria-label={`Progreso de ${member.displayName}`} aria-describedby={figuresId} className="block min-w-0 rounded-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-2">
-            <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${member.color === 'p2' ? 'bg-person-2' : 'bg-person-1'}`} />
-            <p title={member.displayName} className={`min-w-0 truncate text-body font-[650] ${member.color === 'p2' ? 'text-person-2' : 'text-person-1'}`}>{member.displayName}</p>
-          </span>
+          <PersonName member={member} />
           <span className="inline-flex shrink-0 items-center text-label font-[650]">Progreso <ChevronRight aria-hidden className="size-4" strokeWidth={1.9} /></span>
         </div>
         <div id={figuresId}>
@@ -75,20 +99,20 @@ export function PersonSummary({ member, profile, measurements, activity, periods
                   <span><b className="text-foreground">G</b> {target.target.fatG} g</span>
                   <span><b className="text-foreground">H</b> {target.target.carbsG} g</span>
                 </div>
-              ) : <p className="mt-1 text-label text-muted-foreground">{target.status === 'missingProfile' ? 'Completa tu perfil para calcular el objetivo.' : 'Añade una medida para calcular el objetivo.'}</p>}
+              ) : <p className="mt-1 text-label text-muted-foreground">{target.status === 'missingProfile' ? own ? 'Completa tu perfil para calcular el objetivo.' : 'Falta completar el perfil para calcular el objetivo.' : 'Añade una medida para calcular el objetivo.'}</p>}
             </div>
             {nextReview && <p className="mt-3 flex flex-wrap items-center gap-1.5 text-label text-muted-foreground"><CalendarCheck aria-hidden className="size-4 shrink-0" />Próxima revisión: <b className="font-[650] text-foreground">{reviewLabel}</b>{daysToReview !== null && <span className="rounded-full bg-secondary px-2 py-1 tabular-nums">{daysToReview === 0 ? 'hoy' : daysToReview > 0 ? `en ${daysToReview} ${daysToReview === 1 ? 'día' : 'días'}` : `hace ${Math.abs(daysToReview)} días`}</span>}</p>}
           </>
         ) : (
           <div className="mt-3">
             <p className="text-title">Aún no hay peso</p>
-            <p className="mt-1 text-body text-muted-foreground">{profile ? 'Con la primera medida calculamos el objetivo diario y empezamos a ver la tendencia.' : 'Rellena el perfil y apunta un peso para tener objetivo y ver la tendencia.'}</p>
+            <p className="mt-1 text-body text-muted-foreground">{profile ? 'Con la primera medida calculamos el objetivo diario y empezamos a ver la tendencia.' : own ? 'Rellena el perfil y apunta un peso para tener objetivo y ver la tendencia.' : 'Con el perfil y un peso habrá objetivo y tendencia.'}</p>
             <p className="mt-3 flex items-center gap-1.5 text-label text-muted-foreground"><CalendarCheck aria-hidden className="size-4" />Próxima revisión: <b className="font-[650] text-foreground">sin fecha</b></p>
           </div>
         )}
         </div>
       </Link>
-      <Link to={profilePath(member.userId)} aria-label={`Perfil de ${member.displayName}`} className="mt-3 flex min-h-12 items-center justify-between gap-2 border-t border-border text-body font-[650] focus-visible:outline-2 focus-visible:outline-ring">Perfil y objetivo <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} /></Link>
+      <ProfileLink member={member} />
       {!hasWeighInOn(measurements, today) && canEdit && <div className="mt-2 border-t border-border pt-3"><Button asChild type="button" variant={latest ? 'outline' : 'default'} className="w-full"><Link to={weighPath(member.userId)}><Plus aria-hidden />{latest ? 'Apuntar peso de hoy' : 'Apuntar el primer peso'}</Link></Button></div>}
     </Card>
   )

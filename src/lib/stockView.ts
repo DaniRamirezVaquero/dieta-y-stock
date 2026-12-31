@@ -45,6 +45,36 @@ export function openState(openedOn: string, openDays: number | null, today: stri
   return { perishable: true, deadline, urgent: today >= addDays(deadline, -1) }
 }
 
+// Lo que sale del congelador se gasta en 2 días (#313). El mismo número está en SQL (20270206120000_stock_thawed.sql).
+export const THAWED_DAYS = 2
+
+export type SpoilItem = Pick<StockItem, 'openedOn' | 'thawedOn'>
+
+// Abierto y descongelado juntos: manda la fecha que antes llegue. Al descongelar, lo abierto antes vuelve a contar
+// desde ese día (congelado no corría).
+export function spoilState({ openedOn, thawedOn }: SpoilItem, openDays: number | null, today: string): OpenState {
+  if (!thawedOn) {
+    return openedOn === null ? { perishable: false, deadline: null, urgent: false } : openState(openedOn, openDays, today)
+  }
+  let deadline = addDays(thawedOn, THAWED_DAYS)
+  if (openedOn !== null && openDays !== null) {
+    const opened = addDays(openedOn > thawedOn ? openedOn : thawedOn, openDays)
+    if (opened < deadline) deadline = opened
+  }
+  return { perishable: true, deadline, urgent: today >= addDays(deadline, -1) }
+}
+
+export const isStarted = (item: SpoilItem): boolean => item.openedOn !== null || Boolean(item.thawedOn)
+
+// «Abierto ayer», «Descongelado hoy»; con las dos cosas, «Descongelado hoy y abierto ayer».
+export function startedText({ openedOn, thawedOn }: SpoilItem, today: string): string {
+  if (!thawedOn) return openedOn === null ? '' : openedText(openedOn, today)
+  const days = daysOpen(thawedOn, today)
+  const ago = days === 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} días`
+  const thawed = `Descongelado ${ago}`
+  return openedOn === null ? thawed : `${thawed} y ${openedText(openedOn, today).toLowerCase()}`
+}
+
 // «gástalo hoy», «gástalo mañana», «gástalo antes del viernes» (menos de 7 días) o «gástalo antes del 12 dic».
 export function openDeadlineText(deadline: string, today: string): string {
   const days = daysBetween(today, deadline)
@@ -97,12 +127,16 @@ export function displayUnit(food: Food | undefined): UnitChoice | null {
   return piece ?? purchase
 }
 
+// Por debajo de 10 g, un decimal: «1,5 g» no es «2 g» (en Compra tampoco).
+const exactGramsText = (grams: number) => `${formatNumber(grams, grams < 10 ? 1 : 0)} g`
+
 function gramsText(grams: number): string {
   if (grams >= GRAMS_PER_KG) return `${formatNumber(grams / GRAMS_PER_KG)} kg`
-  return `${formatNumber(Math.round(grams))} g`
+  return exactGramsText(grams)
 }
 
 const WHOLE_UNIT_TOLERANCE = 0.005
+const PIECE_NAMES = new Set(['ud', 'pieza'])
 
 // La unidad de ración/compra solo si la cantidad son unidades exactas; si no, null (se muestra en gramos).
 export function exactUnit(item: StockItem, food: Food | undefined): UnitChoice | null {
@@ -139,13 +173,15 @@ function countableUnit(food: Food): UnitChoice | null {
 // «7 rebanadas», «~2½ briks»: cuartos, con ~ si no es un múltiplo exacto de ¼. Null si redondea a 0.
 function unitText(quantity: number, unit: UnitChoice): string | null {
   if (unit.grams <= 0) return null
-  const count = roundToQuarter(quantity / unit.grams)
+  const raw = quantity / unit.grams
+  let count = roundToQuarter(raw)
   if (count === 0) return null
-  const exact = Math.abs(quantity / unit.grams - count) < WHOLE_UNIT_TOLERANCE
+  const exact = Math.abs(raw - count) < WHOLE_UNIT_TOLERANCE
+  // Las piezas no pesan todas igual: una estimación es «~4 ud», no «~4¼ ud».
+  if (!exact && raw >= 1 && PIECE_NAMES.has(unit.name.trim().toLowerCase())) count = Math.round(raw)
   return `${exact ? '' : '~'}${pluralizeUnit(count, unit.name)}`
 }
 
-const exactGramsText = (grams: number) => `${formatNumber(Math.round(grams))} g`
 
 // Equivalencia aproximada en la unidad de compra («~½ paquete»), solo como secundaria de lo que se pesa:
 // la unidad de compra manda en Compra y su redondeo, no en la lectura del stock.
@@ -190,6 +226,16 @@ export function stockQuantityText(item: StockItem, food: Food | undefined, exact
   return stockQuantity(item, food, exactOnly).primary
 }
 
+// La cifra de «Repasar el stock»: cada −/+ (de `step` g) la tiene que cambiar (issue 396). Por eso los kilos no
+// se redondean a un decimal y lo que se mueve en menos de una unidad contable va en gramos.
+export function reviewQuantityText(item: StockItem, food: Food | undefined, step: number | null): string {
+  if (item.dishId !== null || !food || food.stockMode !== 'weighed') return stockQuantityText(item, food)
+  const unit = countableUnit(food)
+  if (unit && (step === null || step >= unit.grams)) return stockQuantityText(item, food)
+  if (item.quantity < GRAMS_PER_KG) return exactGramsText(item.quantity)
+  return `${formatNumber(item.quantity / GRAMS_PER_KG, 3)} kg`
+}
+
 // «de la nevera» / «en la nevera»: el sitio dentro de una frase.
 export const LOCATION_FROM: Record<StorageLocation, string> = {
   pantry: 'de la despensa',
@@ -210,6 +256,8 @@ export type StockNotice =
       foodName: string
       location: StorageLocation
       text: string
+      // Salió del congelador (#313).
+      thawed?: boolean
       // Con «Abierto dura»: se estropea y tiene fecha límite; sin él, solo se dice «usa el abierto».
       perishable: boolean
       deadline: string | null
@@ -270,7 +318,7 @@ export function stockNotices(
 ): StockNotice[] {
   const foods = foodsOfMeal(entry, view)
   const opened = stock.flatMap((item): StockNotice[] => {
-    if (item.foodId === null || item.openedOn === null || !foods.has(item.foodId)) return []
+    if (item.foodId === null || !isStarted(item) || !foods.has(item.foodId)) return []
     const food = view.catalog.foods.get(item.foodId)
     if (!food) return []
     const used = usedGrams?.get(item.foodId) ?? 0
@@ -280,7 +328,7 @@ export function stockNotices(
     const coverage = frozen ? coverageOutsideFreezer(stock, { foodId: item.foodId }, pending) : null
     if (coverage?.covers) return []
     const freezerMissing = coverage && coverage.outside > 0 ? coverage.missing : null
-    const state = openState(item.openedOn, food.openDays, today)
+    const state = spoilState(item, food.openDays, today)
     return [
       {
         kind: 'opened',
@@ -288,7 +336,8 @@ export function stockNotices(
         foodId: item.foodId,
         foodName: food.name,
         location: item.location,
-        text: openedText(item.openedOn, today).toLowerCase(),
+        text: startedText(item, today).toLowerCase(),
+        ...(item.thawedOn ? { thawed: true } : {}),
         perishable: state.perishable,
         deadline: state.deadline,
         deadlineText: state.deadline === null ? null : openDeadlineText(state.deadline, today),
@@ -327,8 +376,9 @@ export function stockNotices(
 // día límite sí cuenta). Lo del congelador no se estropea.
 export function usableStock(items: StockItem[], foods: ReadonlyMap<string, Pick<Food, 'openDays'>>, today: string): StockItem[] {
   return items.filter((item) => {
-    if (item.foodId === null || item.openedOn === null || item.location === 'freezer') return true
-    const { deadline } = openState(item.openedOn, foods.get(item.foodId)?.openDays ?? null, today)
+    if (!isStarted(item) || item.location === 'freezer') return true
+    const openDays = item.foodId === null ? null : (foods.get(item.foodId)?.openDays ?? null)
+    const { deadline } = spoilState(item, openDays, today)
     return deadline === null || deadline >= today
   })
 }

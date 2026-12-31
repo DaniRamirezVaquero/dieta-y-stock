@@ -5,6 +5,7 @@ import { coverageOutsideFreezer } from '@/lib/freezerCoverage'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import type { MealNeed } from '@/lib/mealNeeds'
 import { mealTimeOf, type MealTimes } from '@/lib/mealSchedule'
+import type { Food } from '@/lib/foods'
 import type { StockItem } from '@/lib/stock'
 import { thawYieldOf } from '@/lib/thawYield'
 
@@ -27,6 +28,8 @@ export type ThawReminder = {
   missingGrams: number | null
   // Paquete del alimento si se conoce (para decir «1 paquete (360 g)»); null en platos.
   pack: Pack | null
+  // El alimento (sus unidades deciden si lo que sobra es un resto, issue 420).
+  food?: Food
   // Fracción útil al descongelar si el alimento pierde agua (ver `thawYieldOf`); null si pesa igual.
   thawYield?: number | null
   // Cortes del alimento en los platos de ese día (fase 34 A); vacío en platos o sin corte guardado.
@@ -37,6 +40,9 @@ export type ThawReminder = {
 
 const COLLATOR = new Intl.Collator('es')
 const MINUTES_PER_HOUR = 60
+// Con menos de esta parte de lo que se come en el congelador no se avisa de descongelar: es un resto, y lo que pide
+// hacer algo es el «falta» (#314). La misma regla en SQL: private.thaw_items.
+const MIN_FROZEN_SHARE = 0.1
 
 const minutesOf = (time: string): number => {
   const [hours, minutes] = time.split(':').map(Number)
@@ -124,6 +130,8 @@ export function thawReminders(needs: MealNeed[], stock: StockItem[], catalog: Ca
     // Misma regla que claim_due_notifications: ni lo que se usa sin descongelar ni lo de «hay / no hay» avisan.
     const food = kind === 'food' ? catalog.foods.get(id) : undefined
     if (food?.thawNeeded === false || food?.stockMode === 'presence') return
+    const needed = kind === 'food' ? amountOn(needs, need.date, kind, id) : null
+    if (needed !== null && frozen.reduce((sum, item) => sum + item.quantity, 0) < needed * MIN_FROZEN_SHARE) return
     const missing = missingOn(need.date, kind, id)
     if (missing === 'covered') return
     seen.add(key)
@@ -137,6 +145,7 @@ export function thawReminders(needs: MealNeed[], stock: StockItem[], catalog: Ca
       freezerItems: frozen,
       missingGrams: isFood ? missing : null,
       pack: isFood ? foodPack(food) : null,
+      food,
       thawYield: isFood ? thawYieldOf(food) : null,
       cuts: isFood ? cutsOn(needs, need.date, id, catalog) : [],
       packs: isFood ? packsFor(frozen, need.date, need.meal) : [],

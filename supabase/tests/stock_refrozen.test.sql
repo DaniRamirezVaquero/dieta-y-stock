@@ -52,7 +52,8 @@ select pg_temp.login('11111111-1111-1111-1111-111111111111');
 select public.move_stock_refrozen(pg_temp.hid(), current_setting('test.part')::uuid, 'fridge', false);
 select is((select refrozen from public.stock_levels where id = current_setting('test.part')::uuid), false, 'deshacer quita la marca');
 reset role;
-select ok(strpos(pg_get_functiondef('private.claim_core(timestamptz)'::regprocedure), 'private.frozen_yield(') > 0,
+select ok(strpos(pg_get_functiondef('private.thaw_items(uuid,uuid,date,date)'::regprocedure), 'private.frozen_yield(') > 0
+  and strpos(pg_get_functiondef('private.claim_core(timestamptz)'::regprocedure), 'private.thaw_items(') > 0,
   'el aviso de descongelar usa la fracción del envase');
 
 select * from finish();

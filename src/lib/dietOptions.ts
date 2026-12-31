@@ -1,6 +1,7 @@
 // Qué se come de cada dieta: las opciones marcadas, el elegido de cada «o» y el café con leche del desayuno.
 // Se resuelve al leer (toDiet), así Hoy, Plan, la compra, los avisos y la confirmación solo ven lo marcado.
 import type { MealType } from '@/lib/dietLabels'
+import { ownNameKey } from '@/lib/ownName'
 import type { BreakfastDrink, DietItem, DietOption, DietSlot, ItemGroup } from '@/lib/diets'
 
 export type RawItem = DietItem & { altGroup: number | null; selected: boolean }
@@ -55,6 +56,18 @@ export function drinkItems(optionId: string, drink: BreakfastDrink): DietItem[] 
   return items
 }
 
+// La bebida que le falta a un desayuno. Si la opción ya trae el café (alimento suelto), no se repite, ni tampoco la
+// leche si la trae también; la leche sola no cuenta, que puede ser la de la receta (un porridge).
+function missingDrinks(optionId: string, drink: BreakfastDrink, eaten: DietItem[]): DietItem[] {
+  const loose = eaten.filter((item) => item.dishId === null)
+  const brings = (foodId: string | null, name: string) =>
+    loose.some((item) => item.foodId === foodId || ownNameKey(item.name) === ownNameKey(name))
+  const drinks = drinkItems(optionId, drink)
+  if (!drink.coffeeFoodId || !brings(drink.coffeeFoodId, drink.coffeeName ?? 'Café')) return drinks
+  if (brings(drink.milkFoodId, drink.milkName ?? 'Leche')) return []
+  return drinks.filter((item) => item.foodId !== drink.coffeeFoodId)
+}
+
 const plainItem = (item: RawItem): DietItem => ({
   id: item.id,
   dishId: item.dishId,
@@ -83,7 +96,8 @@ export function eatenItems(items: RawItem[]): DietItem[] {
 }
 
 export function resolveOption(raw: RawOption, meal: MealType, drink: BreakfastDrink): DietOption {
-  const drinks = meal === 'breakfast' ? drinkItems(raw.id, drink) : []
+  const eaten = eatenItems(raw.items)
+  const drinks = meal === 'breakfast' ? missingDrinks(raw.id, drink, eaten) : []
   return {
     id: raw.id,
     name: raw.name,
@@ -92,14 +106,49 @@ export function resolveOption(raw: RawOption, meal: MealType, drink: BreakfastDr
     own: raw.own,
     ...(raw.ownOptionId ? { ownOptionId: raw.ownOptionId } : {}),
     ...(raw.archived ? { archived: true } : {}),
-    items: [...eatenItems(raw.items), ...drinks],
+    items: [...eaten, ...drinks],
     itemGroups: itemGroups(raw.items),
   }
 }
 
-// options = las marcadas; si un bloque no tuviera ninguna (la base lo impide), todas.
+// Lo que hace que dos opciones sean la misma: nombre, ingredientes y cantidades (en cualquier orden).
+const signature = (option: RawOption): string =>
+  JSON.stringify([
+    ownNameKey(option.name),
+    option.items
+      .map((item) =>
+        JSON.stringify([item.dishId, item.foodId, item.amount, item.unitName, item.mainRole ?? null, item.altGroup]),
+      )
+      .sort(),
+  ])
+
+// Una opción por su id, o por el de la propia idéntica que no se enseña (lo ya elegido en «Plan» puede apuntar a ella).
+export const findOption = (options: DietOption[], id: string | undefined): DietOption | undefined =>
+  options.find((option) => option.id === id) ?? options.find((option) => option.twins?.some((twin) => twin.id === id))
+
+// La fila de una opción propia de la casa en un bloque: la suya o la de la dieta idéntica que la sustituye.
+export const findOwnRow = (options: DietOption[], ownOptionId: string): DietOption | undefined =>
+  options.find((option) => option.ownOptionId === ownOptionId && !option.archived) ??
+  options.find((option) => option.twins?.some((twin) => twin.ownOptionId === ownOptionId))
+
+// options = las marcadas; si un bloque no tuviera ninguna (la base lo impide), todas. Una propia idéntica a una de la
+// dieta no sale: queda apuntada en `twins` de la de la dieta, que sale también si la marcada era solo la propia.
 export function resolveSlot(raw: RawSlot, drink: BreakfastDrink): DietSlot {
-  const allOptions = raw.options.map((option) => resolveOption(option, raw.meal, drink))
-  const marked = allOptions.filter((option) => option.selected)
+  const fromDiet = new Map(raw.options.filter((option) => !option.own).map((option) => [signature(option), option.id]))
+  const twinOf = (option: RawOption) => (option.own ? fromDiet.get(signature(option)) : undefined)
+  const allOptions = raw.options
+    .filter((option) => twinOf(option) === undefined)
+    .map((option): DietOption => {
+      const twins = raw.options
+        .filter((other) => twinOf(other) === option.id)
+        .map((other) => ({ id: other.id, ownOptionId: other.ownOptionId ?? null, selected: other.selected }))
+      const resolved = resolveOption(option, raw.meal, drink)
+      return twins.length > 0 ? { ...resolved, twins } : resolved
+    })
+  // Las que entran por la propia van al final: no cambian la que toca sin elegir.
+  const marked = [
+    ...allOptions.filter((option) => option.selected),
+    ...allOptions.filter((option) => !option.selected && option.twins?.some((twin) => twin.selected)),
+  ]
   return { ...raw, options: marked.length > 0 ? marked : allOptions, allOptions }
 }

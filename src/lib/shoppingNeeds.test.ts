@@ -140,6 +140,17 @@ describe('computeNeeds', () => {
     expect(result.needs.get(FOODS.huevo.id)).toMatchObject({ grams: 0, toTaste: true })
   })
 
+  it('un suelto «a gusto» se pide por su ración estimada, la que se descuenta al confirmar (issue 356)', () => {
+    const queso = makeFood('f-queso-fresco', 'Queso fresco 0 %', 45, 8, 3, 0.2, { category: 'protein' })
+    const fruta = makeFood('f-fruta', 'Fruta', 50, 0.5, 12, 0, { category: 'other' })
+    const diet = makeDiet('d9', '2026-10-26', [slot('snack', [option('Queso', [foodItem(queso, null), foodItem(fruta, null)])])])
+    const data = dayData({ diets: [diet], dietsById: new Map([[diet.id, diet]]) })
+    const result = compute([view({ ...data, foods: [...data.foods, queso, fruta] })])
+    // 100 g por persona; sin estimación (fruta) sigue sin cantidad.
+    expect(result.needs.get(queso.id)).toMatchObject({ grams: 200, scalableGrams: 0, toTaste: false })
+    expect(result.needs.get(fruta.id)).toMatchObject({ grams: 0, toTaste: true })
+  })
+
   describe('básicos', () => {
     const vino = makeFood('f-vino', 'Vino blanco', 80, 0, 2.6, 0, { category: 'other', location: 'fridge' })
     const albahaca = makeFood('f-albahaca', 'Albahaca', 23, 3, 3, 0.6, { category: 'other', isStaple: true })

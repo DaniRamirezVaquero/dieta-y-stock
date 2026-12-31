@@ -54,13 +54,13 @@ export function Shell({
 
 // Envoltura común: anuncia la carga a lectores de pantalla y pulsa el contenido (estático con
 // prefers-reduced-motion). Antes del umbral solo queda el anuncio, sin nada visible.
-export function SkeletonFrame({ variant, className, children }: { variant: string; className?: string; children: ReactNode }) {
+export function SkeletonFrame({ variant, className, height, children }: { variant: string; className?: string; height?: number; children: ReactNode }) {
   const shown = useDelayed()
   const ref = useRevealOnLeave()
   return (
-    <div ref={ref} role="status" aria-label="Cargando…" data-skeleton={variant} className={className}>
+    <div ref={ref} role="status" aria-label="Cargando…" data-skeleton={variant} className={cn(height !== undefined && 'overflow-hidden rounded-card', className)} style={height === undefined ? undefined : { height }}>
       {shown && (
-        <div aria-hidden className="animate-pulse motion-reduce:animate-none">
+        <div aria-hidden className={cn('animate-pulse motion-reduce:animate-none', height !== undefined && 'h-full')}>
           {children}
         </div>
       )}
@@ -299,7 +299,7 @@ export function PlanSkeleton() {
   )
 }
 
-// Stock: filas de alimento (foto, nombre y sitios, total). Buscador y apartados van reales fuera.
+// Stock: filas de alimento (foto, nombre y envases, total). Buscador y sitios van reales fuera.
 export function StockSkeleton() {
   return (
     <SkeletonFrame variant="stock">
@@ -309,7 +309,7 @@ export function StockSkeleton() {
             key={index}
             className="flex items-center gap-3 rounded-card bg-card p-2 shadow-recipiente dark:ring-1 dark:ring-border"
           >
-            <span aria-hidden className="size-16 shrink-0 rounded-inner bg-secondary" />
+            <span aria-hidden className="size-14 shrink-0 rounded-inner bg-secondary" />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <Bar className="h-[22px]" width={`${width}%`} />
               <SoftBar className="h-4 w-1/2" />

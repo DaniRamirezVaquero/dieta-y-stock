@@ -10,11 +10,15 @@ type Props = {
   profile: Profile
   today: string
   canEdit: boolean
+  // Falso si esa persona no comparte su progreso: no hay a dónde ir.
+  showWhy: boolean
   onChange: (changes: Pick<Profile, 'kcalCorrection' | 'kcalCorrectionOn' | 'kcalProposalOn'>) => void
+  // Lo que se acaba de quitar, para ofrecer «Deshacer» (la tarjeta desaparece con la corrección).
+  onRemoved: (removed: { kcal: number; acceptedOn: string | null }) => void
 }
 
 // Fase 43 E: la corrección de kcal que dejó una propuesta aceptada, visible con su fecha y reversible. Solo sale si hay una.
-export function KcalCorrectionCard({ householdId, profile, today, canEdit, onChange }: Props) {
+export function KcalCorrectionCard({ householdId, profile, today, canEdit, showWhy, onChange, onRemoved }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const correction = profile.kcalCorrection ?? 0
@@ -26,7 +30,10 @@ export function KcalCorrectionCard({ householdId, profile, today, canEdit, onCha
     const result = await saveKcalCorrection(householdId, profile.userId, 0, today)
     setSaving(false)
     if (result.error) setError(result.error.message)
-    else onChange(result.data)
+    else {
+      onRemoved({ kcal: correction, acceptedOn: profile.kcalCorrectionOn ?? null })
+      onChange(result.data)
+    }
   }
 
   return (
@@ -42,12 +49,14 @@ export function KcalCorrectionCard({ householdId, profile, today, canEdit, onCha
         </p>
       )}
       <div className="flex gap-6">
-        <Link
-          to={progressPath(profile.userId)}
-          className="flex min-h-11 items-center rounded-control text-body font-semibold text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
-        >
-          Ver por qué
-        </Link>
+        {showWhy && (
+          <Link
+            to={progressPath(profile.userId)}
+            className="flex min-h-11 items-center rounded-control text-body font-semibold text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+          >
+            Ver por qué
+          </Link>
+        )}
         {canEdit && (
           <button
             type="button"

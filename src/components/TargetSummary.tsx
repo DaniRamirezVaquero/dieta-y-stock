@@ -60,13 +60,15 @@ type TargetBreakdownProps = {
   correction?: ReactNode
   // Falso al mirar el perfil de otra persona: «Salud» es la de quien mira y no se enlaza.
   ownProfile?: boolean
+  // Falso si esa persona no comparte su progreso (#339): los pasos dicen su peso y su masa magra.
+  showSteps?: boolean
 }
 
 const NBSP = ' '
 
 export const ACTIVITY_UNAVAILABLE_TEXT = 'No se ha podido cargar tu actividad: se usa el nivel'
-export const insufficientText = (days: number, level: string): string =>
-  `Solo ${days} de los últimos ${ACTIVITY_WINDOW_DAYS} días tienen actividad válida (hacen falta ${ACTIVITY_MIN_DAYS}): se usa tu nivel «${level}».`
+export const insufficientText = (days: number, level: string, own = true): string =>
+  `Solo ${days} de los últimos ${ACTIVITY_WINDOW_DAYS} días tienen actividad válida (hacen falta ${ACTIVITY_MIN_DAYS}): se usa ${own ? 'tu' : 'su'} nivel «${level}».`
 export const staleActivityText = (days: number): string =>
   `Actividad de hace ${days} días: abre Mi Fitness para sincronizar.`
 
@@ -104,24 +106,28 @@ export function formulaTokens({ target, activityLevel, goalAdjustmentPct, kcalCo
 }
 
 // «−20 % sobre tu gasto · ritmo estimado 0,55 %/semana», o la pauta de la etapa.
-export function adjustmentText({ target, goalAdjustmentPct, mode, periodName }: TargetBreakdownProps): string {
+export function adjustmentText({ target, goalAdjustmentPct, mode, periodName, ownProfile = true }: TargetBreakdownProps): string {
+  const your = ownProfile ? 'tu' : 'su'
   const digits = mode === 'recommended' && !periodName ? 0 : 1
   const rounded = Number(goalAdjustmentPct.toFixed(digits))
   const pct = rounded === 0 ? 'Sin ajuste' : `${rounded < 0 ? '−' : '+'}${formatDecimal(Math.abs(rounded), digits)}${NBSP}%`
-  if (periodName) return `Manda la pauta de tu nutricionista: ${pct.toLowerCase()} sobre tu gasto`
+  if (periodName) return `Manda la pauta de ${your} nutricionista: ${pct.toLowerCase()} sobre ${your} gasto`
   const pace = target.weightKg ? Math.abs(paceOf(target.tdeeKcal, target.kcal, target.weightKg)) : 0
   const paceText = pace >= 0.005 ? ` · ritmo estimado ${formatDecimal(pace, 2)}${NBSP}%/semana` : ''
-  return `${pct} sobre tu gasto${paceText}`
+  return `${pct} sobre ${your} gasto${paceText}`
 }
 
-// De dónde sale la basal y, si la actividad se midió, de cuántos días.
-export function basalSource({ target, measuredOn, bodyFatOn }: TargetBreakdownProps): string {
+// De dónde sale la basal y, si la actividad se midió, de cuántos días. El peso es el de tendencia a la fecha de la última
+// medida, no el de esa medida: se dice, para que la masa magra cuadre.
+export function basalSource({ target, measuredOn, bodyFatOn, ownProfile = true }: TargetBreakdownProps): string {
+  const your = ownProfile ? 'tu' : 'su'
   const day = formatDayRecent(measuredOn, todayISO())
-  const fatDay = bodyFatOn && bodyFatOn !== measuredOn ? ` y % de grasa del ${formatDayRecent(bodyFatOn, todayISO())}` : ''
+  const fatDay = formatDayRecent(bodyFatOn ?? measuredOn, todayISO())
+  const weight = target.weightKg ? `${your} peso de tendencia (${formatDecimal(target.weightKg)} kg el ${day})` : `${your} peso (medida del ${day})`
   const basal =
     target.method === 'katch_mcardle' && target.leanMassKg !== null
-      ? `Basal por tu masa magra de ${formatDecimal(target.leanMassKg)} kg (medida del ${day}${fatDay}).`
-      : `Sin % de grasa: basal estimada con peso, altura y edad (medida del ${day}).`
+      ? `Basal por ${your} masa magra de ${formatDecimal(target.leanMassKg)} kg: sale de ${weight} y del % de grasa del ${fatDay}.`
+      : `Sin % de grasa: basal estimada con altura, edad y ${weight}.`
   if (target.activity.source !== 'measured') return basal
   const { days, discarded } = target.activity
   const dropped = discarded > 0 ? `, ${discarded} ${discarded === 1 ? 'descartado' : 'descartados'} por atípicos` : ''
@@ -222,13 +228,15 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
   // Lo que se abre desde aquí vuelve al perfil.
   const fromHere = backFrom(useLocation().pathname, 'Perfil')
   const { target } = props
-  const { mode = 'manual', periodName, recommendation, periodEndsOn = null, comparisonKcal, measurePath, offer, correction, action, ownProfile = true } = props
+  const { mode = 'manual', periodName, recommendation, periodEndsOn = null, comparisonKcal, measurePath, offer, correction, action, ownProfile = true, showSteps = true } = props
   const recommended = mode === 'recommended' && !periodName
   const Icon = periodName ? ClipboardCheck : recommended ? Calculator : SlidersHorizontal
   const badge = periodName ? `Etapa «${periodName}»` : recommended ? 'Recomendado' : 'Manual'
-  const belowBasal = mode === 'manual' && !periodName && target.kcal < target.bmrKcal
+  // En Manual y con etapa. El Recomendado ya tiene el basal como suelo (y el redondeo podría fingir 1 kcal de menos).
+  const belowBasal = !recommended && target.kcal < target.bmrKcal
   const [open, setOpen] = useState(false)
   const stepsId = useId()
+  const your = ownProfile ? 'tu' : 'su'
 
   return (
     <Card>
@@ -260,8 +268,8 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         <div role="status" className={WARNING_BOX}>
           <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
           <p>
-            <strong>Por debajo de tu basal.</strong> Son {formatDecimal(target.bmrKcal - target.kcal, 0)} kcal menos de las{' '}
-            {formatDecimal(target.bmrKcal, 0)} que gasta tu cuerpo en reposo. Coméntalo con tu nutricionista o recorta menos.
+            <strong>Por debajo de {your} basal.</strong> Son {formatDecimal(target.bmrKcal - target.kcal, 0)} kcal menos de las{' '}
+            {formatDecimal(target.bmrKcal, 0)} que gasta {your} cuerpo en reposo. {ownProfile ? 'Coméntalo con tu' : 'Conviene comentarlo con el'} nutricionista{periodName ? '' : ownProfile ? ' o recorta menos' : ' o recortar menos'}.
           </p>
         </div>
       )}
@@ -269,7 +277,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         <div role="status" className={WARNING_BOX}>
           <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />
           <p>
-            <strong>Pocos hidratos</strong>: {target.carbsG} g al día, por debajo de lo habitual si entrenas. Coméntalo con tu nutricionista.
+            <strong>Pocos hidratos</strong>: {target.carbsG} g al día, por debajo de lo habitual si {ownProfile ? 'entrenas. Coméntalo con tu' : 'entrena. Conviene comentarlo con el'} nutricionista.
           </p>
         </div>
       )}
@@ -299,38 +307,40 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
       {correction}
       {periodName && (
         <StageNotice endsOn={periodEndsOn}>
-          {comparisonKcal !== undefined && `Después vuelve tu perfil: unas ${formatDecimal(comparisonKcal, 0)} kcal.`}
+          {comparisonKcal !== undefined && `Después vuelve ${your} perfil: unas ${formatDecimal(comparisonKcal, 0)} kcal.`}
         </StageNotice>
       )}
       {action}
-      <div className="flex flex-col rounded-inner bg-secondary px-2.5 pb-3">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={stepsId}
-          onClick={() => setOpen(!open)}
-          className="flex min-h-11 items-center justify-between gap-2 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
-        >
-          <span className="text-body font-[650]">Cómo sale</span>
-          <span className="flex items-center gap-1 text-label text-muted-foreground">
-            {open ? 'Menos' : 'Ver cada número'}
-            {open ? <ChevronUp className="size-5" strokeWidth={1.9} aria-hidden /> : <ChevronDown className="size-5" strokeWidth={1.9} aria-hidden />}
-          </span>
-        </button>
-        <Formula tokens={formulaTokens(props)} stage={Boolean(periodName)} />
-        <div id={stepsId}>
-          {open && (
-            <>
-              <ol className="mt-2.5">
-                {targetSteps(props).map((step) => (
-                  <StepItem key={step.name} step={step} />
-                ))}
-              </ol>
-              <p className="border-t border-border pt-2.5 text-label font-normal text-muted-foreground">{basalSource(props)}</p>
-            </>
-          )}
+      {showSteps && (
+        <div className="flex flex-col rounded-inner bg-secondary px-2.5 pb-3">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={stepsId}
+            onClick={() => setOpen(!open)}
+            className="flex min-h-11 items-center justify-between gap-2 rounded-inner text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+          >
+            <span className="text-body font-[650]">Cómo sale</span>
+            <span className="flex items-center gap-1 text-label text-muted-foreground">
+              {open ? 'Menos' : 'Ver cada número'}
+              {open ? <ChevronUp className="size-5" strokeWidth={1.9} aria-hidden /> : <ChevronDown className="size-5" strokeWidth={1.9} aria-hidden />}
+            </span>
+          </button>
+          <Formula tokens={formulaTokens(props)} stage={Boolean(periodName)} />
+          <div id={stepsId}>
+            {open && (
+              <>
+                <ol className="mt-2.5">
+                  {targetSteps(props).map((step) => (
+                    <StepItem key={step.name} step={step} />
+                  ))}
+                </ol>
+                <p className="border-t border-border pt-2.5 text-label font-normal text-muted-foreground">{basalSource(props)}</p>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {recommended && recommendation?.limits.includes('underweight') && (
         <p role="status" className="text-body">Con un IMC por debajo de 18,5 no recortamos: consulta a un profesional.</p>
       )}
@@ -339,7 +349,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
       )}
       {target.activity.source === 'insufficient' && (
         <p role="status" className="text-label tabular-nums text-muted-foreground">
-          {insufficientText(target.activity.days, ACTIVITY_LEVEL_LABEL[props.activityLevel])}{' '}
+          {insufficientText(target.activity.days, ACTIVITY_LEVEL_LABEL[props.activityLevel], ownProfile)}{' '}
           {ownProfile && (
             <Link to={ROUTES.health} state={fromHere} className="text-primary underline">
               Ver Salud
@@ -351,7 +361,9 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         target.activity.lastDay !== null &&
         daysBetween(target.activity.lastDay, todayISO()) > ACTIVITY_STALE_NOTICE_DAYS && (
           <p role="status" className="text-label tabular-nums text-muted-foreground">
-            {staleActivityText(daysBetween(target.activity.lastDay, todayISO()))}{' '}
+            {ownProfile
+              ? staleActivityText(daysBetween(target.activity.lastDay, todayISO()))
+              : `Actividad de hace ${daysBetween(target.activity.lastDay, todayISO())} días.`}{' '}
             {ownProfile && (
               <Link to={ROUTES.health} state={fromHere} className="text-primary underline">
                 Ver Salud
@@ -380,7 +392,7 @@ export function TargetBreakdown(props: TargetBreakdownProps) {
         </p>
       )}
       <p className="text-label font-normal text-muted-foreground">
-        Es una orientación: manda la pauta de tu nutricionista.
+        Es una orientación: manda la pauta de {your} nutricionista.
       </p>
     </Card>
   )

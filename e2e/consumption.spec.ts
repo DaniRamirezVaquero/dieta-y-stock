@@ -27,9 +27,10 @@ const mealCard = (page: Page, dish: string) =>
 
 // Las comidas de «Hoy» arrancan plegadas (salvo la actual): se despliega la del plato antes de usarla.
 async function expand(page: Page, dish: string) {
-  await expect(page.locator('article').first()).toBeVisible()
-  // Recién confirmada, la tarjeta está un instante bajo la tapa antes de recogerse.
-  await expect(page.locator('[data-confirm-lid]')).toHaveCount(0)
+  await expect(mealCard(page, dish)).toBeVisible()
+  // Recién confirmada, la tarjeta sigue abierta un momento y luego se recoge sola: hay que dejar que acabe, o se
+  // llevaría por delante lo que se esté tocando dentro. La tapa no vale como señal: tarda un poco en salir.
+  await expect(page.locator('[data-celebrating]')).toHaveCount(0)
   // El botón de la cabecera cubre hora y título sin contener texto; el «⋯» y «Cambiar …» también llevan aria-expanded.
   const toggle = mealCard(page, dish).locator('button[aria-expanded="false"]:not([aria-haspopup])').filter({ hasNotText: /^Cambiar/ })
   if ((await toggle.count()) > 0) await toggle.click()
@@ -89,7 +90,7 @@ async function addOpenedChicken(page: Page, grams: number, place: 'Nevera' | 'Co
   await expect(page).toHaveURL(/\/stock\?sitio=/)
 }
 
-test('culillos: «Usar todo» al confirmar y «¿Se acabó?» en el aviso del abierto', async ({ page }, testInfo) => {
+test('restos: la pregunta al confirmar y «¿Se acabó?» en el aviso del abierto', async ({ page }, testInfo) => {
   const today = isoDaysAgo(0)
   await page.clock.setFixedTime(new Date(`${today}T22:00:00`))
   await setupHouse(page, `culillos+${testInfo.project.name}-${Date.now()}@test.local`)
@@ -98,10 +99,10 @@ test('culillos: «Usar todo» al confirmar y «¿Se acabó?» en el aviso del ab
   const field = page.getByRole('textbox', { name: 'Pechuga de pollo' })
   const stockCard = page.getByRole('group', { name: 'Sale del stock' })
 
-  // Un abierto un 30 % mayor que lo que pide el almuerzo, y otro de 20 g en el congelador (el último en gastarse).
+  // Un abierto un 20 % mayor que lo que pide el almuerzo (sobra como mucho ¼ de lo que sale), y otro de 20 g en el congelador (el último en gastarse).
   await page.goto(confirmUrl)
   const planned = Number((await field.inputValue()).replace(',', '.'))
-  const pack = Math.round(planned * 1.3)
+  const pack = Math.round(planned * 1.2)
   await addOpenedChicken(page, pack, 'Nevera')
   await addOpenedChicken(page, 20, 'Congelador')
 
@@ -109,17 +110,18 @@ test('culillos: «Usar todo» al confirmar y «¿Se acabó?» en el aviso del ab
   await expect(page.getByText(/quedarían [\d,]+\sg/)).toBeVisible()
   const shots = SHOTS_DIR && testInfo.project.name === 'mobile-chrome'
   const offered = async () => {
-    await expect(page.getByRole('button', { name: 'Usar todo' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Ya no queda/ })).toBeVisible()
   }
   if (shots) {
     await shoot(page, 'culillo', confirmUrl, offered)
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto(confirmUrl)
   }
-  await page.getByRole('button', { name: 'Usar todo' }).click()
+  await page.getByRole('button', { name: /^Ya no queda/ }).click()
+  await expect(page.getByText(/Ya no queda\. Se quitan los [\d,]+\sg/)).toBeVisible()
+  await stockCard.getByRole('button', { name: /^Ver todo lo que sale/ }).click()
   await expect(stockCard.getByText(String(pack), { exact: true })).toBeVisible()
   await expect(field).toHaveValue(String(planned))
-  await expect(page.getByText(/se acaba el envase/)).toBeVisible()
   if (shots) {
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme })

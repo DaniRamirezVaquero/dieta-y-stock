@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { MAX_DAY_CUTOFF } from '@/lib/dates'
 import { MEAL_ORDER } from '@/lib/dietLabels'
-import type { DayKind, MealTimes } from '@/lib/mealSchedule'
+import { mealOrderErrors, type DayKind, type MealTimes } from '@/lib/mealSchedule'
 import { MealTimesFields } from '@/pages/profile/MealTimesFields'
 
 export const INVALID_MEAL_TIME = 'Escribe una hora válida en cada comida (por ejemplo, 14:30).'
@@ -23,6 +23,12 @@ const DAY_KINDS: DayKind[] = ['workday', 'weekend']
 
 const allValid = (times: MealTimes): boolean =>
   DAY_KINDS.every((kind) => MEAL_ORDER.every((meal) => TIME_PATTERN.test(times[kind][meal])))
+const inOrder = (times: MealTimes, dayStart: string): boolean =>
+  DAY_KINDS.every((kind) => Object.keys(mealOrderErrors(times[kind], dayStart)).length === 0)
+const OTHER_DAY_KIND: Record<DayKind, { kind: DayKind; label: string }> = {
+  workday: { kind: 'weekend', label: 'fin de semana' },
+  weekend: { kind: 'workday', label: 'laborable' },
+}
 const sameTimes = (a: MealTimes, b: MealTimes): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 // Guardado automático: cada hora se guarda al salir del campo si todas son válidas y algo ha cambiado.
@@ -33,11 +39,25 @@ export function MealTimesForm({ initial, loadError = null, onSubmit, initialDayS
   const [saved, setSaved] = useState(false)
   const lastSaved = useRef(initial)
   const latest = useRef(0)
+  // commit() también se llama tras guardar el comienzo del día: tiene que ver las horas de ahora, no las de antes.
+  const current = useRef(initial)
+
+  const [dayStart, setDayStart] = useState(initialDayStart)
+  const lastDayStart = useRef(initialDayStart)
+  // Lo que se mira para avisar del orden: lo de la última vez que se salió de un campo, no lo que se está tecleando.
+  const [checked, setChecked] = useState({ times: initial, dayStart: initialDayStart })
 
   async function commit() {
+    const times = current.current
+    setChecked({ times, dayStart: lastDayStart.current })
     if (!allValid(times)) {
       setSaved(false)
       setError(INVALID_MEAL_TIME)
+      return
+    }
+    // Fuera de orden no se guarda: el aviso queda junto a la hora.
+    if (!inOrder(times, lastDayStart.current)) {
+      latest.current += 1
       return
     }
     if (sameTimes(times, lastSaved.current)) return
@@ -50,9 +70,6 @@ export function MealTimesForm({ initial, loadError = null, onSubmit, initialDayS
     setSaved(message === null)
   }
 
-  const [dayStart, setDayStart] = useState(initialDayStart)
-  const lastDayStart = useRef(initialDayStart)
-
   async function commitDayStart() {
     if (dayStart === lastDayStart.current) return
     setSaved(false)
@@ -60,8 +77,13 @@ export function MealTimesForm({ initial, loadError = null, onSubmit, initialDayS
     if (message === null) lastDayStart.current = dayStart
     setError(message)
     setSaved(message === null)
+    // Con otro comienzo del día cambia el orden: se vuelve a mirar y se guarda lo que ahora valga.
+    if (message === null) await commit()
   }
 
+  const other = OTHER_DAY_KIND[dayKind]
+  const orderErrors = mealOrderErrors(checked.times[dayKind], checked.dayStart)
+  const otherOutOfOrder = Object.keys(mealOrderErrors(checked.times[other.kind], checked.dayStart)).length > 0
   const shownError = error ?? loadError
 
   return (
@@ -70,10 +92,13 @@ export function MealTimesForm({ initial, loadError = null, onSubmit, initialDayS
         value={times}
         dayKind={dayKind}
         onDayKindChange={setDayKind}
+        errors={orderErrors}
         onChange={(kind, meal, time) => {
           setSaved(false)
           setError(null)
-          setTimes((current) => ({ ...current, [kind]: { ...current[kind], [meal]: time } }))
+          const next = { ...current.current, [kind]: { ...current.current[kind], [meal]: time } }
+          current.current = next
+          setTimes(next)
         }}
         onCommit={() => void commit()}
       />
@@ -100,6 +125,11 @@ export function MealTimesForm({ initial, loadError = null, onSubmit, initialDayS
           Antes de esa hora, «Hoy» sigue siendo el día anterior. Como muy tarde, las 06:00.
         </p>
       </div>
+      {otherOutOfOrder && (
+        <p role="alert" className="text-body text-destructive">
+          Las horas de {other.label} no van en orden: no se guarda el horario hasta corregirlas.
+        </p>
+      )}
       {shownError && (
         <p role="alert" className="text-body text-destructive">
           {shownError}

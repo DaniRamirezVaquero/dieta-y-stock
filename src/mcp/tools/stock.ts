@@ -3,7 +3,7 @@ import { fetchDishes, type Dish } from '@/lib/dishes'
 import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
 import { fetchFoods, type Food } from '@/lib/foods'
 import { fetchStock, type StockItem } from '@/lib/stock'
-import { groupByFood, groupQuantityLabel, openState } from '@/lib/stockView'
+import { groupByFood, groupQuantityLabel, spoilState } from '@/lib/stockView'
 import { normalizeSearch } from '@/lib/text'
 import { dataOf, round, type Owner } from '../shared'
 
@@ -11,11 +11,12 @@ export type StockFilter = { search?: string; location?: StorageLocation }
 export type StockData = { stock: StockItem[]; foods: Food[]; dishes: Dish[]; presence: Map<string, FoodPresence> }
 
 const packOut = (item: StockItem, openDays: number | null, today: string) => {
-  const deadline = item.openedOn ? openState(item.openedOn, openDays, today).deadline : null
+  const { deadline } = spoilState(item, openDays, today)
   return {
     sitio: LOCATION_LABEL[item.location],
     gramos: round(item.quantity),
     ...(item.openedOn ? { abierto_desde: item.openedOn } : {}),
+    ...(item.thawedOn ? { descongelado_el: item.thawedOn } : {}),
     ...(deadline ? { gastar_hasta: deadline } : {}),
   }
 }

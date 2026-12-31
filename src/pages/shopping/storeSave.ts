@@ -1,6 +1,6 @@
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { StoreLine } from '@/lib/shoppingStore'
-import { moveStock, repackPurchase, type StockPackInput } from '@/lib/stock'
+import { clearStockThawed, moveStock, repackPurchase, type StockPackInput } from '@/lib/stock'
 
 // Guarda una línea de «Dónde guardar»: la traslada, o, si va al congelador con paquetes numerados, mete los paquetes
 // con la misma semana de compra y quita el envase entero, en una sola operación (o entra todo o nada).
@@ -23,5 +23,13 @@ export async function saveStoreLine(
     return repacked.error?.message ?? null
   }
   if (to === line.current) return null
-  return (await moveStock(householdId, line.itemId, to)).error?.message ?? null
+  for (const itemId of line.itemIds) {
+    const moved = await moveStock(householdId, itemId, to)
+    if (moved.error) return moved.error.message
+    // Una compra recién hecha no venía congelada aunque su sitio propuesto fuera el congelador (#313).
+    if (line.current !== 'freezer') continue
+    const cleared = await clearStockThawed(householdId, itemId)
+    if (cleared.error) return cleared.error.message
+  }
+  return null
 }

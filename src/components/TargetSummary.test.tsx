@@ -8,6 +8,7 @@ import type { DailyTarget } from '@/lib/targets'
 import { ACTIVITY_UNAVAILABLE_TEXT, formulaTokens, insufficientText, staleActivityText, TargetBreakdown } from './TargetSummary'
 
 const KATCH: DailyTarget = {
+  weightKg: 80,
   kcal: 1928,
   proteinG: 160,
   proteinMinG: 128,
@@ -44,7 +45,7 @@ describe('TargetBreakdown', () => {
     // La etiqueta de la tarjeta y la de calorías, proteína y grasa.
     expect(screen.getAllByText('Manual')).toHaveLength(4)
     expect(chips()).toEqual(['1.752basal', '1,375actividad', "20 %manual", '1.928kcal'])
-    expect(screen.getByText('Basal por tu masa magra de 64 kg (medida del 24 oct).')).toBeInTheDocument()
+    expect(screen.getByText('Basal por tu masa magra de 64 kg: sale de tu peso de tendencia (80 kg el 24 oct) y del % de grasa del 24 oct.')).toBeInTheDocument()
     expect(screen.getByText(/manda la pauta de tu nutricionista/)).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
@@ -62,7 +63,7 @@ describe('TargetBreakdown', () => {
 
   it('dice que la basal es estimada cuando no hay % de grasa', () => {
     breakdown({ goalAdjustmentPct: 0, target: { ...KATCH, method: 'mifflin_st_jeor', leanMassKg: null, bmrKcal: 1320 } })
-    expect(screen.getByText(/Sin % de grasa: basal estimada con peso, altura y edad/)).toBeInTheDocument()
+    expect(screen.getByText(/Sin % de grasa: basal estimada con altura, edad y tu peso de tendencia/)).toBeInTheDocument()
   })
 
   it('con actividad medida: basal × digestión + kcal de actividad, y de cuántos días', () => {
@@ -96,7 +97,7 @@ describe('TargetBreakdown', () => {
 
   it('si la grasa es de otra medida, dice de qué fecha', () => {
     breakdown({ target: KATCH, bodyFatOn: '2026-10-20' })
-    expect(screen.getByText(/medida del 24 oct y % de grasa del 20 oct/)).toBeInTheDocument()
+    expect(screen.getByText(/el 24 oct\) y del % de grasa del 20 oct/)).toBeInTheDocument()
   })
 
   it('avisa cuando los hidratos se recortan', () => {
@@ -146,6 +147,12 @@ describe('TargetBreakdown en Recomendado y con avisos', () => {
     breakdown({ goalAdjustmentPct: -32, target: { ...CUT, kcal: 1704, carbsG: 114 } })
     expect(screen.getByText('Por debajo de tu basal.')).toBeInTheDocument()
     expect(screen.getByText('Pocos hidratos')).toBeInTheDocument()
+  })
+
+  it('con una etapa bajo el basal también lo avisa (#331)', () => {
+    breakdown({ goalAdjustmentPct: -40, periodName: 'Definición', target: { ...CUT, kcal: 1665 } })
+    expect(screen.getByText('Por debajo de tu basal.')).toBeInTheDocument()
+    expect(screen.queryByText(/recorta menos/)).not.toBeInTheDocument()
   })
 
   it('«Cómo sale» llega plegado y se despliega con su botón', async () => {

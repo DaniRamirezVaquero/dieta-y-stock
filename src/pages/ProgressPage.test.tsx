@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -153,6 +153,15 @@ describe('ProgressPage', () => {
     expect(within(card).getByRole('button', { name: 'Cambiar fecha' })).toBeInTheDocument()
   })
 
+  it('con una corrección aceptada la explica donde lleva «Ver por qué», también a quien solo mira', async () => {
+    mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, kcalCorrection: -50, kcalCorrectionOn: TODAY, kcalProposalOn: TODAY }], error: null })
+    setup('u2', '/mas/progreso?persona=u1')
+
+    expect(await screen.findByText('Corrección de −50 kcal en el objetivo')).toBeInTheDocument()
+    expect(screen.getByText(/Salió de comparar lo comido con cómo cambiaba el peso\./)).toBeInTheDocument()
+    expect(screen.queryByText('Propuesta de kcal aparcada')).not.toBeInTheDocument()
+  })
+
   it('en la pantalla de la otra persona no hay «Cómo ha ido», tampoco para el admin', async () => {
     mocks.fetchProfiles.mockResolvedValue({ data: [{ ...PROFILE, userId: 'u2' }], error: null })
     setup('u1', '/mas/progreso?persona=u2')
@@ -262,13 +271,26 @@ describe('ProgressPage', () => {
     mocks.saveMeasurement.mockResolvedValue({ data: measure(0, { weightKg: 76.9 }), error: null })
     setup('u1')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Apuntar peso de hoy' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Corregir peso de hoy' }))
+    expect(screen.queryByRole('button', { name: 'Apuntar peso de hoy' })).not.toBeInTheDocument()
     const field = screen.getByLabelText('Peso de hoy (kg)')
+    expect(field).toHaveAccessibleDescription(/Hoy ya hay una medida de RENPHO \(.+ kg\)\. Guardar cambia solo su peso\./)
     await userEvent.clear(field)
     await userEvent.type(field, '76,9')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(mocks.saveMeasurement).toHaveBeenCalledWith('h1', 'u1', expect.objectContaining({ weightKg: 76.9, source: 'renpho' }), TODAY, `m0-renpho`)
+  })
+
+  it('si el peso de hoy es de Health Connect, avisa de que lo sustituye', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [measure(0, { source: 'health_connect', weightKg: 77.4 })], error: null })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Corregir peso de hoy' }))
+
+    expect(screen.getByLabelText('Peso de hoy (kg)')).toHaveAccessibleDescription(
+      'Hoy ya llegó un peso de Health Connect (77,4 kg). El que guardes lo sustituye.',
+    )
   })
 
   it('quien mira a otra persona (sin ser admin) no puede apuntar ni editar', async () => {
@@ -298,6 +320,41 @@ describe('ProgressPage', () => {
     expect(mocks.deleteMeasurement).toHaveBeenCalled()
   })
 
+  it('el error al guardar se borra en cuanto se cambia un campo', async () => {
+    mocks.saveMeasurement.mockResolvedValue({ data: null, error: { message: 'Ya hay una medida ese día. Edítala en el histórico.' } })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Historial de medidas' }))
+    await userEvent.click(screen.getByRole('button', { name: '+ Nueva medida' }))
+    await userEvent.type(screen.getByLabelText('Peso (kg)'), '80')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar medida' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ya hay una medida ese día.')
+
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: addDays(TODAY, 1) } })
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('la nueva medida marca la última báscula usada, no un peso apuntado a mano después', async () => {
+    const data = [measure(7, { id: 's1', source: 'renpho' }), measure(0, { id: 'w1', source: 'manual' })]
+    mocks.fetchMeasurements.mockResolvedValue({ data: sorted(data), error: null })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Historial de medidas' }))
+    await userEvent.click(screen.getByRole('button', { name: '+ Nueva medida' }))
+
+    expect(screen.getByRole('button', { name: 'RENPHO' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('las notas de una medida se leen en el historial sin abrirla', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [measure(0, { notes: 'Dato atípico: comida salada' })], error: null })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Historial de medidas' }))
+
+    expect(screen.getByRole('button', { name: /Editar la medida del/ })).toHaveAccessibleDescription('Dato atípico: comida salada')
+  })
+
   it('redirige a Más si la persona no es del hogar', async () => {
     setup('u1', '/mas/progreso?persona=desconocido')
 
@@ -311,6 +368,9 @@ describe('ProgressPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No hemos podido cargar el progreso.')
   })
 })
+
+// #339: la otra persona no comparte su progreso.
+const PRIVATE = [MEMBERS[0], { ...MEMBERS[1], sharesProgress: false }]
 
 describe('MeasureDetailPage', () => {
   beforeEach(() => {
@@ -352,10 +412,29 @@ describe('MeasureDetailPage', () => {
     expect(screen.getByLabelText('Fecha')).toBeInTheDocument()
   })
 
+  it('sin medidas solo lo dice: ni periodo, ni comparación, ni historial', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [], error: null })
+    setup('u1', '/mas/progreso/cintura?persona=u1')
+
+    expect(await screen.findByText('Aún no hay medidas.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Comparar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Historial' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '3 meses' })).not.toBeInTheDocument()
+  })
+
+  it('con una sola medida no ofrece comparar, enseña su nota y la anuncia en singular', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [measure(0, { waistCm: 84, notes: 'Tras la cena' })], error: null })
+    setup('u1', '/mas/progreso/cintura?persona=u1')
+
+    expect(await screen.findByRole('img', { name: /Cintura de Daniel: 1 medida,/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Comparar' })).not.toBeInTheDocument()
+    expect(screen.getByText('Tras la cena')).toBeInTheDocument()
+  })
+
   it('una medida desconocida vuelve a Progreso', async () => {
     setup('u1', '/mas/progreso/loquesea?persona=u1')
 
-    expect(await screen.findByRole('heading', { name: /Aún faltan datos/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Faltan pesajes recientes/ })).toBeInTheDocument()
   })
 
   describe('revisión y fotos (fase 43 C)', () => {
@@ -415,5 +494,38 @@ describe('MeasureDetailPage', () => {
       expect(biceps).toHaveTextContent('I 36,4')
       expect(biceps).toHaveTextContent('dif. 0,7 cm')
     })
+  })
+})
+
+describe('Progreso sin compartir (#339)', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchMembers.mockResolvedValue({ data: PRIVATE, error: null })
+    mocks.fetchProfiles.mockResolvedValue({ data: [PROFILE], error: null })
+    mocks.fetchMeasurements.mockResolvedValue({ data: sorted(DAILY), error: null })
+    mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
+    mocks.fetchPhotos.mockResolvedValue({ data: [], error: null })
+    mocks.signedUrls.mockResolvedValue(new Map())
+    mocks.loadFoodRange.mockResolvedValue({ data: { views: [], confirmations: [] }, error: null })
+    mocks.fetchProgressReviews.mockResolvedValue({ data: [], error: null })
+  })
+
+  it.each([
+    ['Progreso', '/mas/progreso?persona=u2'],
+    ['el detalle de una medida', '/mas/progreso/peso?persona=u2'],
+  ])('el enlace directo a %s ajeno lleva al propio, sin selector', async (_screen, route) => {
+    setup('u1', route)
+
+    // Los pesajes son de u1: el peso de tendencia solo sale en lo propio.
+    expect(await screen.findByRole('button', { name: 'Comida' })).toBeInTheDocument()
+    expect(mocks.fetchMeasurements).toHaveBeenLastCalledWith('h1', 'u1')
+    expect(screen.queryByRole('button', { name: 'Ana' })).not.toBeInTheDocument()
+  })
+
+  it('quien no comparte sí ve lo suyo y lo de quien comparte', async () => {
+    setup('u2', '/mas/progreso?persona=u2')
+
+    expect(await screen.findByRole('button', { name: 'Ana' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Daniel' })).toBeInTheDocument()
   })
 })

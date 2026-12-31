@@ -4,7 +4,8 @@ import { foodOpenGrams, isLooseFood } from '@/lib/foodPack'
 import type { Food } from '@/lib/foods'
 import type { ProposalLine } from '@/lib/mealConsumption'
 import type { StockItem } from '@/lib/stock'
-import { CULILLO_SHARE, LOCATION_FROM } from '@/lib/stockView'
+import { isScrap } from '@/lib/isScrap'
+import { LOCATION_FROM } from '@/lib/stockView'
 
 // De qué envases saldría cada línea de la confirmación, repitiendo el orden del servidor.
 
@@ -12,7 +13,7 @@ const DECIMALS_FACTOR = 10
 const NOTHING_AT_HOME = 'No hay en casa'
 const round1 = (value: number) => Math.round(value * DECIMALS_FACTOR) / DECIMALS_FACTOR
 
-// Orden en el que el servidor saca del stock (private.consume_food en la migración 20261215120000): primero lo de fuera
+// Orden en el que el servidor saca del stock (private.consume_food): primero lo de fuera
 // del congelador —los abiertos por fecha de apertura y luego los cerrados de nevera → despensa— y el congelador solo
 // para lo que falte, también antes lo abierto. A igualdad, por fecha de entrada. Si cambias uno, cambia el otro.
 const FOOD_LOCATION_RANK: Record<StorageLocation, number> = { fridge: 0, pantry: 1, freezer: 2 }
@@ -78,7 +79,7 @@ const SERVER_TOLERANCE_G = 0.5
 const round2 = (value: number) => Math.round(value * 100) / 100
 
 // Lo que quedaría en el último envase de la fila `item` tras sacar `taken` gramos. De un lote cerrado el servidor
-// abre un solo envase (el de compra): el resto del lote sigue cerrado y no es culillo.
+// abre un solo envase (foodOpenGrams): el resto del lote sigue cerrado y no es culillo.
 function restOfPack(item: StockItem, taken: number, pack: number | undefined): number {
   const rest = round2(item.quantity - taken)
   if (item.openedOn !== null) return rest
@@ -90,8 +91,8 @@ function restOfPack(item: StockItem, taken: number, pack: number | undefined): n
   return round2(Math.min(pack, item.quantity - whole) - partial)
 }
 
-// El culillo que dejaría una línea de un alimento: lo que quedaría en el último envase que usa, si no pasa de
-// CULILLO_SHARE × la línea. null si no queda nada, si falta stock o si es un plato.
+// El resto que dejaría una línea de un alimento: lo que quedaría en el último envase que usa, si es un resto
+// (`isScrap`, issue 420). null si no lo es, si falta stock o si es un plato.
 export function leftoverAfter(line: ProposalLine, stock: StockItem[], food?: Food): Leftover | null {
   if (!('foodId' in line.target)) return null
   const { used, remaining } = takenFrom(line, stock)
@@ -99,7 +100,7 @@ export function leftoverAfter(line: ProposalLine, stock: StockItem[], food?: Foo
   if (!last || remaining > 0.005) return null
   // `remaining` es negativo o cero: lo que sobra de la última fila.
   const grams = restOfPack(last, round2(last.quantity + remaining), foodOpenGrams(food))
-  return grams > 0 && grams <= CULILLO_SHARE * line.quantity ? { itemId: last.id, grams } : null
+  return isScrap(grams, line.quantity, food) ? { itemId: last.id, grams } : null
 }
 
 // El stock tras sacar una línea. De la última fila que usa queda un envase abierto con su resto y, si era un lote

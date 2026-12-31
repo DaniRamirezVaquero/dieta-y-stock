@@ -25,6 +25,8 @@ type Props = {
   householdId: string
   userId: string
   name: string
+  // Falso al mirar la comida de otra persona: no se le pide a quien mira que la apunte.
+  own?: boolean
   person: 1 | 2
   today: string
   activity: DailyActivity[] | null
@@ -35,7 +37,7 @@ type Props = {
 type State = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; range: RangeLoad }
 
 // Pestaña «Comida» de «Progreso» (fase 38 dentro de la 43): lo comido en 7 días o 4 semanas, solo con los días completos.
-export function FoodTab({ householdId, userId, name, person, today, activity, shakeFoodId = null }: Props) {
+export function FoodTab({ householdId, userId, name, own = true, person, today, activity, shakeFoodId = null }: Props) {
   const [period, setPeriod] = useState<FoodPeriod>('week')
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -103,13 +105,13 @@ export function FoodTab({ householdId, userId, name, person, today, activity, sh
         </Card>
       )}
       {report && (
-        <FoodReportView report={report} name={name} person={person} period={period} shakes={shakeFoodId !== null || shakes > 0 ? shakes : null} />
+        <FoodReportView report={report} own={own} name={name} person={person} period={period} shakes={shakeFoodId !== null || shakes > 0 ? shakes : null} />
       )}
     </>
   )
 }
 
-function FoodReportView({ report, name, person, period, shakes }: { report: FoodReport; name: string; person: 1 | 2; period: FoodPeriod; shakes: number | null }) {
+function FoodReportView({ report, own, name, person, period, shakes }: { report: FoodReport; own: boolean; name: string; person: 1 | 2; period: FoodPeriod; shakes: number | null }) {
   const { averages, target, completeCount } = report
   const range = formatDateRange(report.from, report.to)
   const dense = period === 'month'
@@ -120,8 +122,8 @@ function FoodReportView({ report, name, person, period, shakes }: { report: Food
         <p className="text-label font-normal text-muted-foreground">{range}</p>
         <p className="text-body text-muted-foreground">
           {report.incompleteDays.length > 0
-            ? `Aún no hay días completos: ${plural(report.incompleteDays.length, 'día tiene', 'días tienen')} comidas sin apuntar. Apunta lo comido en «Pendientes» y aquí saldrá la media.`
-            : 'Aún no hay días completos en este periodo. Cuando confirmes todas las comidas de un día, saldrá aquí.'}
+            ? `Aún no hay días completos: ${plural(report.incompleteDays.length, 'día tiene', 'días tienen')} comidas sin apuntar. ${own ? 'Apunta lo comido en «Pendientes» y aquí saldrá la media.' : 'Cuando esté apuntado lo comido, aquí saldrá la media.'}`
+            : `Aún no hay días completos en este periodo. Cuando ${own ? 'confirmes' : 'se confirmen'} todas las comidas de un día, saldrá aquí.`}
         </p>
       </Card>
     )

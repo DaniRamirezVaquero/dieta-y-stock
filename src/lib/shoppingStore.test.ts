@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { makeFood } from '@/test/dayFixtures'
 import type { FoodNeed, NeedsResult } from './shoppingNeeds'
-import { isStoreException, pendingStoreLines, proposeLocation, splitStoreLines, storeLines, storeMoves, type StoreLine } from './shoppingStore'
-import type { WeekPurchase } from './stock'
+import { isPendingStoreLine, pendingStoreLines, proposeLocation, purchaseLocation, splitStoreLines, storeLines, storeMoves, type StoreLine } from './shoppingStore'
+import type { StockItem, WeekPurchase } from './stock'
 
 const TODAY = '2026-11-26'
 const MONDAY = '2026-11-23'
@@ -62,7 +62,7 @@ describe('storeLines', () => {
       ],
       foods,
       needs: needsOf([need('f1', '2026-11-30')]),
-      today: TODAY,
+      stock: [], today: TODAY,
     })
     expect(lines.map((line) => line.itemId)).toEqual(['i1'])
     expect(lines[0]).toMatchObject({ proposed: 'freezer', reason: 'later', nextUse: '2026-11-30', grams: 600 })
@@ -77,7 +77,7 @@ describe('storeLines', () => {
       ],
       foods: new Map([...foods, ['f3', butcher]]),
       needs: needsOf([]),
-      today: TODAY,
+      stock: [], today: TODAY,
     })
     expect(lines.map((line) => line.itemId)).toEqual(['entero'])
     expect(lines[0]).toMatchObject({ butcher: true, listWeek: MONDAY })
@@ -94,13 +94,13 @@ describe('storeLines', () => {
       ],
       foods: new Map([...foods, ['f3', butcher]]),
       needs: needsOf([need('f3', '2026-11-30')]),
-      today: TODAY,
+      stock: [], today: TODAY,
     })
     expect(lines).toEqual([])
   })
 
   it('una compra ya movida de sitio sigue apareciendo', () => {
-    const lines = storeLines({ purchases: [purchase({ location: 'freezer' })], foods, needs: needsOf([]), today: TODAY })
+    const lines = storeLines({ purchases: [purchase({ location: 'freezer' })], foods, needs: needsOf([]), stock: [], today: TODAY })
     expect(lines).toHaveLength(1)
     expect(lines[0].current).toBe('freezer')
   })
@@ -116,7 +116,7 @@ describe('storeLines', () => {
         [need('f1', '2026-11-26'), need('f2', '2026-11-27')],
         { [MONDAY]: [need('f2', '2026-11-27')], [NEXT_MONDAY]: [need('f2', '2026-12-02')] },
       ),
-      today: TODAY,
+      stock: [], today: TODAY,
     })
     expect(lines.find((l) => l.itemId === 'a')).toMatchObject({ nextUse: '2026-12-02', proposed: 'fridge', reason: 'noFreeze' })
     expect(lines.find((l) => l.itemId === 'b')).toMatchObject({ nextUse: '2026-11-26', reason: 'soon' })
@@ -127,7 +127,7 @@ describe('storeLines', () => {
       purchases: [purchase({ itemId: 'a', foodId: 'f2' }), purchase({ itemId: 'x', foodId: 'nope' }), purchase()],
       foods,
       needs: needsOf([]),
-      today: TODAY,
+      stock: [], today: TODAY,
     })
     expect(lines.map((l) => l.name)).toEqual(['Canónigos', 'Pollo'])
   })
@@ -135,7 +135,7 @@ describe('storeLines', () => {
 
 describe('storeMoves', () => {
   const line = (itemId: string, current: StoreLine['current'], proposed: StoreLine['proposed']): StoreLine => ({
-    itemId, foodId: 'f', name: 'x', grams: 1, current, proposed, nextUse: null, reason: 'default', moved: false, listWeek: MONDAY, butcher: false,
+    itemId, itemIds: [itemId], atHome: [], foodId: 'f', name: 'x', grams: 1, current, proposed, nextUse: null, reason: 'default', moved: false, listWeek: MONDAY, butcher: false,
   })
   it('solo las que cambian, con la elegida o, si no se tocó, la propuesta', () => {
     const lines = [line('a', 'fridge', 'freezer'), line('b', 'fridge', 'fridge'), line('c', 'fridge', 'freezer')]
@@ -150,7 +150,7 @@ describe('storeMoves', () => {
 
 describe('pendingStoreLines', () => {
   const line = (itemId: string, current: StoreLine['current'], proposed: StoreLine['proposed'], moved = false): StoreLine => ({
-    itemId, foodId: 'f', name: 'x', grams: 1, current, proposed, nextUse: null, reason: 'default', moved, listWeek: MONDAY, butcher: false,
+    itemId, itemIds: [itemId], atHome: [], foodId: 'f', name: 'x', grams: 1, current, proposed, nextUse: null, reason: 'default', moved, listWeek: MONDAY, butcher: false,
   })
   it('deja fuera lo ya movido y lo que ya está donde se propone', () => {
     const lines = [line('a', 'fridge', 'freezer'), line('b', 'fridge', 'freezer', true), line('c', 'fridge', 'fridge')]
@@ -160,27 +160,63 @@ describe('pendingStoreLines', () => {
 
 describe('excepciones de «Dónde guardar» (mejora 68)', () => {
   const line = (itemId: string, extra: Partial<StoreLine> = {}): StoreLine => ({
-    itemId, foodId: 'f', name: 'x', grams: 1, current: 'fridge', proposed: 'fridge', nextUse: null, reason: 'default', moved: false, listWeek: MONDAY, butcher: false, ...extra,
+    itemId, itemIds: [itemId], atHome: [], foodId: 'f', name: 'x', grams: 1, current: 'fridge', proposed: 'fridge', nextUse: null, reason: 'default', moved: false, listWeek: MONDAY, butcher: false, ...extra,
   })
-  it('es excepción un congelable que se usa pronto o más adelante, lo ya movido a mano y lo que no está donde se propone', () => {
-    expect(isStoreException(line('a', { reason: 'soon' }))).toBe(true)
-    expect(isStoreException(line('b', { reason: 'later', proposed: 'freezer' }))).toBe(true)
-    expect(isStoreException(line('c', { moved: true }))).toBe(true)
-    expect(isStoreException(line('d', { proposed: 'pantry' }))).toBe(true)
+  it('queda por colocar lo que no está donde se propone', () => {
+    expect(isPendingStoreLine(line('a', { proposed: 'pantry' }))).toBe(true)
+    expect(isPendingStoreLine(line('b', { proposed: 'freezer', reason: 'later' }))).toBe(true)
   })
-  it('la carnicería que va al congelador es excepción aunque ya esté en el congelador: lleva paquetes', () => {
-    expect(isStoreException(line('g', { butcher: true, current: 'freezer', proposed: 'freezer' }))).toBe(true)
-    expect(isStoreException(line('h', { butcher: true, current: 'fridge', proposed: 'fridge' }))).toBe(false)
-    expect(isStoreException(line('i', { current: 'freezer', proposed: 'freezer' }))).toBe(false)
+  it('lo ya movido o que ya está en su sitio no, aunque se use pronto', () => {
+    expect(isPendingStoreLine(line('c', { moved: true, proposed: 'freezer' }))).toBe(false)
+    expect(isPendingStoreLine(line('d', { reason: 'soon' }))).toBe(false)
+    expect(isPendingStoreLine(line('e', { current: 'freezer', proposed: 'freezer', reason: 'later' }))).toBe(false)
   })
-  it('lo habitual no lo es: sitio de siempre y lo que no se congela', () => {
-    expect(isStoreException(line('e'))).toBe(false)
-    expect(isStoreException(line('f', { reason: 'noFreeze' }))).toBe(false)
+  it('la carnicería que va al congelador con uso previsto queda por colocar: lleva paquetes', () => {
+    const inFreezer = { butcher: true, current: 'freezer' as const, proposed: 'freezer' as const }
+    expect(isPendingStoreLine(line('g', { ...inFreezer, nextUse: '2026-11-28' }))).toBe(true)
+    expect(isPendingStoreLine(line('h', inFreezer))).toBe(false)
+    expect(isPendingStoreLine(line('i', { butcher: true, nextUse: '2026-11-28' }))).toBe(false)
   })
-  it('reparte en excepciones y habituales sin perder ninguna', () => {
-    const lines = [line('a', { reason: 'soon' }), line('b'), line('c', { moved: true })]
-    const { exceptions, usual } = splitStoreLines(lines)
-    expect(exceptions.map((l) => l.itemId)).toEqual(['a', 'c'])
-    expect(usual.map((l) => l.itemId)).toEqual(['b'])
+  it('lo que enseña la pantalla a la vista es justo lo que cuenta el botón, sin perder ninguna línea', () => {
+    const lines = [line('a', { proposed: 'freezer' }), line('b', { reason: 'soon' }), line('c', { moved: true })]
+    const { pending, placed } = splitStoreLines(lines)
+    expect(pending).toEqual(pendingStoreLines(lines))
+    expect(pending.map((l) => l.itemId)).toEqual(['a'])
+    expect(placed.map((l) => l.itemId)).toEqual(['b', 'c'])
+  })
+})
+
+const inStock = (location: StockItem['location'], extra: Partial<StockItem> = {}): StockItem => ({
+  id: `s-${location}`, foodId: 'f1', dishId: null, location, openedOn: null, listWeek: null, createdAt: at(2026, 11, 20), quantity: 720, ...extra,
+})
+
+describe('purchaseLocation (issue 307)', () => {
+  const naranja = fridge({ location: 'pantry' })
+
+  it('entra donde ya está lo fresco, y si no queda o está repartido, en su sitio habitual', () => {
+    expect(purchaseLocation(naranja, [inStock('fridge')])).toBe('fridge')
+    expect(purchaseLocation(naranja, [])).toBe('pantry')
+    expect(purchaseLocation(naranja, [inStock('fridge'), inStock('pantry')])).toBe('pantry')
+  })
+
+  it('el congelador, lo descongelándose y lo abierto fuera de su sitio no arrastran la compra', () => {
+    expect(purchaseLocation(naranja, [inStock('freezer')])).toBe('pantry')
+    expect(purchaseLocation(naranja, [inStock('fridge', { thawedOn: TODAY })])).toBe('pantry')
+    expect(purchaseLocation({ ...naranja, openedLocation: 'fridge' }, [inStock('fridge', { openedOn: TODAY })])).toBe('pantry')
+    expect(purchaseLocation(fridge({ location: 'freezer' }), [inStock('fridge')])).toBe('freezer')
+  })
+})
+
+describe('storeLines con lo que ya había (issue 307)', () => {
+  const naranja = fridge({ location: 'pantry' })
+  const foods = new Map([[naranja.id, naranja]])
+
+  it('propone el sitio de lo que ya había, junta las compras iguales y dice cuánto había', () => {
+    const purchases = [purchase({ itemId: 'a', location: 'pantry', grams: 1000 }), purchase({ itemId: 'b', location: 'pantry', grams: 500 })]
+    const stock = [inStock('fridge'), inStock('pantry', { id: 'a', quantity: 1000 }), inStock('pantry', { id: 'b', quantity: 500 })]
+    const lines = storeLines({ purchases, foods, needs: needsOf([]), stock, today: TODAY })
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ itemIds: ['a', 'b'], grams: 1500, proposed: 'fridge', atHome: [{ location: 'fridge', grams: 720 }] })
+    expect(storeMoves(lines, new Map())).toEqual([{ itemId: 'a', to: 'fridge' }, { itemId: 'b', to: 'fridge' }])
   })
 })

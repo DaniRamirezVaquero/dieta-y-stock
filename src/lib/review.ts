@@ -8,6 +8,26 @@ export const REVIEW_EVERY_DAYS = 14
 // La fecha propuesta para la siguiente revisión, contada desde el día de la que se acaba de hacer.
 export const defaultNextReview = (from: string): string => addDays(from, REVIEW_EVERY_DAYS)
 
+export type EmptyReviewChoice = {
+  text: string
+  // Sale sin tocar la fecha.
+  keepLabel: string
+  // Guarda `defaultNextReview(today)`; null si no hay nada que mover.
+  moveLabel: string | null
+}
+
+// Al acabar el asistente sin apuntar nada: qué se pregunta sobre la fecha. `profile` null = sin perfil (no hay dónde guardarla).
+export function emptyReviewChoice(profile: { nextReviewOn?: string | null | undefined } | null, today: string): EmptyReviewChoice {
+  const noDate = 'Aún no tienes fecha para la próxima revisión.'
+  if (!profile) return { text: noDate, keepLabel: 'Volver a Progreso', moveLabel: null }
+  const current = profile.nextReviewOn
+  const proposed = defaultNextReview(today)
+  if (!current) return { text: noDate, keepLabel: 'Dejarla sin fecha', moveLabel: `Ponerla el ${formatDayInline(proposed)}` }
+  const moveLabel = current < proposed ? `Pasar al ${formatDayInline(proposed)}` : null
+  if (current <= today) return { text: 'La revisión sigue pendiente. Puedes hacerla otro día o pasar a la siguiente.', keepLabel: 'Dejarla pendiente', moveLabel }
+  return { text: `Tu próxima revisión sigue siendo el ${formatDayInline(current)}.`, keepLabel: 'Mantener la fecha', moveLabel }
+}
+
 export type ReviewStatus =
   | { kind: 'none'; title: string; detail: string }
   | { kind: 'later' | 'today' | 'overdue'; days: number; title: string; detail: string }
@@ -48,13 +68,15 @@ export const emptyGirths = (): GirthsInput => Object.fromEntries(GIRTH_FIELDS.ma
 
 export type ReviewDevice = 'tanita' | 'renpho'
 
-// La báscula de la última vez (lo escrito a mano o lo del reloj no dicen cuál fue).
-export function lastDevice(measurements: Measurement[]): ReviewDevice {
+// La báscula de la última vez (lo escrito a mano o lo del reloj no dicen cuál fue); null si no hay ninguna.
+export function lastScale(measurements: Measurement[]): ReviewDevice | null {
   const last = measurements
     .filter((item) => item.source === 'tanita' || item.source === 'renpho')
     .reduce<Measurement | null>((found, item) => (!found || item.measuredOn > found.measuredOn ? item : found), null)
-  return last?.source === 'renpho' ? 'renpho' : 'tanita'
+  return (last?.source as ReviewDevice | undefined) ?? null
 }
+
+export const lastDevice = (measurements: Measurement[]): ReviewDevice => lastScale(measurements) ?? 'tanita'
 
 export type ReviewDraft =
   | { kind: 'nothing' }

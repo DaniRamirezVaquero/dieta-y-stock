@@ -248,9 +248,12 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
     for (const { line, own, userId } of lines) {
       if (line.alwaysAtHome || (line.dishId !== null && coveredDishes.has(line.dishId))) continue
       if (line.basis === 'batch' && potsOut.has(line.dishId)) continue
+      // Issue 356: lo suelto «a gusto» se pide por su ración estimada, la misma que se descuenta al confirmar.
+      // Sin estimación (fruta, verdura) y en los platos sigue sin cantidad.
+      const grams = line.grams ?? line.estimatedG
       // Para `lines`: de quién es (lo de la olla, de nadie) y a qué sustituye.
       const detail = { foodId: line.foodId, date, meal: entry.meal, dishName: dishName(line.dishId), userId: line.basis === 'batch' ? null : userId, replaces: line.basis === 'batch' ? undefined : line.replaces }
-      if (line.isStaple || line.grams === null) {
+      if (line.isStaple || grams === null) {
         const pot = line.basis === 'batch' ? batchOfDish(line.dishId) : undefined
         if (counts(date, pot)) {
           acc.markToTaste(line.foodId, pot?.cookOn ?? date)
@@ -267,23 +270,23 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
       const batch = line.basis === 'batch' ? batchOfDish(line.dishId) : undefined
       if (!counts(date, batch)) continue
       if (batch) {
-        const key = `${batch.id}|${line.foodId}|${line.grams}`
+        const key = `${batch.id}|${line.foodId}|${grams}`
         if (batchesSeen.has(key)) continue
         batchesSeen.add(key)
-        acc.add(line.foodId, line.grams, date, use, 'batch', false, batch.cookOn)
-        detailLines.push({ ...detail, grams: line.grams, batch })
+        acc.add(line.foodId, grams, date, use, 'batch', false, batch.cookOn)
+        detailLines.push({ ...detail, grams: grams, batch })
       } else if (line.basis === 'batch') {
         // Dos opciones de la misma comida con el mismo plato comparten la olla.
         const pot = `${date}|${entry.meal}|${line.dishId}`
         const owner = pots.get(pot) ?? entry.option.id
         pots.set(pot, owner)
         if (owner === entry.option.id) {
-          acc.add(line.foodId, line.grams, date, use)
-          detailLines.push({ ...detail, grams: line.grams })
+          acc.add(line.foodId, grams, date, use)
+          detailLines.push({ ...detail, grams: grams })
         }
       } else {
-        acc.add(line.foodId, line.grams, date, use)
-        detailLines.push({ ...detail, grams: line.grams })
+        acc.add(line.foodId, grams, date, use)
+        detailLines.push({ ...detail, grams: grams })
       }
     }
   }

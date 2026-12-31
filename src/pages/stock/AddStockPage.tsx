@@ -28,17 +28,17 @@ import {
 } from '@/lib/foods'
 import { focusInvalid } from '@/lib/forms'
 import { todayISO } from '@/lib/dates'
-import { freeNumbers, packsAreValid, toPackInputs } from '@/lib/packDraft'
+import { draftsToSave, freeNumbers, packsAreValid, toPackInputs } from '@/lib/packDraft'
 import { proposePacks } from '@/lib/packProposal'
 import type { FoodPrefill } from '@/lib/productDraft'
 import type { SearchOption } from '@/lib/optionSearch'
 import { parseDecimal } from '@/lib/nutrition'
 import type { FailureDetail, Result } from '@/lib/result'
-import { addStock } from '@/lib/stock'
+import { addStock, setStockOpenedOn } from '@/lib/stock'
 import { foodPack, isLooseFood } from '@/lib/foodPack'
 import { displayUnit } from '@/lib/stockView'
 import { packEntryText } from '@/lib/stockPacks'
-import { ROUTES, stockLocationPath } from '@/routes/paths'
+import { ROUTES, stockItemPath, stockLocationPath } from '@/routes/paths'
 import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { PacksFold } from './PacksFold'
@@ -47,7 +47,7 @@ import { useMealNeeds } from './useMealNeeds'
 import { useStockData } from './useStockData'
 
 type Kind = 'food' | 'dish'
-type FormField = 'food' | 'dish' | 'quantity'
+type FormField = 'food' | 'dish' | 'quantity' | 'openedOn'
 
 const KIND_OPTIONS = [
   { value: 'food' as const, label: 'Alimento' },
@@ -105,6 +105,8 @@ export function AddStockPage() {
   const [location, setLocation] = useState<StorageLocation>('fridge')
   const [locationTouched, setLocationTouched] = useState(false)
   const [opened, setOpened] = useState(false)
+  // Vacío = hoy.
+  const [openedOn, setOpenedOn] = useState('')
   const [error, setError] = useState<{
     message: string
     field?: FormField
@@ -158,7 +160,7 @@ export function AddStockPage() {
   const { draftsOf, setDrafts } = usePackDraft({ [PACKS_KEY]: proposed })
   const packDrafts = draftsOf(PACKS_KEY)
   const [revealPacks, setRevealPacks] = useState(0)
-  const packNumbers = freeNumbers((data?.items ?? []).flatMap((item) => (item.pack ? [item.pack.no] : [])), packDrafts.length)
+  const packNumbers = freeNumbers((data?.items ?? []).flatMap((item) => (item.pack ? [item.pack.no] : [])), draftsToSave(packDrafts, boughtGrams).length)
   const invalid = (field: FormField) => (error?.field === field ? errorId : undefined)
   // El mensaje va justo debajo del campo que falla.
   const fieldError = (field: FormField) =>
@@ -288,6 +290,8 @@ export function AddStockPage() {
     if (!householdId) return
     let request: () => Promise<Result<string | null>>
     let destination = location
+    // Abierto de antes: se apunta su fecha nada más entrar.
+    let backdated: string | null = null
     if (presenceOnly) {
       destination = food.location
       request = () => setFoodPresence(householdId, food.id, true)
@@ -303,6 +307,8 @@ export function AddStockPage() {
         setError({ message: CHECK_PACKS })
         return
       }
+      if (opened && openedOn && openedOn > todayISO()) return fail('Esa fecha aún no ha llegado.', 'openedOn')
+      if (opened && openedOn && openedOn < todayISO() && !isLooseFood(food)) backdated = openedOn
       request = () =>
         addStock(householdId, {
           kind: 'entry',
@@ -310,7 +316,7 @@ export function AddStockPage() {
           quantity: grams,
           location,
           opened,
-          ...(packs ? { packs: toPackInputs(packs) } : {}),
+          ...(packs ? { packs: toPackInputs(draftsToSave(packs, grams)) } : {}),
         })
     } else {
       if (dishId === NOT_CHOSEN) return fail('Elige un plato.', 'dish')
@@ -335,6 +341,11 @@ export function AddStockPage() {
       return
     }
     leaving.current = true
+    if (backdated && result.data) {
+      const dated = await setStockOpenedOn(householdId, result.data, backdated)
+      // Ya está dentro: repetir lo duplicaría. En su ficha se ve que consta abierto hoy y se corrige.
+      if (dated.error) return void navigate(stockItemPath(result.data))
+    }
     navigate(stockLocationPath(destination))
   }
 
@@ -488,6 +499,22 @@ export function AddStockPage() {
                 />
               )}
               {kind === 'food' && !isLooseFood(food) && <CheckboxRow label="Ya está abierto" checked={opened} onChange={setOpened} />}
+              {kind === 'food' && !isLooseFood(food) && opened && (
+                <>
+                  <Field
+                    label="Abierto desde"
+                    type="date"
+                    max={today}
+                    errorId={invalid('openedOn')}
+                    value={openedOn || today}
+                    onChange={(event) => {
+                      setOpenedOn(event.target.value)
+                      setError(null)
+                    }}
+                  />
+                  {fieldError('openedOn')}
+                </>
+              )}
             </>
           )}
           <StickySaveBar>

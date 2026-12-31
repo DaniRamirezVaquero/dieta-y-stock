@@ -6,7 +6,7 @@ import { SelectField } from '@/components/SelectField'
 import { LOCATION_LABEL, options } from '@/lib/catalogLabels'
 import { checkEnvase } from '@/lib/foodEnvase'
 import type { FoodDraft, FoodField } from '@/lib/foods'
-import { foodSettingsSummary, KEEPING_SHORT, openExpires, shownKeeping, type FoodSettingsGroup } from '@/lib/foodSettingsSummary'
+import { foodSettingsSummary, KEEPING_SHORT, openExpires, opensPack, shownKeeping, type FoodSettingsGroup } from '@/lib/foodSettingsSummary'
 import { mainKindOptionLabel, mainKindsFor, type MainKind } from '@/lib/mainKinds'
 import { portionUnitFitWarning } from '@/lib/portionUnitFit'
 import { DEFAULT_STEP_G } from '@/lib/portionRounding'
@@ -54,6 +54,7 @@ export function FoodMoreSettings({ draft, onChange, invalid, extra }: FoodMoreSe
   const fitWarning = portionUnitFitWarning(draft)
   const summary = foodSettingsSummary(draft)
   const presence = draft.stockMode === 'presence'
+  const opens = opensPack(draft)
   // Las mismas unidades que se validan: sin el envase a medias que se descarta, para marcar la fila que de verdad falla.
   const checkedUnits = checkEnvase(draft).data?.units ?? draft.units
   // Descongelar solo cuenta si puede acabar en el congelador; lo ya marcado se enseña siempre, para poder quitarlo.
@@ -115,16 +116,33 @@ export function FoodMoreSettings({ draft, onChange, invalid, extra }: FoodMoreSe
         )}
       </FoldGroup>
       {!presence && (
-        <FoldGroup {...group('open', 'Al abrirlo')} alert={openExpires(draft) && draft.openDays.trim() === ''}>
-          <OpenExpiryField draft={draft} onChange={onChange} errorId={invalid('openDays')} />
-          <Segmented
-            label="Al abrirlo, pasa a"
-            showLabel
-            twoColumns
-            options={OPENED_LOCATION_OPTIONS}
-            value={draft.openedLocation}
-            onChange={(openedLocation) => onChange({ openedLocation, openedLocationTouched: true })}
+        <FoldGroup {...group('open', 'Al abrirlo')} alert={opens && openExpires(draft) && draft.openDays.trim() === ''}>
+          <CheckboxRow
+            label="Es un envase que se abre"
+            detail="Sin marcar, se gasta sin quedar nunca como abierto."
+            checked={opens}
+            onChange={(next) =>
+              onChange(
+                next
+                  ? { opens: true }
+                  : { opens: false, openDays: '', openExpires: false, openDaysTouched: true, openedLocation: '', openedLocationTouched: true },
+              )
+            }
           />
+          {opens && (
+            <>
+              {/* Tocar la caducidad fija la marca: sin ella, quitar los días haría desaparecer este grupo bajo el dedo. */}
+              <OpenExpiryField draft={draft} onChange={(change) => onChange({ opens: true, ...change })} errorId={invalid('openDays')} />
+              <Segmented
+                label="Al abrirlo, pasa a"
+                showLabel
+                twoColumns
+                options={OPENED_LOCATION_OPTIONS}
+                value={draft.openedLocation}
+                onChange={(openedLocation) => onChange({ openedLocation, openedLocationTouched: true })}
+              />
+            </>
+          )}
         </FoldGroup>
       )}
       <FoldGroup {...group('units', 'Unidades')}>

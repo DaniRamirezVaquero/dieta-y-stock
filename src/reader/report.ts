@@ -215,7 +215,7 @@ export function buildReport(input: ReportInput): ReaderReport {
   const days = input.views.flatMap(({ date, view }) => dayOut(date, view, input.confirmations, userId, now, complete.has(date)) ?? [])
   const timeline = recentDiets(input.diets, today)
   const status = targetFor(profile, input.measurements, now, input.activity, input.periods)
-  const { rate, verdict, expectedKgPerWeek } = buildProgressView(profile, input.measurements, input.activity, input.periods, today, now)
+  const { rate, verdict, expectedKgPerWeek } = buildProgressView(profile, input.measurements, input.activity, input.periods, today, now, false)
   const stage = activePeriodOn(input.periods, userId, today)
   return {
     v: 1,

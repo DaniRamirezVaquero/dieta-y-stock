@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   fetchMealNeeds: vi.fn(),
   fetchNotificationSettings: vi.fn(),
   fetchPendingMeals: vi.fn(),
+  loadShoppingStatic: vi.fn(),
 }))
 
 vi.mock('@/auth/useAuth', () => ({
@@ -32,6 +33,7 @@ vi.mock('@/lib/compensationData', () => ({
   saveCompensation: vi.fn(async () => ({ data: null, error: null })),
   markCompensationShown: vi.fn(async () => ({ data: null, error: null })),
 }))
+vi.mock('@/lib/shoppingWeek', () => ({ loadShoppingStatic: mocks.loadShoppingStatic }))
 vi.mock('./today/useBatch', () => ({ useBatch: () => ({ status: 'ready', batch: null }) }))
 vi.mock('@/lib/profiles', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/profiles')>()), fetchMealTimes: mocks.fetchMealTimes }))
 vi.mock('@/lib/today', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/today')>()), fetchDayData: mocks.fetchDayData }))
@@ -54,13 +56,16 @@ const excess = (kcal = 1600, extra: Partial<DayData> = {}) =>
   })
 
 function accepted(data: DayData) {
-  const compensation = proposeCompensation(buildDayView(data, DAY), 'u1', DAY, NOW)!
+  const view = { ...buildDayView(data, DAY), reserved: { date: DAY, grams: new Map(), blocked: new Set<string>() } }
+  const compensation = proposeCompensation(view, 'u1', DAY, NOW)!
   const record: CompensationRecord = { userId: 'u1', date: DAY, shownAt: 'x', choice: 'accepted', compensation }
   return { compensation, data: { ...data, records: [record], lightenings: [compensation] } }
 }
 
 function setup(data: DayData, url = `/?dia=${DAY}&vista=mia`) {
   mocks.fetchDayData.mockResolvedValue({ data, error: null })
+  // Solo queda hoy por comer antes de la compra.
+  mocks.loadShoppingStatic.mockResolvedValue({ data: { data, range: { dates: [DAY] }, views: [{ date: DAY, view: buildDayView(data, DAY) }] }, error: null })
   const router = createMemoryRouter(
     [
       { path: '/', element: <TodayPage /> },
@@ -198,5 +203,96 @@ describe('TodayPage · cena ligera', () => {
     await userEvent.click(within(dinner).getByRole('button', { name: 'Volver a lo normal' }))
     const saved = vi.mocked(saveCompensation).mock.lastCall![3].compensation
     expect(saved?.meals.some((meal) => meal.light) ?? false).toBe(false)
+  })
+})
+
+describe('TodayPage · elegir la cena ligera', () => {
+  const other = { category: 'other' as const }
+  const yogur = makeFood('f-yp', 'Yogur proteico natural', 60, 10, 4, 0, other)
+  const atun = makeFood('f-atun', 'Atún al natural', 100, 23, 0, 1, other)
+  const gambas = makeFood('f-gamba', 'Gambas cocidas', 90, 20, 0, 1, other)
+  const tomate = makeFood('f-tomate', 'Tomate', 20, 1, 3, 0, other)
+  const judias = makeFood('f-judias', 'Judías verdes', 31, 2, 5, 0, other)
+  const manzana = makeFood('f-manzana', 'Manzana', 52, 0.3, 14, 0.2, other)
+  const foods = [yogur, atun, gambas, tomate, judias, manzana]
+  const stockOf = (foodId: string, quantity = 300) => ({
+    id: `s-${foodId}`,
+    foodId,
+    dishId: null,
+    location: 'fridge' as const,
+    openedOn: null,
+    listWeek: null,
+    createdAt: `${DAY}T00:00:00Z`,
+    quantity,
+  })
+  const home = () => excess(1800, { foods: [...Object.values(FOODS), ...foods], stock: foods.map((food) => stockOf(food.id)) })
+  const savedLight = () => vi.mocked(saveCompensation).mock.lastCall![3].compensation!.meals.find((meal) => meal.light)!.light!
+
+  async function openSheet() {
+    setup(home())
+    await userEvent.click(await screen.findByRole('button', { name: 'Elegir otra cena ligera' }))
+    return screen.getByRole('dialog', { name: 'Elige tu cena ligera' })
+  }
+
+  it('monta tres, «Móntame otra» añade sin repetir hasta agotarlas y se guarda la elegida', async () => {
+    const sheet = await openSheet()
+    await within(sheet).findAllByRole('radio')
+    const names = () => within(sheet).getAllByRole('radio').map((radio) => radio.closest('label')!.querySelector('span > span')!.textContent)
+    expect(names()).toHaveLength(3)
+    expect(within(sheet).getAllByRole('radio')[0]).toBeChecked()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Móntame otra' }))
+    expect(names()).toHaveLength(4)
+    expect(within(sheet).getAllByRole('radio')[3]).toBeChecked()
+    for (let more = within(sheet).queryByRole('button', { name: 'Móntame otra' }); more; more = within(sheet).queryByRole('button', { name: 'Móntame otra' })) {
+      await userEvent.click(more)
+    }
+    expect(within(sheet).getByText('No hay más combinaciones')).toBeInTheDocument()
+    expect(new Set(names()).size).toBe(names().length)
+    await userEvent.click(within(sheet).getAllByRole('radio')[1])
+    const chosen = names()[1]!
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Elegir esta cena' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText(chosen)).toBeInTheDocument()
+    expect(saveCompensation).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Aligerar y cenar ligero' }))
+    expect(savedLight().name).toBe(chosen)
+  })
+
+  it('al cambiarla no deja pasarse de lo libre y queda «Cambiada por ti»', async () => {
+    const sheet = await openSheet()
+    await userEvent.click(await within(sheet).findByRole('button', { name: 'Cambiar cantidades o alimentos' }))
+    const dialog = screen.getByRole('dialog', { name: 'Cambiar la cena' })
+    const [field] = within(dialog).getAllByRole('textbox')
+    await userEvent.clear(field)
+    await userEvent.type(field, '900')
+    expect(within(dialog).getByText('Solo hay 300 g libres')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Usar esta cena' })).toBeDisabled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Poner 300 g' }))
+    expect(field).toHaveValue('300')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Añadir alimento' }))
+    const add = screen.getByRole('dialog', { name: 'Añadir alimento' })
+    // Solo lo libre: el salmón del plan no está en casa.
+    expect(within(add).queryByText('Salmón')).not.toBeInTheDocument()
+    await userEvent.type(within(add).getByRole('searchbox'), 'manz')
+    await userEvent.click(within(add).getByRole('button', { name: /Manzana/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Usar esta cena' }))
+    expect(screen.getByText('Cambiada por ti')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Aligerar y cenar ligero' }))
+    expect(savedLight().items.map((item) => item.grams)).toContain(300)
+    expect(savedLight().items.map((item) => item.foodId)).toContain(manzana.id)
+  })
+
+  it('si falla al guardar, la cena sigue elegida', async () => {
+    vi.mocked(saveCompensation).mockResolvedValueOnce({ data: null, error: { message: 'x' } } as Awaited<ReturnType<typeof saveCompensation>>)
+    setup(home())
+    await userEvent.click(await screen.findByRole('button', { name: 'Aligerar y cenar ligero' }))
+    expect(await screen.findByText(/No se ha podido guardar la cena/)).toBeInTheDocument()
+    expect(screen.getByText('Cena ligera')).toBeInTheDocument()
+  })
+
+  it('sin nada libre solo aligera y lo dice', async () => {
+    setup(excess(1800))
+    expect(await screen.findByText('Hoy no hay cena ligera')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Elegir otra cena ligera' })).not.toBeInTheDocument()
   })
 })

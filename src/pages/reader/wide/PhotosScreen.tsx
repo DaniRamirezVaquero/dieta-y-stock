@@ -4,7 +4,7 @@ import { Segmented } from '@/components/Segmented'
 import { SkeletonFrame } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
 import { daysBetween, formatDayRecent } from '@/lib/dates'
-import { POSE_INLINE, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
+import { chronological, POSE_INLINE, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
 import type { ReaderReport } from '@/lib/readerReport'
 import { photoChanges, photoDays, photoHeadline, type PhotoDay } from '@/lib/readerView'
 import { cn } from '@/lib/utils'
@@ -51,8 +51,7 @@ function Figure({ side, days, day, onDay, pose, today, onError }: FigureProps) {
 
 export function PhotosScreen({ report, photos, layout }: { report: ReaderReport; photos: ReaderPhotosState; layout: Exclude<ReaderLayout, 'mobile'> }) {
   const [pose, setPose] = useState<Pose>('front')
-  const [from, setFrom] = useState<string | null>(null)
-  const [to, setTo] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<[string, string] | null>(null)
   // Una dirección caducada se pide de nuevo, pero solo una vez: si sigue fallando, no se entra en bucle.
   const retried = useRef(false)
   const onError = () => {
@@ -63,8 +62,8 @@ export function PhotosScreen({ report, photos, layout }: { report: ReaderReport;
 
   const portrait = layout === 'portrait'
   const days = photos.status === 'ready' ? photoDays(photos.photos, report.measurements) : []
-  const first = days.find((item) => item.day === from) ?? days[0]
-  const second = days.find((item) => item.day === to) ?? days[days.length - 1]
+  const first = days.find((item) => item.day === chosen?.[0]) ?? days[0]
+  const second = days.find((item) => item.day === chosen?.[1]) ?? days[days.length - 1]
   const lone = days.length === 1
   const headline = first && second && !lone ? photoHeadline(report.measurements, first.day, second.day) : lone ? 'Solo hay fotos de un día' : 'Fotos'
   const gap = first && second ? Math.abs(daysBetween(first.day, second.day)) : 0
@@ -109,8 +108,8 @@ export function PhotosScreen({ report, photos, layout }: { report: ReaderReport;
     <>
       {header}
       <div className={cn('grid flex-1 gap-3.5', portrait ? 'grid-cols-2' : lone ? 'grid-cols-[minmax(0,1fr)_284px]' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_284px]')}>
-        <Figure {...figure} side="Antes" day={first} onDay={setFrom} />
-        {!lone && <Figure {...figure} side="Después" day={second} onDay={setTo} />}
+        <Figure {...figure} side="Antes" day={first} onDay={(day) => setChosen(chronological(day, second.day))} />
+        {!lone && <Figure {...figure} side="Después" day={second} onDay={(day) => setChosen(chronological(first.day, day))} />}
         <Card className={cn('gap-4', portrait ? 'col-span-2 grid grid-cols-[250px_minmax(0,1fr)] gap-7' : 'flex flex-col')}>
           <div className="flex flex-col gap-2">
             <CardTitle>Postura</CardTitle>

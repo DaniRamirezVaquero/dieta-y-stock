@@ -1,38 +1,40 @@
-import { ClipboardCheck, Plus, ReceiptText } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { cn } from '@/lib/utils'
 import { useFirstLoad } from '@/components/useFirstLoad'
 import { StockSkeleton } from '@/components/Skeleton'
-import { PageHeader } from '@/components/PageHeader'
+import { RowMenu } from '@/components/RowMenu'
 import { SearchBox } from '@/components/SearchBox'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription } from '@/components/ui/card'
-import { LOCATION_LABEL, options, type StorageLocation } from '@/lib/catalogLabels'
+import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
 import { setFoodPresence } from '@/lib/foodPresence'
 import type { Food } from '@/lib/foods'
 import { markHouseholdMissing } from '@/lib/householdItems'
 import { matchFoods } from '@/lib/foodAppearances'
 import type { StockItem } from '@/lib/stock'
-import { groupByFood, groupPlaceText, groupQuantity, presentFoods, stockQuantity } from '@/lib/stockView'
+import { breakdownText, elsewhereText, envelopesText, groupAt } from '@/lib/stockPlaces'
+import { groupByFood, groupQuantity, presentFoods, stockQuantity } from '@/lib/stockView'
+import { capitalizeFirst, pluralizeUnit } from '@/lib/text'
 import { isString, usePersistedState } from '@/lib/usePersistedState'
 import { ROUTES, stockFoodPath } from '@/routes/paths'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { FoodStockRow } from './FoodStockRow'
 import { urgentBadge } from './urgentBadge'
 import { HouseholdStock } from './HouseholdStock'
+import { LOCATION_ICON } from './locationView'
 import { PresenceRow } from './PresenceRow'
 import { StockRow } from './StockRow'
 import { useFinish } from './useFinish'
-import { stockItemName, useStockData, type StockData } from './useStockData'
+import { householdProducts, stockItemName, useStockData, type StockData } from './useStockData'
 
 const LOCATION_PARAM = 'sitio'
 const DEFAULT_LOCATION: StorageLocation = 'fridge'
-const LOCATION_OPTIONS = options(LOCATION_LABEL)
 // «No hay nada en la nevera»: el sitio dentro de la frase.
 const EMPTY_TEXT: Record<StorageLocation, string> = {
   pantry: 'No hay nada en la despensa.',
@@ -41,12 +43,10 @@ const EMPTY_TEXT: Record<StorageLocation, string> = {
 }
 
 const SECTION_PARAM = 'apartado'
-type Section = 'food' | 'house'
-const SECTION_OPTIONS = [
-  { value: 'food', label: 'Alimentos' },
-  { value: 'house', label: 'Hogar' },
-] as const
 const HOUSE_PARAM_VALUE = 'casa'
+type Tab = StorageLocation | 'house'
+// En el orden en que se miran.
+const TAB_ORDER: StorageLocation[] = ['fridge', 'pantry', 'freezer']
 
 const isLocation = (value: string | null): value is StorageLocation => value !== null && value in LOCATION_LABEL
 
@@ -85,10 +85,8 @@ function visibleStock(data: StockData, location: StorageLocation, query: string)
   const prepared = (items: StockItem[]) => items.filter((item) => item.dishId !== null)
   if (query === '') {
     return {
-      groups: groupByFood(
-        data.items.filter((item) => item.location === location),
-        data.foods,
-      ),
+      // El grupo entero: la fila enseña lo de este sitio y dice lo que hay en otros.
+      groups: groupByFood(data.items, data.foods).filter((group) => group.locations.includes(location)),
       present: presentFoods(food(data), data.presence, location),
       prepared: prepared(data.items.filter((item) => item.location === location)).sort(byItemName(data)),
     }
@@ -114,11 +112,12 @@ export function StockPage() {
   const [search, setSearch] = usePersistedState('stock:search', '', { parse: (raw) => (isString(raw) ? raw : undefined) })
   const requested = params.get(LOCATION_PARAM)
   const location = isLocation(requested) ? requested : DEFAULT_LOCATION
-  const section: Section = params.get(SECTION_PARAM) === HOUSE_PARAM_VALUE ? 'house' : 'food'
-  const inHouse = section === 'house'
+  const inHouse = params.get(SECTION_PARAM) === HOUSE_PARAM_VALUE
   const today = todayISO()
   const query = search.trim()
   const searching = query !== ''
+  const [focused, setFocused] = useState(false)
+  const wide = focused || search !== ''
   const { busy, notice, finish, clear } = useFinish(reload)
   const noticeRef = useRef<HTMLDivElement>(null)
   // La fila acabada desaparece con su botón enfocado: el foco pasa al aviso en lugar de perderse.
@@ -148,64 +147,84 @@ export function StockPage() {
 
   const shown = data && !inHouse ? visibleStock(data, location, query) : null
   const isEmpty = shown !== null && shown.groups.length + shown.present.length + shown.prepared.length === 0
+  const hasHouse = data ? [...data.foods.values()].some((item) => item.household) : false
+  const tabs: { value: Tab; label: string }[] = [
+    ...TAB_ORDER.map((value) => ({ value, label: LOCATION_LABEL[value] })),
+    ...(hasHouse ? [{ value: 'house' as const, label: 'Hogar' }] : []),
+  ]
+  const changeTab = (next: Tab) => {
+    clear()
+    setParams(next === 'house' ? { [SECTION_PARAM]: HOUSE_PARAM_VALUE } : { [LOCATION_PARAM]: next }, {
+      replace: true,
+      preventScrollReset: true,
+    })
+  }
+  const count = shown ? shown.groups.length + shown.present.length : data ? householdProducts(data, query).length : 0
+  const countText = [
+    pluralizeUnit(count, 'alimento'),
+    ...(shown && shown.prepared.length > 0 ? [pluralizeUnit(shown.prepared.length, 'plato')] : []),
+  ].join(' · ')
 
   return (
     <>
-      <PageHeader
-        title="Stock"
-        action={
-          <Button asChild size="icon" variant="outline">
-            <Link to={ROUTES.newStock} aria-label="Añadir al stock">
-              <Plus strokeWidth={1.9} aria-hidden />
-            </Link>
-          </Button>
-        }
-      />
       <div className={cn('flex flex-col gap-2', firstLoad && 'stagger-in')}>
-        <SearchBox label={inHouse ? 'Buscar en Hogar' : '¿Tengo…?'} value={search} onChange={setSearch} />
-        {/* Siempre en el mismo sitio, con datos o sin ellos y en los dos apartados. */}
-        <div className="grid grid-cols-2 gap-2">
-          <Button asChild variant="outline">
-            <Link to={ROUTES.reviewStock} aria-label="Repasar el stock">
-              <ClipboardCheck strokeWidth={1.9} aria-hidden />
-              Repasar
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to={ROUTES.receipt} aria-label="Leer ticket de Mercadona">
-              <ReceiptText strokeWidth={1.9} aria-hidden />
-              Ticket
-            </Link>
-          </Button>
-        </div>
-        <Segmented
-          label="Apartado"
-          options={SECTION_OPTIONS}
-          value={section}
-          onChange={(next) => {
-            clear()
-            setParams(
-              (now) => {
-                const merged = new URLSearchParams(now)
-                if (next === 'house') merged.set(SECTION_PARAM, HOUSE_PARAM_VALUE)
-                else merged.delete(SECTION_PARAM)
-                return merged
-              },
-              { replace: true, preventScrollReset: true },
-            )
-          }}
-        />
-        {/* Con texto se busca en toda la casa: el sitio no pinta nada. */}
-        {!searching && !inHouse && (
-          <Segmented
-            label="Ubicación"
-            options={LOCATION_OPTIONS}
-            value={location}
-            onChange={(next) => {
-              clear()
-              setParams({ [LOCATION_PARAM]: next }, { replace: true, preventScrollReset: true })
+        {/* Título, buscador, «⋯» y «+». Buscando, el campo ocupa toda la fila; el input no se vuelve a montar. */}
+        <header className="flex min-h-11 items-center gap-2">
+          <h1 className={cn('text-display', wide && 'sr-only')}>Stock</h1>
+          <div
+            className="flex min-w-0 flex-1 items-center gap-2"
+            onFocus={() => setFocused(true)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
             }}
-          />
+          >
+            <div className="min-w-0 flex-1">
+              <SearchBox label="¿Tengo…?" value={search} onChange={setSearch} />
+            </div>
+            {wide && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="shrink-0 px-2"
+                // Sin esto, el campo pierde el foco y el botón desaparece antes del clic.
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setSearch('')
+                  setFocused(false)
+                  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+                }}
+              >
+                Cancelar
+              </Button>
+            )}
+          </div>
+          {!wide && (
+            <>
+              <RowMenu
+                name="Stock"
+                label="Más acciones de Stock"
+                triggerVariant="outline"
+                items={[
+                  { label: 'Repasar', srName: 'el stock', hint: 'Cuadrar lo que hay en casa', to: ROUTES.reviewStock },
+                  { label: 'Ticket', srName: 'de Mercadona', hint: 'Meter la compra desde el ticket', to: ROUTES.receipt },
+                ]}
+              />
+              <Button asChild size="icon" variant="outline">
+                <Link to={ROUTES.newStock} aria-label="Añadir al stock">
+                  <Plus strokeWidth={1.9} aria-hidden />
+                </Link>
+              </Button>
+            </>
+          )}
+        </header>
+        {/* La misma altura buscando y sin buscar: nada salta. */}
+        {searching ? (
+          <p className="flex min-h-[52px] items-center justify-between gap-2 px-1 text-label text-muted-foreground">
+            <span>{inHouse ? 'En Hogar' : 'En todos los sitios'}</span>
+            {data && <span className="tabular-nums">{countText}</span>}
+          </p>
+        ) : (
+          <Segmented label="Ubicación" options={tabs} value={inHouse ? 'house' : location} onChange={changeTab} fit />
         )}
         {!data && !loadError && <StockSkeleton />}
         {loadError && <PlanLoadError message={loadError} onRetry={() => void reload()} />}
@@ -222,18 +241,22 @@ export function StockPage() {
           <>
             {shown.groups.length > 0 && (
               <ul className="flex flex-col gap-2">
-                {shown.groups.map((group) => (
-                  <FoodStockRow
-                    key={group.foodId}
-                    to={stockFoodPath(group.foodId, searching ? undefined : location)}
-                    name={group.name}
-                    places={groupPlaceText(group)}
-                    quantity={groupQuantity(group)}
-                    thumbnailUrl={group.food?.mercadonaProduct?.thumbnailUrl ?? null}
-                    byEye={group.food?.stockMode === 'by_pack'}
-                    urgent={urgentBadge(group, today)}
-                  />
-                ))}
+                {shown.groups.map((group) => {
+                  const here = searching ? group : groupAt(group, location)
+                  const other = searching ? null : elsewhereText(group, location)
+                  return (
+                    <FoodStockRow
+                      key={group.foodId}
+                      to={stockFoodPath(group.foodId, searching ? undefined : location)}
+                      name={group.name}
+                      envelopes={searching ? breakdownText(group) : capitalizeFirst(envelopesText(here))}
+                      quantity={groupQuantity(here)}
+                      thumbnailUrl={group.food?.mercadonaProduct?.thumbnailUrl ?? null}
+                      elsewhere={other && { text: other.text, icon: LOCATION_ICON[other.first] }}
+                      urgent={urgentBadge(here, today)}
+                    />
+                  )
+                })}
               </ul>
             )}
             <PreparedSection rows={shown.prepared} data={data} today={today} />

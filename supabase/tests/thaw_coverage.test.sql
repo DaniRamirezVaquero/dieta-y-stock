@@ -41,9 +41,12 @@ select set_config('test.corta', pg_temp.fish('Nevera corta')::text, true);
 select set_config('test.cubre', pg_temp.fish('Nevera cubre')::text, true);
 select set_config('test.hoy', pg_temp.fish('Gastada hoy')::text, true);
 select set_config('test.sin', pg_temp.fish('Sin gramos')::text, true);
+select set_config('test.resto', pg_temp.fish('Solo un resto')::text, true);
+select set_config('test.decima', pg_temp.fish('Una decima')::text, true);
 select pg_temp.add(pg_temp.t('hid'), pg_temp.t(k), q, loc)
 from (values ('corta', 50, 'fridge'), ('corta', 500, 'freezer'), ('cubre', 300, 'fridge'), ('cubre', 500, 'freezer'),
-  ('hoy', 150, 'fridge'), ('hoy', 500, 'freezer'), ('sin', 10, 'fridge'), ('sin', 500, 'freezer')) as v(k, q, loc);
+  ('hoy', 150, 'fridge'), ('hoy', 500, 'freezer'), ('sin', 10, 'fridge'), ('sin', 500, 'freezer'),
+  ('resto', 2, 'freezer'), ('decima', 20, 'freezer')) as v(k, q, loc);
 reset role;
 insert into public.dishes (id, household_id, name)
 values ('dddddddd-0000-0000-0000-000000000001', pg_temp.t('hid'), 'Lentejas');
@@ -61,10 +64,11 @@ values
   (pg_temp.t('hid'), '2026-11-16', 'dinner', array[pg_temp.t('hoy')], '{}',
     array['11111111-1111-1111-1111-111111111111'::uuid], jsonb_build_object(pg_temp.t('hoy')::text, 100)),
   (pg_temp.t('hid'), '2026-11-17', 'lunch',
-    array[pg_temp.t('corta'), pg_temp.t('cubre'), pg_temp.t('hoy'), pg_temp.t('sin')],
+    array[pg_temp.t('corta'), pg_temp.t('cubre'), pg_temp.t('hoy'), pg_temp.t('sin'), pg_temp.t('resto'), pg_temp.t('decima')],
     array['dddddddd-0000-0000-0000-000000000001'::uuid],
     array['11111111-1111-1111-1111-111111111111'::uuid, '22222222-2222-2222-2222-222222222222'::uuid],
-    jsonb_build_object(pg_temp.t('corta')::text, 200, pg_temp.t('cubre')::text, 300, pg_temp.t('hoy')::text, 100)),
+    jsonb_build_object(pg_temp.t('corta')::text, 200, pg_temp.t('cubre')::text, 300, pg_temp.t('hoy')::text, 100,
+      pg_temp.t('resto')::text, 200, pg_temp.t('decima')::text, 200)),
   (pg_temp.t('hid'), '2026-11-17', 'dinner', array[pg_temp.t('corta')], '{}',
     array['11111111-1111-1111-1111-111111111111'::uuid], jsonb_build_object(pg_temp.t('corta')::text, 100));
 select pg_temp.as_service();
@@ -77,8 +81,8 @@ create function pg_temp.thawed() returns setof jsonb language sql as $$
 $$;
 
 select is((select array_agg(i->>'name' order by i->>'name') from pg_temp.thawed() i),
-  array['Gastada hoy', 'Lentejas', 'Nevera corta'],
-  'avisa de lo que la nevera no cubre; no de lo cubierto ni de lo sin gramos con algo fuera');
+  array['Gastada hoy', 'Lentejas', 'Nevera corta', 'Una decima'],
+  'avisa de lo que la nevera no cubre; no de lo cubierto ni de lo sin gramos con algo fuera ni de un resto de menos del 10 %');
 select is((select (i->>'grams')::numeric from pg_temp.thawed() i where i->>'name' = 'Nevera corta'), 250::numeric,
   'suma las dos comidas del día y pide solo lo que falta');
 select is((select i->>'meal' from pg_temp.thawed() i where i->>'name' = 'Nevera corta'), 'lunch',

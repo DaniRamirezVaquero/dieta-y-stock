@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildDayView } from '@/lib/dayView'
 import { formatDecimal } from '@/lib/decimal'
 import { DAY, DANIEL_PROFILE, dayData, LAURA_PROFILE, measurement, PROTEIN_SHORT_PROFILES } from '@/test/dayData'
-import { FOODS, SALMON_CON_PATATA, dishItem, foodItem, makeDiet, option, slot } from '@/test/dayFixtures'
+import { FOODS, SALMON_CON_PATATA, dishItem, foodItem, makeDiet, makeFood, option, slot } from '@/test/dayFixtures'
 import { DEFAULT_MEAL_TIME, DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
 import { DEFAULT_NOTIFICATION_SETTINGS } from '@/lib/notifications'
 import { formatToday, TodayPage } from './TodayPage'
@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   fetchNotificationSettings: vi.fn(),
   setStockQuantity: vi.fn(),
   addMealAddition: vi.fn(),
+  fetchStockScraps: vi.fn(),
 }))
 
 vi.mock('@/lib/mealAdditions', async (importOriginal) => ({
@@ -34,6 +35,11 @@ vi.mock('@/lib/mealAdditions', async (importOriginal) => ({
 vi.mock('@/lib/stock', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/stock')>()),
   setStockQuantity: mocks.setStockQuantity,
+}))
+
+vi.mock('@/lib/stockScraps', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/stockScraps')>()),
+  fetchStockScraps: mocks.fetchStockScraps,
 }))
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
@@ -226,11 +232,16 @@ describe('TodayPage', () => {
 
     const card = (await screen.findByText(/^Almuerzo · /)).closest('article')!
     const header = within(card).getByRole('button', { name: /Almuerzo/ })
-    expect(card.querySelector('[data-confirm-lid]') !== null).toBe(lid)
+    // La tapa cae cuando la tarjeta ya se ve, no al montar.
+    expect(card.querySelector('[data-confirm-lid]')).toBeNull()
+    // El gesto ya cuenta como en marcha aunque la tapa no haya salido (issue 386).
+    expect(card).toHaveAttribute('data-celebrating', 'arrive')
+    if (lid) await waitFor(() => expect(card.querySelector('[data-confirm-lid]')).not.toBeNull())
     // Bajo la tapa sigue abierta; acabado el gesto queda plegada.
     expect(header).toHaveAttribute('aria-expanded', String(lid))
-    await waitFor(() => expect(card.querySelector('[data-confirm-lid]')).toBeNull())
+    await waitFor(() => expect(card.querySelector('[data-confirm-lid]')).toBeNull(), { timeout: 2000 })
     expect(header).toHaveAttribute('aria-expanded', 'false')
+    await waitFor(() => expect(card).not.toHaveAttribute('data-celebrating'), { timeout: 2000 })
     clearConfirmed()
   })
 
@@ -413,6 +424,7 @@ describe('TodayPage', () => {
 
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchStockScraps.mockResolvedValue({ data: [], error: null })
     mocks.fetchInviteCode.mockResolvedValue({ data: 'ABCD1234', error: null })
     mocks.fetchMembers.mockResolvedValue({ data: [{ userId: 'u1' }, { userId: 'u2' }], error: null })
     mocks.fetchDayData.mockResolvedValue({ data: dayData(), error: null })
@@ -993,6 +1005,26 @@ describe('TodayPage', () => {
     expect(screen.getByRole('link', { name: 'Volver a hoy' })).toHaveAttribute('href', '/?vista=casa')
   })
 
+  it('un día sin dieta con comidas apuntadas las enseña y deja corregirlas (issue 302)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 4, 9, 0))
+    const logs = [{ userId: 'u1', status: 'eaten', awaySize: null, macros: { kcal: 640, protein: 40, carbs: 60, fat: 20 } }]
+    mocks.fetchDayData.mockResolvedValue({
+      data: dayData({ diets: [], dietsById: new Map(), confirmations: [{ date: DAY, meal: 'lunch', missing: [], logs: logs as MealLog[] }] }),
+      error: null,
+    })
+    setup()
+
+    const card = (await screen.findByRole('heading', { name: /^Almuerzo · / })).closest('article') as HTMLElement
+    expect(card).toHaveTextContent('640 kcal')
+    expect(screen.getByText('Ninguna dieta cubre este día. Esto es lo que quedó apuntado.')).toBeInTheDocument()
+    expect(screen.queryByText('Este día queda fuera de la vigencia de tus dietas.')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a hoy' })).toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: 'Más acciones de esta comida' }))
+    expect(await screen.findByRole('menuitem', { name: /Cambiar/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Deshacer/ })).toBeInTheDocument()
+  })
+
   it('si hoy ninguna dieta cubre el día, se ofrece importar la nueva', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 10, 3, 9, 0))
@@ -1101,7 +1133,37 @@ describe('TodayPage', () => {
       expect(toggles().length).toBeGreaterThan(1)
     })
 
-    it('con «comida» en la dirección se abre esa y solo esa', async () => {
+    it('los restos por revisar son el último aviso y llevan a su apartado (issue 420)', async () => {
+      const base = dayData()
+      const ham = makeFood('f-jamon', 'Jamón cocido', 100, 20, 1, 2)
+      mocks.fetchDayData.mockResolvedValue({ data: { ...base, foods: [...base.foods, ham] }, error: null })
+      mocks.fetchStockScraps.mockResolvedValue({
+        data: [{ itemId: 's9', foodId: ham.id, location: 'fridge', quantity: 20, taken: 200, since: '2026-11-01T10:00:00Z' }],
+        error: null,
+      })
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(`${DAY}T09:00:00`))
+      setup('/')
+
+      const row = await screen.findByRole('link', { name: /1 resto por revisar/ })
+      expect(row).toHaveTextContent('Jamón cocido')
+      expect(row).toHaveAttribute('href', expect.stringContaining('#pending-scraps'))
+      vi.useRealTimers()
+    })
+
+    it('no pinta el día hasta tener los avisos, para que no empujen las comidas al llegar', async () => {
+    let resolvePending: (value: unknown) => void = () => {}
+    mocks.fetchPendingMeals.mockReturnValue(new Promise((resolve) => (resolvePending = resolve)))
+    setup('/')
+
+    await waitFor(() => expect(mocks.fetchPendingMeals).toHaveBeenCalled())
+    expect(screen.queryByText('Desayuno · 8:00')).not.toBeInTheDocument()
+
+    await act(async () => resolvePending({ data: [], error: null }))
+    expect(await screen.findByText('Desayuno · 8:00')).toBeInTheDocument()
+  })
+
+  it('con «comida» en la dirección se abre esa y solo esa', async () => {
       setup(`/?dia=${DAY}&comida=snack`)
 
       await screen.findByText('Desayuno · 8:00')
@@ -1214,8 +1276,9 @@ describe('TodayPage', () => {
     const late = { ...DEFAULT_MEAL_TIME, lunch: '16:00' }
     setup('/')
 
-    await screen.findByText('Desayuno · 8:00', undefined, { timeout: 3000 })
-    expect(scroll).not.toHaveBeenCalled()
+    // Pasado el tope de espera sale el día, aún sin horario propio: solo se ha movido el esqueleto.
+    await screen.findByText('Desayuno · 8:00', undefined, { timeout: 4000 })
+    scroll.mockClear()
 
     await act(async () => resolveTimes({ data: { workday: late, weekend: late }, error: null }))
     await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
@@ -2109,5 +2172,14 @@ describe('TodayPage', () => {
       expect(mocks.fetchMealNeeds).not.toHaveBeenCalled()
       expect(screen.queryByRole('link', { name: /Descongela/ })).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('TodayPage con una fecha inválida en el enlace', () => {
+  it('lo dice y enseña hoy', async () => {
+    mocks.fetchDayData.mockResolvedValue({ data: null, error: null })
+    setup('/?dia=2026-13-40', 'mia')
+
+    expect(await screen.findByText('La fecha del enlace no es válida. Se muestra hoy.')).toBeInTheDocument()
   })
 })

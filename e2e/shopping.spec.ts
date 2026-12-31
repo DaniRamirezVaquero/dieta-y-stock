@@ -155,10 +155,10 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await progress(page, 1)
   await page.getByRole('navigation').getByRole('link', { name: 'Stock', exact: true }).click()
   await page.getByRole('link', { name: new RegExp(bought) }).first().click()
-  // Stock agrupa por alimento (fase 35): de la ficha del alimento se entra al envase.
-  await page.locator('li[data-pack]').first().getByRole('link').click()
-  await expect(page.getByRole('button', { name: 'Desechar' })).toBeVisible()
-  await page.getByRole('button', { name: 'Marcar abierto' }).click()
+  // Stock agrupa por alimento (fase 35): con un solo envase sus acciones ya están en la ficha del alimento.
+  await page.getByRole('button', { name: 'Corregir' }).click()
+  await page.getByRole('button', { name: 'Abierto', exact: true }).click()
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(page.getByText('Abierto hoy').first()).toBeVisible()
   await page.getByRole('navigation').getByRole('link', { name: 'Compra', exact: true }).click()
   await openBought(page)
@@ -288,8 +288,10 @@ test('compra: «Guardar la compra» mueve los envases y desmarcar sigue funciona
   await page.goto(`/compra/guardar?semana=${currentMonday()}&alcance=semana`)
 
   await expect(page.getByRole('heading', { name: 'Dónde guardar', level: 1 })).toBeVisible()
-  // Lo que va a su sitio habitual queda plegado (mejora 68): se despliega para cambiarlo a mano.
-  const usual = page.getByRole('button', { name: /en su sitio habitual/ })
+  // Lo que ya está en su sitio queda plegado (mejora 68, #310): se despliega para cambiarlo a mano.
+  const usual = page.getByRole('button', { name: /ya en su sitio/ })
+  // El título sale ya con el esqueleto: se espera al botón del final antes de mirar si hay plegado.
+  await expect(page.getByRole('button', { name: /^(Listo|Guardar en su sitio)$/ })).toBeVisible()
   if ((await usual.count()) > 0) await usual.click()
   const line = page.getByRole('group', { name: `Dónde guardar ${bought}` })
   await expect(line).toBeVisible()
@@ -369,9 +371,11 @@ test('compra: se añade comida a mano desde el «+», se arrastra y se quita o s
   await page.getByRole('checkbox', { name: /Perejil/ }).click()
   await expect(page.getByLabel('Cantidad', { exact: true })).toHaveValue('')
   await page.getByLabel('Cantidad', { exact: true }).fill('50')
-  // La casilla se marca antes de que el servidor conteste: sin esperar a que guarde, recargar aborta la compra.
-  await andSaved(page, 'add_stock', () => page.getByRole('button', { name: 'Comprado', exact: true }).click())
-  await expect(page.getByRole('checkbox', { name: /Perejil/ })).toBeChecked()
+  await page.getByRole('button', { name: 'Comprado', exact: true }).click()
+  // La fila se queda en su sitio hasta que la compra está guardada y el stock recargado, y entonces baja a
+  // «Comprado», que está plegado. Esperar a verla marcada era una carrera; esperar a que se vaya, no, y además
+  // garantiza que la recarga de abajo no aborta la compra.
+  await expect(page.getByRole('checkbox', { name: /Perejil/ })).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Compra', exact: true })).toBeVisible()
   await expect(page.getByRole('checkbox').first()).toBeVisible()
@@ -414,4 +418,26 @@ test('compra: se busca un producto de Mercadona que no tienes, se guarda la fich
   await expect(page.getByText(/«Filetes pechuga de pollo · .+» está en la lista\./)).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
   await expect(page.getByRole('checkbox', { name: /Filetes pechuga de pollo/ })).toBeVisible()
+})
+
+test('compra: un producto de casa de Mercadona (papel higiénico) se busca y se añade a la lista', async ({ page }, testInfo) => {
+  const stamp = `${testInfo.project.name}-${Date.now()}`
+  await openAllStores(page)
+  await signUp(page, `compra-casa+${stamp}@test.local`)
+  await createHousehold(page, 'Casa de Daniel', 'Daniel')
+
+  await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
+  await page.getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
+  const sheet = page.getByRole('dialog')
+  // El buscador de la lista incluye casa: el papel higiénico del seed sale como producto de Mercadona.
+  await sheet.getByRole('searchbox', { name: 'Buscar' }).fill('papel higiénico')
+  await sheet.getByRole('button', { name: /^Papel higiénico doble rollo, / }).click()
+  await expect(sheet.getByText('Producto de casa', { exact: true })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
+  await expect(page.getByText(/«Papel higiénico doble rollo» está en la lista\./)).toBeVisible()
+  await sheet.getByRole('button', { name: 'Cerrar' }).click()
+
+  // Queda en la lista, agrupado en su pasillo de casa.
+  await expect(page.getByRole('checkbox', { name: /Papel higiénico doble rollo/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cuidado del hogar', exact: true })).toBeVisible()
 })

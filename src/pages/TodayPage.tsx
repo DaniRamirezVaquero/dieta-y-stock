@@ -4,9 +4,11 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { InviteCode } from '@/components/InviteCode'
 import { FloatingNotice } from '@/components/FloatingNotice'
+import { usePulseOnChange } from '@/components/usePulseOnChange'
 import { scrollBehavior, slideIn } from '@/components/motion'
 import { useSlideDirection } from '@/components/slideDirection'
 import { useFirstLoad } from '@/components/useFirstLoad'
+import { useSettled } from '@/components/useSettled'
 import { TodaySkeleton, TodaySubtitleSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -14,7 +16,8 @@ import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { addDays, isValidISODate, todayISO } from '@/lib/dates'
 import { fetchInviteCode, fetchMembers } from '@/lib/household'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
-import { placeExtraMeals } from '@/lib/extraMeals'
+import { placeExtraMeals, type ExtraMeal } from '@/lib/extraMeals'
+import { recordedMeals } from '@/lib/dayMenu'
 import { withAutoAway } from '@/lib/mealAutoAway'
 import { mealUsage } from '@/lib/mealConsumption'
 import { hasResolvableMeal } from '@/lib/mealRange'
@@ -37,6 +40,7 @@ import { useFitNow } from './today/useFitNow'
 import { extraIsNow } from './today/extraMealView'
 import { DroppedMealCard } from './today/Lightened'
 import { PendingSummary } from './today/PendingSummary'
+import { RecordedMealCard } from './today/RecordedMealCard'
 import { ReviewNotice } from './today/ReviewNotice'
 import { MealCard } from './today/MealCard'
 import { peekConfirmed } from './today/justConfirmed'
@@ -44,9 +48,13 @@ import { useShakeMarks } from './today/useShakeMarks'
 import type { AdditionNotice } from './today/useAdditions'
 import { ScopeSwitch } from './today/ScopeSwitch'
 import { useDayPortions } from './today/useDayPortions'
+import { useReservedStock } from './today/useReservedStock'
+import { useStockScraps } from './today/useStockScraps'
 import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useFinishPack } from './today/useFinishPack'
 import { useMealTimes } from './today/useMealTimes'
+import { useMissingShopping } from './today/useMissingShopping'
+import { usePendingMeals } from './today/usePendingMeals'
 import { useAppNow } from './today/useAppNow'
 import { useCelebration } from './today/useCelebration'
 import { useCompensation } from './today/useCompensation'
@@ -66,24 +74,28 @@ export function formatToday(date: Date): string {
   return `${weekday[0].toUpperCase()}${weekday.slice(1)}. ${day}/${month}`
 }
 
-// Código de invitación mientras el hogar no esté completo; null en cuanto se une la pareja.
-function usePendingInviteCode(householdId: string | null, isAdmin: boolean): string | null {
-  const [code, setCode] = useState<string | null>(null)
+// Código de invitación mientras el hogar no esté completo; null en cuanto se une la pareja y undefined mientras se mira.
+function usePendingInviteCode(householdId: string | null, isAdmin: boolean): string | null | undefined {
+  const [code, setCode] = useState<string | null | undefined>(isAdmin ? undefined : null)
 
   useEffect(() => {
     if (!householdId || !isAdmin) return
     let ignore = false
-    void fetchMembers(householdId).then(async (members) => {
-      const isFull = (members.data?.length ?? 0) >= HOUSEHOLD_SIZE
-      const code = isFull ? null : (await fetchInviteCode(householdId)).data
-      if (!ignore) setCode(code)
-    })
+    void fetchMembers(householdId)
+      .then(async (members) => {
+        const isFull = (members.data?.length ?? 0) >= HOUSEHOLD_SIZE
+        const code = isFull ? null : (await fetchInviteCode(householdId)).data
+        if (!ignore) setCode(code)
+      })
+      .catch(() => {
+        if (!ignore) setCode(null)
+      })
     return () => {
       ignore = true
     }
   }, [householdId, isAdmin])
 
-  return code
+  return householdId && isAdmin ? code : null
 }
 
 // Hoy no lleva parámetro: la dirección «/» sigue siendo la de Hoy.
@@ -141,11 +153,12 @@ export function TodayPage() {
   const today = todayISO(now)
   const requested = params.get(DAY_PARAM) ?? ''
   const date = isValidISODate(requested) ? requested : today
-  const day = useDayPortions(householdId, date, { live: true })
+  const badDate = requested !== '' && !isValidISODate(requested)
+  const loadedDay = useDayPortions(householdId, date, { live: true })
   const dayDirection = useSlideDirection(date)
-  const firstLoad = useFirstLoad('today', day.status === 'ready')
   const takenShakes = useShakeMarks(householdId, date)
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
+  const day = useReservedStock(loadedDay, householdId, userId, date)
   const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
   const requestedMeal = MEAL_ORDER.find((meal) => meal === params.get(MEAL_PARAM)) ?? null
   const nowCard = useRef<HTMLElement>(null)
@@ -174,6 +187,9 @@ export function TodayPage() {
   // «Qué encaja ahora» (issue 117): lo que sobra en casa; apuntarlo se avisa como lo añadido, con «Deshacer».
   const fitNow = useFitNow({ householdId, userId, day, today, now, onNotice: showAdded })
   const undoAdded = added?.undo
+  // Tras «Deshacer», las tarjetas pulsan cuando vuelven a como estaban.
+  const dayCards = useRef<HTMLDivElement>(null)
+  const pulseCards = usePulseOnChange(dayCards, day.status === 'ready' ? day.confirmations : null)
   const stock = day.status === 'ready' ? day.stock : null
   // Aligerar un exceso (issue 108): la propuesta o lo aceptado de quien tiene la sesión, y el «Deshacer» de «Hoy no».
   const compensation = useCompensation(day, householdId, userId, date)
@@ -241,7 +257,17 @@ export function TodayPage() {
   const visibleExtras = (day.status === 'ready' ? (day.extraMeals ?? []) : []).filter((extra) =>
     extra.people.some((person) => shownIds.includes(person.userId)),
   )
-  const dayRows = day.status === 'ready' ? placeExtraMeals(day.menu.map((entry) => entry.meal), visibleExtras, date, mealTimes) : []
+  // Issue 302: lo apuntado en comidas que ya no cubre ninguna dieta se sigue viendo y corrigiendo.
+  const recorded = day.status === 'ready' ? recordedMeals(day.menu, confirmations, date, shownIds) : []
+  const dayMeals =
+    day.status === 'ready' ? MEAL_ORDER.filter((meal) => recorded.includes(meal) || day.menu.some((entry) => entry.meal === meal)) : []
+  const dayRows = day.status === 'ready' ? placeExtraMeals(dayMeals, visibleExtras, date, mealTimes) : []
+  // Sin menú pero con algo apuntado por alguien de la casa (en «Mi día» puede ser solo de la otra persona).
+  const hasHistory =
+    day.status === 'ready' &&
+    day.menu.length === 0 &&
+    (recordedMeals([], confirmations, date, day.people.map((person) => person.member.userId)).length > 0 ||
+      (day.extraMeals?.length ?? 0) > 0)
   // «Ahora» es la primera puntual pendiente cuya hora ha llegado y va antes de la comida que toca.
   const nowExtraId =
     dayRows.flatMap((row) => (row.kind === 'extra' && extraIsNow({ extra: row.extra, today, now, nowMeal, times: mealTimes }) ? [row.extra.id] : []))[0] ?? null
@@ -252,20 +278,9 @@ export function TodayPage() {
   )
   // Con una comida pedida en la dirección (desde «Pendientes») se va a ella, también en días pasados; si no, a «Ahora».
   // La recién confirmada manda: cae la tapa sobre ella, se recoge y luego suben las barras (issue 109).
-  const { celebration, finish: endCelebration } = useCelebration(date, day.status === 'ready' && mealTimesLoaded)
   const [arrived] = useState(() => peekConfirmed(date))
   const celebrated = arrived?.date === date ? arrived.meal : null
   const scrollMeal: MealType | null = celebrated ?? requestedMeal ?? nowMeal
-  const summaryConfirmations =
-    celebration && celebration.phase !== 'bars'
-      ? confirmations.map((item) =>
-          item.date === date && item.meal === celebration.meal
-            ? { ...item, logs: item.logs.filter((log) => !celebration.userIds.includes(log.userId)) }
-            : item,
-        )
-      : confirmations
-  const canScroll = day.status === 'ready' && (requestedMeal !== null || (mealTimesLoaded && (isToday || celebrated !== null)))
-  const skeletonCardRef = useScrollToMeal(nowCard, canScroll, `${date}|${requestedMeal ?? ''}`, celebrated ? 'nearest' : 'start')
   // «Ahora» estimada sin datos del día, para que el esqueleto nazca ya desplazado a su tarjeta: la pedida
   // en la dirección o, hoy, la que toca por hora y horario propio (con el de por defecto mientras llega).
   // Puede fallar si las confirmaciones cambian la real; el scroll final corrige unos píxeles.
@@ -289,7 +304,7 @@ export function TodayPage() {
     compensationNotice.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
     compensationNotice.current?.focus({ preventScroll: true })
   }
-  const thaw = useThawReminders({
+  const { reminders: thaw, loaded: thawLoaded } = useThawReminders({
     householdId,
     userId,
     today,
@@ -297,16 +312,41 @@ export function TodayPage() {
     view: day.status === 'ready' && isToday ? day : null,
     mealTimes: mealTimesLoaded ? mealTimes : null,
   })
+  // Lo que dicen los avisos de hoy. Cambia con cada registro (también cuando confirma la segunda persona) y, lo que falta
+  // comprar, también con lo que hay en casa.
+  const todayHousehold = isToday && day.status === 'ready' ? householdId : null
+  const logCount = day.status === 'ready' ? day.confirmations.reduce((count, item) => count + item.logs.length, 0) : 0
+  const stockKey = day.status === 'ready' ? `${day.stock.length}|${day.stock.reduce((sum, item) => sum + item.quantity, 0)}` : ''
+  const pendingMeals = usePendingMeals(todayHousehold, today, logCount)
+  const { missing, loaded: missingLoaded } = useMissingShopping(todayHousehold, today, mine ? userId : null, `${logCount}|${stockKey}`)
+  const scraps = useStockScraps(todayHousehold, today, isToday && day.status === 'ready' ? day : null, `${logCount}|${stockKey}`)
+  // La pantalla se pinta de una vez: un aviso que llega después empujaría las comidas bajo el dedo (issue 354).
+  const contentReady = useSettled(
+    date,
+    day.status === 'ready',
+    mealTimesLoaded && inviteCode !== undefined && (!isToday || (pendingMeals.status !== 'loading' && missingLoaded && thawLoaded && scraps.loaded)),
+  )
+  const firstLoad = useFirstLoad('today', contentReady)
+  const { celebration, finish: endCelebration } = useCelebration(date, contentReady && mealTimesLoaded)
+  const summaryConfirmations =
+    celebration && celebration.phase !== 'bars'
+      ? confirmations.map((item) =>
+          item.date === date && item.meal === celebration.meal
+            ? { ...item, logs: item.logs.filter((log) => !celebration.userIds.includes(log.userId)) }
+            : item,
+        )
+      : confirmations
+  const canScroll = contentReady && (requestedMeal !== null || (mealTimesLoaded && (isToday || celebrated !== null)))
+  const skeletonCardRef = useScrollToMeal(nowCard, canScroll, `${date}|${requestedMeal ?? ''}`, celebrated ? 'nearest' : 'start')
   const pendingRow =
     householdId && isToday && day.status === 'ready' ? (
       <PendingSummary
-        householdId={householdId}
         today={today}
+        meals={pendingMeals}
+        missing={missing}
         thaw={thaw}
+        scraps={scraps.groups.map((group) => group.name)}
         warnings={day.menu.length > 0 ? shownWarnings(day, confirmations, date, now, { userId, mine }).filter(needsAttention) : []}
-        // Cambia con cada registro: también cuando confirma la segunda persona de una comida.
-        reloadKey={day.confirmations.reduce((count, item) => count + item.logs.length, 0)}
-        stockKey={`${day.stock.length}|${day.stock.reduce((sum, item) => sum + item.quantity, 0)}`}
         scope={scope}
         userId={mine ? userId : null}
         selfId={userId}
@@ -316,6 +356,38 @@ export function TodayPage() {
       />
     ) : null
 
+  const extraCard = (extra: ExtraMeal) =>
+    day.status === 'ready' && (
+      <ExtraMealCard
+        key={extra.id}
+        extra={extra}
+        people={shown}
+        catalog={day.catalog}
+        householdId={householdId ?? ''}
+        today={today}
+        isNow={extra.id === nowExtraId}
+        scope={scope}
+        onChanged={day.reload}
+      />
+    )
+  const recordedCard = (meal: MealType) =>
+    day.status === 'ready' && (
+      <RecordedMealCard
+        key={meal}
+        meal={meal}
+        date={date}
+        people={shown}
+        mine={mine}
+        confirmation={confirmations.find((item) => item.date === date && item.meal === meal)}
+        householdId={householdId ?? ''}
+        now={now}
+        times={mealTimes}
+        ref={meal === scrollMeal ? nowCard : undefined}
+        onNotice={showAdded}
+        onChanged={day.reload}
+      />
+    )
+
   return (
     <>
       <PageHeader
@@ -323,17 +395,22 @@ export function TodayPage() {
         subtitle={dietLabel ?? (day.status === 'loading' ? <TodaySubtitleSkeleton /> : undefined)}
         action={<DayNav date={date} today={today} scope={scope} />}
       />
-      {inviteCode && (
+      {badDate && (
+        <p role="status" className="mb-2 text-body text-muted-foreground">
+          La fecha del enlace no es válida. Se muestra hoy.
+        </p>
+      )}
+      {contentReady && inviteCode && (
         <Card className="mb-2">
           <CardTitle>Invita a tu pareja</CardTitle>
           <CardDescription>Pásale este código para que se una a tu casa.</CardDescription>
           <InviteCode code={inviteCode} />
         </Card>
       )}
-      {userId && date === today && day.status === 'ready' && (
+      {userId && date === today && contentReady && day.status === 'ready' && (
         <ReviewNotice userId={userId} nextReviewOn={day.people.find((person) => person.member.userId === userId)?.profile?.nextReviewOn} today={today} />
       )}
-      {day.status === 'loading' && <TodaySkeleton scope={scope} nowIndex={estimatedIndex} nowCardRef={skeletonCardRef} />}
+      {(day.status === 'loading' || (day.status === 'ready' && !contentReady)) && <TodaySkeleton scope={scope} nowIndex={estimatedIndex} nowCardRef={skeletonCardRef} />}
       {day.status === 'failed' && (
         <Card>
           <p role="alert" className="text-body text-destructive">
@@ -344,21 +421,32 @@ export function TodayPage() {
           </Button>
         </Card>
       )}
-      {date !== today && !(day.status === 'ready' && day.menu.length === 0) && (
+      {date !== today && !(day.status === 'ready' && day.menu.length === 0 && !hasHistory) && (
         <Button asChild variant="outline" className="mb-2 min-h-11 self-start">
           <Link to={todayLink}>Volver a hoy</Link>
         </Button>
       )}
       {/* Sin dieta para hoy sigue quedando lo pendiente de días anteriores. */}
-      {day.status === 'ready' && day.menu.length === 0 && pendingRow && (
+      {contentReady && day.status === 'ready' && day.menu.length === 0 && pendingRow && (
         <div className="mb-2 flex flex-col gap-2 empty:hidden">{pendingRow}</div>
       )}
-      {day.status === 'ready' && day.menu.length === 0 && (
+      {contentReady && hasHistory && (
+        <div className="mb-2 flex flex-col gap-2">
+          {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
+          <p className="text-body text-muted-foreground">
+            {dayRows.length > 0
+              ? 'Ninguna dieta cubre este día. Esto es lo que quedó apuntado.'
+              : 'Ninguna dieta cubre este día y no apuntaste nada. En «Casa» está lo demás.'}
+          </p>
+          {dayRows.map((row) => (row.kind === 'extra' ? extraCard(row.extra) : recordedCard(row.meal)))}
+        </div>
+      )}
+      {contentReady && day.status === 'ready' && day.menu.length === 0 && (!hasHistory || isToday) && (
         <NoDietCard hasDiets={day.hasDiets} isToday={date === today} back={todayLink} />
       )}
-      {day.status === 'ready' && day.menu.length > 0 && (
+      {contentReady && day.status === 'ready' && day.menu.length > 0 && (
         <FitNowContext value={fitNow.api}>
-          <div key={date} className={cn('flex flex-col gap-2', slideIn(dayDirection), firstLoad && dayDirection === null && 'stagger-in')}>
+          <div key={date} ref={dayCards} className={cn('flex flex-col gap-2', slideIn(dayDirection), firstLoad && dayDirection === null && 'stagger-in')}>
             {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
             {pendingRow}
             {noPlanShown.length > 0 && (
@@ -395,23 +483,9 @@ export function TodayPage() {
               </Button>
             )}
             {dayRows.flatMap((row) => {
-              if (row.kind === 'extra') {
-                return (
-                  <ExtraMealCard
-                    key={row.extra.id}
-                    extra={row.extra}
-                    people={shown}
-                    catalog={day.catalog}
-                    householdId={householdId ?? ''}
-                    today={today}
-                    isNow={row.extra.id === nowExtraId}
-                    scope={scope}
-                    onChanged={day.reload}
-                  />
-                )
-              }
+              if (row.kind === 'extra') return [extraCard(row.extra)]
               const entry = day.menu.find((candidate) => candidate.meal === row.meal)
-              if (!entry) return []
+              if (!entry) return [recordedCard(row.meal)]
               const here = entry.meal === noticeMeal && notice ? [notice] : []
               const before = entry.meal === nowMeal ? [] : here
               const after = entry.meal === nowMeal ? here : []
@@ -451,9 +525,11 @@ export function TodayPage() {
                 ref={entry.meal === scrollMeal ? nowCard : undefined}
                 isNow={entry.meal === nowMeal && nowExtraId === null}
                 date={date}
+                // Solo de lo que come quien se ve: en «Mi día», no lo de la opción de la otra persona (#366). Las
+                // cantidades siguen siendo las de toda la casa.
                 notices={stockNotices(
                   entry,
-                  day,
+                  { ...day, people: shown },
                   day.stock,
                   today,
                   mealUsage(entry, day, date),
@@ -494,6 +570,7 @@ export function TodayPage() {
         onDismiss={() => setRejectedOn(null)}
         onUndo={() => {
           setRejectedOn(null)
+          pulseCards()
           void compensation?.undoReject()
         }}
         className="mt-2"
@@ -507,6 +584,7 @@ export function TodayPage() {
           undoAdded
             ? () => {
                 setAdded(null)
+                pulseCards()
                 undoAdded().then((result) => {
                   // Si deshacer falla se dice y se puede reintentar, en vez de dejar la comida como no estaba.
                   if (result.error) setAdded({ message: result.error.message, undo: undoAdded })

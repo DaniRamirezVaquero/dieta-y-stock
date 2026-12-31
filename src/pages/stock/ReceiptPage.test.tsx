@@ -518,7 +518,7 @@ describe('ReceiptPage', () => {
       await upload()
 
       expect(mocks.suggestMercadonaProducts).toHaveBeenCalledTimes(1)
-      expect(mocks.suggestMercadonaProducts).toHaveBeenCalledWith(['FILETE RARO 2 UND'])
+      expect(mocks.suggestMercadonaProducts).toHaveBeenCalledWith(['FILETE RARO 2 UND'], 'all')
       const row = screen.getByText('FILETE RARO 2 UND').closest('li') as HTMLElement
       expect(within(row).getByRole('group', { name: 'Producto de Mercadona (opcional)' })).toBeInTheDocument()
       // D1: con propuestas, el buscador queda tras un botón y no hay un campo vacío por fila.

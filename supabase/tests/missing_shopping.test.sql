@@ -69,12 +69,12 @@ select is(pg_temp.names(pg_temp.missing('22222222-2222-2222-2222-222222222222')-
   'usuario 2 no come mañana: nada en su vista');
 select is(pg_temp.names(pg_temp.missing(null)->'tomorrow'), array['Salmón'], 'la casa sí ve lo de mañana');
 
--- El desayuno de hoy no entra en el alcance (la notificación solo mira almuerzo y cena del mismo día).
+-- En la app, lo de hoy incluye desayuno, media mañana y merienda (#325); la notificación sigue solo en almuerzo y cena.
 reset role;
 delete from public.meal_needs;
 select pg_temp.need('2026-11-16', 'breakfast', pg_temp.g('salmon', 400));
 select pg_temp.login('11111111-1111-1111-1111-111111111111');
-select is(pg_temp.names(pg_temp.missing()->'today'), '{}'::text[], 'lo del desayuno de hoy no avisa');
+select is(pg_temp.names(pg_temp.missing()->'today'), array['Salmón'], 'lo del desayuno de hoy también sale en la app');
 
 -- Aislamiento: quien no es de la casa no puede consultar, ni pedir por alguien de fuera.
 select pg_temp.login('33333333-3333-3333-3333-333333333333');

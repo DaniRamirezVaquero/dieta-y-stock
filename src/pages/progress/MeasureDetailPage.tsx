@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
 import { Card } from '@/components/ui/card'
 import { formatDayRecent, todayISO } from '@/lib/dates'
+import { canSeeProgress } from '@/lib/household'
 import { formatDecimal } from '@/lib/decimal'
 import {
   changeBetween,
@@ -94,7 +95,7 @@ function Comparison({ metric, points, second, goal, today }: { metric: MetricDef
           options={dates.map((day) => ({ value: day, label: formatDayRecent(day, today) }))}
         />
       )}
-      {result ? (
+      {result && (
         <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1">
           {pair && <p className="col-span-2 text-label">Derecho</p>}
           <CompareValues metric={metric} result={result} today={today} />
@@ -110,8 +111,6 @@ function Comparison({ metric, points, second, goal, today }: { metric: MetricDef
             </p>
           )}
         </div>
-      ) : (
-        <p className="text-body text-muted-foreground">Aún no hay con qué comparar: hace falta otra medida.</p>
       )}
     </Card>
   )
@@ -132,6 +131,7 @@ function DetailContent({ metric, householdId, userId, canSeePhotos, measurements
   const secondByDay = new Map(second.map((point) => [point.day, point.value]))
   const goal = profile?.goal ?? null
   const history = [...all].reverse()
+  const notes = new Map(measurements.map((item) => [item.id, item.notes]))
 
   return (
     <>
@@ -142,88 +142,99 @@ function DetailContent({ metric, householdId, userId, canSeePhotos, measurements
         person={person}
       />
       <div className="flex flex-col gap-3">
-        <Card>
-          <Segmented label="Periodo" options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
-          <MeasureChart metric={metric} points={shown} second={shownSecond} revisions={revisions} today={today} name={name} person={person} />
-          {metric.pairField && (
-            <>
-              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-label font-normal text-muted-foreground">
-                <li className="flex items-center gap-1.5">
-                  <span aria-hidden className="h-0 w-5 border-t-[3px] border-solid border-foreground" />
-                  Derecho
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <span aria-hidden className="h-0 w-5 border-t-[3px] border-dashed border-foreground" />
-                  Izquierdo
-                </li>
-              </ul>
-              {lastPair && (
-                <p className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-border pt-2">
-                  <span className="text-label">Diferencia D − I</span>
-                  <span className="text-quantity tabular-nums">
-                    {formatDecimal(lastPair.diff, metric.digits)}
-                    <small className="text-[12px] font-semibold tracking-normal text-muted-foreground"> cm</small>
-                  </span>
-                  <span className="basis-full text-label font-normal text-muted-foreground">El {formatDayRecent(lastPair.day, today)}</span>
-                </p>
-              )}
-            </>
-          )}
-          {seriesSegments(shown, revisions).length > 1 && (
-            <p className="text-label font-normal text-muted-foreground">El hueco es una revisión sin medir.</p>
-          )}
-        </Card>
-        <h2 className="pt-[18px] text-section">Comparar</h2>
-        <Comparison key={metric.id} metric={metric} points={all} second={second} goal={goal} today={today} />
-        <h2 className="pt-[18px] text-section">Historial</h2>
-        <Card>
-          {history.length === 0 ? (
+        {all.length === 0 && second.length === 0 ? (
+          <Card>
             <p className="text-body text-muted-foreground">Aún no hay medidas.</p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-border">
-              {history.map((point, index) => {
-                const before = history[index + 1]
-                return (
-                  <li key={point.id} className="flex min-h-14 items-center justify-between gap-3 py-1.5">
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-body font-[650]">{formatDayRecent(point.day, today)}</span>
-                      {index === 0 && <span className="text-label font-normal text-muted-foreground">Última</span>}
-                    </span>
-                    <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 tabular-nums">
-                      {photoDays.has(point.day) && (
-                        <Link
-                          to={photosPath({ day: point.day })}
-                          className="inline-flex min-h-11 items-center gap-1 rounded-control px-1 text-label font-normal text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-                        >
-                          <Camera className="size-4" strokeWidth={1.9} aria-hidden />
-                          Fotos
-                        </Link>
-                      )}
-                      {before && <ChangeChip change={changeBetween(metric, before.value, point.value, goal)} />}
-                      <b className="min-w-16 text-right whitespace-nowrap">
-                        {metric.pairField ? (
-                          <>
-                            <span className="mr-0.5 text-[12px] font-semibold text-muted-foreground">D</span>
-                            {formatDecimal(point.value, metric.digits)}
-                            {secondByDay.has(point.day) && (
+          </Card>
+        ) : (
+          <>
+            <Card>
+              <Segmented label="Periodo" options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
+              <MeasureChart metric={metric} points={shown} second={shownSecond} revisions={revisions} today={today} name={name} person={person} />
+              {metric.pairField && (
+                <>
+                  <ul className="flex flex-wrap gap-x-4 gap-y-1 text-label font-normal text-muted-foreground">
+                    <li className="flex items-center gap-1.5">
+                      <span aria-hidden className="h-0 w-5 border-t-[3px] border-solid border-foreground" />
+                      Derecho
+                    </li>
+                    <li className="flex items-center gap-1.5">
+                      <span aria-hidden className="h-0 w-5 border-t-[3px] border-dashed border-foreground" />
+                      Izquierdo
+                    </li>
+                  </ul>
+                  {lastPair && (
+                    <p className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-border pt-2">
+                      <span className="text-label">Diferencia D − I</span>
+                      <span className="text-quantity tabular-nums">
+                        {formatDecimal(lastPair.diff, metric.digits)}
+                        <small className="text-[12px] font-semibold tracking-normal text-muted-foreground"> cm</small>
+                      </span>
+                      <span className="basis-full text-label font-normal text-muted-foreground">El {formatDayRecent(lastPair.day, today)}</span>
+                    </p>
+                  )}
+                </>
+              )}
+              {seriesSegments(shown, revisions).length > 1 && (
+                <p className="text-label font-normal text-muted-foreground">El hueco es una revisión sin medir.</p>
+              )}
+            </Card>
+            {all.length > 1 && (
+              <>
+                <h2 className="pt-[18px] text-section">Comparar</h2>
+                <Comparison key={metric.id} metric={metric} points={all} second={second} goal={goal} today={today} />
+              </>
+            )}
+            <h2 className="pt-[18px] text-section">Historial</h2>
+            <Card>
+              <ul className="flex flex-col divide-y divide-border">
+                  {history.map((point, index) => {
+                    const before = history[index + 1]
+                    return (
+                      <li key={point.id} className="flex min-h-14 items-center justify-between gap-3 py-1.5">
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-body font-[650]">{formatDayRecent(point.day, today)}</span>
+                          {index === 0 && <span className="text-label font-normal text-muted-foreground">Última</span>}
+                          {notes.get(point.id) && (
+                            <span className="text-label font-normal text-muted-foreground [overflow-wrap:anywhere]">{notes.get(point.id)}</span>
+                          )}
+                        </span>
+                        <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 tabular-nums">
+                          {photoDays.has(point.day) && (
+                            <Link
+                              to={photosPath({ day: point.day })}
+                              className="inline-flex min-h-11 items-center gap-1 rounded-control px-1 text-label font-normal text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+                            >
+                              <Camera className="size-4" strokeWidth={1.9} aria-hidden />
+                              Fotos
+                            </Link>
+                          )}
+                          {before && <ChangeChip change={changeBetween(metric, before.value, point.value, goal)} />}
+                          <b className="min-w-16 text-right whitespace-nowrap">
+                            {metric.pairField ? (
                               <>
-                                <span className="mr-0.5 ml-2 text-[12px] font-semibold text-muted-foreground">I</span>
-                                {formatDecimal(secondByDay.get(point.day) ?? 0, metric.digits)}
+                                <span className="mr-0.5 text-[12px] font-semibold text-muted-foreground">D</span>
+                                {formatDecimal(point.value, metric.digits)}
+                                {secondByDay.has(point.day) && (
+                                  <>
+                                    <span className="mr-0.5 ml-2 text-[12px] font-semibold text-muted-foreground">I</span>
+                                    {formatDecimal(secondByDay.get(point.day) ?? 0, metric.digits)}
+                                  </>
+                                )}
                               </>
+                            ) : (
+                              valueText(metric, point.value)
                             )}
-                          </>
-                        ) : (
-                          valueText(metric, point.value)
-                        )}
-                      </b>
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </Card>
-        <p className="text-center text-label font-normal text-muted-foreground">Para corregir una medida, usa el historial de medidas de Progreso.</p>
+                          </b>
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+            </Card>
+            <p className="text-center text-label font-normal text-muted-foreground">Para corregir una medida, usa el historial de medidas de Progreso.</p>
+          </>
+        )}
       </div>
     </>
   )
@@ -257,6 +268,7 @@ export function MeasureDetailPage() {
   }
   const member = state.members.find((item) => item.userId === userId)
   if (!member) return <Navigate to={ROUTES.more} replace />
+  if (!canSeeProgress(member, auth.session.user.id)) return <Navigate to={progressPath()} replace />
   return (
     <DetailContent
       key={`${userId}-${metric.id}`}

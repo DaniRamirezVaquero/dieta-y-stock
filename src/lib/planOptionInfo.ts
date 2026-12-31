@@ -11,6 +11,9 @@ import type { DayData } from '@/lib/today'
 // repartido por el peso de cada comida (el mismo del motor), no de un número por alimento.
 export const LOW_SHARE = 0.25
 
+// La holgura del 10 % de `private.missing_items` (SQL): deben coincidir.
+const ENOUGH_SHARE = 0.9
+
 export type OptionMacros = {
   protein: number
   kcal: number
@@ -22,7 +25,10 @@ export type OptionMacros = {
 export type OptionStock =
   | { state: 'ok' }
   // `main`: falta algo que escala con el objetivo (la proteína o el carbohidrato principal); si no, solo periféricos.
-  | { state: 'missing'; names: string[]; main: boolean }
+  // `shortG`: cuánto falta del primero de `names`, solo si en casa hay algo pero no llega.
+  | { state: 'missing'; names: string[]; main: boolean; shortG?: number }
+  // No llega, pero hay al menos `ENOUGH_SHARE`: el aviso de «Falta comprar» no salta y aquí se dice sin alarma.
+  | { state: 'near'; names: string[]; shortG: number }
 
 export type OptionInfo = {
   // Por persona con objetivo; sin entrada (o null) no hay cantidades que enseñar.
@@ -91,7 +97,8 @@ export function optionInfo(
   const used = date < today ? new Map<string, FoodNeed>() : needsOf([...earlier, { date, view: upTo(false) }])
   const needs = date < today ? needsOf([{ date, view: upTo(true) }]) : needsOf([...earlier, { date, view: upTo(true) }])
   const available = availableByFood(usableStock(data.stock, view.catalog.foods, today))
-  const missing: Array<{ name: string; main: boolean }> = []
+  const missing: Array<{ name: string; main: boolean; shortG?: number }> = []
+  const near: Array<{ name: string; shortG: number }> = []
   for (const [foodId, need] of needs) {
     const food = view.catalog.foods.get(foodId)
     const before = used.get(foodId)
@@ -99,12 +106,26 @@ export function optionInfo(
     if (!food || grams <= 0) continue
     const left = Math.max(0, (available.get(foodId) ?? 0) - (before?.grams ?? 0))
     const have = food.stockMode === 'presence' ? (data.presence.get(foodId)?.inStock ? Infinity : 0) : left
-    if (have + 0.5 < grams) missing.push({ name: food.name, main: need.scalableGrams - (before?.scalableGrams ?? 0) > 0 })
+    if (have + 0.5 < grams) {
+      const shortG = food.stockMode !== 'presence' && have > 0 ? Math.ceil(grams - have) : undefined
+      // Como el servidor, la holgura se mide sobre todo lo que se necesita hasta esta comida, no solo sobre ella.
+      if (shortG !== undefined && (available.get(foodId) ?? 0) >= ENOUGH_SHARE * need.grams) near.push({ name: food.name, shortG })
+      else missing.push({ name: food.name, main: need.scalableGrams - (before?.scalableGrams ?? 0) > 0, shortG })
+    }
   }
-  missing.sort((a, b) => Number(b.main) - Number(a.main) || a.name.localeCompare(b.name, 'es'))
-  const stock: OptionStock =
-    missing.length === 0 ? { state: 'ok' } : { state: 'missing', names: missing.map((item) => item.name), main: missing.some((item) => item.main) }
-  return { macros, stock }
+  return { macros, stock: optionStock(missing, near) }
+}
+
+// Lo que falta de verdad manda; lo que casi llega solo se dice si no falta nada más.
+function optionStock(missing: Array<{ name: string; main: boolean; shortG?: number }>, near: Array<{ name: string; shortG: number }>): OptionStock {
+  if (missing.length > 0) {
+    missing.sort((a, b) => Number(b.main) - Number(a.main) || a.name.localeCompare(b.name, 'es'))
+    const { shortG } = missing[0]
+    return { state: 'missing', names: missing.map((item) => item.name), main: missing.some((item) => item.main), ...(shortG ? { shortG } : {}) }
+  }
+  if (near.length === 0) return { state: 'ok' }
+  near.sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  return { state: 'near', names: near.map((item) => item.name), shortG: near[0].shortG }
 }
 
 // Una entrada por opción de cada comida del día (las libres no tienen).
@@ -140,11 +161,19 @@ export function macrosText(macros: Pick<OptionMacros, 'protein' | 'kcal'>): stri
   return `${gramsText(macros.protein)} g proteína · ${gramsText(macros.kcal)} kcal`
 }
 
-// «hay en casa» / «falta pollo» / «falta pollo y 2 más».
+// «hay en casa» / «falta pollo» / «falta pollo (30 g)» / «falta pollo y 2 más» / «casi: faltan 30 g de pollo».
 export function stockText(stock: OptionStock): string {
   if (stock.state === 'ok') return 'hay en casa'
   const [first, ...rest] = stock.names
-  return rest.length === 0 ? `falta ${first}` : `falta ${first} y ${rest.length} más`
+  // A media frase: «falta manzana», no «falta Manzana».
+  const name = first.charAt(0).toLowerCase() + first.slice(1)
+  const more = rest.length === 0 ? '' : ` y ${rest.length} más`
+  if (stock.state === 'near') {
+    const verb = stock.shortG === 1 ? 'falta' : 'faltan'
+    return `casi: ${verb} ${stock.shortG} g de ${name}${more}`
+  }
+  const amount = stock.shortG ? `${name} (${stock.shortG} g)` : name
+  return `falta ${amount}${more}`
 }
 
 // Aviso corto de lo que queda muy por debajo de lo que le toca a la comida; null si está en rango.

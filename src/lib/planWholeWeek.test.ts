@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { diet, option, slot, weekDiet } from '@/lib/planTestKit'
 import { resolveWeek, type PlanChoice } from './planResolve'
-import { wholeWeekChanges, wholeWeekReach } from './planWholeWeek'
+import { wholeWeekChanges, wholeWeekMissing, wholeWeekOpenDays, wholeWeekReach } from './planWholeWeek'
 import type { Weekday } from './dietLabels'
 import type { Diet } from './diets'
 
@@ -55,6 +55,26 @@ describe('«Para toda la semana» con la semana empezada', () => {
   })
 })
 
+describe('«Para toda la semana» con la comida de hoy ya hecha', () => {
+  const done = (planned: { date: string }) => planned.date === MONDAY
+
+  it('la deja fuera si le cambiaría la opción', () => {
+    const open = wholeWeekOpenDays(days([weekDiet()]), 'breakfast', YOGUR, MONDAY, done)
+
+    expect(open.kept).toBe(true)
+    expect(wholeWeekChanges(open.days, 'breakfast', YOGUR, MONDAY).map((change) => change.date)).not.toContain(MONDAY)
+    expect(wholeWeekReach(open.days, 'breakfast', YOGUR, MONDAY)).toBe(6)
+    expect(wholeWeekMissing(open.days, 'breakfast', YOGUR, MONDAY)).toEqual([])
+  })
+
+  it('si ya tenía esa opción sigue contando', () => {
+    const open = wholeWeekOpenDays(days([weekDiet()]), 'breakfast', TOSTADA, MONDAY, done)
+
+    expect(open.kept).toBe(false)
+    expect(wholeWeekReach(open.days, 'breakfast', TOSTADA, MONDAY)).toBe(7)
+  })
+})
+
 describe('wholeWeekChanges con almuerzos distintos cada día', () => {
   // Lunes a miércoles ofrecen «Lentejas» (con otro id y mayúsculas distintas); el jueves, no.
   const slots = [1, 2, 3, 4].map((weekday) =>
@@ -73,6 +93,13 @@ describe('wholeWeekChanges con almuerzos distintos cada día', () => {
       { date: '2026-11-04', meal: 'lunch', optionId: 'o-otra-3' },
     ])
     expect(wholeWeekReach(week, 'lunch', chosen, MONDAY)).toBe(3)
+  })
+
+  it('dice qué días no la tienen, solo de hoy en adelante', () => {
+    expect(wholeWeekMissing(week, 'lunch', chosen, MONDAY)).toEqual(['2026-11-05'])
+    expect(wholeWeekMissing(week, 'lunch', chosen, '2026-11-06')).toEqual([])
+    // La cena libre del sábado no cuenta como día que falta.
+    expect(wholeWeekMissing(days([weekDiet()]), 'dinner', option('o-ens-d', 'Ensalada'), MONDAY)).toEqual([])
   })
 
   it('no toca las comidas libres ni otras comidas', () => {

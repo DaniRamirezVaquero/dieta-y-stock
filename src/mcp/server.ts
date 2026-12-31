@@ -232,7 +232,7 @@ function registerWriteTools(server: McpServer, answer: ReturnType<typeof reader>
     {
       title: 'Marcar comprado',
       description:
-        'Marca como comprada una fila pendiente de la lista de la compra, como en la pantalla «Compra»: entra al stock con la cantidad redondeada y en su sitio habitual. Propón primero («marco comprada la pechuga, ¿vale?») y llama solo tras el sí.',
+        'Marca como comprada una fila pendiente de la lista de la compra, como en la pantalla «Compra»: entra al stock con la cantidad redondeada, donde ya esté lo de casa o en su sitio habitual. Propón primero («marco comprada la pechuga, ¿vale?») y llama solo tras el sí.',
       inputSchema: z.object({ alimento: z.string().min(2).max(80), confirmado: CONFIRMED }),
       annotations: WRITE,
     },

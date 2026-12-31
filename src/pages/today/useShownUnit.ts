@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { amountFieldText, foodAmountUnits, GRAMS_UNIT, type AmountUnit } from '@/lib/amountUnits'
 import type { Food } from '@/lib/foods'
-import { amountText, gramsFromText, type FieldUnit } from '@/lib/mealUnits'
+import { amountText, gramsFromText, unitLabel, type FieldUnit } from '@/lib/mealUnits'
 import { formatNumber } from '@/lib/nutrition'
+import { useUnitMemory } from './unitMemory'
 
 // Mejora 45 (9): en la confirmación, cómo se escribe una cantidad (gramos o una unidad casera del alimento). El texto
 // de la fila sigue siendo el de siempre, en la unidad deducida (`base`); esto solo cambia lo que se ve y se teclea, así
-// que lo que se guarda y descuenta del stock son los mismos gramos y la unidad elegida no se guarda como dato.
+// que lo que se guarda y descuenta del stock son los mismos gramos y la unidad elegida no se guarda como dato
+// (al confirmar, este móvil la recuerda: `unitMemory`).
 
 const SAME_GRAMS = 0.006
 const asFieldUnit = (unit: AmountUnit): FieldUnit | null => (unit.key === GRAMS_UNIT.key ? null : { name: unit.label, grams: unit.grams })
@@ -32,6 +34,25 @@ export type ShownUnit = {
   onUnit: (key: string) => void
 }
 
+// Qué unidades hay para escribir un alimento y cuál se ve: la recordada, la preferida o la deducida.
+function pickUnit(food: Food | undefined, base: FieldUnit | null, key: string | null, prefer: FieldUnit | null) {
+  const listed = food ? foodAmountUnits(food) : [GRAMS_UNIT]
+  const named = base ? listed.find((unit) => unit.label.toLocaleLowerCase('es') === base.name.toLocaleLowerCase('es')) : GRAMS_UNIT
+  const baseUnit: AmountUnit = named ?? { key: `base:${base?.name}`, label: base?.name ?? GRAMS_UNIT.label, grams: base?.grams ?? 1 }
+  const units = named || !food ? listed : [baseUnit, ...listed]
+  const preferred = key === null && prefer ? units.find((candidate) => candidate.label.toLocaleLowerCase('es') === prefer.name.toLocaleLowerCase('es')) : undefined
+  const unit = units.find((candidate) => candidate.key === key) ?? preferred ?? baseUnit
+  return { baseUnit, units, unit }
+}
+
+// Una cantidad con su unidad, como la enseña su campo («180 g», «1 pieza»).
+export function shownAmount(food: Food | undefined, base: FieldUnit | null, grams: number, key: string | null, prefer: FieldUnit | null = null): string {
+  const { baseUnit, unit } = pickUnit(food, base, key, prefer)
+  const amount = grams / unit.grams
+  const value = unit.key === baseUnit.key ? amountText(grams, base) : amountFieldText(amount, unit)
+  return `${value}\u00a0${unitLabel(asFieldUnit(unit), amount)}`
+}
+
 type Input = {
   food: Food | undefined
   // La unidad en que viene el texto (la deducida); null = gramos.
@@ -43,18 +64,19 @@ type Input = {
 }
 
 export function useShownUnit({ food, base, text, onText, prefer = null }: Input): ShownUnit {
-  const [key, setKey] = useState<string | null>(null)
+  const memory = useUnitMemory(food?.id)
+  const [key, setKey] = useState(memory.recalled)
   const [draft, setDraft] = useState<string | null>(null)
-  const listed = food ? foodAmountUnits(food) : [GRAMS_UNIT]
-  const named = base ? listed.find((unit) => unit.label.toLocaleLowerCase('es') === base.name.toLocaleLowerCase('es')) : GRAMS_UNIT
-  const baseUnit: AmountUnit = named ?? { key: `base:${base?.name}`, label: base?.name ?? GRAMS_UNIT.label, grams: base?.grams ?? 1 }
-  const units = named || !food ? listed : [baseUnit, ...listed]
-  const preferred = key === null && prefer ? units.find((candidate) => candidate.label.toLocaleLowerCase('es') === prefer.name.toLocaleLowerCase('es')) : undefined
-  const unit = units.find((candidate) => candidate.key === key) ?? preferred ?? baseUnit
+  const { baseUnit, units, unit } = pickUnit(food, base, key, prefer)
   const grams = gramsFromText(text, base)
   const hasSelect = food !== undefined && units.length > 1
+  const onUnit = (next: string) => {
+    memory.remember(next)
+    setKey(next)
+    setDraft(null)
+  }
   if (unit.key === baseUnit.key) {
-    return { hasSelect, units, unit, value: text, grams, onChange: onText, onUnit: (next) => { setKey(next); setDraft(null) } }
+    return { hasSelect, units, unit, value: text, grams, onChange: onText, onUnit }
   }
   const shownUnit = asFieldUnit(unit)
   // Lo tecleado se conserva tal cual mientras diga lo mismo que el texto de la fila («1/», «0,» a medias).
@@ -71,9 +93,6 @@ export function useShownUnit({ food, base, text, onText, prefer = null }: Input)
       const written = gramsFromText(next, shownUnit)
       onText(written === null ? '' : textInBase(written, base))
     },
-    onUnit: (next) => {
-      setKey(next)
-      setDraft(null)
-    },
+    onUnit,
   }
 }

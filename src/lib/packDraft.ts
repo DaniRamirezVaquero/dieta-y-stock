@@ -4,19 +4,21 @@ import type { ProposedPack } from '@/lib/packProposal'
 import type { StockPackInput } from '@/lib/stock'
 
 // Borrador de los paquetes de una compra de la carnicería (fase 54, parte B): lo que propone el plan, con el peso que
-// la persona escribe al pesar. Un paquete «sin comida» (`proposal` nulo) lo añade ella con lo que sobra.
+// la persona escribe al pesar. El paquete «sin comida» (`proposal` nulo) es el de restos.
 export type DraftPack = {
   key: string
   proposal: ProposedPack | null
   // Peso tal como está en el campo.
   grams: string
-  // Etiqueta opcional de un paquete sin comida.
+  // Etiqueta de un paquete sin comida (el de restos).
   label: string
 }
 
-// Por debajo de esto, lo que sobra no merece un paquete.
-export const SPARE_MIN_G = 50
-export const MAX_LABEL = 24
+// Lo que sobra de menos es error de pesada: va al último paquete.
+const SPARE_NOISE_G = 1
+// Hasta esta parte de lo ya repartido, lo que sobra se puede repartir sin que los paquetes engorden demasiado.
+export const SPREAD_SHARE = 0.25
+export const SPARE_LABEL = 'Restos'
 const FREE_PREFIX = 'free-'
 
 const round2 = (value: number): number => Math.round(value * 100) / 100
@@ -50,17 +52,63 @@ export const setGrams = (drafts: DraftPack[], key: string, grams: string): Draft
 export const resetGrams = (drafts: DraftPack[], key: string): DraftPack[] =>
   drafts.map((draft) => (draft.key === key && draft.proposal ? { ...draft, grams: String(draft.proposal.grams) } : draft))
 
-export const setLabel = (drafts: DraftPack[], key: string, label: string): DraftPack[] =>
-  drafts.map((draft) => (draft.key === key ? { ...draft, label: label.slice(0, MAX_LABEL) } : draft))
-
 export const removeDraft = (drafts: DraftPack[], key: string): DraftPack[] => drafts.filter((draft) => draft.key !== key)
 
-// Un paquete sin comida con lo que sobra (solo si sobra al menos `SPARE_MIN_G`).
-export function addFreeDraft(drafts: DraftPack[], bought: number): DraftPack[] {
+// Qué pasa con lo que sobra (issue 420), un solo mecanismo y siempre a la vista: poco → se pregunta («Repartirlos» o
+// «Paquete de restos»); demasiado para repartirlo → paquete «Restos» directamente. Con un peso sin escribir, o de más,
+// no se dice nada. Con un «Restos» ya guardado siempre se pregunta: engordarlo solo pisaría el peso que se escribe.
+export type Spare = { kind: 'none' } | { kind: 'ask'; grams: number } | { kind: 'pack'; grams: number }
+
+export function spareOf(drafts: DraftPack[], bought: number): Spare {
+  const grams = spareGrams(drafts, bought)
+  if (drafts.length === 0 || hasInvalidWeight(drafts) || grams < SPARE_NOISE_G) return { kind: 'none' }
+  return { kind: drafts.some(isSparePack) || grams <= SPREAD_SHARE * packedGrams(drafts) ? 'ask' : 'pack', grams }
+}
+
+export const isSparePack = (draft: DraftPack): boolean => draft.proposal === null && draft.label === SPARE_LABEL
+
+// Todo lo que sobra, a un paquete «Restos»: al que ya haya o a uno nuevo.
+export function addSparePack(drafts: DraftPack[], bought: number): DraftPack[] {
   const spare = spareGrams(drafts, bought)
-  if (spare < SPARE_MIN_G) return drafts
+  if (spare <= 0) return drafts
+  const existing = drafts.find(isSparePack)
+  if (existing) return setGrams(drafts, existing.key, String(round2((gramsOf(existing) ?? 0) + spare)))
   const last = drafts.reduce((max, draft) => (draft.key.startsWith(FREE_PREFIX) ? Math.max(max, Number(draft.key.slice(FREE_PREFIX.length))) : max), 0)
-  return [...drafts, { key: `${FREE_PREFIX}${last + 1}`, proposal: null, grams: String(Math.floor(spare)), label: '' }]
+  return [...drafts, { key: `${FREE_PREFIX}${last + 1}`, proposal: null, grams: String(spare), label: SPARE_LABEL }]
+}
+
+// Reparte lo que sobra en proporción al peso de cada paquete (sin contar el de restos), en gramos enteros; el pico va al
+// último.
+export function spreadSpare(drafts: DraftPack[], bought: number): DraftPack[] {
+  const spare = spareGrams(drafts, bought)
+  const others = drafts.filter((draft) => !isSparePack(draft))
+  const targets = others.length > 0 ? others : drafts
+  const packed = packedGrams(targets)
+  if (spare <= 0 || packed <= 0) return drafts
+  let left = spare
+  return drafts.map((draft) => {
+    if (!targets.includes(draft)) return draft
+    const grams = gramsOf(draft) ?? 0
+    const extra = draft === targets[targets.length - 1] ? left : Math.min(left, Math.round((spare * grams) / packed))
+    left = round2(left - extra)
+    return { ...draft, grams: String(round2(grams + extra)) }
+  })
+}
+
+// Los paquetes que se ven: con demasiado de sobra, «Restos» ya sale hecho.
+export const visibleDrafts = (drafts: DraftPack[], bought: number): DraftPack[] =>
+  spareOf(drafts, bought).kind === 'pack' ? addSparePack(drafts, bought) : drafts
+
+// Los que se guardan: sin contestar, lo que sobra va a su paquete de restos; un gramo suelto, al último.
+export function draftsToSave(drafts: DraftPack[], bought: number): DraftPack[] {
+  if (drafts.length === 0 || hasInvalidWeight(drafts)) return drafts
+  return spareOf(drafts, bought).kind === 'none' ? spreadSpareToLast(drafts, bought) : addSparePack(drafts, bought)
+}
+
+function spreadSpareToLast(drafts: DraftPack[], bought: number): DraftPack[] {
+  const spare = spareGrams(drafts, bought)
+  const last = drafts[drafts.length - 1]
+  return spare > 0 ? setGrams(drafts, last.key, String(round2((gramsOf(last) ?? 0) + spare))) : drafts
 }
 
 // Los `count` números más bajos libres entre los que ya tienen los envases del congelador: el mismo reparto que hace
@@ -105,6 +153,6 @@ export function toPackInputs(drafts: DraftPack[]): StockPackInput[] {
     grams: gramsOf(draft) ?? 0,
     mealDate: draft.proposal?.mealDate ?? null,
     meal: draft.proposal?.meal ?? null,
-    cut: draft.proposal ? draft.proposal.cut : draft.label.trim() || null,
+    cut: draft.proposal ? draft.proposal.cut : draft.label || null,
   }))
 }

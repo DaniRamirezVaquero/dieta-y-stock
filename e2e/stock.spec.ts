@@ -10,9 +10,8 @@ const section = (page: Page, title: string) =>
 // De la lista de Stock a la ficha del envase: la fila del alimento lleva a su ficha y de ahí se elige el envase.
 async function openFirstItem(page: Page, name: RegExp) {
   await page.getByRole('link', { name }).first().click()
-  await page.locator('li[data-pack]').first().getByRole('link').click()
-  // La ficha del envase: la del alimento también tiene «Mover a», así que se espera a lo que solo está allí.
-  await expect(page.getByRole('button', { name: 'Desechar' })).toBeVisible()
+  // Con un solo envase su tarjeta, con las cuatro acciones, ya está desplegada.
+  await expect(page.getByRole('button', { name: 'Corregir' })).toBeVisible()
 }
 
 async function takeShots(page: Page, name: string, scheme: string) {
@@ -62,38 +61,37 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await takeShots(page, 'stock-buscar', scheme)
   await page.getByRole('searchbox', { name: '¿Tengo…?' }).fill('kiwi')
   await expect(page.getByText('No tienes «kiwi».')).toBeVisible()
-  await page.getByRole('button', { name: 'Vaciar la búsqueda' }).click()
+  await page.getByRole('button', { name: 'Cancelar' }).click()
 
   // 3. Mover al congelador y volver a la nevera
   await openFirstItem(page, /Pechuga de pollo/)
   await expect(page.getByRole('heading', { name: 'Pechuga de pollo', level: 1 })).toBeVisible()
   await takeShots(page, 'envase', scheme)
-  await page.getByRole('button', { name: 'Congelador' }).click()
-  await expect(page.getByText('500 g · Congelador')).toBeVisible()
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  await page.getByRole('button', { name: 'Mover todo al congelador' }).click()
+  await expect(page.getByText('En el congelador')).toBeVisible()
   await page.goto('/stock')
   await expect(page.getByText('No hay nada en la nevera.')).toBeVisible()
   await page.getByRole('button', { name: 'Congelador' }).click()
-  await expect(page.getByRole('link', { name: /Pechuga de pollo/ })).toBeVisible()
   await openFirstItem(page, /Pechuga de pollo/)
-  await page.getByRole('button', { name: 'Nevera' }).click()
-  await expect(page.getByText('500 g · Nevera')).toBeVisible()
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  await page.getByRole('button', { name: 'Mover todo a la nevera' }).click()
+  await expect(page.getByText('En la nevera')).toBeVisible()
 
-  // 4. Marcar abierto
-  await page.getByRole('button', { name: 'Marcar abierto' }).click()
-  await expect(page.getByText('Abierto hoy').first()).toBeVisible()
-
-  // 5. Cantidad que queda
-  await page.getByLabel('Cantidad que queda (g)').fill('200')
+  // 4 y 5. «Corregir»: abierto y lo que queda, con un solo «Guardar»
+  await page.getByRole('button', { name: 'Corregir' }).click()
+  await page.getByLabel('Quedan (g)').fill('200')
+  await page.getByRole('button', { name: 'Abierto', exact: true }).click()
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
-  await expect(page.getByText('200 g · Nevera')).toBeVisible()
+  await expect(page.getByText('Abierto hoy').first()).toBeVisible()
+  await expect(page.getByTestId('food-total')).toContainText('200 g')
 
-  // «He usado» desde la ficha del alimento: sale de ese envase
-  await page.goto('/stock')
-  await page.getByRole('link', { name: /Pechuga de pollo/ }).click()
-  await page.getByLabel('Cantidad usada de este envase (g)').fill('50')
+  // «Usar» una parte: sale de ese envase
   await page.getByRole('button', { name: 'Usar', exact: true }).click()
+  await page.getByLabel('Cantidad usada (g)').fill('50')
+  await page.getByRole('button', { name: 'Usar 50 g' }).click()
   await expect(page.getByText('Usados 50 g de pechuga de pollo. Quedan 150 g en ese envase.')).toBeVisible()
-  await expect(page.getByText('150 g').first()).toBeVisible()
+  await expect(page.getByTestId('food-total')).toContainText('150 g')
   await takeShots(page, 'ficha-usar', scheme)
 
   // 6. Plato preparado en el congelador
@@ -162,13 +160,16 @@ test('stock: añadir, mover, abrir, ajustar, platos preparados, avisos y desecha
   await expect(prepared.first()).toBeVisible()
   await takeShots(page, 'hoy-aviso-plato', scheme)
 
-  // 8. Desechar: desaparece
+  // 8. Tirar, deshacer y volver a tirar
   await page.goto('/stock')
   await openFirstItem(page, /Pechuga de pollo/)
-  await page.getByRole('button', { name: 'Desechar' }).click()
-  await page.getByRole('button', { name: 'Desechar' }).first().click()
-  // Se llegó desde la ficha del alimento: se vuelve a ella, ya vacía.
-  await expect(page).toHaveURL(/\/stock\/alimento\//)
+  await page.getByRole('button', { name: 'Tirar', exact: true }).click()
+  await page.getByRole('button', { name: 'Tirar 150 g de la nevera' }).click()
+  await expect(page.getByText('No queda nada en casa')).toBeVisible()
+  await page.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(page.getByTestId('food-total')).toContainText('150 g')
+  await page.getByRole('button', { name: 'Tirar', exact: true }).click()
+  await page.getByRole('button', { name: 'Tirar 150 g de la nevera' }).click()
   await expect(page.getByText('No queda nada en casa')).toBeVisible()
   await page.goto('/stock')
   await expect(page.getByRole('heading', { name: 'Stock', level: 1 })).toBeVisible()
@@ -227,7 +228,8 @@ test('revisar la despensa: bajar, «Se acabó» y guardar sin entrar en ninguna 
     await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
   }
 
-  await page.getByRole('link', { name: 'Repasar el stock' }).click()
+  await page.getByRole('button', { name: 'Más acciones de Stock' }).click()
+  await page.getByRole('menuitem', { name: /Repasar/ }).click()
   await expect(page.getByRole('heading', { name: 'Repasar el stock', level: 1 })).toBeVisible()
   const row = (name: string) => page.locator('li').filter({ hasText: name })
   await expect(page.getByRole('button', { name: /^Guardar/ })).toHaveCount(0)

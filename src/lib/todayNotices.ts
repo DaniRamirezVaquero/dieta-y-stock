@@ -5,12 +5,13 @@ import { formatDecimal } from '@/lib/decimal'
 import { MEAL_ORDER, mealWithArticle, type MealType } from '@/lib/dietLabels'
 import { missingFragment, missingListPath, type MissingShopping } from '@/lib/missingShopping'
 import { targetFit } from '@/lib/targetTolerance'
+import { thawGrams } from '@/lib/thawAmount'
 import { thawHeadline, type ThawReminder } from '@/lib/thawReminders'
 import { pendingPath, type DayScope } from '@/routes/paths'
 
 // Los avisos de «Hoy», uno por asunto y por orden de urgencia. Puro.
 
-export type NoticeKind = 'thaw' | 'missing' | 'excess' | 'protein' | 'shake' | 'meals'
+export type NoticeKind = 'thaw' | 'missing' | 'excess' | 'protein' | 'shake' | 'meals' | 'scraps'
 
 // A dónde lleva: a otra pantalla, a la propuesta de aligerar o a una tarjeta de comida de esta.
 export type NoticeTarget = { type: 'path'; to: string } | { type: 'compensation' } | { type: 'meal'; meal: MealType }
@@ -32,6 +33,8 @@ type Input = {
   // Ya filtrados por lo que se ve y lo que pide atención (`shownWarnings`, `needsAttention`).
   warnings: DayWarning[]
   mealCount: number
+  // Nombre de cada resto por revisar (issue 420), el más antiguo primero.
+  scraps?: string[]
   selfId: string | null
   today: string
   scope: DayScope
@@ -43,7 +46,17 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 const list = (items: string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items.at(-1)}`)
 
-// «Para el almuerzo y la cena de hoy», «…de hoy, y el desayuno de mañana».
+// Cuánto sacar de cada cosa: «300 g» si solo hay una (su nombre ya está en el título), «Pechuga 300 g, merluza 150 g
+// y 1 más» si hay varias. Vacío si no se sabe ninguna cantidad.
+function thawAmounts(thaw: ThawReminder[]): string {
+  const items = thaw.map((reminder) => ({ name: reminder.name, grams: thawGrams(reminder) }))
+  if (items.every((item) => item.grams === null)) return ''
+  const gramsText = (grams: number) => `${formatDecimal(grams, 0)} g`
+  if (items.length === 1) return gramsText(items[0].grams!)
+  return namesList(items.map((item) => (item.grams === null ? item.name : `${item.name} ${gramsText(item.grams)}`)))
+}
+
+// «Para el almuerzo y la cena de hoy», «…de hoy, y el desayuno de mañana», con las cantidades delante.
 function thawDetail(thaw: ThawReminder[], today: string): string {
   const days = [
     { when: 'hoy', reminders: thaw.filter((item) => item.date === today) },
@@ -53,10 +66,13 @@ function thawDetail(thaw: ThawReminder[], today: string): string {
     const meals = MEAL_ORDER.filter((meal) => reminders.some((item) => item.meal === meal))
     return meals.length > 0 ? [`${list(meals.map(mealWithArticle))} de ${when}`] : []
   })
-  return `Para ${parts.join(', y ')}`
+  const when = `para ${parts.join(', y ')}`
+  const amounts = thawAmounts(thaw)
+  return amounts ? `${amounts} · ${when}` : capitalize(when)
 }
 
-function missingNames(names: string[]): string {
+// «Leche, huevos y 2 más».
+function namesList(names: string[]): string {
   const shown = names.slice(0, NAMED_MISSING).map((name, index) => (index === 0 ? capitalize(name) : lowerFirst(name)))
   const rest = names.length - shown.length
   return rest > 0 ? `${shown.join(', ')} y ${rest} más` : list(shown)
@@ -68,7 +84,7 @@ function missingNotice(missing: MissingShopping, today: string): TodayNotice[] {
   const title = missingFragment(items.length, onToday ? 'hoy' : 'mañana')
   if (title === null) return []
   const later = onToday ? missing.tomorrow.length : 0
-  const names = missingNames(items.map((item) => item.name))
+  const names = namesList(items.map((item) => item.name))
   const also = later > 0 ? ` · mañana, ${later === 1 ? '1 cosa' : `${later} cosas`}` : ''
   const to = missingListPath(missing, today)
   return [{ key: 'missing', level: 'attention', kind: 'missing', title: capitalize(title), detail: `${names}${also}`, target: { type: 'path', to } }]
@@ -102,7 +118,7 @@ function warningNotice(warning: DayWarning, selfId: string | null, scope: DaySco
   return { ...base, kind: 'shake', title: shakeTitle(self, warning.name), detail: capitalize(shakeReason(warning, true)), target: toPending }
 }
 
-export function todayNotices({ thaw, missing, offer, warnings, mealCount, selfId, today, scope }: Input): TodayNotice[] {
+export function todayNotices({ thaw, missing, offer, warnings, mealCount, scraps = [], selfId, today, scope }: Input): TodayNotice[] {
   const pending = pendingPath(scope)
   // El batido de quien ya sale por la proteína no se repite: es su causa, y «Pendientes» lo explica.
   const short = new Set(warnings.filter((warning) => warning.kind !== 'shake').map((warning) => warning.userId))
@@ -135,6 +151,19 @@ export function todayNotices({ thaw, missing, offer, warnings, mealCount, selfId
           },
         ]
       : []
+  const leftovers: TodayNotice[] =
+    scraps.length > 0
+      ? [
+          {
+            key: 'scraps',
+            level: 'note',
+            kind: 'scraps',
+            title: `${scraps.length} ${scraps.length === 1 ? 'resto' : 'restos'} por revisar`,
+            detail: scraps.length > 1 ? `${scraps[0]} y ${scraps.length - 1} más` : scraps[0],
+            target: { type: 'path', to: `${pending}#pending-scraps` },
+          },
+        ]
+      : []
   return [
     ...thawed,
     ...missingNotice(missing, today),
@@ -143,5 +172,6 @@ export function todayNotices({ thaw, missing, offer, warnings, mealCount, selfId
       .filter((warning) => warning.kind !== 'shake' || !short.has(warning.userId))
       .map((warning) => warningNotice(warning, selfId, scope)),
     ...meals,
+    ...leftovers,
   ]
 }

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { PageHeader } from '@/components/PageHeader'
+import { slideIn } from '@/components/motion'
+import { useSlideDirection } from '@/components/slideDirection'
 import { useAutoImport } from '@/import/useAutoImport'
 import { ImportDietSkeleton } from '@/components/screenSkeletons'
 import { todayISO } from '@/lib/dates'
@@ -37,6 +39,7 @@ import { UploadCard } from './import/UploadCard'
 import { PROBLEMS_PANEL_ID } from './import/ProblemsPanel'
 import { ReviewStep } from './import/ReviewStep'
 import { useFoodDataCard } from './import/useFoodDataCard'
+import { useHiddenChoices } from './import/useHiddenChoices'
 
 // Lo pegado sobrevive a salir de la pantalla y a cerrar la app (p. ej. al ir a Alimentos) hasta que se guarda la dieta;
 // el borrador de la revisión se guarda aparte (`dietImportDraftStore`) y se ofrece retomarlo.
@@ -61,6 +64,9 @@ function storeText(text: string) {
 const LOAD_ERROR = 'No hemos podido preparar la importación. Vuelve a intentarlo en un momento.'
 
 type View = { kind: 'paste' } | { kind: 'review' } | { kind: 'dish'; id: string } | { kind: 'food'; id: string }
+// Lo hondo que está cada paso: avanzar entra por la derecha y volver, por la izquierda.
+const STEP_DEPTH: Record<View['kind'], number> = { paste: 0, review: 1, dish: 2, food: 2 }
+
 type Loaded = { catalog: Catalog; diets: DietSummary[]; latestDrink: LatestDrink | null }
 
 // El catálogo con el que se importa lleva los genéricos de grupo. En uno vacío no se crean: taparían la tarjeta del
@@ -115,6 +121,7 @@ export function ImportDietPage() {
   const [starterError, setStarterError] = useState<string | null>(null)
   const [starterStored, setStarterStored] = useState(false)
   const { state: importState, consume } = useAutoImport()
+  const stepDirection = useSlideDirection(STEP_DEPTH[view.kind])
   // Abre la revisión con un borrador recién hecho del texto: lo que cambie después son cambios de la persona.
   const openReview = useCallback((next: ImportDraft) => {
     setError(null)
@@ -126,6 +133,7 @@ export function ImportDietPage() {
     setError(null)
     setDraft(next)
   })
+  const hiddenChoices = useHiddenChoices(householdId, draft, loaded?.diets ?? [])
 
   useEffect(() => {
     if (!householdId) return
@@ -359,18 +367,20 @@ export function ImportDietPage() {
     const dish = draft.newDishes.find((candidate) => candidate.draft.id === view.id)
     if (dish) {
       return (
-        <NewDishEditor
-          key={view.id}
-          dish={dish}
-          foods={allFoods(draft, catalog)}
-          catalogDishes={catalog.dishes}
-          newDishes={draft.newDishes}
-          onDone={replaceDish}
-          onUseOther={(targetId) => swapDish(dish.draft.id, targetId)}
-          onUndoOther={() => setDraft((current) => current && undoOtherDish(current, dish.draft.id))}
-          onCreateFood={addNewFood}
-          onCancel={backToReview}
-        />
+        <div key={view.id} className={slideIn(stepDirection)}>
+          <NewDishEditor
+            key={view.id}
+            dish={dish}
+            foods={allFoods(draft, catalog)}
+            catalogDishes={catalog.dishes}
+            newDishes={draft.newDishes}
+            onDone={replaceDish}
+            onUseOther={(targetId) => swapDish(dish.draft.id, targetId)}
+            onUndoOther={() => setDraft((current) => current && undoOtherDish(current, dish.draft.id))}
+            onCreateFood={addNewFood}
+            onCancel={backToReview}
+          />
+        </div>
       )
     }
   }
@@ -378,92 +388,99 @@ export function ImportDietPage() {
     const food = draft.newFoods.find((candidate) => candidate.id === view.id)
     if (food) {
       return (
-        <NewFoodEditor
-          key={view.id}
-          food={food}
-          catalogFoods={catalog.foods}
-          newFoods={draft.newFoods}
-          onDone={replaceFood}
-          onUseOther={(targetId) => swapFood(food.id, targetId)}
-          onUndoOther={() => setDraft((current) => current && undoOtherFood(current, food.id, catalog))}
-          onCancel={backToReview}
-        />
+        <div key={view.id} className={slideIn(stepDirection)}>
+          <NewFoodEditor
+            key={view.id}
+            food={food}
+            catalogFoods={catalog.foods}
+            newFoods={draft.newFoods}
+            onDone={replaceFood}
+            onUseOther={(targetId) => swapFood(food.id, targetId)}
+            onUndoOther={() => setDraft((current) => current && undoOtherFood(current, food.id, catalog))}
+            onCancel={backToReview}
+          />
+        </div>
       )
     }
   }
   if (view.kind !== 'paste' && draft) {
     return (
-      <ReviewStep
-        draft={draft}
-        catalog={catalog}
-        diets={diets}
-        onChange={(next) => {
-          setError(null)
-          setDraft(next)
-        }}
-        focusId={returnId}
-        foodData={foodData}
-        onEditDish={(id) => {
-          setReturnId(id)
-          setView({ kind: 'dish', id })
-        }}
-        onEditFood={(id) => {
-          setReturnId(id)
-          setView({ kind: 'food', id })
-        }}
-        dirty={edited}
-        onBack={() => {
-          setReturnId(null)
-          clearStoredDraft()
-          setView({ kind: 'paste' })
-        }}
-        onSave={() => void handleSave('choose')}
-        onSaveProposed={() => void handleSave('propose')}
-        saving={saving}
-        savingMode={savingMode}
-        error={error}
-        errorId={errorId}
-        notice={
-          catalog.foods.length === 0 && (
-            <StarterCatalogCard
-              label="Cargar y volver a emparejar"
-              hint={REMATCH_HINT}
-              loading={loadingStarter}
-              error={starterError}
-              onLoad={() => void handleLoadStarter(true)}
-            />
-          )
-        }
-      />
+      <div key="review" className={slideIn(stepDirection)}>
+        <ReviewStep
+          draft={draft}
+          catalog={catalog}
+          diets={diets}
+          hiddenChoices={hiddenChoices}
+          onChange={(next) => {
+            setError(null)
+            setDraft(next)
+          }}
+          focusId={returnId}
+          foodData={foodData}
+          onEditDish={(id) => {
+            setReturnId(id)
+            setView({ kind: 'dish', id })
+          }}
+          onEditFood={(id) => {
+            setReturnId(id)
+            setView({ kind: 'food', id })
+          }}
+          dirty={edited}
+          onBack={() => {
+            setReturnId(null)
+            clearStoredDraft()
+            setView({ kind: 'paste' })
+          }}
+          onSave={() => void handleSave('choose')}
+          onSaveProposed={() => void handleSave('propose')}
+          saving={saving}
+          savingMode={savingMode}
+          error={error}
+          errorId={errorId}
+          notice={
+            catalog.foods.length === 0 && (
+              <StarterCatalogCard
+                label="Cargar y volver a emparejar"
+                hint={REMATCH_HINT}
+                loading={loadingStarter}
+                error={starterError}
+                onLoad={() => void handleLoadStarter(true)}
+              />
+            )
+          }
+        />
+      </div>
     )
   }
 
   return (
-    <PasteStep
-      resume={
-        <>
-          {agentDraft && <AgentDraftCard createdAt={agentDraft.createdAt} onReview={handleAgentReview} onDiscard={handleAgentDiscard} />}
-          {resumable && <ResumeDraftCard savedAt={resumable.savedAt} onResume={handleResume} onDiscard={handleDiscardResumable} />}
-        </>
-      }
-      catalogNotice={
-        catalog.foods.length === 0 && (
-          <StarterCatalogCard
-            label="Cargar alimentos y platos"
-            loading={loadingStarter}
-            error={starterError}
-            onLoad={() => void handleLoadStarter(false)}
-          />
-        )
-      }
-      upload={<UploadCard catalog={catalog} onJsonFile={handleJsonFile} />}
-      text={text}
-      onTextChange={handleTextChange}
-      prompt={prompt}
-      status={jsonStatus}
-      onReview={handleReview}
-      open={pasteOpen}
-      onToggle={() => setPasteOpen((current) => !current)}
-    />
+    <div key="paste" className={slideIn(stepDirection)}>
+      <PasteStep
+        resume={
+          <>
+            {agentDraft && <AgentDraftCard createdAt={agentDraft.createdAt} onReview={handleAgentReview} onDiscard={handleAgentDiscard} />}
+            {resumable && <ResumeDraftCard savedAt={resumable.savedAt} onResume={handleResume} onDiscard={handleDiscardResumable} />}
+          </>
+        }
+        catalogNotice={
+          catalog.foods.length === 0 && (
+            <StarterCatalogCard
+              label="Cargar alimentos y platos"
+              loading={loadingStarter}
+              error={starterError}
+              onLoad={() => void handleLoadStarter(false)}
+            />
+          )
+        }
+        upload={<UploadCard catalog={catalog} onJsonFile={handleJsonFile} />}
+        text={text}
+        onTextChange={handleTextChange}
+        prompt={prompt}
+        status={jsonStatus}
+        onReview={handleReview}
+        open={pasteOpen}
+        onToggle={() => setPasteOpen((current) => !current)}
+      />
+    </div>
   )
 }

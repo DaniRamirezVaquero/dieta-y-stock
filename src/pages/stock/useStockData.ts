@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LOAD_FAILED } from '@/lib/catalogErrors'
 import { fetchDishes, type Dish } from '@/lib/dishes'
+import { matchFoods } from '@/lib/foodAppearances'
 import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
 import { fetchFoods, type Food } from '@/lib/foods'
 import { fetchStock, type StockItem } from '@/lib/stock'
@@ -86,4 +87,12 @@ export function useStockData(householdId: string | null, { live = false } = {}):
 export function stockItemName(item: StockItem, data: StockData): string {
   const source = item.foodId === null ? data.dishes.get(item.dishId ?? '') : data.foods.get(item.foodId)
   return source?.name ?? 'Ya no existe'
+}
+
+const COLLATOR = new Intl.Collator('es')
+
+// Los productos de casa (los que no son comida), por nombre y filtrados por lo escrito.
+export function householdProducts(data: StockData, query: string): Food[] {
+  const all = [...data.foods.values()].filter((food) => food.household).sort((a, b) => COLLATOR.compare(a.name, b.name))
+  return query === '' ? all : matchFoods(all, query)
 }

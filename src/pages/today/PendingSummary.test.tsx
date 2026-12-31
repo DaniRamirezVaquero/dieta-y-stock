@@ -1,5 +1,6 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Compensation } from '@/lib/compensation'
@@ -8,6 +9,8 @@ import type { MissingItem, MissingShopping } from '@/lib/missingShopping'
 import type { PendingMeal } from '@/lib/pendingMeals'
 import type { ThawReminder } from '@/lib/thawReminders'
 import { PendingSummary } from './PendingSummary'
+import { useMissingShopping } from './useMissingShopping'
+import { usePendingMeals } from './usePendingMeals'
 
 const mocks = vi.hoisted(() => ({ fetchPendingMeals: vi.fn(), fetchMissingShopping: vi.fn() }))
 vi.mock('@/lib/pendingMeals', async (importOriginal) => ({
@@ -48,6 +51,13 @@ type Extra = {
   today?: string
 }
 
+// Como en «Hoy»: la página carga las comidas pendientes y lo que falta comprar y se las da a la lista.
+function Loaded({ reloadKey, today, userId, ...rest }: Omit<ComponentProps<typeof PendingSummary>, 'meals' | 'missing'> & { reloadKey: number }) {
+  const meals = usePendingMeals('h1', today, reloadKey)
+  const { missing } = useMissingShopping('h1', today, userId, reloadKey)
+  return <PendingSummary {...rest} today={today} userId={userId} meals={meals} missing={missing} />
+}
+
 const onLighten = vi.fn()
 const onMeal = vi.fn()
 
@@ -57,8 +67,7 @@ function setup(pending: PendingMeal[] | null, thaw: ThawReminder[], extra: Extra
   mocks.fetchMissingShopping.mockResolvedValue({ data: missing, error: null })
   const ui = (key: number) => (
     <MemoryRouter>
-      <PendingSummary
-        householdId="h1"
+      <Loaded
         today={today}
         thaw={thaw}
         warnings={warnings}
@@ -114,6 +123,18 @@ describe('PendingSummary', () => {
     setup([meal('2026-11-12'), meal('2026-11-11')], thawOf('Salmón'))
     expect(await screen.findByRole('link', { name: '2 comidas por confirmar De días anteriores' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^Ver los/ })).not.toBeInTheDocument()
+  })
+
+  it('dice cuánto sacar de cada cosa, y sin repetir el nombre si es una (#314)', async () => {
+    const food = (name: string, grams: number): ThawReminder => ({
+      ...thawOf(name)[0], kind: 'food', missingGrams: grams,
+      freezerItems: [{ id: name, foodId: name, dishId: null, location: 'freezer', openedOn: null, listWeek: null, createdAt: '2026-11-01T10:00:00Z', quantity: 900 }],
+    })
+    setup(null, [food('Pechuga', 300), food('Merluza', 150), food('Lomo', 200)])
+    expect(await rows()).toEqual(['Descongela pechuga y 2 más Pechuga 300 g, merluza 150 g y 1 más · para el almuerzo de hoy'])
+    cleanup()
+    setup(null, [food('Pechuga', 300)])
+    expect(await rows()).toEqual(['Descongela pechuga 300 g · para el almuerzo de hoy'])
   })
 
   it('cada fila lleva a su arreglo', async () => {

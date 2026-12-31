@@ -1203,6 +1203,29 @@ describe('ShoppingPage editor de la fila', () => {
     expect(mocks.addStock).not.toHaveBeenCalled()
   })
 
+  it('con 0 en el editor, la casilla tampoco compra la cantidad de la lista (issue 308)', async () => {
+    const { user } = setup()
+    await screen.findByRole('heading', { name: 'Carnicería' })
+    await openAdjust(user, 'Pechuga de pollo')
+    await user.clear(screen.getByLabelText('Cantidad'))
+    await user.type(screen.getByLabelText('Cantidad'), '0')
+    await user.click(screen.getByRole('checkbox', { name: /Pechuga de pollo/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('mayor que 0')
+    expect(screen.getByRole('checkbox', { name: /Pechuga de pollo/ })).not.toBeChecked()
+    expect(mocks.addStock).not.toHaveBeenCalled()
+  })
+
+  it('con el editor abierto, la casilla compra lo escrito (issue 308)', async () => {
+    const { user } = setup()
+    await screen.findByRole('heading', { name: 'Carnicería' })
+    await openAdjust(user, 'Pechuga de pollo')
+    await user.clear(screen.getByLabelText('Cantidad'))
+    await user.type(screen.getByLabelText('Cantidad'), '2')
+    await user.click(screen.getByRole('checkbox', { name: /Pechuga de pollo/ }))
+    await waitFor(() => expect(mocks.addStock).toHaveBeenCalledTimes(1))
+    expect(mocks.addStock.mock.calls[0][1]).toMatchObject({ kind: 'purchase', quantity: 2 })
+  })
+
   it('el botón informa de si el editor está desplegado', async () => {
     const { user } = setup()
     await screen.findByRole('heading', { name: 'Carnicería' })
@@ -1522,6 +1545,7 @@ describe('ShoppingPage productos de la casa', () => {
     await user.click(await screen.findByRole('button', { name: /Papel higiénico doble rollo/ }))
     await user.click(screen.getByRole('button', { name: 'Añadir a la lista' }))
 
+    expect(mocks.searchMercadonaProducts).toHaveBeenCalledWith('papel', 'all')
     expect(mocks.createHouseholdItem).toHaveBeenCalledWith('h1', {
       name: 'Papel higiénico doble rollo',
       unit: 'pack',
@@ -1961,6 +1985,24 @@ describe('ShoppingPage comida añadida a mano', () => {
     expect(within(sheet).queryByRole('button', { name: /a mano/ })).not.toBeInTheDocument()
     await user.type(within(sheet).getByRole('searchbox', { name: 'Buscar' }), 'agua')
     expect(within(sheet).getByRole('button', { name: /^Crear «agua» a mano/ })).toBeInTheDocument()
+  })
+
+  it('si ya tienes algo con ese nombre no ofrece «Crear a mano» y sale el primero (issue 311)', async () => {
+    mocks.searchMercadonaProducts.mockResolvedValue(ok([]))
+    const { user } = setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Añadir a la lista' }))
+    const sheet = screen.getByRole('dialog')
+    const box = within(sheet).getByRole('searchbox', { name: 'Buscar' })
+    // En plural y con la cantidad delante sigue siendo el mismo alimento.
+    await user.type(box, '2 packs de zanahorias')
+    expect(within(sheet).getByRole('button', { name: 'Elegir Zanahoria' })).toBeInTheDocument()
+    expect(within(sheet).queryByRole('button', { name: /a mano/ })).not.toBeInTheDocument()
+
+    // Con un nombre solo parecido el botón sigue.
+    await user.clear(box)
+    await user.type(box, 'zana')
+    expect(within(sheet).getByRole('button', { name: /^Crear «zana» a mano/ })).toBeInTheDocument()
   })
 
   it('marcar un extra «a gusto» pide la cantidad en vez de inventar 10 g en stock (issue 305)', async () => {

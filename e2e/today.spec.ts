@@ -78,7 +78,8 @@ async function takeShots(page: Page, date: string) {
     await expect(page.getByRole('heading', { name: 'Lentejas con verduras y pollo' })).toBeVisible()
     await page.screenshot({ path: `${SHOTS_DIR}/hoy-${scheme}.png`, fullPage: true })
     await page.goto(`/ficha/${date}/lunch`)
-    await expect(page.getByRole('heading', { name: 'Reparto de la olla' })).toBeVisible()
+    await page.getByRole('button', { name: 'Cómo repartirlo' }).click()
+    await expect(page.getByText('Repite hasta terminar de servir.')).toBeVisible()
     await page.screenshot({ path: `${SHOTS_DIR}/ficha-${scheme}.png`, fullPage: true })
     await page.goto('/mas')
     await page.getByRole('link', { name: 'Perfil de Laura' }).click()
@@ -184,12 +185,12 @@ test('Hoy reparte los gramos entre los dos, añade el batido solo a Daniel y abr
   const lunch = mealCard(page, 'Lentejas con verduras y pollo')
   await lunch.getByRole('link', { name: 'Ver ficha' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Lentejas con verduras y pollo' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Reparto de la olla' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Pasos' })).toBeVisible()
+  // «Cómo repartirlo» llega plegado; unas lentejas abren en cucharones.
+  await page.getByRole('button', { name: 'Cómo repartirlo' }).click()
+  await expect(page.getByRole('button', { name: 'Cucharones', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel('Peso de la comida cocinada, sin la olla (g)').fill('1800')
-  const pot = page.getByRole('heading', { name: 'Reparto de la olla' }).locator('xpath=..')
-  await expect(pot).toContainText('%')
-  await expect(pot.locator('li .text-quantity span').first()).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Gramos para cada uno' }).getByRole('listitem')).toHaveCount(2)
 
   // Desde «Mi día» confirma lo suyo y, con la casilla, no queda nada de esa comida para Daniel
   await page.goto('/')

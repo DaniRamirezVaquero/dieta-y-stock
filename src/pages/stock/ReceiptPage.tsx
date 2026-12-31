@@ -118,7 +118,8 @@ export function ReceiptPage() {
       const known = new Set(loaded.aliases.map((alias) => alias.alias))
       const fresh = result.data.lines.map((line) => line.description).filter((description) => !known.has(receiptAlias(description)))
       const [proposals, marked] = await Promise.all([
-        suggestMercadonaProducts(fresh),
+        // En un ticket puede venir de todo, también casa: propuestas con ámbito 'all'.
+        suggestMercadonaProducts(fresh, 'all'),
         householdId ? fetchMarkedPurchases(householdId, result.data.purchasedOn) : null,
       ])
       const suggestions = proposals.data ?? NO_SUGGESTIONS

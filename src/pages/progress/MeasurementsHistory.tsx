@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FoldSection } from '@/components/FoldSection'
 import { Button } from '@/components/ui/button'
 import { deleteMeasurement, saveMeasurement, type Measurement, type MeasurementDraft } from '@/lib/profiles'
+import { lastScale } from '@/lib/review'
 import { MeasurementForm } from '@/pages/profile/MeasurementForm'
 import { MeasurementList } from '@/pages/profile/MeasurementList'
 
@@ -51,8 +52,9 @@ export function MeasurementsHistory({ householdId, userId, displayName, today, c
           <MeasurementForm
             key={editor.mode === 'edit' ? editor.measurement.id : 'new'}
             initial={editor.mode === 'edit' ? editor.measurement : null}
-            defaultSource={measurements[0]?.source ?? 'manual'}
+            defaultSource={lastScale(measurements) ?? 'manual'}
             today={today}
+            history={measurements}
             onSubmit={(draft) => handleSubmit(draft, editor.mode === 'edit' ? editor.measurement.id : undefined)}
             onDelete={editor.mode === 'edit' ? () => handleDelete(editor.measurement.id) : undefined}
             onCancel={() => setEditor({ mode: 'closed' })}

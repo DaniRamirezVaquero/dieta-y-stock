@@ -94,6 +94,18 @@ describe('buscar en Mercadona por el MCP', () => {
     expect(empty.aviso).toContain('Sin resultados')
   })
 
+  it('sin ámbito busca comida y con «household» o «all» pasa ese ámbito a la búsqueda', async () => {
+    const scopes: string[] = []
+    const search = async (_q: string, _limit: number, scope: string) => {
+      scopes.push(scope)
+      return [product()]
+    }
+    await searchMercadonaTool({ texto: 'hamburguesa' }, search)
+    await searchMercadonaTool({ texto: 'toallitas bebé', ambito: 'household' }, search)
+    await searchMercadonaTool({ texto: 'lavaparabrisas', ambito: 'all' }, search)
+    expect(scopes).toEqual(['food', 'household', 'all'])
+  })
+
   it('en productos «ud» los gramos quedan sin constar', async () => {
     const out = await searchMercadonaTool({ texto: 'huevos' }, async () => [
       product({ sizeFormat: 'ud', unitSize: 12, drainedWeight: null }),

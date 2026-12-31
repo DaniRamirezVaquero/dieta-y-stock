@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -119,6 +119,7 @@ beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset())
   records = EMPTY
   diets = [weekDiet()]
+  localStorage.clear()
   mocks.useAuth.mockReturnValue({
     status: 'signedIn',
     session: { user: { id: 'u1' } },
@@ -193,6 +194,15 @@ describe('PlanPage carga', () => {
       `/mas/dietas/${diets[0].id}`,
     )
   })
+  it('en otra semana la línea dice su número y no el fin de la de hoy', async () => {
+    diets = [{ ...weekDiet('2026-11-02'), rotationWeeks: 2 }]
+    const { user } = setup()
+    await screen.findByRole('radio', { name: 'Tostada' })
+    await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+    expect(await screen.findByRole('link', { name: /Dieta actual.*semana 2, hasta el 15 de noviembre/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+    expect(await screen.findByRole('link', { name: /Dieta actual.*semana 1$/ })).toBeInTheDocument()
+  })
   it('con 3 días o menos ofrece importar la nueva', async () => {
     vi.setSystemTime(new Date(2026, 10, 5, 12))
     diets = [weekDiet('2026-11-02')]
@@ -200,6 +210,33 @@ describe('PlanPage carga', () => {
     expect(await screen.findByText('La dieta acaba el domingo 8 de noviembre')).toBeInTheDocument()
     expect(screen.getByText(/Quedan 3 días/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Importar dieta' })).toHaveAttribute('href', '/mas/dietas/importar')
+  })
+  it('el aviso cerrado no vuelve, queda «repitiéndose» y sale otra vez con una dieta nueva', async () => {
+    vi.setSystemTime(new Date(2026, 10, 10, 12))
+    const old = weekDiet('2026-11-02')
+    diets = [old]
+    const url = '/plan?semana=2026-11-09'
+    const { user } = setup(url)
+    await user.click(await screen.findByRole('button', { name: 'Cerrar aviso' }))
+    expect(screen.queryByText(/La dieta acabó/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Dieta actual.*semana 1 · repitiéndose/ })).toBeInTheDocument()
+
+    cleanup()
+    setup(url)
+    expect(await screen.findByRole('link', { name: /repitiéndose/ })).toBeInTheDocument()
+    expect(screen.queryByText(/La dieta acabó/)).not.toBeInTheDocument()
+
+    cleanup()
+    diets = [{ ...old, id: 'otra-dieta' }]
+    setup(url)
+    expect(await screen.findByText(/La dieta acabó/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /repitiéndose/ })).not.toBeInTheDocument()
+  })
+  it('cerrar el aviso es de cada persona', async () => {
+    vi.setSystemTime(new Date(2026, 10, 10, 12))
+    localStorage.setItem('taper.dietNotice.u2', diets[0].id)
+    setup('/plan?semana=2026-11-09')
+    expect(await screen.findByText(/La dieta acabó/)).toBeInTheDocument()
   })
   it('avisa si no se puede cargar y deja reintentar', async () => {
     mocks.loadPlanWeek.mockResolvedValueOnce(failed('No se han podido cargar. Inténtalo de nuevo.'))
@@ -397,7 +434,7 @@ describe('PlanPage elegir opción y fuera', () => {
 
 describe('PlanPage opción por persona', () => {
   const lunchCard = async () => cardOf(await screen.findByRole('group', { name: 'Almuerzo del Lunes 2 nov' }))
-  const splitButton = (card: HTMLElement) => within(card).queryByRole('button', { name: 'Distinta para cada uno' })
+  const splitButton = (card: HTMLElement) => within(card).queryByRole('button', { name: 'Elegir una para cada uno' })
   const optionsOf = (card: HTMLElement, name: string) => within(card).getByRole('group', { name: new RegExp(`^Opción de ${name}`) })
   const own = { date: MONDAY, meal: 'lunch' as const, userId: 'u2', optionId: 'o-ensalada' }
 
@@ -508,7 +545,7 @@ describe('PlanPage opción por persona', () => {
     diets = [diet('d', MONDAY, [slot('s-one', 'lunch', null, null, [option('o-solo', 'Solo')])])]
     setup()
     await screen.findAllByText('Solo')
-    expect(screen.queryByRole('button', { name: 'Distinta para cada uno' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Elegir una para cada uno' })).not.toBeInTheDocument()
   })
 
   it('avisa de quién sale de la tanda ese día', async () => {
@@ -980,7 +1017,7 @@ describe('PlanPage «Para toda la semana»', () => {
   const chosenToday: PlanRecords = { ...EMPTY, choices: [{ date: MONDAY, meal: 'breakfast', optionId: 'o-yogur' }] }
   const whole = (user: User) => pickFromMenu(user, MENU, WHOLE)
 
-  it('está en el «⋯» de la tarjeta, junto a «Añadir opción»; no hay botones anchos y la fila inferior solo trae «Distinta para cada uno»', async () => {
+  it('está en el «⋯» de la tarjeta, junto a «Añadir opción»; no hay botones anchos y la fila inferior solo trae «Elegir una para cada uno»', async () => {
     records = chosenToday
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Yogur' })
@@ -995,7 +1032,7 @@ describe('PlanPage «Para toda la semana»', () => {
       'Para toda la semana «Yogur»',
       'Añadir opción',
     ])
-    expect(within(card).getByRole('button', { name: 'Distinta para cada uno' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Elegir una para cada uno' })).toBeInTheDocument()
   })
 
   it('pone la opción en los demás días y lo dice en un aviso flotante con Deshacer', async () => {
@@ -1122,7 +1159,7 @@ describe('PlanPage «Para toda la semana»', () => {
     const { user } = setup()
     await screen.findByRole('radio', { name: 'Tostada' })
     await whole(user)
-    expect(screen.getByText('«Tostada» ya está en los 2 desayunos de la semana que la ofrecen.')).toBeInTheDocument()
+    expect(screen.getByText('«Tostada» ya está en 2 de los 7 desayunos de la semana. Los del mié 4, jue 5, vie 6, sáb 7 y dom 8 no la tienen como opción.')).toBeInTheDocument()
   })
 
   it('si falla lo dice en la comida', async () => {
@@ -1495,7 +1532,7 @@ describe('PlanPage turno de desayunos (fase 33)', () => {
   it('sin elección explica el turno', async () => {
     setup()
     await screen.findByRole('radio', { name: 'Tostada' })
-    expect(screen.getByText('Por turno: hoy toca esta. Si eliges otra, cambia solo este día.')).toBeInTheDocument()
+    expect(screen.getByText('Por turno: toca esta. Si eliges otra, cambia solo este día.')).toBeInTheDocument()
   })
   it('elegida a mano ofrece «Volver al turno» y guarda null', async () => {
     records = { ...EMPTY, choices: [{ date: MONDAY, meal: 'breakfast', optionId: 'o-yogur' }] }
@@ -1536,7 +1573,7 @@ describe('PlanPage cantidades por opción', () => {
     const yogur = within(snack).getByText('Yogur').closest('label')!
     const carrot = within(snack).getByText('Zanahoria').closest('label')!
     await waitFor(() => expect(yogur).toHaveTextContent(/\d+ g proteína · \d+ kcal/))
-    expect(yogur).toHaveTextContent(/Falta Yogur natural/)
+    expect(yogur).toHaveTextContent(/Falta yogur natural/)
     expect(yogur).not.toHaveTextContent('Muy baja')
     expect(carrot).toHaveTextContent('Muy baja en proteína')
     // La muy baja (la del turno de hoy) se puede dejar y la otra elegir, igual que sin avisos.
@@ -1568,11 +1605,36 @@ describe('PlanPage lo terminado (solo lectura)', () => {
     expect(within(card).getByRole('link', { name: /^Corregir lo que comimos/ })).toHaveAttribute('href', '/?comida=breakfast&vista=casa')
   })
 
+  it('«Para toda la semana» desde otro día no cambia la comida de hoy ya confirmada (issue 414)', async () => {
+    withConfirmations([{ date: MONDAY, meal: 'breakfast', missing: [], logs: [log('u1', 420), log('u2', 310)] }])
+    const { user } = setup()
+    await screen.findByText('Confirmada')
+    await user.click(screen.getByRole('button', { name: /^Martes 3 nov/ }))
+    await pickFromMenu(user, /^Más acciones: desayuno del martes 3 nov/, /^Para toda la semana/)
+
+    const changes = [4, 6, 8].map((day) => ({ date: `2026-11-0${day}`, meal: 'breakfast', optionId: 'o-yogur' }))
+    expect(mocks.savePlan).toHaveBeenCalledWith('h1', changes, [])
+    expect(
+      await screen.findByText('«Yogur» en los 6 desayunos de la semana. El de hoy no cambia: ya está confirmado.'),
+    ).toBeInTheDocument()
+  })
+
   it('con solo una persona confirmada la comida sigue abierta', async () => {
     withConfirmations([{ date: MONDAY, meal: 'breakfast', missing: [], logs: [log('u1', 420)] }])
     setup()
     expect(await screen.findByRole('radio', { name: 'Tostada' })).toBeInTheDocument()
     expect(screen.queryByText('Confirmada')).not.toBeInTheDocument()
+  })
+
+  it('si una persona la saltó, la comida abierta lo dice (issue 319)', async () => {
+    withConfirmations([{ date: MONDAY, meal: 'breakfast', missing: [], logs: [{ ...log('u1', 0), status: 'skipped' }] }])
+    const { user } = setup()
+    await screen.findByRole('radio', { name: 'Tostada' })
+    const card = cardFor('Desayuno')
+    expect(card).toHaveTextContent('se la saltó · 0 kcal')
+    // Ya no se le ofrece marcarse fuera de esa comida.
+    await user.click(within(card).getByRole('button', { name: /^Más acciones/ }))
+    expect(screen.getAllByRole('menuitem', { name: /fuera$/ })).toHaveLength(1)
   })
 
   it('un día pasado sin registrar ofrece apuntarlo en Hoy ese día', async () => {

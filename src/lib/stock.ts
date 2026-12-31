@@ -22,6 +22,8 @@ export type StockItem = {
   pack?: PackLabel
   // Descongelado y vuelto a congelar (mejora 88): ya sin glaseado, rinde el 100 %. Ausente en el resto.
   refrozen?: boolean
+  // Día en que salió del congelador (#313): tiene fecha para gastarlo. Ausente en el resto.
+  thawedOn?: string
 }
 
 // Un paquete a crear al entrar un alimento de la carnicería (`add_stock` con `packs`).
@@ -53,6 +55,7 @@ export type WeekPurchase = {
   grams: number
   // Desde cuándo lleva abierto, si lo está: lo abierto y caducado no cuenta como comprado que cubre (como en el aviso).
   openedOn: string | null
+  thawedOn?: string
   touched: boolean
   // Ya se cambió de sitio alguna vez («Dónde guardar» o desde Stock): no hace falta volver a proponérselo.
   moved: boolean
@@ -66,7 +69,7 @@ export type WeekPurchase = {
 // 'consume' = gasto manual (consumido); 'discard' = tirado; 'adjust' = corrección (sube o baja).
 export type StockReason = 'adjust' | 'discard' | 'consume'
 
-const STOCK_COLUMNS = 'id, food_id, dish_id, location, opened_on, list_week, created_at, quantity, pack_no, pack_meal_date, pack_meal, pack_cut, refrozen'
+const STOCK_COLUMNS = 'id, food_id, dish_id, location, opened_on, list_week, created_at, quantity, pack_no, pack_meal_date, pack_meal, pack_cut, refrozen, thawed_on'
 
 // Lo que la RPC espera: snake_case y solo los campos que aplican a cada tipo de entrada.
 function entryPayload(entry: StockEntry) {
@@ -105,6 +108,7 @@ export async function fetchStock(householdId: string): Promise<Result<StockItem[
         ? {}
         : { pack: { no: row.pack_no, mealDate: row.pack_meal_date, meal: row.pack_meal, cut: row.pack_cut } }),
       ...(row.refrozen ? { refrozen: true } : {}),
+      ...(row.thawed_on ? { thawedOn: row.thawed_on } : {}),
     })),
     error: null,
   }
@@ -114,7 +118,7 @@ export async function fetchStock(householdId: string): Promise<Result<StockItem[
 export async function fetchListPurchases(householdId: string, mondays: string[]): Promise<Result<WeekPurchase[]>> {
   const { data, error } = await supabase
     .from('stock_items')
-    .select('id, food_id, list_week, location, created_at, opened_on, pack_no, pack_leftover, stock_movements(kind, delta)')
+    .select('id, food_id, list_week, location, created_at, opened_on, thawed_on, pack_no, pack_leftover, stock_movements(kind, delta)')
     .eq('household_id', householdId)
     .in('list_week', mondays)
     .order('created_at')
@@ -135,6 +139,7 @@ export async function fetchListPurchases(householdId: string, mondays: string[])
           createdAt: row.created_at,
           grams,
           openedOn: row.opened_on,
+          ...(row.thawed_on ? { thawedOn: row.thawed_on } : {}),
           touched: row.opened_on !== null || row.stock_movements.some((movement) => movement.kind !== 'purchase' && movement.kind !== 'move'),
           moved: row.stock_movements.some((movement) => movement.kind === 'move'),
           packed: typeof row.pack_no === 'number',
@@ -203,6 +208,12 @@ export async function moveStockRefrozen(
   return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data, error: null }
 }
 
+// «No está descongelado»: quita la marca de algo que no venía congelado.
+export async function clearStockThawed(householdId: string, itemId: string): Promise<Result<null>> {
+  const { error } = await supabase.rpc('clear_stock_thawed', { hid: householdId, item: itemId })
+  return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data: null, error: null }
+}
+
 // Devuelve el id del envase abierto: otro nuevo si se ha separado de un lote, el mismo si no.
 export async function openStock(householdId: string, itemId: string): Promise<Result<string>> {
   const { data, error } = await supabase.rpc('open_stock', { hid: householdId, item: itemId })
@@ -235,4 +246,25 @@ export async function closeStock(householdId: string, itemId: string): Promise<R
 export async function setStockOpenedOn(householdId: string, itemId: string, openedOn: string): Promise<Result<null>> {
   const { error } = await supabase.rpc('set_stock_opened_on', { hid: householdId, item: itemId, on_date: openedOn })
   return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data: null, error: null }
+}
+
+// Cuánto sale de cada envase.
+export type StockPart = { itemId: string; quantity: number }
+
+const UNDO_TOO_LATE = 'Ese envase ya ha cambiado: no se puede deshacer.'
+
+// «Tirar» o acabar envases, todo o nada. Devuelve los movimientos creados, que es lo que se puede deshacer.
+export async function removeStock(householdId: string, parts: StockPart[], reason: 'discard' | 'consume'): Promise<Result<string[]>> {
+  const { data, error } = await supabase.rpc('remove_stock', {
+    hid: householdId,
+    parts: parts.map(({ itemId, quantity }) => ({ item: itemId, quantity })),
+    reason,
+  })
+  return error ? failure(catalogErrorMessage(error, SAVE_FAILED)) : { data, error: null }
+}
+
+export async function undoRemoveStock(householdId: string, movements: string[]): Promise<Result<null>> {
+  const { error } = await supabase.rpc('undo_remove_stock', { hid: householdId, movements })
+  if (!error) return { data: null, error: null }
+  return failure(error.message.includes('stock_changed') ? UNDO_TOO_LATE : catalogErrorMessage(error, SAVE_FAILED))
 }

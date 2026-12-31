@@ -67,7 +67,7 @@ export async function loadCurrentShopping(owner: Owner, today: string) {
     today,
     marginPct: margin.data ?? SHOPPING_MARGIN_DEFAULT,
   })
-  return { list, foods, monday }
+  return { list, foods, monday, stock: stockData.stock }
 }
 
 export async function readShopping(owner: Owner, filter: ShoppingFilter, today: string) {

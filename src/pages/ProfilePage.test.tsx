@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   fetchMyReader: vi.fn(),
   fetchTargetPeriods: vi.fn(),
   saveKcalCorrection: vi.fn(),
+  setProgressSharing: vi.fn(),
+  restoreKcalCorrection: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -38,6 +40,7 @@ vi.mock('@/lib/activity', async (importOriginal) => ({
 vi.mock('@/lib/household', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/household')>()),
   fetchMembers: mocks.fetchMembers,
+  setProgressSharing: mocks.setProgressSharing,
 }))
 vi.mock('@/lib/foods', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/foods')>()),
@@ -53,6 +56,7 @@ vi.mock('@/lib/profiles', async (importOriginal) => ({
   saveDayCutoff: mocks.saveDayCutoff,
   saveProfile: mocks.saveProfile,
   saveKcalCorrection: mocks.saveKcalCorrection,
+  restoreKcalCorrection: mocks.restoreKcalCorrection,
 }))
 
 const MEMBERS = [
@@ -391,7 +395,7 @@ describe('ProfilePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Media mañana' }))
     await userEvent.clear(screen.getByLabelText('Almuerzo (%)'))
     await userEvent.type(screen.getByLabelText('Almuerzo (%)'), '60')
-    expect(screen.getByText('La cena se lleva el resto (40 %).')).toBeInTheDocument()
+    expect(screen.getByText('De lo que suman almuerzo y cena, el almuerzo se lleva el 60 % y la cena el 40 %.')).toBeInTheDocument()
     await saveGroup()
 
     expect(mocks.saveProfile).toHaveBeenCalledWith(
@@ -559,6 +563,7 @@ describe('ProfilePage', () => {
       'Perfil',
       'Etapas',
       'Horario',
+      'Tu progreso en casa',
       'Tu nutricionista',
     ])
     expect(screen.getByRole('link', { name: 'Progreso' })).toHaveAttribute('href', '/mas/progreso?persona=u1')
@@ -598,10 +603,36 @@ describe('ProfilePage', () => {
     expect(screen.getByText(/^Después vuelve tu perfil: unas [\d.]+ kcal\.$/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Cambiar objetivo' }))
     expect(screen.getAllByText(/^Ahora manda la etapa, hasta el /)).toHaveLength(2)
-    expect(screen.getByText(/^Lo que cambies aquí cuenta cuando acabe\. Hasta entonces, [\d.]+ kcal\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Hasta que acabe manda su ajuste; lo demás que guardes cuenta desde hoy\. Hoy, [\d.]+ kcal\.$/)).toBeInTheDocument()
     expect(screen.getByText(/^Sin etapa: −20 %/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Ver la etapa' }))
     expect(screen.getByRole('heading', { name: 'Etapas' })).toHaveFocus()
+  })
+
+  it('con una etapa activa dice qué cambia hoy al tocar la proteína, y no el ajuste', async () => {
+    mocks.fetchTargetPeriods.mockResolvedValue({ data: [PERIOD], error: null })
+    setup('u1', 'u1')
+    await openGroup('Objetivo')
+
+    // El ajuste lo fija la etapa: cambiarlo no mueve nada hoy.
+    await userEvent.clear(screen.getByLabelText('Ajuste (%)'))
+    await userEvent.type(screen.getByLabelText('Ajuste (%)'), '-10')
+    expect(screen.queryByText(/^Al guardar cambia ya lo de hoy/)).not.toBeInTheDocument()
+
+    await userEvent.clear(screen.getByLabelText('Proteína (g/kg)'))
+    await userEvent.type(screen.getByLabelText('Proteína (g/kg)'), '2,5')
+    expect(screen.getByText(/^Al guardar cambia ya lo de hoy: proteína \d+ → \d+ g\.$/)).toBeInTheDocument()
+  })
+
+  it('con una etapa que trae proteína, cambiarla en el perfil no promete cambios hoy', async () => {
+    mocks.fetchTargetPeriods.mockResolvedValue({ data: [{ ...PERIOD, proteinGPerKg: 2.2 }], error: null })
+    setup('u1', 'u1')
+    await openGroup('Objetivo')
+
+    expect(screen.getByText(/^Hasta que acabe mandan su ajuste y su proteína;/)).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Proteína (g/kg)'))
+    await userEvent.type(screen.getByLabelText('Proteína (g/kg)'), '2,5')
+    expect(screen.queryByText(/^Al guardar cambia ya lo de hoy/)).not.toBeInTheDocument()
   })
 
   it('la corrección va dentro del objetivo, con «Ver por qué» y «Quitar»', async () => {
@@ -615,6 +646,33 @@ describe('ProfilePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Quitar' }))
     expect(mocks.saveKcalCorrection).toHaveBeenCalledWith('h1', 'u1', 0, expect.any(String))
     expect(screen.queryByText('Corrección: −120 kcal')).not.toBeInTheDocument()
+
+    mocks.restoreKcalCorrection.mockResolvedValue({ data: { kcalCorrection: -120, kcalCorrectionOn: '2026-12-12' }, error: null })
+    expect(screen.getByText('Corrección de −120 kcal quitada.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(mocks.restoreKcalCorrection).toHaveBeenCalledWith('h1', 'u1', -120, '2026-12-12')
+    expect(await screen.findByText('Corrección: −120 kcal')).toBeInTheDocument()
+  })
+
+  it('una edad imposible se dice junto a «Nacimiento» y no se guarda', async () => {
+    setup('u1', 'u1')
+    await openGroup('Datos personales')
+    fireEvent.change(screen.getByLabelText('Nacimiento'), { target: { value: '1901-01-01' } })
+    await saveGroup()
+
+    expect(screen.getByLabelText('Nacimiento')).toHaveAccessibleDescription('La edad va de 14 a 100 años. Revisa el año.')
+    expect(screen.getByLabelText('Nacimiento')).toBeInvalid()
+    expect(mocks.saveProfile).not.toHaveBeenCalled()
+  })
+
+  it('una cena antes que la merienda se avisa en la cena y no se guarda', async () => {
+    setup('u1', 'u1')
+    const dinner = await screen.findByLabelText('Cena')
+    fireEvent.change(dinner, { target: { value: '12:00' } })
+    fireEvent.blur(dinner)
+
+    expect(dinner).toHaveAccessibleDescription('No puede ser antes que merienda (18:00).')
+    expect(mocks.saveMealTimes).not.toHaveBeenCalled()
   })
 
   it('primer uso, paso 1: sin grupos de perfil ni etapas', async () => {
@@ -642,3 +700,68 @@ describe('ProfilePage', () => {
   })
 })
 
+
+// #339: «Compartir mi progreso» y el perfil de quien no lo comparte.
+describe('ProfilePage: compartir el progreso', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchMembers.mockResolvedValue({ data: MEMBERS, error: null })
+    mocks.fetchProfiles.mockResolvedValue({ data: [PROFILE, { ...PROFILE, userId: 'u2', kcalCorrection: 100, kcalCorrectionOn: '2026-10-01' }], error: null })
+    mocks.fetchMeasurements.mockResolvedValue({ data: [MEASUREMENT, { ...MEASUREMENT, id: 'm2', userId: 'u2' }], error: null })
+    mocks.fetchDailyActivity.mockResolvedValue({ data: [], error: null })
+    mocks.fetchFoods.mockResolvedValue({ data: FOODS, error: null })
+    mocks.fetchMealTimes.mockResolvedValue({ data: DEFAULT_MEAL_TIMES, error: null })
+    mocks.fetchDayCutoff.mockResolvedValue({ data: '04:00', error: null })
+    mocks.fetchMyReader.mockResolvedValue({ data: { kind: 'none' }, error: null })
+    mocks.fetchTargetPeriods.mockResolvedValue({ data: [], error: null })
+  })
+
+  const toggle = () => screen.findByRole('switch', { name: 'Compartir mi progreso' })
+
+  it('está encendido de inicio y se apaga al tocarlo', async () => {
+    mocks.setProgressSharing.mockResolvedValue({ data: false, error: null })
+    setup('u1', 'u1')
+    expect(await toggle()).toBeChecked()
+
+    await userEvent.click(await toggle())
+
+    expect(mocks.setProgressSharing).toHaveBeenCalledWith('h1', false)
+    expect(await toggle()).not.toBeChecked()
+  })
+
+  it('si no se puede guardar, vuelve a como estaba y lo dice', async () => {
+    mocks.setProgressSharing.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar. Inténtalo de nuevo.' } })
+    setup('u1', 'u1')
+
+    await userEvent.click(await toggle())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar')
+    expect(await toggle()).toBeChecked()
+  })
+
+  it('ni el admin lo ve en el perfil de otra persona', async () => {
+    setup('u1', 'u2')
+    await screen.findByRole('heading', { name: 'Objetivo diario' })
+    expect(screen.queryByRole('switch', { name: 'Compartir mi progreso' })).not.toBeInTheDocument()
+  })
+
+  it('sin nadie más en casa no sale', async () => {
+    mocks.fetchMembers.mockResolvedValue({ data: [MEMBERS[0]], error: null })
+    setup('u1', 'u1')
+    await screen.findByRole('heading', { name: 'Objetivo diario' })
+    expect(screen.queryByRole('switch', { name: 'Compartir mi progreso' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['comparte', true],
+    ['no comparte', false],
+  ])('el perfil de quien %s su progreso', async (_case, shares) => {
+    mocks.fetchMembers.mockResolvedValue({ data: [MEMBERS[0], { ...MEMBERS[1], sharesProgress: shares }], error: null })
+    setup('u1', 'u2')
+    await screen.findByRole('heading', { name: 'Objetivo diario' })
+
+    expect(screen.queryByRole('link', { name: 'Progreso' }) !== null).toBe(shares)
+    expect(screen.queryByRole('link', { name: 'Ver por qué' }) !== null).toBe(shares)
+    expect(screen.queryByRole('button', { name: /Cómo sale/ }) !== null).toBe(shares)
+  })
+})

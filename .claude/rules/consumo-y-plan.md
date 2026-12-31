@@ -4,6 +4,7 @@ paths:
   - "src/lib/{pendingMeals,extraMeals,freeMeal}*"
   - "src/pages/today/**"
   - "src/pages/{Today,Pending,ResolveRange}Page*"
+  - "src/lib/{cookingCard,servingShares,foodShape,plateDrawing}*"
   - "supabase/functions/meal-estimate/**"
   - "supabase/functions/_shared/mealEstimate*"
   - "supabase/migrations/*{meal_confirm,meal_range,meal_other,meal_person,meal_edit,meal_auto,meal_by_eye,meal_free,meal_estimate,extra_meals}*.sql"
@@ -59,13 +60,18 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 - `QuickConfirm` abre la revisión; solo «Saltada» confirma al instante. `DirectConfirm` es `ConfirmMealForm` sin pintar: lo que guarde el formulario vale para el toque.
 - Orden de validación = orden en pantalla: principales, «otra cosa», «Sale del stock». Botón y error en `StickySaveBar`. Con varias personas, el «¿Cómo fue?» de arriba es el único.
 - Confirmar: una tarjeta por persona (`PersonPanel`), cada fila con `AmountField` a la derecha y «⋯» (Cambiar por / Quitar) a su izquierda. Lo quitado es el texto `'0'`: no resta macros ni stock.
+- Recargar a mitad de confirmar (#327, `confirmDraft.ts`): lo cambiado se guarda en `sessionStorage` y se borra al salir de la pantalla o al guardar. Un campo nuevo del formulario que la persona edite tiene que entrar en `ConfirmDraft`.
+- Tarjetas plegables (#361): solo con `asked.length > 1` (`PersonPanel` con `fold`) y en el panel de «también»; se abre la de quien mira (o la primera) y la de «Otra cosa» vacía. El contenido sigue montado (`Collapse`, `inert`), así que **abrir antes de enfocar** y sin animación (`instant`). La cabecera dice estado, lista y error (`summaryOf`, `cardSummary.ts`), con la unidad recordada del campo (`shownAmount`). El pliegue no entra en lo que se guarda. Los tests despliegan con `openCards` (`confirmChoice.ts`).
 - «Sale del stock» (#137): lo principal va en el panel «Lo principal» de cada persona, solo lectura. «Cambiar arriba» busca `data-main-line={lineKey}` en `MainsEditor`, y solo se ofrece si algún campo tiene esa línea (`fieldKeys`). Ahí los gramos de la unidad casera van tras «Ver gramos» (no `ShownQuantityText`). «A ojo: no resta del stock» se calla si el alimento está marcado como acabado.
 - **Todo se calcula y guarda en gramos**; la unidad casera es solo presentación (`mealUnits.ts`, `useShownUnit`, `shownQuantity`). La unidad de ración admite ¼, la de compra solo enteras. El batido siempre en gramos. Un campo editable se rellena con `formatNumber` (`formatDecimal` pone punto de millar y se lee mal).
+- La unidad elegida al confirmar se recuerda en el móvil (#357, `unitMemory.ts`): clave fecha+comida+persona (o `stock`)+alimento, sin caducidad, las 100 últimas. La da `UnitMemoryScope`; fuera de él (comida puntual, cena ligera) no se recuerda nada.
 - Corregir un principal cambia los macros de esa persona (`actualMealMacros`) y la marca `adjusted`; fijos y batido se cambian en «Sale del stock» y no alteran macros. Un campo sin línea (tanda, ración hecha, «a ojo») solo cuenta en macros.
 - «Cambiar por» / «+ Añadir» (`mealSwap.ts`): gramos por `equivalentGrams`, `compensation` o 100 g. «+ Añadir» ofrece básicos con ≥ `STAPLE_KCAL_MIN` kcal, que **nunca** salen del stock.
+- Ración preparada y «Cambiar por» (#300): quien cambia una principal de un plato no gasta su ración; `consumptionProposal` recibe `fresh` (`freshKey(persona, plato)`, sacado de lo añadido con `replaces` `main:…`) y salen los ingredientes. Quitar o corregir gramos sigue gastando la ración.
 - «Otra cosa» (`mealOther.ts`): sobras en raciones enteras, stock o un plato cocinado; no la admite `resolve_meals`.
+- Sueltos de la opción (con o sin plato al lado): van en la tarjeta de su persona (`loose`). «A gusto» = `estimatedG` (solo sueltos; lo de dentro de un plato no lo lleva): la misma cifra en macros, propuesta de salida, `computeNeeds` y sobrante (#356). Si tocas una, tocan las cuatro.
 - «A ojo» al confirmar (`byEyeRows`): la cantidad va en la tarjeta de cada persona y ajusta macros, no stock. «Se acabó» gasta **un** envase (`by_pack`; de un lote cerrado uno solo, lo abierto entero; `packCount` en `mealFinish.ts` es su espejo en la pantalla, que enseña «Quedan N») o marca «no hay» (`presence`). La pregunta cambia según el modo (`finishTexts`).
-- Culillos: se ofrece «Usar todo» si quedaría ≤ `CULILLO_SHARE` (½) de lo usado; sube la salida, no los macros. `leftoverAfter` usa la misma holgura de 0,5 g que `private.consume_food`.
+- Restos al confirmar (issue 420, antes «Usar todo»): si `isScrap(resto, total que gasta la comida)` (`lib/isScrap.ts`: ≤ ¼ y no unidades enteras) y no lo cubre `pendingOf`, «Sale del stock» pregunta una vez por alimento, visible plegada. «Ya no queda» sube la salida, no los macros ni marca ajustada; corregir la cantidad descarta la respuesta; «Sigue ahí» se apunta tras guardar (`keepAnswered`, sin que un fallo estropee nada). `ReviewStock` lo anuncia en neutro y sigue abierto. `DirectConfirm` no pregunta. `leftoverAfter` usa la misma holgura de 0,5 g que `private.consume_food`.
 - Tarjeta plegada (#124, `CollapsedActions.tsx`): qué comidas ofrecen acciones lo decide `MealCard` (`quickCollapsed`); a quién se confirma sigue en `MealConfirmation` (prop `compact`) y `QuickConfirm` (`compact`), y «Cambiar» en `useMealSwitch`, compartido con la desplegada. Solo se monta plegada. Sus «Cambiar …» llevan `aria-expanded`: los E2E que despliegan todo los excluyen con `hasNotText: /^Cambiar/`.
 - Toda tarjeta usa `MealToggle` y, por persona, `PersonRows` plegada o `PanelShell` abierta, con el estado de `personState.ts` (única fuente de icono y texto). Quien tiene la comida quitada (`eatsNothing`) no entra en «confirmar» ni cuenta para platos distintos. Con platos distintos no hay `h2`, y el botón de la cabecera no contiene texto (en E2E localizar la tarjeta por texto y el botón con `[aria-expanded]:not([aria-haspopup])`). Los «⋯» llevan `aria-expanded` (los E2E que despliegan excluyen `[aria-haspopup]`). Helpers de test: `src/test/confirmChoice.ts`.
 
@@ -80,3 +86,16 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 - Edge Function `meal-estimate` (solo texto, nunca fotos; cupos por casa; reserva de modelo; 503 `unavailable` → el cliente ofrece copiar el prompt). **Confirmar nunca depende de la IA** y no se registra el texto del usuario.
 - `estimate_source` (`google`, `gemini_app`, `manual`, `sizes`) solo en `away`/`free`. Con cifras se guarda `away_size = 'normal'` y mandan los macros. El borrador vive en `localStorage` 2 días. Vía «Tengo foto»: se copia un prompt a la app de Gemini y se pega la respuesta; la foto no llega a la API.
 - Trampa de tests: `beforeEach(() => mock.mockReset())` sin llaves lo llama como limpieza.
+
+## «Cómo repartirlo» (issue 365)
+
+- En la ficha de cocina con ≥ 2 comensales, `ServingCard` (`src/pages/today/serving/`): `FoldSection` siempre plegado; el SVG se construye al abrirlo la primera vez.
+- Lo que se reparte sale de `buildServingSplit` (`servingShares.ts`): principales y fijo por ración que no es igual para todos, sin básicos, «a gusto» ni tanda. Cucharones usa `potShare` (la olla), no esos alimentos.
+- Vista de partida: cucharones si algún plato empieza por una palabra de `POT_DISHES`; la elegida se recuerda en `localStorage` por opción.
+- Dibujos sin un gráfico por alimento: `foodShape` (palabras del nombre y, si no, `main_kind`) elige silueta y tono; `plateLayout` es determinista y el área de cada persona es proporcional a sus gramos **dentro de cada alimento** (hay test). Como mucho 4 alimentos dibujados.
+
+## Apuntado en días sin dieta (issue 302)
+
+- Una comida con registro real que ninguna dieta vigente trae (vigencia cambiada, dieta borrada o nueva sin esa comida) sale igual en «Hoy» (`recordedMeals`, `RecordedMealCard`), con «Cambiar» y «Deshacer». No se mete en el menú: cantidades, avisos y pendientes no la ven.
+- «Cambiar» abre la revisión con `recordedEntry` y sin «Comí» (no hay plan que repetir); una libre así solo se deshace.
+- Mientras dura el gesto de recién confirmada la tarjeta lleva `data-celebrating`: un E2E que vaya a tocar algo dentro espera a que no quede ninguno (issue 386; la tapa tarda 350 ms en salir y no sirve de señal).

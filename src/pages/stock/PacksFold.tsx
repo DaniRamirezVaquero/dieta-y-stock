@@ -1,14 +1,17 @@
-import { ChevronDown, Plus, Snowflake } from 'lucide-react'
+import { ChevronDown, Snowflake, Undo2 } from 'lucide-react'
 import { useId, useState } from 'react'
+import { ScrapQuestion } from '@/components/ScrapQuestion'
 import {
-  SPARE_MIN_G,
-  addFreeDraft,
+  addSparePack,
+  hasInvalidWeight,
   packsSummary,
   removeDraft,
   resetGrams,
   setGrams,
-  setLabel,
   spareGrams,
+  spareOf,
+  spreadSpare,
+  visibleDrafts,
   type DraftPack,
 } from '@/lib/packDraft'
 import { formatNumber } from '@/lib/nutrition'
@@ -17,7 +20,7 @@ import { PackRow } from './PackRow'
 
 type PacksFoldProps = {
   drafts: DraftPack[]
-  // Número de cada paquete, uno por borrador y en su orden (`freeNumbers`).
+  // Número de cada paquete que se va a guardar y en su orden (`freeNumbers` sobre `draftsToSave`): puede sobrar alguno.
   numbers: number[]
   // Gramos comprados que se reparten.
   bought: number
@@ -36,8 +39,29 @@ export function PacksFold({ drafts, numbers, bought, onChange, reveal = 0 }: Pac
     setSeenReveal(reveal)
     setOpen(true)
   }
-  const spare = spareGrams(drafts, bought)
-  const over = spare < 0
+  // Lo contestado sobre lo que sobra, con lo de antes para «Deshacer»; en cuanto los pesos cambian, deja de enseñarse.
+  const [answer, setAnswer] = useState<{ before: DraftPack[]; after: DraftPack[]; text: string } | null>(null)
+  const answered = answer && answer.after === drafts ? answer : null
+  const shown = visibleDrafts(drafts, bought)
+  const spare = spareOf(drafts, bought)
+  // Una pregunta no se queda escondida: la primera vez que sale, la fila se despliega sola.
+  const [asked, setAsked] = useState(false)
+  if (spare.kind === 'ask' && !asked) {
+    setAsked(true)
+    setOpen(true)
+  }
+  const over = spareGrams(drafts, bought) < 0
+  const grams = spare.kind === 'none' ? 0 : Math.round(spare.grams)
+  const one = grams === 1
+  const amount = `${formatNumber(grams)} g`
+
+  const reply = (after: DraftPack[], text: string) => {
+    setAnswer({ before: drafts, after, text })
+    onChange(after)
+  }
+  // Lo que se edita de un paquete guardado parte de lo guardado, para que «Restos» siga calculándose; el derivado, de
+  // lo que se ve, y así queda guardado.
+  const baseOf = (key: string) => (drafts.some((draft) => draft.key === key) ? drafts : shown)
 
   return (
     <div>
@@ -54,7 +78,7 @@ export function PacksFold({ drafts, numbers, bought, onChange, reveal = 0 }: Pac
         <Snowflake className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-body font-[650]">Paquetes</span>
-          <span className="text-label font-normal tabular-nums text-muted-foreground">{packsSummary(drafts, numbers)}</span>
+          <span className="text-label font-normal tabular-nums text-muted-foreground">{packsSummary(shown, numbers.slice(0, shown.length))}</span>
         </span>
         <ChevronDown
           className={cn('size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')}
@@ -64,39 +88,58 @@ export function PacksFold({ drafts, numbers, bought, onChange, reveal = 0 }: Pac
       </button>
       <div id={bodyId} hidden={!open} className="rounded-b-inner bg-secondary pr-2.5 pl-3">
         <ul>
-          {drafts.map((draft, index) => (
+          {shown.map((draft, index) => (
             <PackRow
               key={draft.key}
               draft={draft}
               number={numbers[index]}
-              onGrams={(grams) => onChange(setGrams(drafts, draft.key, grams))}
+              onGrams={(next) => onChange(setGrams(baseOf(draft.key), draft.key, next))}
               onReset={() => onChange(resetGrams(drafts, draft.key))}
-              onLabel={(label) => onChange(setLabel(drafts, draft.key, label))}
-              onRemove={() => onChange(removeDraft(drafts, draft.key))}
+              // El derivado volvería a salir: no se ofrece quitarlo.
+              onRemove={drafts.includes(draft) ? () => onChange(removeDraft(drafts, draft.key)) : undefined}
             />
           ))}
         </ul>
-        <div className="flex flex-wrap items-center justify-between gap-x-2 py-0.5">
-          {over ? (
-            <p role="alert" className="text-label tabular-nums text-destructive">
-              Pesan {formatNumber(Math.ceil(-spare))} g más de lo comprado
+        {spare.kind === 'ask' && (
+          <ScrapQuestion
+            bare
+            fact={`${one ? 'Sobra' : 'Sobran'} ${amount}.`}
+            question={one ? '¿Qué haces con él?' : '¿Qué haces con ellos?'}
+            first={{ label: one ? 'Repartirlo' : 'Repartirlos', onClick: () => reply(spreadSpare(drafts, bought), `${amount} ${one ? 'repartido' : 'repartidos'}.`) }}
+            second={{ label: 'Paquete de restos', onClick: () => reply(addSparePack(drafts, bought), `${amount} en su paquete.`) }}
+          />
+        )}
+        {spare.kind === 'pack' && (
+          <p className="py-2 text-label font-normal tabular-nums text-muted-foreground">
+            {one ? 'Sobraba' : 'Sobraban'} {amount}: demasiado para repartirlos.
+          </p>
+        )}
+        {answered && (
+          <div className="flex items-center gap-1 py-1">
+            <p role="status" className="min-w-0 flex-1 text-body tabular-nums">
+              {answered.text}
             </p>
-          ) : (
-            <p className="text-label font-normal tabular-nums text-muted-foreground">
-              {spare >= SPARE_MIN_G ? `Sobran ${formatNumber(Math.round(spare))} g` : 'Todo repartido'}
-            </p>
-          )}
-          {spare >= SPARE_MIN_G && (
             <button
               type="button"
-              onClick={() => onChange(addFreeDraft(drafts, bought))}
-              className="inline-flex min-h-11 items-center gap-1.5 text-label text-muted-foreground"
+              onClick={() => {
+                setAnswer(null)
+                onChange(answered.before)
+              }}
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control px-2.5 text-label font-[650] text-primary"
             >
-              <Plus className="size-4" strokeWidth={1.9} aria-hidden />
-              Añadir paquete
+              <Undo2 className="size-5" strokeWidth={1.9} aria-hidden />
+              Deshacer
             </button>
-          )}
-        </div>
+          </div>
+        )}
+        {over && (
+          <p role="alert" className="py-2 text-label tabular-nums text-destructive">
+            Pesan {formatNumber(Math.ceil(-spareGrams(drafts, bought)))} g más de lo comprado
+          </p>
+        )}
+        {!over && !answered && spare.kind === 'none' && !hasInvalidWeight(drafts) && (
+          <p className="py-2 text-label font-normal tabular-nums text-muted-foreground">Todo repartido</p>
+        )}
       </div>
     </div>
   )

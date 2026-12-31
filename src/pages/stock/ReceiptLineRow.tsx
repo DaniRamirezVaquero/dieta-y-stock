@@ -185,6 +185,7 @@ export function ReceiptLineRow({
           selectedId={draft.productId}
           onChoose={onChooseProduct}
           label={`Productos para ${entry.line.description}`}
+          scope="all"
         />
         {unrelated && <p className="text-body text-muted-foreground">Este producto no parece {food.name}.</p>}
       </div>

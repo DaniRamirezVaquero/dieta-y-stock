@@ -17,7 +17,7 @@ paths:
 - Cada dieta marca lo elegido en sus filas (`diet_options.selected`; los «o» en `diet_option_items.alt_group`/`selected`, uno por grupo). `toDiet` → `dietOptions.ts`: `slot.options` = marcadas (`allOptions` = todas), `option.items` = lo que se come. Plan, Hoy, compra, avisos, pendientes y confirmación lo heredan.
 - **Semana de rotación**: `rotationWeekOn` (`diets.ts`) es el único cálculo (manda el último `diet_week_shifts` empezado; si no, `starts_on`). Si se calcula en SQL, aplicar también los cambios. `set_diet_week` nunca reescribe semanas pasadas.
 - **Turno de desayunos y meriendas**: `planRotation.ts` es el único cálculo (comidas ligeras con ≥ 2 marcadas; días desde `startsOn` mod n). Almuerzo y cena, la primera. **La opción que toca por turno se guarda como `null`** (`choiceIdFor`).
-- **Café con leche**: no se materializa; `drinkItems` lo añade a cada desayuno. `breakfast_drink_chosen` separa «sin elegir» de «sin café/leche».
+- **Café con leche**: no se materializa; `drinkItems` lo añade a cada desayuno. `breakfast_drink_chosen` separa «sin elegir» de «sin café/leche». Si la opción ya trae el café como alimento suelto (mismo alimento o nombre) solo se añade la leche, o nada si también la trae; la leche sola no quita nada (#322).
 - **Elección por persona** (`plan_person_choices`, RPC `set_person_choices`; `null` = la de la casa). `view.menu` es el de la casa; lo que dependa de **qué se come** va por `mealGroups`/`optionGroups`. Quien elige una opción sin el plato sale de la tanda (`batchOptOuts`). «Para toda la semana», «Copiar semana» y «Añadir opción» solo tocan la de la casa.
 - Plan, Hoy, Pendientes, compra, avisos y ficha usan `diets`/`planResolve`: `DIET_COLUMNS` trae los cambios de semana embebidos.
 
@@ -38,8 +38,10 @@ paths:
 
 ## Pantallas
 
+- El aviso de dieta que acaba o se repite (`DietEndingCard`) se cierra con su ×, por persona y móvil (`dietNoticeDismissed.ts`, `localStorage` con el id de la dieta, issue 363). Cerrado, solo queda «· repitiéndose» en `DietLine` cuando la vuelta ya acabó.
 - Sin elegir en «Elige tus opciones» = bloque con varias marcadas; en almuerzo y cena las propias van aparte y no desplazan a la elegida.
-- «Para toda la semana» no toca días pasados. Las herramientas de semana viven en `/plan/semana` (`WeekToolsPage`); la cabecera de Plan no lleva subtítulo ni resumen (decisión).
+- «Elige tus opciones» parte de lo elegido en «Plan» de hoy en adelante (`dietChoicesPlan.ts`, issue 323): manda sobre la propuesta de la dieta anterior (etiqueta «Como en Plan») y avisa bajo la comida si al guardar cambiaría un día ya elegido (también las elecciones personales).
+- «Para toda la semana» no toca días pasados ni la comida de hoy ya confirmada por todos (`wholeWeekOpenDays`, issue 414); «Copiar semana» tampoco (`withoutDoneMeals`, issue 430). No añade la opción donde no existe (eso cambiaría la dieta): el aviso dice en cuántas comidas queda y qué días no la tienen (`wholeWeekMissing`, issue 318). Las herramientas de semana viven en `/plan/semana` (`WeekToolsPage`); la cabecera de Plan no lleva subtítulo ni resumen (decisión).
 - Cantidades y stock por opción (`planOptionInfo.ts`) salen de construir el día como si la casa comiera esa opción. En tests de `PlanPage`, mockear `@/lib/today` y dejar `@/lib/dishes` parcial.
 - «Para la nevera» (`/plan/imprimir`, `fridgeSheet.ts`): solo lo que dice la dieta (nunca elecciones ni ausencias), almuerzo y cena. CSS de impresión en `index.css` (`@media print` después de la paleta oscura). `printPage` en `src/platform/print.ts`.
 - El seed no trae cambios de semana (dieta de 1 semana): para probar, importar `src/test/fixtures/dieta-ejemplo.json`.
@@ -53,3 +55,5 @@ paths:
 - «Para la nevera» no las usa.
 
 - Pantallas: la lista vive en `/mas/perfil/:userId/no-como` (en el perfil solo una fila de altura fija); la hoja es `pages/exclusions/ExclusionFlow` y la usan la lista, la ficha del alimento («Quién no lo come») y «No lo como nunca…» al confirmar. Un principal exige sustituto y no se marca algo que ya es sustituto de otra suya.
+
+- Una propia idéntica a una opción de la dieta (mismo nombre, ingredientes y cantidades) no se enseña: `resolveSlot` la apunta en `twins` de la de la dieta. Lo guardado con su id sigue valiendo: busca una opción por id con `findOption` / `findOwnRow` (`dietOptions.ts`), nunca con `find`.

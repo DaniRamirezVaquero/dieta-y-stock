@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DANIEL_PROFILE, LAURA_PROFILE, dayData, PROTEIN_SHORT_PROFILES } from '@/test/dayData'
-import { FOODS } from '@/test/dayFixtures'
+import { FOODS, makeFood } from '@/test/dayFixtures'
 import { DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
 import { DEFAULT_NOTIFICATION_SETTINGS } from '@/lib/notifications'
 import type { PendingMeal } from '@/lib/pendingMeals'
@@ -18,6 +18,9 @@ const mocks = vi.hoisted(() => ({
   fetchNotificationSettings: vi.fn(),
   fetchMealTimes: vi.fn(),
   moveStock: vi.fn(),
+  setStockQuantity: vi.fn(),
+  fetchStockScraps: vi.fn(),
+  keepStockScraps: vi.fn(),
 }))
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
@@ -41,6 +44,12 @@ vi.mock('@/lib/profiles', async (importOriginal) => ({
 vi.mock('@/lib/stock', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/stock')>()),
   moveStock: mocks.moveStock,
+  setStockQuantity: mocks.setStockQuantity,
+}))
+vi.mock('@/lib/stockScraps', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/stockScraps')>()),
+  fetchStockScraps: mocks.fetchStockScraps,
+  keepStockScraps: mocks.keepStockScraps,
 }))
 vi.mock('@/lib/missingShopping', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/missingShopping')>()),
@@ -108,6 +117,9 @@ describe('PendingPage', () => {
     mocks.fetchMealNeeds.mockResolvedValue({ data: [], error: null })
     mocks.fetchNotificationSettings.mockResolvedValue({ data: DEFAULT_NOTIFICATION_SETTINGS, error: null })
     mocks.moveStock.mockResolvedValue({ data: null, error: null })
+    mocks.setStockQuantity.mockResolvedValue({ data: null, error: null })
+    mocks.fetchStockScraps.mockResolvedValue({ data: [], error: null })
+    mocks.keepStockScraps.mockResolvedValue({ data: null, error: null })
     mocks.fetchMealTimes.mockResolvedValue({ data: DEFAULT_MEAL_TIMES, error: null })
   })
   afterEach(() => vi.useRealTimers())
@@ -265,6 +277,21 @@ describe('PendingPage', () => {
     expect(screen.queryByRole('heading', { name: 'Descongelar' })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['lo que falta comprar', mocks.fetchMissingShopping, { today: [], tomorrow: [] }, 'No se ha podido comprobar lo que falta comprar.'],
+    ['el descongelado', mocks.fetchMealNeeds, [], 'No se ha podido comprobar qué hay que descongelar.'],
+  ])('si no se puede comprobar %s, lo dice sin «Todo al día» y «Reintentar» lo vuelve a mirar', async (_, fetcher, data, message) => {
+    fetcher.mockResolvedValue({ data: null, error: { message: 'sin red' } })
+    setup()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+    fetcher.mockResolvedValue({ data, error: null })
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('Todo al día')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('sin nada pendiente muestra «Todo al día»', async () => {
     setup()
 
@@ -335,7 +362,7 @@ describe('PendingPage', () => {
     await vi.waitFor(() => expect(mocks.fetchDayData.mock.calls.length).toBeGreaterThan(calls))
     await vi.waitFor(() => expect(screen.queryByText('Para hoy')).not.toBeInTheDocument())
     expect(await screen.findByText('Todo al día')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Salmón pasado a la nevera.')
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('En la nevera: Salmón.')
   })
 
   it('el aviso de descongelar no es una región «status» y es una lista sin tinte de aviso', async () => {
@@ -449,5 +476,108 @@ describe('PendingPage', () => {
       'href',
       '/compra?semana=2026-12-28&alcance=dieta',
     )
+  })
+
+  describe('«Restos por revisar» (issue 420)', () => {
+    // Un alimento que hoy no se come: lo que las comidas pendientes aún gastan no se pregunta.
+    const ham = makeFood('f-jamon', 'Jamón cocido', 100, 20, 1, 2)
+    beforeEach(() => {
+      const base = calmDay()
+      mocks.fetchDayData.mockResolvedValue({ data: { ...base, foods: [...base.foods, ham] }, error: null })
+    })
+    const scrap = (extra: Record<string, unknown> = {}) => ({
+      itemId: 's9',
+      foodId: ham.id,
+      location: 'fridge' as const,
+      quantity: 20,
+      taken: 400,
+      since: '2026-11-02T10:00:00Z',
+      ...extra,
+    })
+    const withScraps = (...scraps: ReturnType<typeof scrap>[]) => mocks.fetchStockScraps.mockResolvedValue({ data: scraps, error: null })
+
+    it('una fila por alimento y sitio, y sin «Todo al día»', async () => {
+      withScraps(scrap(), scrap({ itemId: 's10', quantity: 5 }))
+      setup()
+
+      expect(await screen.findByRole('heading', { level: 2, name: 'Restos por revisar' })).toBeInTheDocument()
+      expect(screen.getByText('Desde ayer')).toBeInTheDocument()
+      expect(screen.getByText(/Quedan 25 g en 2 envases de la nevera\./)).toBeInTheDocument()
+      expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+    })
+
+    it('«Deshacer» devuelve la fila sin guardar nada', async () => {
+      const user = userEvent.setup()
+      withScraps(scrap())
+      setup()
+
+      await user.click(await screen.findByRole('button', { name: 'Ya no queda: Jamón cocido' }))
+      expect(screen.getByText('Jamón cocido: ya no queda.')).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Restos por revisar' })).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+      expect(screen.getByRole('heading', { name: 'Restos por revisar' })).toBeInTheDocument()
+      expect(mocks.setStockQuantity).not.toHaveBeenCalled()
+    })
+
+    it('al salir de la pantalla «Ya no queda» deja a 0 los envases', async () => {
+      const user = userEvent.setup()
+      withScraps(scrap())
+      const view = render(
+        <MemoryRouter>
+          <PendingPage />
+        </MemoryRouter>,
+      )
+
+      await user.click(await screen.findByRole('button', { name: 'Ya no queda: Jamón cocido' }))
+      view.unmount()
+
+      await vi.waitFor(() => expect(mocks.setStockQuantity).toHaveBeenCalledWith('h1', 's9', 0, 'consume'))
+    })
+
+    it('si la cantidad ya no es la que se enseñó, no gasta nada', async () => {
+      const user = userEvent.setup()
+      withScraps(scrap())
+      setup()
+      await user.click(await screen.findByRole('button', { name: 'Ya no queda: Jamón cocido' }))
+      withScraps(scrap({ quantity: 12 }))
+      await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+      await user.click(screen.getByRole('button', { name: 'Sigue ahí: Jamón cocido' }))
+      expect(screen.getByText('Jamón cocido: sigue ahí.')).toBeInTheDocument()
+      expect(mocks.setStockQuantity).not.toHaveBeenCalled()
+    })
+
+    it('contestar otra guarda la anterior', async () => {
+      const user = userEvent.setup()
+      withScraps(scrap(), scrap({ itemId: 's10', location: 'freezer' }))
+      setup()
+
+      const buttons = await screen.findAllByRole('button', { name: 'Sigue ahí: Jamón cocido' })
+      await user.click(buttons[0])
+      await user.click(screen.getByRole('button', { name: 'Ya no queda: Jamón cocido' }))
+
+      await vi.waitFor(() => expect(mocks.keepStockScraps).toHaveBeenCalledWith('h1', ['s9']))
+    })
+
+    it('la cantidad cambiada se dice y la fila vuelve con lo que hay', async () => {
+      const user = userEvent.setup()
+      withScraps(scrap(), scrap({ itemId: 's10', location: 'freezer' }))
+      setup()
+
+      await user.click((await screen.findAllByRole('button', { name: 'Ya no queda: Jamón cocido' }))[0])
+      withScraps(scrap({ quantity: 12 }), scrap({ itemId: 's10', location: 'freezer' }))
+      await user.click(screen.getByRole('button', { name: 'Sigue ahí: Jamón cocido' }))
+
+      expect(await screen.findByText('Jamón cocido: la cantidad ha cambiado. Revísalo.')).toBeInTheDocument()
+      expect(mocks.setStockQuantity).not.toHaveBeenCalled()
+    })
+
+    it('si no se pueden comprobar, lo dice sin «Todo al día»', async () => {
+      mocks.fetchStockScraps.mockResolvedValue({ data: null, error: { message: 'x' } })
+      setup()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido comprobar los restos por revisar.')
+      expect(screen.queryByText('Todo al día')).not.toBeInTheDocument()
+    })
   })
 })

@@ -5,16 +5,16 @@ import { MAX_GRAMS } from '@/lib/mealConsumption'
 import { formatNumber } from '@/lib/nutrition'
 
 
-type Input = { removed?: string[]; added?: AddedItem[] }
+type Input = { removed?: string[]; added?: AddedItem[]; texts?: Record<string, string> }
 
 // Lo que cada persona quita (✕), cambia por otra cosa o añade al confirmar. Lo quitado es solo presentación: el valor
 // real sigue siendo el texto «0» de su campo; los añadidos viven aquí con su cantidad.
-export function useRowEdits({ removed: initialRemoved = [], added: initialAdded = [] }: Input = {}) {
+export function useRowEdits({ removed: initialRemoved = [], added: initialAdded = [], texts: initialTexts = {} }: Input = {}) {
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set(initialRemoved))
   const [added, setAdded] = useState<AddedItem[]>(initialAdded)
-  const [texts, setTexts] = useState<Record<string, string>>({})
+  const [texts, setTexts] = useState<Record<string, string>>(initialTexts)
   // Las claves nuevas empiezan por encima de las guardadas (`a1`…).
-  const seq = useRef(initialAdded.length)
+  const seq = useRef(Math.max(initialAdded.length, ...initialAdded.map((item) => Number(item.key.slice(1)) || 0)))
 
   const mark = (keys: string[]) => setRemoved((current) => new Set([...current, ...keys]))
   const unmark = (keys: string[]) => setRemoved((current) => new Set([...current].filter((key) => !keys.includes(key))))
@@ -28,6 +28,7 @@ export function useRowEdits({ removed: initialRemoved = [], added: initialAdded 
 
   return {
     added,
+    texts,
     isRemoved: (key: string) => removed.has(key),
     removedKeys: () => [...removed],
     mark,

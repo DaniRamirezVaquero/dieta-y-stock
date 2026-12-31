@@ -3,6 +3,7 @@ import { todayISO } from '@/lib/dates'
 import type { DietOption } from '@/lib/diets'
 import { addAwayEntries, createBatch, deleteBatch, savePlan, setAway, setPersonChoices, type PersonChoiceChange } from '@/lib/plan'
 import { entriesOn, sameAway } from '@/lib/planAway'
+import { isConfirmedByAll } from '@/lib/planDone'
 import { batchMealsBrokenBy, type ChoiceChange } from '@/lib/planBatches'
 import { choiceIdFor, type BatchMeal, type PlanAway, type PlanRecords, type PlannedMeal } from '@/lib/planResolve'
 import {
@@ -15,8 +16,8 @@ import {
   type PlanPerson,
   type PlanWeek,
 } from '@/lib/planWeek'
-import { wholeWeekChanges, wholeWeekReach } from '@/lib/planWholeWeek'
-import { batchExitNotice, eatsHomeText, leftBatchesText, wholeWeekAlreadyNotice, wholeWeekNotice } from './planText'
+import { wholeWeekChanges, wholeWeekMissing, wholeWeekOpenDays, wholeWeekReach } from '@/lib/planWholeWeek'
+import { batchExitNotice, eatsHomeText, keptTodayText, leftBatchesText, wholeWeekAlreadyNotice, wholeWeekNotice } from './planText'
 import { removeAbsence, restoreAbsence, RESTORED_TEXT } from './removeAbsence'
 
 export const mealKey = (meal: { date: string; meal: string }) => `${meal.date}|${meal.meal}`
@@ -219,15 +220,20 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
     if (!current || !householdId || !option || working) return
     const today = todayISO()
     const started = today > current.monday
-    const changes = wholeWeekChanges(current.days, meal.meal, option, today)
+    const userIds = current.people.map((person) => person.userId)
+    const open = wholeWeekOpenDays(current.days, meal.meal, option, today, (planned) =>
+      isConfirmedByAll(planned, userIds, current.confirmations ?? []),
+    )
+    const changes = wholeWeekChanges(open.days, meal.meal, option, today)
     const keys = [mealKey(meal), ...changes.map(mealKey)]
     if (keys.some((key) => busyKeys.includes(key))) return
     clearMessages()
     setMealErrors((now) => Object.fromEntries(Object.entries(now).filter(([key]) => key !== mealKey(meal))))
     const announce = (text: string, undo?: () => void) => setNotice({ text, undo })
-    const reach = wholeWeekReach(current.days, meal.meal, option, today)
+    const reach = wholeWeekReach(open.days, meal.meal, option, today)
+    const missing = wholeWeekMissing(open.days, meal.meal, option, today)
     if (changes.length === 0) {
-      announce(wholeWeekAlreadyNotice(meal.meal, option.name, reach, started))
+      announce(wholeWeekAlreadyNotice(meal.meal, option.name, reach, started, missing) + keptTodayText(meal.meal, open.kept))
       return
     }
     const dropped = batchMealsBrokenBy(current.days, current.records.batches, changes)
@@ -265,7 +271,8 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
       setWeek((now) =>
         now && now.monday === current.monday ? withRecords(now, applyChoiceChanges(now.records, changes, dropped)) : now,
       )
-      announce(wholeWeekNotice(meal.meal, option.name, reach, started) + leftBatchesText(dropped.length), undo)
+      const text = wholeWeekNotice(meal.meal, option.name, reach, started, missing)
+      announce(text + keptTodayText(meal.meal, open.kept) + leftBatchesText(dropped.length), undo)
       reload()
     })
     setWorking(false)

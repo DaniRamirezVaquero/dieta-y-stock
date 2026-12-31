@@ -51,6 +51,13 @@ describe('isLooseFood', () => {
     expect(loose({})).toBe(false)
   })
 
+  it('la marca manda sobre el formato', () => {
+    expect(loose({ ...unit('Malla'), opens: false })).toBe(true)
+    expect(loose({ opens: false })).toBe(true)
+    expect(loose({ ...unit('Ud'), opens: true })).toBe(false)
+    expect(loose({ purchaseStepG: 500, opens: null })).toBe(true)
+  })
+
   it('si caduca al empezarlo se sigue contando como abierto', () => {
     expect(loose({ purchaseStepG: 100, openDays: 2 })).toBe(false)
   })

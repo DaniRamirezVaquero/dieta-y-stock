@@ -38,7 +38,7 @@ import { shoppingListFor, shoppingNeedsFor } from '@/lib/shoppingAssemble'
 import { addShoppingExtra, removeShoppingExtras } from '@/lib/shoppingExtrasData'
 import { addShoppingSkip, removeShoppingSkip } from '@/lib/shoppingSkips'
 import type { ListScope } from '@/lib/shoppingRange'
-import { pendingStoreLines, storeLines } from '@/lib/shoppingStore'
+import { pendingStoreLines, purchaseLocation, storeLines } from '@/lib/shoppingStore'
 import { loadShoppingStatic, loadShoppingStock, type ShoppingStatic, type ShoppingStock } from '@/lib/shoppingWeek'
 import { watchWrites } from '@/lib/dataCache'
 import { recall, remember } from '@/lib/screenMemory'
@@ -326,7 +326,7 @@ export function ShoppingPage() {
   const shownMargin = marginPct ?? SHOPPING_MARGIN_DEFAULT
   // Lo comprado hoy que aún se puede colocar en su sitio.
   const storeAll = useMemo(
-    () => (needs && stockState ? storeLines({ purchases: stockState.purchases, foods, needs, today: todayISO() }) : []),
+    () => (needs && stockState ? storeLines({ purchases: stockState.purchases, stock: stockState.stock, foods, needs, today: todayISO() }) : []),
     [needs, stockState, foods],
   )
   // Lo que queda por recolocar (el contador del botón).
@@ -601,6 +601,9 @@ export function ShoppingPage() {
     )
   }
 
+  // Dónde entra lo que se compra: con lo que ya hay de ese alimento (issue 307).
+  const placeOf = (food: Food) => purchaseLocation(food, stockState?.stock ?? [])
+
   async function toggle(row: Row, checked: boolean) {
     const food = foods.get(row.foodId)
     const key = rowKey(row)
@@ -629,7 +632,7 @@ export function ShoppingPage() {
     }
     // La fila se queda en su sitio, marcada, hasta que pasa la espera.
     setSettling((now) => [...now, key])
-    if (await buy(row, row.toBuy?.grams ?? 0, food.location)) startSettleTimer(row)
+    if (await buy(row, row.toBuy?.grams ?? 0, placeOf(food))) startSettleTimer(row)
     else cancelSettling(key)
   }
 
@@ -793,6 +796,7 @@ export function ShoppingPage() {
         key={key}
         row={row}
         food={food}
+        place={placeOf(food)}
         checked={isChecked(row)}
         busy={busyRows.includes(key)}
         marginPct={shownMargin}
@@ -1117,7 +1121,7 @@ export function ShoppingPage() {
                       </Button>
                     )}
                     <span className="tabular-nums text-muted-foreground">
-                      {item.present ? 'Hay' : purchaseAmountText({ grams: item.inStock, units: null, unitName: null })}
+                      {item.present ? 'Hay' : purchaseAmountText({ grams: item.inStock + (item.via?.grams ?? 0), units: null, unitName: null })}
                     </span>
                   </li>
                 ))}

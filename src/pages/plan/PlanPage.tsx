@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
+import { usePulseOnChange } from '@/components/usePulseOnChange'
 import { PlanDietLineSkeleton, PlanSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
@@ -17,9 +18,10 @@ import { loadPlanWeek, type PlanWeek } from '@/lib/planWeek'
 import { watchWrites } from '@/lib/dataCache'
 import { recall, remember } from '@/lib/screenMemory'
 import { useBackgroundRefresh } from '@/lib/useDataVersion'
-import { wholeWeekReach } from '@/lib/planWholeWeek'
+import { wholeWeekOpenDays, wholeWeekReach } from '@/lib/planWholeWeek'
 import { currentDiet, latestDiet, needsNewDiet } from '@/lib/planDiet'
-import { doneMeal } from '@/lib/planDone'
+import { dismissDietNotice, dismissedDietNotice } from '@/lib/dietNoticeDismissed'
+import { doneMeal, isConfirmedByAll, loggedLines } from '@/lib/planDone'
 import { removeAwayEntries } from '@/lib/plan'
 import { awayRuns, plannedMealsOn } from '@/lib/planAway'
 import { dietChoicesPath, ownOptionPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
@@ -64,6 +66,8 @@ export function PlanPage() {
   // Al entrar directo en «Nueva opción» (recarga), se vuelve al día de esa comida.
   const [selectedDate, setSelectedDate] = useState(() => marked?.from ?? params.get('opcion')?.split('.')[0] ?? params.get('dia') ?? today)
   const [reloads, setReloads] = useState(0)
+  // La dieta cuyo aviso se ha cerrado ahora; lo cerrado otras veces se lee del móvil.
+  const [dismissedNow, setDismissedNow] = useState<string | null>(null)
 
   const dayHeading = useRef<HTMLHeadingElement>(null)
   const noticeRegion = useRef<HTMLDivElement>(null)
@@ -132,6 +136,9 @@ export function PlanPage() {
     document.querySelector(`[data-meal="${CSS.escape(targetMeal)}"]`)?.scrollIntoView?.({ block: 'start' })
   }, [targetMeal, hasWeek])
   const actions = usePlanActions({ householdId, current, setWeek, reload })
+  // Tras «Deshacer», el día pulsa cuando vuelve a como estaba.
+  const dayContent = useRef<HTMLDivElement>(null)
+  const pulseDay = usePulseOnChange(dayContent, week)
   const viewerId = auth.status === 'signedIn' ? auth.session.user.id : undefined
   const own = useOwnOption({
     householdId,
@@ -180,9 +187,13 @@ export function PlanPage() {
 
   const summaries = current?.summaries ?? current?.diets ?? []
   const inForce = current ? currentDiet(summaries, today) : null
+  // La del día que se ve, que en otra semana puede tener otro número o ser otra.
+  const shown = current ? currentDiet(summaries, activeDate) : null
   // La de hoy; si aún no ha empezado ninguna, la que viene.
   const chooseIn = inForce?.diet ?? latestDiet(summaries)
   const hasMeals = current?.days.some((candidate) => candidate.meals.length > 0) ?? false
+  const noticeDismissed =
+    inForce !== null && (dismissedNow === inForce.diet.id || dismissedDietNotice(viewerId ?? '') === inForce.diet.id)
 
   const tools: RowMenuItem[] = [
     { label: 'Fuera varios días', to: planWeekPath(monday, 'fuera') },
@@ -215,7 +226,13 @@ export function PlanPage() {
         }
       />
       {!current && !loadError && <PlanDietLineSkeleton />}
-      {inForce && hasMeals && <DietLine current={inForce} />}
+      {shown && hasMeals && (
+        <DietLine
+          current={shown}
+          label={shown.diet.id === inForce?.diet.id ? 'Dieta actual' : shown.diet.startsOn > today ? 'Próxima dieta' : 'Dieta anterior'}
+          repeating={noticeDismissed && shown.diet.id === inForce?.diet.id && shown.over && inForce.over}
+        />
+      )}
       <WeekNav
         monday={monday}
         thisMonday={thisMonday}
@@ -307,7 +324,17 @@ export function PlanPage() {
     <>
       {header}
       {loadError && <PlanLoadError message={loadError} onRetry={reload} />}
-      {hasMeals && inForce && needsNewDiet(inForce) && <DietEndingCard current={inForce} />}
+      {hasMeals && inForce && needsNewDiet(inForce) && !noticeDismissed && (
+        <DietEndingCard
+          current={inForce}
+          onDismiss={() => {
+            dismissDietNotice(viewerId ?? '', inForce.diet.id)
+            setDismissedNow(inForce.diet.id)
+            // El botón desaparece con el aviso: el foco vuelve al título del día.
+            dayHeading.current?.focus({ preventScroll: true })
+          }}
+        />
+      )}
       {!hasMeals ? (
         <NoDietWeekCard diets={summaries} monday={monday} />
       ) : (
@@ -322,7 +349,7 @@ export function PlanPage() {
           {activeDate < today && (
             <p className="-mt-2 text-label font-normal text-muted-foreground">Este día ya pasó: aquí solo se mira.</p>
           )}
-          <div key={activeDate} className={cn('flex flex-col gap-3', slideIn(dayDirection))}>
+          <div key={activeDate} ref={dayContent} className={cn('flex flex-col gap-3', slideIn(dayDirection))}>
             {actions.awayError && (
               <p role="alert" className="text-body text-destructive">
                 {actions.awayError}
@@ -342,13 +369,9 @@ export function PlanPage() {
             />
             {day && day.meals.length > 0 ? (
               day.meals.map((meal) => {
-                const done = doneMeal(
-                  meal,
-                  current.people.map((person) => person.userId),
-                  current.confirmations ?? [],
-                  today,
-                  { foods: current.foodNames ?? new Map(), dishes: current.dishes },
-                )
+                const userIds = current.people.map((person) => person.userId)
+                const names = { foods: current.foodNames ?? new Map<string, string>(), dishes: current.dishes }
+                const done = doneMeal(meal, userIds, current.confirmations ?? [], today, names)
                 const card = done ? (
                   <DoneMealCard
                     meal={meal}
@@ -366,6 +389,7 @@ export function PlanPage() {
                 <PlanMealCard
                   meal={meal}
                   people={current.people}
+                  logged={loggedLines(meal, userIds, current.confirmations ?? [], names)}
                   busy={actions.busyKeys.includes(mealKey(meal))}
                   error={actions.mealErrors[mealKey(meal)] ?? null}
                   onChoose={actions.choose}
@@ -378,7 +402,16 @@ export function PlanPage() {
                     actions.clearMessages()
                     own.open(target)
                   }}
-                  wholeWeekReach={meal.option ? wholeWeekReach(current.days, meal.meal, meal.option, today) : 0}
+                  wholeWeekReach={meal.option
+                      ? wholeWeekReach(
+                          wholeWeekOpenDays(current.days, meal.meal, meal.option, today, (planned) =>
+                            isConfirmedByAll(planned, userIds, current.confirmations ?? []),
+                          ).days,
+                          meal.meal,
+                          meal.option,
+                          today,
+                        )
+                      : 0}
                   onWholeWeek={actions.wholeWeek}
                   onAway={actions.away}
                   onEatHome={actions.eatHome}
@@ -402,7 +435,10 @@ export function PlanPage() {
             busy={actions.working}
             error={actions.batchError}
             onReview={(proposal) => openBatch(proposal.dish.id)}
-            onUndo={actions.undoBatch}
+            onUndo={(batchId) => {
+              pulseDay()
+              void actions.undoBatch(batchId)
+            }}
           />
         </div>
       )}
@@ -414,6 +450,7 @@ export function PlanPage() {
         onUndo={
           actions.notice?.undo
             ? () => {
+                pulseDay()
                 actions.notice?.undo?.()
                 noticeRegion.current?.focus({ preventScroll: true })
               }

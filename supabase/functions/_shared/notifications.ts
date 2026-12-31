@@ -29,7 +29,17 @@ export type NotificationItem =
   // Solo los alimentos con «Abierto dura» (open_days): el resto de abiertos no avisa.
   // `open_days` puede faltar si la función se despliega antes que la migración: entonces no hay fecha límite.
   | { type: 'opened'; name: string; location: LocationKey; opened_on: string; open_days?: number }
-  | { type: 'prepared'; name: string; servings: number; location: LocationKey }
+  // `thawed_on`: la ración salió del congelador.
+  | { type: 'prepared'; name: string; servings: number; location: LocationKey; thawed_on?: string | null }
+  // Descongelado y sin gastar; `opened_on` si además está abierto.
+  | {
+      type: 'thawed'
+      name: string
+      location: LocationKey
+      thawed_on: string
+      opened_on?: string | null
+      open_days?: number | null
+    }
   | { type: 'auto_confirmed'; meal: MealKey; kcal: number | null }
   | { type: 'shake'; meal: MealKey; logged: boolean }
   // «Saca X de la nevera» (issue 73): lo descongelado que se usa en la comida de dentro de una hora.
@@ -65,12 +75,14 @@ export type DueNotification = {
   expires_at?: string | null
   // shake: hay dosis subida, así que «Tomado» puede registrarlo.
   can_take?: boolean
+  // thaw: puesta al día del aviso fijado (issue 360); sustituye al anterior sin sonar.
+  silent?: boolean
   items: NotificationItem[]
   subscriptions: PushSubscriptionRow[]
 }
 
 // Canales de notificación de Android (ids = ANDROID_CHANNEL_IDS en fcm.ts y CHANNELS en src/platform/push.ts).
-export type PushChannel = 'avisos' | 'descongelar' | 'cocina' | 'compra' | 'batido'
+export type PushChannel = 'avisos' | 'descongelar' | 'descongelar_cambios' | 'cocina' | 'compra' | 'batido'
 // `open` abre la ruta del aviso; `dismiss` solo lo retira, sin escribir nada.
 export type PushAction = { action: 'open' | 'dismiss'; title: string; url?: string }
 
@@ -90,12 +102,15 @@ export type PushPayload = {
   badge: string
   actions?: PushAction[]
   requireInteraction?: boolean
+  // La web lo sustituye sin sonar (public/push-handler.js).
+  silent?: boolean
 }
 
 // Color de acento por canal (#RRGGBB, lo exige FCM).
 export const CHANNEL_COLOR: Record<PushChannel, string> = {
   avisos: '#2F7D4F',
   descongelar: '#3A86C8',
+  descongelar_cambios: '#3A86C8',
   cocina: '#E07B39',
   compra: '#2F7D4F',
   batido: '#8B5CF6',
@@ -133,6 +148,8 @@ export const SHAKE_TTL_S = 60 * 60
 export const WEIGH_TTL_S = 2 * 60 * 60
 export const THAW_OUT_TTL_S = 60 * 60
 const MS_PER_DAY = 86_400_000
+// Lo que sale del congelador se gasta en 2 días (mismo número que THAWED_DAYS de src/lib/stockView.ts).
+const THAWED_DAYS = 2
 
 const MEAL_WITH_ARTICLE: Record<MealKey, string> = {
   breakfast: 'el desayuno',
@@ -202,15 +219,30 @@ function sinceText(openedOn: string, today: string): string {
 const WEEKDAY = new Intl.DateTimeFormat('es-ES', { weekday: 'long', timeZone: 'UTC' })
 const SHORT_DAY = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-// Último día del abierto (apertura + open_days) dicho como en la app: «gástalo antes del viernes».
-function deadlineText(openedOn: string, openDays: number, today: string): string {
-  const deadline = new Date(Date.parse(`${openedOn}T00:00:00Z`) + openDays * MS_PER_DAY)
-  const days = daysBetween(today, deadline.toISOString().slice(0, 10))
+const addDays = (date: string, days: number): string =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * MS_PER_DAY).toISOString().slice(0, 10)
+
+// El último día dicho como en la app: «gástalo antes del viernes».
+function deadlineText(deadline: string, today: string): string {
+  const days = daysBetween(today, deadline)
   if (days < 0) return 'ya pasó su fecha'
   if (days === 0) return 'gástalo hoy'
   if (days === 1) return 'gástalo mañana'
-  if (days < 7) return `gástalo antes del ${WEEKDAY.format(deadline)}`
-  return `gástalo antes del ${SHORT_DAY.format(deadline).replace(/\./g, '')}`
+  const date = new Date(`${deadline}T00:00:00Z`)
+  if (days < 7) return `gástalo antes del ${WEEKDAY.format(date)}`
+  return `gástalo antes del ${SHORT_DAY.format(date).replace(/\./g, '')}`
+}
+
+// Lo que se dice de algo descongelado, como `spoilState` y `startedText` de la app: si además está abierto, manda la
+// fecha que antes llegue (lo abierto antes vuelve a contar desde que se descongela).
+function thawedParts(thawedOn: string, today: string, openedOn?: string | null, openDays?: number | null): string[] {
+  let deadline = addDays(thawedOn, THAWED_DAYS)
+  if (openedOn && typeof openDays === 'number') {
+    const opened = addDays(openedOn > thawedOn ? openedOn : thawedOn, openDays)
+    if (opened < deadline) deadline = opened
+  }
+  const thawed = `descongelado ${sinceText(thawedOn, today)}`
+  return [openedOn ? `${thawed} y abierto ${sinceText(openedOn, today)}` : thawed, deadlineText(deadline, today)]
 }
 
 const bullets = (parts: string[]): string[] => parts.map((part) => `• ${part}`)
@@ -308,7 +340,7 @@ function thawLines(items: NotificationItem[]): string[] {
 }
 
 const deadlinePart = (item: Extract<NotificationItem, { type: 'opened' }>, today: string): string[] =>
-  typeof item.open_days === 'number' ? [deadlineText(item.opened_on, item.open_days, today)] : []
+  typeof item.open_days === 'number' ? [deadlineText(addDays(item.opened_on, item.open_days), today)] : []
 
 function cookingLines(items: NotificationItem[], today: string): string[] {
   const opened = items.flatMap((item) =>
@@ -321,12 +353,20 @@ function cookingLines(items: NotificationItem[], today: string): string[] {
         ]
       : [],
   )
-  const prepared = items.flatMap((item) =>
-    item.type === 'prepared'
-      ? [`${lowerFirst(item.name)}, ${servingsText(item.servings)} (${LOCATION_IN[item.location]})`]
+  const thawed = items.flatMap((item) =>
+    item.type === 'thawed'
+      ? [
+          `${lowerFirst(item.name)} (${[LOCATION_IN[item.location], ...thawedParts(item.thawed_on, today, item.opened_on, item.open_days)].join(', ')})`,
+        ]
       : [],
   )
+  const prepared = items.flatMap((item) => {
+    if (item.type !== 'prepared') return []
+    const state = [LOCATION_IN[item.location], ...(item.thawed_on ? thawedParts(item.thawed_on, today) : [])]
+    return [`${lowerFirst(item.name)}, ${servingsText(item.servings)} (${state.join(', ')})`]
+  })
   const lines: string[] = []
+  if (thawed.length > 0) lines.push('Descongelado:', ...bullets(thawed))
   if (opened.length > 0) lines.push('Abierto:', ...bullets(opened))
   if (prepared.length > 0) lines.push('Preparado:', ...bullets(prepared))
   return lines
@@ -343,7 +383,7 @@ function missingParts(items: NotificationItem[]): string[] {
   })
 }
 
-type Content = Pick<PushPayload, 'title' | 'lines' | 'url' | 'tag' | 'channel' | 'actions' | 'requireInteraction'>
+type Content = Pick<PushPayload, 'title' | 'lines' | 'url' | 'tag' | 'channel' | 'actions' | 'requireInteraction' | 'silent'>
 
 function contentFor(due: DueNotification): Content {
   if (due.kind === 'thaw') {
@@ -352,7 +392,9 @@ function contentFor(due: DueNotification): Content {
       lines: thawLines(due.items),
       url: '/pendientes',
       tag: `thaw-${due.meal_date}`,
-      channel: 'descongelar',
+      // En Android el sonido lo decide el canal: los cambios van por uno sin sonido.
+      channel: due.silent ? 'descongelar_cambios' : 'descongelar',
+      ...(due.silent ? { silent: true } : {}),
       requireInteraction: true,
       // Abre la app, que pasa a la nevera lo que pide el aviso con la misma lógica que «Pendientes».
       actions: [{ action: 'open', title: 'Ya lo saqué', url: `/pendientes?sacado=${due.meal_date}` }],

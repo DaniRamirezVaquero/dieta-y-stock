@@ -91,6 +91,8 @@ type ShoppingRowProps = {
   personNames?: ReadonlyMap<string, string>
   row: Row
   food: Food
+  // El sitio que propone el editor al comprar.
+  place: StorageLocation
   // Con la marca ya aplicada (la fila la cambia al instante al marcar).
   checked: boolean
   busy: boolean
@@ -129,7 +131,7 @@ type ShoppingRowProps = {
   onUseEquivalent?: (use: boolean) => void
 }
 
-export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onCreateFood, onUseEquivalent, personNames }: ShoppingRowProps) {
+export function ShoppingRow({ row, food, place, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onCreateFood, onUseEquivalent, personNames }: ShoppingRowProps) {
   const editorId = useId()
   const errorId = useId()
   const usesId = useId()
@@ -163,7 +165,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
   const showWanted = panel === 'wanted' && onSetWanted !== undefined
   const [quantity, setQuantity] = useState('')
   const [unit, setUnit] = useState(GRAMS_UNIT.key)
-  const [location, setLocation] = useState<StorageLocation>(food.location)
+  const [location, setLocation] = useState<StorageLocation>(place)
   const [formError, setFormError] = useState<string | null>(null)
   // Comercio elegido mientras se guarda (se ve al momento; si falla, vuelve al del alimento).
   const [pendingStore, setPendingStore] = useState<StoreKind | null>(null)
@@ -190,7 +192,7 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
     if (editing) {
       setQuantity(proposal ? formatNumber(proposal.units ?? proposal.grams, 2).replace('.', ',') : '')
       setUnit(proposal?.unitName ?? (purchaseFmt.kind === 'unit' ? purchaseFmt.name : GRAMS_UNIT.key))
-      setLocation(food.location)
+      setLocation(place)
       setFormError(null)
     }
   }
@@ -378,7 +380,11 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
                     aria-disabled={busy}
                     className="aria-disabled:opacity-50"
                     onChange={() => {
-                      if (!busy) onToggle()
+                      if (busy) return
+                      // Con el editor abierto, marcar es «Comprado» con lo escrito: la cantidad de la lista
+                      // no puede pisar un 0 ni otra cifra sin avisar (issue 308).
+                      if (editing && !checked) void buy()
+                      else onToggle()
                     }}
                     aria-labelledby={row.presence ? textId : `${textId} ${amountId}`}
                     aria-describedby={shownError ? errorId : undefined}

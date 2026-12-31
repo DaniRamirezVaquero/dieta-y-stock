@@ -14,13 +14,15 @@ import { parseDecimal } from '@/lib/decimal'
 import { GIRTH_FIELDS, type GirthKey } from '@/lib/girths'
 import { formatNumber } from '@/lib/nutrition'
 import { compressImage } from '@/lib/imageCompress'
-import { saveMeasurement, saveNextReview, validateMeasurement, type Measurement } from '@/lib/profiles'
+import { saveMeasurement, saveNextReview, validateMeasurement, WEIGHT_KG, type Measurement, type Profile } from '@/lib/profiles'
 import { POSE_INLINE, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
-import { savePhoto } from '@/lib/progressPhotosData'
+import { linkDayPhotos, savePhoto } from '@/lib/progressPhotosData'
+import { useJumpConfirm } from '@/lib/useJumpConfirm'
 import { clearReviewDraft, loadReviewDraft, saveReviewDraft, type ReviewStep as Step, type TanitaKey } from '@/lib/reviewDraft'
 import {
   buildReviewDraft,
   defaultNextReview,
+  emptyReviewChoice,
   lastDevice,
   type GirthsInput,
   type ReviewDevice,
@@ -52,8 +54,8 @@ const DEVICE_OPTIONS: ReadonlyArray<{ value: ReviewDevice; label: string }> = [
   { value: 'renpho', label: 'RENPHO' },
 ]
 const NOT_A_NUMBER = 'Hay una cifra que no es un número. Usa solo cifras, con coma o punto.'
-// Un peso cualquiera dentro de rango, para validar el resto de cifras cuando aún no se ha apuntado el peso.
-const PROBE_WEIGHT_KG = 70
+// Para validar el resto de cifras cuando aún no se ha apuntado el peso: el máximo, así el músculo no «sobra» por inventarlo.
+const PROBE_WEIGHT_KG = WEIGHT_KG.max
 const HEADER_BUTTON =
   'inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring'
 
@@ -72,6 +74,7 @@ type WizardProps = {
   userId: string
   today: string
   name: string
+  profile: Profile | null
   measurements: Measurement[]
   onMeasurement: (saved: Measurement) => void
 }
@@ -86,7 +89,7 @@ function Steps({ step }: { step: Step }) {
   )
 }
 
-function ReviewWizard({ householdId, userId, today, name, measurements, onMeasurement }: WizardProps) {
+function ReviewWizard({ householdId, userId, today, name, profile, measurements, onMeasurement }: WizardProps) {
   const navigate = useNavigate()
   // El borrador de hoy, si se salió a medias. Si la medida que guardó ya no existe, se empieza de ella en blanco.
   const [draft] = useState(() => loadReviewDraft(userId, today))
@@ -106,9 +109,12 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
   const finished = useRef(false)
   const measuresSaved = savedId !== null
   const [error, setError] = useState<string | null>(null)
+  const confirmJump = useJumpConfirm()
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const todayMeasurement = measurements.find((item) => item.measuredOn === today) ?? null
+  // A qué medidas van las fotos: sin medidas de hoy se quedan sin vincular, y la pantalla lo dice.
+  const linkedId = savedId ?? todayMeasurement?.id ?? null
   // La medida de hoy tal como estaba al empezar: al volver atrás y borrar una cifra ya guardada, no se conserva.
   const [baseline] = useState(draft && draftSaved ? draft.baseline : todayMeasurement)
   const [visit, setVisit] = useState(draft?.visit ?? baseline?.visit ?? false)
@@ -164,6 +170,11 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       setError(valid.error.message)
       return false
     }
+    const jump = confirmJump(draft, measurements, baseline)
+    if (jump) {
+      setError(jump)
+      return false
+    }
     const { data, error: failure } = await saveMeasurement(householdId, userId, draft, today, savedId ?? baseline?.id)
     if (failure) {
       setError(failure.message)
@@ -171,6 +182,13 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     }
     onMeasurement(data)
     setSavedId(data.id)
+    if (photosDone.length > 0) {
+      const { error: unlinked } = await linkDayPhotos(householdId, userId, today, data.id)
+      if (unlinked) {
+        setError(unlinked.message)
+        return false
+      }
+    }
     return true
   }
 
@@ -191,7 +209,8 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
       setVisit(baseline?.visit ?? false)
     } else {
       // Cada paso se valida al salir de él: un dedazo se corrige donde se ha escrito.
-      const problem = tanitaProblem()
+      const input = tanitaValues()
+      const problem = tanitaProblem() ?? confirmJump({ ...input, measuredOn: today, source: device }, measurements, baseline)
       if (problem) {
         setError(problem)
         return
@@ -225,7 +244,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     setError(null)
     try {
       const image = await compressImage(file)
-      const { error: failure } = await savePhoto(householdId, userId, today, pose, image, savedId ?? todayMeasurement?.id ?? null)
+      const { error: failure } = await savePhoto(householdId, userId, today, pose, image, linkedId)
       if (failure) {
         setError(failure.message)
         return
@@ -241,24 +260,30 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
     }
   }
 
-  async function finish(to: string) {
+  function leave(to: string) {
+    finished.current = true
+    clearReviewDraft(userId)
+    void navigate(to)
+  }
+
+  async function finish(to: string, day: string | null = nextOn || null) {
     setBusy(true)
     setError(null)
-    const { error: failure } = await saveNextReview(householdId, userId, nextOn || null)
+    const { error: failure } = await saveNextReview(householdId, userId, day)
     setBusy(false)
     if (failure) {
       setError(failure.message)
       return
     }
-    finished.current = true
-    clearReviewDraft(userId)
-    void navigate(to)
+    leave(to)
   }
 
   const subtitle = step === 'done' ? formatDayInline(today) : `Paso ${STEP_INDEX[step]} de 3 · ${step === 'girths' ? 'solo lo que midas' : formatDayInline(today)}`
 
   const previous = PREVIOUS_STEP[step]
   const balanceDone = reviewedOn?.includes(today) ?? false
+  // Sin medida ni fotos, la revisión no se da por hecha: la fecha solo se mueve si se elige.
+  const emptyChoice = !measuresSaved && photosDone.length === 0 ? emptyReviewChoice(profile, today) : null
   const girthsSaved = GIRTH_FIELDS.filter(({ key }) => girths[key].trim() !== '').length
   const scaleSaved = Object.values(tanita).some((value) => value.trim() !== '')
   const measuresSummary = [scaleSaved ? 'Báscula' : null, girthsSaved ? `${girthsSaved} ${girthsSaved === 1 ? 'perímetro' : 'perímetros'}` : null]
@@ -365,10 +390,33 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
             <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={() => nextPose(pose, photosDone)}>
               {POSES.indexOf(pose) === POSES.length - 1 ? 'Saltar y terminar' : 'Saltar esta foto'}
             </Button>
-            <p className="text-center text-label font-normal text-muted-foreground">Solo tú ves tus fotos, y tu nutricionista si le das acceso. Se vinculan a las medidas de hoy.</p>
+            <p className="text-center text-label font-normal text-muted-foreground">Solo tú ves tus fotos, y tu nutricionista si le das acceso.{' '}
+              {linkedId ? 'Se vinculan a las medidas de hoy.' : 'Sin medidas de hoy, se guardan sin vincular.'}
+            </p>
           </>
         )}
-        {step === 'done' && (
+        {step === 'done' && emptyChoice && (
+          <>
+            <Card>
+              <div className="flex flex-col gap-1">
+                <h2 className="text-section">No has apuntado nada</h2>
+                <p className="text-muted-foreground">{emptyChoice.text}</p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Button type="button" className="min-h-11" disabled={busy} onClick={() => leave(progressPath(userId))}>
+                  {emptyChoice.keepLabel}
+                </Button>
+                {emptyChoice.moveLabel && (
+                  <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void finish(progressPath(userId), defaultNextReview(today))}>
+                    {busy ? 'Guardando…' : emptyChoice.moveLabel}
+                  </Button>
+                )}
+              </div>
+            </Card>
+            <Alert error={error} />
+          </>
+        )}
+        {step === 'done' && !emptyChoice && (
           <>
             <Card>
               <ul className="flex flex-col gap-2 text-body">
@@ -378,7 +426,7 @@ function ReviewWizard({ householdId, userId, today, name, measurements, onMeasur
                 <Tick done={photosDone.length > 0}>
                   {photosDone.length === 0
                     ? 'Sin fotos.'
-                    : `${photosDone.length === 3 ? '3 fotos' : `${photosDone.length} de 3 fotos`}, vinculadas a las medidas de hoy`}
+                    : `${photosDone.length === 3 ? '3 fotos' : `${photosDone.length} de 3 fotos`}, ${linkedId ? 'vinculadas a las medidas de hoy' : 'sin vincular a unas medidas'}`}
                 </Tick>
               </ul>
               <Field
@@ -489,6 +537,7 @@ export function ReviewPage() {
       userId={meId}
       today={todayISO()}
       name={member?.displayName ?? ''}
+      profile={state.profile}
       measurements={state.measurements}
       onMeasurement={(saved) => changeMeasurements((current) => [...current.filter((item) => item.id !== saved.id), saved])}
     />

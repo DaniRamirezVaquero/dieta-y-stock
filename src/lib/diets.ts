@@ -52,6 +52,8 @@ export type DietOption = {
   itemGroups: ItemGroup[]
   // Issue 244: en la versión personalizada de alguien, la opción tal como la dicta la dieta.
   base?: DietOption
+  // Propias idénticas a esta (de la dieta) que no se enseñan aparte; al guardar siguen su marca.
+  twins?: Array<{ id: string; ownOptionId: string | null; selected: boolean }>
 }
 // options = las marcadas (si un bloque no tuviera ninguna, todas); allOptions = todas, en su orden.
 export type DietSlot = {

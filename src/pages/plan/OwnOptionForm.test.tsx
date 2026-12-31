@@ -526,7 +526,7 @@ describe('OwnOptionForm: nombre repetido', () => {
     await user.type(await nameField(), 'tostada')
     await user.tab()
 
-    expect(await screen.findByText(/La dieta ya trae una «tostada»\. Puedes crear la tuya/)).toBeInTheDocument()
+    expect(await screen.findByText(/La dieta ya trae una «tostada»\. Si la tuya es igual/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Usar la existente' })).not.toBeInTheDocument()
   })
 })

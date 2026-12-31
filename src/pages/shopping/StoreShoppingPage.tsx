@@ -24,6 +24,17 @@ import { useStorePacks } from './useStorePacks'
 const LOCATION_OPTIONS = options(LOCATION_LABEL)
 const CHECK_PACKS = 'Revisa los pesos de los paquetes.'
 
+const PLACE_TEXT: Record<StorageLocation, string> = { fridge: 'en la nevera', pantry: 'en la despensa', freezer: 'en el congelador' }
+const LIST_FORMAT = new Intl.ListFormat('es')
+
+// La cifra de la tarjeta es solo lo de hoy; esto dice cuánto había ya y dónde (issue 307).
+function atHomeText(line: StoreLine): string {
+  const had = line.atHome.map(
+    ({ location, grams }) => `${purchaseAmountText({ grams, units: null, unitName: null })} ${PLACE_TEXT[location]}`,
+  )
+  return `Ya había ${LIST_FORMAT.format(had)}`
+}
+
 // Mismos parámetros que la lista: ?semana= (un lunes) y ?alcance=semana.
 function mondayFromParam(param: string | null): string {
   return param && isValidISODate(param) && isoWeekday(param) === 1 ? param : mondayOf(todayISO())
@@ -49,7 +60,7 @@ export function StoreShoppingPage() {
   const [chosen, setChosen] = useState<ReadonlyMap<string, StorageLocation>>(new Map())
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
-  // «En su sitio habitual» plegado: es para consultar o cambiar algo a mano.
+  // «Ya en su sitio» plegado: es para consultar o cambiar algo a mano.
   const [usualOpen, setUsualOpen] = useState(false)
   const loadRef = useRef(0)
 
@@ -85,7 +96,7 @@ export function StoreShoppingPage() {
     if (!ready || !statics || !stock) return null
     const needs = shoppingNeedsFor(statics, stock, todayISO())
     const foods = new Map(statics.data.foods.map((food) => [food.id, food]))
-    return storeLines({ purchases: stock.purchases, foods, needs, today: todayISO() })
+    return storeLines({ purchases: stock.purchases, foods, needs, stock: stock.stock, today: todayISO() })
   }, [ready, statics, stock])
 
   const packs = useStorePacks({
@@ -119,7 +130,8 @@ export function StoreShoppingPage() {
   const hasPacks = lines.some((line) => packs.packsOf(line))
   const moved = new Set(moves.map((move) => move.itemId))
   const toSave = lines.filter((line) => moved.has(line.itemId) || packs.packsOf(line))
-  const { exceptions, usual } = splitStoreLines(lines)
+  const { pending, placed } = splitStoreLines(lines)
+  const clearError = (itemId: string) => setErrors(({ [itemId]: _gone, ...rest }) => rest)
   const renderLine = (line: StoreLine) => {
     const linePacks = packs.packsOf(line)
     return (
@@ -130,13 +142,14 @@ export function StoreShoppingPage() {
             {purchaseAmountText({ grams: line.grams, units: null, unitName: null })}
           </span>
         </div>
+        {line.atHome.length > 0 && <p className="-mt-1 text-label text-muted-foreground">{atHomeText(line)}</p>}
         <Segmented
           label={`Dónde guardar ${line.name}`}
           options={LOCATION_OPTIONS}
           value={chosen.get(line.itemId) ?? line.proposed}
           onChange={(location) => {
             setChosen((now) => new Map(now).set(line.itemId, location))
-            setErrors(({ [line.itemId]: _gone, ...rest }) => rest)
+            clearError(line.itemId)
           }}
         />
         {linePacks && (
@@ -145,7 +158,10 @@ export function StoreShoppingPage() {
             numbers={linePacks.numbers}
             bought={line.grams}
             reveal={linePacks.reveal}
-            onChange={(next) => packs.setDrafts(line.itemId, next)}
+            onChange={(next) => {
+              packs.setDrafts(line.itemId, next)
+              clearError(line.itemId)
+            }}
           />
         )}
         {errors[line.itemId] && (
@@ -196,22 +212,22 @@ export function StoreShoppingPage() {
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
-          {exceptions.length > 0 ? (
-            <ul className="flex flex-col gap-3">{exceptions.map(renderLine)}</ul>
+          {pending.length > 0 ? (
+            <ul className="flex flex-col gap-3">{pending.map(renderLine)}</ul>
           ) : (
             <Card>
-              <CardTitle>Todo se guarda como siempre</CardTitle>
-              <CardDescription>Nada de lo que has comprado hoy va a un sitio distinto del habitual.</CardDescription>
+              <CardTitle>Todo está en su sitio</CardTitle>
+              <CardDescription>No queda nada por colocar de lo que has comprado hoy.</CardDescription>
             </Card>
           )}
-          {usual.length > 0 && (
+          {placed.length > 0 && (
             <FoldSection
               id="usual"
-              title={`${usual.length} ${usual.length === 1 ? 'cosa' : 'cosas'} en su sitio habitual`}
+              title={`${placed.length} ${placed.length === 1 ? 'cosa' : 'cosas'} ya en su sitio`}
               open={usualOpen}
               onToggle={() => setUsualOpen((now) => !now)}
             >
-              <ul className="flex flex-col gap-3 pt-1">{usual.map(renderLine)}</ul>
+              <ul className="flex flex-col gap-3 pt-1">{placed.map(renderLine)}</ul>
             </FoldSection>
           )}
           <Button type="button" className="w-full" disabled={saving} onClick={() => void save()}>

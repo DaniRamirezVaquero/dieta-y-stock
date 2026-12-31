@@ -1,3 +1,4 @@
+import { findOwnRow } from '@/lib/dietOptions'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { choicesInput, draftFromDiet, offeredOptions, toggleOption } from '@/lib/dietChoices'
@@ -177,14 +178,15 @@ export function useOwnOption({ householdId, monday, today, viewerId, announce, m
   // «Usar la existente»: la elige para ese día y, si estaba desmarcada en esta dieta, la marca.
   const useExisting = (week: PlanWeek, meal: PlannedMeal, diet: Diet, existing: OwnOption, recipients: string[]) =>
     working(meal, existing.name, async () => {
-      const row = meal.slot.allOptions.find((candidate) => candidate.ownOptionId === existing.id && !candidate.archived)
+      const row = findOwnRow(meal.slot.allOptions, existing.id)
       if (!row) return { message: 'Esa opción no está en esta dieta. Edítala o cámbiale el nombre a la tuya.' }
-      if (!row.selected) {
+      const marked = row.selected || row.twins?.some((twin) => twin.selected) === true
+      if (!marked) {
         const result = await setDietChoices(householdId!, diet.id, markOnly(diet, row.id))
         if (result.error) return { message: result.error.message }
       }
       const dishIds = existing.items.flatMap((item) => (item.dishId ? [item.dishId] : []))
-      await choose(week, meal, row.id, existing.name, dishIds, recipients, !row.selected)
+      await choose(week, meal, row.id, existing.name, dishIds, recipients, !marked)
       return null
     })
 

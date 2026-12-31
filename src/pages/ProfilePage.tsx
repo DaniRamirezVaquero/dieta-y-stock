@@ -3,6 +3,7 @@ import { ArrowLeft, ChartLine, ChevronRight, SlidersHorizontal, UtensilsCrossed 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { FloatingNotice } from '@/components/FloatingNotice'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { PageHeader } from '@/components/PageHeader'
 import { backFrom, useBackTarget } from '@/components/useBackTarget'
@@ -13,18 +14,20 @@ import { addDays, defaultDayCutoff, todayISO } from '@/lib/dates'
 import { fetchFoodExclusions } from '@/lib/foodExclusionsData'
 import { exclusionCountText } from '@/pages/exclusions/exclusionCount'
 import { fetchFoods } from '@/lib/foods'
-import { fetchMembers, type Member, type Membership } from '@/lib/household'
+import { canSeeProgress, fetchMembers, type Member, type Membership } from '@/lib/household'
 import {
   fetchDayCutoff,
   fetchMealTimes,
   fetchMeasurements,
   fetchProfiles,
+  restoreKcalCorrection,
   saveDayCutoff,
   saveMealTimes,
   saveProfile,
   type Measurement,
   type Profile,
 } from '@/lib/profiles'
+import { formatSigned } from '@/lib/decimal'
 import { DEFAULT_MEAL_TIMES, type MealTimes } from '@/lib/mealSchedule'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import { targetFor } from '@/lib/targets'
@@ -38,6 +41,7 @@ import { KcalCorrectionCard } from '@/pages/profile/KcalCorrectionCard'
 import { TargetOffer } from '@/pages/profile/TargetOffer'
 import { shouldOfferRecommended } from '@/lib/recommendedTarget'
 import { PeriodsSection } from '@/pages/profile/PeriodsSection'
+import { ProgressSharing } from '@/pages/profile/ProgressSharing'
 import { ReaderSection } from '@/pages/profile/ReaderSection'
 import { fetchTargetPeriods, type TargetPeriod } from '@/lib/targetPeriods'
 import { exclusionsPath, profilePath, progressPath, ROUTES, weighPath } from '@/routes/paths'
@@ -89,6 +93,7 @@ type ProfileContentProps = {
   dayStart: string
   meId: string
   otherName: string | null
+  onSharingChange: (shares: boolean) => void
   onProfileSaved: (profile: Profile) => void
   onPeriodsChange: (update: (current: TargetPeriod[]) => TargetPeriod[]) => void
 }
@@ -109,17 +114,35 @@ function ProfileContent({
   dayStart,
   meId,
   otherName,
+  onSharingChange,
   onProfileSaved,
   onPeriodsChange,
 }: ProfileContentProps) {
   const today = todayISO()
   const now = new Date()
+  const progressVisible = canSeeProgress(member, meId)
   const status = targetFor(profile, measurements, now, activity, periods)
   // Cambia al aceptar la oferta, para que el formulario vuelva a partir de lo guardado.
   const [formVersion, setFormVersion] = useState(0)
   const formRef = useRef<ProfileFormHandle>(null)
   const stagesRef = useRef<HTMLDivElement>(null)
   const savedMode = profile?.targetMode ?? 'manual'
+  // La corrección recién quitada, mientras se puede deshacer.
+  const [removed, setRemoved] = useState<{ userId: string; kcal: number; acceptedOn: string | null } | null>(null)
+  const [undoError, setUndoError] = useState<string | null>(null)
+  const noticeRef = useRef<HTMLDivElement>(null)
+  const undoable = removed?.userId === member.userId ? removed : null
+  useEffect(() => {
+    if (undoable) noticeRef.current?.focus({ preventScroll: true })
+  }, [undoable])
+
+  async function undoRemove() {
+    if (!undoable || !profile) return
+    setRemoved(null)
+    const result = await restoreKcalCorrection(membership.householdId, undoable.userId, undoable.kcal, undoable.acceptedOn)
+    if (result.error) setUndoError(result.error.message)
+    else onProfileSaved({ ...profile, ...result.data })
+  }
   // Un solo aviso de salida para los dos formularios: el router no admite dos.
   const unsaved = useRef({ profile: false, period: false })
   const onProfileDirty = useCallback((dirty: boolean) => {
@@ -137,6 +160,15 @@ function ProfileContent({
       now,
       activity,
     )
+  // El objetivo de hoy de un borrador, con la etapa puesta.
+  const statusTodayFor = (draft: Profile) =>
+    targetFor(
+      { ...draft, kcalCorrection: (draft.targetMode ?? 'manual') === savedMode ? (profile?.kcalCorrection ?? 0) : 0 },
+      measurements,
+      now,
+      activity,
+      periods,
+    )
   // Con perfil en Manual y sin etapa se compara con lo que daría el Recomendado (sin corrección: aplicarlo la quita).
   const recommended =
     profile && status.status === 'ready' ? targetFor({ ...profile, targetMode: 'recommended', kcalCorrection: 0 }, measurements, now, activity) : null
@@ -153,6 +185,8 @@ function ProfileContent({
     const reset = profile !== null && (next.targetMode ?? 'manual') !== savedMode
     const { data, error } = await saveProfile(membership.householdId, next, today, reset)
     if (error) return error.message
+    // Con el perfil cambiado ya no se deshace lo quitado antes.
+    setRemoved(null)
     // El formulario no toca la corrección de kcal (fase 43 E) salvo al cambiar de modo.
     onProfileSaved({
       ...data,
@@ -182,7 +216,12 @@ function ProfileContent({
         profile={profile}
         today={today}
         canEdit={canEdit}
+        showWhy={progressVisible}
         onChange={(changes) => onProfileSaved({ ...profile, ...changes })}
+        onRemoved={(last) => {
+          setUndoError(null)
+          setRemoved({ userId: member.userId, ...last })
+        }}
       />
     ) : null
 
@@ -245,7 +284,8 @@ function ProfileContent({
                 </Button>
               )
             }
-            measurePath={progressPath(member.userId)}
+            measurePath={progressVisible ? progressPath(member.userId) : undefined}
+            showSteps={progressVisible}
             ownProfile={member.userId === meId}
             correction={correction}
             offer={
@@ -256,6 +296,7 @@ function ProfileContent({
                   current={status.target}
                   recommended={recommended.target}
                   onChange={(changes) => {
+                    setRemoved(null)
                     onProfileSaved({ ...profile, ...changes })
                     if (changes.targetMode) setFormVersion((version) => version + 1)
                   }}
@@ -263,7 +304,7 @@ function ProfileContent({
               ) : undefined
             }
           />
-        ) : canEdit ? (
+        ) : canEdit && (progressVisible || !profile) ? (
           <FirstSteps
             key={member.userId}
             profileForm={profile ? null : <ProfileForm {...formProps} title="Paso 1 de 2: tus datos" />}
@@ -275,7 +316,9 @@ function ProfileContent({
             <p className="text-body text-muted-foreground">
               {status.status === 'missingProfile'
                 ? 'Falta el perfil: rellénalo para calcular el objetivo.'
-                : 'Añade una medida para calcular el objetivo.'}
+                : progressVisible
+                  ? 'Añade una medida para calcular el objetivo.'
+                  : `Falta una medida para calcular el objetivo: solo ${member.displayName} puede añadirla.`}
             </p>
             {correction}
           </Card>
@@ -289,7 +332,17 @@ function ProfileContent({
               key={formVersion}
               ref={formRef}
               {...formProps}
-              stage={activeStage && status.status === 'ready' ? { endsOn: activeStage.endsOn, kcal: status.target.kcal } : null}
+              stage={
+                activeStage && status.status === 'ready'
+                  ? {
+                      endsOn: activeStage.endsOn,
+                      setsProtein: activeStage.proteinGPerKg !== null,
+                      setsFat: activeStage.fatGPerKg !== null,
+                      current: status.target,
+                      statusFor: statusTodayFor,
+                    }
+                  : null
+              }
               onSeeStage={seeStage}
               onDirtyChange={onProfileDirty}
             />
@@ -345,8 +398,25 @@ function ProfileContent({
         </Section>
       )}
 
+      {member.userId === meId && otherName && (
+        <ProgressSharing householdId={membership.householdId} shares={member.sharesProgress !== false} onChange={onSharingChange} />
+      )}
+
       {/* El acceso lo da cada persona a lo suyo: ni el admin lo ve en el perfil de otra. */}
       {member.userId === meId && <ReaderSection userId={meId} otherName={otherName} measurements={measurements} />}
+
+      <FloatingNotice
+        ref={noticeRef}
+        message={undoable ? `Corrección de ${formatSigned(undoable.kcal, 0)} kcal quitada.` : null}
+        onDismiss={() => setRemoved(null)}
+        onUndo={undoable ? () => void undoRemove() : undefined}
+      >
+        {undoError && (
+          <p role="alert" className="rounded-card bg-card p-3 text-body text-destructive shadow-flotante">
+            {undoError}
+          </p>
+        )}
+      </FloatingNotice>
 
       <LeaveGuard when={hasUnsaved} question="¿Salir sin guardar los cambios?" />
     </>
@@ -424,12 +494,14 @@ export function ProfilePage() {
         person={member ? (member.color === 'p2' ? 2 : 1) : undefined}
         action={
           <div className="flex shrink-0 gap-2">
-            <Button asChild variant="outline" className="min-h-11">
-              <Link to={progressPath(userId)} state={backFrom(profilePath(userId), 'Perfil')}>
-                <ChartLine strokeWidth={1.9} aria-hidden />
-                Progreso
-              </Link>
-            </Button>
+            {(!member || canSeeProgress(member, auth.session.user.id)) && (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link to={progressPath(userId)} state={backFrom(profilePath(userId), 'Perfil')}>
+                  <ChartLine strokeWidth={1.9} aria-hidden />
+                  Progreso
+                </Link>
+              </Button>
+            )}
             <Button asChild variant="outline" size="icon">
               <Link to={back.to} aria-label={`Volver a ${back.label}`}>
                 <ArrowLeft strokeWidth={1.9} aria-hidden />
@@ -465,6 +537,13 @@ export function ProfilePage() {
           dayStart={state.dayStart}
           meId={auth.session.user.id}
           otherName={state.members.find((item) => item.userId !== auth.session.user.id)?.displayName ?? null}
+          onSharingChange={(sharesProgress) =>
+            setState((current) =>
+              current.status === 'ready'
+                ? { ...current, members: current.members.map((item) => (item.userId === userId ? { ...item, sharesProgress } : item)) }
+                : current,
+            )
+          }
           onProfileSaved={(profile) => setState((current) => (current.status === 'ready' ? { ...current, profile } : current))}
           onPeriodsChange={(update) =>
             setState((current) => (current.status === 'ready' ? { ...current, periods: update(current.periods) } : current))

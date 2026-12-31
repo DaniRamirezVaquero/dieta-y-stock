@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { normalizeSearch } from '@/lib/text'
 import {
   apiUrl,
-  foodSubcategories,
+  mercadonaSubcategories,
   isValidProductId,
   normalizeName,
   pickStaleCategories,
@@ -10,6 +10,7 @@ import {
   toProductRow,
   treeIsStale,
 } from './mercadona'
+import { FAKE_TREE, fakeCategory } from './mercadonaFake'
 
 const NOW = '2026-11-15T10:00:00.000Z'
 const IMG = 'https://prod-mercadona.imgix.net/images/x.jpg?fit=crop&h=300&w=300'
@@ -40,7 +41,7 @@ describe('normalizeName', () => {
   })
 })
 
-describe('foodSubcategories', () => {
+describe('mercadonaSubcategories', () => {
   const tree = {
     results: [
       { id: 12, name: 'Carne', categories: [{ id: 38, name: 'Aves y pollo' }, { id: 'x', name: 'mal' }] },
@@ -49,8 +50,12 @@ describe('foodSubcategories', () => {
       null,
     ],
   }
-  it('descarta las raíces que no son comida y las entradas malformadas', () => {
-    expect(foodSubcategories(tree)).toEqual([{ id: 38, name: 'Aves y pollo', rootId: 12, rootName: 'Carne', position: 0 }])
+  it('incluye las raíces de casa y descarta las entradas malformadas', () => {
+    expect(mercadonaSubcategories(tree)).toEqual([
+      { id: 38, name: 'Aves y pollo', rootId: 12, rootName: 'Carne', position: 0 },
+      { id: 500, name: 'Detergentes', rootId: 26, rootName: 'Limpieza y hogar', position: 1 },
+      { id: 501, name: 'Pañales', rootId: 24, rootName: 'Bebé', position: 2 },
+    ])
   })
   it('numera las subcategorías en el orden del árbol, raíz a raíz', () => {
     const ordered = {
@@ -59,14 +64,25 @@ describe('foodSubcategories', () => {
         { id: 12, categories: [{ id: 38, name: 'Aves y pollo' }] },
       ],
     }
-    expect(foodSubcategories(ordered).map(({ id, rootName, position }) => ({ id, rootName, position }))).toEqual([
+    expect(mercadonaSubcategories(ordered).map(({ id, rootName, position }) => ({ id, rootName, position }))).toEqual([
       { id: 29, rootName: 'Fruta y verdura', position: 0 },
       { id: 30, rootName: 'Fruta y verdura', position: 1 },
       { id: 38, rootName: null, position: 2 },
     ])
   })
   it.each([null, undefined, 3, {}, { results: 'x' }])('con %j devuelve []', (input) => {
-    expect(foodSubcategories(input)).toEqual([])
+    expect(mercadonaSubcategories(input)).toEqual([])
+  })
+})
+
+describe('MERCADONA_FAKE', () => {
+  it('el árbol falso trae raíces de casa y sus productos salen por subcategoría', () => {
+    const subs = mercadonaSubcategories(FAKE_TREE)
+    expect(subs.map((s) => s.rootId)).toEqual([12, 9, 21, 26])
+    const names = (id: number) => productsOfCategory(fakeCategory(id)).map((p) => p.display_name)
+    expect(names(46)).toEqual(['Papel higiénico doble rollo'])
+    expect(names(47)).toEqual(['Detergente líquido'])
+    expect(names(38)).not.toContain('Papel higiénico doble rollo')
   })
 })
 
@@ -186,6 +202,16 @@ describe('pickStaleCategories', () => {
   it('primero las nunca copiadas y luego las más antiguas', () => {
     expect(pickStaleCategories(rows, now, 10)).toEqual([3, 5, 4, 2])
   })
+  it('entre las nunca copiadas, las de casa van primero (repoblación)', () => {
+    const mixed = [
+      { id: 1, synced_at: null, root_id: 12 },
+      { id: 2, synced_at: null, root_id: 26 },
+      { id: 3, synced_at: null, root_id: 21 },
+      { id: 4, synced_at: null },
+    ]
+    expect(pickStaleCategories(mixed, now, 10)).toEqual([2, 3, 1, 4])
+    expect(pickStaleCategories(mixed, now, 2)).toEqual([2, 3])
+  })
   it('respeta el límite y deja las recientes', () => {
     expect(pickStaleCategories(rows, now, 3)).toEqual([3, 5, 4])
     expect(pickStaleCategories([rows[0]], now, 5)).toEqual([])
@@ -198,5 +224,9 @@ describe('treeIsStale', () => {
     expect(treeIsStale(null, now)).toBe(true)
     expect(treeIsStale('2026-11-01T00:00:00Z', now)).toBe(true)
     expect(treeIsStale('2026-11-14T00:00:00Z', now)).toBe(false)
+  })
+  it('sin raíces de casa hay que pedirlo aunque el árbol sea reciente (repoblación)', () => {
+    expect(treeIsStale('2026-11-14T00:00:00Z', now, false)).toBe(true)
+    expect(treeIsStale('2026-11-14T00:00:00Z', now, true)).toBe(false)
   })
 })

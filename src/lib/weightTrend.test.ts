@@ -171,6 +171,24 @@ describe('veredicto', () => {
   })
 })
 
+describe('veredicto de otra persona', () => {
+  it('habla en tercera persona', () => {
+    const verdict = progressVerdict({ ...base, rate: okRate(-0.41), own: false })
+
+    expect(verdict.title).toBe('Va al ritmo de su objetivo')
+    expect(verdict.detail).toMatch(/^Su objetivo/)
+  })
+
+  it('con historial pero pocos pesajes recientes no dice que falten datos sin más', () => {
+    const rate = { status: 'short' as const, weighIns: 1, trendKg: 62, reason: { kind: 'weighIns' as const } }
+
+    const verdict = progressVerdict({ ...base, rate, own: false })
+
+    expect(verdict.title).toBe('Faltan pesajes recientes para ver el ritmo')
+    expect(verdict.detail).not.toMatch(/Pésate/)
+  })
+})
+
 describe('último cambio de objetivo', () => {
   const period = (startsOn: string, endsOn: string | null, userId = 'u1'): TargetPeriod => ({
     id: startsOn,

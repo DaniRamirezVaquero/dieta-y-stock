@@ -1,7 +1,6 @@
 import { Check, Pencil } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { PersonDot } from '@/components/PersonDot'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -11,6 +10,7 @@ import type { PlannedMeal } from '@/lib/planResolve'
 import type { PlanPerson } from '@/lib/planWeek'
 import { todayPath } from '@/routes/paths'
 import { formatDayInline } from '@/lib/dates'
+import { LoggedLines } from './LoggedLines'
 
 type Props = {
   meal: PlannedMeal
@@ -38,20 +38,7 @@ export function DoneMealCard({ meal, people, done, today, badges }: Props) {
         </div>
       </div>
       <p className="text-body font-[650] break-words">{meal.option?.name ?? 'Comida libre'}</p>
-      {done.lines.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {done.lines.map((line) => {
-            const person = people.find((candidate) => candidate.userId === line.userId)
-            if (!person) return null
-            return (
-              <li key={line.userId} className="flex flex-wrap items-baseline gap-x-1.5 text-notice text-muted-foreground tabular-nums">
-                <PersonDot name={person.name} person={person.person} />
-                <span className="min-w-0 break-words">· {line.text}</span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <LoggedLines lines={done.lines} people={people} />
       {done.action && (
         <Button asChild variant="ghost" className="-my-1 h-11 self-start px-0.5 text-primary hover:text-primary">
           <Link

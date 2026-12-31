@@ -1,6 +1,6 @@
-import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Food } from '@/lib/foods'
 import type { ShoppingList, ShoppingRow } from '@/lib/shoppingList'
+import { purchaseLocation } from '@/lib/shoppingStore'
 import { normalizeSearch } from '@/lib/text'
 import type { Owner } from '../shared'
 import { loadCurrentShopping } from './shopping'
@@ -40,14 +40,14 @@ async function call(name: 'mcp_buy' | 'mcp_unbuy' | 'mcp_add_shopping_extra', ar
   return { error: null, data }
 }
 
-// Marcar comprado: lo mismo que marcar la fila en «Compra», con la cantidad redondeada y el sitio habitual.
+// Marcar comprado: lo mismo que marcar la fila en «Compra», con la cantidad redondeada y donde ya está lo de casa.
 export async function buyRow(owner: Owner, name: string, today: string): Promise<Outcome> {
-  const { list, foods } = await loadCurrentShopping(owner, today)
+  const { list, foods, stock } = await loadCurrentShopping(owner, today)
   const found = pick(allRows(list).filter((row) => !row.checked), name)
   if (typeof found === 'string') return NOT_DONE(found)
   const grams = found.toBuy?.grams ?? 0
   if (!found.presence && grams <= 0) return NOT_DONE(`«${found.name}» es «a gusto», sin cantidad: márcalo en la app.`)
-  const location: StorageLocation = (foods.get(found.foodId) as Food).location
+  const location = purchaseLocation(foods.get(found.foodId) as Food, stock)
   const { error } = await call('mcp_buy', {
     person: owner.userId,
     hid: owner.householdId,

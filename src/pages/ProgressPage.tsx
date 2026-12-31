@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useSearchParams, useLocation } from 'react-router'
 import { useBackTarget } from '@/components/useBackTarget'
@@ -10,12 +10,13 @@ import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { todayISO } from '@/lib/dates'
+import { canSeeProgress } from '@/lib/household'
 import { measureGroups, type ChartPeriod } from '@/lib/measureStats'
 import { buildProgressView } from '@/lib/progressView'
 import { reviewCardView } from '@/lib/reviewCard'
 import { loadReviewDraft } from '@/lib/reviewDraft'
 import { hasWeighInOn, syncHealthForWeigh } from '@/lib/weighReminder'
-import { PERSON_PARAM, progressBalancePath, reviewPath, ROUTES, TAB_PARAM, WEIGH_PARAM, type ProgressView } from '@/routes/paths'
+import { PERSON_PARAM, progressBalancePath, progressPath, reviewPath, ROUTES, TAB_PARAM, WEIGH_PARAM, type ProgressView } from '@/routes/paths'
 import { FoodTab } from '@/pages/progress/FoodTab'
 import { MeasureCards } from '@/pages/progress/MeasureCards'
 import { MeasurementsHistory } from '@/pages/progress/MeasurementsHistory'
@@ -63,9 +64,12 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
   const reviewedOn = useReviewedOn(householdId, userId, ownPhotos)
   const [draft] = useState(() => (ownPhotos ? loadReviewDraft(userId, todayISO()) : null))
   const member = members.find((item) => item.userId === userId)
-  const progress = useMemo(() => buildProgressView(profile, measurements, activity, periods, today, new Date(`${today}T12:00:00`)), [profile, measurements, activity, periods, today])
+  const progress = useMemo(() => buildProgressView(profile, measurements, activity, periods, today, new Date(`${today}T12:00:00`), userId === meId), [profile, measurements, activity, periods, today, userId, meId])
   const groups = useMemo(() => measureGroups(measurements, profile?.goal ?? null), [measurements, profile])
   if (!member) return <Navigate to={ROUTES.more} replace />
+  // #339: quien no comparte su progreso no se ve ni con el enlace directo.
+  if (!canSeeProgress(member, meId)) return <Navigate to={progressPath()} replace />
+  const visible = members.filter((item) => canSeeProgress(item, meId))
   // La misma regla que private.can_edit_person en la base de datos.
   const canEdit = isAdmin || userId === meId
   const person = member.color === 'p2' ? 2 : 1
@@ -95,10 +99,10 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
         person={person}
       />
       <div className="flex flex-col gap-3">
-        {members.length > 1 && (
+        {visible.length > 1 && (
           <Segmented
             label="Persona"
-            options={members.map((item) => ({ value: item.userId, label: item.displayName }))}
+            options={visible.map((item) => ({ value: item.userId, label: item.displayName }))}
             value={userId}
             onChange={onPerson}
           />
@@ -113,7 +117,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
           onChange={onView}
         />
         {tab === 'comida' ? (
-          <FoodTab householdId={householdId} userId={userId} name={member.displayName} person={person} today={today} activity={activity} shakeFoodId={profile?.shakeFoodId ?? null} />
+          <FoodTab householdId={householdId} userId={userId} name={member.displayName} own={userId === meId} person={person} today={today} activity={activity} shakeFoodId={profile?.shakeFoodId ?? null} />
         ) : (
           <>
           <VerdictCard verdict={progress.verdict} rate={progress.rate} />
@@ -142,6 +146,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
             today={today}
             recomposition={progress.verdict.kind === 'recomposition'}
             canEdit={canEdit}
+            own={userId === meId}
             onReady={setProposalReady}
             onProfileChange={(changes) => setProfile((current) => (current ? { ...current, ...changes } : current))}
           />
@@ -165,6 +170,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
                 userId={userId}
                 today={today}
                 existing={todayEntry}
+                history={measurements}
                 onSaved={(saved) => {
                   changeMeasurements((current) => [...current.filter((item) => item.id !== saved.id), saved])
                   setQuick(false)
@@ -172,15 +178,18 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
                 onCancel={() => setQuick(false)}
               />
             ) : (
-              <Button type="button" variant={review?.quiet ? 'outline' : 'default'} className="min-h-11" onClick={() => setQuick(true)}>
-                <Plus aria-hidden />
-                Apuntar peso de hoy
+              // Con un peso ya apuntado hoy, el botón lo dice y deja de ser la acción principal.
+              <Button type="button" variant={todayEntry || review?.quiet ? 'outline' : 'default'} className="min-h-11" onClick={() => setQuick(true)}>
+                {todayEntry ? <Pencil aria-hidden /> : <Plus aria-hidden />}
+                {todayEntry ? 'Corregir peso de hoy' : 'Apuntar peso de hoy'}
               </Button>
             ))}
           <h2 className="pt-[18px] text-section">Medidas</h2>
           {groups.length === 0 ? (
             <Card>
-              <p className="text-body text-muted-foreground">Aún no hay medidas. Apunta tu peso de hoy o añade la de tu última sesión.</p>
+              <p className="text-body text-muted-foreground">
+                {userId === meId ? 'Aún no hay medidas. Apunta tu peso de hoy o añade la de tu última sesión.' : 'Aún no hay medidas. Se apuntan con el peso de hoy o añadiendo la de la última sesión.'}
+              </p>
             </Card>
           ) : (
             <MeasureCards

@@ -17,12 +17,22 @@ export function foodPack(food: Food | undefined): Pack | null {
 
 const PIECE_UNIT = /^(ud|uds|unidad|pieza)\b/i
 
-// Suelto (al peso o por piezas) y sin caducidad al abrirlo: no hay envase que abrir. Espejo de private.food_is_loose.
+// Sin la marca, lo dice el formato: al peso o por piezas y sin caducidad al abrirlo, no hay envase que abrir.
+export function looseByFormat(format: { expires: boolean; openUnit: boolean; byWeight: boolean; unitName: string | undefined }): boolean {
+  if (format.expires || format.openUnit) return false
+  return format.byWeight || (format.unitName !== undefined && PIECE_UNIT.test(format.unitName))
+}
+
+// No hay envase que abrir: manda `opens` y, sin marca, el formato. Espejo de private.food_is_loose.
 export function isLooseFood(food: Food | undefined): boolean {
-  if (!food || food.openDays !== null || food.openUnitId) return false
-  if (food.purchaseUnitId === null) return food.purchaseStepG !== null
-  const unit = food.units.find((candidate) => candidate.id === food.purchaseUnitId)
-  return unit !== undefined && PIECE_UNIT.test(unit.name)
+  if (!food) return false
+  if (typeof food.opens === 'boolean') return !food.opens
+  return looseByFormat({
+    expires: food.openDays !== null,
+    openUnit: Boolean(food.openUnitId),
+    byWeight: food.purchaseUnitId === null && food.purchaseStepG !== null,
+    unitName: food.units.find((candidate) => candidate.id === food.purchaseUnitId)?.name,
+  })
 }
 
 // Lo que se cuenta como «uno» de lo que va por envases: la unidad suelta del multipack (la lata) y, sin ella, el envase.
@@ -33,7 +43,8 @@ export function countingPack(food: Food | undefined): Pack | null {
 }
 
 // Bug 49 B: lo que se abre al gastar de un lote cerrado. Con unidad suelta (la lata del pack) es esa unidad; sin ella,
-// el envase entero. Espejo de la unidad que usan private.consume_food y private.open_stock_item.
+// el envase entero. Espejo de la unidad que usan private.consume_food,
+// private.open_stock_item y public.use_stock_item.
 export function foodOpenGrams(food: Food | undefined): number | undefined {
   if (isLooseFood(food)) return undefined
   const unit = food?.openUnitId ? food.units.find((candidate) => candidate.id === food.openUnitId) : undefined

@@ -33,8 +33,14 @@ describe('searchMercadonaProducts', () => {
   it('normaliza la consulta y mapea las filas', async () => {
     rpc.mockResolvedValue({ data: [row('2787', 'Filetes pechuga de pollo')], error: null })
     const result = await searchMercadonaProducts('  PLÁTANO ')
-    expect(rpc).toHaveBeenCalledWith('search_mercadona_products', { q: 'platano', lim: 20 })
+    expect(rpc).toHaveBeenCalledWith('search_mercadona_products', { q: 'platano', lim: 20, scope: 'food' })
     expect(result.data?.[0]).toMatchObject({ id: '2787', name: 'Filetes pechuga de pollo', unitSize: 0.52 })
+  })
+  it('con ámbito all busca también casa (lista de la compra)', async () => {
+    rpc.mockResolvedValue({ data: [row('5191', 'Papel higiénico doble rollo')], error: null })
+    const result = await searchMercadonaProducts('papel higiénico', 'all')
+    expect(rpc).toHaveBeenCalledWith('search_mercadona_products', { q: 'papel higienico', lim: 20, scope: 'all' })
+    expect(result.data?.[0]).toMatchObject({ id: '5191', name: 'Papel higiénico doble rollo' })
   })
   it('un fallo da un mensaje en español', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
@@ -60,9 +66,14 @@ describe('suggestMercadonaProducts', () => {
     from.mockReturnValue(queryChain({ data: [row('1', 'Filetes'), row('2', 'Enteras')], error: null }))
     const result = await suggestMercadonaProducts(['PECHUGA 2 UND', 'pechuga  2 und'])
     expect(rpc).toHaveBeenCalledTimes(1)
-    expect(rpc).toHaveBeenCalledWith('suggest_mercadona_products', { queries: ['pechuga 2 und'] })
+    expect(rpc).toHaveBeenCalledWith('suggest_mercadona_products', { queries: ['pechuga 2 und'], scope: 'food' })
     expect(from).toHaveBeenCalledTimes(1)
     expect(result.data?.get('pechuga 2 und')?.map((p) => p.id)).toEqual(['1', '2'])
+  })
+  it('con ámbito all propone también casa (ticket)', async () => {
+    rpc.mockResolvedValue({ data: [], error: null })
+    await suggestMercadonaProducts(['higienico doble roll'], 'all')
+    expect(rpc).toHaveBeenCalledWith('suggest_mercadona_products', { queries: ['higienico doble roll'], scope: 'all' })
   })
   it('sin propuestas no pide las fichas', async () => {
     rpc.mockResolvedValue({ data: [], error: null })

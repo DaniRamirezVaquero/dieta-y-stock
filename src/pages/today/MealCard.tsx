@@ -95,7 +95,7 @@ type MealCardProps = {
   // Batidos marcados «Tomado» desde la notificación (shakeMarkKey).
   takenShakes?: ReadonlySet<string>
   // Recién confirmada (issue 109): si queda terminada, cae la tapa encima y, bajo ella (`cover`), sigue abierta.
-  celebrating?: { phase: 'cover' | 'fold' | 'bars'; onEnd: () => void }
+  celebrating?: { phase: 'arrive' | 'cover' | 'fold' | 'bars'; onEnd: () => void }
 }
 
 // Componente de firma «Comida»: la hora, el plato y, un panel debajo de otro, lo que le toca a cada persona.
@@ -167,7 +167,7 @@ export function MealCard({
   }
 
   // Solo con la tapa: sin ella (fuera, o en «Casa» con alguien por confirmar) no hay nada que abrir y recoger.
-  const covered = stamped && celebrating?.phase === 'cover'
+  const covered = stamped && (celebrating?.phase === 'arrive' || celebrating?.phase === 'cover')
   const open = wanted || covered
   useHeightTransition(card, `${open}|${scope}`)
   // Tocarla a mitad acaba el gesto y manda el toque.
@@ -314,8 +314,15 @@ export function MealCard({
   const thawed = ownSubstitution(people, entry.meal, light)?.thawed.length ?? 0
 
   return (
-    <article ref={card} id={cardId} aria-current={isNow ? 'time' : undefined} className={cardClass}>
-      {celebrating && stamped && <ConfirmLid />}
+    <article
+      ref={card}
+      id={cardId}
+      aria-current={isNow ? 'time' : undefined}
+      // Mientras dura el gesto de recién confirmada la tarjeta se va a recoger sola (el E2E espera a que acabe).
+      data-celebrating={celebrating?.phase}
+      className={cardClass}
+    >
+      {celebrating && celebrating.phase !== 'arrive' && stamped && <ConfirmLid />}
       {stamped && <span className="sr-only">Confirmada</span>}
       <MealToggle
         expanded={open}

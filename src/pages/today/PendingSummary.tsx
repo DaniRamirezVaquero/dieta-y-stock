@@ -1,4 +1,4 @@
-import { Beef, ChevronRight, ChevronUp, Flame, ListTodo, ShoppingBasket, Snowflake, type LucideIcon } from 'lucide-react'
+import { Beef, ChevronRight, ChevronUp, Flame, ListTodo, PackageSearch, ShoppingBasket, Snowflake, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { scrollBehavior } from '@/components/motion'
@@ -10,9 +10,9 @@ import { pendingOf } from '@/lib/pendingMeals'
 import type { ThawReminder } from '@/lib/thawReminders'
 import { todayNotices, type NoticeKind, type TodayNotice } from '@/lib/todayNotices'
 import { cn } from '@/lib/utils'
+import type { MissingShopping } from '@/lib/missingShopping'
 import { pendingPath, type DayScope } from '@/routes/paths'
-import { useMissingShopping } from './useMissingShopping'
-import { usePendingMeals } from './usePendingMeals'
+import type { PendingMealsState } from './usePendingMeals'
 
 const MAX_ROWS = 3
 
@@ -23,24 +23,25 @@ const ICONS: Record<NoticeKind, LucideIcon> = {
   protein: Beef,
   shake: Beef,
   meals: ListTodo,
+  scraps: PackageSearch,
 }
 
 type Props = {
-  householdId: string
   today: string
+  // Las comidas pendientes y lo que falta comprar los carga «Hoy», que espera a tenerlos para pintarse de una vez.
+  meals: PendingMealsState
+  missing: MissingShopping
   // Cosas que sacar del congelador (ya calculadas por «Hoy»).
   thaw: ThawReminder[]
   // Avisos de la dieta de hoy (proteína que falta, batido sin añadir).
   warnings: DayWarning[]
+  // Nombres de los restos del stock por revisar (issue 420); son de la casa.
+  scraps?: string[]
   // La propuesta de aligerar de quien mira, si está en la pantalla.
   offer?: Compensation | null
   // Los destinos que están en la propia «Hoy».
   onLighten?: () => void
   onMeal?: (meal: MealType) => void
-  // Cambia al confirmar o deshacer una comida: recuenta las pendientes.
-  reloadKey: number
-  // Cambia con lo que hay en casa (p. ej. al dar un envase por acabado): recuenta lo que falta comprar.
-  stockKey?: string
   // La vista de «Hoy», que «Pendientes» conserva.
   scope: DayScope
   // En «Mi día», quien mira: solo cuentan sus comidas. null = las de la casa.
@@ -106,15 +107,12 @@ function StickyLine({ notices, shown, onUp }: { notices: TodayNotice[]; shown: b
 // Los avisos de «Hoy», una fila por asunto y cada una a su arreglo. Con más de tres, el resto está en «Pendientes».
 // Sin nada, no sale.
 export function PendingSummary(props: Props) {
-  const { householdId, today, thaw, warnings, offer = null, onLighten, onMeal, reloadKey, stockKey = '', scope, userId, selfId } = props
-  const state = usePendingMeals(householdId, today, reloadKey)
-  // Lo que falta comprar para hoy y mañana, con el mismo cálculo que la notificación: si se descarta, aquí sigue.
-  const { missing } = useMissingShopping(householdId, today, userId, `${reloadKey}|${stockKey}`)
+  const { today, meals, missing, thaw, warnings, offer = null, scraps, onLighten, onMeal, scope, userId, selfId } = props
   const [section, setSection] = useState<HTMLElement | null>(null)
   const past = useScrolledPast(section)
   // Si no se pueden cargar las comidas, la lista se queda con lo que ya se sabe (o no sale).
-  const mealCount = state.status === 'ready' ? pendingOf(state.meals, userId).length : 0
-  const notices = todayNotices({ thaw, missing, offer, warnings, mealCount, selfId, today, scope })
+  const mealCount = meals.status === 'ready' ? pendingOf(meals.meals, userId).length : 0
+  const notices = todayNotices({ thaw, missing, offer, warnings, mealCount, scraps, selfId, today, scope })
   if (notices.length === 0) return null
 
   const up = () => {

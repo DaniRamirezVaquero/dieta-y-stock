@@ -73,6 +73,12 @@ describe('resolveWeek', () => {
     expect(meal.option?.id).toBe('o-tostada')
     expect(meal.isDefault).toBe(true)
   })
+  it('una elección personal de otro bloque se ignora y una del mismo se ve', () => {
+    const meal = (optionId: string) =>
+      resolveWeek(MONDAY, [weekly], { ...EMPTY, personChoices: [{ date: MONDAY, meal: 'breakfast', userId: 'ana', optionId }] })[0].meals[0]
+    expect(meal('o-curry').personOptions).toEqual({})
+    expect(meal('o-yogur').personOptions).toMatchObject({ ana: { id: 'o-yogur' } })
+  })
   it('una comida libre no tiene opción', () => {
     const saturday = resolveWeek(MONDAY, [weekly], EMPTY)[5]
     const dinner = saturday.meals.find((meal) => meal.meal === 'dinner')

@@ -17,12 +17,16 @@ import {
   openedText,
   openState,
   preparedByDish,
+  spoilState,
+  startedText,
+  usableStock,
   stockNotices,
   stockQuantity,
   stockQuantityText,
   stockSections,
   stockSummary,
   type StockNotice,
+  reviewQuantityText,
 } from './stockView'
 
 function item(extra: Partial<StockItem> = {}): StockItem {
@@ -135,6 +139,17 @@ describe('stockQuantityText', () => {
     expect(stockQuantity(item({ foodId: lata.id, quantity: 13 }), lata)).toEqual({ primary: '13 g', secondary: '¼ lata' })
     // Sin equivalencia que enseñar (redondea a 0), solo gramos.
     expect(stockQuantity(item({ foodId: lata.id, quantity: 2 }), lata)).toEqual({ primary: '2 g', secondary: null })
+  })
+
+  it('por debajo de 10 g enseña el decimal y no redondea 1,5 a 2', () => {
+    expect(stockQuantity(item({ foodId: lata.id, quantity: 1.5 }), lata).primary).toBe('1,5 g')
+  })
+
+  it('una estimación en piezas va entera, sin cuartos', () => {
+    const huevo = FOODS.huevo
+    const grams = huevo.units.find((unit) => unit.name === 'ud')!.grams
+    expect(stockQuantity(item({ foodId: huevo.id, quantity: grams * 4.3 }), huevo).primary).toBe('~4 ud')
+    expect(stockQuantity(item({ foodId: huevo.id, quantity: grams * 4.25 }), huevo).primary).toBe('4¼ ud')
   })
 
   it('«Por unidades» manda en unidades con los gramos en pequeño', () => {
@@ -510,5 +525,41 @@ describe('multipacks: se cuenta la unidad suelta', () => {
 
   it('«Se acabó» de un pack cerrado gasta una sola', () => {
     expect(afterFinishing({ ...item, quantity: 480 }, { ...yogur, stockMode: 'by_pack' })).toBe(360)
+  })
+})
+
+describe('descongelado (#313)', () => {
+  const today = '2026-11-10'
+
+  it('se gasta en 2 días desde que sale del congelador', () => {
+    expect(spoilState({ openedOn: null, thawedOn: today }, null, today)).toEqual({
+      perishable: true,
+      deadline: '2026-11-12',
+      urgent: false,
+    })
+  })
+
+  it('abierto además, manda la fecha que antes llegue; lo abierto antes de congelar no cuenta desde entonces', () => {
+    expect(spoilState({ openedOn: today, thawedOn: today }, 1, today).deadline).toBe('2026-11-11')
+    expect(spoilState({ openedOn: '2026-10-01', thawedOn: today }, 4, today).deadline).toBe('2026-11-12')
+  })
+
+  it('lo dice con sus palabras', () => {
+    expect(startedText({ openedOn: null, thawedOn: '2026-11-09' }, today)).toBe('Descongelado ayer')
+    expect(startedText({ openedOn: today, thawedOn: today }, today)).toBe('Descongelado hoy y abierto hoy')
+  })
+
+  it('pasada la fecha ya no cuenta como que hay, tampoco un plato hecho', () => {
+    const old = item({ id: 'a', thawedOn: '2026-11-07' })
+    const dish = item({ id: 'b', foodId: null, dishId: 'd1', thawedOn: '2026-11-07' })
+    const lastDay = item({ id: 'c', thawedOn: '2026-11-08' })
+    expect(usableStock([old, dish, lastDay], new Map(), today).map((entry) => entry.id)).toEqual(['c'])
+  })
+})
+
+describe('reviewQuantityText', () => {
+  it('no redondea los kilos: 5 g se notan (issue 396)', () => {
+    expect(reviewQuantityText(item({ quantity: 1125 }), FOODS.pollo, 5)).toBe('1,125 kg')
+    expect(reviewQuantityText(item({ quantity: 1120 }), FOODS.pollo, 5)).toBe('1,12 kg')
   })
 })

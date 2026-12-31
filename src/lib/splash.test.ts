@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dismissSplash, dismissSplashWhenReady, whenUncovered } from './splash'
+import indexHtml from '../../index.html?raw'
 
 function mountSplash() {
   document.body.innerHTML = '<div id="splash"><span id="hijo"></span></div><div id="root"></div>'
@@ -121,3 +122,11 @@ describe('dismissSplashWhenReady', () => {
     expect(isExiting()).toBe(false)
   })
 })
+
+describe('scroll durante la pantalla de carga', () => {
+  // La regla vive en el estilo en línea de index.html y deja de aplicar sola al retirarse #splash.
+  it('index.html bloquea el desplazamiento del documento solo mientras existe #splash', () => {
+    expect(indexHtml).toContain('html:has(#splash) { overflow: hidden; }')
+  })
+})
+

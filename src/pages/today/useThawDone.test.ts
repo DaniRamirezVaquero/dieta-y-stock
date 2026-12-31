@@ -25,7 +25,7 @@ describe('«Ya lo saqué»', () => {
   it('mueve lo de ese día una sola vez y retira el aviso', async () => {
     const { onDone, view } = run({ date: '2026-12-25', reminders: [reminder('Pollo'), reminder('Pan', '2026-12-24')] })
     view.rerender()
-    await waitFor(() => expect(onDone).toHaveBeenCalledWith('Pollo pasado a la nevera.'))
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith('En la nevera: Pollo.'))
     expect(moveThawReminder).toHaveBeenCalledTimes(1)
     expect(cancelNotice).toHaveBeenCalledWith('thaw-2026-12-25')
   })

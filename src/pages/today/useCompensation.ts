@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { Compensation } from '@/lib/compensation'
 import { markCompensationShown, saveCompensation } from '@/lib/compensationData'
 import type { CompensationRecord } from '@/lib/compensationRecord'
 import { compensationState, mergeCompensation, undoMeals, type CompensationState } from '@/lib/compensationState'
@@ -9,7 +10,8 @@ import type { DayState } from './useDayPortions'
 export type CompensationActions = CompensationState & {
   busy: boolean
   error: string | null
-  accept: () => Promise<void>
+  // `chosen`: la propuesta con la cena ligera elegida. false si no se ha podido guardar.
+  accept: (chosen?: Compensation) => Promise<boolean>
   // false si no se ha podido guardar.
   reject: () => Promise<boolean>
   // Vuelve a ofrecer lo rechazado («Deshacer» de «Hoy no»).
@@ -59,8 +61,9 @@ export function useCompensation(day: DayState, householdId: string | null, userI
     ...state,
     busy,
     error,
-    accept: async () => {
-      if (state.offer) await save({ choice: 'accepted', compensation: mergeCompensation(state.accepted, state.offer) })
+    accept: async (chosen) => {
+      const offer = state.offer && (chosen ?? state.offer)
+      return offer ? save({ choice: 'accepted', compensation: mergeCompensation(state.accepted, offer) }) : false
     },
     reject: () => save({ choice: 'rejected' }),
     undoReject: () => save({ choice: null }),

@@ -3,7 +3,7 @@ import { Segmented } from '@/components/Segmented'
 import { SkeletonFrame } from '@/components/Skeleton'
 import { Button } from '@/components/ui/button'
 import { daysBetween, formatDayRecent } from '@/lib/dates'
-import { POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
+import { chronological, POSE_LABEL, POSES, type Pose } from '@/lib/progressPhotos'
 import { photoChanges, photoDays, photoHeadline, type BodyMetricId, type PhotoDay } from '@/lib/readerView'
 import type { ReaderReport } from '@/lib/readerReport'
 import { cn } from '@/lib/utils'
@@ -86,7 +86,7 @@ export function Fotos({ report, photos }: { report: ReaderReport; photos: Reader
   const before = find(chosen?.[0]) ?? days[0]
   const after = find(chosen?.[1]) ?? days[days.length - 1]
   // La de la izquierda es siempre la más antigua.
-  const choose = (a: string, b: string) => setChosen(a <= b ? [a, b] : [b, a])
+  const choose = (a: string, b: string) => setChosen(chronological(a, b))
   const onBroken = (url: string) => {
     if (!reloaded.current) {
       reloaded.current = true

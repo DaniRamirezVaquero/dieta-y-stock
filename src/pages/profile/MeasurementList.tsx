@@ -25,6 +25,8 @@ export function weightChangeText(current: Measurement, previous: Measurement | u
   return `${change < 0 ? MINUS : '+'}${formatDecimal(Math.abs(change))} kg`
 }
 
+const noteId = (measurement: Measurement) => `nota-${measurement.id}`
+
 type RowProps = { measurement: Measurement; previous: Measurement | undefined; latest: boolean }
 
 // Fecha y aparato a la izquierda (con el cambio debajo); peso y % de grasa alineados en columna a la derecha.
@@ -64,6 +66,11 @@ function Row({ measurement, previous, latest }: RowProps) {
       <span className="w-[4.25rem] text-right text-body font-[650] whitespace-nowrap tabular-nums">
         {measurement.bodyFatPct !== null ? `${formatDecimal(measurement.bodyFatPct)} %` : '—'}
       </span>
+      {measurement.notes && (
+        <span id={noteId(measurement)} className="col-span-3 text-label font-normal text-muted-foreground [overflow-wrap:anywhere]">
+          {measurement.notes}
+        </span>
+      )}
     </>
   )
 }
@@ -89,6 +96,7 @@ export function MeasurementList({ measurements, canEdit, onEdit, plain = false }
                 type="button"
                 onClick={() => onEdit(measurement)}
                 aria-label={`Editar la medida del ${formatDay(measurement.measuredOn)}`}
+                aria-describedby={measurement.notes ? noteId(measurement) : undefined}
                 className={cn(ROW, 'rounded-inner focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring')}
               >
                 <Row measurement={measurement} previous={measurements[index + 1]} latest={index === 0} />

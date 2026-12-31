@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(89);
+select plan(90);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -575,6 +575,25 @@ select is(
 reset role;
 select ok(not has_function_privilege('authenticated', 'private.push_targets(uuid,uuid)', 'execute'),
   'authenticated no ejecuta private.push_targets');
+
+-- #388: lo descongelado que entra en la comida va en «antes de cocinar», una sola vez y con su fecha.
+reset role;
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select public.move_stock(pg_temp.hid_a(), public.add_stock(pg_temp.hid_a(),
+  format('{"food_id":"%s","quantity":200,"location":"freezer","kind":"entry"}', pg_temp.t('pollo'))::jsonb), 'fridge');
+reset role;
+delete from public.notification_log;
+update public.meal_needs set food_ids = food_ids || pg_temp.t('pollo')
+where household_id = pg_temp.hid_a() and need_date = '2026-11-23' and meal = 'lunch';
+select pg_temp.as_service();
+select is(
+  (select jsonb_agg(jsonb_build_array(i->>'type', i->>'thawed_on'))
+    from jsonb_array_elements(
+      pg_temp.entry(pg_temp.claim('2026-11-23 13:30'), '11111111-1111-1111-1111-111111111111', 'cooking')->'items') i
+    where i->>'name' = 'Pollo'),
+  jsonb_build_array(jsonb_build_array('thawed', current_date::text)),
+  'lo descongelado avisa antes de cocinar');
+reset role;
 
 select * from finish();
 rollback;

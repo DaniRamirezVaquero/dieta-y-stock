@@ -96,6 +96,14 @@ function missingText(meal: MealType, dates: string[]): string {
   return dates.length === 1 ? ` ${one} del ${days} no la tiene como opción.` : ` ${many} del ${days} no la tienen como opción.`
 }
 
+// Cola del aviso cuando la comida de hoy ya está confirmada y se queda como está.
+export function keptTodayText(meal: MealType, kept: boolean): string {
+  if (!kept) return ''
+  return MEALS_PLURAL[meal][0] === 'los'
+    ? ' El de hoy no cambia: ya está confirmado.'
+    : ' La de hoy no cambia: ya está confirmada.'
+}
+
 // Aviso de «Para toda la semana».
 export function wholeWeekNotice(meal: MealType, optionName: string, reach: number, started: boolean, missing: string[]): string {
   return `«${optionName}» en ${reachText(meal, reach, started, missing.length)}.${missingText(meal, missing)}`

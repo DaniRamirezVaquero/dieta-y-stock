@@ -50,6 +50,12 @@ export function loggedLines(meal: PlannedMeal, userIds: string[], confirmations:
   })
 }
 
+// Todos los que comen en casa la tienen apuntada (o están fuera), y alguien la ha apuntado.
+export function isConfirmedByAll(meal: PlannedMeal, userIds: string[], confirmations: MealConfirmation[]): boolean {
+  const logs = logsOf(meal, confirmations)
+  return logs.length > 0 && userIds.every((userId) => logs.some((log) => log.userId === userId) || meal.awayUserIds.includes(userId))
+}
+
 // Una comida terminada, de solo lectura en «Plan»: toda la de un día que ya pasó, o la que ya está confirmada por
 // todos los que comen en casa. null = sigue abierta (se puede elegir y marcar fuera).
 export function doneMeal(
@@ -64,7 +70,7 @@ export function doneMeal(
   const isAway = (userId: string) => meal.awayUserIds.includes(userId)
   const resolved = userIds.every((userId) => logOf(userId) || isAway(userId))
   const past = meal.date < today
-  if (!past && !(logs.length > 0 && resolved)) return null
+  if (!past && !isConfirmedByAll(meal, userIds, confirmations)) return null
 
   const lines = userIds.flatMap((userId) => {
     const own = meal.personOptions[userId]

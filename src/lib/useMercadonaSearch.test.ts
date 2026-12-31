@@ -27,8 +27,15 @@ describe('useMercadonaSearch', () => {
     await wait()
 
     expect(search).toHaveBeenCalledTimes(1)
-    expect(search).toHaveBeenCalledWith('leche')
+    expect(search).toHaveBeenCalledWith('leche', 'food')
     expect(result.current).toEqual({ status: 'done', products: [{ id: 'leche', name: 'leche' }] })
+  })
+
+  it('pasa el ámbito: all para la lista, food por defecto', async () => {
+    const { result } = renderHook(() => useMercadonaSearch('papel higiénico', true, 'all'))
+    await wait()
+    expect(search).toHaveBeenCalledWith('papel higiénico', 'all')
+    expect(result.current.status).toBe('done')
   })
 
   it('descarta la respuesta de una consulta anterior', async () => {

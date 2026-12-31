@@ -6,7 +6,8 @@ import { isValidCronSecret } from '../_shared/notifications.ts'
 import {
   apiUrl,
   FETCH_TIMEOUT_MS,
-  foodSubcategories,
+  mercadonaSubcategories,
+  NON_FOOD_ROOT_IDS,
   pickStaleCategories,
   productsOfCategory,
   SYNC_BATCH,
@@ -55,7 +56,7 @@ Deno.serve(async (req) => {
   const now = new Date()
   const nowIso = now.toISOString()
 
-  // 1. Árbol de categorías: solo si no hay o tiene más de 7 días.
+  // 1. Árbol de categorías: solo si no hay, tiene más de 7 días o aún no hay raíces de casa (repoblación).
   const { data: latest, error: latestError } = await admin
     .from('mercadona_categories')
     .select('seen_at')
@@ -68,13 +69,18 @@ Deno.serve(async (req) => {
     .select('id', { count: 'exact', head: true })
     .is('position', null)
   if (logFailure('read_unplaced', unplacedError)) return reply(500, { error: 'read_failed' })
-  if (treeIsStale(latest?.[0]?.seen_at ?? null, now) || (unplaced ?? 0) > 0) {
+  const { count: householdRoots, error: householdError } = await admin
+    .from('mercadona_categories')
+    .select('id', { count: 'exact', head: true })
+    .in('root_id', [...NON_FOOD_ROOT_IDS])
+  if (logFailure('read_household_roots', householdError)) return reply(500, { error: 'read_failed' })
+  if (treeIsStale(latest?.[0]?.seen_at ?? null, now, (householdRoots ?? 0) > 0) || (unplaced ?? 0) > 0) {
     const tree = fake ? { ok: true as const, json: FAKE_TREE } : await getJson(apiUrl('categories/', warehouse))
     if (!tree.ok) {
       console.error('mercadona-sync', { step: 'tree', status: tree.status })
       return reply(502, { error: 'upstream' })
     }
-    const subs = foodSubcategories(tree.json)
+    const subs = mercadonaSubcategories(tree.json)
     if (subs.length === 0) {
       console.error('mercadona-sync', { step: 'tree', reason: 'empty' })
       return reply(502, { error: 'upstream' })
@@ -92,7 +98,7 @@ Deno.serve(async (req) => {
   }
 
   // 2-3. Lote de categorías pendientes, en serie y con control de tiempo.
-  const { data: categories, error: categoriesError } = await admin.from('mercadona_categories').select('id, synced_at')
+  const { data: categories, error: categoriesError } = await admin.from('mercadona_categories').select('id, synced_at, root_id')
   if (logFailure('read_categories', categoriesError)) return reply(500, { error: 'read_failed' })
   const batch = pickStaleCategories(categories ?? [], now, SYNC_BATCH)
   let done = 0

@@ -1,6 +1,8 @@
 // Lógica pura del sync de Mercadona (sin APIs de Deno: se testea con Vitest). La API es no oficial y puede
 // cambiar: todo lo malformado se descarta sin lanzar. NO se copia ningún campo de precio.
 
+// Raíces que no son comida ni bebida (cuidado del hogar, limpieza, bebé…): se copian igual que el resto y esta
+// lista solo clasifica — la búsqueda de alimentos las excluye y la de la lista de la compra las incluye.
 export const NON_FOOD_ROOT_IDS: ReadonlySet<number> = new Set([20, 21, 22, 23, 24, 25, 26])
 export const SYNC_BATCH = 25
 export const STALE_DAYS = 7
@@ -42,7 +44,7 @@ export type ProductRow = {
   seen_at: string
 }
 
-export type CategoryRow = { id: number; synced_at: string | null }
+export type CategoryRow = { id: number; synced_at: string | null; root_id?: number | null }
 
 type Rec = Record<string, unknown>
 
@@ -90,14 +92,14 @@ export function apiUrl(path: string, warehouse: string | null | undefined): stri
   return warehouse && WAREHOUSE_PATTERN.test(warehouse) ? `${base}&wh=${warehouse}` : base
 }
 
-// Subcategorías de comida y bebida del árbol de categorías, con su sección (raíz) y su posición en la tienda.
-export function foodSubcategories(tree: unknown): Subcategory[] {
+// Todas las subcategorías del árbol de categorías (comida y casa), con su sección (raíz) y su posición en la tienda.
+export function mercadonaSubcategories(tree: unknown): Subcategory[] {
   if (!isRecord(tree) || !Array.isArray(tree.results)) return []
   const out: Subcategory[] = []
   for (const root of tree.results) {
     if (!isRecord(root)) continue
     const rootId = asNumber(root.id)
-    if (rootId === null || NON_FOOD_ROOT_IDS.has(rootId) || !Array.isArray(root.categories)) continue
+    if (rootId === null || !Array.isArray(root.categories)) continue
     const rootName = textOrNull(root.name, CATEGORY_NAME_MAX)
     for (const sub of root.categories) {
       if (!isRecord(sub)) continue
@@ -154,17 +156,26 @@ export function toProductRow(apiProduct: unknown, categoryId: number, nowIso: st
   }
 }
 
-// Primero las nunca copiadas y luego las más antiguas con más de STALE_DAYS, hasta `limit`.
+// Primero las nunca copiadas (las de casa antes que las de comida: al repoblar la copia con las raíces de casa,
+// papel higiénico y compañía no esperan detrás de subcategorías nuevas de comida) y luego las más antiguas con
+// más de STALE_DAYS, hasta `limit`.
 export function pickStaleCategories(rows: readonly CategoryRow[], now: Date, limit: number): number[] {
   const cutoff = now.getTime() - STALE_DAYS * MS_PER_DAY
-  const never = rows.filter((row) => row.synced_at === null)
+  const never = rows
+    .filter((row) => row.synced_at === null)
+    .sort((a, b) => Number(isHouseholdRoot(b.root_id)) - Number(isHouseholdRoot(a.root_id)))
   const old = rows
     .filter((row) => row.synced_at !== null && new Date(row.synced_at).getTime() < cutoff)
     .sort((a, b) => new Date(a.synced_at as string).getTime() - new Date(b.synced_at as string).getTime())
   return [...never, ...old].slice(0, limit).map((row) => row.id)
 }
 
-// ¿Hay que volver a pedir el árbol? Sin categorías o con el árbol visto hace más de STALE_DAYS.
-export function treeIsStale(latestSeenAt: string | null, now: Date): boolean {
-  return latestSeenAt === null || new Date(latestSeenAt).getTime() < now.getTime() - STALE_DAYS * MS_PER_DAY
+export function isHouseholdRoot(rootId: number | null | undefined): boolean {
+  return rootId !== null && rootId !== undefined && NON_FOOD_ROOT_IDS.has(rootId)
+}
+
+// ¿Hay que volver a pedir el árbol? Sin categorías, con el árbol visto hace más de STALE_DAYS o sin ninguna raíz
+// de casa todavía (la copia anterior solo guardaba comida: sin esto, las de casa esperarían al ciclo de 7 días).
+export function treeIsStale(latestSeenAt: string | null, now: Date, hasHouseholdRoots = true): boolean {
+  return !hasHouseholdRoots || latestSeenAt === null || new Date(latestSeenAt).getTime() < now.getTime() - STALE_DAYS * MS_PER_DAY
 }

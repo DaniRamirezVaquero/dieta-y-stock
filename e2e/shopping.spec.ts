@@ -419,3 +419,25 @@ test('compra: se busca un producto de Mercadona que no tienes, se guarda la fich
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
   await expect(page.getByRole('checkbox', { name: /Filetes pechuga de pollo/ })).toBeVisible()
 })
+
+test('compra: un producto de casa de Mercadona (papel higiénico) se busca y se añade a la lista', async ({ page }, testInfo) => {
+  const stamp = `${testInfo.project.name}-${Date.now()}`
+  await openAllStores(page)
+  await signUp(page, `compra-casa+${stamp}@test.local`)
+  await createHousehold(page, 'Casa de Daniel', 'Daniel')
+
+  await page.goto(`/compra?semana=${currentMonday()}&alcance=semana`)
+  await page.getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
+  const sheet = page.getByRole('dialog')
+  // El buscador de la lista incluye casa: el papel higiénico del seed sale como producto de Mercadona.
+  await sheet.getByRole('searchbox', { name: 'Buscar' }).fill('papel higiénico')
+  await sheet.getByRole('button', { name: /^Papel higiénico doble rollo, / }).click()
+  await expect(sheet.getByText('Producto de casa', { exact: true })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Añadir a la lista', exact: true }).click()
+  await expect(page.getByText(/«Papel higiénico doble rollo» está en la lista\./)).toBeVisible()
+  await sheet.getByRole('button', { name: 'Cerrar' }).click()
+
+  // Queda en la lista, agrupado en su pasillo de casa.
+  await expect(page.getByRole('checkbox', { name: /Papel higiénico doble rollo/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cuidado del hogar', exact: true })).toBeVisible()
+})

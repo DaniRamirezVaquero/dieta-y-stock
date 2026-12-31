@@ -50,7 +50,7 @@ describe('useFoodNameSearch', () => {
     await wait(299)
     expect(search).not.toHaveBeenCalled()
     await wait(1)
-    expect(search).toHaveBeenCalledWith('Huevos')
+    expect(search).toHaveBeenCalledWith('Huevos', 'food')
     expect(result.current).toMatchObject({ status: 'done', query: 'Huevos', products: [HUEVOS], empty: false })
   })
 

@@ -116,7 +116,7 @@ describe('FoodFields: paso de búsqueda por nombre', () => {
   it('si llega con nombre, ya arranca buscándolo', async () => {
     render(<Harness initial={{ name: 'Pollo' }} />)
     expect(await screen.findByRole('button', { name: /Filetes pechuga/ }, settled)).toBeInTheDocument()
-    expect(mocks.searchMercadonaProducts).toHaveBeenCalledWith('Pollo')
+    expect(mocks.searchMercadonaProducts).toHaveBeenCalledWith('Pollo', 'food')
   })
 
   it('elegir un producto usa su nombre, formato de compra y macros, y abre la ficha en su tarjeta', async () => {

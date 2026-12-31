@@ -1343,6 +1343,27 @@ describe('ConfirmMealPage', () => {
       expect(screen.getByText('raciones')).toBeInTheDocument()
       expect(screen.getByText('ración')).toBeInTheDocument()
     })
+
+    it('cambiar la proteína deja la ración en casa y salen el sustituto y lo demás del plato (#300)', async () => {
+      const user = userEvent.setup()
+      const salmon = { ...preparedLentejas, id: 's10', foodId: FOODS.salmon.id, dishId: null, quantity: 500 }
+      mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [preparedLentejas, salmon] }), error: null })
+      setup(`/comida/${DAY}/lunch`)
+
+      await user.click(await screen.findByRole('button', { name: 'Opciones de Pechuga de pollo · Daniel' }))
+      await user.click(screen.getByRole('menuitem', { name: /^Cambiar por…/ }))
+      await user.click(await screen.findByRole('button', { name: FOODS.salmon.name }))
+
+      expect(screen.getByText(/la ración preparada se queda en casa/)).toBeInTheDocument()
+      await confirm(user)
+
+      const mine = sentLines().filter((line) => line.userId === 'u1')
+      expect(mine.filter((line) => line.dishId)).toEqual([])
+      expect(mine.map((line) => line.foodId)).toEqual(expect.arrayContaining([FOODS.salmon.id, FOODS.lentejas.id]))
+      expect(mine.map((line) => line.foodId)).not.toContain(FOODS.pollo.id)
+      // La otra persona sigue con su ración.
+      expect(sentLines()).toContainEqual({ dishId: LENTEJAS_CON_POLLO.id, quantity: 1, userId: 'u2' })
+    })
   })
 
   it('con parámetros malos vuelve a Hoy', async () => {

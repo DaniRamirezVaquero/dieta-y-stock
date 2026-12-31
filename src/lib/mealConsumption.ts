@@ -97,16 +97,20 @@ function dishOfIngredients(entry: MenuEntry, catalog: Catalog): Map<string, stri
 
 const idsOf = (group: MealGroup) => group.people.map((person) => person.member.userId)
 
+// Issue 300: quien cambia un ingrediente de un plato no gasta su ración preparada (clave «persona:plato»).
+export const freshKey = (userId: string, dishId: string) => `${userId}:${dishId}`
+
 // Los platos preparados que cubren cada grupo; las raciones listas se van gastando grupo a grupo.
-function coverByPrepared(groups: MealGroup[], prepared: Map<string, number>): Array<Set<string>> {
+function coverByPrepared(groups: MealGroup[], prepared: Map<string, number>, fresh: ReadonlySet<string>): Array<Set<string>> {
   const left = new Map(prepared)
   return groups.map(
     ({ entry, people }) =>
       new Set(
         dishIdsOf(entry).filter((dishId) => {
           const servings = left.get(dishId) ?? 0
-          if (servings < people.length) return false
-          left.set(dishId, servings - people.length)
+          const needed = people.filter((person) => !fresh.has(freshKey(person.member.userId, dishId))).length
+          if (needed === 0 || servings < needed) return false
+          left.set(dishId, servings - needed)
           return true
         }),
       ),
@@ -207,11 +211,17 @@ function cookingNow(input: ProposalInput, groups: MealGroup[], covered: Array<Se
   return plan ? { plan, groups: new Set(cooking) } : null
 }
 
-type GroupInput = { group: MealGroup; covered: Set<string>; cooking: Cooking | null; started: boolean }
+type GroupInput = {
+  group: MealGroup
+  covered: Set<string>
+  cooking: Cooking | null
+  started: boolean
+  fresh: ReadonlySet<string>
+}
 
 // Lo de quienes comen esa opción: la ración preparada de cada uno, sus principales (las de la tanda, por todas sus
 // raciones y a la olla), su batido y lo fijo, cada cual con lo que come (foodExclusions.ts).
-function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInput, catalog: Catalog) {
+function addGroup(totals: Totals, { group, covered, cooking, started, fresh }: GroupInput, catalog: Catalog) {
   const { entry, people } = group
   const batchDishId = cooking?.groups.has(group) ? cooking.plan.cook.dishId : null
   const dishOfIngredient = dishOfIngredients(entry, catalog)
@@ -219,11 +229,12 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
 
   for (const person of people) {
     const userId = person.member.userId
-    for (const dishId of covered) totals.add('dish', dishId, userId, 1, [userId])
+    const ready = readyFor(userId, covered, fresh)
+    for (const dishId of ready) totals.add('dish', dishId, userId, 1, [userId])
     if (person.portions === null) continue
     for (const main of person.portions.meals[entry.meal]?.mains ?? []) {
       const dishId = dishOfIngredient.get(main.ingredientId) ?? null
-      if (dishId !== null && covered.has(dishId)) continue
+      if (dishId !== null && ready.has(dishId)) continue
       if (dishId !== null && dishId === batchDishId) {
         const servings = cooking?.plan.servingsOf.get(userId) ?? 0
         totals.add('cook', main.foodId, null, main.grams * servings, [userId], mainHousehold(main), main.replaces)
@@ -241,13 +252,14 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
   people.forEach((person, index) => {
     const userId = person.member.userId
     const own = personEntry(entry, person, catalog)
+    const ready = readyFor(userId, covered, fresh)
     // Issues 290 y 356: lo suelto de la opción, lleve o no plato al lado, se corrige en la tarjeta de su persona;
     // si va «a gusto», sale con los gramos estimados (los que ya cuentan en los macros y en la compra).
     for (const line of fixedLines(own, catalog)) {
       const { dishId, foodId, replaces } = line
       // estimatedG solo lo llevan los sueltos (dishLines lo deja en null).
       const grams = line.grams ?? line.estimatedG
-      if (line.isStaple || grams === null || (dishId !== null && covered.has(dishId))) continue
+      if (line.isStaple || grams === null || (dishId !== null && ready.has(dishId))) continue
       const household = householdOf(line.unitName, line.unitGrams)
       // Solo las líneas de un plato van «para varios días» (la olla, de la primera persona) o a la tanda.
       if (dishId !== null && line.basis === 'batch') {
@@ -262,6 +274,10 @@ function addGroup(totals: Totals, { group, covered, cooking, started }: GroupInp
     }
   })
 }
+
+// De los platos cubiertos del grupo, los que esa persona toma de su ración preparada.
+const readyFor = (userId: string, covered: Set<string>, fresh: ReadonlySet<string>) =>
+  new Set([...covered].filter((dishId) => !fresh.has(freshKey(userId, dishId))))
 
 // Las raciones de la tanda de cada persona: lo fijo por ración de todas y, de quien no come de ella ahora, sus
 // principales de ese plato, con la opción que lo lleva (la suya de hoy si lo tiene; si no, la de quienes cocinan).
@@ -369,6 +385,8 @@ type ProposalInput = {
   date: string
   // Alguien ya comió de la olla de esta comida: ni olla ni tanda otra vez.
   started: boolean
+  // Claves freshKey: platos que esa persona no toma de una ración preparada.
+  fresh?: ReadonlySet<string>
 }
 
 // ¿Su opción lleva algo de olla? Un fijo «para varios días» o el plato de la tanda.
@@ -382,15 +400,15 @@ const hasPot = ({ entry, people }: MealGroup, batch: BatchContext | null, catalo
 // demás platos. Solo cuentan quienes comen (`eaters`), cada uno con su opción. Es la versión de una sola comida de
 // computeNeeds (shoppingNeeds.ts). Con tanda, sale la tanda entera (ver mealBatch.ts).
 export function consumptionProposal(input: ProposalInput): Proposal {
-  const { meal, view, eaters, stock, batch, started } = input
+  const { meal, view, eaters, stock, batch, started, fresh = new Set<string>() } = input
   const catalog = view.catalog
   const groups = eaters.length === 0 ? [] : mealGroups(view, meal, eaters)
   if (groups.length === 0) return { lines: [], batch: null, sharers: [] }
 
-  const covered = coverByPrepared(groups, preparedByDish(stock))
+  const covered = coverByPrepared(groups, preparedByDish(stock), fresh)
   const cooking = cookingNow(input, groups, covered)
   const totals = new Totals()
-  groups.forEach((group, index) => addGroup(totals, { group, covered: covered[index], cooking, started }, catalog))
+  groups.forEach((group, index) => addGroup(totals, { group, covered: covered[index], cooking, started, fresh }, catalog))
   if (cooking) addSaved(totals, input, cooking)
 
   // Los sustitutos también son de la tanda: con ellos se sabe si de verdad se cocinó (mealBatch.ts).

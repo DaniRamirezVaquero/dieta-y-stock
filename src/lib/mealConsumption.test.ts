@@ -6,7 +6,7 @@ import { DANIEL_PROFILE, DAY, dayData, LAURA_PROFILE } from '@/test/dayData'
 import { dishItem, DISHES, foodItem, FOODS, LENTEJAS_CON_POLLO, makeFood, option, slot } from '@/test/dayFixtures'
 import { plannedMealMacros } from '@/lib/mealIntake'
 import { macrosOfGrams } from '@/lib/nutrition'
-import { consumptionProposal, mealUsage, withoutByEye, type ProposalLine } from './mealConsumption'
+import { consumptionProposal, freshKey, mealUsage, withoutByEye, type ProposalLine } from './mealConsumption'
 
 const view = buildDayView(dayData(), DAY)
 const lunch = view.menu.find((entry) => entry.meal === 'lunch')!
@@ -145,6 +145,15 @@ describe('consumptionProposal', () => {
         role: 'dish',
       })),
     )
+  })
+
+  it('quien cambia algo del plato no gasta su ración preparada: salen sus ingredientes (#300)', () => {
+    const prepared = item({ id: 'p1', foodId: null, dishId: LENTEJAS_CON_POLLO.id, quantity: 1 })
+    const fresh = new Set([freshKey('u1', LENTEJAS_CON_POLLO.id)])
+    const { lines } = consumptionProposal({ meal: 'lunch', view, eaters: BOTH, stock: [prepared], batch: null, date: DAY, started: false, fresh })
+    // Con una sola ración, se la queda la otra persona.
+    expect(lines.filter((line) => 'dishId' in line.target).map((line) => line.owner)).toEqual(['u2'])
+    expect(lines.filter((line) => line.owner === 'u1').map((line) => ('foodId' in line.target ? line.target.foodId : null))).toContain(FOODS.lentejas.id)
   })
 
   it('un preparado insuficiente no cuenta', () => {

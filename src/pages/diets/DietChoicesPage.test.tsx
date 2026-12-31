@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   fetchFoods: vi.fn(),
   loadPlanWeek: vi.fn(),
   fetchOwnOptions: vi.fn(),
+  fetchUpcomingChoices: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -37,6 +38,7 @@ vi.mock('@/lib/ownOption', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/ownOption')>()),
   fetchOwnOptions: mocks.fetchOwnOptions,
 }))
+vi.mock('@/lib/plan', () => ({ fetchUpcomingChoices: mocks.fetchUpcomingChoices }))
 vi.mock('@/lib/planWeek', () => ({ loadPlanWeek: mocks.loadPlanWeek }))
 
 const item = (id: string, name: string): DietItem => ({
@@ -98,6 +100,7 @@ describe('DietChoicesPage', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-02T10:00:00'))
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchUpcomingChoices.mockResolvedValue({ data: [], error: null })
     mocks.fetchDiet.mockResolvedValue({ data: DIET, error: null })
     mocks.fetchFoods.mockResolvedValue({ data: FOODS, error: null })
     mocks.fetchDiets.mockResolvedValue({ data: [], error: null })
@@ -108,6 +111,26 @@ describe('DietChoicesPage', () => {
     mocks.loadPlanWeek.mockResolvedValue({ data: { days: [], dishes: new Map(), people: [] }, error: null })
   })
   afterEach(() => vi.useRealTimers())
+
+  it('parte de lo elegido en Plan y avisa si al guardar cambiaría ese día', async () => {
+    mocks.fetchDiet.mockResolvedValue({ data: DIET, error: null })
+    mocks.fetchUpcomingChoices.mockResolvedValue({
+      data: [{ date: '2026-11-02', optionId: 'o-salmon', personal: false }],
+      error: null,
+    })
+    setup()
+    await loaded()
+    const lunch = await screen.findByRole('radio', { name: /Salmón/ })
+
+    expect((lunch as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByText('Como en Plan')).toBeTruthy()
+    expect(screen.queryByText(/En Plan tienes/)).toBeNull()
+
+    act(() => screen.getByRole('radio', { name: /Lentejas/ }).click())
+
+    expect(screen.queryByText('Como en Plan')).toBeNull()
+    expect(screen.getByText(/En Plan tienes «Salmón»/).textContent).toContain('Al guardar, ese día cambiará.')
+  })
 
   it('muestra las secciones con lo guardado marcado', async () => {
     setup()

@@ -22,6 +22,8 @@
         position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
         background: var(--s-bg); pointer-events: none;
       }
+      /* Mientras exista la pantalla de carga, lo que se monta debajo no puede desplazar el documento. */
+      html:has(#splash) { overflow: hidden; }
       @media (prefers-color-scheme: light) {
         #splash { --s-bg: #F3F5EF; --s-taper: #2F6B4F; --s-vapor: #86B89D; }
       }

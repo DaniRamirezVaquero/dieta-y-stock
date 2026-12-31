@@ -54,13 +54,13 @@ export function Shell({
 
 // Envoltura común: anuncia la carga a lectores de pantalla y pulsa el contenido (estático con
 // prefers-reduced-motion). Antes del umbral solo queda el anuncio, sin nada visible.
-export function SkeletonFrame({ variant, className, children }: { variant: string; className?: string; children: ReactNode }) {
+export function SkeletonFrame({ variant, className, height, children }: { variant: string; className?: string; height?: number; children: ReactNode }) {
   const shown = useDelayed()
   const ref = useRevealOnLeave()
   return (
-    <div ref={ref} role="status" aria-label="Cargando…" data-skeleton={variant} className={className}>
+    <div ref={ref} role="status" aria-label="Cargando…" data-skeleton={variant} className={cn(height !== undefined && 'overflow-hidden rounded-card', className)} style={height === undefined ? undefined : { height }}>
       {shown && (
-        <div aria-hidden className="animate-pulse motion-reduce:animate-none">
+        <div aria-hidden className={cn('animate-pulse motion-reduce:animate-none', height !== undefined && 'h-full')}>
           {children}
         </div>
       )}

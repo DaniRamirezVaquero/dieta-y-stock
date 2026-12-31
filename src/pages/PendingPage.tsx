@@ -7,6 +7,7 @@ import { Notice } from '@/components/Notice'
 import { PendingMealsSkeleton, PendingSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { PersonDot } from '@/components/PersonDot'
+import { useSettled } from '@/components/useSettled'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { addDays, formatDayLong, todayISO } from '@/lib/dates'
@@ -182,7 +183,7 @@ export function PendingPage() {
   const today = todayISO(now)
   const day = useDayPortions(householdId, today)
   const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
-  const thaw = useThawReminders({
+  const { reminders: thaw, loaded: thawLoaded } = useThawReminders({
     householdId,
     userId,
     today,
@@ -236,17 +237,19 @@ export function PendingPage() {
   // El exceso de kcal que «Hoy» propone aligerar: aquí se dice y se lleva allí.
   const offer = day.status === 'ready' && userId ? compensationState(day, userId, today, now).offer : null
   const hasWarnings = warnings.length > 0 || offer !== null
+  // «Casa» en una casa de varios: se dice a quién le falta cada comida.
+  const wholeHouse = choosable && !mine
+  // Las secciones salen a la vez: una que llega tarde empujaría a las de debajo (issue 354).
+  const contentReady = useSettled(today, day.status === 'ready', meals.status !== 'loading' && missingLoaded && thawLoaded)
   // Al llegar con #sección, se va a ella una vez, cuando lo de encima ya está pintado.
   const arrived = useRef(false)
   useEffect(() => {
-    if (arrived.current || !location.hash || meals.status === 'loading' || !missingLoaded) return
+    if (arrived.current || !location.hash || !contentReady) return
     const target = document.getElementById(location.hash.slice(1))
     if (!target) return
     arrived.current = true
     target.scrollIntoView?.({ block: 'start' })
   })
-  // «Casa» en una casa de varios: se dice a quién le falta cada comida.
-  const wholeHouse = choosable && !mine
   // Nada que descongelar ni revisar, y nada por confirmar en la vista.
   const upToDate =
     thaw.length === 0 &&
@@ -267,7 +270,7 @@ export function PendingPage() {
         {announcement && <CircleCheck className="mt-0.5 size-5 shrink-0" strokeWidth={1.9} aria-hidden />}
         <span>{announcement}</span>
       </p>
-      {day.status === 'loading' && <PendingSkeleton />}
+      {(day.status === 'loading' || (day.status === 'ready' && !contentReady)) && <PendingSkeleton />}
       {day.status === 'failed' && (
         <Card>
           <p role="alert" className="text-body text-destructive">
@@ -278,7 +281,7 @@ export function PendingPage() {
           </Button>
         </Card>
       )}
-      {day.status === 'ready' && (
+      {contentReady && day.status === 'ready' && (
         <div className="flex flex-col gap-4">
           {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
           {thaw.length > 0 && householdId && (

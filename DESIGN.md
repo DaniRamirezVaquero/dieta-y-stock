@@ -406,6 +406,7 @@ Toda carga de datos de una pantalla, menú, hoja o apartado se enseña con un **
 - **Qué pulsa:** solo lo que depende de datos. La flecha de volver, el título fijo, la navegación y los controles ya conocidos se pintan reales.
 - **Tonos:** superficies de la tarjeta (`card`, `rounded-card`, `shadow-recipiente`); texto en `border`, secundario y bloques en `secondary`, el botón principal en `primary`.
 - **Piezas:** `SkeletonFrame`, `Bar`, `SoftBar`, `Shell` y `SegmentedSkeleton` en `Skeleton.tsx`; los de cada pantalla en `screenSkeletons.tsx`.
+- **Sin saltos (issue 354):** el hueco mide lo que medirá el contenido, y una pantalla no se pinta por partes si lo que llega después empujaría lo ya pintado: «Hoy» y «Pendientes» esperan también a sus avisos (`useSettled`, tope de 2,5 s).
 - **No llevan:** acciones en curso (el botón cambia a «Guardando…»), búsquedas dentro de un desplegable ya tienen sus filas grises, y avisos opcionales que pueden no salir.
 
 ## Movimiento (issue 109)

@@ -1,5 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Compensation } from '@/lib/compensation'
@@ -8,6 +9,8 @@ import type { MissingItem, MissingShopping } from '@/lib/missingShopping'
 import type { PendingMeal } from '@/lib/pendingMeals'
 import type { ThawReminder } from '@/lib/thawReminders'
 import { PendingSummary } from './PendingSummary'
+import { useMissingShopping } from './useMissingShopping'
+import { usePendingMeals } from './usePendingMeals'
 
 const mocks = vi.hoisted(() => ({ fetchPendingMeals: vi.fn(), fetchMissingShopping: vi.fn() }))
 vi.mock('@/lib/pendingMeals', async (importOriginal) => ({
@@ -48,6 +51,13 @@ type Extra = {
   today?: string
 }
 
+// Como en «Hoy»: la página carga las comidas pendientes y lo que falta comprar y se las da a la lista.
+function Loaded({ reloadKey, today, userId, ...rest }: Omit<ComponentProps<typeof PendingSummary>, 'meals' | 'missing'> & { reloadKey: number }) {
+  const meals = usePendingMeals('h1', today, reloadKey)
+  const { missing } = useMissingShopping('h1', today, userId, reloadKey)
+  return <PendingSummary {...rest} today={today} userId={userId} meals={meals} missing={missing} />
+}
+
 const onLighten = vi.fn()
 const onMeal = vi.fn()
 
@@ -57,8 +67,7 @@ function setup(pending: PendingMeal[] | null, thaw: ThawReminder[], extra: Extra
   mocks.fetchMissingShopping.mockResolvedValue({ data: missing, error: null })
   const ui = (key: number) => (
     <MemoryRouter>
-      <PendingSummary
-        householdId="h1"
+      <Loaded
         today={today}
         thaw={thaw}
         warnings={warnings}

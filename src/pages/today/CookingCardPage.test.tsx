@@ -45,6 +45,7 @@ function withOwnLunch() {
 
 describe('CookingCardPage', () => {
   beforeEach(() => {
+    localStorage.clear()
     Object.values(mocks).forEach((mock) => mock.mockReset())
     mocks.useAuth.mockReturnValue({ status: 'signedIn', membership: { householdId: 'h1' } })
     mocks.fetchDayData.mockResolvedValue({ data: dayData(), error: null })
@@ -106,7 +107,7 @@ describe('CookingCardPage', () => {
     const salmon = screen.getByRole('region', { name: 'Salmón para una' })
     expect(within(salmon).getByText('Salmón')).toBeInTheDocument()
     expect(within(salmon).queryByText('Daniel')).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Reparto de la olla' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Cómo repartirlo' })).not.toBeInTheDocument()
   })
 
   it('si quien come en casa eligió algo sin receta, lo dice', async () => {
@@ -135,25 +136,61 @@ describe('CookingCardPage', () => {
     expect(await screen.findByText('Almuerzo · martes 3 nov · para 1')).toBeInTheDocument()
   })
 
-  it('el reparto de la olla suma 100 y calcula los gramos al escribir el peso', async () => {
+  const unfold = async () => userEvent.click(await screen.findByRole('button', { name: 'Cómo repartirlo' }))
+  const view = (name: 'Platos' | 'Cucharones') => screen.getByRole('button', { name })
+
+  it('«Cómo repartirlo» llega plegado y sin dibujar nada hasta abrirlo', async () => {
     setup(`/ficha/${DAY}/dinner`)
 
-    const pot = (await screen.findByRole('heading', { name: 'Reparto de la olla' })).closest('div') as HTMLElement
-    const pcts = [...pot.querySelectorAll('li .text-quantity')].map((node) => Number.parseInt(node.textContent ?? '', 10))
-    expect(pcts.reduce((sum, value) => sum + value, 0)).toBe(100)
+    const toggle = await screen.findByRole('button', { name: 'Cómo repartirlo' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('img', { hidden: true, name: /^Plato de/ })).not.toBeInTheDocument()
+
+    await userEvent.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(view('Platos')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Sirve los platos a la vez y compáralos.')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^Plato de Daniel: \d+ % de salmón, \d+ % de patata/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^Plato de Laura: / })).toBeInTheDocument()
+  })
+
+  it('un plato de cuchara abre en cucharones y el cambio de vista se recuerda', async () => {
+    setup(`/ficha/${DAY}/lunch`)
+    await unfold()
+
+    expect(view('Cucharones')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Repite hasta terminar de servir.')).toBeInTheDocument()
+    expect(screen.getAllByText(/^cucharón|cucharones$/).length).toBeGreaterThan(0)
+
+    await userEvent.click(view('Platos'))
+
+    expect(screen.getByRole('img', { name: /^Plato de Daniel/ })).toBeInTheDocument()
+    expect(screen.queryByText('Repite hasta terminar de servir.')).not.toBeInTheDocument()
+    expect(localStorage.getItem('taper:reparto:o-Lentejas con pollo')).toBe('plates')
+  })
+
+  it('el peso de la olla es opcional y, al escribirlo, da los gramos de cada uno', async () => {
+    setup(`/ficha/${DAY}/dinner`)
+    await unfold()
+    await userEvent.click(view('Cucharones'))
+
+    expect(screen.getByText('Opcional: si la pesas, te digo los gramos.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Gramos para cada uno' })).not.toBeInTheDocument()
 
     await userEvent.type(screen.getByLabelText('Peso de la comida cocinada, sin la olla (g)'), '1850')
 
-    const grams = [...pot.querySelectorAll('li .text-quantity span')].map((node) => Number.parseInt((node.textContent ?? '').replace('.', ''), 10))
+    const rows = within(screen.getByRole('list', { name: 'Gramos para cada uno' })).getAllByRole('listitem')
+    const grams = rows.map((row) => Number.parseInt((row.textContent ?? '').replace(/^\D+|\./g, ''), 10))
     expect(grams.reduce((sum, value) => sum + value, 0)).toBe(1850)
   })
 
   it('la ficha ordena ingredientes, pasos y reparto', async () => {
     setup(`/ficha/${DAY}/dinner`)
 
-    await screen.findByRole('heading', { name: 'Reparto de la olla' })
+    await screen.findByRole('heading', { name: 'Cómo repartirlo' })
     const titles = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(titles).toEqual(['Ingredientes', 'Pasos', 'Reparto de la olla'])
+    expect(titles).toEqual(['Ingredientes', 'Pasos', 'Cómo repartirlo'])
   })
 
   it('con un solo comensal no hay reparto de la olla', async () => {
@@ -161,7 +198,7 @@ describe('CookingCardPage', () => {
     setup(`/ficha/${DAY}/dinner`)
 
     expect(await screen.findByText('Salmón con patata')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Reparto de la olla' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Cómo repartirlo' })).not.toBeInTheDocument()
     expect(screen.getByText(/para 1$/)).toBeInTheDocument()
   })
 

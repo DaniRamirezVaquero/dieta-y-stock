@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -311,6 +311,30 @@ describe('ProgressPage', () => {
     expect(mocks.deleteMeasurement).toHaveBeenCalled()
   })
 
+  it('el error al guardar se borra en cuanto se cambia un campo', async () => {
+    mocks.saveMeasurement.mockResolvedValue({ data: null, error: { message: 'Ya hay una medida ese día. Edítala en el histórico.' } })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Historial de medidas' }))
+    await userEvent.click(screen.getByRole('button', { name: '+ Nueva medida' }))
+    await userEvent.type(screen.getByLabelText('Peso (kg)'), '80')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar medida' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ya hay una medida ese día.')
+
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: addDays(TODAY, 1) } })
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('las notas de una medida se leen en el historial sin abrirla', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [measure(0, { notes: 'Dato atípico: comida salada' })], error: null })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Historial de medidas' }))
+
+    expect(screen.getByRole('button', { name: /Editar la medida del/ })).toHaveAccessibleDescription('Dato atípico: comida salada')
+  })
+
   it('redirige a Más si la persona no es del hogar', async () => {
     setup('u1', '/mas/progreso?persona=desconocido')
 
@@ -363,6 +387,25 @@ describe('MeasureDetailPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Otra fecha' }))
 
     expect(screen.getByLabelText('Fecha')).toBeInTheDocument()
+  })
+
+  it('sin medidas solo lo dice: ni periodo, ni comparación, ni historial', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [], error: null })
+    setup('u1', '/mas/progreso/cintura?persona=u1')
+
+    expect(await screen.findByText('Aún no hay medidas.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Comparar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Historial' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '3 meses' })).not.toBeInTheDocument()
+  })
+
+  it('con una sola medida no ofrece comparar, enseña su nota y la anuncia en singular', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [measure(0, { waistCm: 84, notes: 'Tras la cena' })], error: null })
+    setup('u1', '/mas/progreso/cintura?persona=u1')
+
+    expect(await screen.findByRole('img', { name: /Cintura de Daniel: 1 medida,/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Comparar' })).not.toBeInTheDocument()
+    expect(screen.getByText('Tras la cena')).toBeInTheDocument()
   })
 
   it('una medida desconocida vuelve a Progreso', async () => {

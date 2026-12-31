@@ -43,6 +43,7 @@ type PanelProps = {
   reload: () => Promise<boolean>
   // Hay un traslado guardándose.
   moving: boolean
+  onOtherAction: () => void
   onMove: (to: StorageLocation, options: MoveOptions) => void
 }
 
@@ -64,7 +65,7 @@ function parseQuantity(text: string, item: StockItem, gramsPerUnit: number): num
   return grams <= MAX_GRAMS ? grams : null
 }
 
-function StockActions({ item, data, householdId, reload, moving, onMove }: PanelProps) {
+function StockActions({ item, data, householdId, reload, moving, onMove, onOtherAction }: PanelProps) {
   const navigate = useNavigate()
   const { state } = useLocation()
   // Quien llegó desde la ficha del alimento vuelve a ella al quedarse el envase a 0.
@@ -96,6 +97,8 @@ function StockActions({ item, data, householdId, reload, moving, onMove }: Panel
   async function run<T>(action: Action, request: () => Promise<Result<T>>, then?: (value: T) => boolean) {
     setSaving(true)
     setFailed(null)
+    // El aviso del último traslado (y su «Deshacer») ya no vale tras otra acción.
+    onOtherAction()
     const { data: value, error } = await request()
     if (error) {
       setFailed({ action, message: error.message })
@@ -265,7 +268,7 @@ function StockActions({ item, data, householdId, reload, moving, onMove }: Panel
           <p className="text-body">¿Desechar todo lo que queda de {name}? Contará como comida tirada.</p>
           <div className="flex gap-2">
             <Button type="button" variant="destructive" disabled={busy} onClick={discard} className="flex-1">
-              {busy ? 'Desechando…' : 'Desechar'}
+              {saving ? 'Desechando…' : 'Desechar'}
             </Button>
             <Button type="button" variant="outline" onClick={() => setAsking(false)}>
               Cancelar
@@ -351,6 +354,7 @@ export function StockItemPage() {
           householdId={householdId}
           reload={reload}
           moving={moving.has(item.id)}
+          onOtherAction={clear}
           onMove={(to, options) => moveWithUndo(finish, { householdId, item, food, name: stockItemName(item, data), to, options })}
         />
       </Card>

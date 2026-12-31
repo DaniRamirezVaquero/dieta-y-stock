@@ -6,7 +6,7 @@ import { stockQuantityText } from '@/lib/stockView'
 import type { MoveOptions } from './MoveControl'
 
 const TO: Record<StorageLocation, string> = { fridge: 'a la nevera', pantry: 'a la despensa', freezer: 'al congelador' }
-type Finish = (key: string, done: string, action: () => Promise<Result<null>>, onUndo?: () => void) => Promise<boolean>
+type Finish = (key: string, done: string | (() => string), action: () => Promise<Result<null>>, onUndo?: () => void) => Promise<boolean>
 const done = (error: { message: string } | null): Result<null> => (error ? { data: null, error } : { data: null, error: null })
 
 type Move = {
@@ -24,6 +24,7 @@ export function moveWithUndo(finish: Finish, { householdId, item, food, name, to
   const { grams, thawed } = options
   const from = item.location
   let movedId = item.id
+  let stillThawed = false
   const move = async (): Promise<Result<null>> => {
     if (thawed) {
       const { data, error } = await moveStockRefrozen(householdId, item.id, to, true, grams)
@@ -40,12 +41,18 @@ export function moveWithUndo(finish: Finish, { householdId, item, food, name, to
     const { error } = thawed ? await moveStockRefrozen(householdId, movedId, from, false) : await moveStock(householdId, movedId, from)
     if (error) return done(error)
     // Sacarlo del congelador al deshacer lo marcaría como descongelado sin haberlo estado.
-    if (to === 'freezer' && !item.thawedOn) return done((await clearStockThawed(householdId, movedId)).error)
+    // Si falla solo esto, ya ha vuelto: se cuenta como hecho (y se recarga) diciendo lo que ha quedado.
+    if (to === 'freezer') stillThawed = (await clearStockThawed(householdId, movedId)).error !== null
     return done(null)
   }
   const message =
     grams === undefined
       ? `${name}: ahora en ${LOCATION_LABEL[to].toLowerCase()}.`
       : `${name}: ${stockQuantityText({ ...item, quantity: grams }, food, true)} ${TO[to]}.`
-  void finish(item.id, message, move, () => void finish(item.id, `${name}: vuelve a ${LOCATION_LABEL[from].toLowerCase()}.`, undo))
+  const back = () => {
+    const where = `${name}: vuelve a ${LOCATION_LABEL[from].toLowerCase()}`
+    void finish(item.id, () => (stillThawed ? `${where}, marcado como descongelado. Quítalo en la ficha del envase.` : `${where}.`), undo)
+  }
+  // Recongelar lo descongelado no se deshace: al volver del congelador ganaría dos días de plazo que no tiene.
+  void finish(item.id, message, move, to === 'freezer' && item.thawedOn ? undefined : back)
 }

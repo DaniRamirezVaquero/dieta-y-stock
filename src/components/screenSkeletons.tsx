@@ -297,7 +297,16 @@ export const StockItemSkeleton = () => (
   <Screen variant="stock-item">
     <TitleBars />
     <FormCard fields={1}>
-      <SegmentedSkeleton options={2} />
+      <div aria-hidden className="flex items-center justify-between gap-2">
+        <Bar className="h-4 w-14" />
+        <div className="w-56 max-w-[75%]">
+          <SegmentedSkeleton options={2} />
+        </div>
+      </div>
+      <div aria-hidden className="flex gap-2 *:flex-1">
+        <ButtonShape />
+        <ButtonShape />
+      </div>
     </FormCard>
   </Screen>
 )

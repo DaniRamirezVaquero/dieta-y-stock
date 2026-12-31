@@ -562,6 +562,15 @@ describe('StockItemPage: descongelado (#313)', () => {
     expect(mocks.moveStock).toHaveBeenCalledWith('h1', 's1', to)
   })
 
+  it('recongelar lo descongelado no ofrece «Deshacer»: le daría plazo de más', async () => {
+    setup([item({ thawedOn: todayISO() })])
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Mover todo al congelador' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Congelar' }))
+    expect(await screen.findByText(/ahora en congelador/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
+  })
+
   it('cancelar no mueve nada', async () => {
     setup([item({ thawedOn: todayISO() })])
 

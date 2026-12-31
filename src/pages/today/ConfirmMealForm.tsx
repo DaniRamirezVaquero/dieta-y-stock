@@ -52,6 +52,7 @@ import { freezable } from './freezable'
 import { FreezeCard } from './FreezeCard'
 import { lineLabels } from './lineLabels'
 import { MainsEditor, type AddedRow, type EyeRow, type LooseRow } from './MainsEditor'
+import { UnitMemoryScope } from './unitMemory'
 import { OtherMealCard } from './OtherMealCard'
 import { clearEstimate, draftFromLog, draftMacros, EMPTY_DRAFT, logEstimate, type EstimateDraft } from '@/lib/mealEstimateDraft'
 import { clearDraft, draftKey, loadDraft, saveDraft, sweepDrafts } from '@/lib/mealEstimateStore'
@@ -912,26 +913,28 @@ export function ConfirmMealForm(props: FormProps) {
   const otherCardOf = (item: DayPerson) => {
     const userId = item.member.userId
     return (
-      <OtherMealCard
-        inline
-        person={item}
-        single={firstPerson}
-        items={other.itemsOf(userId)}
-        applied={other.appliedOf(item)}
-        texts={other.texts}
-        kcal={otherIntake(other.appliedOf(item), view, item, entry).kcal}
-        error={other.error?.userId === userId ? other.error : null}
-        removed={other.removed?.userId === userId ? other.removed : null}
-        choices={choices}
-        alsoLinked={alsoLinked}
-        stock={day.stock}
-        catalog={view.catalog}
-        onAdd={(value) => other.add(item, value)}
-        onCreateFood={(prefill) => newFood.start(userId, prefill)}
-        onRemove={(key) => other.remove(userId, key)}
-        onUndo={other.undo}
-        onText={(key, text) => other.setText(userId, key, text)}
-      />
+      <UnitMemoryScope value={`${date}|${meal}|${userId}`}>
+        <OtherMealCard
+          inline
+          person={item}
+          single={firstPerson}
+          items={other.itemsOf(userId)}
+          applied={other.appliedOf(item)}
+          texts={other.texts}
+          kcal={otherIntake(other.appliedOf(item), view, item, entry).kcal}
+          error={other.error?.userId === userId ? other.error : null}
+          removed={other.removed?.userId === userId ? other.removed : null}
+          choices={choices}
+          alsoLinked={alsoLinked}
+          stock={day.stock}
+          catalog={view.catalog}
+          onAdd={(value) => other.add(item, value)}
+          onCreateFood={(prefill) => newFood.start(userId, prefill)}
+          onRemove={(key) => other.remove(userId, key)}
+          onUndo={other.undo}
+          onText={(key, text) => other.setText(userId, key, text)}
+        />
+      </UnitMemoryScope>
     )
   }
 
@@ -947,22 +950,24 @@ export function ConfirmMealForm(props: FormProps) {
   )
 
   const mainsOf = (item: DayPerson, own: boolean) => (
-    <MainsEditor
-      name={item.member.displayName}
-      own={own}
-      fields={mains.fieldsOf(item)}
-      foods={foods}
-      textOf={mains.textsOf(item.member.userId)}
-      error={mains.error?.userId === item.member.userId ? mains.error : null}
-      onText={(ingredientId, text) => setMain(item.member.userId, ingredientId, text)}
-      editOf={mainEdit(item)}
-      fruitOf={fruitOfMain(item)}
-      added={addedRows(item)}
-      eye={eyeRowsOf(item)}
-      loose={looseRowsOf(item)}
-      finished={new Set(finishedIds)}
-      onAdd={() => setSwap({ userId: item.member.userId })}
-    />
+    <UnitMemoryScope value={`${date}|${meal}|${item.member.userId}`}>
+      <MainsEditor
+        name={item.member.displayName}
+        own={own}
+        fields={mains.fieldsOf(item)}
+        foods={foods}
+        textOf={mains.textsOf(item.member.userId)}
+        error={mains.error?.userId === item.member.userId ? mains.error : null}
+        onText={(ingredientId, text) => setMain(item.member.userId, ingredientId, text)}
+        editOf={mainEdit(item)}
+        fruitOf={fruitOfMain(item)}
+        added={addedRows(item)}
+        eye={eyeRowsOf(item)}
+        loose={looseRowsOf(item)}
+        finished={new Set(finishedIds)}
+        onAdd={() => setSwap({ userId: item.member.userId })}
+      />
+    </UnitMemoryScope>
   )
 
   // Lo que se guarda para volver a cargarlo al editar: lo corregido, lo quitado, lo añadido y lo de «otra cosa».
@@ -1264,20 +1269,22 @@ export function ConfirmMealForm(props: FormProps) {
             note={stockNote}
           >
           {eaters.length > 0 && outgoing.length > 0 && (
-            <PlanStockCard
-              lines={outgoing}
-              people={day.people}
-              textOf={textOf}
-              invalid={invalidKeys}
-              stock={day.stock}
-              foods={day.catalog.foods}
-              error={planError}
-              onText={setLine}
-              scraps={scrapAsks}
-              onScrap={answerScrap}
-              editOf={lineEdit}
-              fieldKeys={mainFieldKeys}
-            />
+            <UnitMemoryScope value={`${date}|${meal}|stock`}>
+              <PlanStockCard
+                lines={outgoing}
+                people={day.people}
+                textOf={textOf}
+                invalid={invalidKeys}
+                stock={day.stock}
+                foods={day.catalog.foods}
+                error={planError}
+                onText={setLine}
+                scraps={scrapAsks}
+                onScrap={answerScrap}
+                editOf={lineEdit}
+                fieldKeys={mainFieldKeys}
+              />
+            </UnitMemoryScope>
           )}
 
           {eaters.length > 0 && <ByEyeList rows={finishRows} onToggle={toggleFinished} />}

@@ -85,6 +85,7 @@ const kcalOf = (index: number) => Number(screen.getAllByText(/≈ \d+ kcal/)[ind
 describe('ConfirmMealPage · unidades caseras y «Se acabó»', () => {
   afterEach(() => {
     cleanup()
+    localStorage.clear()
     vi.useRealTimers()
   })
   beforeEach(() => {
@@ -95,6 +96,28 @@ describe('ConfirmMealPage · unidades caseras y «Se acabó»', () => {
     mocks.fetchDayData.mockResolvedValue({ data: withUnits(), error: null })
     mocks.confirmMeal.mockResolvedValue({ data: [], error: null })
     mocks.replaceMealConfirmation.mockResolvedValue({ data: [], error: null })
+  })
+
+  it('al salir sin confirmar y volver, el campo sigue en la unidad elegida con los mismos gramos (issue 357)', async () => {
+    const user = userEvent.setup()
+    const router = setup(`/comida/${DAY}/snack`)
+    const name = 'Yogur casero · Daniel'
+    // El selector del propio campo (en «Sale del stock», si está abierto, hay otro).
+    const chip = () => within(screen.getByRole('textbox', { name }).parentElement!).getByRole('button', { name: /^Unidad: / })
+    await screen.findByRole('textbox', { name })
+    await chooseUnit(user, 'g', chip())
+    expect(screen.getByRole('textbox', { name })).toHaveValue('125')
+
+    await router.navigate('/')
+    await screen.findByText('Pantalla Hoy')
+    await router.navigate(`/comida/${DAY}/snack`)
+
+    expect(await screen.findByRole('textbox', { name })).toHaveValue('125')
+    await chooseUnit(user, 'yogur', chip())
+    await router.navigate('/')
+    await screen.findByText('Pantalla Hoy')
+    await router.navigate(`/comida/${DAY}/snack`)
+    expect(await screen.findByRole('textbox', { name })).toHaveValue('1')
   })
 
   it('un alimento de ración sale en unidades, con sus gramos debajo, y escribir «2» manda 250 g', async () => {

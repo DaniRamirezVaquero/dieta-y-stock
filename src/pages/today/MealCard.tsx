@@ -314,7 +314,14 @@ export function MealCard({
   const thawed = ownSubstitution(people, entry.meal, light)?.thawed.length ?? 0
 
   return (
-    <article ref={card} id={cardId} aria-current={isNow ? 'time' : undefined} className={cardClass}>
+    <article
+      ref={card}
+      id={cardId}
+      aria-current={isNow ? 'time' : undefined}
+      // Mientras dura el gesto de recién confirmada la tarjeta se va a recoger sola (el E2E espera a que acabe).
+      data-celebrating={celebrating?.phase}
+      className={cardClass}
+    >
       {celebrating && celebrating.phase !== 'arrive' && stamped && <ConfirmLid />}
       {stamped && <span className="sr-only">Confirmada</span>}
       <MealToggle

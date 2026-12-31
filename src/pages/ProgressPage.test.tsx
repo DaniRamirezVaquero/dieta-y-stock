@@ -262,13 +262,26 @@ describe('ProgressPage', () => {
     mocks.saveMeasurement.mockResolvedValue({ data: measure(0, { weightKg: 76.9 }), error: null })
     setup('u1')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Apuntar peso de hoy' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Corregir peso de hoy' }))
+    expect(screen.queryByRole('button', { name: 'Apuntar peso de hoy' })).not.toBeInTheDocument()
     const field = screen.getByLabelText('Peso de hoy (kg)')
+    expect(field).toHaveAccessibleDescription(/Hoy ya hay una medida de RENPHO \(.+ kg\)\. Guardar cambia solo su peso\./)
     await userEvent.clear(field)
     await userEvent.type(field, '76,9')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(mocks.saveMeasurement).toHaveBeenCalledWith('h1', 'u1', expect.objectContaining({ weightKg: 76.9, source: 'renpho' }), TODAY, `m0-renpho`)
+  })
+
+  it('si el peso de hoy es de Health Connect, avisa de que lo sustituye', async () => {
+    mocks.fetchMeasurements.mockResolvedValue({ data: [measure(0, { source: 'health_connect', weightKg: 77.4 })], error: null })
+    setup('u1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Corregir peso de hoy' }))
+
+    expect(screen.getByLabelText('Peso de hoy (kg)')).toHaveAccessibleDescription(
+      'Hoy ya llegó un peso de Health Connect (77,4 kg). El que guardes lo sustituye.',
+    )
   })
 
   it('quien mira a otra persona (sin ser admin) no puede apuntar ni editar', async () => {

@@ -288,8 +288,10 @@ test('compra: «Guardar la compra» mueve los envases y desmarcar sigue funciona
   await page.goto(`/compra/guardar?semana=${currentMonday()}&alcance=semana`)
 
   await expect(page.getByRole('heading', { name: 'Dónde guardar', level: 1 })).toBeVisible()
-  // Lo que va a su sitio habitual queda plegado (mejora 68): se despliega para cambiarlo a mano.
-  const usual = page.getByRole('button', { name: /en su sitio habitual/ })
+  // Lo que ya está en su sitio queda plegado (mejora 68, #310): se despliega para cambiarlo a mano.
+  const usual = page.getByRole('button', { name: /ya en su sitio/ })
+  // El título sale ya con el esqueleto: se espera al botón del final antes de mirar si hay plegado.
+  await expect(page.getByRole('button', { name: /^(Listo|Guardar en su sitio)$/ })).toBeVisible()
   if ((await usual.count()) > 0) await usual.click()
   const line = page.getByRole('group', { name: `Dónde guardar ${bought}` })
   await expect(line).toBeVisible()
@@ -369,9 +371,11 @@ test('compra: se añade comida a mano desde el «+», se arrastra y se quita o s
   await page.getByRole('checkbox', { name: /Perejil/ }).click()
   await expect(page.getByLabel('Cantidad', { exact: true })).toHaveValue('')
   await page.getByLabel('Cantidad', { exact: true }).fill('50')
-  // La casilla se marca antes de que el servidor conteste: sin esperar a que guarde, recargar aborta la compra.
-  await andSaved(page, 'add_stock', () => page.getByRole('button', { name: 'Comprado', exact: true }).click())
-  await expect(page.getByRole('checkbox', { name: /Perejil/ })).toBeChecked()
+  await page.getByRole('button', { name: 'Comprado', exact: true }).click()
+  // La fila se queda en su sitio hasta que la compra está guardada y el stock recargado, y entonces baja a
+  // «Comprado», que está plegado. Esperar a verla marcada era una carrera; esperar a que se vaya, no, y además
+  // garantiza que la recarga de abajo no aborta la compra.
+  await expect(page.getByRole('checkbox', { name: /Perejil/ })).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Compra', exact: true })).toBeVisible()
   await expect(page.getByRole('checkbox').first()).toBeVisible()

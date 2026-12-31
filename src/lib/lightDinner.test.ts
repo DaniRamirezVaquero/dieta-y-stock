@@ -55,7 +55,8 @@ function dataWith(extra: Partial<DayData> = {}, kcal = 1800, protein = 40): DayD
 
 const propose = (view: DayView) => proposeCompensation(view, 'u1', DAY, NOW)!
 const lightOf = (view: DayView) => propose(view).meals.find((meal) => meal.light)
-const build = (data: DayData) => buildDayView(data, DAY)
+// Sin nada reservado; las reservas se prueban en lightDinnerStock.test.ts.
+const build = (data: DayData): DayView => ({ ...buildDayView(data, DAY), reserved: { date: DAY, grams: new Map(), blocked: new Set() } })
 const dinnerFoods = (view: DayView) => view.people[0].portions!.meals.dinner!.mains.map((main) => main.foodId)
 
 describe('cena ligera', () => {
@@ -107,6 +108,10 @@ describe('cena ligera', () => {
     // Sin la marca o sin ingredientes en casa, se propone desde el stock.
     expect(lightOf(build(data))!.light!.name).not.toBe('Cena ligera: yogur')
     expect(lightOf(build({ ...data, lightDinnerIds: ['own-1'], stock: [stockOf(YOGUR.id, 500)] }))!.light!.name).not.toBe('Cena ligera: yogur')
+    // Un básico tampoco se da por hecho: sin stock libre, la opción no sale.
+    const staple = data.foods.map((food) => (food.id === BATIDO.id ? { ...food, isStaple: true } : food))
+    const noStaple = { ...data, foods: staple, lightDinnerIds: ['own-1'], stock: [stockOf(YOGUR.id, 500)] }
+    expect(lightOf(build(noStaple))!.light!.name).not.toBe('Cena ligera: yogur')
   })
 
   it('aplicada: la cena es la ligera, se descuenta del stock y la otra persona no cambia', () => {

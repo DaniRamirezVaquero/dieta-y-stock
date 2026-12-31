@@ -33,6 +33,7 @@ paths:
 ## Lo añadido y lo saltado
 
 - **Alimento nuevo desde el «+»** (#147): la ficha pide la cantidad (`NewFoodAmountField`, `newFoodAmount.ts`) y al guardar se apunta; si apuntarlo falla, la hoja lo deja elegido sin recrearlo. Desde las filas («Cambiar por») no se pide.
+- «+» (#311): con algo de la casa de la misma `foodKey` que lo escrito, sale el primero y `SearchStep` no ofrece «Crear a mano».
 - **Productos de la casa**: son `foods` con `is_household` y `presence`; en la lista mientras no «haya». `fetchFoods` los excluye salvo `{ withHousehold: true }`. La cantidad vive en `food_presence.want_qty` (se conserva al comprar). RPC `create_household_item`, `add_household_item`, `set_household_quantity`; marcar «No hay» en Stock los mete en la lista (no usar `shopping_extras`, cuya RLS los rechaza). Quitar de la lista borra el alimento, aplazado (`useDeferredRemoval`).
 - **Comida a mano** (`shopping_extras`, sin FK directa a `households`): `list_week` = desde qué semana; **se arrastra hasta comprarse o quitarse**. La borran triggers al comprar, no el cliente. No entra en avisos ni lleva margen.
 - **«Esta vez no»** (`shopping_skips`): oculta la fila de esa semana, también lo añadido a mano; `private.missing_items` calla los avisos de esa semana.
@@ -50,6 +51,6 @@ paths:
 - Estado de pantalla con `usePersistedState` (solo UI, nunca datos personales); por defecto solo Mercadona abierta. E2E: `openAllStores`.
 - Mercadona agrupa por categoría raíz (`shoppingAisles.ts`), y va plana si fallan los pasillos.
 - Cambiar el alimento de una fila (`replace_diet_food`) cambia dieta, platos y café/leche, todo o nada (`food_in_dish`); no toca stock, alias ni el alimento del batido.
-- «Dónde guardar» (`shoppingStore.ts`): propone ubicación a lo comprado hoy y mueve en serie; solo lista las excepciones.
+- «Dónde guardar» (`shoppingStore.ts`): propone ubicación a lo comprado hoy y mueve en serie. A la vista solo lo pendiente (`isPendingStoreLine`), lo mismo que cuenta el botón de la lista (#310); lo ya colocado, plegado.
 - **Lo que cuenta la compra** (cohesión, #220): lo añadido a una comida (alimento o batido; el batido en la comida del automático, solo la diferencia) y las puntuales. Una tanda se compra entera para su día de cocinar (`computeNeeds` con `from`/`until`; los días de `after` solo aportan tandas cocinadas dentro de la lista). En una semana futura, `shoppingAssemble` resta antes del stock lo que se comerá de hoy a la víspera (`before`). «Hay en casa» es lo mismo en lista, Plan y aviso del servidor: `usableStock` (sin lo abierto y caducado); Plan resta además lo que gastan las comidas de antes. El margen del 10 % del aviso se mantiene.
 - Editor de fila (#233): solo lleva lo de comprar; tienda y cambio de alimento van en «Detalles» (en toda fila). Ni el editor ni «Detalles» se cierran por tiempo.

@@ -18,6 +18,7 @@ import {
 import { matchSummary } from '@/lib/dietChoicesMatch'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { LIGHT_MEALS } from '@/lib/dietOptions'
+import { rotationWeekOn } from '@/lib/diets'
 import { usePersistedState } from '@/lib/usePersistedState'
 import { dietPath, planPath, ROUTES } from '@/routes/paths'
 import { BatchHints } from './choices/BatchHints'
@@ -28,13 +29,14 @@ import { LightMealChoices } from './choices/LightMealChoices'
 import { MatchNotice } from './choices/MatchNotice'
 import { MainMealChoices } from './choices/MainMealChoices'
 import { OwnArrivedNote, OwnWaitingNote } from './choices/OwnNotes'
+import { planMarks } from './choices/planMarks'
 import { cameFromImport, DIET_SAVED } from './dietArrival'
 import { useChoicesData, useDietChoices, type ChoicesData } from './choices/useDietChoices'
 
 type ChoicesFormProps = { householdId: string; data: ChoicesData }
 
 function ChoicesForm({ householdId, data }: ChoicesFormProps) {
-  const { diet, draft, error, edit, saved, saving, saveError, proposed, blocker, rootRef, statusRef, match, save } =
+  const { diet, draft, error, edit, saved, saving, saveError, proposed, blocker, rootRef, statusRef, match, planSlots, base, save } =
     useDietChoices(householdId, data)
   // Al acabar la importación se vuelve a la ficha, donde «Dieta guardada» lleva a la compra.
   const fromImport = cameFromImport(useLocation().state)
@@ -43,6 +45,7 @@ function ChoicesForm({ householdId, data }: ChoicesFormProps) {
     // Con una salida pedida mientras se guardaba (`blocked`/`proceeding`), manda esa.
     if (saved && fromImport && blocker.state === 'unblocked') navigate(dietPath(diet.id), { replace: true, state: DIET_SAVED })
   }, [saved, fromImport, blocker.state, navigate, diet.id])
+  const plan = planMarks(diet, draft, base, planSlots, data.planned)
   const thisMonday = mondayOf(todayISO())
   const startMonday = mondayOf(diet.startsOn)
   const monday = startMonday > thisMonday ? startMonday : thisMonday
@@ -82,6 +85,7 @@ function ChoicesForm({ householdId, data }: ChoicesFormProps) {
                 draft={draft}
                 error={error}
                 match={match}
+                plan={plan}
                 onToggle={(optionId, selected) => edit(toggleOption(draft, optionId, selected))}
               />
             )}
@@ -96,6 +100,8 @@ function ChoicesForm({ householdId, data }: ChoicesFormProps) {
         draft={draft}
         error={error}
         match={match}
+        plan={plan}
+        currentWeek={rotationWeekOn(diet, todayISO())}
         onPick={(slot, optionId) => edit(pickMainOption(draft, slot, optionId))}
         onToggle={(optionId, selected) => edit(toggleOption(draft, optionId, selected))}
       />

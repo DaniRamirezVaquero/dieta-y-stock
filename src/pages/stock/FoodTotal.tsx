@@ -2,15 +2,15 @@ import { Clock, Eye } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Food } from '@/lib/foods'
-import { openState, type FoodStockGroup } from '@/lib/stockView'
+import { spoilState, type FoodStockGroup } from '@/lib/stockView'
 import { foodAmount, foodAmountText, isUrgent } from './foodAmount'
 import { FOOD_LOCATION_ORDER, fromText } from './locationView'
 
 // El aviso habla de lo que antes caduca: los abiertos con la misma fecha límite.
 function warningText(group: FoodStockGroup, food: Food, today: string): string | null {
   const urgent = group.items.flatMap((item) => {
-    if (item.openedOn === null || !isUrgent(item, food, today)) return []
-    const { deadline } = openState(item.openedOn, food.openDays, today)
+    if (!isUrgent(item, food, today)) return []
+    const { deadline } = spoilState(item, food.openDays, today)
     return deadline === null ? [] : [{ item, deadline }]
   })
   if (urgent.length === 0) return null
@@ -21,7 +21,8 @@ function warningText(group: FoodStockGroup, food: Food, today: string): string |
   const where = group.locations.length > 1 ? ` ${fromText(places)}` : ''
   const amount = foodAmountText(group, food, items)
   const byPack = food.stockMode === 'by_pack'
-  const what = byPack ? `lo abierto${where} (${amount})` : `los ${amount} abiertos${where}`
+  const [one, many] = items.every((item) => item.thawedOn) ? ['descongelado', 'descongelados'] : ['abierto', 'abiertos']
+  const what = byPack ? `lo ${one}${where} (${amount})` : `los ${amount} ${many}${where}`
   if (first < today) {
     const What = what.charAt(0).toUpperCase() + what.slice(1)
     return `${What} ya ${byPack ? 'pasó' : 'pasaron'} su fecha.`

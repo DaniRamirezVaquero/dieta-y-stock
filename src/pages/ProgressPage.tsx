@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useSearchParams, useLocation } from 'react-router'
 import { useBackTarget } from '@/components/useBackTarget'
@@ -165,6 +165,7 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
                 userId={userId}
                 today={today}
                 existing={todayEntry}
+                history={measurements}
                 onSaved={(saved) => {
                   changeMeasurements((current) => [...current.filter((item) => item.id !== saved.id), saved])
                   setQuick(false)
@@ -172,9 +173,10 @@ function ProgressContent({ data, ...props }: ScreenProps & { data: ProgressData;
                 onCancel={() => setQuick(false)}
               />
             ) : (
-              <Button type="button" variant={review?.quiet ? 'outline' : 'default'} className="min-h-11" onClick={() => setQuick(true)}>
-                <Plus aria-hidden />
-                Apuntar peso de hoy
+              // Con un peso ya apuntado hoy, el botón lo dice y deja de ser la acción principal.
+              <Button type="button" variant={todayEntry || review?.quiet ? 'outline' : 'default'} className="min-h-11" onClick={() => setQuick(true)}>
+                {todayEntry ? <Pencil aria-hidden /> : <Plus aria-hidden />}
+                {todayEntry ? 'Corregir peso de hoy' : 'Apuntar peso de hoy'}
               </Button>
             ))}
           <h2 className="pt-[18px] text-section">Medidas</h2>

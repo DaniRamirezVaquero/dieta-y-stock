@@ -45,7 +45,8 @@ export function compensationState(view: DayView, userId: string, date: string, n
   if (date !== todayISO(now) || !person || person.status.status !== 'ready') return { record, ...IDLE }
 
   const accepted = record?.compensation ?? null
-  const proposal = record?.choice === 'rejected' ? null : proposeCompensation(view, userId, date, now)
+  // Con el stock libre aún en camino, la propuesta espera: si no, saldría primero sin la cena ligera.
+  const proposal = record?.choice === 'rejected' || view.reserved === null ? null : proposeCompensation(view, userId, date, now)
   const offer = proposal && proposal.meals.length > 0 ? proposal : null
   const forecast = projectedDay(view, person, withAutoAway(view, date, now), date).kcal
   const target = person.status.target.kcal

@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   fetchMealNeeds: vi.fn(),
   fetchNotificationSettings: vi.fn(),
   fetchPendingMeals: vi.fn(),
+  loadShoppingStatic: vi.fn(),
 }))
 
 vi.mock('@/auth/useAuth', () => ({
@@ -32,6 +33,7 @@ vi.mock('@/lib/compensationData', () => ({
   saveCompensation: vi.fn(async () => ({ data: null, error: null })),
   markCompensationShown: vi.fn(async () => ({ data: null, error: null })),
 }))
+vi.mock('@/lib/shoppingWeek', () => ({ loadShoppingStatic: mocks.loadShoppingStatic }))
 vi.mock('./today/useBatch', () => ({ useBatch: () => ({ status: 'ready', batch: null }) }))
 vi.mock('@/lib/profiles', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/profiles')>()), fetchMealTimes: mocks.fetchMealTimes }))
 vi.mock('@/lib/today', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/today')>()), fetchDayData: mocks.fetchDayData }))
@@ -54,13 +56,16 @@ const excess = (kcal = 1600, extra: Partial<DayData> = {}) =>
   })
 
 function accepted(data: DayData) {
-  const compensation = proposeCompensation(buildDayView(data, DAY), 'u1', DAY, NOW)!
+  const view = { ...buildDayView(data, DAY), reserved: { date: DAY, grams: new Map(), blocked: new Set<string>() } }
+  const compensation = proposeCompensation(view, 'u1', DAY, NOW)!
   const record: CompensationRecord = { userId: 'u1', date: DAY, shownAt: 'x', choice: 'accepted', compensation }
   return { compensation, data: { ...data, records: [record], lightenings: [compensation] } }
 }
 
 function setup(data: DayData, url = `/?dia=${DAY}&vista=mia`) {
   mocks.fetchDayData.mockResolvedValue({ data, error: null })
+  // Solo queda hoy por comer antes de la compra.
+  mocks.loadShoppingStatic.mockResolvedValue({ data: { data, range: { dates: [DAY] }, views: [{ date: DAY, view: buildDayView(data, DAY) }] }, error: null })
   const router = createMemoryRouter(
     [
       { path: '/', element: <TodayPage /> },

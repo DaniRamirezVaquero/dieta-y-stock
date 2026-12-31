@@ -185,6 +185,15 @@ describe('PlanPage carga', () => {
       `/mas/dietas/${diets[0].id}`,
     )
   })
+  it('en otra semana la línea dice su número y no el fin de la de hoy', async () => {
+    diets = [{ ...weekDiet('2026-11-02'), rotationWeeks: 2 }]
+    const { user } = setup()
+    await screen.findByRole('radio', { name: 'Tostada' })
+    await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+    expect(await screen.findByRole('link', { name: /Dieta actual.*semana 2, hasta el 15 de noviembre/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+    expect(await screen.findByRole('link', { name: /Dieta actual.*semana 1$/ })).toBeInTheDocument()
+  })
   it('con 3 días o menos ofrece importar la nueva', async () => {
     vi.setSystemTime(new Date(2026, 10, 5, 12))
     diets = [weekDiet('2026-11-02')]
@@ -1487,7 +1496,7 @@ describe('PlanPage turno de desayunos (fase 33)', () => {
   it('sin elección explica el turno', async () => {
     setup()
     await screen.findByRole('radio', { name: 'Tostada' })
-    expect(screen.getByText('Por turno: hoy toca esta. Si eliges otra, cambia solo este día.')).toBeInTheDocument()
+    expect(screen.getByText('Por turno: toca esta. Si eliges otra, cambia solo este día.')).toBeInTheDocument()
   })
   it('elegida a mano ofrece «Volver al turno» y guarda null', async () => {
     records = { ...EMPTY, choices: [{ date: MONDAY, meal: 'breakfast', optionId: 'o-yogur' }] }

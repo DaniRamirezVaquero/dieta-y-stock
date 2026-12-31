@@ -101,11 +101,11 @@ export const routes: RouteObject[] = [
                       { path: 'mas/salud', element: lazyScreen('HealthPage', () => import('@/pages/HealthPage'), <><BackLink to={ROUTES.more} label="Más" /><PageHeader title="Salud" subtitle="Peso, grasa y actividad desde tu móvil." /><HealthSkeleton /></>) },
                       { path: 'mas/perfil/:userId', element: lazyScreen('ProfilePage', () => import('@/pages/ProfilePage'), <ProfileSkeleton />) },
                       { path: 'mas/perfil/:userId/no-como', element: lazyScreen('FoodExclusionsPage', () => import('@/pages/exclusions/FoodExclusionsPage'), <FoodExclusionsFallback />) },
-                      { path: 'mas/progreso', element: lazyScreen('ProgressPage', () => import('@/pages/ProgressPage'), <><PageHeader title="Progreso" /><ProgressSkeleton /></>) },
+                      { path: 'mas/progreso', element: lazyScreen('ProgressPage', () => import('@/pages/ProgressPage'), <><BackLink to={ROUTES.more} label="Más" /><PageHeader title="Progreso" /><ProgressSkeleton /></>) },
                       // Antes de :metric: «revision», «fotos» y «como-ha-ido» no son medidas.
                       { path: 'mas/progreso/como-ha-ido', element: lazyScreen('BalancePage', () => import('@/pages/progress/BalancePage'), <><PageHeader title="Cómo ha ido" /><BalanceSkeleton /></>) },
                       { path: 'mas/progreso/revision', element: lazyScreen('ReviewPage', () => import('@/pages/progress/ReviewPage'), <ReviewSkeleton />) },
-                      { path: 'mas/progreso/fotos', element: lazyScreen('PhotosPage', () => import('@/pages/progress/PhotosPage'), <><PageHeader title="Fotos" subtitle="Solo las ves tú, y tu nutricionista si le das acceso" /><PhotosSkeleton /></>) },
+                      { path: 'mas/progreso/fotos', element: lazyScreen('PhotosPage', () => import('@/pages/progress/PhotosPage'), <><BackLink to={ROUTES.more} label="Progreso" /><PageHeader title="Fotos" subtitle="Solo las ves tú, y tu nutricionista si le das acceso" /><PhotosSkeleton /></>) },
                       { path: 'mas/progreso/:metric', element: lazyScreen('MeasureDetailPage', () => import('@/pages/progress/MeasureDetailPage'), <MeasureDetailSkeleton />) },
                       // Sin RequireAdmin: el catálogo es compartido y lo edita cualquier miembro.
                       { path: 'mas/alimentos', element: lazyScreen('FoodsPage', () => import('@/pages/catalog/FoodsPage'), <><BackLink to={ROUTES.more} label="Más" /><PageHeader title="Alimentos" /><FoodsSkeleton /></>, { cached: true }) },

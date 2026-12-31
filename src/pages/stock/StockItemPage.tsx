@@ -1,4 +1,4 @@
-import { Package, PackageOpen, Trash2 } from 'lucide-react'
+import { Package, PackageOpen, Snowflake, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
@@ -17,13 +17,14 @@ import { parseAmount } from '@/lib/fractions'
 import { amountFieldText, convertText, foodAmountUnits, GRAMS_UNIT, unitNamed, type AmountUnit } from '@/lib/amountUnits'
 import type { Result } from '@/lib/result'
 import { isLooseFood } from '@/lib/foodPack'
-import { closeStock, moveStock, moveStockPart, moveStockRefrozen, openStock, setStockOpenedOn, setStockQuantity, type StockItem } from '@/lib/stock'
+import { clearStockThawed, closeStock, moveStock, moveStockPart, moveStockRefrozen, openStock, setStockOpenedOn, setStockQuantity, type StockItem } from '@/lib/stock'
 import { partSetup } from '@/lib/stockPart'
-import { asksIfThawed } from '@/lib/thawYield'
-import { exactUnit, stockQuantityText } from '@/lib/stockView'
+import { asksIfThawed, moveWarning, type MoveWarning } from '@/lib/thawYield'
+import { exactUnit, isStarted, stockQuantityText } from '@/lib/stockView'
 import { stockFoodPath, stockItemPath, stockLocationPath, ROUTES } from '@/routes/paths'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { MovePart } from './MovePart'
+import { MoveConfirm } from './MoveConfirm'
 import { OpenedBadge } from './OpenedBadge'
 import { RefreezeQuestion } from './RefreezeQuestion'
 import { stockItemName, useStockData, type StockData } from './useStockData'
@@ -35,7 +36,7 @@ const GRAM_DECIMALS = 100
 const MAX_DAYS_OPEN = 3650
 const FOOD_VIEW = stockFoodPath('')
 
-type Action = 'move' | 'part' | 'open' | 'close' | 'days' | 'quantity' | 'discard'
+type Action = 'move' | 'part' | 'open' | 'close' | 'days' | 'thawed' | 'quantity' | 'discard'
 type Failed = { action: Action; message: string }
 
 type PanelProps = {
@@ -112,17 +113,30 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
   const food = item.foodId === null ? undefined : data.foods.get(item.foodId)
   // Movimiento parado a la espera de saber si se descongeló del todo (mejora 88); sin `grams`, el envase entero.
   const [refreezing, setRefreezing] = useState<{ grams?: number } | null>(null)
+  // Movimiento a un sitio que no le conviene, parado hasta que se confirme (#313).
+  const [warned, setWarned] = useState<{ warning: MoveWarning; to: StorageLocation; grams?: number } | null>(null)
+  const runMove = (to: StorageLocation, grams?: number) => {
+    setRefreezing(null)
+    setWarned(null)
+    void run<unknown>(grams === undefined ? 'move' : 'part', () =>
+      grams === undefined ? moveStock(householdId, item.id, to) : moveStockPart(householdId, item.id, grams, to),
+    )
+  }
+  const requestMove = (to: StorageLocation, grams?: number) => {
+    // La pregunta del glaseado ya dice que se vuelve a congelar: no se pregunta dos veces.
+    if (asksIfThawed(item, food, to)) {
+      setWarned(null)
+      return setRefreezing({ grams })
+    }
+    const warning = moveWarning(item, food, to)
+    if (!warning) return runMove(to, grams)
+    setRefreezing(null)
+    setWarned({ warning, to, grams })
+  }
   const move = (to: StorageLocation) => {
-    if (busy || to === item.location) return
-    if (asksIfThawed(item, food, to)) return setRefreezing({})
-    setRefreezing(null)
-    void run('move', () => moveStock(householdId, item.id, to))
+    if (!busy && to !== item.location) requestMove(to)
   }
-  const movePart = (grams: number, to: StorageLocation) => {
-    if (asksIfThawed(item, food, to)) return setRefreezing({ grams })
-    setRefreezing(null)
-    void run('part', () => moveStockPart(householdId, item.id, grams, to))
-  }
+  const movePart = (grams: number, to: StorageLocation) => requestMove(to, grams)
   const refreeze = (thawed: boolean) => {
     if (!refreezing) return
     const { grams } = refreezing
@@ -205,6 +219,14 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
         {setup && <MovePart item={item} setup={setup} busy={busy} onMove={movePart} />}
         {errorOf('part')}
         {refreezing && <RefreezeQuestion busy={busy} onAnswer={refreeze} onCancel={() => setRefreezing(null)} />}
+        {warned && (
+          <MoveConfirm
+            warning={warned.warning}
+            busy={busy}
+            onConfirm={() => runMove(warned.to, warned.grams)}
+            onCancel={() => setWarned(null)}
+          />
+        )}
       </div>
 
       {item.foodId !== null && item.openedOn === null && !isLooseFood(food) && (
@@ -245,6 +267,22 @@ function StockActions({ item, data, householdId, reload }: PanelProps) {
           </Button>
           <p className="text-label font-normal text-muted-foreground">Por si se marcó abierto por error.</p>
           {errorOf('close')}
+        </div>
+      )}
+
+      {item.thawedOn && (
+        <div className="flex flex-col gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void run('thawed', () => clearStockThawed(householdId, item.id))}
+          >
+            <Snowflake strokeWidth={1.9} aria-hidden />
+            No está descongelado
+          </Button>
+          <p className="text-label font-normal text-muted-foreground">Por si no venía del congelador.</p>
+          {errorOf('thawed')}
         </div>
       )}
 
@@ -344,8 +382,8 @@ export function StockItemPage() {
             </span>
             {item.dishId !== null && <Badge>Hecho el {formatDayRecent(item.createdAt.slice(0, 10), today)}</Badge>}
             {item.refrozen && item.location === 'freezer' && <Badge>Recongelado</Badge>}
-            {item.openedOn !== null && (
-              <OpenedBadge openedOn={item.openedOn} openDays={food?.openDays ?? null} today={today} />
+            {isStarted(item) && (
+              <OpenedBadge openedOn={item.openedOn} thawedOn={item.thawedOn} openDays={food?.openDays ?? null} today={today} />
             )}
           </span>
         }
@@ -353,7 +391,7 @@ export function StockItemPage() {
       {loadError && <PlanLoadError message={loadError} onRetry={retry} />}
       <Card>
         <StockActions
-          key={`${item.id}-${item.quantity}-${item.location}-${item.openedOn}`}
+          key={`${item.id}-${item.quantity}-${item.location}-${item.openedOn}-${item.thawedOn}`}
           item={item}
           data={data}
           householdId={householdId}

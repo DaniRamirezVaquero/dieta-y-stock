@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { BackLink } from '@/components/BackLink'
 import { useAuth } from '@/auth/useAuth'
@@ -15,11 +15,14 @@ import { compressImage } from '@/lib/imageCompress'
 import { changeBetween, metricById } from '@/lib/measureStats'
 import type { Measurement } from '@/lib/profiles'
 import {
+  chronological,
   daysWithPose,
   measurementDetails,
   measurementSummary,
   nearestMeasurement,
+  photoDayProblem,
   photoOf,
+  PHOTO_MIN_DAY,
   POSE_LABEL,
   POSES,
   type Pose,
@@ -34,16 +37,56 @@ import { useProgressData } from './useProgressData'
 
 type Change = (update: (current: ProgressPhoto[]) => ProgressPhoto[]) => void
 
+const measurementOptions = (measurements: readonly Measurement[], today: string) =>
+  measurements.map((item) => ({ value: item.id, label: formatDayRecent(item.measuredOn, today) }))
+
+// Para una foto sin vincular: elegir las medidas (de partida, las más cercanas a su fecha).
+function LinkForm({ photo, measurements, today, onLinked }: { photo: ProgressPhoto; measurements: Measurement[]; today: string; onLinked: (photo: ProgressPhoto) => void }) {
+  const [chosen, setChosen] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const options = measurementOptions(measurements, today)
+  const selected = chosen || nearestMeasurement(measurements, photo.takenOn)?.id || options[0]?.value
+  if (!selected) return null
+
+  return (
+    <div className="flex flex-col gap-2">
+      <NativeSelect label="Medidas del" value={selected} onChange={setChosen} options={options} />
+      <Button
+        type="button"
+        className="min-h-11"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          const { error: failure } = await linkPhoto(photo.id, selected)
+          setBusy(false)
+          if (failure) setError(failure.message)
+          else onLinked({ ...photo, measurementId: selected })
+        }}
+      >
+        Vincular a esas medidas
+      </Button>
+      {error && (
+        <p role="alert" className="text-body text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 type PhotoViewProps = {
   photo: ProgressPhoto
+  measurements: Measurement[]
   measurement: Measurement | null
   today: string
+  onLinked: (photo: ProgressPhoto) => void
   onClose: () => void
   onDelete: (photo: ProgressPhoto) => Promise<string | null>
 }
 
 // Una foto a pantalla completa con su fecha y el resumen de las medidas a las que está vinculada. Borrar pide un segundo toque.
-function PhotoView({ photo, measurement, today, onClose, onDelete }: PhotoViewProps) {
+function PhotoView({ photo, measurements, measurement, today, onLinked, onClose, onDelete }: PhotoViewProps) {
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const details = measurementDetails(measurement)
@@ -64,6 +107,7 @@ function PhotoView({ photo, measurement, today, onClose, onDelete }: PhotoViewPr
       </div>
       <PhotoImage path={photo.storagePath} alt={`${POSE_LABEL[photo.pose]}, ${formatDayRecent(photo.takenOn, today)}`} className="aspect-[3/4] w-full rounded-card" />
       {details.length > 0 && <p className="text-body tabular-nums">{details.join(' · ')}</p>}
+      {!photo.measurementId && <LinkForm photo={photo} measurements={measurements} today={today} onLinked={onLinked} />}
       {error && (
         <p role="alert" className="text-body text-destructive">
           {error}
@@ -125,6 +169,8 @@ function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinke
   const [other, setOther] = useState(false)
   const [chosen, setChosen] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  const dayErrorId = useId()
+  const dayProblem = photoDayProblem(day, today)
   const proposal = saved ? nearestMeasurement(measurements, saved.takenOn) : null
 
   async function handleFile(file: File) {
@@ -161,13 +207,19 @@ function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinke
     setSaved(null)
   }
 
-  const options = measurements.map((item) => ({ value: item.id, label: formatDayRecent(item.measuredOn, today) }))
+  const options = measurementOptions(measurements, today)
+  const linked = saved?.measurementId ? measurements.find((item) => item.id === saved.measurementId) : undefined
   const selected = chosen || proposal?.id || options[0]?.value || ''
 
   return (
     <Card>
       <Segmented label="Postura" showLabel options={POSES.map((item) => ({ value: item, label: POSE_LABEL[item] }))} value={pose} onChange={setPose} />
-      <Field label="Fecha" type="date" max={today} value={day} onChange={(event) => setDay(event.target.value)} hint="Si ya hay una de esa postura ese día, la sustituye." />
+      <Field label="Fecha" type="date" min={PHOTO_MIN_DAY} max={today} value={day} onChange={(event) => setDay(event.target.value)} hint="Si ya hay una de esa postura ese día, la sustituye." errorId={dayProblem ? dayErrorId : undefined} />
+      {dayProblem && (
+        <p id={dayErrorId} role="alert" className="text-body text-destructive">
+          {dayProblem}
+        </p>
+      )}
       <input
         ref={input}
         type="file"
@@ -177,10 +229,10 @@ function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinke
         tabIndex={-1}
         onChange={(event) => {
           const file = event.target.files?.[0]
-          if (file && day) void handleFile(file)
+          if (file && !dayProblem) void handleFile(file)
         }}
       />
-      <Button type="button" className="min-h-11" disabled={busy || !day} onClick={() => input.current?.click()}>
+      <Button type="button" className="min-h-11" disabled={busy || dayProblem !== null} onClick={() => input.current?.click()}>
         {busy ? 'Subiendo…' : 'Elegir foto'}
       </Button>
       {error && (
@@ -188,7 +240,15 @@ function LoosePhoto({ householdId, userId, today, measurements, onSaved, onLinke
           {error}
         </p>
       )}
-      {saved && (
+      {saved?.measurementId && (
+        <p className="border-t border-border pt-3 text-body" aria-live="polite">
+          <b>
+            {POSE_LABEL[saved.pose]} · {formatDayRecent(saved.takenOn, today)}
+          </b>{' '}
+          guardada. Sigue vinculada a las medidas{linked ? ` del ${formatDayRecent(linked.measuredOn, today)}` : ' que tenía'}.
+        </p>
+      )}
+      {saved && !saved.measurementId && (
         <div className="flex flex-col gap-2 border-t border-border pt-3" aria-live="polite">
           <p className="text-body">
             <b>
@@ -247,9 +307,16 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
   const [viewing, setViewing] = useState<ProgressPhoto | null>(null)
   const measurementById = useMemo(() => new Map(measurements.map((item) => [item.id, item])), [measurements])
   const days = daysWithPose(photos, pose)
-  // Después = la elegida o la más reciente; antes = la elegida o la anterior a «después».
-  const after = afterDay && days.includes(afterDay) ? afterDay : (days[0] ?? null)
-  const before = beforeDay && days.includes(beforeDay) && beforeDay !== after ? beforeDay : (days.find((day) => day !== after) ?? null)
+  // Se parte de la elegida (o la más reciente) y la elegida (o la anterior a esa) y se ordenan por fecha: así tampoco
+  // quedan cruzadas al borrar una foto o al entrar con la fecha de la más antigua.
+  const second = afterDay && days.includes(afterDay) ? afterDay : (days[0] ?? null)
+  const first = beforeDay && days.includes(beforeDay) && beforeDay !== second ? beforeDay : (days.find((day) => second && day < second) ?? days.find((day) => day !== second) ?? null)
+  const [before, after] = first && second ? chronological(first, second) : [first, second]
+  function choose(a: string, b: string) {
+    const [older, newer] = chronological(a, b)
+    setBeforeDay(older)
+    setAfterDay(newer)
+  }
   const photoBefore = before ? photoOf(photos, before, pose) : null
   const photoAfter = after ? photoOf(photos, after, pose) : null
   const measureOf = (photo: ProgressPhoto | null) => (photo?.measurementId ? (measurementById.get(photo.measurementId) ?? null) : null)
@@ -264,6 +331,8 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
     const metric = metricById(item.id)
     return metric && item.from != null && item.to != null ? [{ label: item.label, change: changeBetween(metric, item.from, item.to, null) }] : []
   })
+
+  const updatePhoto = (photo: ProgressPhoto) => changePhotos((current) => current.map((item) => (item.id === photo.id ? photo : item)))
 
   async function handleDelete(photo: ProgressPhoto): Promise<string | null> {
     const { error } = await deletePhoto(photo)
@@ -299,8 +368,8 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
             </div>
             {days.length > 1 && (
               <div className="grid grid-cols-2 gap-3">
-                <NativeSelect label="Antes" value={before ?? ''} onChange={setBeforeDay} options={options.filter((option) => option.value !== after)} />
-                <NativeSelect label="Después" value={after ?? ''} onChange={setAfterDay} options={options.filter((option) => option.value !== before)} />
+                <NativeSelect label="Antes" value={before ?? ''} onChange={(day) => after && choose(day, after)} options={options.filter((option) => option.value !== after)} />
+                <NativeSelect label="Después" value={after ?? ''} onChange={(day) => before && choose(before, day)} options={options.filter((option) => option.value !== before)} />
               </div>
             )}
             {changes.length > 0 && photoBefore && photoAfter && (
@@ -329,13 +398,26 @@ function PhotosContent({ householdId, userId, measurements, photos, changePhotos
               today={today}
               measurements={measurements}
               onSaved={(photo) => changePhotos((current) => [...current.filter((item) => item.id !== photo.id), photo])}
-              onLinked={(photo) => changePhotos((current) => current.map((item) => (item.id === photo.id ? photo : item)))}
+              onLinked={updatePhoto}
             />
           </>
         )}
       </div>
       {viewing && (
-        <PhotoView photo={viewing} measurement={viewing.measurementId ? (measurementById.get(viewing.measurementId) ?? null) : null} today={today} onClose={() => setViewing(null)} onDelete={handleDelete} />
+        <PhotoView
+          key={viewing.id}
+          photo={viewing}
+          measurements={measurements}
+          measurement={measureOf(viewing)}
+          today={today}
+          onLinked={(photo) => {
+            updatePhoto(photo)
+            // Si se cerró mientras se guardaba, no se vuelve a abrir.
+            setViewing((current) => (current?.id === photo.id ? photo : current))
+          }}
+          onClose={() => setViewing(null)}
+          onDelete={handleDelete}
+        />
       )}
     </>
   )

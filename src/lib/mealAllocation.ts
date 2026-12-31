@@ -12,7 +12,7 @@ const DECIMALS_FACTOR = 10
 const NOTHING_AT_HOME = 'No hay en casa'
 const round1 = (value: number) => Math.round(value * DECIMALS_FACTOR) / DECIMALS_FACTOR
 
-// Orden en el que el servidor saca del stock (private.consume_food en la migración 20261215120000): primero lo de fuera
+// Orden en el que el servidor saca del stock (private.consume_food): primero lo de fuera
 // del congelador —los abiertos por fecha de apertura y luego los cerrados de nevera → despensa— y el congelador solo
 // para lo que falte, también antes lo abierto. A igualdad, por fecha de entrada. Si cambias uno, cambia el otro.
 const FOOD_LOCATION_RANK: Record<StorageLocation, number> = { fridge: 0, pantry: 1, freezer: 2 }
@@ -78,7 +78,7 @@ const SERVER_TOLERANCE_G = 0.5
 const round2 = (value: number) => Math.round(value * 100) / 100
 
 // Lo que quedaría en el último envase de la fila `item` tras sacar `taken` gramos. De un lote cerrado el servidor
-// abre un solo envase (el de compra): el resto del lote sigue cerrado y no es culillo.
+// abre un solo envase (foodOpenGrams): el resto del lote sigue cerrado y no es culillo.
 function restOfPack(item: StockItem, taken: number, pack: number | undefined): number {
   const rest = round2(item.quantity - taken)
   if (item.openedOn !== null) return rest

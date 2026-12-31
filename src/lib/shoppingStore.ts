@@ -75,21 +75,19 @@ export function storeLines(input: {
   return lines.sort((a, b) => COLLATOR.compare(a.name, b.name))
 }
 
-// Lo que aún queda por colocar: sin traslado previo y con una propuesta distinta de donde está. Es lo que cuenta
-// el contador del botón de la lista; la pantalla enseña las excepciones y, plegado, el resto. Si alguien deja a propósito algo donde estaba
-// (propuesta «congelador», se queda en nevera), sigue contando: sin guardar la decisión no hay forma de saberlo.
-export const pendingStoreLines = (lines: StoreLine[]): StoreLine[] =>
-  lines.filter((line) => !line.moved && line.proposed !== line.current)
+// Lo que aún queda por colocar: sin traslado previo y con una propuesta distinta de donde está, o de la carnicería
+// camino del congelador y con uso previsto (lleva paquetes que numerar y pesar, fase 54). Es a la vez el contador del
+// botón de la lista y lo que «Dónde guardar» enseña a la vista (#310): si no coinciden, el número no se entiende. Si
+// alguien deja a propósito algo donde estaba (propuesta «congelador», se queda en nevera), sigue contando: sin guardar
+// la decisión no hay forma de saberlo.
+export const isPendingStoreLine = (line: StoreLine): boolean =>
+  !line.moved && (line.proposed !== line.current || (line.butcher && line.proposed === 'freezer' && line.nextUse !== null))
 
-// Lo que se guarda de manera anormal y por eso se enseña en «Dónde guardar» (mejora 68): un congelable cuyo sitio
-// depende de cuándo se usa (`soon`/`later`), lo que ya se movió a mano hoy (para poder corregirlo) y lo que no está
-// donde la propuesta lo deja. Lo de la carnicería que va al congelador también se ve siempre: lleva paquetes que hay
-// que numerar y pesar (fase 54). El resto va a su sitio de siempre y solo se ve en un resumen plegado.
-export const isStoreException = (line: StoreLine): boolean =>
-  line.reason === 'soon' || line.reason === 'later' || line.moved || line.proposed !== line.current || (line.butcher && line.proposed === 'freezer')
+export const pendingStoreLines = (lines: StoreLine[]): StoreLine[] => lines.filter(isPendingStoreLine)
 
-export function splitStoreLines(lines: StoreLine[]): { exceptions: StoreLine[]; usual: StoreLine[] } {
-  return { exceptions: lines.filter(isStoreException), usual: lines.filter((line) => !isStoreException(line)) }
+// Lo demás (ya en su sitio o ya movido hoy) va plegado, por si hay que corregir algo a mano.
+export function splitStoreLines(lines: StoreLine[]): { pending: StoreLine[]; placed: StoreLine[] } {
+  return { pending: pendingStoreLines(lines), placed: lines.filter((line) => !isPendingStoreLine(line)) }
 }
 
 // Solo las líneas cuya ubicación elegida (o la propuesta, si no se tocó) no es la que ya tienen.

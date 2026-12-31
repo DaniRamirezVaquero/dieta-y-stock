@@ -89,14 +89,14 @@ function OptionChoice({
   )
 }
 
-// El turno de las comidas ligeras: quién toca hoy y, si se eligió a mano, cómo volver a él.
+// El turno de las comidas ligeras: cuál toca ese día y, si se eligió a mano, cómo volver a él.
 function RotationNote({ meal, busy, onChoose }: Pick<PlanMealCardProps, 'meal' | 'busy' | 'onChoose'>) {
   const { defaultOption } = meal
   if (meal.isDefault) {
     return (
       <p className="flex items-start gap-2 text-label font-normal text-muted-foreground">
         <Repeat2 className="mt-px size-3.5 shrink-0" strokeWidth={1.9} aria-hidden />
-        Por turno: hoy toca esta. Si eliges otra, cambia solo este día.
+        Por turno: toca esta. Si eliges otra, cambia solo este día.
       </p>
     )
   }

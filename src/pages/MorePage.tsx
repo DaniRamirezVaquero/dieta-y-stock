@@ -15,6 +15,15 @@ import { MoreHeader } from './more/MoreHeader'
 import { PersonSummary } from './more/PersonSummary'
 import { PlanLoadError } from '@/pages/plan/PlanLoadError'
 
+// El alto de la última tarjeta de resumen, para que el esqueleto reserve justo ese (issue 354).
+const HEIGHT_KEY = 'more:summary-height'
+
+const lastHeight = () => Number(localStorage.getItem(HEIGHT_KEY)) || undefined
+
+function keepHeight(node: HTMLDivElement | null) {
+  if (node?.offsetHeight) localStorage.setItem(HEIGHT_KEY, String(node.offsetHeight))
+}
+
 type Summary = {
   members: Member[]
   profiles: Profile[]
@@ -80,8 +89,12 @@ export function MorePage() {
     <>
       <MoreHeader members={members} selectedId={selectedMember?.userId ?? ''} onSelect={setSelectedId} />
       {failed ? <PlanLoadError message="No hemos podido cargar el resumen." onRetry={() => { setFailed(false); setAttempt((current) => current + 1) }} /> : <>
-        {!summary && <PersonSummarySkeleton />}
-        {selectedMember && summary && <PersonSummary member={selectedMember} profile={selectedProfile} measurements={selectedMeasurements} activity={summary.activity} periods={summary.periods} today={today} canEdit={canEdit} />}
+        {!summary && <PersonSummarySkeleton height={lastHeight()} />}
+        {selectedMember && summary && (
+          <div ref={keepHeight}>
+            <PersonSummary member={selectedMember} profile={selectedProfile} measurements={selectedMeasurements} activity={summary.activity} periods={summary.periods} today={today} canEdit={canEdit} />
+          </div>
+        )}
       </>}
       <h2 className="pt-[18px] pb-2 text-section">Cocina</h2>
       <KitchenList householdId={auth.membership.householdId} />

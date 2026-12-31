@@ -44,7 +44,7 @@ const BUDGET = {
   trasladarEnvase: 2, // el alimento + el sitio de destino (con un solo envase)
   abrirEnvase: 2, // el alimento + «Marcar abierto»
   // Más: llegar y guardar, sin confirmaciones redundantes.
-  apuntarPeso: 4, // «Progreso» + «Apuntar peso de hoy» + el peso + «Guardar»
+  apuntarPeso: 4, // «Progreso» + «Corregir peso de hoy» + el peso + «Guardar»
   guardarPerfil: 3, // «Perfil» + el grupo + «Guardar»
   editarAlimento: 4, // «Alimentos» + buscar + el alimento + «Guardar»
   llegarADietas: 1, // «Dietas»
@@ -277,7 +277,11 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   const boughtToggle = page.getByRole('button', { name: 'Comprado (1)' })
   if ((await boughtToggle.getAttribute('aria-expanded')) === 'false') await taps.tap(boughtToggle)
   const boughtGroup = page.locator('section').filter({ has: page.getByRole('heading', { name: /^Comprado \(\d+\)$/ }) })
+  // La fila vuelve a su tienda antes de que el servidor conteste: sin esperar, el siguiente `goto` aborta el
+  // «deshacer», el pollo comprado se queda en el stock y más abajo no salen los 500 g que se añaden a mano.
+  const undone = page.waitForResponse((response) => response.url().includes('/rpc/undo_purchase') && response.ok())
   await taps.tap(boughtGroup.getByRole('checkbox').first())
+  await undone
   await expect(page.getByRole('button', { name: /^Comprado \(\d+\)$/ })).toHaveCount(0)
   taps.within('desmarcarComprado')
 
@@ -305,10 +309,8 @@ test('presupuesto de toques en Compra y Stock', async ({ page }, testInfo) => {
   await expect(foodSheet).toBeHidden()
   await taps.fill(page.getByLabel('Cantidad'), '500')
   await taps.tap(page.getByRole('button', { name: 'Añadir', exact: true }))
-  // Guardar, navegar a la lista y recargarla son tres esperas distintas (#267): en CI, con los dos
-  // proyectos en paralelo contra el mismo Supabase local, juntas pasaban alguna vez de los 5 s por
-  // defecto de una sola aserción. Se espera primero a que el guardado haya navegado (como en
-  // stock.spec) y después a la fila ya recargada, cada una con su margen.
+  // Guardar, navegar a la lista y recargarla son tres esperas distintas (#267): se espera primero a que el
+  // guardado haya navegado (como en stock.spec) y después a la fila ya recargada, cada una con su margen.
   await expect(page).toHaveURL(/\/stock\?sitio=fridge/)
   await expect(page.getByRole('link', { name: /Pechuga de pollo/ }).getByText('500 g')).toBeVisible({ timeout: 15_000 })
   taps.within('anadirAlStock')
@@ -358,14 +360,14 @@ test('presupuesto de toques en Más', async ({ page }, testInfo) => {
   test.setTimeout(90_000)
   await setup(page, testInfo, 'toques-mas')
   let taps = new Taps()
-  // Más · Apuntar el peso de hoy.
+  // Más · Corregir el peso de hoy (el perfil de partida ya lo trae apuntado).
   await page.goto('/mas')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: 'Progreso de Daniel' }))
-  await taps.tap(page.getByRole('button', { name: 'Apuntar peso de hoy' }))
+  await taps.tap(page.getByRole('button', { name: 'Corregir peso de hoy' }))
   await taps.fill(page.getByLabel('Peso de hoy (kg)'), '82,5')
   await taps.tap(page.getByRole('button', { name: 'Guardar', exact: true }))
-  await expect(page.getByRole('button', { name: 'Apuntar peso de hoy' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Corregir peso de hoy' })).toBeVisible()
   taps.within('apuntarPeso')
 
   // Más · Guardar el perfil.

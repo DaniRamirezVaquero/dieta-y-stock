@@ -226,10 +226,12 @@ describe('TodayPage', () => {
 
     const card = (await screen.findByText(/^Almuerzo · /)).closest('article')!
     const header = within(card).getByRole('button', { name: /Almuerzo/ })
-    expect(card.querySelector('[data-confirm-lid]') !== null).toBe(lid)
+    // La tapa cae cuando la tarjeta ya se ve, no al montar.
+    expect(card.querySelector('[data-confirm-lid]')).toBeNull()
+    if (lid) await waitFor(() => expect(card.querySelector('[data-confirm-lid]')).not.toBeNull())
     // Bajo la tapa sigue abierta; acabado el gesto queda plegada.
     expect(header).toHaveAttribute('aria-expanded', String(lid))
-    await waitFor(() => expect(card.querySelector('[data-confirm-lid]')).toBeNull())
+    await waitFor(() => expect(card.querySelector('[data-confirm-lid]')).toBeNull(), { timeout: 2000 })
     expect(header).toHaveAttribute('aria-expanded', 'false')
     clearConfirmed()
   })
@@ -1101,7 +1103,19 @@ describe('TodayPage', () => {
       expect(toggles().length).toBeGreaterThan(1)
     })
 
-    it('con «comida» en la dirección se abre esa y solo esa', async () => {
+    it('no pinta el día hasta tener los avisos, para que no empujen las comidas al llegar', async () => {
+    let resolvePending: (value: unknown) => void = () => {}
+    mocks.fetchPendingMeals.mockReturnValue(new Promise((resolve) => (resolvePending = resolve)))
+    setup('/')
+
+    await waitFor(() => expect(mocks.fetchPendingMeals).toHaveBeenCalled())
+    expect(screen.queryByText('Desayuno · 8:00')).not.toBeInTheDocument()
+
+    await act(async () => resolvePending({ data: [], error: null }))
+    expect(await screen.findByText('Desayuno · 8:00')).toBeInTheDocument()
+  })
+
+  it('con «comida» en la dirección se abre esa y solo esa', async () => {
       setup(`/?dia=${DAY}&comida=snack`)
 
       await screen.findByText('Desayuno · 8:00')
@@ -1214,8 +1228,9 @@ describe('TodayPage', () => {
     const late = { ...DEFAULT_MEAL_TIME, lunch: '16:00' }
     setup('/')
 
-    await screen.findByText('Desayuno · 8:00', undefined, { timeout: 3000 })
-    expect(scroll).not.toHaveBeenCalled()
+    // Pasado el tope de espera sale el día, aún sin horario propio: solo se ha movido el esqueleto.
+    await screen.findByText('Desayuno · 8:00', undefined, { timeout: 4000 })
+    scroll.mockClear()
 
     await act(async () => resolveTimes({ data: { workday: late, weekend: late }, error: null }))
     await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))

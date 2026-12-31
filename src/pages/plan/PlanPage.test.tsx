@@ -1576,6 +1576,17 @@ describe('PlanPage lo terminado (solo lectura)', () => {
     expect(screen.queryByText('Confirmada')).not.toBeInTheDocument()
   })
 
+  it('si una persona la saltó, la comida abierta lo dice (issue 319)', async () => {
+    withConfirmations([{ date: MONDAY, meal: 'breakfast', missing: [], logs: [{ ...log('u1', 0), status: 'skipped' }] }])
+    const { user } = setup()
+    await screen.findByRole('radio', { name: 'Tostada' })
+    const card = cardFor('Desayuno')
+    expect(card).toHaveTextContent('se la saltó · 0 kcal')
+    // Ya no se le ofrece marcarse fuera de esa comida.
+    await user.click(within(card).getByRole('button', { name: /^Más acciones/ }))
+    expect(screen.getAllByRole('menuitem', { name: /fuera$/ })).toHaveLength(1)
+  })
+
   it('un día pasado sin registrar ofrece apuntarlo en Hoy ese día', async () => {
     vi.setSystemTime(new Date(2026, 10, 3, 12))
     const { user } = setup()

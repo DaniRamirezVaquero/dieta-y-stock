@@ -5,6 +5,7 @@ import { BackLink } from '@/components/BackLink'
 import { ReviewStockSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { SearchBox } from '@/components/SearchBox'
+import { DrawnCheck } from '@/components/DrawnCheck'
 import { StickySaveBar } from '@/components/StickySaveBar'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
@@ -246,7 +247,12 @@ export function ReviewStockPage() {
           above={
             <>
               <p role="status" className="rounded-card bg-card p-3 text-body shadow-flotante empty:hidden dark:ring-1 dark:ring-border">
-                {message?.kind === 'saved' ? message.text : null}
+                {message?.kind === 'saved' ? (
+                  <span className="flex items-center gap-2">
+                    <DrawnCheck className="text-primary" />
+                    {message.text}
+                  </span>
+                ) : null}
               </p>
               <p role="alert" className="rounded-card bg-card p-3 text-body text-destructive shadow-flotante empty:hidden dark:ring-1 dark:ring-border">
                 {message?.kind === 'failed' ? message.text : null}

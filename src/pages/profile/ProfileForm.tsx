@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/card'
 import { ACTIVITY_MIN_DAYS, ACTIVITY_WINDOW_DAYS } from '@/lib/activity'
 import { todayISO } from '@/lib/dates'
 import { formatDecimal, formatSigned, parseDecimal } from '@/lib/decimal'
-import { DEFAULT_LUNCH_SHARE_PCT, DEFAULT_PROTEIN_MIN_G_PER_KG, FAT_G_PER_KG, GOAL_ADJUSTMENT_PCT, PROTEIN_G_PER_KG, PROTEIN_MIN_G_PER_KG, targetInputError, validateProfile, type Profile } from '@/lib/profiles'
+import { DEFAULT_LUNCH_SHARE_PCT, DEFAULT_PROTEIN_MIN_G_PER_KG, FAT_G_PER_KG, GOAL_ADJUSTMENT_PCT, PROTEIN_G_PER_KG, PROTEIN_MIN_G_PER_KG, profileFieldError, targetInputError, type Profile, type ProfileField } from '@/lib/profiles'
 import {
   DEFAULT_FAT_G_PER_KG,
   DEFAULT_GOAL_ADJUSTMENT_PCT,
@@ -24,6 +24,7 @@ import {
 } from '@/lib/targets'
 import { paceOf } from '@/lib/recommendedTarget'
 import { cn } from '@/lib/utils'
+import { focusInvalid } from '@/lib/forms'
 import { TEXT_LINK } from '../today/textLink'
 import { MealSettingsFields } from './MealSettingsFields'
 import { mealSettingsOf, type MealSettings, type ProteinFood } from './mealSettings'
@@ -48,6 +49,19 @@ const HEALTH_ACTIVITY_LABEL = 'Usar la actividad real (Health Connect)'
 export const HEALTH_ACTIVITY_HINT = `Con datos de al menos ${ACTIVITY_MIN_DAYS} de los últimos ${ACTIVITY_WINDOW_DAYS} días; si no, se usa el nivel de actividad.`
 const SEX_HINT = 'Elige una opción: la fórmula de tu gasto cambia según el sexo.'
 export const SEX_MISSING = 'Falta elegir el sexo.'
+
+// En qué grupo se escribe cada campo; el de la proteína del batido no tiene error propio.
+const FIELD_GROUP: Partial<Record<ProfileField, GroupId>> = {
+  birthDate: 'data',
+  heightCm: 'data',
+  goalAdjustmentPct: 'goal',
+  proteinGPerKg: 'goal',
+  proteinMinGPerKg: 'goal',
+  fatGPerKg: 'goal',
+  lunchSharePct: 'meals',
+}
+const BMR_FROM_LEAN_MASS =
+  'Con tu % de grasa apuntado, el gasto en reposo sale de tu masa magra: no depende del sexo, la edad ni la altura.'
 
 const clamp = (value: number, range: { min: number; max: number }) => Math.min(range.max, Math.max(range.min, value))
 const inRange = (value: number, range: { min: number; max: number }) => value >= range.min && value <= range.max
@@ -157,11 +171,14 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
   const [sexError, setSexError] = useState(false)
   // Valores por debajo del basal esperando confirmación (lo que se iba a guardar).
   const [confirming, setConfirming] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ message: string; field?: ProfileField } | null>(null)
   const [saving, setSaving] = useState(false)
   const { sex, mode, goal, adjustment, proteinMin, meals } = form
   const savedMode: TargetMode | null = profile ? (profile.targetMode ?? 'manual') : null
-  const update = (change: Partial<FormState>) => setForm((current) => ({ ...current, ...change }))
+  const update = (change: Partial<FormState>) => {
+    setError(null)
+    setForm((current) => ({ ...current, ...change }))
+  }
 
   // El ajuste es de la persona: cambiar de objetivo no lo toca, y si el nuevo suele ir con otro, se ofrece.
   const chooseGoal = (next: BodyGoal) => update({ goal: next })
@@ -284,7 +301,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     setSaving(true)
     const message = await onSubmit(values)
     setSaving(false)
-    setError(message)
+    setError(message === null ? null : { message })
     if (message !== null) return
     setSavedGroup(group)
     setOpen(null)
@@ -292,6 +309,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const formElement = event.currentTarget
     if (!sex) {
       setSexError(true)
       return
@@ -300,10 +318,11 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     // En Recomendado `values` recorta la proteína mínima a la proteína: el rango se mira sobre lo que hay escrito.
     const badMin =
       mode === 'recommended' && form.proteinMin.trim() !== '' && !inRange(draft.proteinMinGPerKg, PROTEIN_MIN_G_PER_KG)
-    const invalid = validateProfile(badMin ? { ...values, proteinMinGPerKg: draft.proteinMinGPerKg } : values, todayISO()).error
+    const invalid = profileFieldError(badMin ? { ...values, proteinMinGPerKg: draft.proteinMinGPerKg } : values, todayISO())
     if (invalid) {
       setConfirming(null)
-      setError(invalid.message)
+      setError(invalid)
+      focusInvalid(formElement)
       return
     }
     if (needsConfirmation() && !asking) {
@@ -313,6 +332,14 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     }
     await save()
   }
+
+  // El error va junto a su campo si está a la vista; si no, abajo.
+  const fieldShown = (field: ProfileField) => {
+    const group = FIELD_GROUP[field]
+    if (!group || (profile && group !== open)) return false
+    return mode === 'manual' || !['goalAdjustmentPct', 'proteinGPerKg', 'fatGPerKg'].includes(field)
+  }
+  const errorOf = (field: ProfileField) => (error?.field === field && fieldShown(field) ? error.message : undefined)
 
   const sexField = (
     <div className="flex flex-col gap-1.5">
@@ -331,6 +358,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
         type="date"
         required
         value={form.birthDate}
+        error={errorOf('birthDate')}
         onChange={(event) => update({ birthDate: event.target.value })}
       />
       <Field
@@ -340,6 +368,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
         required
         className="tabular-nums"
         value={form.height}
+        error={errorOf('heightCm')}
         onChange={(event) => update({ height: event.target.value })}
       />
     </div>
@@ -368,9 +397,10 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     </>
   )
   const goalSelector = <Segmented label="Objetivo" inPanel options={GOAL_OPTIONS} value={goal} onChange={chooseGoal} />
-  const errorMessage = error && (
+  const leanMassNote = status?.bodyFatOn != null && <p className="text-label font-normal text-muted-foreground">{BMR_FROM_LEAN_MASS}</p>
+  const errorMessage = error && !(error.field && fieldShown(error.field)) && (
     <p id={errorId} role="alert" className="px-1 text-body text-destructive">
-      {error}
+      {error.message}
     </p>
   )
 
@@ -409,6 +439,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
                 inputMode="decimal"
                 className="tabular-nums"
                 value={adjustment}
+                error={errorOf('goalAdjustmentPct')}
                 onChange={(event) => update({ adjustment: event.target.value })}
               />
               <Field
@@ -417,6 +448,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
                 inputMode="decimal"
                 className="tabular-nums"
                 value={form.protein}
+                error={errorOf('proteinGPerKg')}
                 onChange={(event) => update({ protein: event.target.value })}
               />
               <Field
@@ -425,6 +457,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
                 inputMode="decimal"
                 className="tabular-nums"
                 value={form.fat}
+                error={errorOf('fatGPerKg')}
                 onChange={(event) => update({ fat: event.target.value })}
               />
             </div>
@@ -459,6 +492,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
           inputMode="decimal"
           className="tabular-nums"
           value={proteinMin}
+          error={errorOf('proteinMinGPerKg')}
           onChange={(event) => update({ proteinMin: event.target.value })}
         />
         {todayChanges && (
@@ -471,7 +505,8 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
     meals: () => (
       <MealSettingsFields
         value={meals}
-        onChange={(change) => setForm((current) => ({ ...current, meals: { ...current.meals, ...change } }))}
+        onChange={(change) => update({ meals: { ...meals, ...change } })}
+        lunchError={errorOf('lunchSharePct')}
         proteinFoods={proteinFoods}
         foodsFailed={foodsFailed}
       />
@@ -481,6 +516,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
       <>
         {sexField}
         {birthAndHeight}
+        {leanMassNote}
       </>
     ),
   }
@@ -497,6 +533,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
           <p className="text-body text-muted-foreground">Con estos datos calculamos tu objetivo diario.</p>
           {sexField}
           {birthAndHeight}
+          {leanMassNote}
           {activityFields}
           <div className="flex flex-col gap-1.5">
             <span className="text-label" aria-hidden>

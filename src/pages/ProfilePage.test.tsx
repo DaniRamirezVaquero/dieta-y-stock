@@ -391,7 +391,7 @@ describe('ProfilePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Media mañana' }))
     await userEvent.clear(screen.getByLabelText('Almuerzo (%)'))
     await userEvent.type(screen.getByLabelText('Almuerzo (%)'), '60')
-    expect(screen.getByText('La cena se lleva el resto (40 %).')).toBeInTheDocument()
+    expect(screen.getByText('De lo que suman almuerzo y cena, el almuerzo se lleva el 60 % y la cena el 40 %.')).toBeInTheDocument()
     await saveGroup()
 
     expect(mocks.saveProfile).toHaveBeenCalledWith(
@@ -641,6 +641,27 @@ describe('ProfilePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Quitar' }))
     expect(mocks.saveKcalCorrection).toHaveBeenCalledWith('h1', 'u1', 0, expect.any(String))
     expect(screen.queryByText('Corrección: −120 kcal')).not.toBeInTheDocument()
+  })
+
+  it('una edad imposible se dice junto a «Nacimiento» y no se guarda', async () => {
+    setup('u1', 'u1')
+    await openGroup('Datos personales')
+    fireEvent.change(screen.getByLabelText('Nacimiento'), { target: { value: '1901-01-01' } })
+    await saveGroup()
+
+    expect(screen.getByLabelText('Nacimiento')).toHaveAccessibleDescription('La edad va de 14 a 100 años. Revisa el año.')
+    expect(screen.getByLabelText('Nacimiento')).toBeInvalid()
+    expect(mocks.saveProfile).not.toHaveBeenCalled()
+  })
+
+  it('una cena antes que la merienda se avisa en la cena y no se guarda', async () => {
+    setup('u1', 'u1')
+    const dinner = await screen.findByLabelText('Cena')
+    fireEvent.change(dinner, { target: { value: '12:00' } })
+    fireEvent.blur(dinner)
+
+    expect(dinner).toHaveAccessibleDescription('No puede ser antes que merienda (18:00).')
+    expect(mocks.saveMealTimes).not.toHaveBeenCalled()
   })
 
   it('primer uso, paso 1: sin grupos de perfil ni etapas', async () => {

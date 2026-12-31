@@ -27,7 +27,7 @@ import type { BatchContext } from '@/lib/mealBatch'
 import { confirmationConsumption } from '@/lib/mealConfirm'
 import { logText } from '@/lib/mealConfirmationText'
 import { MEAL_ORDER } from '@/lib/dietLabels'
-import { consumptionProposal, MAX_GRAMS, MAX_SERVINGS, mealUsage, type ProposalLine } from '@/lib/mealConsumption'
+import { consumptionProposal, freshKey, MAX_GRAMS, MAX_SERVINGS, mealUsage, type ProposalLine } from '@/lib/mealConsumption'
 import { adjustMacros, byEyeRows } from '@/lib/mealByEye'
 import { buildMealDetail } from '@/lib/mealDetail'
 import { packCount } from '@/lib/mealFinish'
@@ -294,9 +294,22 @@ export function ConfirmMealForm(props: FormProps) {
   const stateOf = (item: DayPerson): PersonState => states[item.member.userId] ?? ATE_PLAN
   const choiceOf = (item: DayPerson) => stateOf(item).choice
   const eaters = included.filter((item) => choiceOf(item) === 'eaten').map((item) => item.member.userId)
+  // Issue 300: cambiar por otro alimento algo de un plato deja su ración preparada en casa.
+  const fresh = new Map(
+    rows.added.flatMap((item): Array<[string, string]> => {
+      const [kind, userId, ...rest] = item.replaces?.split(':') ?? []
+      const ingredientId = rest.join(':')
+      const dish =
+        kind === 'main'
+          ? [...day.catalog.dishes.values()].find((candidate) => candidate.ingredients.some((part) => part.id === ingredientId))
+          : undefined
+      return dish ? [[item.key, freshKey(userId, dish.id)]] : []
+    }),
+  )
+  const freshKeys = [...new Set(fresh.values())].sort().join('|')
   const proposal = useMemo(
-    () => consumptionProposal({ meal, view: day, eaters, stock: day.stock, batch, date, started }),
-    [meal, day, eaters.join('|'), batch, date, started],
+    () => consumptionProposal({ meal, view: day, eaters, stock: day.stock, batch, date, started, fresh: new Set(fresh.values()) }),
+    [meal, day, eaters.join('|'), batch, date, started, freshKeys],
   )
   const otherPeople = included.filter((item) => choiceOf(item) === 'other')
   const consumers = eaters.length + otherPeople.length
@@ -607,6 +620,12 @@ export function ConfirmMealForm(props: FormProps) {
     })
   }
 
+  // ¿Ese cambio deja en casa una ración que, sin él, saldría?
+  const leftAtHome = (addedKey: string) => {
+    const key = fresh.get(addedKey)
+    return key !== undefined && day.stock.some((entry) => entry.dishId !== null && key.endsWith(`:${entry.dishId}`))
+  }
+
   const addedRows = (item: DayPerson): AddedRow[] =>
     rows.added
       .filter((added) => added.userId === item.member.userId)
@@ -618,7 +637,14 @@ export function ConfirmMealForm(props: FormProps) {
           food: foods.get(added.foodId),
           text: rows.textOf(added),
           invalid: rows.gramsOf(added) === null,
-          note: from ? `en lugar de ${from.name.toLowerCase()} · = ${MACRO_TEXT[swapMacro(roleOf(from))]}` : null,
+          note: from
+            ? [
+                `en lugar de ${from.name.toLowerCase()} · = ${MACRO_TEXT[swapMacro(roleOf(from))]}`,
+                leftAtHome(added.key) ? 'la ración preparada se queda en casa' : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : null,
           onText: (text) => {
             rows.setText(added.key, text)
             setPlanError(null)

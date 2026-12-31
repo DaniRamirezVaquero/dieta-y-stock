@@ -44,7 +44,7 @@ const BUDGET = {
   trasladarEnvase: 2, // el alimento + el sitio de destino (con un solo envase)
   abrirEnvase: 2, // el alimento + «Marcar abierto»
   // Más: llegar y guardar, sin confirmaciones redundantes.
-  apuntarPeso: 4, // «Progreso» + «Apuntar peso de hoy» + el peso + «Guardar»
+  apuntarPeso: 4, // «Progreso» + «Corregir peso de hoy» + el peso + «Guardar»
   guardarPerfil: 3, // «Perfil» + el grupo + «Guardar»
   editarAlimento: 4, // «Alimentos» + buscar + el alimento + «Guardar»
   llegarADietas: 1, // «Dietas»
@@ -358,11 +358,11 @@ test('presupuesto de toques en Más', async ({ page }, testInfo) => {
   test.setTimeout(90_000)
   await setup(page, testInfo, 'toques-mas')
   let taps = new Taps()
-  // Más · Apuntar el peso de hoy.
+  // Más · Corregir el peso de hoy (el perfil de partida ya lo trae apuntado).
   await page.goto('/mas')
   taps = new Taps()
   await taps.tap(page.getByRole('link', { name: 'Progreso de Daniel' }))
-  await taps.tap(page.getByRole('button', { name: 'Apuntar peso de hoy' }))
+  await taps.tap(page.getByRole('button', { name: 'Corregir peso de hoy' }))
   await taps.fill(page.getByLabel('Peso de hoy (kg)'), '82,5')
   await taps.tap(page.getByRole('button', { name: 'Guardar', exact: true }))
   await expect(page.getByRole('button', { name: 'Corregir peso de hoy' })).toBeVisible()

@@ -1,4 +1,4 @@
-import { daysBetween, formatDayRecent } from '@/lib/dates'
+import { daysBetween, formatDay, formatDayRecent } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
 import type { Measurement } from '@/lib/profiles'
 
@@ -26,6 +26,17 @@ export const PHOTO_JPEG_QUALITY = 0.8
 
 // {household}/{user}/{fecha}/{postura}.jpg: el bucket solo deja pasar a quien es esa persona.
 export const photoPath = (householdId: string, userId: string, day: string, pose: Pose): string => `${householdId}/${userId}/${day}/${pose}.jpg`
+
+// La misma fecha mínima que exige la base de datos (`progress_photos.taken_on`).
+export const PHOTO_MIN_DAY = '2000-01-01'
+
+// Por qué no vale la fecha de una foto suelta, o null si vale.
+export function photoDayProblem(day: string, today: string): string | null {
+  if (!day) return 'Apunta la fecha de la foto.'
+  if (day > today) return 'La fecha no puede ser futura.'
+  if (day < PHOTO_MIN_DAY) return `La fecha no puede ser anterior al ${formatDay(PHOTO_MIN_DAY)}.`
+  return null
+}
 
 // Tamaño tras reducir: el lado largo no pasa de `max` y nunca se agranda.
 export function fitSize(width: number, height: number, max = PHOTO_MAX_SIDE): { width: number; height: number } {

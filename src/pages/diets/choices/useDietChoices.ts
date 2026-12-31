@@ -13,16 +13,27 @@ import {
 } from '@/lib/dietChoices'
 import { isChoicesConfirmed, markChoicesConfirmed } from '@/lib/dietChoicesConfirmed'
 import { isUntouched, matchPreviousDiet, withDefaults, type ChoiceMatch } from '@/lib/dietChoicesMatch'
+import { todayISO } from '@/lib/dates'
+import { startFromPlan, type PlannedChoice, type PlanStart } from '@/lib/dietChoicesPlan'
 import { fetchDiet, fetchDiets, fetchLatestDrink, setDietChoices, type Diet } from '@/lib/diets'
 import { fetchFoods, type Food } from '@/lib/foods'
 import { fetchOwnOptions, type OwnOption } from '@/lib/ownOption'
+import { fetchUpcomingChoices } from '@/lib/plan'
 
 const LOAD_ERROR = 'No hemos podido cargar la dieta. Vuelve a intentarlo en un momento.'
 const GONE = 'Esta dieta ya no existe.'
 
 // own: las opciones propias de la casa (si no cargan, no se dice nada de las que esperan).
 // match: lo pre-marcado por coincidencia con la dieta anterior (null si no hay o la dieta ya se confirmó).
-export type ChoicesData = { diet: Diet; foods: Food[]; proposal: DrinkDraft | undefined; own: OwnOption[]; match: ChoiceMatch | null }
+// planned: lo elegido en «Plan» de hoy en adelante; start: de dónde parte el borrador con eso.
+export type ChoicesData = {
+  diet: Diet
+  foods: Food[]
+  proposal: DrinkDraft | undefined
+  own: OwnOption[]
+  planned: PlannedChoice[]
+  start: PlanStart
+}
 
 // La dieta anterior (la que acaba donde empieza esta), solo mientras las opciones sigan como las dejó la importación.
 async function loadMatch(household: string, diet: Diet, base: ChoiceDraft): Promise<ChoiceMatch | null> {
@@ -46,17 +57,24 @@ export function useChoicesData(householdId: string | undefined, dietId: string |
     if (!householdId || !dietId) return
     let ignore = false
     async function load(household: string, id: string) {
-      const [diet, foods, own] = await Promise.all([fetchDiet(id), fetchFoods(household), fetchOwnOptions(household)])
+      const [diet, foods, own, planned] = await Promise.all([
+        fetchDiet(id),
+        fetchFoods(household),
+        fetchOwnOptions(household),
+        fetchUpcomingChoices(household, todayISO()),
+      ])
       if (ignore) return
-      if (diet.error || foods.error) return setLoadError(LOAD_ERROR)
+      if (diet.error || foods.error || planned.error) return setLoadError(LOAD_ERROR)
       if (!diet.data) return setLoadError(GONE)
       // Si no se puede mirar la última dieta, la propuesta sale por el nombre de los alimentos.
       const latest = needsDrinkProposal(diet.data) ? (await fetchLatestDrink(household)).data : null
       if (ignore) return
       const proposal = drinkProposal(diet.data, foods.data, latest)
-      const match = await loadMatch(household, diet.data, draftFromDiet(diet.data, proposal))
+      const base = draftFromDiet(diet.data, proposal)
+      const match = await loadMatch(household, diet.data, base)
       if (ignore) return
-      setData({ diet: diet.data, foods: foods.data, proposal, own: own.data ?? [], match })
+      const start = startFromPlan(diet.data, match?.draft ?? base, match, planned.data)
+      setData({ diet: diet.data, foods: foods.data, proposal, own: own.data ?? [], planned: planned.data, start })
     }
     void load(householdId, dietId)
     return () => {
@@ -71,7 +89,7 @@ export function useChoicesData(householdId: string | undefined, dietId: string |
 // El borrador de la pantalla: se edita, se valida y se guarda de una vez.
 export function useDietChoices(householdId: string, data: ChoicesData) {
   const [diet, setDiet] = useState(data.diet)
-  const [base, setBase] = useState<ChoiceDraft>(() => data.match?.draft ?? draftFromDiet(data.diet, data.proposal))
+  const [base, setBase] = useState<ChoiceDraft>(data.start.base)
   const [draft, setDraft] = useState(base)
   const [proposed, setProposed] = useState(data.proposal !== undefined)
   const [error, setError] = useState<DraftError | null>(null)
@@ -145,6 +163,7 @@ export function useDietChoices(householdId: string, data: ChoicesData) {
   }
 
   // Una vez guardado, ya no es una propuesta: se quitan las etiquetas y el resumen.
-  const match = confirmed ? null : data.match
-  return { diet, draft, error, saveError, saving, saved, proposed, blocker, rootRef, statusRef, match, edit, save }
+  const match = confirmed ? null : data.start.match
+  const planSlots = confirmed ? undefined : data.start.planSlots
+  return { diet, draft, error, saveError, saving, saved, proposed, blocker, rootRef, statusRef, match, planSlots, base, edit, save }
 }

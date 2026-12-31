@@ -1,4 +1,4 @@
-import { Check, Info, Pause, Scale, Utensils } from 'lucide-react'
+import { Check, Info, Pause, Scale, SlidersHorizontal, Utensils } from 'lucide-react'
 import { useEffect } from 'react'
 import { backFrom } from '@/components/useBackTarget'
 import { Badge } from '@/components/ui/badge'
@@ -147,30 +147,56 @@ export function KcalProposalCard({ canEdit, onReady, ...input }: Props) {
   const ready = canEdit && !pending && state.kind === 'ready'
   useEffect(() => onReady?.(ready), [ready, onReady])
 
-  if (!canEdit || !profile || pending) return null
+  if (!profile) return null
 
-  switch (state.kind) {
-    case 'parked':
-      return <NoteRow icon={Pause} title="Propuesta de kcal aparcada" detail={`La siguiente llega como pronto el ${formatDayRecent(state.nextOn, today)}.`} />
-    case 'moreWeighIns':
-      return <NoteRow icon={Scale} title="Pésate más días para poder proponerte algo" detail={`${state.weighIns} de ${state.needed} pesajes en los últimos 21 días.`} />
-    case 'moreDays':
-      return (
-        <NoteRow
-          icon={Utensils}
-          title="Registra más días para poder proponerte algo"
-          detail={`${state.logged} de ${state.window} días completos; hacen falta ${state.needed}.`}
-        />
-      )
-    case 'fits':
-      return <NoteRow icon={Check} title="Tu objetivo encaja con tu gasto real" detail="No hay nada que cambiar por ahora." />
-    case 'recomposition':
-      return <NoteRow icon={Info} title="No te proponemos bajar kcal" detail="El peso apenas baja, pero tu cuerpo sí cambia: mira la cintura." />
-    case 'ready': {
-      const { proposal } = state
-      return <KcalProposalReady profileHref={profilePath(input.userId)} proposal={proposal} today={today} saving={saving} error={error} onAccept={() => void accept(proposal)} onDecline={() => void decline()} />
+  // La corrección vigente, a la que lleva «Ver por qué» desde el perfil (también si se mira el de otra persona).
+  const correction = profile.kcalCorrection ?? 0
+  const accepted = correction !== 0 && (
+    <NoteRow
+      icon={SlidersHorizontal}
+      title={`Corrección de ${formatSigned(correction, 0)} kcal en el objetivo`}
+      detail={[
+        profile.kcalCorrectionOn ? `Aceptada el ${formatDayRecent(profile.kcalCorrectionOn, today)}.` : null,
+        'Salió de comparar lo comido con cómo cambiaba el peso. Se puede quitar en el perfil.',
+        canEdit && !pending && state.kind === 'parked' ? `La siguiente propuesta, como pronto el ${formatDayRecent(state.nextOn, today)}.` : null,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    />
+  )
+  return (
+    <>
+      {accepted}
+      {canEdit && !pending && proposalRow()}
+    </>
+  )
+
+  function proposalRow() {
+    if (!profile) return null
+    switch (state.kind) {
+      case 'parked':
+        // Con corrección, la fecha ya va en su fila.
+        return correction !== 0 ? null : <NoteRow icon={Pause} title="Propuesta de kcal aparcada" detail={`La siguiente llega como pronto el ${formatDayRecent(state.nextOn, today)}.`} />
+      case 'moreWeighIns':
+        return <NoteRow icon={Scale} title="Pésate más días para poder proponerte algo" detail={`${state.weighIns} de ${state.needed} pesajes en los últimos 21 días.`} />
+      case 'moreDays':
+        return (
+          <NoteRow
+            icon={Utensils}
+            title="Registra más días para poder proponerte algo"
+            detail={`${state.logged} de ${state.window} días completos; hacen falta ${state.needed}.`}
+          />
+        )
+      case 'fits':
+        return <NoteRow icon={Check} title="Tu objetivo encaja con tu gasto real" detail="No hay nada que cambiar por ahora." />
+      case 'recomposition':
+        return <NoteRow icon={Info} title="No te proponemos bajar kcal" detail="El peso apenas baja, pero tu cuerpo sí cambia: mira la cintura." />
+      case 'ready': {
+        const { proposal } = state
+        return <KcalProposalReady profileHref={profilePath(input.userId)} proposal={proposal} today={today} saving={saving} error={error} onAccept={() => void accept(proposal)} onDecline={() => void decline()} />
+      }
+      default:
+        return null
     }
-    default:
-      return null
   }
 }

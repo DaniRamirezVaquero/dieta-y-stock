@@ -3,6 +3,7 @@ import { ArrowLeft, ChartLine, ChevronRight, SlidersHorizontal, UtensilsCrossed 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { FloatingNotice } from '@/components/FloatingNotice'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { PageHeader } from '@/components/PageHeader'
 import { backFrom, useBackTarget } from '@/components/useBackTarget'
@@ -19,12 +20,14 @@ import {
   fetchMealTimes,
   fetchMeasurements,
   fetchProfiles,
+  restoreKcalCorrection,
   saveDayCutoff,
   saveMealTimes,
   saveProfile,
   type Measurement,
   type Profile,
 } from '@/lib/profiles'
+import { formatSigned } from '@/lib/decimal'
 import { DEFAULT_MEAL_TIMES, type MealTimes } from '@/lib/mealSchedule'
 import { ACTIVITY_LOAD_DAYS, fetchDailyActivity, type DailyActivity } from '@/lib/activity'
 import { targetFor } from '@/lib/targets'
@@ -120,6 +123,22 @@ function ProfileContent({
   const formRef = useRef<ProfileFormHandle>(null)
   const stagesRef = useRef<HTMLDivElement>(null)
   const savedMode = profile?.targetMode ?? 'manual'
+  // La corrección recién quitada, mientras se puede deshacer.
+  const [removed, setRemoved] = useState<{ userId: string; kcal: number; acceptedOn: string | null } | null>(null)
+  const [undoError, setUndoError] = useState<string | null>(null)
+  const noticeRef = useRef<HTMLDivElement>(null)
+  const undoable = removed?.userId === member.userId ? removed : null
+  useEffect(() => {
+    if (undoable) noticeRef.current?.focus({ preventScroll: true })
+  }, [undoable])
+
+  async function undoRemove() {
+    if (!undoable || !profile) return
+    setRemoved(null)
+    const result = await restoreKcalCorrection(membership.householdId, undoable.userId, undoable.kcal, undoable.acceptedOn)
+    if (result.error) setUndoError(result.error.message)
+    else onProfileSaved({ ...profile, ...result.data })
+  }
   // Un solo aviso de salida para los dos formularios: el router no admite dos.
   const unsaved = useRef({ profile: false, period: false })
   const onProfileDirty = useCallback((dirty: boolean) => {
@@ -162,6 +181,8 @@ function ProfileContent({
     const reset = profile !== null && (next.targetMode ?? 'manual') !== savedMode
     const { data, error } = await saveProfile(membership.householdId, next, today, reset)
     if (error) return error.message
+    // Con el perfil cambiado ya no se deshace lo quitado antes.
+    setRemoved(null)
     // El formulario no toca la corrección de kcal (fase 43 E) salvo al cambiar de modo.
     onProfileSaved({
       ...data,
@@ -192,6 +213,10 @@ function ProfileContent({
         today={today}
         canEdit={canEdit}
         onChange={(changes) => onProfileSaved({ ...profile, ...changes })}
+        onRemoved={(last) => {
+          setUndoError(null)
+          setRemoved({ userId: member.userId, ...last })
+        }}
       />
     ) : null
 
@@ -265,6 +290,7 @@ function ProfileContent({
                   current={status.target}
                   recommended={recommended.target}
                   onChange={(changes) => {
+                    setRemoved(null)
                     onProfileSaved({ ...profile, ...changes })
                     if (changes.targetMode) setFormVersion((version) => version + 1)
                   }}
@@ -366,6 +392,19 @@ function ProfileContent({
 
       {/* El acceso lo da cada persona a lo suyo: ni el admin lo ve en el perfil de otra. */}
       {member.userId === meId && <ReaderSection userId={meId} otherName={otherName} measurements={measurements} />}
+
+      <FloatingNotice
+        ref={noticeRef}
+        message={undoable ? `Corrección de ${formatSigned(undoable.kcal, 0)} kcal quitada.` : null}
+        onDismiss={() => setRemoved(null)}
+        onUndo={undoable ? () => void undoRemove() : undefined}
+      >
+        {undoError && (
+          <p role="alert" className="rounded-card bg-card p-3 text-body text-destructive shadow-flotante">
+            {undoError}
+          </p>
+        )}
+      </FloatingNotice>
 
       <LeaveGuard when={hasUnsaved} question="¿Salir sin guardar los cambios?" />
     </>

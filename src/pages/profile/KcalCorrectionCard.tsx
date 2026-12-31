@@ -11,10 +11,12 @@ type Props = {
   today: string
   canEdit: boolean
   onChange: (changes: Pick<Profile, 'kcalCorrection' | 'kcalCorrectionOn' | 'kcalProposalOn'>) => void
+  // Lo que se acaba de quitar, para ofrecer «Deshacer» (la tarjeta desaparece con la corrección).
+  onRemoved: (removed: { kcal: number; acceptedOn: string | null }) => void
 }
 
 // Fase 43 E: la corrección de kcal que dejó una propuesta aceptada, visible con su fecha y reversible. Solo sale si hay una.
-export function KcalCorrectionCard({ householdId, profile, today, canEdit, onChange }: Props) {
+export function KcalCorrectionCard({ householdId, profile, today, canEdit, onChange, onRemoved }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const correction = profile.kcalCorrection ?? 0
@@ -26,7 +28,10 @@ export function KcalCorrectionCard({ householdId, profile, today, canEdit, onCha
     const result = await saveKcalCorrection(householdId, profile.userId, 0, today)
     setSaving(false)
     if (result.error) setError(result.error.message)
-    else onChange(result.data)
+    else {
+      onRemoved({ kcal: correction, acceptedOn: profile.kcalCorrectionOn ?? null })
+      onChange(result.data)
+    }
   }
 
   return (

@@ -381,6 +381,20 @@ export async function saveTargetOffer(
   return success(choice.use ? { targetMode: 'recommended', kcalCorrection: 0, kcalCorrectionOn: null } : { targetOfferKcal: columns.target_offer_kcal })
 }
 
+// «Deshacer» de quitar la corrección: vuelve con su fecha, para no cambiar los días que ya la tenían.
+export async function restoreKcalCorrection(householdId: string, userId: string, kcal: number, acceptedOn: string | null): Promise<Result<Pick<Profile, 'kcalCorrection' | 'kcalCorrectionOn'>>> {
+  const { data, error } = await supabase
+    .from('person_profiles')
+    .update({ kcal_correction: kcal, kcal_correction_on: acceptedOn })
+    .eq('household_id', householdId)
+    .eq('user_id', userId)
+    .select('kcal_correction, kcal_correction_on')
+  if (error) return failure(SAVE_ERROR_MESSAGE)
+  if (data.length === 0) return failure(PERMISSION_MESSAGE)
+  markPlanChanged()
+  return success({ kcalCorrection: data[0].kcal_correction, kcalCorrectionOn: data[0].kcal_correction_on })
+}
+
 // Fase 43 E. Aceptar una propuesta de kcal: la corrección (kcal que suma o resta al objetivo) queda en el perfil con su fecha y
 // cuenta como decisión de hoy. `kcal` = 0 la quita (la fecha de la última decisión no cambia).
 export async function saveKcalCorrection(householdId: string, userId: string, kcal: number, today: string): Promise<Result<Pick<Profile, 'kcalCorrection' | 'kcalCorrectionOn' | 'kcalProposalOn'>>> {

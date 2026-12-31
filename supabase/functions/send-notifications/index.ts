@@ -128,8 +128,9 @@ Deno.serve(async (req) => {
     due,
     routeSend(senders),
     async (result) => {
-      // La retirada del fijado no es un envío nuevo: no toca el registro del aviso original.
-      if (due.some((item) => item.kind === 'thaw_clear' && item.log_id === result.log_id)) return null
+      // La retirada y la puesta al día del fijado no son envíos nuevos: no tocan el registro del aviso original
+      // (si fallaran, se borraría y volvería a salir sonando).
+      if (due.some((item) => item.log_id === result.log_id && (item.kind === 'thaw_clear' || item.silent))) return null
       const { error: recordError } = await admin.rpc('record_notification_result', result)
       return recordError ? (recordError.code ?? 'rpc') : null
     },

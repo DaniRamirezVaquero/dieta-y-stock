@@ -3,6 +3,7 @@ paths:
   - "src/lib/compensation*"
   - "src/lib/{lightDinner,thawedItems}*"
   - "src/pages/today/{substitutedDinner,useSubstitutedDinner}*"
+  - "src/pages/today/{LightDinner,lightDinner,useLightChoice}*"
   - "supabase/migrations/*light_dinner.sql"
   - "src/pages/today/{useCompensation,compensationView,CompensationNotice,Lightened}*"
   - "src/lib/{dayPortions,dayView,dayMenu,dayWarnings,dayProjection,targetTolerance,freeMealIntake,optionSearch}*"
@@ -65,6 +66,7 @@ paths:
 - En Hoy: el aviso va encima de la primera comida que queda; la merienda quitada sin batido ni añadidos es `DroppedMealCard` (no se confirma desde la tarjeta, solo «Otra cosa» o «Fuera»). «antes N g» y «Volver a lo normal» solo para quien se aligeró.
 - Cena ligera (169, `lightDinner.ts`): solo si tras recortar todo el día sigue por encima. Es una opción del menú sustituida (id `light-dinner:<usuario>`, principales «sueltas»), así que confirmar, auto-confirmar, MCP e historial no tienen camino aparte; se guarda en el mismo jsonb (`light`) y llega a los demás por `lightened_meals` sin cifras.
 - Stock libre (#274, `lightDinnerStock.ts`): `DayView.reserved` es lo que el plan pide de hoy al domingo (`computeNeeds` sobre `loadShoppingStatic` de la semana, más básicos, cenas ligeras aceptadas y el batido y lo añadido de la cena que se sustituye). Lo carga `useReservedStock` solo con exceso, en «Hoy» y «Pendientes»; `undefined` = sin cena ligera, `null` = en camino y la propuesta espera. Quien pida una propuesta desde otro sitio (MCP, cron) tiene que rellenarlo.
+- Elegir la cena ligera (#274, `lightDinner.ts`): una sola lógica. `lightDinnerChoices` da las propias que caben y las montadas, ordenadas y sin repetir alimentos; `proposeLightDinner` es la primera. Los roles salen del nombre (verdura, fruta, lácteo dulce, pan…): un alimento nuevo que no salga se arregla en esas expresiones. `lightDinnerOffer(...).compose(cena)` recompone la propuesta con la elegida; la elección vive en `useLightChoice` (memoria de la pantalla) y solo se guarda `light = {name, items}` al aceptar. Al editar, el tope es `freeGrams`, no las kcal.
 - Compra: la cena sustituida cuenta como no comida (`asDropped`, nunca pide más); `meal_needs` la cambia por los alimentos ligeros (`compensationNeeds.ts`). «Ya descongelado» sale de movimientos congelador→fuera de los últimos 3 días. La marca `own_options.light_dinner` se escribe aparte de la RPC (clientes viejos no la borran).
 
 ## Sección «Perfil» (#186)

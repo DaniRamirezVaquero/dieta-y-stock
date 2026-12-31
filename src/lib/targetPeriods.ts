@@ -110,6 +110,22 @@ export function overlappingPeriod(
   )
 }
 
+// Rangos del ajuste y de los g/kg: lo que hace falta para poder calcular la etapa.
+export function periodValuesError(
+  draft: Pick<TargetPeriodDraft, 'goalAdjustmentPct' | 'proteinGPerKg' | 'fatGPerKg'>,
+): { message: string; field: keyof TargetPeriodDraft } | null {
+  if (!Number.isFinite(draft.goalAdjustmentPct) || !inRange(draft.goalAdjustmentPct, GOAL_ADJUSTMENT_PCT)) {
+    return { message: `El ajuste va de ${GOAL_ADJUSTMENT_PCT.min} a ${GOAL_ADJUSTMENT_PCT.max} %.`, field: 'goalAdjustmentPct' }
+  }
+  if (draft.proteinGPerKg !== null && (!Number.isFinite(draft.proteinGPerKg) || !inRange(draft.proteinGPerKg, PROTEIN_G_PER_KG))) {
+    return { message: `La proteína va de ${PROTEIN_G_PER_KG.min} a ${PROTEIN_G_PER_KG.max} g por kg.`, field: 'proteinGPerKg' }
+  }
+  if (draft.fatGPerKg !== null && (!Number.isFinite(draft.fatGPerKg) || !inRange(draft.fatGPerKg, FAT_G_PER_KG))) {
+    return { message: `La grasa va de ${FAT_G_PER_KG.min} a ${FAT_G_PER_KG.max} g por kg.`, field: 'fatGPerKg' }
+  }
+  return null
+}
+
 export function validatePeriod(
   draft: TargetPeriodDraft,
   others: readonly TargetPeriod[],
@@ -122,15 +138,8 @@ export function validatePeriod(
   if (draft.endsOn !== null && draft.endsOn < draft.startsOn) {
     return failure('El último día no puede ser anterior al primero.', 'endsOn')
   }
-  if (!Number.isFinite(draft.goalAdjustmentPct) || !inRange(draft.goalAdjustmentPct, GOAL_ADJUSTMENT_PCT)) {
-    return failure(`El ajuste va de ${GOAL_ADJUSTMENT_PCT.min} a ${GOAL_ADJUSTMENT_PCT.max} %.`, 'goalAdjustmentPct')
-  }
-  if (draft.proteinGPerKg !== null && (!Number.isFinite(draft.proteinGPerKg) || !inRange(draft.proteinGPerKg, PROTEIN_G_PER_KG))) {
-    return failure(`La proteína va de ${PROTEIN_G_PER_KG.min} a ${PROTEIN_G_PER_KG.max} g por kg.`, 'proteinGPerKg')
-  }
-  if (draft.fatGPerKg !== null && (!Number.isFinite(draft.fatGPerKg) || !inRange(draft.fatGPerKg, FAT_G_PER_KG))) {
-    return failure(`La grasa va de ${FAT_G_PER_KG.min} a ${FAT_G_PER_KG.max} g por kg.`, 'fatGPerKg')
-  }
+  const valuesError = periodValuesError(draft)
+  if (valuesError) return failure(valuesError.message, valuesError.field)
   const clash = overlappingPeriod(draft, others, editingId)
   if (clash) return failure(`Se solapa con «${clash.name}». Ajusta las fechas de una de las dos.`, 'startsOn')
   return success({ ...draft, name })

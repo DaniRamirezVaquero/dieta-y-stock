@@ -8,8 +8,9 @@ import { StickySaveBar } from '@/components/StickySaveBar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ACTIVITY_MIN_DAYS, ACTIVITY_WINDOW_DAYS } from '@/lib/activity'
+import { todayISO } from '@/lib/dates'
 import { formatDecimal, formatSigned, parseDecimal } from '@/lib/decimal'
-import { DEFAULT_LUNCH_SHARE_PCT, DEFAULT_PROTEIN_MIN_G_PER_KG, FAT_G_PER_KG, GOAL_ADJUSTMENT_PCT, PROTEIN_G_PER_KG, type Profile } from '@/lib/profiles'
+import { DEFAULT_LUNCH_SHARE_PCT, DEFAULT_PROTEIN_MIN_G_PER_KG, FAT_G_PER_KG, GOAL_ADJUSTMENT_PCT, PROTEIN_G_PER_KG, PROTEIN_MIN_G_PER_KG, targetInputError, validateProfile, type Profile } from '@/lib/profiles'
 import {
   DEFAULT_FAT_G_PER_KG,
   DEFAULT_GOAL_ADJUSTMENT_PCT,
@@ -48,6 +49,7 @@ const SEX_HINT = 'Elige una opción: la fórmula de tu gasto cambia según el se
 export const SEX_MISSING = 'Falta elegir el sexo.'
 
 const clamp = (value: number, range: { min: number; max: number }) => Math.min(range.max, Math.max(range.min, value))
+const inRange = (value: number, range: { min: number; max: number }) => value >= range.min && value <= range.max
 const round = (value: number, digits: number) => Number(value.toFixed(digits))
 
 type FormState = {
@@ -161,7 +163,7 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
   }
   // Lo que saldría con estos datos; null si aún faltan o no hay medida.
   function statusOf(next: Profile) {
-    if (!statusFor || !sex || !next.birthDate || !Number.isFinite(next.heightCm)) return null
+    if (!statusFor || !sex || !next.birthDate || targetInputError(next)) return null
     const status = statusFor(next)
     return status.status === 'ready' ? status : null
   }
@@ -265,7 +267,18 @@ export function ProfileForm({ userId, profile, onSubmit, proteinFoods, foodsFail
       setSexError(true)
       return
     }
+    // Primero el rango: no se pide confirmar un valor que no se puede guardar.
+    // En Recomendado `values` recorta la proteína mínima a la proteína: el rango se mira sobre lo que hay escrito.
+    const badMin =
+      mode === 'recommended' && form.proteinMin.trim() !== '' && !inRange(draft.proteinMinGPerKg, PROTEIN_MIN_G_PER_KG)
+    const invalid = validateProfile(badMin ? { ...values, proteinMinGPerKg: draft.proteinMinGPerKg } : values, todayISO()).error
+    if (invalid) {
+      setConfirming(null)
+      setError(invalid.message)
+      return
+    }
     if (needsConfirmation() && !asking) {
+      setError(null)
       setConfirming(JSON.stringify(values))
       return
     }

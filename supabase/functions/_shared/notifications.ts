@@ -65,12 +65,14 @@ export type DueNotification = {
   expires_at?: string | null
   // shake: hay dosis subida, así que «Tomado» puede registrarlo.
   can_take?: boolean
+  // thaw: puesta al día del aviso fijado (issue 360); sustituye al anterior sin sonar.
+  silent?: boolean
   items: NotificationItem[]
   subscriptions: PushSubscriptionRow[]
 }
 
 // Canales de notificación de Android (ids = ANDROID_CHANNEL_IDS en fcm.ts y CHANNELS en src/platform/push.ts).
-export type PushChannel = 'avisos' | 'descongelar' | 'cocina' | 'compra' | 'batido'
+export type PushChannel = 'avisos' | 'descongelar' | 'descongelar_cambios' | 'cocina' | 'compra' | 'batido'
 // `open` abre la ruta del aviso; `dismiss` solo lo retira, sin escribir nada.
 export type PushAction = { action: 'open' | 'dismiss'; title: string; url?: string }
 
@@ -90,12 +92,15 @@ export type PushPayload = {
   badge: string
   actions?: PushAction[]
   requireInteraction?: boolean
+  // La web lo sustituye sin sonar (public/push-handler.js).
+  silent?: boolean
 }
 
 // Color de acento por canal (#RRGGBB, lo exige FCM).
 export const CHANNEL_COLOR: Record<PushChannel, string> = {
   avisos: '#2F7D4F',
   descongelar: '#3A86C8',
+  descongelar_cambios: '#3A86C8',
   cocina: '#E07B39',
   compra: '#2F7D4F',
   batido: '#8B5CF6',
@@ -343,7 +348,7 @@ function missingParts(items: NotificationItem[]): string[] {
   })
 }
 
-type Content = Pick<PushPayload, 'title' | 'lines' | 'url' | 'tag' | 'channel' | 'actions' | 'requireInteraction'>
+type Content = Pick<PushPayload, 'title' | 'lines' | 'url' | 'tag' | 'channel' | 'actions' | 'requireInteraction' | 'silent'>
 
 function contentFor(due: DueNotification): Content {
   if (due.kind === 'thaw') {
@@ -352,7 +357,9 @@ function contentFor(due: DueNotification): Content {
       lines: thawLines(due.items),
       url: '/pendientes',
       tag: `thaw-${due.meal_date}`,
-      channel: 'descongelar',
+      // En Android el sonido lo decide el canal: los cambios van por uno sin sonido.
+      channel: due.silent ? 'descongelar_cambios' : 'descongelar',
+      ...(due.silent ? { silent: true } : {}),
       requireInteraction: true,
       // Abre la app, que pasa a la nevera lo que pide el aviso con la misma lógica que «Pendientes».
       actions: [{ action: 'open', title: 'Ya lo saqué', url: `/pendientes?sacado=${due.meal_date}` }],

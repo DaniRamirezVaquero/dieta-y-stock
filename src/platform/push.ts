@@ -175,6 +175,8 @@ export function storeNativeUi(value: boolean): void {
 export const CHANNELS = [
   { id: PUSH_CHANNEL_ID, name: 'Avisos', description: 'Comidas apuntadas solas y otros avisos', importance: 4 },
   { id: 'descongelar', name: 'Descongelar', description: 'Qué sacar del congelador esta noche', importance: 4 },
+  // Sin sonido: por aquí se pone al día el aviso fijado cuando ya se ha sacado una parte (issue 360).
+  { id: 'descongelar_cambios', name: 'Descongelar (cambios)', description: 'Pone al día el aviso sin sonar', importance: 2 },
   { id: 'cocina', name: 'Antes de cocinar', description: 'Envases abiertos y platos preparados', importance: 3 },
   { id: 'compra', name: 'Compra', description: 'Lo que falta para hoy o mañana', importance: 4 },
   { id: 'batido', name: 'Batido', description: 'Recordatorio del batido', importance: 3 },
@@ -183,7 +185,7 @@ export const CHANNELS = [
 // Idempotente: los canales tienen que existir antes de que llegue el primer aviso de cada tipo (se crean al arrancar).
 export async function ensureChannel(plugin: Plugin): Promise<void> {
   await Promise.all(
-    CHANNELS.map((channel) => plugin.createChannel({ ...channel, visibility: 1, vibration: true })),
+    CHANNELS.map((channel) => plugin.createChannel({ ...channel, visibility: 1, vibration: channel.importance > 2 })),
   )
 }
 

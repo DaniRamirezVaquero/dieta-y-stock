@@ -41,6 +41,7 @@ const WRITES: Partial<Record<Group | 'none', string[]>> = {
     'rpc/confirm_meal', 'rpc/replace_meal_confirmation', 'rpc/undo_meal_confirmation', 'rpc/resolve_meals',
     'rpc/confirm_extra_meal', 'rpc/save_extra_meal', 'rpc/undo_extra_meal', 'rpc/delete_extra_meal',
     'rpc/add_stock', 'rpc/undo_purchase', 'rpc/move_stock', 'rpc/move_stock_part', 'rpc/move_stock_refrozen', 'rpc/clear_stock_thawed',
+    'rpc/keep_stock_scraps',
     'rpc/open_stock', 'rpc/close_stock', 'rpc/set_stock_opened_on', 'rpc/set_stock_quantity', 'rpc/use_food_stock', 'rpc/use_stock_item', 'rpc/set_food_presence',
     'rpc/set_household_quantity', 'rpc/save_plan', 'rpc/set_plan_away', 'rpc/set_person_choices', 'rpc/create_cooking_batch',
     'cooking_batches', 'plan_away', 'plan_away_rules', 'meal_additions', 'day_compensations', 'shopping_extras', 'shopping_skips',
@@ -50,7 +51,7 @@ const WRITES: Partial<Record<Group | 'none', string[]>> = {
     'rpc/set_shopping_margin', 'person_profiles', 'body_measurements', 'target_periods', 'progress_reviews', 'food_exclusions',
   ],
   none: [
-    'rpc/sync_meal_needs', 'rpc/sync_meal_defaults', 'rpc/sync_shake_doses', 'rpc/missing_shopping', 'rpc/get_invite_code',
+    'rpc/sync_meal_needs', 'rpc/sync_meal_defaults', 'rpc/sync_shake_doses', 'rpc/missing_shopping', 'rpc/stock_scraps', 'rpc/get_invite_code',
     'rpc/search_mercadona_products', 'rpc/suggest_mercadona_products', 'rpc/reader_invite_status', 'rpc/my_reader_access',
     'rpc/save_push_subscription', 'rpc/save_notification_settings', 'push_subscriptions', 'progress_review_pending',
     'progress_photos', 'diet_import_jobs', 'diet_import_chunks', 'diet_import_drafts',

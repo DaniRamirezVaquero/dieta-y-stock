@@ -127,33 +127,33 @@ describe('leftoverAfter', () => {
     expect(leftoverAfter(line(150), [closed], { ...multipack, openUnitId: null })).toBeNull()
   })
 
-  it('lo que le queda al envase es un culillo hasta la mitad de lo que usa la línea', () => {
-    expect(leftoverAfter(line(80), [opened({ quantity: 120 })])).toEqual({ itemId: 's1', grams: 40 })
-    expect(leftoverAfter(line(80), [opened({ quantity: 200 })])).toBeNull()
+  it('lo que le queda al envase es un resto hasta un cuarto de lo que usa la línea', () => {
+    expect(leftoverAfter(line(80), [opened({ quantity: 100 })])).toEqual({ itemId: 's1', grams: 20 })
+    expect(leftoverAfter(line(80), [opened({ quantity: 120 })])).toBeNull()
   })
 
   it('mira el último envase que usa, en el orden del servidor', () => {
     expect(leftoverAfter(line(80), [item({ id: 's2', quantity: 500 }), opened({ quantity: 50 })])).toBeNull()
-    expect(leftoverAfter(line(80), [opened({ quantity: 50 }), item({ id: 's2', quantity: 60 })])).toEqual({
+    expect(leftoverAfter(line(80), [opened({ quantity: 50 }), item({ id: 's2', quantity: 50 })])).toEqual({
       itemId: 's2',
-      grams: 30,
+      grams: 20,
     })
   })
 
-  it('no hay culillo si no queda nada, falta stock o no hay envases', () => {
+  it('no hay resto si no queda nada, falta stock o no hay envases', () => {
     expect(leftoverAfter(line(80), [opened({ quantity: 80 })])).toBeNull()
     expect(leftoverAfter(line(80), [opened({ quantity: 50 })])).toBeNull()
     expect(leftoverAfter(line(80), [])).toBeNull()
     expect(leftoverAfter(line(0), [opened({ quantity: 50 })])).toBeNull()
   })
 
-  it('un plato preparado no tiene culillo', () => {
+  it('un plato preparado no tiene resto', () => {
     const dishLine: ProposalLine = { ...line(1), target: { dishId: LENTEJAS_CON_POLLO.id }, unit: 'servings' }
     expect(leftoverAfter(dishLine, [item({ foodId: null, dishId: LENTEJAS_CON_POLLO.id, quantity: 1.5 })])).toBeNull()
   })
 
   it('conserva los dos decimales del envase: usarlo todo lo deja justo a 0', () => {
-    expect(leftoverAfter(line(80.4), [opened({ quantity: 120.25 })])).toEqual({ itemId: 's1', grams: 39.85 })
+    expect(leftoverAfter(line(80.4), [opened({ quantity: 100.25 })])).toEqual({ itemId: 's1', grams: 19.85 })
   })
 
   it('de un lote cerrado cuenta el envase que se abre, no el lote entero', () => {

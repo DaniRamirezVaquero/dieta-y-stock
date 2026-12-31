@@ -57,14 +57,14 @@ import { clearEstimate, draftFromLog, draftMacros, EMPTY_DRAFT, logEstimate, typ
 import { clearDraft, draftKey, loadDraft, saveDraft, sweepDrafts } from '@/lib/mealEstimateStore'
 import { EatOutEstimate } from './EatOutEstimate'
 import { PersonPanel, type Choice, type PersonState } from './PersonPanel'
-import { PlanStockCard, type PlanError } from './PlanStockCard'
+import { PlanStockCard, type PlanError, type ScrapAsk } from './PlanStockCard'
 import { ReviewStock } from './ReviewStock'
 import type { RowEdit } from './RowActions'
 import { SwapFoodSheet } from './SwapFoodSheet'
 import { useAuth } from '@/auth/useAuth'
 import { ExclusionFlow } from '@/pages/exclusions/ExclusionFlow'
 import { doseText } from './useAdditions'
-import { useCulillos } from './useCulillos'
+import { foodOfLine, keepAnswered, useCulillos, type ScrapAnswer } from './useCulillos'
 import type { DayPerson, DayView } from './useDayPortions'
 import { useMains } from './useMains'
 import { useOtherMeal } from './useOtherMeal'
@@ -362,7 +362,7 @@ export function ConfirmMealForm(props: FormProps) {
   // Lo que se enseña como salida: una principal que ni se proponía ni se ha apuntado no sale.
   const outgoing = planned.filter((line) => line.quantity > 0 || (lineAmount(line, writtenOf(line) ?? '') ?? 0) > 0)
   // Lo que aún gastarán quienes no se confirman ahora (su parte de esta comida y las comidas de hoy que siguen):
-  // lo que sobre y ya les toca a ellos no se ofrece como culillo.
+  // lo que sobre y ya les toca a ellos no es un resto.
   const pendingUsage = useMemo(() => {
     const usage = new Map<string, number>()
     const add = (map: ReadonlyMap<string, number>) => map.forEach((grams, foodId) => usage.set(foodId, (usage.get(foodId) ?? 0) + grams))
@@ -450,12 +450,14 @@ export function ConfirmMealForm(props: FormProps) {
     setPlanError(null)
     mains.clearError()
   }
-  // «Usar todo» y su «Deshacer» vuelven a proponer la cantidad: lo escrito a mano en esa línea se descarta.
-  const toggleCulillo = (key: string) => {
-    culillos.toggle(key)
-    const line = planned.find((item) => item.key === key)
-    if (line) mains.clearLine(line)
-    dropLineEdit(key)
+  // «Ya no queda» y su «Deshacer» vuelven a proponer la cantidad de la línea que se lleva el resto.
+  const answerScrap = (ask: ScrapAsk, answer: ScrapAnswer | null) => {
+    culillos.answer(ask.foodId, answer)
+    const line = planned.find((item) => item.key === ask.lineKey)
+    if (answer !== 'kept' && line) {
+      mains.clearLine(line)
+      dropLineEdit(line.key)
+    }
     setPlanError(null)
   }
   const toggleAlso = (userId: string, checked: boolean) => {
@@ -469,6 +471,7 @@ export function ConfirmMealForm(props: FormProps) {
   }
   const setLine = (key: string, text: string) => {
     setEdits((current) => ({ ...current, [key]: text }))
+    culillos.drop(key)
     setPlanError(null)
   }
   const setMain = (userId: string, ingredientId: string, text: string) => {
@@ -1085,6 +1088,7 @@ export function ConfirmMealForm(props: FormProps) {
         return result.error.message
       }
       confirmedRef.current = true
+      await keepAnswered(householdId, scrapAsks.filter((ask) => ask.answer === 'kept'))
       if (!editing) {
         // Fuera o saltada no llevan gesto: la tarjeta no queda «confirmada», sino sin comer.
         eatenBy.current = logs(fromPot).flatMap((log) => (log.status === 'eaten' || log.status === 'adjusted' || log.status === 'other' ? [log.userId] : []))
@@ -1123,9 +1127,21 @@ export function ConfirmMealForm(props: FormProps) {
           ? 'Revisa las cantidades'
           : eaters.length > 0 && proposal.batch
             ? 'Tanda por cocinar'
-            : outgoing.some((line) => culillos.culilloOf(line) !== null)
-              ? 'Queda poco en un envase'
-              : null
+            : null
+  // Los restos por los que se pregunta (issue 420): solo sobre lo propuesto, no sobre otra cantidad escrita.
+  const scrapAsks = outgoing.flatMap((line): ScrapAsk[] => {
+    const culillo = culillos.culilloOf(line)
+    const foodId = foodOfLine(line)
+    const item = culillo && day.stock.find((entry) => entry.id === culillo.itemId)
+    const quantity = lineAmount(line, textOf(line))
+    if (!culillo || !item || foodId === null || quantity === null || Math.abs(quantity - culillo.base) >= 0.01) return []
+    const { grams, taken, answer } = culillo
+    return [{ foodId, lineKey: line.key, name: foods.get(foodId)?.name ?? line.name, taken, grams, location: item.location, answer }]
+  })
+  const openScraps = scrapAsks.filter((ask) => ask.answer === null).length
+  const stockNote = openScraps > 0 ? `${openScraps} ${openScraps === 1 ? 'resto' : 'restos'} por revisar` : null
+  // Con restos sigue abierto aunque estén contestados: plegarlo escondería «Deshacer».
+  const stockNeedsOpen = stockAttention !== null || scrapAsks.length > 0
   const [stockOpen, setStockOpen] = useState<boolean | null>(null)
   const hasLogistics = (eaters.length > 0 && (outgoing.length > 0 || finishRows.length > 0 || proposal.batch !== null)) || candidates.length > 0
 
@@ -1242,9 +1258,10 @@ export function ConfirmMealForm(props: FormProps) {
 
         {hasLogistics && (
           <ReviewStock
-            open={stockOpen ?? stockAttention !== null}
-            onToggle={() => setStockOpen((current) => !(current ?? stockAttention !== null))}
+            open={stockOpen ?? stockNeedsOpen}
+            onToggle={() => setStockOpen((current) => !(current ?? stockNeedsOpen))}
             attention={stockAttention}
+            note={stockNote}
           >
           {eaters.length > 0 && outgoing.length > 0 && (
             <PlanStockCard
@@ -1256,8 +1273,8 @@ export function ConfirmMealForm(props: FormProps) {
               foods={day.catalog.foods}
               error={planError}
               onText={setLine}
-              culilloOf={culillos.culilloOf}
-              onToggleCulillo={toggleCulillo}
+              scraps={scrapAsks}
+              onScrap={answerScrap}
               editOf={lineEdit}
               fieldKeys={mainFieldKeys}
             />

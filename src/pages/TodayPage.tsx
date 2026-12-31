@@ -49,6 +49,7 @@ import type { AdditionNotice } from './today/useAdditions'
 import { ScopeSwitch } from './today/ScopeSwitch'
 import { useDayPortions } from './today/useDayPortions'
 import { useReservedStock } from './today/useReservedStock'
+import { useStockScraps } from './today/useStockScraps'
 import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useFinishPack } from './today/useFinishPack'
 import { useMealTimes } from './today/useMealTimes'
@@ -317,11 +318,12 @@ export function TodayPage() {
   const stockKey = day.status === 'ready' ? `${day.stock.length}|${day.stock.reduce((sum, item) => sum + item.quantity, 0)}` : ''
   const pendingMeals = usePendingMeals(todayHousehold, today, logCount)
   const { missing, loaded: missingLoaded } = useMissingShopping(todayHousehold, today, mine ? userId : null, `${logCount}|${stockKey}`)
+  const scraps = useStockScraps(todayHousehold, today, isToday && day.status === 'ready' ? day : null, `${logCount}|${stockKey}`)
   // La pantalla se pinta de una vez: un aviso que llega después empujaría las comidas bajo el dedo (issue 354).
   const contentReady = useSettled(
     date,
     day.status === 'ready',
-    mealTimesLoaded && inviteCode !== undefined && (!isToday || (pendingMeals.status !== 'loading' && missingLoaded && thawLoaded)),
+    mealTimesLoaded && inviteCode !== undefined && (!isToday || (pendingMeals.status !== 'loading' && missingLoaded && thawLoaded && scraps.loaded)),
   )
   const firstLoad = useFirstLoad('today', contentReady)
   const { celebration, finish: endCelebration } = useCelebration(date, contentReady && mealTimesLoaded)
@@ -342,6 +344,7 @@ export function TodayPage() {
         meals={pendingMeals}
         missing={missing}
         thaw={thaw}
+        scraps={scraps.groups.map((group) => group.name)}
         warnings={day.menu.length > 0 ? shownWarnings(day, confirmations, date, now, { userId, mine }).filter(needsAttention) : []}
         scope={scope}
         userId={mine ? userId : null}

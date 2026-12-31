@@ -1,12 +1,14 @@
 import { Minus, Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AmountWithUnit } from '@/components/AmountWithUnit'
+import { ScrapQuestion } from '@/components/ScrapQuestion'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
 import { convertText, GRAMS_UNIT, type AmountUnit } from '@/lib/amountUnits'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Food } from '@/lib/foods'
 import { parseAmount } from '@/lib/fractions'
+import { isScrap } from '@/lib/isScrap'
 import { formatNumber } from '@/lib/nutrition'
 import type { StockItem } from '@/lib/stock'
 import { partGrams, partSetup, type PartSetup } from '@/lib/stockPart'
@@ -21,14 +23,16 @@ import { RefreezeQuestion } from './RefreezeQuestion'
 const GRAM_STEP = 50
 const DESTINATIONS: StorageLocation[] = ['fridge', 'pantry', 'freezer']
 const TO: Record<StorageLocation, string> = { fridge: 'a la nevera', pantry: 'a la despensa', freezer: 'al congelador' }
+const gramsText = (grams: number) => `${formatNumber(Math.round(grams))} g`
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
 const MODES = [
   { value: 'all', label: 'Todo' },
   { value: 'part', label: 'Una parte' },
 ] as const
 
-// Sin `grams`, el envase entero; `thawed`, respuesta afirmativa a «¿Se ha descongelado del todo?».
-export type MoveOptions = { grams?: number; thawed?: boolean }
+// Sin `grams`, el envase entero; `thawed`, respuesta afirmativa a «¿Se ha descongelado del todo?»; `keep`, lo que queda
+// es un resto que se quiere dejar ahí (issue 420) y no hay que volver a preguntar.
+export type MoveOptions = { grams?: number; thawed?: boolean; keep?: boolean }
 
 type Props = {
   item: StockItem
@@ -38,7 +42,7 @@ type Props = {
   onMove: (to: StorageLocation, options: MoveOptions) => void
 }
 
-type Pending = { to: StorageLocation; grams?: number; ask: 'thawed' | MoveWarning }
+type Pending = { to: StorageLocation; grams?: number; ask: 'thawed' | 'scrap' | MoveWarning }
 
 // «Mover» (#315): el mismo bloque en cada envase de la ficha del alimento y en la del envase. «Todo» o «Una parte»
 // (paquetes enteros si se conoce el paquete, si no gramos) y un botón por cada sitio al que puede ir.
@@ -120,6 +124,8 @@ export function MoveControl({ item, food, busy, onMove }: Props) {
     // La pregunta del glaseado ya dice que se vuelve a congelar: no se pregunta dos veces.
     const ask = asksIfThawed(item, food, to) ? 'thawed' : moveWarning(item, food, to)
     if (ask) return setPending({ to, grams: moved, ask })
+    // Si en el congelador quedaría un resto, se pregunta antes (issue 420).
+    if (moved !== undefined && item.location === 'freezer' && isScrap(item.quantity - moved, moved, food)) return setPending({ to, grams: moved, ask: 'scrap' })
     onMove(to, moved === undefined ? {} : { grams: moved })
   }
   const answer = (thawed: boolean) => {
@@ -127,6 +133,12 @@ export function MoveControl({ item, food, busy, onMove }: Props) {
     const { to, grams: moved } = pending
     setPending(null)
     onMove(to, { ...(moved === undefined ? {} : { grams: moved }), ...(thawed ? { thawed: true } : {}) })
+  }
+  const answerScrap = (keep: boolean) => {
+    if (!pending) return
+    const { to, grams: moved } = pending
+    setPending(null)
+    onMove(to, keep ? { grams: moved, keep: true } : {})
   }
   const cancel = () => {
     refocus.current = pending?.to ?? null
@@ -172,7 +184,7 @@ export function MoveControl({ item, food, busy, onMove }: Props) {
             before={stepButton(-1, 'Menos', Minus)}
             after={stepButton(1, 'Más', Plus)}
           />
-          <p className="text-label font-normal tabular-nums text-muted-foreground empty:hidden">{remaining()}</p>
+          <p className="text-label font-normal tabular-nums text-muted-foreground empty:hidden">{pending?.ask === 'scrap' ? '' : remaining()}</p>
         </div>
       )}
       {error && (
@@ -204,7 +216,16 @@ export function MoveControl({ item, food, busy, onMove }: Props) {
         </div>
       )}
       {pending?.ask === 'thawed' && <RefreezeQuestion busy={busy} onAnswer={answer} onCancel={cancel} />}
-      {pending && pending.ask !== 'thawed' && (
+      {pending?.ask === 'scrap' && pending.grams !== undefined && (
+        <ScrapQuestion
+          fact={`Quedarían ${gramsText(item.quantity - pending.grams)} en el congelador.`}
+          question="¿Los sacas también?"
+          first={{ label: `Sacar los ${gramsText(item.quantity)}`, onClick: () => answerScrap(false) }}
+          second={{ label: `Dejar ${gramsText(item.quantity - pending.grams)}`, onClick: () => answerScrap(true) }}
+          disabled={busy}
+        />
+      )}
+      {pending && pending.ask !== 'thawed' && pending.ask !== 'scrap' && (
         <MoveConfirm warning={pending.ask} busy={busy} onConfirm={() => answer(false)} onCancel={cancel} />
       )}
     </div>

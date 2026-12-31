@@ -90,4 +90,24 @@ describe('MoveControl', () => {
     await click('Mover a la despensa')
     expect(onMove).toHaveBeenCalledWith('pantry', { grams: 400 })
   })
+
+  it('si en el congelador quedaría un resto, pregunta antes de sacar (issue 420)', async () => {
+    show({ location: 'freezer', quantity: 360 }, { ...food, units: [], purchaseUnitId: null })
+    const part = async () => {
+      await click('Una parte')
+      await userEvent.clear(screen.getByLabelText('Cantidad (g)'))
+      await userEvent.type(screen.getByLabelText('Cantidad (g)'), '300')
+      await click('Mover 300 g a la nevera')
+    }
+    await part()
+    expect(screen.getByText(/Quedarían 60 g en el congelador\./)).toBeInTheDocument()
+    expect(screen.queryByText(/^Se queda/)).not.toBeInTheDocument()
+    expect(onMove).not.toHaveBeenCalled()
+
+    await click('Dejar 60 g')
+    expect(onMove).toHaveBeenLastCalledWith('fridge', { grams: 300, keep: true })
+    await part()
+    await click('Sacar los 360 g')
+    expect(onMove).toHaveBeenLastCalledWith('fridge', {})
+  })
 })

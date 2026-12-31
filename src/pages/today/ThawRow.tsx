@@ -3,9 +3,10 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import { formatNumber } from '@/lib/nutrition'
+import { ScrapQuestion } from '@/components/ScrapQuestion'
 import { Button } from '@/components/ui/button'
 import { thawAmountDetail, thawAmountFor, thawAmountMain } from '@/lib/thawAmount'
-import { canMoveDirectly, moveThawReminder } from '@/lib/thawMove'
+import { canMoveDirectly, moveThawReminder, thawScrap } from '@/lib/thawMove'
 import type { ThawReminder } from '@/lib/thawReminders'
 import { dishPath, stockFoodPath, stockLocationPath } from '@/routes/paths'
 
@@ -19,7 +20,11 @@ export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const amount = thawAmountFor(reminder)
-  const detail = amount ? thawAmountDetail(amount) : null
+  // Issue 420: al tocar «Pasar a la nevera», si quedaría un resto se pregunta aquí mismo antes de mover.
+  const [asking, setAsking] = useState(false)
+  const scrap = asking ? thawScrap(reminder) : null
+  // Mientras pregunta no se repite cuánto queda.
+  const detail = amount ? thawAmountDetail(scrap ? { ...amount, available: amount.grams } : amount) : null
   // Sin cantidad conocida: con un solo envase se mueve de un toque; con varios, que la persona elija cuál.
   const packs = reminder.packs
   const packCuts = [...new Set(packs.map((pack) => pack.cut))]
@@ -31,17 +36,29 @@ export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
     setError(MOVE_FAILED)
   }
 
-  const move = async () => {
+  const move = async (answer?: { takeAll?: string; keep?: string }) => {
     setBusy(true)
     setError(null)
-    if (!(await moveThawReminder(householdId, reminder))) return fail()
+    if (!(await moveThawReminder(householdId, reminder, answer))) return fail()
     setBusy(false)
     onMoved(reminder.name)
   }
 
-  const action =
+  const start = () => (thawScrap(reminder) ? setAsking(true) : void move())
+  const gramsText = (grams: number) => `${formatNumber(Math.round(grams))} g`
+
+  const action = scrap ? (
+    <ScrapQuestion
+      fact={`Quedarían ${gramsText(scrap.rest)} en el congelador.`}
+      question="¿Los sacas también?"
+      first={{ label: `Sacar los ${gramsText(scrap.out)}`, onClick: () => void move({ takeAll: scrap.itemId }) }}
+      second={{ label: `Dejar ${gramsText(scrap.rest)}`, onClick: () => void move({ keep: scrap.itemId }) }}
+      subject={reminder.name}
+      disabled={busy}
+    />
+  ) :
     canMoveDirectly(reminder) ? (
-      <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} aria-label={`Pasar a la nevera: ${reminder.name}`} onClick={move}>
+      <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} aria-label={`Pasar a la nevera: ${reminder.name}`} onClick={start}>
         {busy ? 'Pasando…' : 'Pasar a la nevera'}
       </Button>
     ) : (

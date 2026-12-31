@@ -9,15 +9,13 @@ type PackRowProps = {
   number: number
   onGrams: (grams: string) => void
   onReset: () => void
-  onLabel: (label: string) => void
-  onRemove: () => void
+  // Sin ella no se ofrece «Quitar».
+  onRemove?: () => void
 }
-
-const LABEL_MAX = 24
 
 // Un paquete: número, plato y comida con su fecha y corte (issue 286), y su peso. Solo el peso se edita. Los textos
 // se truncan con elipsis en una línea: nunca empujan el campo de peso ni parten la fecha.
-export function PackRow({ draft, number, onGrams, onReset, onLabel, onRemove }: PackRowProps) {
+export function PackRow({ draft, number, onGrams, onReset, onRemove }: PackRowProps) {
   const { proposal } = draft
   const changed = isChanged(draft)
   const empty = gramsOf(draft) === null
@@ -50,16 +48,8 @@ export function PackRow({ draft, number, onGrams, onReset, onLabel, onRemove }: 
             )
           ) : (
             <>
-              <span className="text-body font-[650] text-muted-foreground">Sin comida</span>
-              <input
-                type="text"
-                value={draft.label}
-                maxLength={LABEL_MAX}
-                placeholder="Etiqueta (opcional)"
-                aria-label={`Etiqueta del paquete ${number}`}
-                onChange={(event) => onLabel(event.target.value)}
-                className="min-h-8 w-full border-0 border-b border-dashed border-field-border bg-transparent py-0.5 text-label font-normal outline-none placeholder:text-muted-foreground focus:border-primary"
-              />
+              <span className="min-w-0 truncate text-body font-[650]">{draft.label}</span>
+              <span className="min-w-0 truncate text-label font-normal text-muted-foreground">Sin comida asignada</span>
             </>
           )}
         </div>
@@ -101,7 +91,7 @@ export function PackRow({ draft, number, onGrams, onReset, onLabel, onRemove }: 
           )}
         </div>
       </div>
-      {!proposal && (
+      {!proposal && onRemove && (
         <button
           type="button"
           onClick={onRemove}

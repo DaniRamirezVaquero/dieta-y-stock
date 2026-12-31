@@ -1,6 +1,7 @@
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import type { Food } from '@/lib/foods'
 import type { Result } from '@/lib/result'
+import { keepStockScraps } from '@/lib/stockScraps'
 import { clearStockThawed, moveStock, moveStockPart, moveStockRefrozen, type StockItem } from '@/lib/stock'
 import { stockQuantityText } from '@/lib/stockView'
 import type { MoveOptions } from './MoveControl'
@@ -21,7 +22,7 @@ type Move = {
 // Mueve un envase (o una parte) y lo cuenta con «Deshacer». De una parte se deshace devolviendo el trozo movido, que
 // queda como otro envase: ninguna RPC los vuelve a juntar.
 export function moveWithUndo(finish: Finish, { householdId, item, food, name, to, options }: Move) {
-  const { grams, thawed } = options
+  const { grams, thawed, keep } = options
   const from = item.location
   let movedId = item.id
   let stillThawed = false
@@ -34,6 +35,8 @@ export function moveWithUndo(finish: Finish, { householdId, item, food, name, to
     if (grams === undefined) return done((await moveStock(householdId, item.id, to)).error)
     const { data, error } = await moveStockPart(householdId, item.id, grams, to)
     if (data) movedId = data
+    // Si no se puede recordar, se preguntará en «Pendientes»: el movimiento ya está hecho.
+    if (keep && !error) await keepStockScraps(householdId, [item.id])
     return done(error)
   }
   const undo = async (): Promise<Result<null>> => {

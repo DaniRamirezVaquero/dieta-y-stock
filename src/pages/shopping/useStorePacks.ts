@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Dish } from '@/lib/dishes'
 import type { Food } from '@/lib/foods'
-import { freeNumbers, packsAreValid, toPackInputs, type DraftPack } from '@/lib/packDraft'
+import { draftsToSave, freeNumbers, packsAreValid, toPackInputs, type DraftPack } from '@/lib/packDraft'
 import { proposePacks, type ProposedPack } from '@/lib/packProposal'
 import type { StoreLine } from '@/lib/shoppingStore'
 import type { StockItem, StockPackInput } from '@/lib/stock'
@@ -48,7 +48,8 @@ export function useStorePacks({ householdId, today, lines, chosen, foods, dishes
     if (!(line.itemId in proposals)) continue
     const drafts = draftsOf(line.itemId)
     if (drafts.length === 0) continue
-    const numbers = freeNumbers(taken, drafts.length)
+    // Sin contestar qué pasa con lo que sobra se guarda un paquete más: su número cuenta para la línea siguiente.
+    const numbers = freeNumbers(taken, draftsToSave(drafts, line.grams).length)
     numbers.forEach((no) => taken.add(no))
     byLine.set(line.itemId, { drafts, numbers, reveal: reveals[line.itemId] ?? 0 })
   }
@@ -56,7 +57,7 @@ export function useStorePacks({ householdId, today, lines, chosen, foods, dishes
   // Lo que se manda a `add_stock` para esa línea, o null si se guarda sin paquetes.
   const inputsFor = (line: StoreLine): StockPackInput[] | null => {
     const packs = byLine.get(line.itemId)
-    return packs ? toPackInputs(packs.drafts) : null
+    return packs ? toPackInputs(draftsToSave(packs.drafts, line.grams)) : null
   }
   // Las líneas cuyos pesos no valen (sin peso o por encima de lo comprado); las despliega para que se vean.
   const revealInvalid = (): string[] => {

@@ -5,6 +5,7 @@ import { coverageOutsideFreezer } from '@/lib/freezerCoverage'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import type { MealNeed } from '@/lib/mealNeeds'
 import { mealTimeOf, type MealTimes } from '@/lib/mealSchedule'
+import type { Food } from '@/lib/foods'
 import type { StockItem } from '@/lib/stock'
 import { thawYieldOf } from '@/lib/thawYield'
 
@@ -27,6 +28,8 @@ export type ThawReminder = {
   missingGrams: number | null
   // Paquete del alimento si se conoce (para decir «1 paquete (360 g)»); null en platos.
   pack: Pack | null
+  // El alimento (sus unidades deciden si lo que sobra es un resto, issue 420).
+  food?: Food
   // Fracción útil al descongelar si el alimento pierde agua (ver `thawYieldOf`); null si pesa igual.
   thawYield?: number | null
   // Cortes del alimento en los platos de ese día (fase 34 A); vacío en platos o sin corte guardado.
@@ -142,6 +145,7 @@ export function thawReminders(needs: MealNeed[], stock: StockItem[], catalog: Ca
       freezerItems: frozen,
       missingGrams: isFood ? missing : null,
       pack: isFood ? foodPack(food) : null,
+      food,
       thawYield: isFood ? thawYieldOf(food) : null,
       cuts: isFood ? cutsOn(needs, need.date, id, catalog) : [],
       packs: isFood ? packsFor(frozen, need.date, need.meal) : [],

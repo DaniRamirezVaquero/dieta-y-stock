@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildDayView } from '@/lib/dayView'
 import { formatDecimal } from '@/lib/decimal'
 import { DAY, DANIEL_PROFILE, dayData, LAURA_PROFILE, measurement, PROTEIN_SHORT_PROFILES } from '@/test/dayData'
-import { FOODS, SALMON_CON_PATATA, dishItem, foodItem, makeDiet, option, slot } from '@/test/dayFixtures'
+import { FOODS, SALMON_CON_PATATA, dishItem, foodItem, makeDiet, makeFood, option, slot } from '@/test/dayFixtures'
 import { DEFAULT_MEAL_TIME, DEFAULT_MEAL_TIMES } from '@/lib/mealSchedule'
 import { DEFAULT_NOTIFICATION_SETTINGS } from '@/lib/notifications'
 import { formatToday, TodayPage } from './TodayPage'
@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   fetchNotificationSettings: vi.fn(),
   setStockQuantity: vi.fn(),
   addMealAddition: vi.fn(),
+  fetchStockScraps: vi.fn(),
 }))
 
 vi.mock('@/lib/mealAdditions', async (importOriginal) => ({
@@ -34,6 +35,11 @@ vi.mock('@/lib/mealAdditions', async (importOriginal) => ({
 vi.mock('@/lib/stock', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/stock')>()),
   setStockQuantity: mocks.setStockQuantity,
+}))
+
+vi.mock('@/lib/stockScraps', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/stockScraps')>()),
+  fetchStockScraps: mocks.fetchStockScraps,
 }))
 
 vi.mock('@/auth/useAuth', () => ({ useAuth: mocks.useAuth }))
@@ -415,6 +421,7 @@ describe('TodayPage', () => {
 
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
+    mocks.fetchStockScraps.mockResolvedValue({ data: [], error: null })
     mocks.fetchInviteCode.mockResolvedValue({ data: 'ABCD1234', error: null })
     mocks.fetchMembers.mockResolvedValue({ data: [{ userId: 'u1' }, { userId: 'u2' }], error: null })
     mocks.fetchDayData.mockResolvedValue({ data: dayData(), error: null })
@@ -1121,6 +1128,24 @@ describe('TodayPage', () => {
       await screen.findByText('Desayuno · 8:00')
       expect(openOnes()).toEqual([])
       expect(toggles().length).toBeGreaterThan(1)
+    })
+
+    it('los restos por revisar son el último aviso y llevan a su apartado (issue 420)', async () => {
+      const base = dayData()
+      const ham = makeFood('f-jamon', 'Jamón cocido', 100, 20, 1, 2)
+      mocks.fetchDayData.mockResolvedValue({ data: { ...base, foods: [...base.foods, ham] }, error: null })
+      mocks.fetchStockScraps.mockResolvedValue({
+        data: [{ itemId: 's9', foodId: ham.id, location: 'fridge', quantity: 20, taken: 200, since: '2026-11-01T10:00:00Z' }],
+        error: null,
+      })
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(`${DAY}T09:00:00`))
+      setup('/')
+
+      const row = await screen.findByRole('link', { name: /1 resto por revisar/ })
+      expect(row).toHaveTextContent('Jamón cocido')
+      expect(row).toHaveAttribute('href', expect.stringContaining('#pending-scraps'))
+      vi.useRealTimers()
     })
 
     it('no pinta el día hasta tener los avisos, para que no empujen las comidas al llegar', async () => {

@@ -132,6 +132,31 @@ describe('DietDetailPage', () => {
     expect(screen.getByText('Leche · 150 g')).toBeInTheDocument()
   })
 
+  const NOTE = 'Las cantidades fijas son iguales para todos; la diferencia se ajusta en almuerzo y cena.'
+  const breakfastWith = (items: unknown[]) =>
+    marked({ ...DIET, slots: [{ ...DIET.slots[0], options: [option('o9', 'Desayuno de casa', items)] }] })
+
+  it('con cantidades fijas en el desayuno, explica por qué es igual para todos', async () => {
+    mocks.fetchDiet.mockResolvedValue({ data: breakfastWith([item('i1', 'Pan', { amount: 60 })]), error: null })
+    setup()
+
+    expect(await screen.findByText(NOTE)).toBeInTheDocument()
+  })
+
+  it('sin cantidades fijas propias no sale la explicación', async () => {
+    const items = [
+      item('i1', 'Tortilla', { dishId: 'p9', foodId: null }),
+      item('i2', 'Pan', { amount: 60, mainRole: 'carb' }),
+      item('i3', 'Café'),
+      item('drink-milk:o9', 'Leche', { amount: 150 }),
+    ]
+    mocks.fetchDiet.mockResolvedValue({ data: breakfastWith(items), error: null })
+    setup()
+
+    expect(await screen.findByRole('heading', { name: 'Desayuno' })).toBeInTheDocument()
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
+  })
+
   it('marca «Sin elegir» el almuerzo o cena con varias opciones', async () => {
     const lunch = DIET.slots[1]
     mocks.fetchDiet.mockResolvedValue({ data: marked({ ...DIET, slots: [lunch] }), error: null })

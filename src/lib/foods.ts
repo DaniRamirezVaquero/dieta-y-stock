@@ -36,6 +36,8 @@ export type Food = {
   stockMode: FoodStockMode
   // Días que dura abierto; null = no caduca al abrirse (no avisa ni notifica).
   openDays: number | null
+  // #294: ¿es un envase que se abre? null o ausente = lo dice el formato de compra (`isLooseFood`).
+  opens?: boolean | null
   // false = se usa congelado (el pan que se tuesta): no avisa ni notifica de descongelarlo.
   thawNeeded: boolean
   // Fracción útil al descongelar (0,72: de 500 g congelados salen 360 g); null = pesa igual. Fase 54.
@@ -86,6 +88,8 @@ export type FoodDraft = {
   stockMode: FoodStockMode
   // Días que dura abierto ('' = no caduca al abrirse).
   openDays: string
+  // La marca «Es un envase que se abre» si ya estaba puesta o la persona la ha tocado.
+  opens?: boolean | null
   // false = se usa sin descongelar (no avisa de sacarlo del congelador).
   thawNeeded: boolean
   // % que queda útil al descongelar ('' = pesa igual): «72» = de 500 g congelados salen 360 g.
@@ -145,7 +149,7 @@ export { UNIT_GRAMS_MAX }
 const GONE_MESSAGE = 'Ya no existe. Vuelve a la lista y recarga.'
 
 const FOOD_COLUMNS =
-  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, thaw_needed, thaw_yield, opened_location, is_household, household_unit, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, restock_at, restock_qty, equivalence_group, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
+  `id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location, is_pantry_staple, keeping, stock_mode, open_days, opens, thaw_needed, thaw_yield, opened_location, is_household, household_unit, max_serving_g, main_kind, portion_step_g, portion_unit_id, purchase_step_g, purchase_unit_id, open_unit_id, restock_at, restock_qty, equivalence_group, mercadona_product_id, mercadona_products!foods_mercadona_product_id_fkey(${PRODUCT_COLUMNS}), food_products(mercadona_products(${PRODUCT_COLUMNS})), food_units!food_units_food_fkey(id, name, grams)`
 
 type FoodRow = {
   id: string
@@ -161,6 +165,7 @@ type FoodRow = {
   keeping: FoodKeeping
   stock_mode: FoodStockMode
   open_days: number | null
+  opens?: boolean | null
   thaw_needed: boolean
   thaw_yield?: number | null
   opened_location: StorageLocation | null
@@ -197,6 +202,7 @@ function toFood(row: FoodRow): Food {
     keeping: row.keeping,
     stockMode: row.stock_mode,
     openDays: row.open_days,
+    opens: row.opens ?? null,
     thawNeeded: row.thaw_needed,
     thawYield: row.thaw_yield ?? null,
     openedLocation: row.opened_location,
@@ -294,6 +300,7 @@ export function foodToDraft(food: Food): FoodDraft {
     keeping: food.keeping,
     stockMode: food.stockMode,
     openDays: food.openDays === null ? '' : String(food.openDays),
+    opens: food.opens ?? null,
     thawNeeded: food.thawNeeded,
     thawYieldPct: food.thawYield == null ? '' : formatNumber(Math.round(food.thawYield * THAW_YIELD_PERCENT)),
     openedLocation: food.openedLocation ?? '',
@@ -358,7 +365,7 @@ function validateThawYield(draft: FoodDraft): Result<number | null> {
 // «Abierto dura»: días enteros; vacío (o un alimento «hay / no hay») = no caduca al abrirse.
 function validateOpenDays(draft: FoodDraft): Result<number | null> {
   const text = draft.openDays.trim()
-  if (draft.stockMode === 'presence') return { data: null, error: null }
+  if (draft.stockMode === 'presence' || draft.opens === false) return { data: null, error: null }
   if (text === '') {
     return draft.openExpires ? failure('Pon cuántos días dura abierto o desmarca la casilla.', 'openDays') : { data: null, error: null }
   }
@@ -538,6 +545,7 @@ export function validateFoodDraft(draft: FoodDraft, options: { envaseOptional?: 
         keeping: draft.keeping,
         stock_mode: draft.stockMode,
         open_days: openDays.data,
+        ...(typeof draft.opens === 'boolean' ? { opens: draft.opens } : {}),
         thaw_needed: draft.thawNeeded,
         thaw_yield: thawYield.data ?? '',
         opened_location: draft.openedLocation,

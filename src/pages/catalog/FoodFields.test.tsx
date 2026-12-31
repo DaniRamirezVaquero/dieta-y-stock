@@ -372,6 +372,17 @@ describe('FoodFields: más ajustes', () => {
     expect(days()).toBeNull()
   })
 
+  it('sin envase que abrir no se ofrecen días de abierto', async () => {
+    render(<Harness initial={{ openDays: '3', openedLocation: 'fridge' }} />)
+    const opens = () => screen.getByRole('checkbox', { name: /Es un envase que se abre/ })
+    expect(opens()).toBeChecked()
+    await userEvent.click(opens())
+    expect(current).toMatchObject({ opens: false, openDays: '', openExpires: false, openedLocation: '' })
+    expect(screen.queryByRole('checkbox', { name: '¿Caduca una vez abierto?' })).toBeNull()
+    await userEvent.click(opens())
+    expect(screen.getByRole('checkbox', { name: '¿Caduca una vez abierto?' })).not.toBeChecked()
+  })
+
   it('«Al abrirlo» no sale en «hay / no hay»', async () => {
     render(<Harness />)
     await userEvent.click(screen.getByRole('radio', { name: 'Hay o no hay' }))

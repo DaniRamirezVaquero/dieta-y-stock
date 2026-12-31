@@ -28,7 +28,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 
 - Paquete conocido: `private.food_pack` (SQL) y `foodPack` (TS) usan el mismo criterio. `add_stock` parte en un envase por paquete lo que entra cerrado al congelador; `pack_grams: null` = no partir.
 - Abrir: se separa la **unidad suelta** si el alimento la tiene (`foods.open_unit_id`; TS `foodOpenGrams`) y va a `opened_location`. `foods.open_days` null = no caduca y no avisa.
-- **Lo suelto no se abre** (al peso o por piezas «Ud»/«Pieza», sin `open_days` ni unidad suelta: patata, boniato): `isLooseFood` (TS) y `private.food_is_loose` + trigger `stock_items_loose_closed` (SQL), que deja `opened_on` a null venga de donde venga. Si caduca al empezarlo (carne al peso), sí cuenta como abierto.
+- **Lo suelto no se abre** (#294): manda `foods.opens` («Es un envase que se abre» en la ficha; false = no se abre ni tiene `open_days`, y al marcarlo se cierra lo abierto). Con `opens` null lo dice el formato: al peso o por piezas «Ud»/«Pieza», sin `open_days` ni unidad suelta (patata, boniato). `isLooseFood` (TS) y `private.food_is_loose` + trigger `stock_items_loose_closed` (SQL), que deja `opened_on` a null venga de donde venga. Si caduca al empezarlo (carne al peso), sí cuenta como abierto.
 - `undo_purchase` no cuenta `move` como «tocado».
 - Cantidades: cuartos (`fractions.ts`); ¼–1 en singular.
 

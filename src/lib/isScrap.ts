@@ -4,7 +4,7 @@ import type { Food } from '@/lib/foods'
 
 // Puro y sin Supabase: lo usan también la propuesta de salida y los formularios.
 // Issue 420. Un resto: queda tan poco de un envase que casi seguro se comió o se tiró. Como mucho esta parte de lo que
-// se gastó o se sacó de él. El mismo ¼ está en `public.stock_scraps` (20270211120000_stock_scraps.sql).
+// se gastó o se sacó de él. El mismo ¼ está en `public.stock_scraps` (20270212120000_stock_scraps.sql).
 export const SCRAP_SHARE = 0.25
 const MIN_GRAMS = 0.5
 // Holgura al comprobar si lo que queda son unidades enteras (15,6 g de un quesito de 15,63 g).

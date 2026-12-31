@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { InviteCode } from '@/components/InviteCode'
 import { FloatingNotice } from '@/components/FloatingNotice'
+import { usePulseOnChange } from '@/components/usePulseOnChange'
 import { scrollBehavior, slideIn } from '@/components/motion'
 import { useSlideDirection } from '@/components/slideDirection'
 import { useFirstLoad } from '@/components/useFirstLoad'
@@ -174,6 +175,9 @@ export function TodayPage() {
   // «Qué encaja ahora» (issue 117): lo que sobra en casa; apuntarlo se avisa como lo añadido, con «Deshacer».
   const fitNow = useFitNow({ householdId, userId, day, today, now, onNotice: showAdded })
   const undoAdded = added?.undo
+  // Tras «Deshacer», las tarjetas pulsan cuando vuelven a como estaban.
+  const dayCards = useRef<HTMLDivElement>(null)
+  const pulseCards = usePulseOnChange(dayCards, day.status === 'ready' ? day.confirmations : null)
   const stock = day.status === 'ready' ? day.stock : null
   // Aligerar un exceso (issue 108): la propuesta o lo aceptado de quien tiene la sesión, y el «Deshacer» de «Hoy no».
   const compensation = useCompensation(day, householdId, userId, date)
@@ -358,7 +362,7 @@ export function TodayPage() {
       )}
       {day.status === 'ready' && day.menu.length > 0 && (
         <FitNowContext value={fitNow.api}>
-          <div key={date} className={cn('flex flex-col gap-2', slideIn(dayDirection), firstLoad && dayDirection === null && 'stagger-in')}>
+          <div key={date} ref={dayCards} className={cn('flex flex-col gap-2', slideIn(dayDirection), firstLoad && dayDirection === null && 'stagger-in')}>
             {choosable && <ScopeSwitch scope={scope} onChange={setScope} />}
             {pendingRow}
             {noPlanShown.length > 0 && (
@@ -494,6 +498,7 @@ export function TodayPage() {
         onDismiss={() => setRejectedOn(null)}
         onUndo={() => {
           setRejectedOn(null)
+          pulseCards()
           void compensation?.undoReject()
         }}
         className="mt-2"
@@ -507,6 +512,7 @@ export function TodayPage() {
           undoAdded
             ? () => {
                 setAdded(null)
+                pulseCards()
                 undoAdded().then((result) => {
                   // Si deshacer falla se dice y se puede reintentar, en vez de dejar la comida como no estaba.
                   if (result.error) setAdded({ message: result.error.message, undo: undoAdded })

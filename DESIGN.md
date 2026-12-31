@@ -420,6 +420,9 @@ La animación sirve a la continuidad y al acuse, nunca bloquea ni hace esperar. 
 - **Plegar y desplegar tarjetas:** la altura se anima (340 ms al abrir, 220 ms al recoger). Toda tarjeta plegada lleva chevron, también con «⋯».
 - **Nada se anima tapado:** al irse un esqueleto, el contenido que ocupa su sitio entra con un fundido escalonado (desde el lado de la pestaña si se acaba de cambiar; si no, desde abajo). Lo hace `SkeletonFrame` solo (`revealContent.ts`): una pantalla nueva no tiene que añadir nada. Mientras la pantalla de carga tapa la app, las entradas esperan (`whenUncovered` en `src/lib/splash.ts`).
 - **Acuse y pulido:** el aviso flotante entra desde abajo y se funde al salir; las barras del día crecen y la cifra de kcal comidas cuenta; el nombre tachado en Compra aparece fundiendo la línea; el error de un formulario se sacude una vez; las líneas de las gráficas se dibujan; las listas de Hoy, Compra y Stock entran escalonadas solo la primera vez (`useFirstLoad`), nunca al hacer scroll.
+- **Guardar sin salir de la pantalla:** el tic de «Guardado» se dibuja (`DrawnCheck`). Si al guardar se navega, no hay tic: nunca se hace esperar para enseñarlo.
+- **Pasos y hojas:** los pasos de importar una dieta y el cambio de semana en «Para la nevera» entran desde el lado hacia el que se avanza.
+- **Deshacer:** lo que vuelve a como estaba pulsa una vez, solo opacidad (`usePulseOnChange`); un aviso flotante que cambia de texto sin irse, también.
 - **Reducir movimiento:** nada se desplaza; queda el fundido.
 
 ## Prohibido

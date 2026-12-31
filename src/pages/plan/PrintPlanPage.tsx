@@ -2,7 +2,9 @@ import { ChevronLeft, ChevronRight, FileText, Printer } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { slideIn } from '@/components/motion'
 import { PrintPlanSkeleton } from '@/components/screenSkeletons'
+import { useSlideDirection } from '@/components/slideDirection'
 import { Button } from '@/components/ui/button'
 import { addDays } from '@/lib/dates'
 import { buildFridgeSheet, fridgeWeekTitle } from '@/lib/fridgeSheet'
@@ -51,6 +53,9 @@ export function PrintPlanPage() {
     setParams({ semana: target }, { replace: true })
   }
 
+  // Cambiar de semana es pasar de hoja: la nueva entra desde su lado.
+  const weekDirection = useSlideDirection(monday)
+
   if (!householdId) return null
   const sheet = week?.monday === monday ? buildFridgeSheet(week) : null
   const printable = sheet !== null && sheet.days.length > 0
@@ -93,13 +98,13 @@ export function PrintPlanPage() {
         {!sheet ? (
           !loadError && <PrintPlanSkeleton />
         ) : printable ? (
-          <>
+          <div key={monday} className={slideIn(weekDirection)}>
             <p className="pb-3.5 text-[13px] text-muted-foreground">{sheet.dietNames} · lo que dice la dieta para almuerzo y cena</p>
             <FridgeTable days={sheet.days} />
             <p className="px-1 pt-3 text-label font-normal text-muted-foreground">
               Sale lo que dice la dieta, aunque luego cambiéis un plato en «Plan». Al imprimir se ajusta a una hoja A4.
             </p>
-          </>
+          </div>
         ) : (
           <div className="mt-3.5 flex flex-col items-center rounded-card bg-secondary px-5 py-7 text-center">
             <span className="mb-3 grid size-13 place-items-center rounded-control bg-card text-muted-foreground">

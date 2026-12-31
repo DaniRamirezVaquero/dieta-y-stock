@@ -1,5 +1,6 @@
-import { Activity, Check, ChevronDown, ChevronUp, Target, User, Utensils } from 'lucide-react'
+import { Activity, ChevronDown, ChevronUp, Target, User, Utensils } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { DrawnCheck } from '@/components/DrawnCheck'
 import { cn } from '@/lib/utils'
 import type { GroupId } from './profileGroups'
 
@@ -28,7 +29,7 @@ export function ProfileGroupRow({ id, title, lines, open = false, saved = false,
           <span className="text-body font-[650]">{title}</span>
           {saved && (
             <span role="status" className="flex items-center gap-1 text-label text-primary">
-              <Check className="size-4" strokeWidth={2.4} aria-hidden />
+              <DrawnCheck />
               Guardado
             </span>
           )}

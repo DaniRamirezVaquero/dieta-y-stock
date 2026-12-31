@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
+import { usePulseOnChange } from '@/components/usePulseOnChange'
 import { PlanDietLineSkeleton, PlanSkeleton } from '@/components/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
@@ -123,6 +124,9 @@ export function PlanPage() {
 
   const current = week?.monday === monday ? week : null
   const actions = usePlanActions({ householdId, current, setWeek, reload })
+  // Tras «Deshacer», el día pulsa cuando vuelve a como estaba.
+  const dayContent = useRef<HTMLDivElement>(null)
+  const pulseDay = usePulseOnChange(dayContent, week)
   const viewerId = auth.status === 'signedIn' ? auth.session.user.id : undefined
   const own = useOwnOption({
     householdId,
@@ -313,7 +317,7 @@ export function PlanPage() {
           {activeDate < today && (
             <p className="-mt-2 text-label font-normal text-muted-foreground">Este día ya pasó: aquí solo se mira.</p>
           )}
-          <div key={activeDate} className={cn('flex flex-col gap-3', slideIn(dayDirection))}>
+          <div key={activeDate} ref={dayContent} className={cn('flex flex-col gap-3', slideIn(dayDirection))}>
             {actions.awayError && (
               <p role="alert" className="text-body text-destructive">
                 {actions.awayError}
@@ -390,7 +394,10 @@ export function PlanPage() {
             busy={actions.working}
             error={actions.batchError}
             onReview={(proposal) => openBatch(proposal.dish.id)}
-            onUndo={actions.undoBatch}
+            onUndo={(batchId) => {
+              pulseDay()
+              void actions.undoBatch(batchId)
+            }}
           />
         </div>
       )}
@@ -402,6 +409,7 @@ export function PlanPage() {
         onUndo={
           actions.notice?.undo
             ? () => {
+                pulseDay()
                 actions.notice?.undo?.()
                 noticeRegion.current?.focus({ preventScroll: true })
               }

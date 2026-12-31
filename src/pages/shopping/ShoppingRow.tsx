@@ -378,7 +378,11 @@ export function ShoppingRow({ row, food, checked, busy, marginPct, error, pendin
                     aria-disabled={busy}
                     className="aria-disabled:opacity-50"
                     onChange={() => {
-                      if (!busy) onToggle()
+                      if (busy) return
+                      // Con el editor abierto, marcar es «Comprado» con lo escrito: la cantidad de la lista
+                      // no puede pisar un 0 ni otra cifra sin avisar (issue 308).
+                      if (editing && !checked) void buy()
+                      else onToggle()
                     }}
                     aria-labelledby={row.presence ? textId : `${textId} ${amountId}`}
                     aria-describedby={shownError ? errorId : undefined}

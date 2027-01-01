@@ -36,9 +36,9 @@ describe('proposePacks', () => {
       2000,
     )
     expect(result.packs).toEqual([
-      { mealDate: '2026-11-05', meal: 'lunch', cut: 'en filetes', grams: 600, dishName: 'Lentejas con pollo' },
-      { mealDate: '2026-11-06', meal: 'lunch', cut: null, grams: 400, dishName: 'Lentejas con pollo' },
-      { mealDate: '2026-11-06', meal: 'dinner', cut: 'en tiras', grams: 500, dishName: 'Lentejas con pollo' },
+      { mealDate: '2026-11-05', meal: 'lunch', cut: 'en filetes', grams: 600, dishName: 'Lentejas con pollo', wanted: 600 },
+      { mealDate: '2026-11-06', meal: 'lunch', cut: null, grams: 400, dishName: 'Lentejas con pollo', wanted: 400 },
+      { mealDate: '2026-11-06', meal: 'dinner', cut: 'en tiras', grams: 500, dishName: 'Lentejas con pollo', wanted: 500 },
     ])
     expect(result.leftover).toBe(500)
   })
@@ -64,7 +64,7 @@ describe('proposePacks', () => {
   it('con dos cortes en una comida, un paquete por corte sin pasar de la comida', () => {
     const both: MealNeed = { ...need('2026-11-05', 'lunch', FILETES, 500), dishIds: [FILETES.id, TIRAS.id] }
     const result = propose([both], 2000)
-    expect(result.packs).toEqual([{ mealDate: '2026-11-05', meal: 'lunch', cut: 'en filetes', grams: 500, dishName: 'Lentejas con pollo' }])
+    expect(result.packs).toEqual([{ mealDate: '2026-11-05', meal: 'lunch', cut: 'en filetes', grams: 500, dishName: 'Lentejas con pollo', wanted: 500 }])
     expect(result.leftover).toBe(1500)
   })
 

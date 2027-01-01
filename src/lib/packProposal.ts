@@ -8,7 +8,7 @@ import { cutsOn } from '@/lib/thawReminders'
 // para esa comida y el corte que pide el plato (null si ninguno lo pide). `dishName` (issue 286) es el plato de esa
 // comida que lleva el alimento —varios, unidos con « + »—, o el nombre de la opción si va suelto sin plato, o null
 // si tampoco hay: solo identifica la fila al guardar, no se guarda en el paquete de stock.
-export type ProposedPack = { mealDate: string; meal: MealType; cut: string | null; grams: number; dishName: string | null }
+export type ProposedPack = { mealDate: string; meal: MealType; cut: string | null; grams: number; dishName: string | null; wanted: number }
 
 export type PackProposal = {
   packs: ProposedPack[]
@@ -55,10 +55,10 @@ function mealPacks(need: MealNeed, foodId: string, catalog: Catalog): ProposedPa
   for (const cut of cutsOn([need], need.date, foodId, catalog)) {
     const grams = Math.min(cut.grams ?? 0, rest)
     if (cut.meal !== need.meal || grams <= 0) continue
-    packs.push({ mealDate: need.date, meal: need.meal, cut: cut.prep, grams, dishName })
+    packs.push({ mealDate: need.date, meal: need.meal, cut: cut.prep, grams, dishName, wanted: grams })
     rest -= grams
   }
-  if (rest > 0) packs.push({ mealDate: need.date, meal: need.meal, cut: null, grams: rest, dishName })
+  if (rest > 0) packs.push({ mealDate: need.date, meal: need.meal, cut: null, grams: rest, dishName, wanted: rest })
   return packs
 }
 

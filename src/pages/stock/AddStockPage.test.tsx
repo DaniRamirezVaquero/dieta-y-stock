@@ -139,8 +139,8 @@ describe('AddStockPage', () => {
     const POLLO = { ...FOODS.pollo, store: 'butcher' as const, location: 'freezer' as const }
     const PROPOSAL = {
       packs: [
-        { mealDate: '2026-12-22', meal: 'lunch' as const, cut: 'en filetes', grams: 350, dishName: 'Lentejas con pollo' },
-        { mealDate: '2026-12-23', meal: 'dinner' as const, cut: null, grams: 400, dishName: 'Fajitas de pollo' },
+        { mealDate: '2026-12-22', meal: 'lunch' as const, cut: 'en filetes', grams: 350, wanted: 350, dishName: 'Lentejas con pollo' },
+        { mealDate: '2026-12-23', meal: 'dinner' as const, cut: null, grams: 400, wanted: 400, dishName: 'Fajitas de pollo' },
       ],
       leftover: 250,
     }
@@ -157,19 +157,15 @@ describe('AddStockPage', () => {
     it('propone un paquete por comida con los gramos comprados y sin textos de rendimiento', async () => {
       await chooseButcherFood()
 
-      expect(mocks.proposePacks).toHaveBeenLastCalledWith(expect.objectContaining({ foodId: POLLO.id, quantity: 1000 }))
-      expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveTextContent('3 paquetes (nº 1–3) · confirma los pesos')
-      await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
+      expect(mocks.proposePacks).toHaveBeenCalledWith(expect.objectContaining({ foodId: POLLO.id, quantity: 1000 }))
+      expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveTextContent('2 paquetes y sobrante (nº 1–3)')
       expect(screen.getByText('Lentejas con pollo')).toBeInTheDocument()
       expect(screen.getByText('Almuerzo · mar 22 · en filetes')).toBeInTheDocument()
       expect(screen.getByText('Fajitas de pollo')).toBeInTheDocument()
       expect(screen.getByText('Cena · mié 23')).toBeInTheDocument()
-      // 250 g son demasiado para repartirlos: paquete «Restos» hecho, sin «Quitar».
-      expect(screen.getByText('Restos')).toBeInTheDocument()
-      expect(pesoDe(3)).toHaveValue('250')
-      expect(screen.getByText('Sobraban 250 g: demasiado para repartirlos.')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Quitar' })).toBeNull()
-      expect(screen.queryByText('Todo repartido')).toBeNull()
+      await waitFor(() => expect(screen.getByTestId('sobrante')).toHaveTextContent('250 g'))
+      // Demasiado para repartirlo: no se ofrece.
+      expect(screen.queryByRole('button', { name: 'Repartirlo en los paquetes' })).toBeNull()
     })
 
     it('numera con los huecos libres del congelador', async () => {
@@ -181,121 +177,71 @@ describe('AddStockPage', () => {
       expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveTextContent('(nº 2–4)')
     })
 
-    it('guarda con los paquetes tal cual (sin confirmar) y con el peso que se haya cambiado', async () => {
-      await chooseButcherFood()
-      await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
-      await userEvent.clear(pesoDe(2))
-      await userEvent.type(pesoDe(2), '388')
-
-      expect(screen.getByText('era 400 g')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveTextContent('1 pesado distinto')
-      await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
-
-      expect(mocks.addStock).toHaveBeenCalledWith(
-        'h1',
-        expect.objectContaining({
-          kind: 'entry',
-          quantity: 1000,
-          location: 'freezer',
-          packs: [
-            { grams: 350, mealDate: '2026-12-22', meal: 'lunch', cut: 'en filetes' },
-            { grams: 388, mealDate: '2026-12-23', meal: 'dinner', cut: null },
-            { grams: 262, mealDate: null, meal: null, cut: 'Restos' },
-          ],
-        }),
-      )
-    })
-
-    it('la flecha del campo vuelve al peso propuesto', async () => {
-      await chooseButcherFood()
-      await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
-      await userEvent.clear(pesoDe(1))
-      await userEvent.type(pesoDe(1), '300')
-
-      await userEvent.click(screen.getByRole('button', { name: 'Volver al peso propuesto, 350 g' }))
-
-      expect(pesoDe(1)).toHaveValue('350')
-      expect(screen.queryByText(/^era /)).toBeNull()
-    })
-
-    async function openWith(quantity: string) {
-      await chooseButcherFood(quantity)
-      // Si sobra poco se despliega sola, para que la pregunta se vea.
-      const fold = screen.getByRole('button', { name: /Paquetes/ })
-      if (fold.getAttribute('aria-expanded') === 'false') await userEvent.click(fold)
-    }
     const savedPacks = async () => {
       await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
       return mocks.addStock.mock.calls.at(-1)?.[1].packs
     }
+    const cantidad = () => screen.getByLabelText('Cantidad')
+    const writePack = async (no: number, grams: string) => {
+      await userEvent.clear(pesoDe(no))
+      await userEvent.type(pesoDe(no), grams)
+      await userEvent.tab()
+    }
 
-    it('con poco de sobra la fila se despliega sola', async () => {
-      await chooseButcherFood('810')
-      expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveAttribute('aria-expanded', 'true')
+    it('guarda con los paquetes tal cual (sin confirmar) y con el peso que se haya cambiado', async () => {
+      await chooseButcherFood()
+      await writePack(2, '388')
+
+      expect(await savedPacks()).toEqual([
+        { grams: 350, mealDate: '2026-12-22', meal: 'lunch', cut: 'en filetes' },
+        { grams: 388, mealDate: '2026-12-23', meal: 'dinner', cut: null },
+        { grams: 262, mealDate: null, meal: null, cut: 'Sobrante' },
+      ])
     })
 
-    it('con poco de sobra pregunta, reparte en proporción y se puede deshacer', async () => {
-      await openWith('810')
-      expect(screen.getByRole('group', { name: '¿Qué haces con ellos?' })).toHaveTextContent('Sobran 60 g.')
-
-      await userEvent.click(screen.getByRole('button', { name: 'Repartirlos' }))
-      expect(screen.getByText('60 g repartidos.')).toHaveAttribute('role', 'status')
-      expect(screen.getByText('60 g repartidos.')).toBeInTheDocument()
-      expect(pesoDe(1)).toHaveValue('378')
-      expect(pesoDe(2)).toHaveValue('432')
-      expect(screen.queryByText('Todo repartido')).toBeNull()
+    it('con poco de sobra ofrece repartirlo en proporción y se puede deshacer', async () => {
+      await chooseButcherFood('810')
+      await userEvent.click(screen.getByRole('button', { name: 'Repartirlo en los paquetes' }))
+      expect(screen.getByText('60 g repartidos entre los paquetes.')).toBeInTheDocument()
+      await waitFor(() => expect(pesoDe(1)).toHaveValue('378'))
+      await waitFor(() => expect(pesoDe(2)).toHaveValue('432'))
 
       await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
-      expect(pesoDe(1)).toHaveValue('350')
-      expect(screen.getByRole('group', { name: '¿Qué haces con ellos?' })).toBeInTheDocument()
+      await waitFor(() => expect(pesoDe(1)).toHaveValue('350'))
     })
 
-    it('«Paquete de restos» lo crea, se puede quitar y la confirmación se va al cambiar algo', async () => {
-      await openWith('810')
-      await userEvent.click(screen.getByRole('button', { name: 'Paquete de restos' }))
-      expect(screen.getByText('60 g en su paquete.')).toBeInTheDocument()
-      expect(pesoDe(3)).toHaveValue('60')
-
-      await userEvent.click(screen.getByRole('button', { name: 'Quitar' }))
-      expect(screen.queryByText('60 g en su paquete.')).toBeNull()
-      expect(screen.getByRole('group', { name: '¿Qué haces con ellos?' })).toBeInTheDocument()
-      expect(await savedPacks()).toContainEqual({ grams: 60, mealDate: null, meal: null, cut: 'Restos' })
-    })
-
-    it('con 1 g de sobra lo dice en singular', async () => {
-      await openWith('751')
-      expect(screen.getByRole('group', { name: '¿Qué haces con él?' })).toHaveTextContent('Sobra 1 g.')
-      await userEvent.click(screen.getByRole('button', { name: 'Repartirlo' }))
-      expect(screen.getByText('1 g repartido.')).toBeInTheDocument()
-    })
-
-    it('escribir a medias el peso de otro paquete no deja fijado el «Restos» calculado', async () => {
-      await openWith('1000')
-      await userEvent.clear(pesoDe(1))
-      await userEvent.type(pesoDe(1), '350')
-      expect(pesoDe(3)).toHaveValue('250')
-      expect(await savedPacks()).toHaveLength(3)
-    })
-
-    it('el peso del «Restos» calculado se puede cambiar y se conserva', async () => {
-      await openWith('1000')
-      await userEvent.clear(pesoDe(3))
-      await userEvent.type(pesoDe(3), '30')
-      expect(pesoDe(3)).toHaveValue('30')
-      expect(screen.getByRole('group', { name: '¿Qué haces con ellos?' })).toHaveTextContent('Sobran 220 g.')
-    })
-
-    it('avisa en rojo si los paquetes pesan más de lo comprado y no guarda', async () => {
+    it('un paquete a cero se queda en la lista y no se guarda', async () => {
       await chooseButcherFood()
-      await userEvent.click(screen.getByRole('button', { name: /Paquetes/ }))
-      await userEvent.clear(pesoDe(1))
-      await userEvent.type(pesoDe(1), '700')
+      await writePack(1, '0')
 
-      expect(screen.getByText('Pesan 100 g más de lo comprado')).toBeInTheDocument()
-      await userEvent.click(screen.getByRole('button', { name: 'Añadir' }))
+      expect(screen.getByLabelText('Peso del paquete: Lentejas con pollo, gramos')).toHaveValue('0')
+      expect(await savedPacks()).toEqual([
+        { grams: 400, mealDate: '2026-12-23', meal: 'dinner', cut: null },
+        { grams: 600, mealDate: null, meal: null, cut: 'Sobrante' },
+      ])
+    })
 
-      expect(mocks.addStock).not.toHaveBeenCalled()
-      expect(screen.getByText('Revisa los pesos de los paquetes.')).toBeInTheDocument()
+    it('corregir la cantidad conserva lo editado, recorta al salir y deshacer la devuelve', async () => {
+      await chooseButcherFood()
+      await writePack(1, '300')
+      await userEvent.clear(cantidad())
+      await userEvent.type(cantidad(), '600')
+      await userEvent.tab()
+
+      expect(screen.getByText('No llega para todo: se recorta el paquete del miércoles.')).toBeInTheDocument()
+      expect(screen.getByText('Recortado, era 400 g')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+      expect(cantidad()).toHaveValue('1000')
+      await waitFor(() => expect(pesoDe(2)).toHaveValue('400'))
+      expect(pesoDe(1)).toHaveValue('300')
+    })
+
+    it('cambiar de sitio descarta lo editado', async () => {
+      await chooseButcherFood()
+      await writePack(1, '300')
+      await userEvent.click(screen.getByRole('button', { name: 'Nevera' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Congelador' }))
+      expect(pesoDe(1)).toHaveValue('350')
     })
 
     it('no saca paquetes si no va al congelador, si está abierto o si no es de la carnicería', async () => {

@@ -28,7 +28,7 @@ import {
 } from '@/lib/foods'
 import { focusInvalid } from '@/lib/forms'
 import { todayISO } from '@/lib/dates'
-import { draftsToSave, freeNumbers, packsAreValid, toPackInputs } from '@/lib/packDraft'
+import { draftsToSave, freeNumbers, toPackInputs } from '@/lib/packDraft'
 import { proposePacks } from '@/lib/packProposal'
 import type { FoodPrefill } from '@/lib/productDraft'
 import type { SearchOption } from '@/lib/optionSearch'
@@ -59,7 +59,6 @@ const GRAMS = 'g'
 const PACK = '__pack__'
 const NOT_CHOSEN = ''
 const PACKS_KEY = 'add'
-const CHECK_PACKS = 'Revisa los pesos de los paquetes.'
 // Aquí solo se crea un alimento a la vez: una clave fija basta para ligar lo guardado a lo escrito.
 const STOCK_FOOD_KEY = 'stock'
 const STAPLE_NOT_STOCKED = 'Los básicos de despensa no van al stock.'
@@ -153,14 +152,22 @@ export function AddStockPage() {
   const withPacks = kind === 'food' && !presenceOnly && !opened && location === 'freezer' && food?.store === 'butcher'
   const typedGrams = parseDecimal(quantity)
   const boughtGrams = withPacks && typedGrams !== null && typedGrams > 0 ? gramsOf(typedGrams) : 0
-  const proposed =
-    withPacks && data && food && needs && boughtGrams > 0
-      ? proposePacks({ needs, catalog: { foods: data.foods, dishes: data.dishes }, foodId: food.id, purchaseDate: today, quantity: boughtGrams }).packs
+  const propose = (grams: number) =>
+    withPacks && data && food && needs && grams > 0
+      ? proposePacks({ needs, catalog: { foods: data.foods, dishes: data.dishes }, foodId: food.id, purchaseDate: today, quantity: grams }).packs
       : []
-  const { draftsOf, setDrafts } = usePackDraft({ [PACKS_KEY]: proposed })
-  const packDrafts = draftsOf(PACKS_KEY)
-  const [revealPacks, setRevealPacks] = useState(0)
-  const packNumbers = freeNumbers((data?.items ?? []).flatMap((item) => (item.pack ? [item.pack.no] : [])), draftsToSave(packDrafts, boughtGrams).length)
+  // Lo editado de los paquetes se mantiene al corregir la cantidad (#287): lo identifica lo que piden las comidas.
+  const { viewOf, actionsOf, setTotal, undo, discard } = usePackDraft(
+    { [PACKS_KEY]: propose(boughtGrams) },
+    { [PACKS_KEY]: propose(Number.MAX_SAFE_INTEGER) },
+  )
+  const packView = viewOf(PACKS_KEY, boughtGrams, boughtGrams)
+  const hasPacks = withPacks && boughtGrams > 0 && packView.drafts.length > 0
+  const packNumbers = freeNumbers(
+    (data?.items ?? []).flatMap((item) => (item.pack ? [item.pack.no] : [])),
+    draftsToSave(packView.drafts, boughtGrams).length,
+  )
+  const packActions = actionsOf(PACKS_KEY, boughtGrams, boughtGrams)
   const invalid = (field: FormField) => (error?.field === field ? errorId : undefined)
   // El mensaje va justo debajo del campo que falla.
   const fieldError = (field: FormField) =>
@@ -207,6 +214,7 @@ export function AddStockPage() {
   }
 
   function selectFood(id: string, chosen: Food | undefined) {
+    discard(PACKS_KEY)
     setFoodId(id)
     const next = defaultUnitFor(chosen)
     setUnit(next)
@@ -301,12 +309,7 @@ export function AddStockPage() {
       const grams = gramsOf(typed)
       if (grams <= 0) return fail('Pon una cantidad mayor que 0.', 'quantity')
       if (grams > MAX_GRAMS) return fail('Esa cantidad es demasiado grande.', 'quantity')
-      const packs = withPacks && packDrafts.length > 0 ? packDrafts : null
-      if (packs && !packsAreValid(packs, grams)) {
-        setRevealPacks((now) => now + 1)
-        setError({ message: CHECK_PACKS })
-        return
-      }
+      const packs = hasPacks ? toPackInputs(draftsToSave(packView.drafts, grams)) : null
       if (opened && openedOn && openedOn > todayISO()) return fail('Esa fecha aún no ha llegado.', 'openedOn')
       if (opened && openedOn && openedOn < todayISO() && !isLooseFood(food)) backdated = openedOn
       request = () =>
@@ -316,7 +319,7 @@ export function AddStockPage() {
           quantity: grams,
           location,
           opened,
-          ...(packs ? { packs: toPackInputs(draftsToSave(packs, grams)) } : {}),
+          ...(packs ? { packs } : {}),
         })
     } else {
       if (dishId === NOT_CHOSEN) return fail('Elige un plato.', 'dish')
@@ -442,6 +445,8 @@ export function AddStockPage() {
                         onChange={(event) => typeQuantity(event.target.value)}
                         // Lo prellenado queda seleccionado: escribir lo sustituye.
                         onFocus={(event) => prefilled && event.target.select()}
+                        // Al salir, la cantidad corregida se aplica a los paquetes ya editados.
+                        onBlur={() => hasPacks && setTotal(PACKS_KEY, boughtGrams, boughtGrams)}
                       />
                     </div>
                     <div className="w-32 shrink-0">
@@ -487,15 +492,21 @@ export function AddStockPage() {
                 onChange={(next) => {
                   setLocation(next)
                   setLocationTouched(true)
+                  if (next !== location) discard(PACKS_KEY)
                 }}
               />
-              {withPacks && packDrafts.length > 0 && (
+              {hasPacks && (
                 <PacksFold
-                  drafts={packDrafts}
+                  view={packView}
                   numbers={packNumbers}
-                  bought={boughtGrams}
-                  reveal={revealPacks}
-                  onChange={(next) => setDrafts(PACKS_KEY, next)}
+                  actions={{
+                    ...packActions,
+                    // Aquí el total es el campo de cantidad: deshacer también lo devuelve.
+                    undo: () => {
+                      const previous = undo(PACKS_KEY)
+                      if (previous !== null && previous !== boughtGrams) typeQuantity(String(Math.round((previous / gramsOf(1)) * 100) / 100))
+                    },
+                  }}
                 />
               )}
               {kind === 'food' && !isLooseFood(food) && <CheckboxRow label="Ya está abierto" checked={opened} onChange={setOpened} />}

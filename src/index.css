@@ -459,6 +459,11 @@
   );
 }
 
+/* Sobrante de una compra (#287): rayado, para distinguirlo de los paquetes. */
+@utility bar-spare {
+  background: repeating-linear-gradient(135deg, var(--primary) 0 3px, transparent 3px 7px);
+}
+
 /* Jerarquía tipográfica de DESIGN.md */
 @utility text-display {
   font-size: 26px;

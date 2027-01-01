@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { ChevronDown, TriangleAlert } from 'lucide-react'
-import { CrossfadeText } from '@/components/CrossfadeText'
+import { SwapContent } from '@/components/SwapContent'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { STRUCK } from './struck'
@@ -40,7 +40,7 @@ export function MealToggle({ expanded, label, isNow, title, titleId, struck = fa
         </span>
         {title !== null && (
           <h2 id={headingId} className={cn('min-w-0 text-body font-[650] break-words', struck && STRUCK)}>
-            <CrossfadeText text={title} />
+            <SwapContent swapKey={title}>{title}</SwapContent>
           </h2>
         )}
         {missingBadge && (

@@ -17,10 +17,9 @@ const entry: MenuEntry = { meal: 'breakfast', diet: summary('d', '2026-11-02'), 
 
 const setup = (extra: Partial<ComponentProps<typeof MealSwitch>> = {}) => {
   const onChanged = vi.fn()
-  render(
+  const element = (shown: ComponentProps<typeof MealSwitch>['shown']) => (
     <MealSwitch
       entry={entry}
-      shown={A}
       defaultOption={A}
       date="2026-11-02"
       householdId="h1"
@@ -29,10 +28,16 @@ const setup = (extra: Partial<ComponentProps<typeof MealSwitch>> = {}) => {
       batches={[]}
       onChanged={onChanged}
       {...extra}
-    />,
+      shown={shown}
+    />
   )
-  return { user: userEvent.setup(), onChanged }
+  const { rerender } = render(element(extra.shown ?? A))
+  // Llega el día recargado con esa opción.
+  const reloaded = (shown: ComponentProps<typeof MealSwitch>['shown']) => rerender(element(shown))
+  return { user: userEvent.setup(), onChanged, reloaded }
 }
+const button = () => screen.getByRole('button', { name: 'Cambiar desayuno' })
+const option_ = (name: string) => screen.getByRole('button', { name })
 
 beforeEach(() => {
   mocks.savePlan.mockReset().mockResolvedValue({ data: null, error: null })
@@ -49,13 +54,35 @@ describe('MealSwitch', () => {
     expect(screen.getByRole('button', { name: 'Avena' })).toHaveAttribute('aria-pressed', 'true')
   })
   it('en «Casa» guarda la elegida para la casa y recarga', async () => {
-    const { user, onChanged } = setup()
-    await user.click(screen.getByRole('button', { name: 'Cambiar desayuno' }))
-    await user.click(screen.getByRole('button', { name: 'Tostadas' }))
+    const { user, onChanged, reloaded } = setup()
+    await user.click(button())
+    await user.click(option_('Tostadas'))
     expect(mocks.savePlan).toHaveBeenCalledWith('h1', [{ date: '2026-11-02', meal: 'breakfast', optionId: 'b' }], [])
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(screen.getByRole('button', { name: 'Cambiar desayuno' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('button', { name: 'Cambiar desayuno' })).toHaveFocus()
+    // Hasta que llega el día, la lista sigue abierta con lo elegido marcado.
+    expect(button()).toHaveAttribute('aria-expanded', 'true')
+    expect(option_('Tostadas')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('group', { name: 'Desayuno de hoy' })).toHaveAttribute('aria-busy', 'true')
+    reloaded(B)
+    await waitFor(() => expect(button()).toHaveAttribute('aria-expanded', 'false'))
+    expect(button()).toHaveFocus()
+  })
+  it('lo elegido se marca sin esperar al servidor y el último toque es el que queda', async () => {
+    let first: (value: unknown) => void = () => {}
+    mocks.savePlan.mockImplementationOnce(() => new Promise((resolve) => (first = resolve)))
+    const { user, onChanged, reloaded } = setup()
+    await user.click(button())
+    await user.click(option_('Tostadas'))
+    expect(option_('Tostadas')).toHaveAttribute('aria-pressed', 'true')
+    expect(option_('Avena')).toHaveAttribute('aria-pressed', 'false')
+    await user.click(option_('Avena'))
+    expect(option_('Avena')).toHaveAttribute('aria-pressed', 'true')
+    first({ data: null, error: null })
+    await waitFor(() => expect(mocks.savePlan).toHaveBeenCalledTimes(2))
+    expect(mocks.savePlan).toHaveBeenLastCalledWith('h1', [{ date: '2026-11-02', meal: 'breakfast', optionId: null }], [])
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    reloaded(A)
+    await waitFor(() => expect(button()).toHaveAttribute('aria-expanded', 'false'))
   })
   it('elegir la del turno guarda null', async () => {
     const { user } = setup({ shown: B })
@@ -85,6 +112,8 @@ describe('MealSwitch', () => {
     await user.click(screen.getByRole('button', { name: 'Cambiar desayuno' }))
     await user.click(screen.getByRole('button', { name: 'Tostadas' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar.')
+    expect(option_('Avena')).toHaveAttribute('aria-pressed', 'true')
+    expect(option_('Tostadas')).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: 'Cambiar desayuno' })).toHaveAttribute('aria-expanded', 'true')
     expect(onChanged).not.toHaveBeenCalled()
   })

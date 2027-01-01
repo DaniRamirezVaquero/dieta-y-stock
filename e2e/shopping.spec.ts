@@ -28,26 +28,27 @@ const firstRowName = (page: Page, title: string, index = 0) =>
     .nth(index)
     .evaluate((input) => input.closest('li')?.querySelector('.font-\\[650\\]')?.textContent ?? '')
 
-// Las acciones están tapadas por la fila hasta deslizar; al llegar con el foco, la fila se abre sola.
+// La cantidad, con su flecha, abre el ajuste de la fila.
 async function openAdjust(page: Page, name: string) {
-  const adjust = page.getByRole('button', { name: `Ajustar ${name}`, exact: true })
-  await adjust.focus()
-  await adjust.click()
+  await page.getByRole('button', { name: `Cambiar la cantidad de ${name}`, exact: true }).click()
 }
 
-// Desliza la fila hacia la izquierda con el dedo: eventos táctiles de verdad (con el ratón no se ve lo que hace el
+// Arrastra un dedo sobre el nombre de la fila con eventos táctiles de verdad (con el ratón no se ve lo que hace el
 // navegador con el gesto).
-async function swipeLeft(page: Page, name: string) {
-  const front = page.locator('[data-swipe-front]').filter({ has: page.getByTitle(name, { exact: true }) })
-  await front.scrollIntoViewIfNeeded()
-  const box = await front.getByTitle(name, { exact: true }).boundingBox()
+async function drag(page: Page, name: string, dx: number, dy: number) {
+  const title = page.getByTitle(name, { exact: true })
+  await title.scrollIntoViewIfNeeded()
+  const box = await title.boundingBox()
   if (!box) throw new Error(`La fila de ${name} no está a la vista`)
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
   const cdp = await page.context().newCDPSession(page)
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y }] })
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', step = 0) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: x + (dx * step) / 8, y: y + (dy * step) / 8 }],
+    })
   await touch('touchStart')
-  for (let step = 1; step <= 8; step++) await touch('touchMove', -step * 18)
+  for (let step = 1; step <= 8; step++) await touch('touchMove', step)
   await touch('touchEnd')
   await cdp.detach()
 }
@@ -175,19 +176,18 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Comprar más' })).toHaveCount(0)
 
-  // 7. El editor: otro sitio y otra cantidad
+  // 7. El editor: comprar desde él, sin preguntar el sitio
   const mercadona = (await store(page, 'Mercadona').count()) > 0 ? 'Mercadona' : 'Frutería'
   const other = await firstRowName(page, mercadona)
   const pendingInStore = await store(page, mercadona).getByRole('checkbox').count()
-  // Deslizar descubre las acciones y no marca nada.
-  await swipeLeft(page, other)
+  // Arrastrar en horizontal o en vertical sobre una fila no marca nada.
+  await drag(page, other, -160, 0)
+  await drag(page, other, 0, -120)
   await expect(page.getByRole('checkbox', { name: new RegExp(other) })).not.toBeChecked()
-  await takeShots(page, 'compra-deslizada', scheme)
-  // Un solo toque basta (el navegador se comía el primero tras deslizar).
-  await page.getByRole('button', { name: `Ajustar ${other}`, exact: true }).tap()
+  await openAdjust(page, other)
   await expect(page.getByRole('button', { name: 'Comprado', exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Dónde lo guardas' })).toHaveCount(0)
   await takeShots(page, 'compra-editor', scheme)
-  await page.getByRole('button', { name: 'Congelador' }).click()
   // Si la fila va «a gusto» el editor abre vacío (issue 305): la cantidad la pone quien compra.
   const editorQuantity = page.getByLabel('Cantidad', { exact: true })
   if ((await editorQuantity.inputValue()) === '') await editorQuantity.fill('500')
@@ -198,8 +198,6 @@ test('compra: lista por tienda, marcar, recargar, desmarcar, compra tocada y edi
   await expect(boughtGroup(page).getByRole('listitem').filter({ hasText: other }).getByRole('checkbox')).toBeChecked()
   if (pendingInStore > 1) await expect(store(page, mercadona).getByText(`faltan ${pendingInStore - 1}`)).toBeVisible()
   else await expect(page.getByRole('heading', { name: mercadona, exact: true })).toHaveCount(0)
-  await page.goto('/stock?sitio=freezer')
-  await expect(page.getByText(other).first()).toBeVisible()
 
   // 8. «Ya lo tienes en casa»: lo que ya hay en el stock sale de la lista
   await page.goto(`/compra?semana=${currentMonday()}`)
@@ -351,9 +349,8 @@ test('compra: se añade comida a mano desde el «+», se arrastra y se quita o s
   await sheet.getByRole('button', { name: 'Cerrar' }).click()
 
   const naranja = page.getByRole('checkbox', { name: /Naranja/ }).locator('xpath=ancestor::li')
-  const why = page.getByRole('button', { name: 'Por qué esa cantidad de Naranja', exact: true })
-  await why.focus()
-  await why.click()
+  await openAdjust(page, 'Naranja')
+  await naranja.getByRole('button', { name: /^Por qué / }).click()
   await expect(naranja.getByText('Añadido a mano')).toBeVisible()
   await takeShots(page, 'compra-extra-fila', scheme)
 

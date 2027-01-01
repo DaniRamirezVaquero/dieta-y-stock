@@ -58,6 +58,7 @@ import { PlanLoadError } from '../plan/PlanLoadError'
 import { AddSheet, type AddStart } from './add/AddSheet'
 import { EMPTY_AMOUNT, newFoodGrams, type NewFoodAmount } from './newFoodAmount'
 import { NewFoodAmountField } from './NewFoodAmountField'
+import { FoldAway } from './FoldAway'
 import { ShoppingRow, type RowError, type RowPanel } from './ShoppingRow'
 import { useDeferredRemoval } from './useDeferredRemoval'
 import { useShoppingNewFood, type OnCreateFood } from './useShoppingNewFood'
@@ -459,12 +460,14 @@ export function ShoppingPage() {
     openAdd({ kind: 'search', notice: `«${food.name} · ${pending.label}» está en la lista.` })
   }
 
-  async function refreshStock(): Promise<boolean> {
+  // `onApply` corre a la vez que el stock nuevo se pinta: para animar lo que aparece con él.
+  async function refreshStock(onApply?: () => void): Promise<boolean> {
     if (!householdId || !statics) return true
     const load = ++stockLoadRef.current
     const { data, error } = await loadShoppingStock(householdId, statics.range.mondays)
     if (load !== stockLoadRef.current) return true
     if (data) {
+      onApply?.()
       setStockState({ ...data, monday, scope })
       return true
     }
@@ -608,28 +611,28 @@ export function ShoppingPage() {
     }
   }
 
-  // Pasada la espera, la fila se pliega, baja a «Comprado» y se avisa (con «Deshacer»). Cada paso sustituye al
-  // temporizador anterior, así que cancelar en cualquier punto corta la cadena.
-  function startSettleTimer(row: Row) {
+  // La fila marcada se pliega y baja a «Comprado», y se avisa. Cada paso sustituye al temporizador anterior, así que
+  // cancelar en cualquier punto corta la cadena.
+  function leaveRow(row: Row, next: string | null = null) {
     const key = rowKey(row)
+    setLeaving((now) => [...now, key])
     settleTimers.current.set(
       key,
       setTimeout(() => {
-        setLeaving((now) => [...now, key])
-        settleTimers.current.set(
-          key,
-          setTimeout(() => {
-            settleTimers.current.delete(key)
-            focusAfterMove.current = neighbourCheckbox(key)
-            focusFromRow.current = key
-            setSettling(without(key))
-            setLeaving(without(key))
-            markEntering(key)
-            setAnnouncement(`${row.name}, comprado.`)
-          }, LEAVE_MS),
-        )
-      }, SETTLE_MS),
+        settleTimers.current.delete(key)
+        focusAfterMove.current = next ?? neighbourCheckbox(key)
+        focusFromRow.current = key
+        setSettling(without(key))
+        setLeaving(without(key))
+        markEntering(key)
+        setAnnouncement(`${row.name}, comprado.`)
+      }, LEAVE_MS),
     )
+  }
+
+  // Pasada la espera, la fila se va de su tienda.
+  function startSettleTimer(row: Row) {
+    settleTimers.current.set(rowKey(row), setTimeout(() => leaveRow(row), SETTLE_MS))
   }
 
   // Dónde entra lo que se compra: con lo que ya hay de ese alimento (issue 307).
@@ -646,9 +649,9 @@ export function ShoppingPage() {
       focusAfterMove.current = key
       setNotice(null)
       setAnnouncement(wasSettling ? '' : `${row.name} vuelve a la lista.`)
-      if (await unbuy(row)) {
-        if (!wasSettling) markEntering(key)
-      } else {
+      // La fila vuelve a su tienda al momento: su hueco se abre desde ya.
+      if (!wasSettling) markEntering(key)
+      if (!(await unbuy(row))) {
         // El error de la fila está en «Comprado»: se abre para que se vea.
         setAnnouncement('')
         setBoughtOpen(true)
@@ -661,24 +664,32 @@ export function ShoppingPage() {
       setOpenPanel({ key, panel: 'edit' })
       return
     }
+    setOpenPanel((now) => (now?.key === key ? null : now))
     // La fila se queda en su sitio, marcada, hasta que pasa la espera.
     setSettling((now) => [...now, key])
     if (await buy(row, row.toBuy?.grams ?? 0, placeOf(food))) startSettleTimer(row)
     else cancelSettling(key)
   }
 
-  // Compra desde el editor de la fila: no se mueve hasta que guarda, para no perder lo escrito si falla.
-  async function buyFromEditor(row: Row, grams: number, location: StorageLocation): Promise<boolean> {
+  // Compra desde el editor de la fila: no se mueve hasta que guarda, para no perder lo escrito si falla. Si con eso
+  // queda comprada, se pliega y baja como al marcarla.
+  async function buyFromEditor(row: Row, grams: number): Promise<boolean> {
     const key = rowKey(row)
+    const food = foods.get(row.foodId)
+    if (!food || busyRef.current.has(key)) return false
     const next = neighbourCheckbox(key)
-    setHeldRows((now) => [...now, key])
+    const completes = !row.checked && !row.presence && row.toBuy !== null && grams >= row.toBuy.grams
+    const hold = completes ? setSettling : setHeldRows
+    hold((now) => [...now, key])
     let done = false
     try {
-      done = await buy(row, grams, location)
+      done = await buy(row, grams, placeOf(food))
     } finally {
-      setHeldRows((now) => now.filter((id) => id !== key))
+      if (!completes) setHeldRows(without(key))
+      else if (done) leaveRow(row, next)
+      else cancelSettling(key)
     }
-    if (done) {
+    if (done && !completes) {
       focusAfterMove.current = next
       setAnnouncement(`${row.name}, comprado.`)
     }
@@ -708,7 +719,9 @@ export function ShoppingPage() {
 
   function undoRemoval() {
     const item = removal.undo()
-    if (item) focusAfterMove.current = item.key
+    if (!item) return
+    focusAfterMove.current = item.key
+    markEntering(item.key)
   }
 
   // Quitar lo añadido a mano de un alimento: se borran sus extras hasta esta lista; lo que pida el plan sigue.
@@ -745,9 +758,13 @@ export function ShoppingPage() {
       if (error) return setRowError(key, { message: error.message, stockLink: false })
       focusAfterMove.current = next
       setNotice(null)
+      // Se pliega antes de salir de la lista. El aviso, con su «Deshacer», sale cuando ya se ha plegado.
+      setLeaving((now) => [...now, key])
+      await new Promise((resolve) => setTimeout(resolve, LEAVE_MS))
       setJustSkipped({ foodId: row.foodId, listWeek: row.listWeek, name: row.name })
       await refreshStock()
     } finally {
+      setLeaving(without(key))
       busyRef.current.delete(key)
       setBusy(key, false)
     }
@@ -764,7 +781,7 @@ export function ShoppingPage() {
       setJustSkipped((now) => (now && rowKey(now) === key ? null : now))
       if (error) return setNotice(error.message)
       focusAfterMove.current = key
-      await refreshStock()
+      await refreshStock(() => markEntering(key))
     } finally {
       busyRef.current.delete(key)
       setBusy(key, false)
@@ -836,7 +853,9 @@ export function ShoppingPage() {
     list.freshWeeks.reduce((sum, week) => sum + week.rows.length, 0)
   const nothingPending = pending.length === 0 && pendingWeeks.length === 0
   const personNames = new Map(statics.views.flatMap(({ view }) => view.people.map(({ member }) => [member.userId, member.displayName] as const)))
-  const renderRow = (row: Row, pendingGroup = true, withStore = !pendingGroup) => {
+  // Un grupo entero que se va o que llega: se anima él, no cada fila.
+  const allIn = (rows: readonly Row[], keys: readonly string[]) => rows.length > 0 && rows.every((row) => keys.includes(rowKey(row)))
+  const renderRow = (row: Row, pendingGroup = true, withStore = !pendingGroup, group: readonly Row[] = []) => {
     const food = foods.get(row.foodId)
     const key = rowKey(row)
     return food ? (
@@ -844,14 +863,13 @@ export function ShoppingPage() {
         key={key}
         row={row}
         food={food}
-        place={placeOf(food)}
         checked={isChecked(row)}
         busy={busyRows.includes(key)}
         marginPct={shownMargin}
         error={rowErrors[key] ?? null}
         pendingId={pendingGroup ? key : undefined}
-        leaving={leaving.includes(key)}
-        entering={entering.includes(key)}
+        leaving={leaving.includes(key) && !allIn(group, leaving)}
+        entering={entering.includes(key) && !allIn(group, entering)}
         storeLabel={withStore ? STORE_HEADING[row.store] : undefined}
         scope={scope}
         panel={openPanel?.key === key ? openPanel.panel : null}
@@ -867,7 +885,7 @@ export function ShoppingPage() {
         onSavePack={row.household ? undefined : (grams) => savePack(row.foodId, grams)}
         onCreateFood={createFromRow}
         onUseEquivalent={row.swap ? (use) => void setEquivalent(row.foodId, row.swap!, use, key) : undefined}
-        onBuy={(grams, location) => buyFromEditor(row, grams, location)}
+        onBuy={(grams) => buyFromEditor(row, grams)}
         personNames={personNames}
       />
     ) : null
@@ -1044,8 +1062,8 @@ export function ShoppingPage() {
           {pending.map((group) => {
             const folded = foldedStores.includes(group.store)
             return (
+              <FoldAway key={group.store} out={allIn(group.rows, leaving)} entering={allIn(group.rows, entering)} outClassName="-mb-3">
               <FoldSection
-                key={group.store}
                 id={`store-${group.store}`}
                 icon={<StoreIcon store={group.store} />}
                 title={STORE_HEADING[group.store]}
@@ -1063,23 +1081,28 @@ export function ShoppingPage() {
                 )}
                 {group.aisles ? (
                   group.aisles.map((aisle) => (
-                    <section key={aisle.id ?? 'other'} aria-label={aisle.name} className="pt-2 first:pt-1">
-                      <h3 className="px-3.5 text-label text-muted-foreground">{aisle.name}</h3>
-                      <ul className={ROW_LIST}>{aisle.rows.map((row) => renderRow(row))}</ul>
-                    </section>
+                    <FoldAway key={aisle.id ?? 'other'} out={allIn(aisle.rows, leaving) && !allIn(group.rows, leaving)} entering={allIn(aisle.rows, entering) && !allIn(group.rows, entering)}>
+                      <section aria-label={aisle.name} className="pt-2">
+                        <h3 className="px-3.5 text-label text-muted-foreground">{aisle.name}</h3>
+                        <ul className={ROW_LIST}>
+                          {aisle.rows.map((row) => renderRow(row, true, false, allIn(group.rows, leaving) || allIn(group.rows, entering) ? group.rows : aisle.rows))}
+                        </ul>
+                      </section>
+                    </FoldAway>
                   ))
                 ) : (
-                  <ul className={cn(ROW_LIST, 'pt-1')}>{group.rows.map((row) => renderRow(row))}</ul>
+                  <ul className={cn(ROW_LIST, 'pt-1')}>{group.rows.map((row) => renderRow(row, true, false, group.rows))}</ul>
                 )}
               </FoldSection>
+              </FoldAway>
             )
           })}
           {pendingWeeks.map((week) => {
             const folded = foldedWeeks.includes(week.monday)
             const range = formatDateRange(week.monday, addDays(week.monday, 6))
             return (
+              <FoldAway key={week.monday} out={allIn(week.rows, leaving)} entering={allIn(week.rows, entering)} outClassName="-mb-3">
               <FoldSection
-                key={week.monday}
                 id={`week-${week.monday}`}
                 icon={<CalendarDays className="size-5 shrink-0 text-primary" strokeWidth={1.9} aria-hidden />}
                 title={week.week ? `Compra de la semana ${week.week}` : `Compra del ${range}`}
@@ -1093,11 +1116,13 @@ export function ShoppingPage() {
                 <p className="px-3.5 pb-1 text-label font-normal text-muted-foreground">
                   <span className="tabular-nums">{range}</span> · se compra esa semana para que llegue fresco
                 </p>
-                <ul className={cn(ROW_LIST, 'pt-1')}>{week.rows.map((row) => renderRow(row, true, true))}</ul>
+                <ul className={cn(ROW_LIST, 'pt-1')}>{week.rows.map((row) => renderRow(row, true, true, week.rows))}</ul>
               </FoldSection>
+              </FoldAway>
             )
           })}
           {done.length > 0 && (
+            <FoldAway out={false} entering={allIn(done, entering)}>
             <FoldSection
               id="bought"
               icon={<ShoppingBasket className="size-5 shrink-0 text-primary" strokeWidth={1.9} aria-hidden />}
@@ -1106,8 +1131,9 @@ export function ShoppingPage() {
               open={boughtOpen}
               onToggle={() => setBoughtOpen((now) => !now)}
             >
-              <ul className={cn(ROW_LIST, 'pt-1')}>{done.map((row) => renderRow(row, false))}</ul>
+              <ul className={cn(ROW_LIST, 'pt-1')}>{done.map((row) => renderRow(row, false, true, done))}</ul>
             </FoldSection>
+            </FoldAway>
           )}
           {list.skipped.length > 0 && (
             <FoldSection

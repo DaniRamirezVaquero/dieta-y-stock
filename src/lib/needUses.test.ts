@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeUse, sortUses } from './needUses'
+import { describeUse, mealsSummary, sortUses } from './needUses'
 
 const use = { date: '2026-12-16', meal: 'lunch' as const, dishName: 'Pechuga a la plancha', grams: 350 }
 
@@ -30,5 +30,33 @@ describe('sortUses', () => {
       { ...use, dishName: 'A' },
     ])
     expect(sorted.map((entry) => entry.dishName)).toEqual(['A', 'C', 'B'])
+  })
+})
+
+describe('mealsSummary', () => {
+  // 2027-01-04 es lunes.
+  const today = '2027-01-04'
+  const use = (date: string, meal: 'lunch' | 'dinner', dishName: string | null = 'Plato') => ({ date, meal, dishName, grams: 100 })
+
+  it('no dice nada sin comidas', () => {
+    expect(mealsSummary([], today)).toBeNull()
+  })
+
+  it('una, dos y tres o más, en orden de fecha y sin repetir', () => {
+    expect(mealsSummary([use('2027-01-05', 'dinner')], today)).toBe('1 comida: mar cena')
+    expect(mealsSummary([use('2027-01-08', 'lunch'), use('2027-01-05', 'dinner'), use('2027-01-05', 'dinner', 'Otro')], today)).toBe(
+      '2 comidas: mar cena y vie almuerzo',
+    )
+    expect(
+      mealsSummary([use('2027-01-04', 'dinner'), use('2027-01-06', 'lunch'), use('2027-01-07', 'lunch'), use('2027-01-08', 'dinner')], today),
+    ).toBe('4 comidas: lun cena, mié almuerzo y 2 más')
+  })
+
+  it('dice que es batido si es la única', () => {
+    expect(mealsSummary([use('2027-01-05', 'lunch', null)], today)).toBe('1 comida: mar almuerzo (batido)')
+  })
+
+  it('a una semana o más lleva el día del mes', () => {
+    expect(mealsSummary([use('2027-01-12', 'dinner')], today)).toBe('1 comida: mar 12 cena')
   })
 })

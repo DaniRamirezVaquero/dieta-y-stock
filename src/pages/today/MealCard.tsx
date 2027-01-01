@@ -61,6 +61,8 @@ const allUneaten = (logs: MealLog[]): boolean =>
   ['away', 'unrecorded', 'skipped'].includes(logs[0]?.status) && logs.every((log) => log.status === logs[0].status)
 
 type MealCardProps = {
+  // Vuelve de estar quitada estando a la vista (issue 461).
+  restored?: boolean
   entry: MenuEntry
   // Menú de la casa del día: de ahí sale la parte del objetivo de una comida libre.
   menu: MenuEntry[]
@@ -107,6 +109,7 @@ type MealCardProps = {
 
 // Componente de firma «Comida»: la hora, el plato y, un panel debajo de otro, lo que le toca a cada persona.
 export function MealCard({
+  restored = false,
   entry,
   menu,
   people,
@@ -264,6 +267,7 @@ export function MealCard({
     finished ? 'bg-secondary dark:ring-1 dark:ring-border' : 'bg-card dark:ring-1 dark:ring-border',
     // Terminada va sin sombra; solo el anillo de «Ahora» se conserva.
     isNow ? 'shadow-ahora' : finished ? 'shadow-none' : 'shadow-recipiente',
+    restored && 'transition-colors duration-300 ease-out starting:bg-secondary motion-reduce:transition-none',
   )
   const unmarked = (
     <UnmarkedShakes
@@ -343,6 +347,7 @@ export function MealCard({
         isNow={isNow}
         title={mixed ? null : dish}
         struck={nobodyAte && !emptyNoPlan}
+        strikeMotion={restored ? 'out' : undefined}
         missingBadge={missingBadgeText(missing, catalog)}
         controls={bodyId}
         onToggle={toggle}
@@ -354,7 +359,11 @@ export function MealCard({
           {line}
         </p>
       ))}
-      {!open && showRows && <PersonRows rows={rows} mine={mine} />}
+      {!open && (
+        <Appear show={showRows} slow className="-mt-2.5" innerClassName="pt-2.5">
+          <PersonRows rows={rows} mine={mine} />
+        </Appear>
+      )}
       {!open && <MealNoticeBlock>{unmarked}</MealNoticeBlock>}
       {quickCollapsed && (
         <CollapsedActions

@@ -133,6 +133,27 @@ describe('TodayPage · aligerar un exceso', () => {
     expect(reduced.lines.length).toBeGreaterThan(0)
   })
 
+  it('aceptar y deshacer no desmontan el aviso ni el sitio de las comidas', async () => {
+    const before = excess(2600)
+    setup(before)
+    const button = await screen.findByRole('button', { name: /^Aligerar/ })
+    const notice = screen.getByText('Hay una propuesta para aligerar lo que queda.').parentElement!
+    const card = notice.querySelector('.rounded-card')
+    const snack = document.getElementById(`meal-${DAY}-snack`)!.parentElement
+    const after = accepted(before).data
+    mocks.fetchDayData.mockResolvedValue({ data: after, error: null })
+    await userEvent.click(button)
+    expect(await screen.findByText('Quitada')).toBeInTheDocument()
+    expect(document.getElementById(`meal-${DAY}-snack`)!.parentElement).toBe(snack)
+    expect(notice.querySelector('.rounded-card')).toBe(card)
+    mocks.fetchDayData.mockResolvedValue({ data: before, error: null })
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    await waitFor(() => expect(screen.queryByText('Quitada')).not.toBeInTheDocument())
+    expect(await screen.findByRole('button', { name: /^Aligerar/ })).toBeInTheDocument()
+    expect(notice.querySelector('.rounded-card')).toBe(card)
+    expect(document.getElementById(`meal-${DAY}-snack`)!.parentElement).toBe(snack)
+  })
+
   it('la merienda quitada se dice, sin «He comido esto»', async () => {
     const { compensation, data } = accepted(excess(2600))
     expect(compensation.meals.find((meal) => meal.meal === 'snack')?.dropped).toBe(true)

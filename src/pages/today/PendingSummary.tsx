@@ -1,6 +1,8 @@
 import { Beef, ChevronRight, ChevronUp, Flame, ListTodo, PackageSearch, ShoppingBasket, Snowflake, type LucideIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { Appear } from '@/components/Appear'
+import { useHeightTransition } from '@/components/useHeightTransition'
 import { scrollBehavior } from '@/components/motion'
 import { Notice } from '@/components/Notice'
 import type { Compensation } from '@/lib/compensation'
@@ -110,10 +112,16 @@ export function PendingSummary(props: Props) {
   const { today, meals, missing, thaw, warnings, offer = null, scraps, onLighten, onMeal, scope, userId, selfId } = props
   const [section, setSection] = useState<HTMLElement | null>(null)
   const past = useScrolledPast(section)
+  const list = useRef<HTMLElement | null>(null)
+  const listRef = useCallback((node: HTMLElement | null) => {
+    list.current = node
+    setSection(node)
+  }, [])
   // Si no se pueden cargar las comidas, la lista se queda con lo que ya se sabe (o no sale).
   const mealCount = meals.status === 'ready' ? pendingOf(meals.meals, userId).length : 0
   const notices = todayNotices({ thaw, missing, offer, warnings, mealCount, scraps, selfId, today, scope })
-  if (notices.length === 0) return null
+  // Al irse o llegar una fila (aceptar «Aligerar»), lo de debajo sube poco a poco (issue 461).
+  useHeightTransition(list, notices.map((notice) => notice.key).join('|'), 300)
 
   const up = () => {
     section?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
@@ -127,9 +135,10 @@ export function PendingSummary(props: Props) {
 
   return (
     <>
-      <StickyLine notices={notices} shown={past} onUp={up} />
+      {notices.length > 0 && <StickyLine notices={notices} shown={past} onUp={up} />}
+      <Appear show={notices.length > 0} slow shadow>
       <section
-        ref={setSection}
+        ref={listRef}
         aria-label="Avisos de hoy"
         className="scroll-mt-(--notice-top) overflow-hidden rounded-card bg-card text-card-foreground shadow-recipiente dark:ring-1 dark:ring-border"
       >
@@ -158,6 +167,7 @@ export function PendingSummary(props: Props) {
           </Link>
         )}
       </section>
+      </Appear>
     </>
   )
 }

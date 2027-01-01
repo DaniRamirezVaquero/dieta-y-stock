@@ -1,5 +1,5 @@
 import type { Food } from '@/lib/foods'
-import { MAX_GRAMS } from '@/lib/amountLimits'
+import { MAX_GRAMS, PERSON_MAX_GRAMS } from '@/lib/amountLimits'
 import { parseDecimal } from '@/lib/decimal'
 import { formatQuarter, parseAmount, roundToQuarter } from '@/lib/fractions'
 import type { ProposalLine } from '@/lib/mealConsumption'
@@ -43,6 +43,12 @@ export function gramsFromText(text: string, unit: FieldUnit | null): number | nu
   if (amount === null) return null
   const grams = Math.round(amount * (unit?.grams ?? 1) * 100) / 100
   return grams <= MAX_GRAMS ? grams : null
+}
+
+// Como `gramsFromText`, con el tope de lo que come una persona.
+export function personGrams(text: string, unit: FieldUnit | null): number | null {
+  const grams = gramsFromText(text, unit)
+  return grams !== null && grams <= PERSON_MAX_GRAMS ? grams : null
 }
 
 export function unitLabel(unit: FieldUnit | null, amount: number): string {

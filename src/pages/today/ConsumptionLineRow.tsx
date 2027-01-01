@@ -4,20 +4,21 @@ import { lowerFirst } from '@/lib/foodExclusionsView'
 import { formatDecimal } from '@/lib/decimal'
 import { forWhomText } from '@/lib/mealConfirmationText'
 import { allocationText } from '@/lib/mealAllocation'
-import { MAX_GRAMS, MAX_SERVINGS, quantityLabel, type ProposalLine } from '@/lib/mealConsumption'
+import { maxLineGrams, MAX_SERVINGS, quantityLabel, type ProposalLine } from '@/lib/mealConsumption'
 import { roundToQuarter } from '@/lib/fractions'
 import { lineAmount, unitLabel } from '@/lib/mealUnits'
 import { pluralizeUnit } from '@/lib/text'
 import { cn } from '@/lib/utils'
 import { AmountField } from './AmountField'
+import { BigAmountNote } from './BigAmountNote'
 import { RemovedNote, RowButtons, useRestoreFocus, type RowEdit } from './RowActions'
 import type { DayView } from './useDayPortions'
 import { useShownUnit } from './useShownUnit'
 
-const BAD_GRAMS = `De 0 a ${formatDecimal(MAX_GRAMS, 0)} g.`
+const badGrams = (line: ProposalLine) => `De 0 a ${formatDecimal(maxLineGrams(line), 0)} g.`
 const BAD_SERVINGS = `Raciones enteras, de 0 a ${MAX_SERVINGS}.`
 const badUnits = (line: ProposalLine) =>
-  `De 0 a ${formatDecimal(Math.floor(MAX_GRAMS / (line.fieldUnit?.grams ?? 1)), 0)} ${unitLabel(line.fieldUnit ?? null, 2)}.`
+  `De 0 a ${formatDecimal(Math.floor(maxLineGrams(line) / (line.fieldUnit?.grams ?? 1)), 0)} ${unitLabel(line.fieldUnit ?? null, 2)}.`
 const BY_EYE = 'A ojo: no resta del stock'
 
 type LineRowProps = {
@@ -97,9 +98,10 @@ export function LineRow(props: LineRowProps) {
         </span>
         {invalid && !readOnly && (
           <span id={errorId} className="text-label font-normal text-destructive">
-            {line.unit === 'servings' ? BAD_SERVINGS : unit ? badUnits(line) : BAD_GRAMS}
+            {line.unit === 'servings' ? BAD_SERVINGS : unit ? badUnits(line) : badGrams(line)}
           </span>
         )}
+        {!readOnly && !byEye && line.owner !== null && line.unit !== 'servings' && <BigAmountNote grams={quantity} />}
       </div>
       {readOnly ? null : edit ? <RowButtons name={label} edit={edit} /> : reserveEditSlot ? <span aria-hidden className="w-11 shrink-0" /> : null}
       <div className="ml-auto flex shrink-0 flex-col items-end gap-0.5">

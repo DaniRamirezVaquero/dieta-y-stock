@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Food } from '@/lib/foods'
-import { amountText, fieldUnit, gramsFromText, lineAmount } from './mealUnits'
+import { amountText, fieldUnit, gramsFromText, personGrams, lineAmount } from './mealUnits'
 
 function food(name: string, units: Food['units'], portionUnitId: string | null, purchaseUnitId: string | null = null): Food {
   return {
@@ -69,6 +69,12 @@ describe('unidades de los campos de comida', () => {
 
   it('rechaza cantidades que superan el máximo', () => {
     expect(gramsFromText('1000000', null)).toBeNull()
+  })
+
+  it('lo de una persona llega a 5.000 g y admite coma decimal', () => {
+    expect(personGrams('200,5', null)).toBe(200.5)
+    expect(personGrams('5000', null)).toBe(5000)
+    expect(personGrams('9999', null)).toBeNull()
   })
 
   it('lo propuesto en gramos y escrito en unidades da los mismos gramos', () => {

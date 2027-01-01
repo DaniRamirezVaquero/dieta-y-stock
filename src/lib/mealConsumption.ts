@@ -1,4 +1,4 @@
-import { MAX_GRAMS, MAX_SERVINGS } from '@/lib/amountLimits'
+import { MAX_GRAMS, MAX_SERVINGS, PERSON_MAX_GRAMS, SHARED_MAX_GRAMS } from '@/lib/amountLimits'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { fixedLines, type Catalog } from '@/lib/dayPortions'
 import { homePortions, mealGroups, personEntry, withoutShakeSwap, type DayView, type MealGroup } from '@/lib/dayView'
@@ -59,6 +59,9 @@ const WHOLE_UNIT_TOLERANCE = 0.005
 const SAME_GRAMS = 0.06
 
 export { MAX_GRAMS, MAX_SERVINGS }
+
+// El tope de una línea en gramos: la de una persona, o la de la olla (sin dueño).
+export const maxLineGrams = (line: { owner: string | null }): number => (line.owner === null ? SHARED_MAX_GRAMS : PERSON_MAX_GRAMS)
 
 // «g», «ración» o «raciones» según la cantidad.
 export function quantityLabel(line: ProposalLine, quantity = line.quantity): string {

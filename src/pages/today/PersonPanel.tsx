@@ -38,6 +38,8 @@ type Props = {
   option?: string
   state: PersonState
   kcal: number | null
+  // Con una cantidad mal escrita no se enseña ninguna cifra.
+  badAmount?: boolean
   // Quien mira (o la única persona de la casa).
   first: boolean
   // Con una sola persona la elección va en botones grandes con icono; con varias, en pastillas (arriba está la de todos).
@@ -60,7 +62,7 @@ type Props = {
 }
 
 // Cómo comió una persona: una tarjeta por persona, una debajo de otra (los campos no caben en media pantalla).
-export function PersonPanel({ item, option, state, kcal, first, alone = false, planless = false, compact = false, differs = false, onChange, away, other, fold, children }: Props) {
+export function PersonPanel({ item, option, state, kcal, badAmount = false, first, alone = false, planless = false, compact = false, differs = false, onChange, away, other, fold, children }: Props) {
   const name = item.member.displayName
   const [changing, setChanging] = useState(false)
   const options = choiceOptions(first, alone, planless)
@@ -77,7 +79,7 @@ export function PersonPanel({ item, option, state, kcal, first, alone = false, p
         <PersonDot name={name} person={item.person} />
       </span>
       <span className="flex shrink-0 items-center gap-2">
-        {state.choice !== 'skipped' && (state.choice !== 'other' || shownKcal !== null) && (
+        {!badAmount && state.choice !== 'skipped' && (state.choice !== 'other' || shownKcal !== null) && (
           <span className="shrink-0 text-label font-normal tabular-nums text-muted-foreground">
             {shownKcal === null ? (
               planless ? 'Sin cifras' : 'Sin objetivo'

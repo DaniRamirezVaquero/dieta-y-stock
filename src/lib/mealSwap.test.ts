@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Food } from '@/lib/foods'
 import { equivalentGrams, compensation, swapMacro } from '@/lib/mealSwap'
 import type { IngredientRole } from '@/lib/catalogLabels'
-import { MAX_GRAMS } from '@/lib/mealConsumption'
+import { PERSON_MAX_GRAMS } from '@/lib/amountLimits'
 
 function food(overrides: Partial<Food> & Pick<Food, 'name' | 'kcal' | 'protein' | 'carbs' | 'fat'>): Food {
   return {
@@ -38,9 +38,9 @@ describe('mealSwap', () => {
     const stepped = food({ name: 'stepped potato', kcal: 77, protein: 2, carbs: 17, fat: 0.1, portionStepG: 50 })
     expect(equivalentGrams({ from: sweetPotato, grams: 200, to: stepped, macro: 'carbs' })).toBe(250)
   })
-  it('caps the result at MAX_GRAMS', () => {
+  it('caps the result at what one person can log', () => {
     const lean = food({ name: 'lean', kcal: 100, protein: 100, carbs: 1, fat: 1 })
-    expect(equivalentGrams({ from: sweetPotato, grams: MAX_GRAMS, to: lean, macro: 'carbs' })).toBe(MAX_GRAMS)
+    expect(equivalentGrams({ from: sweetPotato, grams: PERSON_MAX_GRAMS, to: lean, macro: 'carbs' })).toBe(PERSON_MAX_GRAMS)
   })
   it('uses at least one valid portion step and rejects nonpositive input', () => {
     const tiny = food({ name: 'tiny', kcal: 1, protein: 1, carbs: 1000, fat: 1, portionStepG: 0 })

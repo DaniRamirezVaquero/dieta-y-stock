@@ -466,3 +466,4 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de ambos 
 
 ---
 | Comida puntual en «Hoy» (#448, 01-01-2027) | Plegada y pendiente ofrece «Comido» (apunta al momento, con «Deshacer») y «Editar» desde 30 min antes de su hora; si «Ahora» es una puntual, «Hoy» se abre en ella, y sin nada pendiente, arriba | Solo «He comido esto»; añadir «Borrar» a las fichas | Había que desplegar para confirmarla y la pantalla se abría descolocada |
+| Cantidades absurdas al confirmar (#301, 01-01-2027) | Desde 1.500 g de un alimento por persona se avisa sin impedir guardar; no se admite más de 5.000 g (20 kg en la olla y la tanda). Con una cantidad mal escrita no se enseñan kcal | Solo avisar; solo un tope de 2.000 g sin aviso | Caza los errores de tecleo sin bloquear una ración grande pero real. Decisión de usuario 1 |

@@ -733,7 +733,7 @@ describe('ConfirmMealPage', () => {
     expect(field).toHaveAccessibleDescription(/^No hay en casa · 1 ud\s*$/)
     await user.clear(field)
     await user.type(field, 'abc')
-    expect(field).toHaveAccessibleDescription(/De 0 a 100.000 g./)
+    expect(field).toHaveAccessibleDescription(/De 0 a 5.000 g./)
   })
 
   it('«Nos la saltamos» manda saltada con macros 0', async () => {
@@ -1254,12 +1254,37 @@ describe('ConfirmMealPage', () => {
 
       expect(panelOf('Laura')).toContainElement(await screen.findByRole('alert'))
       expect(field).toHaveFocus()
-      expect(field).toHaveAccessibleDescription(/De 0 a 100.000 g\./)
+      expect(field).toHaveAccessibleDescription(/De 0 a 5.000 g\./)
       // El aviso del campo no se repite a la vista: solo el general.
-      expect(screen.getByText(/^De 0 a 100.000 g\./)).toHaveClass('sr-only')
+      expect(screen.getByText(/^De 0 a 5.000 g\./)).toHaveClass('sr-only')
       await expandStock(user)
       expect(stockCard().getByText('—')).toBeInTheDocument()
       expect(mocks.confirmMeal).not.toHaveBeenCalled()
+    })
+
+    it('una cantidad muy grande avisa sin impedir guardar (issue 301)', async () => {
+      const user = userEvent.setup()
+      setup(`/comida/${DAY}/lunch`)
+      const field = await findPolloField()
+
+      await retype(user, field, '1600')
+      expect(screen.getByText(/Es mucha cantidad/)).toBeInTheDocument()
+      await confirm(user)
+
+      expect(mocks.confirmMeal).toHaveBeenCalled()
+    })
+
+    it('con una cantidad mal escrita no enseña las kcal de la anterior (issue 301)', async () => {
+      const user = userEvent.setup()
+      setup(`/comida/${DAY}/lunch`)
+      await openCards(user)
+      const field = screen.getByRole('textbox', { name: 'Pechuga de pollo · Laura' })
+      const before = panelOf('Laura').textContent!.match(/≈ [\d.]+ kcal/g)!.length
+
+      await retype(user, field, '9999')
+
+      expect(panelOf('Laura').textContent!.match(/≈ [\d.]+ kcal/g)?.length ?? 0).toBe(before - 1)
+      expect(panelOf('Laura')).not.toHaveTextContent('Sin objetivo')
     })
 
     it('con dos cantidades mal escritas, la segunda conserva su aviso a la vista', async () => {
@@ -1270,7 +1295,7 @@ describe('ConfirmMealPage', () => {
       await retype(user, screen.getByRole('textbox', { name: 'Pechuga de pollo · Laura' }), 'xyz')
       await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
 
-      const messages = await screen.findAllByText(/^De 0 a 100.000 g\./)
+      const messages = await screen.findAllByText(/^De 0 a 5.000 g\./)
       expect(messages.filter((item) => item.classList.contains('sr-only'))).toHaveLength(1)
     })
 

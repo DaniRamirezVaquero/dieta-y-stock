@@ -29,7 +29,7 @@ import type { BatchContext } from '@/lib/mealBatch'
 import { confirmationConsumption } from '@/lib/mealConfirm'
 import { logText, SIZE_TEXT } from '@/lib/mealConfirmationText'
 import { MEAL_ORDER } from '@/lib/dietLabels'
-import { consumptionProposal, freshKey, MAX_GRAMS, MAX_SERVINGS, mealUsage, type ProposalLine } from '@/lib/mealConsumption'
+import { consumptionProposal, freshKey, maxLineGrams, MAX_SERVINGS, mealUsage, type ProposalLine } from '@/lib/mealConsumption'
 import { adjustMacros, byEyeRows } from '@/lib/mealByEye'
 import { buildMealDetail } from '@/lib/mealDetail'
 import { packCount } from '@/lib/mealFinish'
@@ -37,7 +37,7 @@ import { byEyeKey, editStart, EYE_ROW_PREFIX, eyeRowKey, lineKey, mainKey, type 
 import { ateAtHome, intakeFor, plannedMealMacros, type MealExtra } from '@/lib/mealIntake'
 import { confirmMeal, replaceMealConfirmation, type ConsumptionLine, type MealLog, type MealStatus } from '@/lib/mealLogs'
 import { writtenGrams, type MainField } from '@/lib/mealMains'
-import { amountText, fieldUnit, gramsFromText, lineAmount, type FieldUnit } from '@/lib/mealUnits'
+import { amountText, fieldUnit, gramsFromText, lineAmount, personGrams, type FieldUnit } from '@/lib/mealUnits'
 import { formatNumber } from '@/lib/nutrition'
 import { compensation, equivalentGrams, swapMacro, type SwapMacro } from '@/lib/mealSwap'
 import { leftShakeOut, shakeGramsIn, shakeLineKey, shakeLogged, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
@@ -436,7 +436,7 @@ export function ConfirmMealForm(props: FormProps) {
       .filter(({ value, line }) =>
         line.unit === 'servings'
           ? value === null || value < 0 || value > MAX_SERVINGS || !Number.isInteger(value)
-          : value === null || value < 0 || value > MAX_GRAMS,
+          : value === null || value < 0 || value > maxLineGrams(line),
       )
       .map(({ line }) => line.key),
   )
@@ -547,7 +547,7 @@ export function ConfirmMealForm(props: FormProps) {
       const food = foods.get(row.foodId)
       if (!person || !food || mainOf(userId, row.foodId)) return []
       const unit = eyeUnit(person.unit)
-      const grams = gramsFromText(eyeText(byEyeKey(row.foodId, userId), person.grams, unit), unit)
+      const grams = personGrams(eyeText(byEyeKey(row.foodId, userId), person.grams, unit), unit)
       return grams !== null && Math.abs(grams - person.grams) > 0.05 ? [{ food, planned: person.grams, grams }] : []
     })
   const finishRows = eyeRows
@@ -813,14 +813,14 @@ export function ConfirmMealForm(props: FormProps) {
       const unit = eyeUnit(person.unit)
       const textKey = byEyeKey(row.foodId, userId)
       const text = eyeText(textKey, person.grams, unit)
-      const grams = gramsFromText(text, unit) ?? person.grams
+      const grams = personGrams(text, unit) ?? person.grams
       const edit = rowEdit(eyeRowKey(row.foodId, userId), {
         zero: () => setByEye(row.foodId, userId, '0'),
         reset: () => setByEye(row.foodId, userId, amountText(person.grams, unit)),
         swap: food ? (remove) => setSwap({ userId, key: eyeRowKey(row.foodId, userId), from: { food, grams }, remove }) : undefined,
       })
       const fruit = food ? fruitChoices(userId, eyeRowKey(row.foodId, userId), food, grams, edit) : undefined
-      return [{ key: row.foodId, name: row.name, text, unit, invalid: gramsFromText(text, unit) === null, onText: (next) => setByEye(row.foodId, userId, next), edit, fruit }]
+      return [{ key: row.foodId, name: row.name, text, unit, invalid: personGrams(text, unit) === null, onText: (next) => setByEye(row.foodId, userId, next), edit, fruit }]
     })
 
   const eyeInvalid = eaters.map((id) => personOf(id)).flatMap((item) => (item ? eyeRowsOf(item) : [])).find((row) => row.invalid)
@@ -914,9 +914,22 @@ export function ConfirmMealForm(props: FormProps) {
     return state.choice === 'away' ? draftMacros(state.estimate, plannedOf(item)) : null
   }
 
+  // Con una cantidad mal escrita no se enseñan kcal: serían las de la cifra anterior (issue 301).
+  const badAmount = (item: DayPerson): boolean => {
+    const { userId } = item.member
+    const textOfMain = mains.textsOf(userId)
+    return (
+      mains.fieldsOf(item).some((field) => writtenGrams(field, textOfMain(field)) === null) ||
+      planned.some((line) => line.owner === userId && invalidKeys.has(line.key)) ||
+      activeAdded.some((added) => added.userId === userId && rows.gramsOf(added) === null) ||
+      eyeRowsOf(item).some((row) => row.invalid)
+    )
+  }
+
   const kcalOf = (item: DayPerson): number | null => {
     const state = stateOf(item)
     if (state.choice === 'other') return null
+    if (state.choice === 'eaten' && badAmount(item)) return null
     const status: MealStatus = state.choice
     return estimatedOf(item)?.kcal ?? intakeFor(status, state.choice === 'away' ? state.size : null, plannedOf(item))?.kcal ?? null
   }
@@ -926,7 +939,7 @@ export function ConfirmMealForm(props: FormProps) {
 
   // Debajo de «también»: su opción, si no es la de todos, y sus kcal.
   const alsoDetail = (item: DayPerson): string | undefined => {
-    const kcal = intakeFor('eaten', null, plannedOf(item))?.kcal
+    const kcal = badAmount(item) ? undefined : intakeFor('eaten', null, plannedOf(item))?.kcal
     const parts = [mixed ? optionOf(item)?.name : undefined, kcal === undefined ? undefined : `≈ ${formatDecimal(kcal, 0)} kcal`]
     return parts.filter(Boolean).join(' · ') || undefined
   }
@@ -964,7 +977,7 @@ export function ConfirmMealForm(props: FormProps) {
           items={other.itemsOf(userId)}
           applied={other.appliedOf(item)}
           texts={other.texts}
-          kcal={otherIntake(other.appliedOf(item), view, item, entry).kcal}
+          kcal={invalidOtherName(other.appliedOf(item), day.catalog) === null ? otherIntake(other.appliedOf(item), view, item, entry).kcal : null}
           error={other.error?.userId === userId ? other.error : null}
           removed={other.removed?.userId === userId ? other.removed : null}
           choices={choices}
@@ -1058,7 +1071,7 @@ export function ConfirmMealForm(props: FormProps) {
         status: 'Otra cosa',
         list: invalid === null && filled ? list.join(', ') : null,
         error: invalid !== null ? `Revisa la cantidad de ${invalid}.` : filled ? null : `Falta decir qué ${firstPerson ? 'comiste' : 'comió'}.`,
-        kcal: items.length > 0 ? otherIntake(items, view, item, entry).kcal : null,
+        kcal: items.length > 0 && invalid === null ? otherIntake(items, view, item, entry).kcal : null,
       }
     }
     const { changes, list, invalid } = summarizeRows(cardRowsOf(item))
@@ -1395,6 +1408,7 @@ export function ConfirmMealForm(props: FormProps) {
             option={mixed ? optionOf(item)?.name : undefined}
             state={states[item.member.userId]}
             kcal={kcalOf(item)}
+            badAmount={stateOf(item).choice === 'eaten' && badAmount(item)}
             first={firstPerson}
             alone={asked.length === 1}
             planless={planless}

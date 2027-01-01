@@ -5,7 +5,8 @@ import type { DietItem } from '@/lib/diets'
 import { homePortions, withoutShakeSwap, type DayPerson, type DayView } from '@/lib/dayView'
 import { isMainRole, type Dish } from '@/lib/dishes'
 import { portionRange } from '@/lib/dishSolver'
-import { MAX_GRAMS, MAX_SERVINGS } from '@/lib/mealConsumption'
+import { PERSON_MAX_GRAMS } from '@/lib/amountLimits'
+import { MAX_SERVINGS } from '@/lib/mealConsumption'
 import type { Food } from '@/lib/foods'
 import type { ConsumptionLine } from '@/lib/mealLogs'
 import { addMacros, gramsOf, macrosOfGrams, scaleMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
@@ -295,7 +296,7 @@ export function applyOtherTexts(items: OtherItem[], texts: Record<string, string
   })
 }
 
-const badGrams = (grams: number) => !Number.isFinite(grams) || grams < 0 || grams > MAX_GRAMS
+const badGrams = (grams: number) => !Number.isFinite(grams) || grams < 0 || grams > PERSON_MAX_GRAMS
 const badServings = (servings: number) =>
   !Number.isFinite(servings) || !Number.isInteger(servings) || servings < 0 || servings > MAX_SERVINGS
 

@@ -120,7 +120,12 @@ describe('push-handler: destino del aviso', () => {
     const { listeners, self } = loadHandler()
     listeners.push({ data: { json: () => ({ title: 'T', body: 'B' }) }, waitUntil: vi.fn() })
     const options = self.registration.showNotification.mock.calls[0] as unknown as [string, Record<string, unknown>]
-    expect(options[1]).toMatchObject({ body: 'B', icon: '/pwa-192x192.png', badge: '/pwa-64x64.png', requireInteraction: false })
+    expect(options[1]).toMatchObject({
+      body: 'B',
+      icon: '/pwa-192x192.png',
+      badge: '/monochrome-icon-512x512.png',
+      requireInteraction: false,
+    })
   })
 
   it('la acción «dismiss» retira el aviso sin abrir la app', async () => {

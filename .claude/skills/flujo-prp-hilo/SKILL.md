@@ -46,6 +46,6 @@ Local y solo de lo tocado, como dice la sección «CI» del `CLAUDE.md`. La suit
 
 - No fusiona, no aplica migraciones en producción, no despliega funciones a mano, no toca `.env*`.
 - Una issue por hilo; no encadena la siguiente.
-- UI grande sin boceto aprobado: no la inventes. Prepara el boceto como dice «Diseño» en el `CLAUDE.md` y para hasta el visto bueno.
+- UI grande sin boceto aprobado: no la inventes. Prepara el boceto como dice «Diseño» en el `CLAUDE.md` (con sus animaciones, verificadas con `impeccable animate`) y para hasta el visto bueno.
 - El repo es público: sin nombres propios ni datos sensibles; nunca tokens ni claves.
 - Habla en español.

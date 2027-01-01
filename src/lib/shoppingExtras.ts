@@ -33,6 +33,7 @@ export function withExtras(result: NeedsResult, extras: ShoppingExtra[], mondays
       target.set(extra.foodId, {
         ...current,
         grams: current.grams + (extra.grams ?? 0),
+        ...(extra.grams === null ? {} : { manualG: (current.manualG ?? 0) + extra.grams }),
         toTaste: current.toTaste || extra.grams === null,
         notes: current.notes.includes('extra') ? current.notes : [...current.notes, 'extra'],
         firstDate: earliest(current.firstDate, firstMonday),

@@ -284,7 +284,7 @@ describe('stock_de_casa', () => {
 describe('lista_de_la_compra', () => {
   const row = (extra: Partial<ShoppingRow>): ShoppingRow => ({
     foodId: 'f1', name: 'Pechuga de pollo', store: 'butcher', listWeek: DAY, purchaseWeeks: [DAY],
-    toBuy: { grams: 1000, units: null, unitName: null }, bought: 0, inStock: 200, checked: false, marginOnly: false,
+    toBuy: { grams: 1000, units: null, unitName: null }, bought: 0, inStock: 200, checked: false,
     notes: [], uses: [{ date: DAY, meal: 'lunch', dishName: 'Pollo al horno', grams: 250 }], presence: null, household: false,
     ...extra,
   })

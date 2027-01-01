@@ -42,7 +42,7 @@ const rows = (list: ReturnType<typeof build>) => list.stores.flatMap((store) => 
 describe('mínimo en casa', () => {
   it('con el último envase lo pide aunque al plan le baste', () => {
     const [row] = rows(build(needsOf(need(300)), [item(1000)]))
-    expect(row).toMatchObject({ checked: false, marginOnly: false, notes: ['restock'], toBuy: { units: 6 } })
+    expect(row).toMatchObject({ checked: false, notes: ['restock'], toBuy: { units: 6 } })
   })
 
   it('lo pide aunque el plan no lo use, también sin nada en casa', () => {

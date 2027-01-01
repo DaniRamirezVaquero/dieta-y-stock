@@ -23,6 +23,8 @@ export type NeedUse = {
   // Issue 244: «Ana, en vez de salmón»: de quién es y a qué alimento sustituye.
   replaces?: string
   userId?: string
+  // Cuántas comidas lleva la tanda de la que sale (#309); ausente si no es de una tanda.
+  batchMeals?: number
 }
 export type FoodNeed = {
   foodId: string
@@ -35,6 +37,9 @@ export type FoodNeed = {
   firstDate: string | null
   // De qué comidas sale (en el total y en cada semana); las de «a gusto» no llevan gramos y no entran.
   uses: NeedUse[]
+  // Partes de `grams` que no salen de ninguna comida del plan (#309): comidas puntuales y lo añadido a mano.
+  extraG?: number
+  manualG?: number
 }
 // Cada aportación suelta a una necesidad, sin agrupar (issue 359: en qué comidas se gasta un alimento). No la usa la
 // compra: va aparte de `uses` para no cambiar lo que ella enseña.
@@ -76,6 +81,8 @@ export type NeedsInput = {
   until?: string
 }
 
+const inBatch = (batch: CookingBatch | undefined) => (batch ? { batchMeals: batch.meals.length } : {})
+
 export const emptyNeed = (foodId: string): FoodNeed => ({ foodId, grams: 0, scalableGrams: 0, toTaste: false, notes: [], firstDate: null, uses: [] })
 const earliest = (current: string | null, date: string) => (current === null || date < current ? date : current)
 
@@ -103,7 +110,7 @@ class Accumulator {
   }
 
   // `buyFor`: el día para el que hay que tenerlo, si no es el de la comida (una tanda, el de cocinar).
-  add(foodId: string, grams: number, date: string, use: Pick<NeedUse, 'meal' | 'dishName' | 'prep' | 'added' | 'replaces' | 'userId'>, note?: NeedNote, scalable = false, buyFor = date) {
+  add(foodId: string, grams: number, date: string, use: Pick<NeedUse, 'meal' | 'dishName' | 'prep' | 'added' | 'replaces' | 'userId' | 'batchMeals'>, note?: NeedNote, scalable = false, buyFor = date) {
     this.update(
       foodId,
       buyFor,
@@ -120,7 +127,7 @@ class Accumulator {
   // Una comida puntual no es de ninguna comida del plan: suma gramos (sin margen), sin nota y sin `uses` (sus
   // consumidores van por fecha y comida, y la puntual no tiene comida).
   addExtra(foodId: string, grams: number, date: string) {
-    this.update(foodId, date, (current) => ({ ...current, grams: current.grams + grams }))
+    this.update(foodId, date, (current) => ({ ...current, grams: current.grams + grams, extraG: (current.extraG ?? 0) + grams }))
   }
 
   markToTaste(foodId: string, date: string) {
@@ -229,7 +236,7 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
         if (dishId !== null && coveredDishes.has(dishId)) continue
         const batch = batchOfDish(dishId)
         if (!counts(date, batch)) continue
-        acc.add(main.foodId, main.grams, date, { meal: entry.meal, dishName: dishName(dishId), prep: prepOf(own, dishId, main.foodId), ...replacing(main.replaces, person.member.userId) }, batch ? 'batch' : undefined, true, batch?.cookOn)
+        acc.add(main.foodId, main.grams, date, { meal: entry.meal, dishName: dishName(dishId), prep: prepOf(own, dishId, main.foodId), ...replacing(main.replaces, person.member.userId), ...inBatch(batch) }, batch ? 'batch' : undefined, true, batch?.cookOn)
         detailLines.push({ foodId: main.foodId, date, meal: entry.meal, dishName: dishName(dishId), grams: main.grams, userId: person.member.userId, batch, replaces: main.replaces })
       }
       const shake = person.portions.shake
@@ -273,7 +280,7 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
         const key = `${batch.id}|${line.foodId}|${grams}`
         if (batchesSeen.has(key)) continue
         batchesSeen.add(key)
-        acc.add(line.foodId, grams, date, use, 'batch', false, batch.cookOn)
+        acc.add(line.foodId, grams, date, { ...use, ...inBatch(batch) }, 'batch', false, batch.cookOn)
         detailLines.push({ ...detail, grams: grams, batch })
       } else if (line.basis === 'batch') {
         // Dos opciones de la misma comida con el mismo plato comparten la olla.

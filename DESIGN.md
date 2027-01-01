@@ -449,6 +449,7 @@ La animación sirve a la continuidad y al acuse, nunca bloquea ni hace esperar. 
 - **Guardar sin salir de la pantalla:** el tic de «Guardado» se dibuja (`DrawnCheck`). Si al guardar se navega, no hay tic: nunca se hace esperar para enseñarlo.
 - **Pasos y hojas:** los pasos de importar una dieta y el cambio de semana en «Para la nevera» entran desde el lado hacia el que se avanza.
 - **Deshacer:** lo que vuelve a como estaba pulsa una vez, solo opacidad (`usePulseOnChange`); un aviso flotante que cambia de texto sin irse, también.
+- **La cuenta de Compra** (#309): las líneas entran en orden de lectura (fundido y 6 px desde arriba, 30 ms entre una y otra, tope en la octava), la regla se dibuja desde la derecha y «A comprar» cuenta de lo que hace falta a lo que se compra.
 - **Reducir movimiento:** nada se desplaza; queda el fundido.
 
 ## Prohibido

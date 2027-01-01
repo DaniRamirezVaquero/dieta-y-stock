@@ -1,16 +1,11 @@
-import type { StoreKind } from '@/lib/catalogLabels'
 import type { Food } from '@/lib/foods'
 import { productGrams, purchaseUnitName } from '@/lib/mercadonaFormat'
 import { formatNumber } from '@/lib/nutrition'
 import { pluralizeUnit } from '@/lib/text'
 
-// Múltiplo de compra (g) si el alimento no tiene formato propio ni unidad de ración.
-export const DEFAULT_PURCHASE_STEP_G: Record<StoreKind, number> = {
-  butcher: 100,
-  greengrocer: 100,
-  mercadona: 10,
-  other: 10,
-}
+// Múltiplo de compra (g) si el alimento no tiene formato propio ni unidad de ración: el mismo en todas las tiendas
+// (#309: de 10 en 10 g no se puede comprar).
+export const DEFAULT_PURCHASE_STEP_G = 100
 // Contra el ruido de coma flotante al dividir (300,0000001 / 100 no debe saltar a 4).
 const EPSILON = 1e-6
 // Desde aquí la cantidad se enseña en kg.
@@ -25,8 +20,7 @@ const unitOf = (food: Food, unitId: string | null): PurchaseFormat | null => {
 }
 
 // Manda el formato del alimento (unidad o paso de compra); si no, el envase del producto de Mercadona vinculado
-// (si tiene peso); si no, la unidad de ración en frutería, Mercadona y Otra; y si no, el paso por defecto de su
-// tienda. La carnicería usa el envase de su producto vinculado, pero nunca la unidad de ración: sin ellos, a peso.
+// (si tiene peso); si no, la unidad de ración en frutería, Mercadona y Otra; y si no, el paso por defecto. La carnicería usa el envase de su producto vinculado, pero nunca la unidad de ración: sin ellos, a peso.
 // Si el nombre del envase ya es una unidad del alimento con otros gramos, se llama «{nombre} de {gramos} g».
 export function purchaseFormat(food: Food): PurchaseFormat {
   const own = unitOf(food, food.purchaseUnitId)
@@ -40,13 +34,18 @@ export function purchaseFormat(food: Food): PurchaseFormat {
     return { kind: 'unit', grams: packGrams, name: clash ? `${base} de ${formatNumber(packGrams, 2)} g` : base }
   }
   const portion = food.store === 'butcher' ? null : unitOf(food, food.portionUnitId)
-  return portion ?? { kind: 'step', stepG: DEFAULT_PURCHASE_STEP_G[food.store] }
+  return portion ?? { kind: 'step', stepG: DEFAULT_PURCHASE_STEP_G }
 }
 
 const ceilTo = (value: number, size: number): number => Math.ceil(value / size - EPSILON)
 // Dos decimales, como guarda la base de datos, siempre hacia arriba: lo que se compra nunca queda por
 // debajo de lo que falta (una unidad de 33,334 g no puede dar 100 g para cubrir 100,002).
 const roundGrams = (grams: number): number => Math.ceil(grams * 100 - EPSILON) / 100
+
+// Se pide por el paso por defecto: ni formato ni paso propios, ni producto con peso (#309: se pregunta cuánto trae).
+export function usesDefaultStep(food: Food): boolean {
+  return food.purchaseStepG === null && purchaseFormat(food).kind === 'step'
+}
 
 // Lo que hay que comprar para cubrir `grams`: siempre hacia arriba, a unidades enteras o al múltiplo del paso.
 export function roundPurchase(grams: number, food: Food): PurchaseAmount {

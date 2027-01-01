@@ -1,4 +1,4 @@
-import { Beef, ChevronRight, ChevronUp, Flame, ListTodo, PackageSearch, ShoppingBasket, Snowflake, type LucideIcon } from 'lucide-react'
+import { Beef, ChevronRight, ChevronUp, Clock, Flame, ListTodo, PackageSearch, ShoppingBasket, Snowflake, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Appear } from '@/components/Appear'
@@ -26,6 +26,7 @@ const ICONS: Record<NoticeKind, LucideIcon> = {
   shake: Beef,
   meals: ListTodo,
   scraps: PackageSearch,
+  stale: Clock,
 }
 
 type Props = {
@@ -39,6 +40,8 @@ type Props = {
   warnings: DayWarning[]
   // Nombres de los restos del stock por revisar (issue 420); son de la casa.
   scraps?: string[]
+  // Lo «hay / no hay» por revisar (#280).
+  stale?: Array<{ name: string; days: number }>
   // La propuesta de aligerar de quien mira, si está en la pantalla.
   offer?: Compensation | null
   // Los destinos que están en la propia «Hoy».
@@ -109,7 +112,7 @@ function StickyLine({ notices, shown, onUp }: { notices: TodayNotice[]; shown: b
 // Los avisos de «Hoy», una fila por asunto y cada una a su arreglo. Con más de tres, el resto está en «Pendientes».
 // Sin nada, no sale.
 export function PendingSummary(props: Props) {
-  const { today, meals, missing, thaw, warnings, offer = null, scraps, onLighten, onMeal, scope, userId, selfId } = props
+  const { today, meals, missing, thaw, warnings, offer = null, scraps, stale, onLighten, onMeal, scope, userId, selfId } = props
   const [section, setSection] = useState<HTMLElement | null>(null)
   const past = useScrolledPast(section)
   const list = useRef<HTMLElement | null>(null)
@@ -119,7 +122,7 @@ export function PendingSummary(props: Props) {
   }, [])
   // Si no se pueden cargar las comidas, la lista se queda con lo que ya se sabe (o no sale).
   const mealCount = meals.status === 'ready' ? pendingOf(meals.meals, userId).length : 0
-  const notices = todayNotices({ thaw, missing, offer, warnings, mealCount, scraps, selfId, today, scope })
+  const notices = todayNotices({ thaw, missing, offer, warnings, mealCount, scraps, stale, selfId, today, scope })
   // Al irse o llegar una fila (aceptar «Aligerar»), lo de debajo sube poco a poco (issue 461).
   useHeightTransition(list, notices.map((notice) => notice.key).join('|'), 300)
 

@@ -74,6 +74,24 @@ export function proposeOpenDays(input: StockDefaultsInput): number | null {
   return FRIDGE_OPEN_DAYS
 }
 
+// «Dura en casa» (#280) de lo «hay / no hay»: días hasta revisarlo. La migración 20270219120000 usa la misma tabla.
+const HOME_DAYS: Array<[number, string[]]> = [
+  [4, ['lechuga', 'canonigo', 'rucula', 'espinaca', 'brote', 'champinon', 'seta', 'fresa', 'freson', 'frambuesa', 'arandano', 'cereza']],
+  [5, ['platano']],
+  [30, ['cebolla', 'cebolleta', 'ajo', 'patata', 'boniato']],
+  [14, ['mandarina', 'naranja', 'manzana', 'limon', 'lima', 'zanahoria', 'puerro', 'col', 'repollo', 'calabaza']],
+]
+const FRESH_HOME_DAYS = 7
+
+export function proposeHomeDays(input: StockDefaultsInput): number | null {
+  if (input.household || input.location === 'freezer') return null
+  if (input.store !== 'greengrocer' && input.location !== 'fridge') return null
+  if (proposeStaple(input)) return null
+  const name = normalizeSearch(input.name).replaceAll('ñ', 'n')
+  const known = HOME_DAYS.find(([, terms]) => terms.some((term) => new RegExp(`^${term}(s|es)?( |$)`).test(name)))
+  return known ? known[0] : FRESH_HOME_DAYS
+}
+
 const OPENED_IN_FRIDGE_TERMS = [
   'leche',
   'bebida',

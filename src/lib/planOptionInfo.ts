@@ -1,3 +1,4 @@
+import { coversNeed } from '@/lib/presenceAge'
 import { addDays, mondayOf } from '@/lib/dates'
 import { buildDayView, eatingAtHome, type DayView } from '@/lib/dayView'
 import { mealWeight } from '@/lib/dayPortions'
@@ -108,7 +109,7 @@ export function optionInfo(
     const grams = need.grams - (before?.grams ?? 0)
     if (!food || grams <= 0) continue
     const left = Math.max(0, (available.get(foodId) ?? 0) - (before?.grams ?? 0))
-    const have = food.stockMode === 'presence' ? (data.presence.get(foodId)?.inStock ? Infinity : 0) : left
+    const have = food.stockMode === 'presence' ? (coversNeed(food, data.presence.get(foodId), today) ? Infinity : 0) : left
     if (have + 0.5 < grams) {
       const shortG = food.stockMode !== 'presence' && have > 0 ? Math.ceil(grams - have) : undefined
       // Como el servidor, la holgura se mide sobre todo lo que se necesita hasta esta comida, no solo sobre ella.

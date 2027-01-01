@@ -731,3 +731,41 @@ describe('«Esta vez no» (fase 42)', () => {
     expect(list.skipped).toHaveLength(1)
   })
 })
+
+describe('«Dura en casa» (#280)', () => {
+  const lettuce = makeFood('f-lechuga', 'Lechuga', 15, 1, 2, 0, { store: 'greengrocer', stockMode: 'presence', openDays: 4 })
+  const list = (changedAt: string, openDays: number | null = 4, listWeek: string | null = null, wanted = needsOf(need(lettuce.id, 100))) =>
+    buildShoppingList({
+      needs: wanted,
+      foods: new Map([[lettuce.id, { ...lettuce, openDays }]]),
+      stock: [],
+      purchases: [],
+      mondays: [MONDAY],
+      today: '2026-11-12',
+      presence: new Map([[lettuce.id, { foodId: lettuce.id, inStock: true, listWeek, changedAt }]]),
+    })
+
+  it('pasado de días deja de cubrir y vuelve a pendientes, aunque se comprara en esta lista', () => {
+    for (const week of [null, MONDAY]) {
+      const result = list('2026-11-01T12:00:00', 4, week)
+      expect(result.covered).toEqual([])
+      expect(result.stores[0].rows[0]).toMatchObject({ foodId: lettuce.id, checked: false })
+    }
+  })
+
+  it('dentro de plazo cubre y se puede decir que se ha comprado más', () => {
+    expect(list('2026-11-10T12:00:00').covered).toMatchObject([{ present: true, renewable: true }])
+  })
+
+  it('sin días configurados se comporta como antes', () => {
+    const [covered] = list('2026-11-01T12:00:00', null).covered
+    expect(covered).toMatchObject({ present: true })
+    expect(covered.renewable).toBeUndefined()
+  })
+
+  it('si el plan no lo necesita no aparece en la lista', () => {
+    const result = list('2026-11-01T12:00:00', 4, null, needsOf())
+    expect(result.stores).toEqual([])
+    expect(result.covered).toEqual([])
+  })
+})

@@ -27,7 +27,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { STORE_LABEL, type StorageLocation, type StoreKind } from '@/lib/catalogLabels'
 import { addDays, formatDateRange, formatWeekRange, isValidISODate, isoWeekday, mondayOf, todayISO } from '@/lib/dates'
-import { setFoodPresence } from '@/lib/foodPresence'
+import { setFoodPresence, type FoodPresence } from '@/lib/foodPresence'
 import { STORE_ICON } from '@/lib/storeIcons'
 import { deleteFood, fetchFood, fetchFoods, foodToDraft, quickFoodDraft, saveFood, setFoodStore, validateFoodDraft, type Food } from '@/lib/foods'
 import { packChange } from '@/lib/productDraft'
@@ -143,6 +143,9 @@ export function ShoppingPage() {
   const [justSkipped, setJustSkipped] = useState<{ foodId: string; listWeek: string; name: string } | null>(null)
   // Marcar y desmarcar mueve la fila de grupo: se dice solo a quien usa lector de pantalla.
   const [announcement, setAnnouncement] = useState('')
+  const [renewed, setRenewed] = useState<{ name: string; undo: () => void } | null>(null)
+  // Lo que había antes de marcar cada fila «hay / no hay», para que desmarcarla lo devuelva con su fecha (#280).
+  const presenceBefore = useRef(new Map<string, FoodPresence>())
   // Filas que se quedan en su sitio hasta que acaba de guardarse (las que se compran desde el editor).
   const [heldRows, setHeldRows] = useState<string[]>([])
   // Filas recién marcadas que aún no bajan a «Comprado»: se ven marcadas en su sitio hasta que pasa `SETTLE_MS`.
@@ -505,11 +508,33 @@ export function ShoppingPage() {
     }
   }
 
+  // «He comprado más» de algo que ya se daba por cubierto: renueva la fecha sin apagar el «hay».
+  async function renewPresence(foodId: string, name: string) {
+    if (!householdId) return
+    const before = stockState?.presence.get(foodId)
+    // Sin semana: renovar no es comprar desde la lista y no borra lo añadido a mano.
+    const apply = async (week: string | null, since: string | null) => {
+      const { error } = await setFoodPresence(householdId, foodId, true, week, since)
+      if (error) setNotice(error.message)
+      else await refreshStock()
+      return !error
+    }
+    if (await apply(null, null)) setRenewed({ name, undo: () => void apply(before?.listWeek ?? null, before?.changedAt ?? null) })
+  }
+
   // Una fila «hay / no hay» no mete envases: marcarla apunta que hay (de esta lista) y desmarcarla, que no.
   async function markPresence(row: Row, present: boolean): Promise<boolean> {
     return withRow(rowKey(row), present, async () => {
       if (!householdId) return { error: null, refreshed: true }
-      const { error } = await setFoodPresence(householdId, row.foodId, present, present ? row.listWeek : null)
+      const current = stockState?.presence.get(row.foodId)
+      const key = rowKey(row)
+      const before = present ? undefined : presenceBefore.current.get(key)
+      // Solo vale lo de la última marca: una anterior no puede devolver un «hay» que ya no existe.
+      presenceBefore.current.delete(key)
+      if (present && current?.inStock) presenceBefore.current.set(key, current)
+      const { error } = before
+        ? await setFoodPresence(householdId, row.foodId, true, before.listWeek, before.changedAt ?? null)
+        : await setFoodPresence(householdId, row.foodId, present, present ? row.listWeek : null)
       if (error) return { error: error.message, refreshed: true }
       return { error: null, refreshed: await refreshStock() }
     })
@@ -1150,6 +1175,17 @@ export function ShoppingPage() {
                         <span className="block text-label font-normal text-muted-foreground">{coveredUsesText(item.uses, todayISO())}</span>
                       )}
                     </span>
+                    {item.renewable && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="shrink-0 text-primary"
+                        aria-label={`He comprado más: ${item.name}`}
+                        onClick={() => void renewPresence(item.foodId, item.name)}
+                      >
+                        He comprado más
+                      </Button>
+                    )}
                     {item.via && (
                       <Button
                         type="button"
@@ -1181,6 +1217,19 @@ export function ShoppingPage() {
         {announcement}
       </p>
       <FloatingNotice message={notice} onDismiss={() => setNotice(null)} className="mt-3" />
+      <FloatingNotice
+        message={renewed ? `${renewed.name}: apuntada la compra.` : null}
+        onUndo={
+          renewed
+            ? () => {
+                renewed.undo()
+                setRenewed(null)
+              }
+            : undefined
+        }
+        onDismiss={() => setRenewed(null)}
+        className="mt-3"
+      />
       <FloatingNotice
         message={justSkipped ? `${justSkipped.name}, esta vez no.` : null}
         onUndo={justSkipped ? () => void unskipRow(justSkipped) : undefined}

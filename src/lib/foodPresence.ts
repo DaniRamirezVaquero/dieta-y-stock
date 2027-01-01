@@ -6,18 +6,18 @@ import { supabase } from '@/lib/supabase'
 // «Hay / no hay» de un alimento a ojo sin envases. listWeek = lunes de la semana de compra si se marcó «comprado»
 // en la lista; null si se puso a mano.
 // `wantQty`: cantidad a comprar de un producto de casa (fase 55b); se recuerda al comprarlo.
-export type FoodPresence = { foodId: string; inStock: boolean; listWeek: string | null; wantQty?: number | null }
+export type FoodPresence = { foodId: string; inStock: boolean; listWeek: string | null; wantQty?: number | null; changedAt?: string | null }
 
 export async function fetchFoodPresence(householdId: string): Promise<Result<Map<string, FoodPresence>>> {
   const { data, error } = await supabase
     .from('food_presence')
-    .select('food_id, in_stock, list_week, want_qty')
+    .select('food_id, in_stock, list_week, want_qty, changed_at')
     .eq('household_id', householdId)
 
   if (error) return failure(LOAD_FAILED)
   return {
     data: new Map(
-      data.map((row) => [row.food_id, { foodId: row.food_id, inStock: row.in_stock, listWeek: row.list_week, wantQty: row.want_qty }]),
+      data.map((row) => [row.food_id, { foodId: row.food_id, inStock: row.in_stock, listWeek: row.list_week, wantQty: row.want_qty, changedAt: row.changed_at }]),
     ),
     error: null,
   }
@@ -28,12 +28,15 @@ export async function setFoodPresence(
   foodId: string,
   present: boolean,
   listWeek: string | null = null,
+  // Fecha de renovación que se devuelve al deshacer; sin ella, ahora (#280).
+  since: string | null = null,
 ): Promise<Result<null>> {
   const { error } = await supabase.rpc('set_food_presence', {
     hid: householdId,
     food: foodId,
     present,
     ...(listWeek === null ? {} : { week: listWeek }),
+    ...(since === null ? {} : { since }),
   })
   if (error) return failure(catalogErrorMessage(error))
   return { data: null, error: null }

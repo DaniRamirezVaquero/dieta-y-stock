@@ -442,7 +442,7 @@ describe('StockFoodPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'No queda nada' }))
     expect(mocks.setFoodPresence).toHaveBeenCalledWith('h1', fruta.id, false)
     await userEvent.click(await screen.findByRole('button', { name: 'Deshacer' }))
-    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', fruta.id, true)
+    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', fruta.id, true, null, null)
   })
 
   it('un alimento que no existe lo dice', async () => {

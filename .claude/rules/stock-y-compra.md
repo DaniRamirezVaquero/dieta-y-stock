@@ -25,6 +25,12 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 - Con multipack (unidad suelta), lo «por envases» se cuenta y se gasta por esa unidad (`countingPack`, TS y `confirm_meal_core`). La cantidad de stock se enseña en la unidad en que se gasta (#278, `stockQuantity`): pesado en gramos (equivalencia de compra solo en pequeño), «Por unidades» en unidades con gramos en pequeño, «Por envases» en envases, «Hay o no hay» sin cantidad. `displayUnit` queda para formularios y comidas, no para presentar stock.
 - Lo irreversible (envases) pregunta antes (`ConfirmFinish`); lo reversible lleva «Deshacer».
 
+## Dura en casa (#280)
+
+- «Hay / no hay» con `open_days` = días hasta revisarlo desde `food_presence.changed_at` (`presenceAge.ts`, repetido en `private.missing_items`). Pasado, no cubre la compra ni «hay en casa» del Plan y avisa en Stock, Pendientes y Hoy; nunca «caducado». Sin días, como siempre.
+- Renueva cada compra, «He comprado más» y «Sigue habiendo»; deshacer pasa la fecha anterior (`set_food_presence(…, since)`).
+- Días por defecto: `proposeHomeDays` (la migración `presence_keeps` usó la misma tabla una vez). El trigger de `opens = false` no borra los días en «hay / no hay».
+
 ## Envases
 
 - Paquete conocido: `private.food_pack` (SQL) y `foodPack` (TS) usan el mismo criterio. `add_stock` parte en un envase por paquete lo que entra cerrado al congelador; `pack_grams: null` = no partir.

@@ -1525,6 +1525,21 @@ describe('ShoppingPage: filas «hay / no hay»', () => {
     expect(mocks.undoPurchase).not.toHaveBeenCalled()
   })
 
+  it('con «Dura en casa», «He comprado más» renueva sin apagar el «hay» y «Deshacer» devuelve la fecha', async () => {
+    asPresence()
+    data = { ...data, foods: data.foods.map((food) => (food.id === FOODS.zanahoria.id ? { ...food, openDays: 300 } : food)) }
+    const changedAt = new Date().toISOString()
+    presence = new Map([[FOODS.zanahoria.id, { foodId: FOODS.zanahoria.id, inStock: true, listWeek: null, changedAt }]])
+    const { user } = setup()
+    await user.click(await screen.findByRole('button', { name: /Ya lo tienes en casa/ }))
+
+    await user.click(screen.getByRole('button', { name: 'He comprado más: Zanahoria' }))
+    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', FOODS.zanahoria.id, true, null, null)
+
+    await user.click(await screen.findByRole('button', { name: 'Deshacer' }))
+    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', FOODS.zanahoria.id, true, null, changedAt)
+  })
+
   it('un fallo al marcar sale en la fila', async () => {
     asPresence()
     mocks.setFoodPresence.mockResolvedValue(failed('No se ha podido marcar.'))

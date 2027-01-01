@@ -92,7 +92,7 @@ select throws_ok(pg_temp.mark(pg_temp.t('fruta'), true), 'P0001', 'not_member', 
 
 -- 20. Sin ejecutar como anónimo
 reset role;
-select ok(not has_function_privilege('anon', 'public.set_food_presence(uuid, uuid, boolean, date)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.set_food_presence(uuid, uuid, boolean, date, timestamptz)', 'execute'),
   'anon no marca');
 
 select * from finish();

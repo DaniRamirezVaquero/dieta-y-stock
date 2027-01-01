@@ -431,7 +431,7 @@ describe('FoodFields: más ajustes', () => {
     await userEvent.type(screen.getByLabelText('Nombre'), 'Calabacín')
     await userEvent.click(screen.getByRole('button', { name: 'Frutería' }))
     await userEvent.click(keptAt('Nevera'))
-    expect(current).toMatchObject({ stockMode: 'presence', openDays: '4' })
+    expect(current).toMatchObject({ stockMode: 'presence', openDays: '7' })
     expect(current.stockModeTouched).toBeUndefined()
 
     await userEvent.click(screen.getByRole('radio', { name: 'Se pesa' }))

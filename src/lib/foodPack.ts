@@ -28,7 +28,8 @@ export function isLooseFood(food: Food | undefined): boolean {
   if (!food) return false
   if (typeof food.opens === 'boolean') return !food.opens
   return looseByFormat({
-    expires: food.openDays !== null,
+    // En «hay / no hay» los días son «Dura en casa» (#280), no dicen nada de abrir.
+    expires: food.stockMode !== 'presence' && food.openDays !== null,
     openUnit: Boolean(food.openUnitId),
     byWeight: food.purchaseUnitId === null && food.purchaseStepG !== null,
     unitName: food.units.find((candidate) => candidate.id === food.purchaseUnitId)?.name,

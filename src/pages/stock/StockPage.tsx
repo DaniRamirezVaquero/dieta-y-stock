@@ -14,6 +14,7 @@ import { Card, CardDescription } from '@/components/ui/card'
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
 import { setFoodPresence } from '@/lib/foodPresence'
+import { presenceAge } from '@/lib/presenceAge'
 import type { Food } from '@/lib/foods'
 import { markHouseholdMissing } from '@/lib/householdItems'
 import { matchFoods } from '@/lib/foodAppearances'
@@ -127,10 +128,24 @@ export function StockPage() {
   const finishFood = (foodId: string, name: string) => {
     if (!householdId) return
     // «Hay / no hay» sí se puede deshacer: vuelve a «hay» con la semana de compra que tenía.
-    const week = data?.presence.get(foodId)?.listWeek ?? null
+    const before = data?.presence.get(foodId)
     const undo = () =>
-      void finish(foodId, `${name}: vuelve a «hay».`, () => setFoodPresence(householdId, foodId, true, week))
+      void finish(foodId, `${name}: vuelve a «hay».`, () =>
+        setFoodPresence(householdId, foodId, true, before?.listWeek ?? null, before?.changedAt ?? null),
+      )
     void finish(foodId, `${name}: apuntado que no queda.`, () => setFoodPresence(householdId, foodId, false), undo)
+  }
+
+  // «Sigue habiendo» y «He comprado más» (#280): renuevan la fecha sin apagar el «hay».
+  const renewFood = (foodId: string, name: string, done: string) => {
+    if (!householdId) return
+    const before = data?.presence.get(foodId)
+    const undo = () =>
+      void finish(foodId, `${name}: como estaba.`, () =>
+        setFoodPresence(householdId, foodId, true, before?.listWeek ?? null, before?.changedAt ?? null),
+      )
+    // Sin semana: renovar no es comprar desde la lista y no borra lo añadido a mano.
+    void finish(foodId, `${name}: ${done}.`, () => setFoodPresence(householdId, foodId, true), undo)
   }
 
   const setHave = (item: Food, have: boolean) => {
@@ -266,6 +281,8 @@ export function StockPage() {
                       thumbnailUrl={food.mercadonaProduct?.thumbnailUrl ?? null}
                       finishing={busy.has(food.id)}
                       onFinish={() => finishFood(food.id, food.name)}
+                      age={data && presenceAge(food, data.presence.get(food.id), today)}
+                      onRenew={(done) => renewFood(food.id, food.name, done)}
                     />
                   ))}
                 </ul>

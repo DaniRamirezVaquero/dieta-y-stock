@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 export function OptionName({ option, entering = false }: { option: DietOption; entering?: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="text-body font-[650] break-words">{option.name}</span>
+      <span className="min-w-0 text-body font-[650] break-words">{option.name}</span>
       {option.own && <Badge>Propia</Badge>}
       {option.broughtFrom && <Badge className={cn(entering && 'swap-late')}>{broughtLabel(option.broughtFrom)}</Badge>}
     </span>

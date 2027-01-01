@@ -115,6 +115,16 @@ describe('traer la comida de otro día', () => {
     expect(screen.getByText('Daniel come hoy lo del lunes.')).toBeInTheDocument()
   })
 
+  it('mientras guarda no deja guardar otra vez', async () => {
+    mocks.bringMeal.mockReturnValue(new Promise(() => {}))
+    const user = setup()
+    const sheet = await openSheet(user)
+    await user.click(within(sheet).getByRole('radio', { name: /Salmón/ }))
+    await user.dblClick(within(sheet).getByRole('button', { name: 'Traer la del lunes' }))
+    expect(within(sheet).getByRole('button', { name: 'Guardando…' })).toBeDisabled()
+    expect(mocks.bringMeal).toHaveBeenCalledTimes(1)
+  })
+
   it('si no se guarda, la hoja sigue abierta con el error', async () => {
     mocks.bringMeal.mockResolvedValue({ data: null, error: { message: 'No se ha podido guardar.' } })
     const user = setup()

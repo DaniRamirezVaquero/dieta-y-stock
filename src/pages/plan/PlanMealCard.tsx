@@ -70,11 +70,11 @@ function RevertButton({ name, onClick, swap, scope }: { name: string; onClick: (
     <Button
       type="button"
       variant="ghost"
-      className={cn(SECONDARY_ACTION, '-ml-0.5 h-auto min-h-11 flex-none justify-start self-start px-0.5 text-left whitespace-normal', moving && (swap.phase === 'out' ? 'swap-gone' : 'swap-late'))}
+      className={cn(SECONDARY_ACTION, '-ml-0.5 h-auto min-h-11 max-w-full flex-none justify-start self-start px-0.5 text-left whitespace-normal', moving && (swap.phase === 'out' ? 'swap-gone' : 'swap-late'))}
       onClick={onClick}
     >
       <Undo2 className="size-5" strokeWidth={1.9} aria-hidden />
-      <span>Volver a «{name}»</span>
+      <span className="min-w-0 break-words">Volver a «{name}»</span>
     </Button>
   )
 }

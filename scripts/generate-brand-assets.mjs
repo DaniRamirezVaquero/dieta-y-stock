@@ -1,5 +1,5 @@
 // Genera todos los iconos de «Táper» desde assets/brand/taper-icono.svg (fuente de verdad del símbolo).
-// Salidas: public/ (favicon SVG adaptable, PNG de la PWA, maskable, Apple touch, .ico) y android/ (mipmaps
+// Salidas: public/ (favicon SVG adaptable, PNG de la PWA, maskable, monocromo, Apple touch, .ico) y android/ (mipmaps
 // heredados, vectores del icono adaptativo con colores por tema y pantalla de arranque).
 // Uso: npm run generate-brand-assets
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -80,6 +80,12 @@ write(
 const webIcon = (c, size) => png(iconSvg(c, ROUNDED), size)
 for (const size of [64, 192, 512]) write(`public/pwa-${size}x${size}.png`, await webIcon(DARK, size))
 write('public/maskable-icon-512x512.png', await png(iconSvg(DARK, FULL_BLEED), 512))
+// Silueta blanca sobre transparente, misma geometría que el maskable: icono «monochrome» del manifest
+// (cabecera del grupo de notificaciones en Android) y badge de reserva de public/push-handler.js.
+write(
+  'public/monochrome-icon-512x512.png',
+  await png(iconSvg({ taper: '#FFFFFF', vapor: '#FFFFFF' }, { ...FULL_BLEED, bg: false }), 512),
+)
 write('public/apple-touch-icon-180x180.png', await png(iconSvg(DARK, APPLE), 180))
 // Variante clara preparada: ningún navegador usa hoy un icono de manifiesto según el tema.
 write('public/pwa-light-512x512.png', await webIcon(LIGHT, 512))

@@ -45,7 +45,8 @@ describe('TargetBreakdown', () => {
     // La etiqueta de la tarjeta y la de calorías, proteína y grasa.
     expect(screen.getAllByText('Manual')).toHaveLength(4)
     expect(chips()).toEqual(['1.752basal', '1,375actividad', "20 %manual", '1.928kcal'])
-    expect(screen.getByText('Basal por tu masa magra de 64 kg: sale de tu peso de tendencia (80 kg el 24 oct) y del % de grasa del 24 oct.')).toBeInTheDocument()
+    // La medida es de 2026: al no ser del año en curso, la fecha se pinta con año.
+    expect(screen.getByText('Basal por tu masa magra de 64 kg: sale de tu peso de tendencia (80 kg el 24 oct 2026) y del % de grasa del 24 oct 2026.')).toBeInTheDocument()
     expect(screen.getByText(/manda la pauta de tu nutricionista/)).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
@@ -97,7 +98,7 @@ describe('TargetBreakdown', () => {
 
   it('si la grasa es de otra medida, dice de qué fecha', () => {
     breakdown({ target: KATCH, bodyFatOn: '2026-10-20' })
-    expect(screen.getByText(/el 24 oct\) y del % de grasa del 20 oct/)).toBeInTheDocument()
+    expect(screen.getByText(/el 24 oct 2026\) y del % de grasa del 20 oct 2026/)).toBeInTheDocument()
   })
 
   it('avisa cuando los hidratos se recortan', () => {

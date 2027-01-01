@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DayData } from '@/lib/today'
+import { standardDiet } from '@/test/dayFixtures'
 import { DAY, dayData } from '@/test/dayData'
-import { confirmMealWrite, replaceMealWrite, type ConfirmMealInput } from './tools/confirmMealWrite'
+import { confirmMealWrite, previewMeal, replaceMealWrite, type ConfirmMealInput } from './tools/confirmMealWrite'
+import { undoMealWrite } from './tools/undoMealWrite'
 
 const rpc = vi.fn()
 vi.mock('./writeClient', () => ({ writeRpc: (...args: unknown[]) => rpc(...args) }))
@@ -233,5 +235,124 @@ describe('corregir una comida ya confirmada por el MCP (issue 69)', () => {
       hecho: false,
       motivo: expect.stringContaining('desde la app'),
     })
+  })
+})
+
+describe('otra cosa, ajustes, libre, previsualizar y deshacer (issue 477)', () => {
+  const foodName = (id: string) => dayData().foods.find((food) => food.id === id)!.name
+  const yo = { quien: 'yo' as const }
+  const withStock = () => dayData()
+
+  it('«otra cosa» manda alimentos y platos como «other», con sus líneas a mi nombre', async () => {
+    const out = await run({
+      comida: 'lunch',
+      estado: 'otra_cosa',
+      personas: [{ ...yo, comido: [{ alimento: foodName('f-yogur'), gramos: 200 }, { plato: 'Salmón con patata' }] }],
+    })
+    expect(out).toMatchObject({ hecho: true, detalle: { estado: 'comió otra cosa en casa', mis_macros: { kcal: expect.any(Number) } } })
+    const args = rpc.mock.calls[0][1]
+    expect(args.estado).toBe('otra_cosa')
+    expect(args.people[0].detail.other.map((item: { kind: string }) => item.kind)).toEqual(['food', 'dish'])
+    expect(args.lines.length).toBeGreaterThan(1)
+    expect(args.lines.every((line: { user_id?: string }) => line.user_id === 'u1')).toBe(true)
+    expect(args.cooked).toBeNull()
+  })
+
+  it('«otra cosa» con un nombre que no existe o es ambiguo no escribe', async () => {
+    const out = await run({ comida: 'lunch', estado: 'otra_cosa', personas: [{ ...yo, comido: [{ alimento: 'unicornio', gramos: 1 }] }] })
+    expect(out).toMatchObject({ hecho: false, motivo: expect.stringContaining('crear_alimento') })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('previsualizar calcula lo mismo que se guarda, sin escribir y sin macros de la otra persona', async () => {
+    const input: ConfirmMealInput = { comida: 'dinner', estado: 'comida', personas: [yo, { quien: 'otra' }] }
+    const preview = await previewMeal(OWNER, input, NOW, deps(withStock()))
+    expect(rpc).not.toHaveBeenCalled()
+    await run(input)
+    const args = rpc.mock.calls[0][1]
+    const detail = preview.detalle as { mis_macros: { kcal: number }; saldria_del_stock: unknown[]; faltaria_en_casa: unknown[] }
+    expect(detail.mis_macros.kcal).toBe(Math.round(args.people[0].kcal))
+    expect(detail.saldria_del_stock.length).toBeGreaterThan(0)
+    // Sin stock en casa, todo falta.
+    expect(detail.faltaria_en_casa.length).toBeGreaterThan(0)
+    expect(JSON.stringify(preview)).not.toContain(String(Math.round(args.people[1].kcal)))
+  })
+
+  it('cambiar un alimento quita el planificado y añade el equivalente, que sale del stock', async () => {
+    const out = await run({
+      comida: 'dinner',
+      estado: 'comida',
+      personas: [yo],
+      ajustes: [{ quien: 'yo', alimento: foodName('f-salmon'), cambiar_por: foodName('f-pollo') }],
+    })
+    expect(out).toMatchObject({ hecho: true })
+    const args = rpc.mock.calls[0][1]
+    expect(args.people[0].adjusted).toBe(true)
+    expect(args.lines.some((line: { food_id?: string }) => line.food_id === 'f-salmon')).toBe(false)
+    const added = args.people[0].detail.added[0]
+    expect(added).toMatchObject({ foodId: 'f-pollo', userId: 'u1' })
+    expect(added.grams).toBeGreaterThan(0)
+    expect(args.lines).toContainEqual({ food_id: 'f-pollo', quantity: added.grams, user_id: 'u1' })
+  })
+
+  it('un alimento añadido suma macros y sale del stock', async () => {
+    await run({ comida: 'dinner', estado: 'comida', personas: [yo] })
+    const before = rpc.mock.calls[0][1].people[0].kcal as number
+    await run({ comida: 'dinner', estado: 'comida', personas: [yo], ajustes: [{ quien: 'yo', anadir: foodName('f-pan'), gramos: 50 }] })
+    const args = rpc.mock.calls[1][1]
+    expect(args.people[0].kcal).toBeGreaterThan(before)
+    expect(args.lines).toContainEqual({ food_id: 'f-pan', quantity: 50, user_id: 'u1' })
+  })
+
+  it('ajustar la olla sin nada en ella no escribe', async () => {
+    const out = await run({
+      comida: 'dinner',
+      estado: 'comida',
+      personas: [yo],
+      ajustes: [{ quien: 'olla', alimento: foodName('f-salmon'), gramos: 10 }],
+    })
+    expect(out).toMatchObject({ hecho: false })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  const libre = (confirmations: DayData['confirmations'] = []) => {
+    const diet = standardDiet()
+    const slots = diet.slots.map((item) => (item.meal === 'dinner' ? { ...item, isFree: true } : item))
+    const free = { ...diet, slots }
+    return dayData({ diets: [free], dietsById: new Map([[free.id, free]]), confirmations })
+  }
+
+  it('comida libre copiosa se marca como «free» y no admite «saltada»', async () => {
+    const out = await run({ comida: 'dinner', estado: 'libre', personas: [{ ...yo, tamano: 'copiosa' }] }, libre())
+    expect(out).toMatchObject({ hecho: true })
+    expect(rpc.mock.calls[0][1]).toMatchObject({ estado: 'libre', lines: [], people: [{ quien: 'yo', away_size: 'heavy' }] })
+    expect(await run({ comida: 'dinner', estado: 'saltada', personas: [yo] }, libre())).toMatchObject({
+      hecho: false,
+      motivo: expect.stringContaining('libre'),
+    })
+    expect(rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('libre «normal» quita la marca con deshacer', async () => {
+    const marked = libre([
+      {
+        date: DAY,
+        meal: 'dinner',
+        missing: [],
+        logs: [{ userId: 'u1', status: 'free', awaySize: 'heavy', macros: null }],
+      },
+    ])
+    const out = await fix({ comida: 'dinner', estado: 'libre', personas: [{ ...yo, tamano: 'normal' }] }, marked)
+    expect(out).toMatchObject({ hecho: true })
+    expect(rpc.mock.calls[0]).toEqual(['mcp_undo_meal', { person: 'u1', hid: 'h1', on_date: DAY, which_meal: 'dinner', people: ['yo'] }])
+  })
+
+  it('deshacer llama a la RPC solo si estaba confirmada', async () => {
+    const none = await undoMealWrite(OWNER, { comida: 'lunch', personas: ['yo'] }, NOW, deps())
+    expect(none).toMatchObject({ hecho: false })
+    expect(rpc).not.toHaveBeenCalled()
+    const out = await undoMealWrite(OWNER, { comida: 'lunch', personas: ['yo'] }, NOW, deps(autoconfirmada()))
+    expect(out).toMatchObject({ hecho: true, detalle: { personas: ['yo'], ahora: expect.stringContaining('pendiente') } })
+    expect(rpc).toHaveBeenCalledWith('mcp_undo_meal', { person: 'u1', hid: 'h1', on_date: DAY, which_meal: 'lunch', people: ['yo'] })
   })
 })

@@ -59,6 +59,7 @@ const TOOLS = [
   'mis_medidas',
   'plan_de_varios_dias',
   'plan_del_dia',
+  'previsualizar_comida',
   'stock_de_casa',
 ]
 const WRITE_TOKEN = 'w'.repeat(43)
@@ -138,7 +139,7 @@ describe('servidor MCP', () => {
     expect(await names(TOKEN)).not.toContain('anadir_comida_puntual')
     expect(await names(TOKEN)).not.toContain('confirmar_comida')
     expect(await names(TOKEN)).not.toContain('corregir_comida')
-    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'confirmar_comida', 'corregir_comida', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida'])))
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'confirmar_comida', 'corregir_comida', 'deshacer_confirmacion', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
     expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
     const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
@@ -184,6 +185,7 @@ describe('servidor MCP', () => {
       anadir_stock: { alimento: 'Arroz', gramos: 100 },
       quitar_stock: { alimento: 'Arroz', gramos: 100 },
       mover_stock: { nombre: 'Arroz', a: 'nevera' },
+      deshacer_confirmacion: { comida: 'cena' },
     }
     for (const [name, args] of Object.entries(planStock)) {
       const unconfirmed = await rpc('tools/call', { name, arguments: args }, WRITE_TOKEN)
@@ -193,8 +195,12 @@ describe('servidor MCP', () => {
     }
   })
 
+  const SAMPLE_ARGS: Record<string, Record<string, unknown>> = {
+    buscar_mercadona: { texto: 'hamburguesa' },
+    previsualizar_comida: { comida: 'cena', estado: 'saltada', personas: [{ quien: 'yo' }] },
+  }
   it.each(TOOLS)('%s responde con datos', async (name) => {
-    const result = await callTool(name, name === 'buscar_mercadona' ? { texto: 'hamburguesa' } : {})
+    const result = await callTool(name, SAMPLE_ARGS[name] ?? {})
     expect(result.isError).toBeFalsy()
     expect(JSON.parse(result.content[0].text)).toBeTypeOf('object')
   })

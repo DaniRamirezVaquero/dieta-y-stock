@@ -40,7 +40,8 @@ import { confirmMeal, replaceMealConfirmation, type ConsumptionLine, type MealLo
 import { writtenGrams, type MainField } from '@/lib/mealMains'
 import { amountText, fieldUnit, gramsFromText, lineAmount, personGrams, type FieldUnit } from '@/lib/mealUnits'
 import { formatNumber, macrosOfGrams } from '@/lib/nutrition'
-import { compensation, equivalentGrams, portionUnitOf, swapMacro, type SwapMacro } from '@/lib/mealSwap'
+import { compensation, portionUnitOf, type SwapMacro } from '@/lib/mealSwap'
+import { addedExtras, addedStockLines, leavesStock, macroOfFood, potChanged, replacementGrams } from '@/lib/mealAdded'
 import { withArticle } from '@/lib/foodArticle'
 import { leftShakeOut, shakeGramsIn, shakeLineKey, shakeLogged, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
 import { swapOptions } from '@/lib/mealSwapOptions'
@@ -174,8 +175,6 @@ const DEFAULT_ADDED_G = 100
 const CHECK_AMOUNTS = 'Revisa las cantidades.'
 const STALE_EDIT = 'Alguien deshizo esta comida mientras la editabas. Revisa cómo ha quedado y vuelve a apuntarla.'
 
-// Los gramos de la propuesta que un campo se lleva al cambiarlo por otro alimento: la categoría manda el macro.
-const roleOf = (food: Food) => (food.category === 'protein' ? 'main_protein' : food.category === 'carb' ? 'main_carb' : 'line')
 const MACRO_TEXT: Record<SwapMacro, string> = { carbs: 'mismo hidrato', protein: 'misma proteína', kcal: 'mismas kcal' }
 // «Igualar la proteína…» y «Misma proteína que…» (issue 303).
 const MATCH_TEXT: Record<SwapMacro, { what: string; same: string }> = {
@@ -375,21 +374,17 @@ export function ConfirmMealForm(props: FormProps) {
     const offered = new Set(choices.foods.map((food) => food.id))
     return [...view.catalog.foods.values()].filter((food) => !offered.has(food.id))
   }, [view, choices])
-  // Un básico con calorías (el aceite) suma a los macros pero nunca sale del stock.
-  const leavesStock = (line: ConsumptionLine) => !('foodId' in line && view.catalog.foods.get(line.foodId)?.isStaple)
   const otherLines = otherPeople
     .flatMap((item) =>
       otherConsumption([other.appliedOf(item)]).map((line): ConsumptionLine => ({ ...line, userId: item.member.userId })),
     )
-    .filter(leavesStock)
+    .filter((line) => leavesStock(line, view.catalog))
   // Lo que se añadió (o se puso en lugar de otra cosa) y se come: sale del stock a nombre de su persona.
   const activeAdded = rows.added.filter((item) => eaters.includes(item.userId))
-  const addedLines = activeAdded.flatMap((item): ConsumptionLine[] => {
-    const grams = rows.gramsOf(item)
-    return grams !== null && grams > 0 && leavesStock({ foodId: item.foodId, quantity: grams })
-      ? [{ foodId: item.foodId, quantity: grams, userId: item.userId }]
-      : []
-  })
+  const addedLines = addedStockLines(
+    activeAdded.map((item) => ({ ...item, grams: rows.gramsOf(item) })),
+    view.catalog,
+  )
   const stockOthers = [...otherLines, ...addedLines]
   const names = (dishId: string, fallback: string) => day.catalog.dishes.get(dishId)?.name ?? fallback
   // El batido de esta comida que ya consta tomado en otra: no sale ni cuenta aquí.
@@ -711,7 +706,7 @@ export function ConfirmMealForm(props: FormProps) {
     if (defaultAddedGrams(food) !== null || food.id === item.profile?.shakeFoodId) return undefined
     const missing = missingMain(userId)
     if (!missing) return undefined
-    const macro = swapMacro(roleOf(missing.origin))
+    const macro = macroOfFood(missing.origin)
     const grams = compensation({ planned: missing.field.grams, eaten: missing.eaten, from: missing.origin, to: food, macro })
     const plain = plainGrams(food)
     if (grams === null || Math.abs(grams - plain) < 0.05 || (food.maxServingG !== null && grams > food.maxServingG)) return undefined
@@ -738,7 +733,7 @@ export function ConfirmMealForm(props: FormProps) {
           invalid: rows.gramsOf(added) === null,
           note: from
             ? [
-                `en lugar de ${from.name.toLowerCase()} · = ${MACRO_TEXT[swapMacro(roleOf(from))]}`,
+                `en lugar de ${from.name.toLowerCase()} · = ${MACRO_TEXT[macroOfFood(from)]}`,
                 leftAtHome(added.key) ? 'la ración preparada se queda en casa' : null,
               ]
                 .filter(Boolean)
@@ -762,8 +757,7 @@ export function ConfirmMealForm(props: FormProps) {
   // La cantidad con que entra un alimento nuevo: la equivalente al que sustituye o, si no sustituye a nada, la normal.
   const swapGrams = (target: SwapTarget, food: Food): number => {
     if (!target.from) return plainGrams(food)
-    const macro = swapMacro(roleOf(target.from.food))
-    return equivalentGrams({ from: target.from.food, grams: target.from.grams, to: food, macro }) ?? DEFAULT_ADDED_G
+    return replacementGrams(target.from.food, target.from.grams, food) ?? DEFAULT_ADDED_G
   }
   // ¿El batido ya va en este formulario? La línea del plan sin quitar, o uno añadido.
   const shakeInForm = (userId: string, wheyId: string) =>
@@ -984,9 +978,9 @@ export function ConfirmMealForm(props: FormProps) {
         ? [{ foodId: line.target.foodId, planned: base, eaten: value }]
         : []
     })
-    const addedFoods = activeAdded
-      .filter((added) => added.userId === userId)
-      .map((added): MealExtra => ({ foodId: added.foodId, planned: 0, eaten: rows.gramsOf(added) ?? 0 }))
+    const addedFoods = addedExtras(
+      activeAdded.filter((added) => added.userId === userId).map((added) => ({ ...added, grams: rows.gramsOf(added) })),
+    )
     const spare = spareShake(item)
     const takenBefore: MealExtra[] = spare ? [{ foodId: spare.foodId, planned: spare.grams, eaten: 0 }] : []
     // Del «Resto del plato» quitado, lo que no tiene línea propia (aceite, olla, ración hecha).
@@ -1059,11 +1053,15 @@ export function ConfirmMealForm(props: FormProps) {
       eyeChangesOf(userId).length > 0 ||
       activeAdded.some((added) => added.userId === userId) ||
       rows.isRemoved(restKey(userId)) ||
-      parsed.some(({ line, value }) => {
-        // Las líneas de principales solo cambian desde su panel, ya contado.
-        const theirs = line.owner === userId || (line.owner === null && proposal.sharers.includes(userId))
-        return line.role !== 'main' && theirs && value !== null && Math.abs(value - culillos.baseOf(line)) > 0.05
-      })
+      // Las líneas de principales solo cambian desde su panel, ya contado.
+      parsed.some(
+        ({ line, value }) =>
+          line.role !== 'main' && line.owner === userId && value !== null && Math.abs(value - culillos.baseOf(line)) > 0.05,
+      ) ||
+      (proposal.sharers.includes(userId) &&
+        potChanged(
+          parsed.filter(({ line }) => line.role !== 'main').map(({ line, value }) => ({ owner: line.owner, value, base: culillos.baseOf(line) })),
+        ))
     )
   }
 

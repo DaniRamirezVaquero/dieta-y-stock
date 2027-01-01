@@ -2,7 +2,7 @@
 -- ejecuta y actúan como la persona del token.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(67);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -242,7 +242,40 @@ select is((select count(*)::int from public.mcp_audit where tool = 'corregir_com
   and not (detail ? 'texto')),
   2, 'cada corrección auditada sin texto libre');
 
-select is((select count(*)::int from public.mcp_audit), 12, 'cada escritura dejó su fila de auditoría');
+-- 57-67. Otra cosa, comida libre y deshacer (issue 477)
+select throws_ok(format($f$select public.mcp_confirm_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'snack', 'otra_cosa', '[{"quien":"yo"}]'::jsonb, '[]'::jsonb, null)$f$,
+  pg_temp.hid()), 'P0001', 'invalid_confirmation', 'otra cosa exige macros y detalle');
+select lives_ok(format($f$select public.mcp_confirm_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'snack', 'otra_cosa',
+  '[{"quien":"yo","kcal":55,"protein":11,"carbs":0,"fat":1,"detail":{"v":1,"mains":{},"lines":{},"other":[]}}]'::jsonb,
+  '[{"food_id":"%s","quantity":50,"user_id":"11111111-1111-1111-1111-111111111111"}]'::jsonb, null)$f$,
+  pg_temp.hid(), pg_temp.food('pollo')), 'apunta otra cosa en casa');
+select is((select status::text from public.meal_logs where household_id = pg_temp.hid() and meal = 'snack'
+  and user_id = '11111111-1111-1111-1111-111111111111'), 'other', 'queda como «otra cosa»');
+select is((select coalesce(sum(quantity), 0)::int from public.stock_levels
+  where food_id = pg_temp.food('pollo') and household_id = pg_temp.hid()), 350, 'y descuenta el stock');
+select lives_ok(format($f$select public.mcp_undo_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'snack', '["yo"]'::jsonb)$f$, pg_temp.hid()), 'deshace lo apuntado');
+select is((select coalesce(sum(quantity), 0)::int from public.stock_levels
+  where food_id = pg_temp.food('pollo') and household_id = pg_temp.hid()), 400, 'el stock vuelve');
+select throws_ok(format($f$select public.mcp_undo_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'snack', '["yo"]'::jsonb)$f$, pg_temp.hid()),
+  'P0001', 'not_found', 'sin confirmar no hay nada que deshacer');
+select lives_ok(format($f$select public.mcp_confirm_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'snack', 'libre',
+  '[{"quien":"yo","away_size":"heavy"}]'::jsonb, '[]'::jsonb, null)$f$, pg_temp.hid()), 'marca una comida libre copiosa');
+select is((select status::text || ':' || away_size::text from public.meal_logs where household_id = pg_temp.hid()
+  and meal = 'snack' and user_id = '11111111-1111-1111-1111-111111111111'), 'free:heavy', 'queda como libre');
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select throws_ok(format($f$select public.mcp_undo_meal('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'snack', '["yo"]'::jsonb)$f$, pg_temp.hid()),
+  '42501', null, 'un usuario normal no deshace por el MCP');
+reset role;
+select set_config('role', 'service_role', true);
+select is((select count(*)::int from public.mcp_audit where tool = 'deshacer_confirmacion'), 1, 'deshacer queda auditado');
+
+select is((select count(*)::int from public.mcp_audit), 15, 'cada escritura dejó su fila de auditoría');
 
 select * from finish();
 rollback;

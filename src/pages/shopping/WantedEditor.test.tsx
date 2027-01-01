@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { WantedEditor } from './WantedEditor'
 
-const props = { id: 'w', name: 'Agua', unit: 'pack', busy: false }
+const props = { name: 'Agua', unit: 'pack', busy: false }
 
 describe('WantedEditor', () => {
   it('guarda la cantidad escrita con coma decimal', async () => {

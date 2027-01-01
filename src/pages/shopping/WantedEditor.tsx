@@ -1,11 +1,10 @@
-import { forwardRef, useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { householdUnit, type WantedQuantity } from '@/lib/householdUnits'
 import { formatNumber, parseDecimal } from '@/lib/nutrition'
 
 type WantedEditorProps = {
-  id: string
   name: string
   wanted: WantedQuantity | null
   // La unidad del producto, para escribirla junto al número cuando aún no hay cantidad.
@@ -15,8 +14,8 @@ type WantedEditorProps = {
   onSave: (quantity: number | null) => Promise<string | null>
 }
 
-// Cuánto comprar de un producto de casa («2 packs»): se recuerda de una semana a otra.
-export const WantedEditor = forwardRef<HTMLFormElement, WantedEditorProps>(function WantedEditor({ id, name, wanted, unit, busy, onSave }, ref) {
+// Cuánto comprar de un producto de casa («2 packs»): se recuerda de una semana a otra. Va dentro del panel de su fila.
+export function WantedEditor({ name, wanted, unit, busy, onSave }: WantedEditorProps) {
   const errorId = useId()
   const [text, setText] = useState(wanted ? formatNumber(wanted.quantity, 2).replace('.', ',') : '1')
   const [error, setError] = useState<string | null>(null)
@@ -35,7 +34,7 @@ export const WantedEditor = forwardRef<HTMLFormElement, WantedEditorProps>(funct
   }
 
   return (
-    <form id={id} ref={ref} tabIndex={-1} role="group" aria-label={`Cantidad de ${name}`} onSubmit={submit} className="mb-2 flex flex-col gap-2 rounded-inner bg-secondary p-2.5">
+    <form role="group" aria-label={`Cantidad de ${name}`} onSubmit={submit} className="flex flex-col gap-2">
       <Field
         label={def ? `Cuánto comprar (${def.plural})` : 'Cuánto comprar'}
         inputMode="decimal"
@@ -60,4 +59,4 @@ export const WantedEditor = forwardRef<HTMLFormElement, WantedEditorProps>(funct
       )}
     </form>
   )
-})
+}

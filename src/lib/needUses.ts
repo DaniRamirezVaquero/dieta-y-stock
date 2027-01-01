@@ -36,3 +36,19 @@ export function coveredUsesText(uses: readonly NeedUse[], today: string): string
   const text = more > 0 ? `${shown.join(', ')} y ${more} más` : shown.join(', ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+
+// La línea bajo «Por qué…» en Compra (#283): «2 comidas: mar cena y vie almuerzo», en orden de fecha, sin repetir y
+// nombrando como mucho dos cuando son más. A una semana o más lleva el número del día («mar 12 cena»).
+export function mealsSummary(uses: readonly NeedUse[], today: string): string | null {
+  const meals = [...new Map(sortUses(uses).map((use) => [`${use.date}|${use.meal}`, use])).values()]
+  if (meals.length === 0) return null
+  const named = meals.slice(0, 2).map((use) => {
+    const day = WEEKDAY_LABEL[isoWeekday(use.date)].slice(0, 3).toLowerCase()
+    const date = Math.abs(daysBetween(today, use.date)) < 7 ? day : `${day} ${Number(use.date.slice(8))}`
+    const batch = meals.length === 1 && use.dishName === null ? ' (batido)' : ''
+    return `${date} ${MEAL_LABEL[use.meal].toLowerCase()}${batch}`
+  })
+  const more = meals.length - named.length
+  const list = more > 0 ? `${named.join(', ')} y ${more} más` : named.join(' y ')
+  return `${meals.length} ${meals.length === 1 ? 'comida' : 'comidas'}: ${list}`
+}

@@ -255,9 +255,9 @@ export function RowAccount({ id, name, account, toBuy, names, onSavePack, onClos
   }, [saved, onSavePack])
 
   return (
-    <div id={id} ref={ref} tabIndex={-1} role="group" aria-label={`${title} de ${name}`} className="mb-2 rounded-inner bg-secondary p-3">
-      {/* Con «reducir movimiento», al venir del editor solo se funde el contenido: el fondo no parpadea. */}
-      <div className="motion-reduce:animate-in motion-reduce:fade-in-0 motion-reduce:duration-150">
+    <div id={id} ref={ref} data-panel-box tabIndex={-1} role="group" aria-label={`${title} de ${name}`} className="mb-2 rounded-inner bg-secondary p-3">
+      {/* El marco funde este contenido; la caja tintada no. */}
+      <div>
         <div className="flex items-center justify-between gap-2">
           <p className="min-w-0 text-body font-bold break-words tabular-nums">{title}</p>
           <Button type="button" variant="ghost" size="icon" className="-my-2.5 -mr-2.5 text-muted-foreground" aria-label={`Cerrar: ${title} de ${name}`} onClick={onClose}>

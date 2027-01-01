@@ -94,10 +94,8 @@ test('Mercadona: vincular en la ficha, macros, lista con el producto y ticket co
   await addMeasurementAndProfile(page)
   await page.goto(`/compra?semana=${currentMonday()}`)
   const pollo = page.locator('li').filter({ has: page.getByRole('checkbox', { name: /Pechuga de pollo/ }) })
-  // La acción está tapada por la fila hasta deslizar; al llegar con el foco, la fila se abre sola.
-  const details = pollo.getByRole('button', { name: 'Detalles de Pechuga de pollo', exact: true })
-  await details.focus()
-  await details.click()
+  await pollo.getByRole('button', { name: 'Cambiar la cantidad de Pechuga de pollo', exact: true }).click()
+  await pollo.getByRole('button', { name: 'Detalles, tienda y cambiar alimento' }).click()
   await expect(pollo.getByRole('group', { name: 'Detalles de Pechuga de pollo' }).getByText('Bandeja ≈520 g')).toBeVisible()
   // Sin foto no se dibuja ni hueco ni icono (D9)
   await expect(pollo.getByTestId('product-thumb-fallback')).toHaveCount(0)

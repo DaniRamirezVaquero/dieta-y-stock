@@ -13,6 +13,8 @@ type Props = {
   // null cuando no todos comen lo mismo: cada plato va en la fila de su persona y la cabecera se queda en la hora.
   title: string | null
   titleId?: string
+  // El título puede ser un texto largo (la puntual sin nombre, #469): plegada se recorta a dos líneas.
+  clampTitle?: boolean
   // Nadie de la casa que se ve comió este plato.
   struck?: boolean
   // La tarjeta acaba de quitarse o de recuperarse (issue 461): el tachado se funde al entrar ('in') o al salir ('out').
@@ -34,7 +36,7 @@ const STRIKE_MOTION = {
 
 // Cabecera de toda tarjeta de «Hoy», idéntica plegada y abierta: hora, título, el «⋯» y el chevron en la esquina.
 // El botón cubre la cabecera entera sin envolver el título, que sigue siendo un encabezado.
-export function MealToggle({ expanded, label, isNow, title, titleId, struck = false, strikeMotion, missingBadge = null, controls, onToggle, menu }: Props) {
+export function MealToggle({ expanded, label, isNow, title, titleId, clampTitle = false, struck = false, strikeMotion, missingBadge = null, controls, onToggle, menu }: Props) {
   const labelId = useId()
   const ownTitleId = useId()
   const badgeId = useId()
@@ -48,7 +50,10 @@ export function MealToggle({ expanded, label, isNow, title, titleId, struck = fa
         </span>
         {title !== null && (
           <h2 id={headingId} className={cn('min-w-0 text-body font-[650] break-words', struck && STRUCK, strikeMotion && STRIKE_MOTION[strikeMotion])}>
-            <SwapContent swapKey={title}>{title}</SwapContent>
+            <SwapContent swapKey={title}>
+              {/* En el hijo: el recorte cuenta las líneas del texto, no los huecos del cambio de contenido. */}
+              {clampTitle && !expanded ? <span className="line-clamp-2">{title}</span> : title}
+            </SwapContent>
           </h2>
         )}
         {missingBadge && (

@@ -86,6 +86,7 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 ## Comida puntual (`extra_meals`)
 
 - En «Hoy» (#448): fichas «Comido»/«Editar» plegada (`extraConfirmable`); el gesto vive en `useExtraGesture` (en `TodayPage`, porque las barras del día no pueden subir antes que la tapa); si «Ahora» es una puntual, ni se despliega la comida siguiente ni se le desplaza. `useScrollToMeal` vuelve arriba si no hay comida marcada y el esqueleto ya se había movido.
+- Sin nombre, el título es lo escrito (hasta 500 caracteres): plegada se recorta a dos líneas (`clampTitle` de `MealToggle`, #469), igual que «¿Borrar «…»?».
 - Hueco con hora propia que no sustituye a ninguna comida. Solo `select`; se escribe por `save_extra_meal`, `confirm_extra_meal`, `undo_extra_meal`, `delete_extra_meal`. **Nunca se confirma sola** (el cliente confirma tras guardar una fecha pasada).
 - `extra_meal_items` tiene FK directa a `households` (sin ella no se podría borrar la casa). Sus salidas llevan `stock_movements.extra_meal_id`, `plan_date` y `meal` null: lo que filtra por fecha+comida las ignora; lo que mira solo la fecha las cuenta.
 - Si cambias el orden de `consume_food`, ver arriba (`mealAllocation.ts`).

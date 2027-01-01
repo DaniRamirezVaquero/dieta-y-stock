@@ -217,6 +217,7 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, now,
         isNow={isNow}
         title={title}
         titleId={titleId}
+        clampTitle
         controls={bodyId}
         onToggle={() => {
           // A mitad del gesto, el toque solo lo acaba.
@@ -228,7 +229,7 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, now,
 
       {deleting && (
         <div role="group" aria-label="Borrar comida" className="flex flex-col gap-2 rounded-inner bg-card p-3">
-          <b className="text-body font-[650] break-words">¿Borrar «{title}»?</b>
+          <b className="text-body font-[650] break-words line-clamp-2">¿Borrar «{title}»?</b>
           <p className="text-label font-normal text-muted-foreground">{deleteText(extra)}</p>
           <div className="grid grid-cols-2 gap-2">
             <Button

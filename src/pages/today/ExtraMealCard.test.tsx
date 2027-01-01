@@ -155,6 +155,16 @@ describe('ExtraMealCard', () => {
     expect(screen.getAllByText('Tarta de queso y un té')).toHaveLength(1)
   })
 
+  it('un texto larguísimo de título se recorta plegada y se lee entero al abrir (#469)', async () => {
+    const text = 'Un cruasán a la plancha y un café con leche. '.repeat(11).trim()
+    renderCard(extra([estimate('u1', DONE, text)], { name: null }))
+    const heading = screen.getByRole('heading')
+    expect(heading.querySelector('.line-clamp-2')).toHaveTextContent(text)
+    await userEvent.click(screen.getByRole('button', { name: /Almuerzo|Comida puntual|cruasán/ }))
+    expect(heading.querySelector('.line-clamp-2')).toBeNull()
+    expect(heading).toHaveTextContent(text)
+  })
+
   it('sin nombre ni texto, «Comida puntual»', () => {
     renderCard(extra([estimate('u1', DONE, null)], { name: null }))
     expect(screen.getByText('Comida puntual')).toBeInTheDocument()

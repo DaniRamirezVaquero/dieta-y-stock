@@ -288,6 +288,26 @@
         "section": "colors"
       },
       {
+        "name": "The 60-30-10 Rule",
+        "body": "El peso visual de una pantalla se reparte en torno a un 60 % de neutros de fondo y tinta, un 30 % de recipientes y paneles (surface, surface-tint) y, como techo, un 10 % de saturados sumando albahaca, calabaza, color por persona y error. Es una guía, no una medición de píxeles, y el 10 % no hay que llenarlo.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Accents Rule",
+        "body": "Como mucho tres acentos protagonistas por pantalla (rellenos o bloques saturados que se ven de un vistazo), y manda la acción principal. Si sobran, los secundarios bajan a tintado (calabaza-soft, surface-tint, color de persona al 15 %) o a texto con nombre, sin perder su significado. person-1 y la albahaca son el mismo tono y cuentan como uno.",
+        "section": "colors"
+      },
+      {
+        "name": "The Blur Test",
+        "body": "En la revisión visual (390 px, claro y oscuro), con la pantalla desenfocada o entornando los ojos deben leerse tres cosas: fondo, recipientes y un acento. Si parece confeti, sobra un acento.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tinted Gray Rule",
+        "body": "Todo neutro nuevo se tiñe del verde de «Huerta»; nunca un gris puro.",
+        "section": "colors"
+      },
+      {
         "name": "The Tabular Quantity Rule",
         "body": "Toda cifra que se compara (gramos, kcal, raciones, unidades) usa `font-variant-numeric: tabular-nums`.",
         "section": "typography"

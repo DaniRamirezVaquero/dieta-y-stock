@@ -2,6 +2,9 @@ import { Check, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
+// Las pastillas solo funden el color (issue 462): fondo y borde en 120 ms, el texto cambia a los 50.
+const TINT = '[transition:background-color_120ms_ease-out,border-color_120ms_ease-out,color_0s_50ms] motion-reduce:[transition:none]'
+
 type PillsProps<T extends string> = {
   options: ReadonlyArray<{ value: T; label: string; icon?: LucideIcon }>
   // `bar`: botones grandes con icono, en una fila a partes iguales (la elección principal de la pantalla).
@@ -30,10 +33,11 @@ export function Pills<T extends string>({ options, value, onChange, label, varia
             onClick={() => onChange(option.value)}
             className={cn(
               tight ? 'px-2 text-[13.5px] flex-auto justify-center whitespace-nowrap' : 'px-4 text-sm',
-              'relative inline-flex h-9 items-center gap-1.5 rounded-full font-[650] transition-colors duration-200 ease-standard after:absolute after:-inset-y-1 after:inset-x-0 after:content-[""] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
+              'relative inline-flex h-9 items-center gap-1.5 rounded-full border font-[650] after:absolute after:-inset-y-1 after:inset-x-0 after:content-[""] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring',
+              TINT,
               selected
-                ? 'bg-primary text-primary-foreground'
-                : 'border border-field-border bg-secondary text-foreground hover:bg-muted',
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-field-border bg-secondary text-foreground hover:bg-muted',
             )}
           >
             {selected && !tight && <Check className="size-4" strokeWidth={2.2} aria-hidden />}
@@ -59,8 +63,9 @@ function ChoiceBar<T extends string>({ options, value, onChange, label }: Omit<P
             aria-pressed={selected}
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex min-h-[72px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-control px-1 text-[13px] leading-tight font-[650] transition-colors duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
-              selected ? 'bg-primary text-primary-foreground' : 'border border-field-border bg-secondary text-foreground hover:bg-muted',
+              'flex min-h-[72px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-control border px-1 text-[13px] leading-tight font-[650] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring',
+              TINT,
+              selected ? 'border-primary bg-primary text-primary-foreground' : 'border-field-border bg-secondary text-foreground hover:bg-muted',
             )}
           >
             {Icon && <Icon className="size-6" strokeWidth={1.9} aria-hidden />}

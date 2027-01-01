@@ -2,6 +2,8 @@ import { ChevronDown } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { Collapse } from '@/components/Collapse'
 import { Pills } from '@/components/Pills'
+import { FadePresence } from '@/components/FadePresence'
+import { SwapContent } from '@/components/SwapContent'
 import { PersonDot } from '@/components/PersonDot'
 import { useCountUp } from '@/components/useCountUp'
 import { Card } from '@/components/ui/card'
@@ -82,8 +84,10 @@ export function PersonPanel({ item, option, state, kcal, badAmount = false, firs
         <PersonDot name={name} person={item.person} />
       </span>
       <span className="flex shrink-0 items-center gap-2">
-        {!badAmount && state.choice !== 'skipped' && (state.choice !== 'other' || shownKcal !== null) && (
-          <span className="shrink-0 text-label font-normal tabular-nums text-muted-foreground">
+        <FadePresence
+          show={!badAmount && state.choice !== 'skipped' && (state.choice !== 'other' || shownKcal !== null)}
+          className="shrink-0 text-label font-normal tabular-nums text-muted-foreground"
+        >
             {shownKcal === null ? (
               planless ? 'Sin cifras' : 'Sin objetivo'
             ) : state.choice === 'away' && state.estimate.source !== null ? (
@@ -93,8 +97,7 @@ export function PersonPanel({ item, option, state, kcal, badAmount = false, firs
             ) : (
               `≈ ${formatDecimal(counted, 0)} kcal`
             )}
-          </span>
-        )}
+        </FadePresence>
         {fold && (
           <ChevronDown
             className={cn('size-5 shrink-0 self-center text-muted-foreground transition-transform duration-200 motion-reduce:transition-none', fold.open && 'rotate-180')}
@@ -106,6 +109,7 @@ export function PersonPanel({ item, option, state, kcal, badAmount = false, firs
     </div>
   )
   const optionLine = option && <p className="text-label font-normal break-words text-muted-foreground">{option}</p>
+  const content = state.choice === 'away' ? away : state.choice === 'other' ? other : state.choice === 'eaten' ? children : null
   const body = (
     <>
       {folded ? (
@@ -129,9 +133,10 @@ export function PersonPanel({ item, option, state, kcal, badAmount = false, firs
           onChange={(choice) => onChange({ ...state, choice })}
         />
       )}
-      {state.choice === 'away' && away}
-      {state.choice === 'other' && other}
-      {state.choice === 'eaten' && children}
+      {/* El margen negativo anula el `gap` de la tarjeta: sin contenido («Se la saltó») el hueco queda en cero. */}
+      <SwapContent as="div" swapKey={state.choice} className="-mt-3">
+        {content && <div className="pt-3">{content}</div>}
+      </SwapContent>
     </>
   )
   if (!fold) {

@@ -13,6 +13,7 @@ import { readDiet } from './tools/diet'
 import { readMeasurements, readProfile } from './tools/person'
 import { RANGE_MAX_DAYS, readConfirmations, readPlan } from './tools/range'
 import { readShopping } from './tools/shopping'
+import { registerExtraMealTools } from './extraTools'
 import { registerMealPreviewTool, registerMealWriteTools } from './mealTools'
 import { registerPlanStockTools } from './planStockTools'
 import { registerCatalogWriteTools, registerMercadonaSearchTool } from './catalogTools'
@@ -46,7 +47,7 @@ const STORES: Record<'fruteria' | 'carniceria' | 'mercadona' | 'otra', StoreKind
 const INSTRUCTIONS =
   'Datos reales de la app «Táper» del dueño de este conector: su perfil, objetivo, medidas y comidas, ' +
   'y el menú y la despensa de su casa. Con el token de lectura es solo lectura; con el de escritura también hay herramientas ' +
-  'para marcar la compra, dejar una dieta como borrador, añadir una comida puntual estimada por ti, confirmar una comida ' +
+  'para marcar la compra, dejar una dieta como borrador, añadir, editar, confirmar o borrar comidas puntuales, confirmar una comida ' +
   'del plan (comida, saltada, fuera, otra cosa en casa o libre, también con otros gramos o alimentos), corregir una ya ' +
   'confirmada o deshacerla (previsualizar_comida calcula las cifras antes del sí), cambiar una comida del plan ' +
   'por otra opción, añadir, quitar o mover stock, crear alimentos, platos y opciones propias y asignarlas al plan, y todas ' +
@@ -338,6 +339,7 @@ export function createServer(userId: string, canWrite = false): McpServer {
   if (canWrite) {
     registerWriteTools(server, answer)
     registerMealWriteTools(server, { answer, mealDay, meals: MEALS, confirmed: CONFIRMED, date })
+    registerExtraMealTools(server, { answer, confirmed: CONFIRMED })
     registerPlanStockTools(server, { answer, mealDay, meals: MEALS, places: PLACES, confirmed: CONFIRMED, date })
     registerCatalogWriteTools(server, { answer, mealDay, meals: MEALS, confirmed: CONFIRMED, date })
   }

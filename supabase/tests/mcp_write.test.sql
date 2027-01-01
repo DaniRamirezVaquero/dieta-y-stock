@@ -2,7 +2,7 @@
 -- ejecuta y actúan como la persona del token.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(67);
+select plan(76);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -275,7 +275,42 @@ reset role;
 select set_config('role', 'service_role', true);
 select is((select count(*)::int from public.mcp_audit where tool = 'deshacer_confirmacion'), 1, 'deshacer queda auditado');
 
-select is((select count(*)::int from public.mcp_audit), 15, 'cada escritura dejó su fila de auditoría');
+-- 68-76. Comida puntual completa (issue 477)
+create function pg_temp.extra_people() returns jsonb language sql as $$
+  select jsonb_build_array(jsonb_build_object('user_id', '11111111-1111-1111-1111-111111111111', 'source', 'foods',
+    'items', jsonb_build_array(jsonb_build_object('food_id', pg_temp.food('pollo'), 'grams', 30)),
+    'kcal', 33, 'protein_g', 7, 'carbs_g', 0, 'fat_g', 1));
+$$;
+select set_config('test.extra', (public.mcp_save_extra_meal('11111111-1111-1111-1111-111111111111', pg_temp.hid(), null,
+  (now() at time zone 'Europe/Madrid')::date + 2, '18:00', 'Merienda futura', false, pg_temp.extra_people())->>'id'), true);
+select is((select count(*)::int from public.extra_meal_people where extra_meal_id = current_setting('test.extra')::uuid
+  and confirmed_at is null), 1, 'una puntual futura queda pendiente');
+select throws_ok(format($f$select public.mcp_extra_meal_action('11111111-1111-1111-1111-111111111111', %L,
+  %L, 'confirmar', '["yo"]'::jsonb)$f$, pg_temp.hid(), current_setting('test.extra')), 'P0001', 'future',
+  'no se confirma antes de su día');
+select lives_ok(format($f$select public.mcp_extra_meal_action('11111111-1111-1111-1111-111111111111', %L,
+  %L, 'borrar', '["yo"]'::jsonb)$f$, pg_temp.hid(), current_setting('test.extra')), 'la borra');
+select set_config('test.extra', (public.mcp_save_extra_meal('11111111-1111-1111-1111-111111111111', pg_temp.hid(), null,
+  (now() at time zone 'Europe/Madrid')::date - 1, '18:00', 'Merienda de ayer', false, pg_temp.extra_people())->>'id'), true);
+select is((select coalesce(sum(quantity), 0)::int from public.stock_levels
+  where food_id = pg_temp.food('pollo') and household_id = pg_temp.hid()), 370, 'una pasada se confirma y sale del stock');
+select lives_ok(format($f$select public.mcp_extra_meal_action('11111111-1111-1111-1111-111111111111', %L,
+  %L, 'deshacer', '["yo"]'::jsonb)$f$, pg_temp.hid(), current_setting('test.extra')), 'se deshace');
+select is((select coalesce(sum(quantity), 0)::int from public.stock_levels
+  where food_id = pg_temp.food('pollo') and household_id = pg_temp.hid()), 400, 'y el stock vuelve');
+select throws_ok(format($f$select public.mcp_extra_meal_action('33333333-3333-3333-3333-333333333333', %L,
+  %L, 'borrar', '["yo"]'::jsonb)$f$, pg_temp.hid(), current_setting('test.extra')), 'P0001', 'not_member',
+  'el intruso no toca las puntuales');
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select throws_ok(format($f$select public.mcp_extra_meal_action('11111111-1111-1111-1111-111111111111', %L,
+  %L, 'borrar', '["yo"]'::jsonb)$f$, pg_temp.hid(), current_setting('test.extra')), '42501', null,
+  'un usuario normal no usa estas RPC');
+reset role;
+select set_config('role', 'service_role', true);
+select is((select count(*)::int from public.mcp_audit where tool in ('guardar_comida_puntual', 'comida_puntual')), 4,
+  'las escrituras de puntuales quedan auditadas');
+
+select is((select count(*)::int from public.mcp_audit), 19, 'cada escritura dejó su fila de auditoría');
 
 select * from finish();
 rollback;

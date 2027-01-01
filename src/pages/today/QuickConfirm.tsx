@@ -32,7 +32,7 @@ type Props = QuickConfirmContext & {
   personName?: string
   // Día sin plan (mejora 104): tres opciones directas y la salida discreta a lo del plan, sin «He comido esto».
   noPlan?: boolean
-  // Tarjeta plegada (issue 124): una sola fila de fichas, sin «Otra cosa»; no vale en día sin plan.
+  // Tarjeta plegada (issue 124): una sola fila de fichas, con «Otra cosa» si no hay «Cambiar»; no vale en día sin plan.
   compact?: boolean
   // Con `compact`, la ficha «Cambiar» (si hoy se ofrece), que va tras «Comido».
   change?: ReactNode
@@ -98,6 +98,14 @@ export function QuickConfirm({ householdId, view, entry, date, only, forMe, pers
       </Link>
     </Button>
   )
+  const other = (
+    <Button asChild variant="outline" className={tile}>
+      <Link to={confirmMealPath(date, meal, { mode: 'otra', person })} aria-label={named(labels.other)}>
+        <ArrowLeftRight aria-hidden />
+        {labels.other}
+      </Link>
+    </Button>
+  )
   // Confirma al instante (con «Deshacer»): por eso va en tono suave, no como un igual de las demás.
   const skipped = (
     <Button type="button" variant="secondary" className={tile} disabled={sending !== null} onClick={skip} aria-label={named(labels.skipped)}>
@@ -113,7 +121,7 @@ export function QuickConfirm({ householdId, view, entry, date, only, forMe, pers
         <div
           role="group"
           aria-label={`Acciones de ${MEAL_LABEL[meal].toLowerCase()}`}
-          className={cn('grid gap-1.5', change ? 'grid-cols-2 min-[360px]:grid-cols-4' : 'grid-cols-3')}
+          className="grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-4"
         >
           <Button asChild className={tile}>
             <Link to={review} aria-label={reviewText}>
@@ -121,7 +129,8 @@ export function QuickConfirm({ householdId, view, entry, date, only, forMe, pers
               Comido
             </Link>
           </Button>
-          {change}
+          {/* Sin «Cambiar», su hueco es de «Otra cosa»; con él, «Otra cosa» sigue al desplegar (issue 303). */}
+          {change || other}
           {away}
           {skipped}
         </div>
@@ -138,12 +147,7 @@ export function QuickConfirm({ householdId, view, entry, date, only, forMe, pers
             </>
           )}
           <div className="grid grid-cols-3 gap-2">
-            <Button asChild variant="outline" className={tile}>
-              <Link to={confirmMealPath(date, meal, { mode: 'otra', person })} aria-label={named(labels.other)}>
-                <ArrowLeftRight aria-hidden />
-                {labels.other}
-              </Link>
-            </Button>
+            {other}
             {away}
             {skipped}
           </div>

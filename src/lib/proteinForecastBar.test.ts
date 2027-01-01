@@ -52,6 +52,6 @@ describe('la previsión del aviso coincide con la de la barra', () => {
     const person = view.people[0]
     const share = (meal: 'lunch' | 'dinner') => plannedMealMacros(person, meal, view.menu)!.protein
     expect(share('dinner')).toBeGreaterThan(0)
-    expect(barProtein(view, [])).toBeCloseTo(person.portions!.planned.protein + share('lunch') + share('dinner'), 5)
+    expect(barProtein(view, [])).toBeCloseTo(person.portions!.planned.protein + share('lunch') + share('dinner'), 0)
   })
 })

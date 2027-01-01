@@ -53,3 +53,12 @@ describe('mealSwap', () => {
     expect(swapMacro('line')).toBe('kcal')
   })
 })
+
+describe('lo que se cuenta por unidades', () => {
+  const egg = food({ name: 'egg', kcal: 143, protein: 12.5, carbs: 1, fat: 10, units: [{ id: 'u', name: 'huevo', grams: 60 }], portionUnitId: 'u' })
+
+  it('iguala en unidades enteras de ración, al menos una', () => {
+    expect(equivalentGrams({ from: chicken, grams: 150, to: egg, macro: 'protein' })).toBe(360)
+    expect(equivalentGrams({ from: chicken, grams: 5, to: egg, macro: 'protein' })).toBe(60)
+  })
+})

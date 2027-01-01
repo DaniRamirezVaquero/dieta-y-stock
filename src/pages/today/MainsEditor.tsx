@@ -1,10 +1,15 @@
-import { Plus } from 'lucide-react'
+import { Equal, Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { Appear } from '@/components/Appear'
 import { QuantityField } from '@/components/QuantityField'
+import { SwapContent } from '@/components/SwapContent'
+import { useCountUp } from '@/components/useCountUp'
 import { Button } from '@/components/ui/button'
 import { GRAMS_UNIT, type UnitChoice } from '@/lib/amountUnits'
 import { isByEye, type Food } from '@/lib/foods'
 import { formatDecimal } from '@/lib/decimal'
+import { formatNumber } from '@/lib/nutrition'
+import { pluralizeUnit } from '@/lib/text'
 import { fieldUnit, gramsFromText, personGrams, unitLabel, type FieldUnit } from '@/lib/mealUnits'
 import { PERSON_MAX_GRAMS } from '@/lib/amountLimits'
 import { fieldMaximum, proposedText, unitWord, writtenGrams, type MainField } from '@/lib/mealMains'
@@ -102,6 +107,10 @@ export type AddedRow = {
   onText: (text: string) => void
   onRemove: () => void
   onSwap: () => void
+  // Los gramos de lo escrito; null si no valen.
+  grams?: number | null
+  // Igualar lo que falta de una principal (issue 303); `plain` es con lo que entró.
+  match?: { grams: number; plain: number; action: string; note: string }
 }
 
 const noteText = (reason: KcalOnly, own: boolean) =>
@@ -203,6 +212,8 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
 export function MainsEditor({ name, own, untitled = false, fields, foods, textOf, error, onText, editOf, fruitOf, added = [], eye = [], loose = [], onAdd, finished }: Props) {
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
+  // Lo añadido después de montar se abre en altura; lo que ya estaba, no.
+  const [initialAdded] = useState(() => new Set(added.map((item) => item.key)))
 
   useEffect(() => {
     if (!error) return
@@ -268,7 +279,7 @@ export function MainsEditor({ name, own, untitled = false, fields, foods, textOf
       {added.length > 0 && (
         <ul className="flex flex-col divide-y divide-border" aria-label={`Añadido${own ? '' : ` por ${name}`}`}>
           {added.map((item) => (
-            <AddedRowView key={item.key} item={item} name={name} finished={finished} />
+            <AddedRowView key={item.key} item={item} name={name} finished={finished} enter={!initialAdded.has(item.key)} />
           ))}
         </ul>
       )}
@@ -365,7 +376,7 @@ function LooseRowView({ item, name }: { item: LooseRow; name: string }) {
   )
 }
 
-function AddedRowView({ item, name, finished }: { item: AddedRow; name: string; finished?: ReadonlySet<string> }) {
+function AddedRowView({ item, name, finished, enter }: { item: AddedRow; name: string; finished?: ReadonlySet<string>; enter: boolean }) {
   const id = useId()
   const noteId = `${id}-note`
   const byEyeId = `${id}-eye`
@@ -374,8 +385,41 @@ function AddedRowView({ item, name, finished }: { item: AddedRow; name: string; 
   // Añadido en piezas enteras o en ¼ de la unidad de ración, empieza en ellas (una fruta cambiada, 1 pieza).
   const [prefer] = useState(() => (item.food ? fieldUnit(item.food, gramsFromText(item.text, null) ?? 0) : null))
   const shown = useShownUnit({ food: item.food, base: null, text: item.text, onText: item.onText, prefer })
+  // Al igualar o volver, la cantidad cuenta desde la que se ve. Escribir a mano corta la cuenta.
+  const grams = item.grams ?? 0
+  const counted = useCountUp(grams, { fromZero: false, ms: 300 })
+  const [target, setTarget] = useState<number | null>(null)
+  if (target !== null && (counted === target || grams !== target)) setTarget(null)
+  const counting = target !== null && counted !== target
+  const inGrams = shown.unit.key === GRAMS_UNIT.key
+  const countText = counting ? formatNumber(Math.round(counted / (inGrams ? 1 : shown.unit.grams))) : null
+  const onText = (text: string) => {
+    setTarget(null)
+    item.onText(text)
+  }
+  const field = countText === null ? shown : { ...shown, value: countText }
+  // El foco pasa de «Igualar…» a «Volver a…» y al revés.
+  const focusNext = useRef<'match' | 'back' | null>(null)
+  const focusWhen = (wanted: 'match' | 'back') => (element: HTMLButtonElement | null) => {
+    if (element && focusNext.current === wanted) {
+      focusNext.current = null
+      element.focus()
+    }
+  }
+  const apply = (next: number, then: 'match' | 'back') => {
+    focusNext.current = then
+    onText(formatNumber(next, 2))
+    setTarget(next)
+  }
+  const { match } = item
+  const matched = match !== undefined && Math.abs(grams - match.grams) < 0.05
+  const amount = (value: number) =>
+    inGrams ? `${formatDecimal(value, 0)} g` : pluralizeUnit(value / shown.unit.grams, shown.unit.label)
+  const back = match && (inGrams ? amount(match.plain) : formatNumber(match.plain / shown.unit.grams, 2))
   return (
-    <li className="flex min-h-[52px] flex-col justify-center gap-1 py-1.5">
+    // El hueco lateral es para que el anillo de foco no se corte al abrirse.
+    <li>
+      <Appear show slow enter={enter} className="-mx-1" innerClassName="flex min-h-[52px] flex-col justify-center gap-1 px-1 py-1.5">
       <div className="flex items-center gap-2">
         <RowName htmlFor={id} name={item.name} byEyeId={byEye ? byEyeId : undefined} />
         <RowButtons
@@ -384,10 +428,10 @@ function AddedRowView({ item, name, finished }: { item: AddedRow; name: string; 
         />
         <AmountField
           id={id}
-          shown={shown}
+          shown={field}
           fixed={{ label: 'g', grams: 1 }}
-          text={item.text}
-          onText={item.onText}
+          text={countText ?? item.text}
+          onText={onText}
           label={label}
           foodName={item.name}
           invalid={item.invalid}
@@ -404,6 +448,38 @@ function AddedRowView({ item, name, finished }: { item: AddedRow; name: string; 
         <span className="text-label font-normal text-destructive">De 0 a {formatDecimal(PERSON_MAX_GRAMS, 0)} g.</span>
       )}
       <BigAmountNote grams={personGrams(item.text, null)} />
+      {match && (
+        <SwapContent swapKey={matched ? 'note' : 'button'}>
+          {matched ? (
+            <span className="flex min-h-11 items-center justify-between gap-2">
+              <span role="status" className="min-w-0 flex-1 text-label font-normal break-words text-muted-foreground">
+                {match.note}
+              </span>
+              <Button
+                ref={focusWhen('back')}
+                type="button"
+                variant="ghost"
+                className="shrink-0 px-2 text-primary hover:text-primary"
+                onClick={() => apply(match.plain, 'match')}
+              >
+                Volver a {back}
+              </Button>
+            </span>
+          ) : (
+            <Button
+              ref={focusWhen('match')}
+              type="button"
+              variant="outline"
+              className="h-auto min-h-11 w-full py-2 whitespace-normal tabular-nums"
+              onClick={() => apply(match.grams, 'back')}
+            >
+              <Equal strokeWidth={1.9} aria-hidden />
+              {match.action} · {amount(match.grams)}
+            </Button>
+          )}
+        </SwapContent>
+      )}
+      </Appear>
     </li>
   )
 }

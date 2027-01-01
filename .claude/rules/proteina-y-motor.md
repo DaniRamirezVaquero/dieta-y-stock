@@ -32,7 +32,8 @@ paths:
 
 - Escala fija (125 % del objetivo) con `zone`, `plan` rayado y `eaten`. La zona va por encima (usuario 1 quiere ese aspecto). **Sin raya de objetivo ni marca de mínimo, y sin escala variable** (descartadas).
 - Zona = objetivo ± `TARGET_TOLERANCE_PCT` (5 %). La de proteína empieza en −`PROTEIN_BELOW_TARGET_PCT` (8 %) y pasarse cuenta como dentro. El porcentaje se compara redondeado.
-- El tramo rayado y «plan N kcal» son `projectedDay` (`dayProjection.ts`): el plan con lo registrado en su sitio. **No recalcula las comidas que quedan.** `expectedProtein` y `proteinForecast.forecastG` son `projectedDay(...).protein`: no calcular la previsión aparte.
+- El tramo rayado y «plan N kcal» son `projectedDay` (`dayProjection.ts`): el plan con lo registrado en su sitio, redondeado a un decimal (#303). **No recalcula las comidas que quedan.**
+- Cambiar de opción sí reparte el día: las kcal de cada opción y la línea «Para cuadrar el día» son `switchKcal.ts` (puro); la opción de antes solo vive mientras se mira el día (`useSwitchOrigins`). `expectedProtein` y `proteinForecast.forecastG` son `projectedDay(...).protein`: no calcular la previsión aparte.
 - El mínimo de proteína (`proteinMinG`) es solo de referencia: «Hoy» y «Progreso» juzgan contra el objetivo −8 % (`lowProtein` en `foodProgress.ts`). Los batidos de un periodo salen de `countShakeDays`.
 
 ## Proteína y batido

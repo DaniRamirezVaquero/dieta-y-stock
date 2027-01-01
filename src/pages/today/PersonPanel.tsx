@@ -3,6 +3,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { Collapse } from '@/components/Collapse'
 import { Pills } from '@/components/Pills'
 import { PersonDot } from '@/components/PersonDot'
+import { useCountUp } from '@/components/useCountUp'
 import { Card } from '@/components/ui/card'
 import { formatDecimal } from '@/lib/decimal'
 import type { EstimateDraft } from '@/lib/mealEstimateDraft'
@@ -73,6 +74,8 @@ export function PersonPanel({ item, option, state, kcal, badAmount = false, firs
   const summaryId = `${id}-summary`
   // Con «otra cosa» las kcal van en su tarjeta, junto a lo que se edita; plegada, en la cabecera.
   const shownKcal = state.choice === 'other' ? (fold && !fold.open ? fold.kcal : null) : kcal
+  // La cifra cuenta desde la que se ve al cambiar una cantidad.
+  const counted = useCountUp(shownKcal ?? 0, { fromZero: false, ms: 300, jumpFromZero: true })
   const header = (
     <div className="flex items-baseline justify-between gap-3">
       <span id={nameId} className="flex min-w-0">
@@ -85,10 +88,10 @@ export function PersonPanel({ item, option, state, kcal, badAmount = false, firs
               planless ? 'Sin cifras' : 'Sin objetivo'
             ) : state.choice === 'away' && state.estimate.source !== null ? (
               <>
-                <b className="text-body font-bold text-foreground">{formatDecimal(shownKcal, 0)}</b> kcal
+                <b className="text-body font-bold text-foreground">{formatDecimal(counted, 0)}</b> kcal
               </>
             ) : (
-              `≈ ${formatDecimal(shownKcal, 0)} kcal`
+              `≈ ${formatDecimal(counted, 0)} kcal`
             )}
           </span>
         )}

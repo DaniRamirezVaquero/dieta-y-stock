@@ -194,7 +194,7 @@ describe('ConfirmMealPage · unidades caseras y «Se acabó»', () => {
     await user.clear(field)
     await user.type(field, '1/2')
     expect(screen.getByText('= 100 g')).toBeInTheDocument()
-    expect(kcalOf(0)).toBe(before + 80)
+    await waitFor(() => expect(kcalOf(0)).toBe(before + 80))
 
     await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
     await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalled())

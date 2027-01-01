@@ -24,7 +24,7 @@ describe('projectedDay', () => {
     const lunchPlanned = person.portions!.meals.lunch!.macros
     const half = lunchPlanned.protein / 2
     const projected = projectedDay(view, person, [lunchLog(lunchPlanned.kcal / 2, half)], DAY)
-    expect(projected.protein).toBeCloseTo(person.portions!.planned.protein - half, 5)
+    expect(projected.protein).toBeCloseTo(person.portions!.planned.protein - half, 0)
   })
 
   it('una comida confirmada con más sube la proyección', () => {

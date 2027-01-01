@@ -470,7 +470,7 @@ describe('ConfirmMealPage', () => {
     })
     setup(`/comida/${DAY}/lunch`)
     await chooseAll(user, 'eaten')
-    expect(shownKcal()).toEqual(kcalAtHome)
+    await waitFor(() => expect(shownKcal()).toEqual(kcalAtHome))
     await user.click(screen.getByRole('button', { name: /^Confirmar/ }))
 
     await waitFor(() => expect(mocks.confirmMeal).toHaveBeenCalledTimes(2))

@@ -162,7 +162,7 @@ describe('TodayPage · «Mi día · Casa»', () => {
     expect(card.queryByRole('link', { name: /Abierto: Pan integral/ })).not.toBeInTheDocument()
 
     await click(card.getByRole('button', { name: 'Cambiar merienda' }))
-    await click(card.getByRole('button', { name: 'Pan solo' }))
+    await click(card.getByRole('button', { name: /^Pan solo/ }))
 
     expect(await card.findByRole('link', { name: /Abierto: Pan integral/ })).toBeInTheDocument()
     expect(card.queryByRole('link', { name: /Abierto: Yogur natural/ })).not.toBeInTheDocument()

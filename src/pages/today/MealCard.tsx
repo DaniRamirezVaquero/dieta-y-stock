@@ -20,6 +20,7 @@ import { mealTimeOf, type MealTimes } from '@/lib/mealSchedule'
 import { isConfirmable, needsConfirmation } from '@/lib/pendingMeals'
 import { rotates, rotationOption } from '@/lib/planRotation'
 import type { CookingBatch } from '@/lib/planResolve'
+import { rebalance, type SwitchOrigin } from '@/lib/switchKcal'
 import { cookingCardPath, type DayScope } from '@/routes/paths'
 import { CollapsedActions } from './CollapsedActions'
 import { ConfirmLid } from './ConfirmLid'
@@ -41,6 +42,7 @@ import { ownSubstitution } from './ownSubstitution'
 import { PersonRows } from './PersonRows'
 import { atePlan, personMealState } from './personState'
 import { ProteinLowCard } from './ProteinLowCard'
+import { RebalanceLine } from './RebalanceLine'
 import { UnmarkedShakes } from './ShakeActions'
 import { useAdditions, type AdditionNotice } from './useAdditions'
 import type { DayPerson, DayView } from './useDayPortions'
@@ -85,6 +87,9 @@ type MealCardProps = {
   onToggle: () => void
   // Para «Cambiar desayuno» (fase 33); sin ella la tarjeta no ofrece cambiar.
   rotation?: { batches: CookingBatch[]; perPerson: boolean; userId: string }
+  // La opción de antes de cambiar (issue 303) y cómo apuntarla.
+  origin?: SwitchOrigin
+  onSwitch?: (origin: SwitchOrigin) => void
   // La tarjeta marcada «Ahora»: a ella se desplaza «Hoy» al abrirse.
   ref?: Ref<HTMLElement>
   // El día entero y todas sus confirmaciones: de ahí salen el aviso de proteína baja y «Añadir batido» (fase 36 C).
@@ -120,6 +125,8 @@ export function MealCard({
   open: wanted,
   onToggle,
   rotation,
+  origin,
+  onSwitch,
   ref,
   view,
   dayConfirmations,
@@ -196,8 +203,10 @@ export function MealCard({
   const confirmable = needsConfirmation(entry) && isConfirmable(date, entry.meal, now, times)
   const switching =
     rotation && shown.option && canSwitch
-      ? { entry, shown: shown.option, defaultOption: rotationOption(entry.slot, entry.diet.startsOn, date), date, householdId, onChanged, ...rotation }
+      ? { entry, shown: shown.option, defaultOption: rotationOption(entry.slot, entry.diet.startsOn, date), date, householdId, onChanged, view, people, onSwitch, ...rotation }
       : null
+  const moved = origin ? rebalance(view, dayConfirmations, date, entry.meal, origin, people) : []
+  const rebalanceLine = <RebalanceLine lines={moved} named={!mine && view.people.length > 1} />
   // Qué comidas ofrecen acciones sin desplegarlas (issue 124): ni libres, ni ya resueltas, ni con platos distintos,
   // días sin plan o comidas quitadas.
   const quickCollapsed =
@@ -361,6 +370,7 @@ export function MealCard({
           switching={switching}
         />
       )}
+      {!open && rebalanceLine}
       {open && (
         <div id={bodyId} className="flex flex-col gap-2.5">
           {switching && <MealSwitch {...switching} />}
@@ -404,6 +414,7 @@ export function MealCard({
               ))}
             </div>
           )}
+          {rebalanceLine}
           {scalable && (
             <SwapContent swapKey={fixed.map(sharedFixedText).join(' · ')}>
               <FixedSummary lines={fixed} />

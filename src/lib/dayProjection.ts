@@ -7,6 +7,15 @@ import { addMacros, macrosOfGrams, scaleMacros, ZERO_MACROS, type Macros } from 
 
 const subtractMacros = (a: Macros, b: Macros): Macros => addMacros(a, scaleMacros(b, -1))
 
+// A un decimal: sin él, sumar y restar comidas deja la cifra a un lado u otro de ,5 y «plan N kcal» baila (issue 303).
+const round1 = (value: number) => Math.round(value * 10 + 1e-6) / 10
+const rounded = ({ kcal, protein, carbs, fat }: Macros): Macros => ({
+  kcal: round1(kcal),
+  protein: round1(protein),
+  carbs: round1(carbs),
+  fat: round1(fat),
+})
+
 // El plan del día entero: sus comidas, todo lo añadido a mano y, en las comidas libres o fuera de casa, que no tienen
 // plan, su parte del objetivo.
 function wholeDayPlan(person: DayPerson, menu: DayView['menu']): Macros {
@@ -45,5 +54,5 @@ export function projectedDay(
   const withExtras = extras ? addMacros(projected, extras) : projected
   const shake = unmarkedShake(person, confirmations, date)
   const food = shake ? view.catalog.foods.get(shake.foodId) : undefined
-  return shake && food ? addMacros(withExtras, macrosOfGrams(food, shake.grams)) : withExtras
+  return rounded(shake && food ? addMacros(withExtras, macrosOfGrams(food, shake.grams)) : withExtras)
 }

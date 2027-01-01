@@ -1068,7 +1068,8 @@ describe('ConfirmMealPage', () => {
 
     expect(await screen.findAllByText(/kcal/)).not.toHaveLength(0)
     await chooseAll(user, 'skipped')
-    expect(screen.queryByText(/kcal/)).not.toBeInTheDocument()
+    // Lo que sale se desvanece un instante aparte, ya inerte.
+    expect(screen.queryAllByText(/kcal/).filter((node) => !node.closest('[inert]'))).toHaveLength(0)
     expect(await chosen('Daniel')).toBe('skipped')
   })
 

@@ -2,7 +2,7 @@
 -- ejecuta y actúan como la persona del token.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(76);
+select plan(87);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -310,7 +310,39 @@ select set_config('role', 'service_role', true);
 select is((select count(*)::int from public.mcp_audit where tool in ('guardar_comida_puntual', 'comida_puntual')), 4,
   'las escrituras de puntuales quedan auditadas');
 
-select is((select count(*)::int from public.mcp_audit), 19, 'cada escritura dejó su fila de auditoría');
+-- 77-87. Batido y aligerar (issue 477)
+select set_config('test.shake', public.mcp_shake('11111111-1111-1111-1111-111111111111', pg_temp.hid(), 'yo', 'anadir',
+  (now() at time zone 'Europe/Madrid')::date, null, 'snack', pg_temp.food('pollo'), 30, false, true)::text, true);
+select is((select grams::int from public.meal_additions where id = current_setting('test.shake')::uuid), 30, 'añade el batido');
+select lives_ok(format($f$select public.mcp_shake('11111111-1111-1111-1111-111111111111', %L, 'yo', 'mover',
+  (now() at time zone 'Europe/Madrid')::date, %L, 'mid_morning', %L, 25, true, false)$f$,
+  pg_temp.hid(), current_setting('test.shake'), pg_temp.food('pollo')), 'lo mueve');
+select is((select meal::text || ':' || grams::int || ':' || replaces_meal::text from public.meal_additions
+  where id = current_setting('test.shake')::uuid), 'mid_morning:25:true', 'con su comida, dosis y modo');
+select lives_ok(format($f$select public.mcp_shake('11111111-1111-1111-1111-111111111111', %L, 'yo', 'quitar',
+  (now() at time zone 'Europe/Madrid')::date, %L, 'mid_morning', null, null, null, false)$f$,
+  pg_temp.hid(), current_setting('test.shake')), 'lo quita');
+select lives_ok(format($f$select public.mcp_set_compensation('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'aceptar', 'accepted', '{"meals":[]}'::jsonb, false)$f$, pg_temp.hid()),
+  'acepta un aligerado');
+select lives_ok(format($f$select public.mcp_set_compensation('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'rechazar', 'rejected', null, true)$f$, pg_temp.hid()), 'rechazar no lo borra');
+select is((select choice || ':' || (compensation is not null)::text from public.day_compensations
+  where household_id = pg_temp.hid() and user_id = '11111111-1111-1111-1111-111111111111'), 'rejected:true',
+  'queda lo aceptado antes');
+select lives_ok(format($f$select public.mcp_sync_meal_needs('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, (now() at time zone 'Europe/Madrid')::date, '[]'::jsonb)$f$, pg_temp.hid()),
+  'vuelve a subir lo que lleva cada comida');
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select throws_ok(format($f$select public.mcp_set_compensation('11111111-1111-1111-1111-111111111111', %L,
+  (now() at time zone 'Europe/Madrid')::date, 'deshacer', null, null, false)$f$, pg_temp.hid()), '42501', null,
+  'un usuario normal no usa estas RPC');
+reset role;
+select set_config('role', 'service_role', true);
+select is((select count(*)::int from public.mcp_audit where tool = 'batido_del_dia'), 3, 'el batido queda auditado');
+select is((select count(*)::int from public.mcp_audit where tool = 'aligerar_dia'), 2, 'aligerar queda auditado');
+
+select is((select count(*)::int from public.mcp_audit), 24, 'cada escritura dejó su fila de auditoría');
 
 select * from finish();
 rollback;

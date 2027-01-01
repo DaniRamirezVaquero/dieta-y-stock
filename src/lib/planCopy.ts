@@ -1,4 +1,5 @@
 import { addDays } from '@/lib/dates'
+import { blockOptions } from '@/lib/dayMenu'
 import type { ChoiceChange } from '@/lib/planBatches'
 import { choiceIdFor, type PlanDay, type PlannedMeal } from '@/lib/planResolve'
 
@@ -15,9 +16,10 @@ export function copyWeekChoices(source: PlanDay[], target: PlanDay[], today: str
   const changes: ChoiceChange[] = []
   target.forEach((day, index) => {
     for (const dst of day.meals) {
-      if (dst.date < today || !dst.option || dst.slot.options.length < 2) continue
+      if (dst.date < today || !dst.option || blockOptions(dst.slot.options).length < 2) continue
       const src = source[index]?.meals.find((meal) => meal.meal === dst.meal)
-      if (!src?.option || src.slot.id !== dst.slot.id) continue
+      // Lo traído de otro día no se copia (#453).
+      if (!src?.option || src.option.broughtFrom || src.slot.id !== dst.slot.id) continue
       if (src.isDefault) {
         if (!dst.isDefault) changes.push({ date: dst.date, meal: dst.meal, optionId: null })
         continue

@@ -34,6 +34,7 @@ const KNOWN_ERRORS: ReadonlyArray<readonly [string, string]> = [
   ['invalid_confirmation', 'No se ha podido confirmar. Recarga e inténtalo de nuevo.'],
   ['invalid_range', 'No se ha podido marcar ese rango. Revisa las fechas e inténtalo de nuevo.'],
   ['already_confirmed', ALREADY_CONFIRMED],
+  ['out_of_range', 'Ese día ya ha pasado. Recarga el plan.'],
   ['confirmation_changed', 'Algo de lo que salió o se guardó ya ha cambiado en el stock: corrígelo desde Stock.'],
   ['foods_household_name_key', 'Ya tienes un alimento con ese nombre.'],
   ['dishes_household_name_key', 'Ya tienes un plato con ese nombre.'],

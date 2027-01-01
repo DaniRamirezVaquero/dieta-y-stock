@@ -1,15 +1,17 @@
 import { addDays, isoWeekday } from '@/lib/dates'
-import { dietForMeal, slotFor } from '@/lib/dayMenu'
-import { findOption } from '@/lib/dietOptions'
+import { chosenOption, dietForMeal, slotFor, withBrought } from '@/lib/dayMenu'
 import { MEAL_ORDER, type MealType, type Weekday } from '@/lib/dietLabels'
 import { rotationOption } from '@/lib/planRotation'
 import { type Diet, type DietOption, type DietSlot, type DietSummary } from '@/lib/diets'
 
 const DAYS_PER_WEEK = 7
 
-export type PlanChoice = { date: string; meal: MealType; optionId: string }
+export { relevantDietIds } from '@/lib/dayMenu'
+
+// `fromDate`: traída de ese día (#453).
+export type PlanChoice = { date: string; meal: MealType; optionId: string; fromDate?: string }
 // Lo que come una persona en lugar de la opción de la casa (fase 25).
-export type PersonChoice = { date: string; meal: MealType; userId: string; optionId: string }
+export type PersonChoice = { date: string; meal: MealType; userId: string; optionId: string; fromDate?: string }
 export type PlanAway = { date: string; meal: MealType; userId: string }
 export type BatchMeal = { date: string; meal: MealType }
 export type CookingBatch = { id: string; dishId: string; cookOn: string; meals: BatchMeal[] }
@@ -57,19 +59,8 @@ export function batchOptOuts(meal: PlannedMeal, dishId: string): string[] {
     .map(([userId]) => userId)
 }
 
-// Ids de las dietas que pueden servir alguna comida entre el lunes y el domingo: la última que empezó
-// antes del lunes y todas las que empiezan de lunes a domingo. La del lunes no sustituye a la anterior:
-// si su primera comida no es el desayuno, la anterior sigue sirviendo las primeras comidas de ese día.
-export function relevantDietIds(diets: DietSummary[], monday: string): string[] {
-  const sunday = addDays(monday, DAYS_PER_WEEK - 1)
-  const ascending = [...diets].sort((a, b) => a.startsOn.localeCompare(b.startsOn))
-  const started = ascending.filter((diet) => diet.startsOn < monday)
-  const during = ascending.filter((diet) => diet.startsOn >= monday && diet.startsOn <= sunday)
-  return [...started.slice(-1), ...during].map((diet) => diet.id)
-}
-
 export function resolveWeek(monday: string, diets: Diet[], records: PlanRecords): PlanDay[] {
-  const chosen = new Map(records.choices.map((choice) => [mealKey(choice.date, choice.meal), choice.optionId]))
+  const chosen = new Map(records.choices.map((choice) => [mealKey(choice.date, choice.meal), choice]))
   const personal = new Map<string, PersonChoice[]>()
   for (const choice of records.personChoices) {
     const key = mealKey(choice.date, choice.meal)
@@ -92,12 +83,12 @@ export function resolveWeek(monday: string, diets: Diet[], records: PlanRecords)
       const slot = diet ? slotFor(diet, date, meal) : null
       if (!diet || !slot) continue
       const key = mealKey(date, meal)
-      const saved = findOption(slot.options, chosen.get(key))
+      const saved = slot.isFree ? undefined : chosenOption(slot, chosen.get(key), diets)
       const defaultOption = slot.isFree ? null : rotationOption(slot, diet.startsOn, date)
       const option = slot.isFree ? null : (saved ?? defaultOption)
       const personOptions = Object.fromEntries(
         (option ? (personal.get(key) ?? []) : []).flatMap((choice) => {
-          const own = findOption(slot.options, choice.optionId)
+          const own = chosenOption(slot, choice, diets)
           return own && own.id !== option?.id ? [[choice.userId, own] as const] : []
         }),
       )
@@ -105,7 +96,7 @@ export function resolveWeek(monday: string, diets: Diet[], records: PlanRecords)
         date,
         meal,
         diet,
-        slot,
+        slot: saved ? withBrought(slot, saved) : slot,
         option,
         defaultOption,
         isDefault: !saved,

@@ -1142,14 +1142,14 @@ isOneToOne: false
                   ]
                 },"plan_choices": {
                   Row: {
-                    "household_id": string,"meal": Database["public"]['Enums']["meal_type"],"option_id": string,"plan_date": string,"updated_at": string
+                    "from_date": string | null,"household_id": string,"meal": Database["public"]['Enums']["meal_type"],"option_id": string,"plan_date": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "household_id": string,"meal": Database["public"]['Enums']["meal_type"],"option_id": string,"plan_date": string,"updated_at"?: string
+                    "from_date"?: string | null,"household_id": string,"meal": Database["public"]['Enums']["meal_type"],"option_id": string,"plan_date": string,"updated_at"?: string
                   }
                   Update: {
-                    "household_id"?: string,"meal"?: Database["public"]['Enums']["meal_type"],"option_id"?: string,"plan_date"?: string,"updated_at"?: string
+                    "from_date"?: string | null,"household_id"?: string,"meal"?: Database["public"]['Enums']["meal_type"],"option_id"?: string,"plan_date"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1168,14 +1168,14 @@ isOneToOne: false
                   ]
                 },"plan_person_choices": {
                   Row: {
-                    "household_id": string,"meal": Database["public"]['Enums']["meal_type"],"option_id": string,"plan_date": string,"updated_at": string,"user_id": string
+                    "from_date": string | null,"household_id": string,"meal": Database["public"]['Enums']["meal_type"],"option_id": string,"plan_date": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "household_id": string,"meal": Database["public"]['Enums']["meal_type"],"option_id": string,"plan_date": string,"updated_at"?: string,"user_id": string
+                    "from_date"?: string | null,"household_id": string,"meal": Database["public"]['Enums']["meal_type"],"option_id": string,"plan_date": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "household_id"?: string,"meal"?: Database["public"]['Enums']["meal_type"],"option_id"?: string,"plan_date"?: string,"updated_at"?: string,"user_id"?: string
+                    "from_date"?: string | null,"household_id"?: string,"meal"?: Database["public"]['Enums']["meal_type"],"option_id"?: string,"plan_date"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1778,6 +1778,9 @@ isOneToOne: false
                            },
 "set_food_store":
 { Args: { "fid": string,"hid": string,"new_store": Database["public"]['Enums']["store_kind"] }; Returns: undefined
+                           },
+"bring_meal":
+{ Args: { "for_person"?: string,"hid": string,"leaves_batch"?: boolean,"picked": string,"source_date": string,"to_date": string,"which_meal": Database["public"]['Enums']["meal_type"] }; Returns: undefined
                            },
 "set_person_choices":
 { Args: { "choices": Json,"hid": string }; Returns: undefined

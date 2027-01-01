@@ -1,9 +1,12 @@
-import type { DietOption } from '@/lib/diets'
-import { findOption, findOwnRow } from '@/lib/dietOptions'
-import { addDays, todayISO } from '@/lib/dates'
+import type { DietSlot } from '@/lib/diets'
+import { findOwnRow } from '@/lib/dietOptions'
+import { bringDays } from '@/lib/bringMeal'
+import { chosenOption } from '@/lib/dayMenu'
+import { addDays, mondayOf, todayISO } from '@/lib/dates'
 import { MEAL_LABEL, mealWithArticle, type MealType } from '@/lib/dietLabels'
 import { buildDayView } from '@/lib/dayView'
 import { mealSwitch } from '@/lib/mealSwitch'
+import { resolveWeek, optionHasDish } from '@/lib/planResolve'
 import { rotationOption } from '@/lib/planRotation'
 import { fetchOwnOptions } from '@/lib/ownOption'
 import { fetchDayData, type DayData } from '@/lib/today'
@@ -31,14 +34,14 @@ function keptOwnOption(
   fecha: string,
   meal: MealType,
   userId: string,
-  entry: { slot: { options: DietOption[] } },
+  entry: { slot: DietSlot },
   pickedId: string,
 ): { id: string; name: string } | null {
   const choice = data.plan.personChoices.find(
     (item) => item.date === fecha && item.meal === meal && item.userId === userId,
   )
   if (!choice || choice.optionId === pickedId) return null
-  return findOption(entry.slot.options, choice.optionId) ?? null
+  return chosenOption(entry.slot, choice, data.dietsById.values()) ?? null
 }
 
 const REASONS: Record<string, string> = {
@@ -70,7 +73,8 @@ export async function changeMeal(
   // «Solo para mí» no existe en una casa de una persona: es la de la casa.
   const perPerson = input.para === 'yo' && view.people.length > 1
   const current = perPerson ? (me.planMenu.find((item) => item.meal === meal)?.option ?? entry.option) : entry.option
-  const options = entry.slot.options.filter((option) => !option.archived || option.id === current?.id)
+  // Lo traído de otro día no es una opción de esa comida (para eso está traer_comida).
+  const options = entry.slot.options.filter((option) => !option.outOfSlot && (!option.archived || option.id === current?.id))
   const picked = pick(options, input.opcion, 'entre las opciones de esa comida')
   if (typeof picked === 'string') return fail(`${picked} Opciones: ${options.map((option) => option.name).join(' · ')}.`)
   if (picked.id === current?.id) {
@@ -123,6 +127,99 @@ export async function changeMeal(
       para: perPerson ? 'solo yo' : 'la casa',
       ...(kept ? { aviso: `Sigo teniendo elegida solo para mí «${kept.name}».` } : {}),
       ...(result.kind === 'house' && result.dropped.length > 0 ? { sale_de_la_tanda: true } : {}),
+    },
+  }
+}
+
+// ── Traer la comida de otro día (issue 453) ──────────────────────────────────────────────────────────────────────────
+// Las reglas de «Traer la comida de otro día» en «Plan»: almuerzo o cena, de un día de la misma semana a otro de hoy en
+// adelante. `deshacer` quita lo traído y vuelve a lo que tocaba.
+
+export async function bringMealWrite(
+  owner: Owner,
+  input: { comida: MealType; fecha?: string; desde?: string; para: 'yo' | 'casa'; deshacer?: boolean },
+  now: Date,
+  loadDay: LoadDay = fetchDayData,
+): Promise<Outcome> {
+  const today = todayISO(now)
+  const fecha = input.fecha ?? today
+  const meal = input.comida
+  const { desde } = input
+  if (meal !== 'lunch' && meal !== 'dinner') return fail('Solo se traen almuerzos y cenas.')
+  if (fecha < today) return fail('Solo se puede traer a hoy o a un día que aún no ha llegado.')
+  if (mondayOf(fecha) !== mondayOf(today)) return fail('Solo se puede traer dentro de la semana en curso.')
+  if (!input.deshacer && (!desde || desde === fecha || mondayOf(desde) !== mondayOf(fecha))) {
+    return fail('Di de qué otro día de la misma semana (de lunes a domingo) se trae.')
+  }
+
+  const data = dataOf(await loadDay(owner.householdId, fecha))
+  const view = buildDayView(data, fecha)
+  const entry = view.menu.find((item) => item.meal === meal)
+  if (!entry || entry.shakeCreated) return fail(`Ese día no hay ${mealWithArticle(meal)} en la dieta.`)
+  if (entry.isFree || !entry.option) return fail(`${MEAL_LABEL[meal]} es comida libre ese día.`)
+  const me = view.people.find((person) => person.member.userId === owner.userId)
+  if (!me) return fail(REASONS.not_member)
+  const perPerson = input.para === 'yo' && view.people.length > 1
+  const current = perPerson ? (me.planMenu.find((item) => item.meal === meal)?.option ?? entry.option) : entry.option
+
+  const logged = view.confirmations
+    .filter((confirmation) => confirmation.date === fecha && confirmation.meal === meal)
+    .some((confirmation) => confirmation.logs.some((log) => !log.auto && (!perPerson || log.userId === owner.userId)))
+  if (logged) return fail(REASONS.already_confirmed)
+
+  const here = (item: { date: string; meal: MealType }) => item.date === fecha && item.meal === meal
+  const para = perPerson ? 'solo yo' : 'la casa'
+  const write = async (args: { source_date: string | null; picked: string | null; leaves_batch: boolean }) => {
+    const { error } = await writeRpc('mcp_bring_meal', {
+      person: owner.userId,
+      hid: owner.householdId,
+      on_date: fecha,
+      which_meal: meal,
+      for_house: !perPerson,
+      ...args,
+    })
+    if (!error) return null
+    console.error('mcp', { tool: 'traer_comida', reason: error.message })
+    const known = Object.keys(REASONS).find((key) => error.message.includes(key))
+    return fail(known ? REASONS[known] : 'No se ha podido guardar.')
+  }
+
+  if (input.deshacer) {
+    const saved = perPerson
+      ? data.plan.personChoices.find((item) => here(item) && item.userId === owner.userId)
+      : data.plan.choices.find(here)
+    if (!saved?.fromDate) return fail('Esa comida no tiene nada traído de otro día.')
+    const failed = await write({ source_date: null, picked: null, leaves_batch: false })
+    if (failed) return failed
+    return { hecho: true, detalle: { comida: MEAL_LABEL[meal], fecha, antes: current?.name ?? null, para, deshecho: true } }
+  }
+
+  // El mismo cálculo de días que la hoja de la app: la opción de la casa de cada día de la semana.
+  const days = resolveWeek(mondayOf(fecha), [...data.dietsById.values()], data.plan)
+  const target = days.find((day) => day.date === fecha)?.meals.find((item) => item.meal === meal)
+  const source = target && bringDays(days, target, today, []).find((day) => day.date === desde)
+  if (!source) return fail(`El ${desde} no hay ${mealWithArticle(meal)} en la dieta.`)
+  if (source.disabled === 'free') return fail(`${MEAL_LABEL[meal]} del ${desde} es comida libre: no hay plato que traer.`)
+  if (!source.option || source.option.id === current?.id) return fail(`Ese plato ya es el de ${mealWithArticle(meal)} ese día.`)
+
+  const batch = data.plan.batches.find((item) => item.meals.some(here))
+  const leaves = !perPerson && batch !== undefined && !optionHasDish(source.option, batch.dishId)
+  const failed = await write({ source_date: desde!, picked: source.option.id, leaves_batch: leaves })
+  if (failed) return failed
+  // Sin decir qué había elegido la otra persona: sus datos no salen.
+  const overrides = !perPerson && data.plan.personChoices.some((item) => here(item) && item.userId !== owner.userId)
+  return {
+    hecho: true,
+    detalle: {
+      comida: MEAL_LABEL[meal],
+      fecha,
+      desde,
+      // Para deshacer: volver a llamar con deshacer: true.
+      antes: current?.name ?? null,
+      ahora: source.option.name,
+      para,
+      ...(leaves ? { sale_de_la_tanda: true } : {}),
+      ...(overrides ? { aviso: 'La otra persona había elegido otra cosa para esa comida: también pasa a esta.' } : {}),
     },
   }
 }

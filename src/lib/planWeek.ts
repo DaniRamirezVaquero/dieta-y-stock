@@ -52,7 +52,9 @@ const sameMeal = (a: BatchMeal, b: BatchMeal) => a.date === b.date && a.meal ===
 export function applyChoiceChanges(records: PlanRecords, changes: ChoiceChange[], dropped: BatchMeal[]): PlanRecords {
   const kept = records.choices.filter((choice) => !changes.some((change) => sameMeal(change, choice)))
   const added = changes.flatMap((change) =>
-    change.optionId === null ? [] : [{ date: change.date, meal: change.meal, optionId: change.optionId }],
+    change.optionId === null
+      ? []
+      : [{ date: change.date, meal: change.meal, optionId: change.optionId, ...(change.fromDate ? { fromDate: change.fromDate } : {}) }],
   )
   const batches = records.batches
     .map((batch) => ({ ...batch, meals: batch.meals.filter((meal) => !dropped.some((gone) => sameMeal(gone, meal))) }))
@@ -65,8 +67,8 @@ export function applyPersonChoices(records: PlanRecords, changes: PersonChoiceCh
   const kept = records.personChoices.filter(
     (choice) => !changes.some((change) => sameMeal(change, choice) && change.userId === choice.userId),
   )
-  const added = changes.flatMap(({ date, meal, userId, optionId }) =>
-    optionId === null ? [] : [{ date, meal, userId, optionId }],
+  const added = changes.flatMap(({ date, meal, userId, optionId, fromDate }) =>
+    optionId === null ? [] : [{ date, meal, userId, optionId, ...(fromDate ? { fromDate } : {}) }],
   )
   return { ...records, personChoices: [...kept, ...added] }
 }

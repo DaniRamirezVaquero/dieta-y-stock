@@ -3,7 +3,7 @@ import * as z from 'zod'
 import type { MealType } from '@/lib/dietLabels'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Owner } from './shared'
-import { changeMeal } from './tools/planWrite'
+import { bringMealWrite, changeMeal } from './tools/planWrite'
 import { addStockByHand, moveStockByHand, removeStockByHand } from './tools/stockWrite'
 
 // Las herramientas de escritura de plan y stock (issue 69). Como las demás: solo con el token de escritura, con
@@ -47,6 +47,27 @@ export function registerPlanStockTools(server: McpServer, { answer, mealDay, mea
     ({ comida, fecha, opcion, para }) =>
       answer('cambiar_comida', async (owner, { now }) =>
         changeMeal(owner, { comida: meals[comida], fecha, opcion, para }, (await mealDay(owner, now)).now),
+      ),
+  )
+  server.registerTool(
+    'traer_comida',
+    {
+      title: 'Traer la comida de otro día',
+      description:
+        'Pone en el almuerzo o la cena de un día (hoy por defecto) la comida de otro día de la misma semana, como «Traer la comida de otro día» en la app; el día de origen no cambia. Por defecto solo para el dueño del token («yo»); «casa» la pone para todos y solo si la persona lo dice expresamente. Una comida ya confirmada no se cambia. Para deshacer, llama con deshacer: true y la misma comida, fecha y para. Solo a petición expresa: propón primero (comida, día, de qué día y para quién) y llama solo tras el sí.',
+      inputSchema: z.object({
+        comida: z.enum(['almuerzo', 'cena']),
+        fecha: date('Día de destino; por defecto, hoy'),
+        desde: date('Día del que se trae; no hace falta al deshacer'),
+        para: z.enum(['yo', 'casa']).default('yo'),
+        deshacer: z.boolean().optional(),
+        confirmado: confirmed,
+      }),
+      annotations: write,
+    },
+    ({ comida, fecha, desde, para, deshacer }) =>
+      answer('traer_comida', async (owner, { now }) =>
+        bringMealWrite(owner, { comida: meals[comida], fecha, desde, para, deshacer }, (await mealDay(owner, now)).now),
       ),
   )
   server.registerTool(

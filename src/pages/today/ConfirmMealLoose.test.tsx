@@ -160,11 +160,11 @@ describe('ConfirmMealPage · sueltos «a gusto» (issue 290)', () => {
     await screen.findAllByRole('textbox', { name: /^Copos de avena ·/ })
     const before = kcalOf(0)
     await menuOf(user, 'Copos de avena', /^Quitar/)
-    expect(kcalOf(0)).toBe(before - Math.round(macrosOfGrams(AVENA, 40).kcal))
+    await waitFor(() => expect(kcalOf(0)).toBe(before - Math.round(macrosOfGrams(AVENA, 40).kcal)))
 
     await user.click(screen.getAllByRole('button', { name: /^Deshacer Copos de avena ·/ })[0])
     expect(fieldOf('Copos de avena')).toHaveValue('40')
-    expect(kcalOf(0)).toBe(before)
+    await waitFor(() => expect(kcalOf(0)).toBe(before))
   })
 
   it('editar los gramos estimados recalcula los macros al momento', async () => {

@@ -39,7 +39,8 @@ import { confirmMeal, replaceMealConfirmation, type ConsumptionLine, type MealLo
 import { writtenGrams, type MainField } from '@/lib/mealMains'
 import { amountText, fieldUnit, gramsFromText, lineAmount, personGrams, type FieldUnit } from '@/lib/mealUnits'
 import { formatNumber } from '@/lib/nutrition'
-import { compensation, equivalentGrams, swapMacro, type SwapMacro } from '@/lib/mealSwap'
+import { compensation, equivalentGrams, portionUnitOf, swapMacro, type SwapMacro } from '@/lib/mealSwap'
+import { withArticle } from '@/lib/foodArticle'
 import { leftShakeOut, shakeGramsIn, shakeLineKey, shakeLogged, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
 import { swapOptions } from '@/lib/mealSwapOptions'
 import type { SearchOption } from '@/lib/optionSearch'
@@ -175,6 +176,12 @@ const STALE_EDIT = 'Alguien deshizo esta comida mientras la editabas. Revisa có
 // Los gramos de la propuesta que un campo se lleva al cambiarlo por otro alimento: la categoría manda el macro.
 const roleOf = (food: Food) => (food.category === 'protein' ? 'main_protein' : food.category === 'carb' ? 'main_carb' : 'line')
 const MACRO_TEXT: Record<SwapMacro, string> = { carbs: 'mismo hidrato', protein: 'misma proteína', kcal: 'mismas kcal' }
+// «Igualar la proteína…» y «Misma proteína que…» (issue 303).
+const MATCH_TEXT: Record<SwapMacro, { what: string; same: string }> = {
+  carbs: { what: 'los hidratos', same: 'Mismos hidratos' },
+  protein: { what: 'la proteína', same: 'Misma proteína' },
+  kcal: { what: 'las kcal', same: 'Mismas kcal' },
+}
 
 // Qué cambia por qué: la hoja se abre desde una fila (`from`) o desde «Añadir».
 type SwapTarget = {
@@ -679,6 +686,42 @@ export function ConfirmMealForm(props: FormProps) {
     return key !== undefined && day.stock.some((entry) => entry.dishId !== null && key.endsWith(`:${entry.dishId}`))
   }
 
+  // La primera principal que se comió de menos (o nada) y que nadie sustituye.
+  const missingMain = (userId: string) => {
+    const person = personOf(userId)
+    for (const field of person ? mains.fieldsOf(person) : []) {
+      const eaten = writtenGrams(field, mains.textsOf(userId)(field))
+      const origin = foods.get(field.foodId)
+      if (eaten === null || eaten >= field.grams || !origin || rows.replacementOf(mainKey(userId, field.ingredientId))) continue
+      return { field, origin, eaten }
+    }
+    return null
+  }
+  // Con qué cantidad entra un alimento nuevo sin más: una unidad de ración o 100 g.
+  const plainGrams = (food: Food) => portionUnitOf(food)?.grams ?? DEFAULT_ADDED_G
+  // Issue 303: el último añadido de una persona ofrece igualar lo que le falta de una principal.
+  const matchOf = (item: DayPerson, added: (typeof rows.added)[number]): AddedRow['match'] => {
+    const { userId } = item.member
+    const own = rows.added.filter((candidate) => candidate.userId === userId)
+    const food = foods.get(added.foodId)
+    if (own.at(-1)?.key !== added.key || added.replaces || !food) return undefined
+    if (defaultAddedGrams(food) !== null || food.id === item.profile?.shakeFoodId) return undefined
+    const missing = missingMain(userId)
+    if (!missing) return undefined
+    const macro = swapMacro(roleOf(missing.origin))
+    const grams = compensation({ planned: missing.field.grams, eaten: missing.eaten, from: missing.origin, to: food, macro })
+    const plain = plainGrams(food)
+    if (grams === null || Math.abs(grams - plain) < 0.05 || (food.maxServingG !== null && grams > food.maxServingG)) return undefined
+    const mineCard = userId === me
+    const gone = missing.eaten > 0 ? (mineCard ? 'te falta' : 'le falta') : mineCard ? 'has quitado' : 'ha quitado'
+    return {
+      grams,
+      plain,
+      action: `Igualar ${MATCH_TEXT[macro].what} ${withArticle(missing.origin.name, true)}`,
+      note: `${MATCH_TEXT[macro].same} que ${withArticle(missing.origin.name)} que ${gone}.`,
+    }
+  }
+
   const addedRows = (item: DayPerson): AddedRow[] =>
     rows.added
       .filter((added) => added.userId === item.member.userId)
@@ -703,6 +746,8 @@ export function ConfirmMealForm(props: FormProps) {
             setPlanError(null)
           },
           onRemove: () => rows.removeAdded(added.key),
+          grams: rows.gramsOf(added),
+          match: matchOf(item, added),
           // Cambiarlo por otro ocupa su sitio: sustituye a lo mismo que él (si sustituía algo) y él se va.
           onSwap: () => {
             const food = foods.get(added.foodId)
@@ -711,22 +756,11 @@ export function ConfirmMealForm(props: FormProps) {
         }
       })
 
-  // La cantidad con que entra un alimento nuevo: la equivalente al que sustituye, la que compensa una principal
-  // que se comió de menos, o 100 g.
+  // La cantidad con que entra un alimento nuevo: la equivalente al que sustituye o, si no sustituye a nada, la normal.
   const swapGrams = (target: SwapTarget, food: Food): number => {
-    if (target.from) {
-      const macro = swapMacro(roleOf(target.from.food))
-      return equivalentGrams({ from: target.from.food, grams: target.from.grams, to: food, macro }) ?? DEFAULT_ADDED_G
-    }
-    const person = personOf(target.userId)
-    for (const field of person ? mains.fieldsOf(person) : []) {
-      const eaten = writtenGrams(field, mains.textsOf(target.userId)(field))
-      const origin = foods.get(field.foodId)
-      if (eaten === null || eaten >= field.grams || !origin || rows.replacementOf(mainKey(target.userId, field.ingredientId))) continue
-      const grams = compensation({ planned: field.grams, eaten, from: origin, to: food, macro: swapMacro(roleOf(origin)) })
-      if (grams !== null) return grams
-    }
-    return DEFAULT_ADDED_G
+    if (!target.from) return plainGrams(food)
+    const macro = swapMacro(roleOf(target.from.food))
+    return equivalentGrams({ from: target.from.food, grams: target.from.grams, to: food, macro }) ?? DEFAULT_ADDED_G
   }
   // ¿El batido ya va en este formulario? La línea del plan sin quitar, o uno añadido.
   const shakeInForm = (userId: string, wheyId: string) =>

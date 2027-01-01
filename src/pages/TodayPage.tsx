@@ -51,6 +51,7 @@ import { useDayPortions } from './today/useDayPortions'
 import { useExtraGesture } from './today/useExtraGesture'
 import { useReservedStock } from './today/useReservedStock'
 import { useStockScraps } from './today/useStockScraps'
+import { useSwitchOrigins } from './today/useSwitchOrigins'
 import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useFinishPack } from './today/useFinishPack'
 import { useMealTimes } from './today/useMealTimes'
@@ -158,6 +159,8 @@ export function TodayPage() {
   const loadedDay = useDayPortions(householdId, date, { live: true })
   const dayDirection = useSlideDirection(date)
   const takenShakes = useShakeMarks(householdId, date)
+  // Lo que había antes de cambiar de opción, para decir qué otras comidas se mueven (issue 303).
+  const switches = useSwitchOrigins(date)
   const userId = auth.status === 'signedIn' ? auth.session.user.id : null
   const day = useReservedStock(loadedDay, householdId, userId, date)
   const { times: mealTimes, loaded: mealTimesLoaded } = useMealTimes(householdId, userId)
@@ -555,6 +558,8 @@ export function TodayPage() {
                 dayConfirmations={confirmations}
                 onNotice={showAdded}
                 onChanged={day.reload}
+                origin={switches.originOf(entry.meal)}
+                onSwitch={(origin) => switches.remember(entry.meal, origin)}
                 rotation={userId ? { batches: day.batches, perPerson: mine && day.people.length > 1, userId } : undefined}
                 celebrating={celebration?.meal === entry.meal ? { phase: celebration.phase, onEnd: endCelebration } : undefined}
                 open={isMealOpen(entry.meal)}

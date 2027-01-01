@@ -107,7 +107,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('acciones de la tarjeta plegada (issue 124)', () => {
-  it('en «Mi día» ofrece las fichas, sin «Otra cosa» y sin rotación «Cambiar»', async () => {
+  it('en «Mi día» ofrece las fichas, con «Otra cosa» donde no hay rotación «Cambiar»', async () => {
     setup()
     const { view } = await lunch()
     const actions = within(view.getByRole('group', { name: 'Acciones de almuerzo' }))
@@ -116,7 +116,7 @@ describe('acciones de la tarjeta plegada (issue 124)', () => {
     expect(actions.getByRole('link', { name: 'He comido esto' })).toHaveAttribute('href', `/comida/${DAY}/lunch?para=yo`)
     expect(actions.getByRole('link', { name: 'Fuera' })).toHaveAttribute('href', `/comida/${DAY}/lunch?como=fuera&para=yo`)
     expect(actions.getByRole('button', { name: 'Saltada' })).toBeInTheDocument()
-    expect(view.queryByRole('link', { name: 'Otra cosa' })).not.toBeInTheDocument()
+    expect(actions.getByRole('link', { name: 'Otra cosa' })).toHaveAttribute('href', `/comida/${DAY}/lunch?como=otra&para=yo`)
     expect(view.queryByRole('button', { name: /^Cambiar/ })).not.toBeInTheDocument()
   })
 

@@ -6,10 +6,13 @@ import type { MenuEntry } from "@/lib/dayMenu";
 import { MEAL_LABEL } from "@/lib/dietLabels";
 import type { DietOption } from "@/lib/diets";
 import { mealSwitch } from "@/lib/mealSwitch";
+import { formatDecimal } from "@/lib/decimal";
 import { savePlan, setPersonChoices } from "@/lib/plan";
 import type { CookingBatch } from "@/lib/planResolve";
+import { optionKcal, type SwitchOrigin } from "@/lib/switchKcal";
 import { cn } from "@/lib/utils";
 import { TILE, TILE_COMPACT } from "./tileClass";
+import type { DayPerson, DayView } from "./useDayPortions";
 
 export type MealSwitchProps = {
   // La de la casa.
@@ -26,6 +29,11 @@ export type MealSwitchProps = {
   batches: CookingBatch[];
   // Recarga del día.
   onChanged: () => void;
+  // Las kcal de cada opción (issue 303): el día y quienes se ven. Sin ellos no salen.
+  view?: DayView;
+  people?: DayPerson[];
+  // Se ha elegido otra: la opción que había antes, para decir qué otras comidas se mueven.
+  onSwitch?: (origin: SwitchOrigin) => void;
 };
 
 // Dónde va el botón: en la tarjeta desplegada, entre las fichas de la plegada o solo a lo ancho.
@@ -74,7 +82,15 @@ export function useMealSwitch(
   }, [arrived, listId]);
 
   if (!props) return null;
-  const { entry, shown, defaultOption, date, householdId, userId, perPerson, batches, onChanged } = props;
+  const { entry, shown, defaultOption, date, householdId, userId, perPerson, batches, onChanged, view, people = [], onSwitch } = props;
+  // Solo con la lista abierta: recalcular el día por cada opción no es gratis.
+  const kcalFor = (option: DietOption) =>
+    view && (open || pending)
+      ? people.flatMap((person) => {
+          const kcal = optionKcal(view, person, entry.meal, option);
+          return kcal === null ? [] : [{ name: person.member.displayName, kcal }];
+        })
+      : [];
   const mealName = MEAL_LABEL[entry.meal].toLowerCase();
   const marked = pending?.id ?? shown.id;
 
@@ -84,6 +100,7 @@ export function useMealSwitch(
       return;
     }
     const turn = ++latest.current;
+    onSwitch?.({ optionId: shown.id, userId: perPerson ? userId : null });
     setPending({ id: picked.id, saving: true });
     setError(null);
     const houseOption = entry.option ?? picked;
@@ -150,6 +167,9 @@ export function useMealSwitch(
         >
           {entry.slot.options.map((option) => {
             const current = option.id === marked;
+            const figures = kcalFor(option);
+            // Con una sola persona, a la derecha; con más, bajo el nombre y una por persona.
+            const several = people.length > 1;
             return (
               <button
                 key={option.id}
@@ -170,7 +190,19 @@ export function useMealSwitch(
                     aria-hidden
                   />
                 )}
-                <span className="min-w-0 text-balance break-words">{option.name}</span>
+                <span className="min-w-0 flex-1 text-balance break-words">
+                  {option.name}
+                  {several && figures.length > 0 && (
+                    <span className="block text-[13.5px] font-[650] tabular-nums">
+                      {figures.map((item) => `${item.name} ${formatDecimal(item.kcal, 0)}`).join(" · ")} kcal
+                    </span>
+                  )}
+                </span>
+                {!several && figures.length > 0 && (
+                  <span className="shrink-0 whitespace-nowrap text-[13.5px] font-[650] tabular-nums">
+                    {formatDecimal(figures[0].kcal, 0)} kcal
+                  </span>
+                )}
               </button>
             );
           })}

@@ -60,15 +60,27 @@ export function purchaseFormatChange(draft: FoodDraft, product: MercadonaProduct
   return { units, purchaseUnit: name, purchaseStepG: '', ...openUnitChange(draft, units, product, grams) }
 }
 
+// «¿Cuánto trae el paquete?» (#309): la unidad «paquete» (la que hubiera con ese nombre toma esos gramos) pasa a ser la
+// de compra.
+export function packChange(draft: FoodDraft, grams: number): Partial<FoodDraft> {
+  const name = 'paquete'
+  const gramsText = formatNumber(grams)
+  const existing = draft.units.find((unit) => sameText(unit.name, name))
+  const units = existing
+    ? draft.units.map((unit) => (unit === existing ? { ...unit, grams: gramsText } : unit))
+    : [...draft.units, { key: crypto.randomUUID(), name, grams: gramsText }]
+  return { units, purchaseUnit: existing?.name ?? name, purchaseStepG: '' }
+}
+
 // Fase 34 B. «Al peso»: se pide en gramos y el producto vinculado queda como referencia, no como envase que fuerza la
 // cantidad. Es lo mismo que tener un múltiplo de compra y ninguna unidad de compra (`purchaseFormat` lo respeta antes
 // que el envase del producto), así que no hay campo nuevo ni migración.
 export const isByWeight = (draft: Pick<FoodDraft, 'purchaseUnit' | 'purchaseStepG'>): boolean =>
   draft.purchaseUnit === '' && draft.purchaseStepG.trim() !== ''
 
-// Pasa a «al peso» con el paso de su tienda (100 g en carnicería y frutería, 10 g en el resto) si no tenía uno.
-export function byWeightChange(draft: Pick<FoodDraft, 'store' | 'purchaseStepG'>): Partial<FoodDraft> {
-  const step = draft.purchaseStepG.trim() !== '' ? draft.purchaseStepG : String(DEFAULT_PURCHASE_STEP_G[draft.store])
+// Pasa a «al peso» con el paso por defecto si no tenía uno.
+export function byWeightChange(draft: Pick<FoodDraft, 'purchaseStepG'>): Partial<FoodDraft> {
+  const step = draft.purchaseStepG.trim() !== '' ? draft.purchaseStepG : String(DEFAULT_PURCHASE_STEP_G)
   return { purchaseUnit: '', purchaseStepG: step }
 }
 

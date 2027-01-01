@@ -9,7 +9,7 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 const row = (extra: Partial<ShoppingRow>): ShoppingRow => ({
   foodId: 'f-pollo', name: 'Pechuga de pollo', store: 'butcher', listWeek: '2026-12-14', purchaseWeeks: ['2026-12-14'],
-  toBuy: { grams: 1000, units: null, unitName: null }, bought: 0, inStock: 0, checked: false, marginOnly: false,
+  toBuy: { grams: 1000, units: null, unitName: null }, bought: 0, inStock: 0, checked: false,
   notes: [], uses: [], presence: null, household: false, ...extra,
 })
 const food = (id: string, name: string, extra: Partial<Food> = {}) => ({ id, name, location: 'fridge', household: false, ...extra }) as Food

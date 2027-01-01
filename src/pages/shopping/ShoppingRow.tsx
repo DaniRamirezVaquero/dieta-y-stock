@@ -1,8 +1,9 @@
-import { Ban, Info, SlidersHorizontal, TriangleAlert, Utensils, X } from 'lucide-react'
+import { Ban, Calculator, ChevronRight, Info, SlidersHorizontal, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { AmountWithUnit } from '@/components/AmountWithUnit'
 import { ChoiceInput } from '@/components/ChoiceInput'
+import { pulse } from '@/components/usePulseOnChange'
 import { ProductThumb } from '@/components/ProductThumb'
 import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
@@ -10,18 +11,19 @@ import { LOCATION_LABEL, options, STORE_LABEL, type StorageLocation, type StoreK
 import type { Food } from '@/lib/foods'
 import { DEFAULT_HOUSEHOLD_UNIT, formatWanted } from '@/lib/householdUnits'
 import { productFormatText } from '@/lib/mercadonaFormat'
-import { cookedUses } from '@/lib/needUses'
+import { purchaseAccount } from '@/lib/purchaseAccount'
 import { convertText, GRAMS_UNIT, toGrams } from '@/lib/amountUnits'
 import { parseAmount } from '@/lib/fractions'
 import { formatNumber } from '@/lib/nutrition'
-import { purchaseAmountParts, purchaseAmountText, purchaseFormat, roundPurchase } from '@/lib/purchaseRounding'
+import { purchaseAmountParts, purchaseAmountText, purchaseFormat, roundPurchase, usesDefaultStep } from '@/lib/purchaseRounding'
 import { type ShoppingRow as Row } from '@/lib/shoppingList'
 import type { ListScope } from '@/lib/shoppingRange'
 import { pluralizeUnit } from '@/lib/text'
 import { ROUTES } from '@/routes/paths'
 import { cn } from '@/lib/utils'
 import { RowDetails, type RowFact } from './RowDetails'
-import { RowUses } from './RowUses'
+import { RowAccount } from './RowAccount'
+import { RowPanelFrame } from './RowPanelFrame'
 import { WantedEditor } from './WantedEditor'
 import { SwapFood } from './SwapFood'
 import type { OnCreateFood } from './useShoppingNewFood'
@@ -37,7 +39,6 @@ const THUMB_SIZE = 36
 // Al bajar de línea, la cifra no se separa de su unidad («≈520 g»).
 const keepUnits = (text: string) => text.replace(/(\d) (?=\p{L})/gu, '$1 ')
 
-const marginAmount = (marginPct: number) => `margen ${formatNumber(marginPct, 0)} %`
 const NOTE_TEXT = { batch: 'Incluye una tanda', shake: 'Para el batido', extra: 'Añadido a mano', restock: 'Queda poco en casa' } as const
 const SCOPE_TEXT: Record<ListScope, string> = { week: 'esta semana', diet: 'hasta el final de la dieta' }
 
@@ -81,7 +82,7 @@ function withPurchaseUnit(food: Food): Array<{ name: string; grams: number }> {
 }
 
 // Qué panel de la fila está abierto debajo de ella. En toda la lista solo hay uno: lo decide `ShoppingPage`.
-export type RowPanel = 'details' | 'uses' | 'edit' | 'wanted'
+export type RowPanel = 'details' | 'why' | 'edit' | 'wanted'
 
 // Un fallo de la fila; con `stockLink` acaba en un enlace a Stock para ajustar la compra.
 export type RowError = { message: string; stockLink: boolean }
@@ -96,7 +97,7 @@ type ShoppingRowProps = {
   // Con la marca ya aplicada (la fila la cambia al instante al marcar).
   checked: boolean
   busy: boolean
-  // % de margen de la casa, para la nota de las filas que existen solo por él.
+  // % de margen de la casa, para la cuenta de la fila.
   marginPct: number
   error: RowError | null
   // Id del alimento si la fila está en una tienda pendiente (para llevar el foco a la siguiente).
@@ -127,14 +128,16 @@ type ShoppingRowProps = {
   onChangeStore?: (store: StoreKind) => Promise<string | null>
   // Cambiar o quitar cuánto comprar de un producto de casa (devuelve el error).
   onSetWanted?: (quantity: number | null) => Promise<string | null>
+  // Guardar cuánto trae el paquete de un alimento que se pide suelto (devuelve el error).
+  onSavePack?: (grams: number) => Promise<string | null>
   // Usar (o dejar de usar) el equivalente de casa que propone la fila.
   onUseEquivalent?: (use: boolean) => void
 }
 
-export function ShoppingRow({ row, food, place, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onCreateFood, onUseEquivalent, personNames }: ShoppingRowProps) {
+export function ShoppingRow({ row, food, place, checked, busy, marginPct, error, pendingId, leaving = false, entering = false, storeLabel, scope, panel, onPanel, onDismissError, onToggle, onRemove, onSkip, swapChoices, onSwap, onBuy, onChangeStore, onSetWanted, onSavePack, onCreateFood, onUseEquivalent, personNames }: ShoppingRowProps) {
   const editorId = useId()
   const errorId = useId()
-  const usesId = useId()
+  const whyId = useId()
   const textId = useId()
   const amountId = useId()
   const detailsId = useId()
@@ -147,20 +150,22 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
   // Las unidades del alimento y, si se compra por el envase de su producto de Mercadona, esa unidad también.
   const units = withPurchaseUnit(food)
   const editorRef = useRef<HTMLDivElement>(null)
-  const usesBoxRef = useRef<HTMLDivElement>(null)
+  const whyBoxRef = useRef<HTMLDivElement>(null)
   const detailsBoxRef = useRef<HTMLDivElement>(null)
   const detailsRef = useRef<HTMLButtonElement>(null)
   const gearRef = useRef<HTMLButtonElement>(null)
-  const usesRef = useRef<HTMLButtonElement>(null)
+  const whyRef = useRef<HTMLButtonElement>(null)
   const amountRef = useRef<HTMLButtonElement>(null)
+  const figureRef = useRef<HTMLSpanElement>(null)
   const checkboxRef = useRef<HTMLInputElement>(null)
   const wantedRef = useRef<HTMLButtonElement>(null)
   const wantedBoxRef = useRef<HTMLFormElement>(null)
   // Desde qué botón se abrió el editor (la cantidad o «Ajustar»): Escape devuelve ahí el foco.
   const editorOrigin = useRef<HTMLButtonElement>(null)
   const editing = panel === 'edit'
-  // «Para qué comidas» se abre aparte del editor: es para mirar, no para ajustar.
-  const showUses = panel === 'uses'
+  // La cuenta («Por qué») ocupa el sitio del editor: es para mirar, no para ajustar.
+  const account = purchaseAccount(row, food, marginPct)
+  const showWhy = panel === 'why' && account !== null
   const showDetails = panel === 'details'
   const showWanted = panel === 'wanted' && onSetWanted !== undefined
   const [quantity, setQuantity] = useState('')
@@ -175,8 +180,8 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
     if (editing) editorRef.current?.focus()
   }, [editing])
   useEffect(() => {
-    if (showUses) usesBoxRef.current?.focus()
-  }, [showUses])
+    if (showWhy) whyBoxRef.current?.focus()
+  }, [showWhy])
   useEffect(() => {
     if (showDetails) detailsBoxRef.current?.focus()
   }, [showDetails])
@@ -215,10 +220,15 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
   }, [panel, onDismissError])
 
   const closeEditor = () => onPanel(null)
+  // Al cerrar la cuenta, el foco vuelve a la cantidad, se abriera desde donde se abriera.
+  function closeAccount() {
+    onPanel(null)
+    amountRef.current?.focus()
+  }
 
   // Escape cierra lo abierto debajo y deja el foco en su botón (que vuelve a descubrir las acciones).
   function closeOnEscape(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || (!editing && !showUses && !showDetails && !showWanted)) return
+    if (event.key !== 'Escape' || (!editing && !showWhy && !showDetails && !showWanted)) return
     event.stopPropagation()
     if (showWanted) {
       onPanel(null)
@@ -226,9 +236,8 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
     } else if (editing) {
       closeEditor()
       editorOrigin.current?.focus()
-    } else if (showUses) {
-      onPanel(null)
-      usesRef.current?.focus()
+    } else if (showWhy) {
+      closeAccount()
     } else {
       onPanel(null)
       detailsRef.current?.focus()
@@ -267,20 +276,13 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
   const orientation = row.presence && !row.household ? presenceText(row.presence.pieces, food, scope) : null
   const ownNotes = orientation ? [orientation, ...noteLines(row)] : noteLines(row)
   const product = food.mercadonaProduct
-  const marginOnly = row.marginOnly && !row.checked
   const amount = row.toBuy ? purchaseAmountParts(row.toBuy) : { value: TO_TASTE_TEXT, unit: '' }
-  const notes = [...ownNotes, ...(marginOnly ? [`Lo de casa cubre el plan; ${marginAmount(marginPct)}`] : [])]
   const format = product ? packageText(productFormatText(product)) : ''
   // Lo que no cabe en una lista de la compra: se mira en «Detalles». En «Comprado» solo queda el envase.
   const facts: RowFact[] = [
     { label: 'Envase', value: format },
-    ...(storeLabel
-      ? []
-      : [
-          { label: 'En casa', value: row.inStock > 0 ? gramsText(row.inStock) : '' },
-          { label: 'Ya comprado', value: row.bought > 0 && !row.checked ? gramsText(row.bought) : '' },
-          { label: 'Nota', value: notes.join(' · ') },
-        ]),
+    // Lo demás de la cantidad lo dice su cuenta; un «hay / no hay» no la tiene y conserva su orientación.
+    ...(storeLabel || !row.presence ? [] : [{ label: 'Nota', value: ownNotes.join(' · ') }]),
   ]
     .filter((fact) => fact.value !== '')
     .map((fact) => ({ ...fact, value: keepUnits(fact.value) }))
@@ -288,19 +290,12 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
   const swappable = onSwap !== undefined && swapChoices !== undefined && !row.household
   // Allí se cambian también la tienda y el alimento: sale aunque la fila no tenga datos.
   const hasDetails = facts.length > 0 || onChangeStore !== undefined || swappable
-  // «Comidas» y la cantidad de casa se ocultan solas a los 30 s sin tocarlas; el editor y «Detalles», no.
-  const timedBox = showUses ? usesBoxRef : wantedBoxRef
-  useAutoClose(timedBox, showUses || showWanted, busy, () => {
-    const hadFocus = timedBox.current?.contains(document.activeElement) ?? false
+  // La cantidad de casa se oculta sola a los 30 s sin tocarla; el editor, «Detalles» y la cuenta, no.
+  useAutoClose(wantedBoxRef, showWanted, busy, () => {
+    const hadFocus = wantedBoxRef.current?.contains(document.activeElement) ?? false
     onPanel(null)
-    if (!hadFocus) return
-    // «Comidas» vive en las acciones deslizadas, tapadas al cerrarse el panel: devolverle el foco las
-    // reabriría (`SwipeRow` se abre al recibirlo), así que el foco pasa a la casilla, que sí se ve, y
-    // volver a ver «Comidas» exige deslizar otra vez. La cantidad de casa sí se ve: vuelve a su botón.
-    if (showUses) checkboxRef.current?.focus()
-    else wantedRef.current?.focus()
+    if (hadFocus) wantedRef.current?.focus()
   })
-  const hasUses = cookedUses(row.uses).length > 0
   const removable = (row.household || row.notes.includes('extra')) && !checked && onRemove !== undefined
   const skippable = !row.household && !checked && onSkip !== undefined
   const skipLabel = `Esta vez no compro ${row.name}`
@@ -319,16 +314,16 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
       onClick: () => onPanel(showDetails ? null : 'details'),
     })
   }
-  if (hasUses) {
+  if (account) {
     actions.push({
-      ref: usesRef,
-      text: 'Comidas',
-      label: `Comidas de ${row.name}`,
-      icon: Utensils,
+      ref: whyRef,
+      text: 'Por qué',
+      label: `Por qué esa cantidad de ${row.name}`,
+      icon: Calculator,
       tone: 'tint',
-      expanded: showUses,
-      controls: usesId,
-      onClick: () => onPanel(showUses ? null : 'uses'),
+      expanded: showWhy,
+      controls: whyId,
+      onClick: () => onPanel(showWhy ? null : 'why'),
     })
   }
   // Un «hay / no hay» no tiene cantidad que ajustar: en su lugar se puede quitar.
@@ -440,6 +435,7 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
                   {/* La cifra y su unidad no se parten; solo una unidad compuesta («bandejas de 520 g») baja de línea. */}
                   <span
                     id={amountId}
+                    ref={figureRef}
                     className={cn('text-right tabular-nums', amount.unit.includes(' ') ? 'max-w-24' : 'whitespace-nowrap', checked && 'text-muted-foreground')}
                   >
                     <span className="text-quantity">{amount.value}</span>
@@ -488,11 +484,6 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
             )}
           </RowDetails>
         )}
-        {hasUses && showUses && (
-          <div id={usesId} ref={usesBoxRef} tabIndex={-1} role="group" aria-label={`Para qué comidas es ${row.name}`} className="mb-2 rounded-inner bg-secondary p-2.5">
-            <RowUses uses={row.uses} names={personNames} />
-          </div>
-        )}
         {showWanted && onSetWanted && (
           <WantedEditor
             ref={wantedBoxRef}
@@ -508,10 +499,18 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
             }}
           />
         )}
+        <RowPanelFrame signal={editing ? 'edit' : showWhy ? 'why' : null}>
         {editing && (
           <div id={editorId} ref={editorRef} tabIndex={-1} role="group" aria-label={`Ajuste de ${row.name}`} className="mb-2 flex flex-col gap-3 rounded-inner bg-secondary p-2.5">
             {!checked && row.toBuy === null && <p className="text-label text-muted-foreground">Va «a gusto», sin cantidad en la lista: pon cuánto has comprado.</p>}
             <AmountWithUnit label="Cantidad" value={quantity} onChange={setQuantity} unit={chosenUnit} units={unitChoices} onUnitChange={changeUnit} />
+            {account && row.toBuy && (
+              <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-start px-0 whitespace-normal text-primary tabular-nums" onClick={() => onPanel('why')}>
+                <Calculator strokeWidth={1.9} aria-hidden />
+                <span className="flex-1 text-left">Por qué {purchaseAmountText(row.toBuy)}</span>
+                <ChevronRight strokeWidth={1.9} aria-hidden />
+              </Button>
+            )}
             <Segmented label="Dónde lo guardas" showLabel inPanel options={LOCATION_OPTIONS} value={location} onChange={setLocation} />
             <Button type="button" disabled={busy} onClick={() => void buy()}>
               {checked ? 'Comprar más' : 'Comprado'}
@@ -535,6 +534,28 @@ export function ShoppingRow({ row, food, place, checked, busy, marginPct, error,
             )}
           </div>
         )}
+        {showWhy && row.toBuy && (
+          <RowAccount
+            ref={whyBoxRef}
+            id={whyId}
+            name={row.name}
+            account={account}
+            toBuy={row.toBuy}
+            names={personNames}
+            onSavePack={
+              onSavePack && food.location === 'pantry' && usesDefaultStep(food)
+                ? async (grams) => {
+                    const failed = await onSavePack(grams)
+                    // La cifra de la fila cambia con el paquete: pulsa como las de la cuenta.
+                    if (!failed) pulse(figureRef.current)
+                    return failed
+                  }
+                : undefined
+            }
+            onClose={closeAccount}
+          />
+        )}
+        </RowPanelFrame>
         {shownError && (
           <p id={errorId} role="alert" className="flex items-start gap-2 pb-1 text-body text-destructive">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" strokeWidth={1.9} aria-hidden />

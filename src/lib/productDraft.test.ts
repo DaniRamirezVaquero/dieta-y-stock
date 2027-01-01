@@ -44,10 +44,9 @@ describe('al peso (fase 34 B)', () => {
     expect(isByWeight({ purchaseUnit: 'Bandeja', purchaseStepG: '' })).toBe(false)
   })
 
-  it('byWeightChange: el paso de la tienda, o el que ya tenía', () => {
-    expect(byWeightChange({ store: 'butcher', purchaseStepG: '' })).toEqual({ purchaseUnit: '', purchaseStepG: '100' })
-    expect(byWeightChange({ store: 'mercadona', purchaseStepG: '' })).toEqual({ purchaseUnit: '', purchaseStepG: '10' })
-    expect(byWeightChange({ store: 'butcher', purchaseStepG: '250' })).toEqual({ purchaseUnit: '', purchaseStepG: '250' })
+  it('byWeightChange: el paso por defecto, o el que ya tenía', () => {
+    expect(byWeightChange({ purchaseStepG: '' })).toEqual({ purchaseUnit: '', purchaseStepG: '100' })
+    expect(byWeightChange({ purchaseStepG: '250' })).toEqual({ purchaseUnit: '', purchaseStepG: '250' })
   })
 })
 

@@ -351,9 +351,9 @@ test('compra: se añade comida a mano desde el «+», se arrastra y se quita o s
   await sheet.getByRole('button', { name: 'Cerrar' }).click()
 
   const naranja = page.getByRole('checkbox', { name: /Naranja/ }).locator('xpath=ancestor::li')
-  const details = page.getByRole('button', { name: 'Detalles de Naranja', exact: true })
-  await details.focus()
-  await details.click()
+  const why = page.getByRole('button', { name: 'Por qué esa cantidad de Naranja', exact: true })
+  await why.focus()
+  await why.click()
   await expect(naranja.getByText('Añadido a mano')).toBeVisible()
   await takeShots(page, 'compra-extra-fila', scheme)
 

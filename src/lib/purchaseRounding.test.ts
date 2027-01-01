@@ -36,8 +36,8 @@ describe('purchaseFormat', () => {
   })
 
   it('un producto en unidades o sin tamaño cae a la unidad de ración o al paso', () => {
-    expect(purchaseFormat(withProduct({ ...baseProduct, sizeFormat: 'ud', unitSize: 24 }))).toEqual({ kind: 'step', stepG: 10 })
-    expect(purchaseFormat(withProduct({ ...baseProduct, unitSize: null }))).toEqual({ kind: 'step', stepG: 10 })
+    expect(purchaseFormat(withProduct({ ...baseProduct, sizeFormat: 'ud', unitSize: 24 }))).toEqual({ kind: 'step', stepG: 100 })
+    expect(purchaseFormat(withProduct({ ...baseProduct, unitSize: null }))).toEqual({ kind: 'step', stepG: 100 })
     const huevo = { ...FOODS.huevo, mercadonaProduct: { ...baseProduct, sizeFormat: 'ud' as const, unitSize: 12 } }
     expect(purchaseFormat(huevo)).toEqual({ kind: 'unit', grams: 60, name: 'ud' })
   })
@@ -92,7 +92,7 @@ describe('purchaseFormat', () => {
     const huevo = { ...FOODS.huevo, store: 'greengrocer' as const }
     expect(purchaseFormat(huevo)).toEqual({ kind: 'unit', grams: 60, name: 'ud' })
     expect(purchaseFormat({ ...huevo, store: 'butcher' })).toEqual({ kind: 'step', stepG: 100 })
-    expect(purchaseFormat(FOODS.arroz)).toEqual({ kind: 'step', stepG: 10 })
+    expect(purchaseFormat(FOODS.arroz)).toEqual({ kind: 'step', stepG: 100 })
     expect(purchaseFormat({ ...FOODS.arroz, store: 'greengrocer' })).toEqual({ kind: 'step', stepG: 100 })
   })
 })

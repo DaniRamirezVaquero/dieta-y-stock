@@ -83,6 +83,16 @@
 @keyframes line-draw {
     from { stroke-dashoffset: 1; }
 }
+/* La cuenta de Compra (#309): líneas en orden de lectura, la regla y «A comprar». */
+@keyframes account-line {
+    from { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes account-rule {
+    from { transform: scaleX(0); }
+}
+@keyframes account-fade {
+    from { opacity: 0; }
+}
 @keyframes swap-in-left {
     from { opacity: 0; transform: translateX(-14px); }
 }
@@ -120,6 +130,20 @@
 @media (prefers-reduced-motion: no-preference) {
     .strike-in {
         animation: strike-in 280ms ease-out;
+    }
+    .account-line,
+    .account-rule,
+    .account-total {
+        animation: account-line 260ms var(--ease-enter) both;
+        animation-delay: calc(60ms + var(--i, 0) * 30ms);
+    }
+    .account-rule {
+        transform-origin: right;
+        animation-name: account-rule;
+    }
+    .account-total {
+        animation: account-fade 160ms ease-out both;
+        animation-delay: calc(60ms + var(--i, 0) * 30ms);
     }
     /* Las barras se llenan al aparecer. */
     .bar-grow {

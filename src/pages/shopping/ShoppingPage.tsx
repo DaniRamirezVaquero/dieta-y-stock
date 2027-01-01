@@ -29,7 +29,8 @@ import { STORE_LABEL, type StorageLocation, type StoreKind } from '@/lib/catalog
 import { addDays, formatDateRange, formatWeekRange, isValidISODate, isoWeekday, mondayOf, todayISO } from '@/lib/dates'
 import { setFoodPresence } from '@/lib/foodPresence'
 import { STORE_ICON } from '@/lib/storeIcons'
-import { deleteFood, fetchFoods, quickFoodDraft, setFoodStore, type Food } from '@/lib/foods'
+import { deleteFood, fetchFood, fetchFoods, foodToDraft, quickFoodDraft, saveFood, setFoodStore, validateFoodDraft, type Food } from '@/lib/foods'
+import { packChange } from '@/lib/productDraft'
 import { fetchShoppingMargin } from '@/lib/household'
 import { fetchMercadonaAisles, type MercadonaAisle } from '@/lib/mercadona'
 import { purchaseAmountText } from '@/lib/purchaseRounding'
@@ -773,6 +774,23 @@ export function ShoppingPage() {
     return null
   }
 
+  // «¿Cuánto trae el paquete?» (#309): se guarda en la ficha, partiendo de la recién leída para no pisar otros campos,
+  // y la lista se recalcula sin recargar.
+  async function savePack(foodId: string, grams: number): Promise<string | null> {
+    if (!householdId) return null
+    const read = await fetchFood(foodId)
+    if (!read.data) return read.error?.message ?? 'Ese alimento ya no existe. Recarga la lista.'
+    const draft = foodToDraft(read.data)
+    const input = validateFoodDraft({ ...draft, ...packChange(draft, grams) }, { envaseOptional: true })
+    if (input.error) return input.error.message
+    const saved = await saveFood(householdId, input.data)
+    if (saved.error) return saved.error.message
+    const { data: food } = await fetchFood(foodId)
+    if (!food) reload()
+    else setStatics((now) => now && { ...now, data: { ...now.data, foods: now.data.foods.map((other) => (other.id === foodId ? food : other)) } })
+    return null
+  }
+
   // Aceptar o quitar el equivalente de casa (mejora 87): la lista se recalcula sin recargar.
   async function setEquivalent(foodId: string, swap: NonNullable<Row['swap']>, use: boolean, key: string) {
     if (!householdId) return
@@ -821,6 +839,7 @@ export function ShoppingPage() {
         onSwap={row.household ? undefined : (to) => swapFood(row, to)}
         onChangeStore={(store) => changeStore(row, store)}
         onSetWanted={row.household ? (quantity) => setWanted(row, quantity) : undefined}
+        onSavePack={row.household ? undefined : (grams) => savePack(row.foodId, grams)}
         onCreateFood={createFromRow}
         onUseEquivalent={row.swap ? (use) => void setEquivalent(row.foodId, row.swap!, use, key) : undefined}
         onBuy={(grams, location) => buyFromEditor(row, grams, location)}

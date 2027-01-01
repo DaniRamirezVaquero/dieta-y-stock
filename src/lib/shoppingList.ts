@@ -46,8 +46,6 @@ export type ShoppingRow = {
   // Gramos en casa, sin lo comprado para esta lista (en «Compra de la semana N», lo que sobra de las anteriores).
   inStock: number
   checked: boolean
-  // La fila existe solo por el margen: sin él, lo que hay en casa cubriría la necesidad.
-  marginOnly: boolean
   notes: NeedNote[]
   // Para qué comidas es (vacío en las filas de presencia y de casa).
   uses: NeedUse[]
@@ -58,8 +56,21 @@ export type ShoppingRow = {
   household: boolean
   // Cantidad a comprar de un producto de casa («2 packs»), recordada de la última vez; null/ausente = sin cantidad.
   wanted?: WantedQuantity | null
+  // De dónde sale la cantidad (#309); ausente en las filas de presencia y de casa.
+  basis?: RowBasis
   // Mejora 87: un equivalente que hay en casa y puede cubrir (o ya cubre) parte de la fila.
   swap?: RowSwap
+}
+export type RowBasis = {
+  // Gramos que piden las puntuales y lo añadido a mano (el resto de la necesidad está en `uses`).
+  extraG: number
+  manualG: number
+  // Lo que suma el margen sobre la falta real.
+  marginG: number
+  // Lo que cubre un equivalente de casa ya aceptado.
+  covered: { name: string; grams: number } | null
+  // Manda el mínimo en casa (#248): los envases que quedan y la regla que pide más.
+  restock: { count: number; at: number; qty: number; unit: string } | null
 }
 // `grams`: lo que cubre en comidas enteras (0 = no llega ni para una); `available`: lo que queda de él en casa.
 export type RowSwap = { foodId: string; name: string; grams: number; available: number; frozen: boolean; accepted: boolean }
@@ -131,6 +142,7 @@ function rowFor(
   purchaseWeeks: string[],
   marginPct: number,
   restock: number,
+  covered: RowBasis['covered'],
 ): RowResult {
   const bought = round2(boughtGrams)
   // `real`: lo que falta sin margen; `target`: lo que falta con él. Si se compra por formatos enteros, el objetivo
@@ -139,24 +151,36 @@ function rowFor(
   const planned = settle(Math.max(0, need.grams - inStock))
   const real = Math.max(planned, restock)
   const withMarginGrams = Math.max(settle(Math.max(0, need.grams + need.scalableGrams * (marginPct / 100) - inStock)), restock)
-  const target = purchaseFormat(food).kind === 'unit' ? real : withMarginGrams
+  // El margen no crea compras (#309): si lo de casa cubre la necesidad real, solo queda el mínimo en casa.
+  const target = planned === 0 ? restock : purchaseFormat(food).kind === 'unit' ? real : withMarginGrams
+  const pack = foodPack(food)
+  const basis: RowBasis = {
+    extraG: need.extraG ?? 0,
+    manualG: need.manualG ?? 0,
+    marginG: Math.max(0, target - real),
+    covered,
+    restock:
+      restock > 0 && pack && restock >= target
+        ? { count: Math.round((inStock / pack.grams) * 2) / 2, at: food.restockAt ?? 0, qty: food.restockQty ?? 0, unit: pack.name }
+        : null,
+  }
   const notes: NeedNote[] = restock > 0 ? [...need.notes, 'restock'] : need.notes
-  const base = { foodId: food.id, name: food.name, store: food.store, listWeek, purchaseWeeks, bought, inStock, notes, uses: need.uses, presence: null, household: false }
+  const base = { foodId: food.id, name: food.name, store: food.store, listWeek, purchaseWeeks, bought, inStock, notes, uses: need.uses, basis, presence: null, household: false }
   // Lo comprado también se gasta y también sobra: pasa a la semana siguiente igual que lo que ya había en casa.
   const leftover = Math.max(0, inStock + bought - need.grams)
   const withMargin = (row: ShoppingRow): RowResult => ({ row, leftover, margin: need.scalableGrams > 0 && marginPct > 0 })
 
   if (bought > 0) {
     if (settle(real - bought) > 0) {
-      return withMargin({ ...base, toBuy: roundPurchase(settle(target - bought), food), checked: false, marginOnly: false })
+      return withMargin({ ...base, toBuy: roundPurchase(settle(target - bought), food), checked: false })
     }
     // Si lo comprado no cae justo en el formato de compra, se enseña tal cual, en gramos.
     const rounded = roundPurchase(bought, food)
     const toBuy = rounded.grams === bought ? rounded : { grams: bought, units: null, unitName: null }
-    return withMargin({ ...base, toBuy, checked: true, marginOnly: false })
+    return withMargin({ ...base, toBuy, checked: true })
   }
-  if (target > 0) return withMargin({ ...base, toBuy: roundPurchase(target, food), checked: false, marginOnly: real === 0 })
-  if (need.grams === 0 && need.toTaste && inStock === 0) return withMargin({ ...base, toBuy: null, checked: false, marginOnly: false })
+  if (target > 0) return withMargin({ ...base, toBuy: roundPurchase(target, food), checked: false })
+  if (need.grams === 0 && need.toTaste && inStock === 0) return withMargin({ ...base, toBuy: null, checked: false })
   return {
     covered: inStock > 0 ? { foodId: food.id, name: food.name, inStock } : undefined,
     leftover,
@@ -185,7 +209,6 @@ function presenceRow(need: FoodNeed, food: Food, presence: FoodPresence | undefi
     bought: 0,
     inStock: 0,
     checked: presence?.inStock === true,
-    marginOnly: false,
     notes: need.notes,
     uses: need.uses,
     presence: { pieces: portion && portion.grams > 0 && need.grams > 0 ? Math.ceil(need.grams / portion.grams) : null },
@@ -209,7 +232,6 @@ function householdRow(food: Food, presence: FoodPresence | undefined, mondays: s
     bought: 0,
     inStock: 0,
     checked: presence?.inStock === true,
-    marginOnly: false,
     notes: [],
     uses: [],
     presence: { pieces: null },
@@ -341,7 +363,8 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
       const coverage = coverWithEquivalent(need, food, leftover + boughtGrams, foods, spare, swaps, frozen)
       // Con lo «de su semana» el equivalente cubre en varias: se suman, y vale lo que había libre al empezar.
       if (coverage.swap?.accepted) via = { ...(via ?? coverage.swap), grams: (via?.grams ?? 0) + coverage.swap.grams }
-      const result = rowFor(coverage.need, food, leftover, boughtGrams, monday, weeks, marginPct, index === 0 ? restock : 0)
+      const accepted = coverage.swap?.accepted ? { name: coverage.swap.name, grams: need.grams - coverage.need.grams } : null
+      const result = rowFor(coverage.need, food, leftover, boughtGrams, monday, weeks, marginPct, index === 0 ? restock : 0, accepted)
       if (result.row && !result.row.checked && coverage.swap) result.row.swap = coverage.swap
       leftover = result.leftover
       if (result.row) {

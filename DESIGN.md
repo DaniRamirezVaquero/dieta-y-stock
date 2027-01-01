@@ -455,6 +455,7 @@ La animación sirve a la continuidad y al acuse, nunca bloquea ni hace esperar. 
 - **Guardar sin salir de la pantalla:** el tic de «Guardado» se dibuja (`DrawnCheck`). Si al guardar se navega, no hay tic: nunca se hace esperar para enseñarlo.
 - **Pasos y hojas:** los pasos de importar una dieta y el cambio de semana en «Para la nevera» entran desde el lado hacia el que se avanza.
 - **Deshacer:** lo que vuelve a como estaba pulsa una vez, solo opacidad (`usePulseOnChange`); un aviso flotante que cambia de texto sin irse, también.
+- **La cuenta de Compra** (#309): las líneas entran en orden de lectura (fundido y 6 px desde arriba, 30 ms entre una y otra, tope en la octava), la regla se dibuja desde la derecha y «A comprar» cuenta de lo que hace falta a lo que se compra.
 - **Cambiar de plato (issue 453):** el que se va sale 14px hacia el lado contrario a su día de origen (100 ms, `ease-in`, desde 40 ms si baja una hoja) y el nuevo entra desde él (280 ms, sin hueco entre ambos); proteína y kcal cuentan desde el valor anterior (300 ms), la etiqueta y «Volver a…» se funden (200 ms desde 120 ms) y la tarjeta anima su altura. Con varias opciones solo se mueve el radio traído. «Deshacer» y «Volver a…» hacen el camino inverso, sin pulso. Solo tras una acción de la persona. En la hoja, el fondo del día elegido y los avisos del pie funden en 150 ms.
 - **Reducir movimiento:** nada se desplaza; queda el fundido.
 

@@ -17,7 +17,7 @@ const run = (props: { date: string | null; reminders: ThawReminder[] }) => {
 
 beforeEach(() => {
   vi.mocked(canMoveDirectly).mockReturnValue(true)
-  vi.mocked(moveThawReminder).mockReset().mockResolvedValue(true)
+  vi.mocked(moveThawReminder).mockReset().mockResolvedValue({ ok: true, ids: [] })
   vi.mocked(cancelNotice).mockReset().mockResolvedValue()
 })
 
@@ -38,7 +38,7 @@ describe('«Ya lo saqué»', () => {
   })
 
   it('dice si falla', async () => {
-    vi.mocked(moveThawReminder).mockResolvedValue(false)
+    vi.mocked(moveThawReminder).mockResolvedValue({ ok: false, ids: [] })
     const { onDone } = run({ date: '2026-12-25', reminders: [reminder('Pollo')] })
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(THAW_DONE_FAILED))
   })

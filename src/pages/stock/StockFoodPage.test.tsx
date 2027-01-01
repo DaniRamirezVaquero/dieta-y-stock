@@ -485,8 +485,34 @@ describe('StockFoodPage: lo que se usa a ojo', () => {
 
     expect(mocks.removeStock).toHaveBeenCalledWith('h1', [{ itemId: 'c', quantity: 650 }], 'consume')
     expect(await screen.findByText(`${byPack.name}: envase acabado.`)).toBeInTheDocument()
-    expect(screen.getByText('No queda nada en casa')).toBeInTheDocument()
+    // Primero se pliega la fila; luego la ficha dice que no queda nada.
+    expect(document.querySelector('[data-pack]')).toBeInTheDocument()
+    expect(await screen.findByText('No queda nada en casa', undefined, { timeout: 2000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Deshacer' })).toBeInTheDocument()
+  })
+
+  it('«Deshacer» a mitad del plegado deja la fila entera', async () => {
+    mocks.removeStock.mockResolvedValue(ok(['m1']))
+    mocks.undoRemoveStock.mockResolvedValue(ok(null))
+    mocks.fetchFoods.mockResolvedValue(ok([byPack]))
+    const stock = ok([item({ id: 'c', foodId: byPack.id, quantity: 650, openedOn: '2020-01-01' })])
+    mocks.fetchStock.mockResolvedValue(stock)
+    setup(byPack.id)
+    await press('Se acabó')
+    mocks.fetchStock.mockResolvedValue(ok([]))
+    await press('Sí, se acabó')
+    // Tic y nombre tachado mientras se pliega.
+    expect(screen.getByText('Envase abierto')).toHaveClass('line-through')
+    expect(document.querySelector('[data-pack]')?.closest('[inert]')).not.toBeNull()
+
+    mocks.fetchStock.mockResolvedValue(stock)
+    await press('Deshacer')
+
+    await vi.waitFor(() => expect(document.querySelector('[data-pack]')?.closest('[inert]')).toBeNull())
+    expect(screen.getByText('Envase abierto')).not.toHaveClass('line-through')
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    expect(document.querySelector('[data-pack]')).toBeInTheDocument()
+    expect(screen.queryByText('No queda nada en casa')).not.toBeInTheDocument()
   })
 
   it('«Se acabó» en un lote cerrado deja decir cuántos', async () => {

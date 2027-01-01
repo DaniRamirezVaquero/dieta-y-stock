@@ -1,5 +1,6 @@
 import { Clock, Eye } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { SwapContent } from '@/components/SwapContent'
 import { Card } from '@/components/ui/card'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Food } from '@/lib/foods'
@@ -39,11 +40,13 @@ export function FoodTotal({ group, food, today, children }: { group: FoodStockGr
   return (
     <Card className={children ? 'overflow-hidden' : undefined}>
       <p data-testid="food-total" className="text-[44px] leading-none font-extrabold tracking-[-0.03em] tabular-nums">
-        {value}
-        {unit.length > 0 && <small className="text-[18px] font-[650] tracking-normal text-muted-foreground"> {unit.join(' ')}</small>}
-        {amount.secondary && (
-          <small className="text-label font-normal tracking-normal text-muted-foreground"> · {amount.secondary}</small>
-        )}
+        <SwapContent swapKey={`${amount.primary}|${amount.secondary}`}>
+          {value}
+          {unit.length > 0 && <small className="text-[18px] font-[650] tracking-normal text-muted-foreground"> {unit.join(' ')}</small>}
+          {amount.secondary && (
+            <small className="text-label font-normal tracking-normal text-muted-foreground"> · {amount.secondary}</small>
+          )}
+        </SwapContent>
       </p>
       {warning && (
         <div role="note" className="flex gap-2 rounded-inner bg-warning-soft px-3 py-2.5 font-semibold text-warning-foreground">

@@ -149,6 +149,14 @@ vector('ic_launcher_monochrome', {
   colors: { taper: '#FFFFFF', vapor: '#FFFFFF' },
   comment: 'Capa monocroma de los iconos temáticos de Android 13+.',
 })
+// Icono pequeño de la cabecera que agrupa los avisos (Notices.java): 24 dp, sin el margen de la capa del lanzador.
+vector('ic_stat_taper', {
+  width: 24,
+  height: 24,
+  fill: 0.92,
+  colors: { taper: '#FFFFFF', vapor: '#FFFFFF' },
+  comment: 'Icono pequeño de la cabecera del grupo de avisos: silueta blanca del táper.',
+})
 vector('splash_symbol', { width: 160, height: 160, fill: 0.9, colors: THEMED, comment: 'Símbolo de la pantalla de arranque (Android 11 y anteriores).' })
 
 // `splash_background` del tema oscuro ya vive en values-night/colors.xml; aquí solo el del tema claro (valor base).

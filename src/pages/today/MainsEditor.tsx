@@ -474,7 +474,9 @@ function AddedRowView({ item, name, finished, enter }: { item: AddedRow; name: s
               onClick={() => apply(match.grams, 'back')}
             >
               <Equal strokeWidth={1.9} aria-hidden />
-              {match.action} · {amount(match.grams)}
+              <span className="min-w-0 break-words">
+                {match.action} · {amount(match.grams)}
+              </span>
             </Button>
           )}
         </SwapContent>

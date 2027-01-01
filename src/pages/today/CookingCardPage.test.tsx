@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DAY, dayData, measurement } from '@/test/dayData'
-import { SALMON_CON_PATATA, dishItem, option } from '@/test/dayFixtures'
+import { LENTEJAS_CON_POLLO, SALMON_CON_PATATA, dishItem, option } from '@/test/dayFixtures'
 import { CookingCardPage } from './CookingCardPage'
 
 const mocks = vi.hoisted(() => ({ useAuth: vi.fn(), fetchDayData: vi.fn() }))
@@ -92,6 +92,38 @@ describe('CookingCardPage', () => {
     setup(`/ficha/${DAY}/lunch`)
     await screen.findByRole('heading', { level: 1, name: 'Lentejas con pollo' })
     expect(screen.queryByText(/Envase abierto/)).not.toBeInTheDocument()
+  })
+
+  const cooked = (quantity: number) => ({ id: 'p1', foodId: null, dishId: LENTEJAS_CON_POLLO.id, location: 'fridge' as const, openedOn: null, listWeek: null, createdAt: '2026-11-01T10:00:00Z', quantity })
+
+  it('con raciones para todos dice que ya está hecho y la receta nace plegada', async () => {
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [cooked(2)] }), error: null })
+    setup(`/ficha/${DAY}/lunch`)
+
+    expect(await screen.findByRole('link', { name: 'Ya está hecho: 2 raciones en la nevera' })).toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: 'Receta, por si lo cocinas de nuevo' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(screen.getByText('Sofríe la cebolla.')).toBeInTheDocument()
+  })
+
+  it('si no llegan para todos lo dice y la receta sigue abierta', async () => {
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [cooked(1)] }), error: null })
+    setup(`/ficha/${DAY}/lunch`)
+
+    expect(await screen.findByText('Hay 1 ración y coméis 2: no llega para todos')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Receta, por si lo cocinas de nuevo' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ingredientes' })).toBeInTheDocument()
+  })
+
+  it('con la comida ya confirmada por todos no avisa de raciones', async () => {
+    const logged = (userId: string) => ({ userId, status: 'eaten' as const, awaySize: null, macros: null })
+    const confirmations = [{ date: DAY, meal: 'lunch' as const, missing: [], logs: [logged('u1'), logged('u2')] }]
+    mocks.fetchDayData.mockResolvedValue({ data: dayData({ stock: [cooked(2)], confirmations }), error: null })
+    setup(`/ficha/${DAY}/lunch`)
+
+    await screen.findByRole('heading', { name: 'Ingredientes' })
+    expect(screen.queryByText(/Ya está hecho/)).not.toBeInTheDocument()
   })
 
   it('con opciones distintas enseña una ficha por opción, con quien la come', async () => {

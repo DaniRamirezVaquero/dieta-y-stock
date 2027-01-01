@@ -75,6 +75,12 @@ Ver también `plan-y-rotacion.md` (qué se come) y `proteina-y-motor.md` (cuánt
 - Tarjeta plegada (#124, `CollapsedActions.tsx`): qué comidas ofrecen acciones lo decide `MealCard` (`quickCollapsed`); a quién se confirma sigue en `MealConfirmation` (prop `compact`) y `QuickConfirm` (`compact`), y «Cambiar» en `useMealSwitch`, compartido con la desplegada. Solo se monta plegada. Sus «Cambiar …» llevan `aria-expanded`: los E2E que despliegan todo los excluyen con `hasNotText: /^Cambiar/`.
 - Toda tarjeta usa `MealToggle` y, por persona, `PersonRows` plegada o `PanelShell` abierta, con el estado de `personState.ts` (única fuente de icono y texto). Quien tiene la comida quitada (`eatsNothing`) no entra en «confirmar» ni cuenta para platos distintos. Con platos distintos no hay `h2`, y el botón de la cabecera no contiene texto (en E2E localizar la tarjeta por texto y el botón con `[aria-expanded]:not([aria-haspopup])`). Los «⋯» llevan `aria-expanded` (los E2E que despliegan excluyen `[aria-haspopup]`). Helpers de test: `src/test/confirmChoice.ts`.
 
+## Raciones hechas, último día y puntual que coincide (#324)
+
+- La ficha de cocina decide qué sale de raciones preparadas con `readyDishes` (líneas `dish` de `consumptionProposal`, solo quien está en casa y sin registro), no con una cuenta propia. Con todos los platos de la opción cubiertos la receta va plegada y los sueltos, a la vista.
+- En ficha y tarjeta de «Hoy» la fecha de lo abierto sale de `mealDeadlineText`; lo que gasta cada envase, de `takenByItem` (orden de `mealAllocation.ts`) y solo si la comida es de hoy. Stock sigue con `openDeadlineText`.
+- La puntual a ≤ 30 min de una comida pendiente avisa (`extraClash.ts`); «Es en lugar de…» abre la confirmación en «Otra cosa».
+
 ## Comida puntual (`extra_meals`)
 
 - Hueco con hora propia que no sustituye a ninguna comida. Solo `select`; se escribe por `save_extra_meal`, `confirm_extra_meal`, `undo_extra_meal`, `delete_extra_meal`. **Nunca se confirma sola** (el cliente confirma tras guardar una fecha pasada).

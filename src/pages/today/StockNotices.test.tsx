@@ -74,22 +74,8 @@ describe('StockNotices', () => {
     expect(screen.getByRole('link', { name: /Envase abierto de arroz/ })).toHaveAttribute('href', '/stock/s1')
   })
 
-  it('con un solo envase de plato enlaza a él', () => {
+  it('las raciones preparadas no salen aquí: van por opción en `ReadyNotices`', () => {
     setup([prepared()])
-    expect(screen.getByRole('link', { name: 'Tienes 3 raciones preparadas En el congelador' })).toHaveAttribute(
-      'href',
-      '/stock/p1',
-    )
-  })
-
-  it('con varios envases enlaza a la lista del sitio y el singular concuerda', () => {
-    setup([prepared({ servings: 1, itemIds: ['p1', 'p2'] })])
-    const link = screen.getByRole('link', { name: 'Tienes 1 ración preparada En el congelador' })
-    expect(link).toHaveAttribute('href', '/stock?sitio=freezer')
-  })
-
-  it('el mismo plato en dos sitios da dos avisos', () => {
-    setup([prepared(), prepared({ location: 'fridge', itemIds: ['p3'] })])
-    expect(screen.getAllByRole('link')).toHaveLength(2)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 })

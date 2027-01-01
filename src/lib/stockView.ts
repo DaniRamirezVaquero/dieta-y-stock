@@ -7,6 +7,7 @@ import { countingPack, foodPack } from '@/lib/foodPack'
 import { isCountableUnitName } from '@/lib/foodUnitsPreset'
 import { coverageOutsideFreezer } from '@/lib/freezerCoverage'
 import type { Food } from '@/lib/foods'
+import { takenByItem } from '@/lib/mealAllocation'
 import { mealFoodIds } from '@/lib/mealNeeds'
 import { roundToQuarter } from '@/lib/fractions'
 import { formatNumber } from '@/lib/nutrition'
@@ -83,6 +84,27 @@ export function openDeadlineText(deadline: string, today: string): string {
   if (days === 1) return 'gástalo mañana'
   if (days < 7) return `gástalo antes del ${WEEKDAY_LABEL[isoWeekday(deadline)].toLowerCase()}`
   return `gástalo antes del ${formatDayRecent(deadline, today)}`
+}
+
+// Por debajo de esto no «sobra» nada que decir.
+const LEFTOVER_MIN_G = 0.5
+
+// El último día, en la ficha y en la tarjeta de «Hoy» (#324): «hoy», «mañana», «el viernes» o «el 12 dic».
+function lastDayText(deadline: string, today: string): string {
+  const days = daysBetween(today, deadline)
+  if (days === 0) return 'hoy'
+  if (days === 1) return 'mañana'
+  if (days < 7) return `el ${WEEKDAY_LABEL[isoWeekday(deadline)].toLowerCase()}`
+  return `el ${formatDayRecent(deadline, today)}`
+}
+
+// `taken`: lo que la comida de hoy, aún pendiente, saca de ese envase (0 si no lo gasta o no es de hoy).
+export function mealDeadlineText(deadline: string, quantity: number, taken: number, today: string): string {
+  if (daysBetween(today, deadline) < 0) return 'ya pasó su fecha'
+  if (taken <= 0) return `último día: ${lastDayText(deadline, today)}`
+  const left = quantity - taken
+  if (left < LEFTOVER_MIN_G) return 'se gasta hoy'
+  return `sobran ${formatNumber(left, 0)}\u00a0g, último día ${lastDayText(deadline, today)}`
 }
 
 export type StockSections = { opened: StockItem[]; prepared: StockItem[]; closed: StockItem[] }
@@ -261,7 +283,7 @@ export type StockNotice =
       // Con «Abierto dura»: se estropea y tiene fecha límite; sin él, solo se dice «usa el abierto».
       perishable: boolean
       deadline: string | null
-      // «gástalo antes del viernes» (null si no se estropea).
+      // «se gasta hoy», «último día: mañana»… (`mealDeadlineText`; null si no se estropea).
       deadlineText: string | null
       quantity: number
       // Cantidad que aún debe salir del congelador para esta comida.
@@ -307,7 +329,8 @@ export const afterMealNotices = (notices: StockNotice[], eaten = false): StockNo
 // Avisos de una comida derivados del stock actual: envases abiertos de lo que lleva y platos ya preparados.
 // `usedGrams` (lo que la comida usa de cada alimento) permite marcar los abiertos de los que queda poco.
 // `pendingGrams` (lo que usan quienes aún no han comido) es lo que lo de fuera del congelador tiene que cubrir para
-// no avisar del abierto congelado; sin él, la comida entera.
+// no avisar del abierto congelado; sin él, la comida entera. `mealToday`: la comida es de hoy, así que lo pendiente
+// gasta de los envases.
 export function stockNotices(
   entry: MenuEntry,
   view: DayView,
@@ -315,8 +338,16 @@ export function stockNotices(
   today: string,
   usedGrams?: ReadonlyMap<string, number>,
   pendingGrams: ReadonlyMap<string, number> | undefined = usedGrams,
+  mealToday = false,
 ): StockNotice[] {
   const foods = foodsOfMeal(entry, view)
+  const takenOf = new Map<string, Map<string, number>>()
+  const takenFrom = (foodId: string, itemId: string) => {
+    if (!mealToday) return 0
+    const taken = takenOf.get(foodId) ?? takenByItem(foodId, pendingGrams?.get(foodId) ?? 0, stock)
+    takenOf.set(foodId, taken)
+    return taken.get(itemId) ?? 0
+  }
   const opened = stock.flatMap((item): StockNotice[] => {
     if (item.foodId === null || !isStarted(item) || !foods.has(item.foodId)) return []
     const food = view.catalog.foods.get(item.foodId)
@@ -340,7 +371,8 @@ export function stockNotices(
         ...(item.thawedOn ? { thawed: true } : {}),
         perishable: state.perishable,
         deadline: state.deadline,
-        deadlineText: state.deadline === null ? null : openDeadlineText(state.deadline, today),
+        deadlineText:
+          state.deadline === null ? null : mealDeadlineText(state.deadline, item.quantity, takenFrom(item.foodId, item.id), today),
         quantity: item.quantity,
         missing: freezerMissing === null ? null : Math.round(freezerMissing * 10) / 10,
         low: used > 0 && item.quantity <= CULILLO_SHARE * (freezerMissing ?? used),

@@ -290,7 +290,7 @@ describe('lista_de_la_compra', () => {
   })
   const list = (rows: ShoppingRow[]): ShoppingList => ({
     stores: [{ store: 'butcher', rows, checked: rows.filter((item) => item.checked).length }],
-    freshWeeks: [], covered: [{ foodId: 'f9', name: 'Arroz', inStock: 900 }], skipped: [], hasMargin: false, peopleWithoutTarget: [],
+    freshWeeks: [], covered: [{ foodId: 'f9', name: 'Arroz', inStock: 900 }], coveredMeals: [], skipped: [], hasMargin: false, peopleWithoutTarget: [],
   })
 
   it('agrupa por tienda con cantidad redondeada, lo comprado y para qué comidas', () => {

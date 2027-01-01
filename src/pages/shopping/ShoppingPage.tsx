@@ -1,3 +1,4 @@
+import { coveredUsesText, mealDayText } from '@/lib/needUses'
 import {
   CalendarDays,
   Check,
@@ -324,6 +325,10 @@ export function ShoppingPage() {
     })
   }, [needs, statics, stockState, foods, aisles, marginPct])
   const shownMargin = marginPct ?? SHOPPING_MARGIN_DEFAULT
+  const dishNames = useMemo(
+    () => new Map((statics?.views ?? []).flatMap(({ view }) => [...view.catalog.dishes.values()].map((dish): [string, string] => [dish.id, dish.name]))),
+    [statics],
+  )
   // Lo comprado hoy que aún se puede colocar en su sitio.
   const storeAll = useMemo(
     () => (needs && stockState ? storeLines({ purchases: stockState.purchases, stock: stockState.stock, foods, needs, today: todayISO() }) : []),
@@ -1094,20 +1099,37 @@ export function ShoppingPage() {
               </ul>
             </FoldSection>
           )}
-          {list.covered.length > 0 && (
+          {list.covered.length + list.coveredMeals.length > 0 && (
             <FoldSection
               id="covered"
               icon={<House className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />}
-              title={`Ya lo tienes en casa (${list.covered.length})`}
+              title={`Ya lo tienes en casa (${list.covered.length + list.coveredMeals.length})`}
               open={coveredOpen}
               onToggle={() => setCoveredOpen((now) => !now)}
             >
+              {list.coveredMeals.length > 0 && (
+                <ul aria-label="Platos ya cocinados" className="flex flex-col border-b border-border py-1">
+                  {list.coveredMeals.map((meal) => (
+                    <li key={`${meal.date}|${meal.meal}|${meal.dishId}`} className="flex min-h-11 items-center text-body">
+                      <span className="min-w-0 break-words tabular-nums">
+                        {dishNames.get(meal.dishId) ?? 'Plato'}
+                        <span className="text-muted-foreground">
+                          {' '}· {mealDayText(meal, todayISO())} · {meal.servings} {meal.servings === 1 ? 'ración' : 'raciones'}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <ul className="flex flex-col pt-1">
                 {list.covered.map((item) => (
                   <li key={item.foodId} className="flex min-h-11 items-center justify-between gap-2 text-body">
                     <span className="min-w-0 break-words">
                       {item.name}
                       {item.via && <span className="text-muted-foreground"> · con {item.via.name}</span>}
+                      {item.uses && (
+                        <span className="block text-label font-normal text-muted-foreground">{coveredUsesText(item.uses, todayISO())}</span>
+                      )}
                     </span>
                     {item.via && (
                       <Button

@@ -15,19 +15,21 @@ type FoldSectionProps = {
   onToggle: () => void
   // El contenido llega hasta los bordes de la tarjeta (filas que se deslizan); cada parte pone su margen.
   bleed?: boolean
+  // Sin tarjeta propia: para un plegable que ya está dentro de otra.
+  flat?: boolean
   children: ReactNode
 }
 
 // Sección plegable con animación de altura (grid 0fr → 1fr, sin medir nada). El contenido sigue montado
 // al plegar, pero `inert` + `aria-hidden` lo sacan del foco y del árbol de accesibilidad. La cabecera es un
 // encabezado normal y un botón que la cubre entera, nombrado por el título.
-export function FoldSection({ id, icon, title, headingLevel: Heading = 'h2', summary, open, onToggle, bleed = false, children }: FoldSectionProps) {
+export function FoldSection({ id, icon, title, headingLevel: Heading = 'h2', summary, open, onToggle, bleed = false, flat = false, children }: FoldSectionProps) {
   const headingId = `${id}-title`
   const summaryId = `${id}-summary`
   return (
     <section
       aria-labelledby={headingId}
-      className="rounded-card bg-card p-3.5 shadow-recipiente dark:ring-1 dark:ring-border"
+      className={flat ? 'border-t border-border pt-1.5' : 'rounded-card bg-card p-3.5 shadow-recipiente dark:ring-1 dark:ring-border'}
     >
       <div className="relative flex min-h-11 items-center justify-between gap-2">
         <Heading id={headingId} className={cn('flex items-center gap-2', Heading === 'h2' ? 'text-section' : 'text-body font-[650]')}>

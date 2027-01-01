@@ -50,6 +50,18 @@ function takenFrom(line: ProposalLine, stock: StockItem[]): { used: StockItem[];
   return { used, remaining }
 }
 
+// Cuánto saldría de cada envase de un alimento al gastar `grams`, en el orden del servidor.
+export function takenByItem(foodId: string, grams: number, stock: StockItem[]): Map<string, number> {
+  const taken = new Map<string, number>()
+  let remaining = grams
+  for (const item of consumptionOrder(stock.filter((candidate) => candidate.foodId === foodId && candidate.quantity > 0), false)) {
+    if (remaining <= 0.005) break
+    taken.set(item.id, Math.min(item.quantity, remaining))
+    remaining -= item.quantity
+  }
+  return taken
+}
+
 export type Allocation = { text: string; short: number }
 
 const PLACE_NAME: Record<StorageLocation, string> = { pantry: 'la despensa', fridge: 'la nevera', freezer: 'el congelador' }

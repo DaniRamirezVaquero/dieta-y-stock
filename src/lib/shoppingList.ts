@@ -5,9 +5,9 @@ import type { Food } from '@/lib/foods'
 import { wantedQuantity, type WantedQuantity } from '@/lib/householdUnits'
 import type { MercadonaAisle } from '@/lib/mercadona'
 import { purchaseFormat, roundPurchase, type PurchaseAmount } from '@/lib/purchaseRounding'
-import type { RotationWeek } from '@/lib/dietLabels'
+import { MEAL_ORDER, type RotationWeek } from '@/lib/dietLabels'
 import { foodPack } from '@/lib/foodPack'
-import { emptyNeed, type FoodNeed, type NeedNote, type NeedUse, type NeedsResult, type PersonWithoutTarget } from '@/lib/shoppingNeeds'
+import { emptyNeed, type FoodNeed, type NeedNote, type NeedUse, type CoveredMeal, type NeedsResult, type PersonWithoutTarget } from '@/lib/shoppingNeeds'
 import type { StockItem, WeekPurchase } from '@/lib/stock'
 import { filterAisles, groupByAisle, type ShoppingAisle } from '@/lib/shoppingAisles'
 import { availableByFood, spoilState, usableStock } from '@/lib/stockView'
@@ -69,11 +69,14 @@ export type PendingStore = { store: StoreKind; rows: ShoppingRow[]; aisles?: Sho
 // Lo que no se congela y se compra en su semana: un grupo por semana de compra posterior a la primera.
 export type FreshWeek = { monday: string; week: RotationWeek | null; rows: ShoppingRow[]; checked: number }
 // `present`: hay en casa un alimento «hay / no hay», sin gramos que enseñar.
-export type CoveredFood = { foodId: string; name: string; inStock: number; present?: boolean; via?: RowSwap }
+// `uses`: las comidas que lo piden (ausente si no lo pide ninguna).
+export type CoveredFood = { foodId: string; name: string; inStock: number; present?: boolean; via?: RowSwap; uses?: NeedUse[] }
 export type ShoppingList = {
   stores: ShoppingStore[]
   freshWeeks: FreshWeek[]
   covered: CoveredFood[]
+  // Platos ya cocinados que cubren una comida de la lista.
+  coveredMeals: CoveredMeal[]
   // Filas que esta vez no se compran («Esta vez no»): salen de las pendientes y no cuentan como pendientes.
   skipped: ShoppingRow[]
   // Alguna fila de la lista lleva principales, y por tanto margen.
@@ -160,6 +163,8 @@ function rowFor(
     margin: false,
   }
 }
+
+const withUses = (covered: CoveredFood, uses: NeedUse[]): CoveredFood => (uses.length > 0 ? { ...covered, uses } : covered)
 
 // Un alimento «hay / no hay» nunca se reparte por semanas ni lleva cantidad: marcado si lo puso comprado esta lista,
 // en casa si se apuntó de otra forma y pendiente si no hay.
@@ -311,7 +316,7 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
     if (food.stockMode === 'presence') {
       const result = presenceRow(total, food, presence?.get(food.id), mondays)
       if (result.row) mainRows.push(result.row)
-      if (result.covered) covered.push(result.covered)
+      if (result.covered) covered.push(withUses(result.covered, total.uses))
       continue
     }
     const split = food.keeping === 'weekly' && mondays.length > 1
@@ -350,8 +355,8 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
     if (!produced) {
       const inStock = inStockOf.get(food.id) ?? 0
       const entry = mainCovered ?? (groups[0].need ? undefined : inStock > 0 ? { foodId: food.id, name: food.name, inStock } : undefined)
-      if (via) covered.push({ foodId: food.id, name: food.name, inStock, via })
-      else if (entry) covered.push(entry)
+      if (via) covered.push(withUses({ foodId: food.id, name: food.name, inStock, via }, total.uses))
+      else if (entry) covered.push(withUses(entry, total.uses))
     }
   }
 
@@ -394,6 +399,7 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
         checked: rows.filter((row) => row.checked).length,
       })),
     covered: covered.sort(byName),
+    coveredMeals: [...needs.coveredMeals].sort((a, b) => a.date.localeCompare(b.date) || MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal)),
     skipped: skipped.sort(byName),
     hasMargin,
     peopleWithoutTarget: needs.peopleWithoutTarget,

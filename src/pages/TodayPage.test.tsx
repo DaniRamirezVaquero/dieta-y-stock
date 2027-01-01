@@ -1,3 +1,4 @@
+import type { ExtraMeal } from '@/lib/extraMeals'
 import type { MealLog } from '@/lib/mealLogs'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -13,6 +14,8 @@ import { formatToday, TodayPage } from './TodayPage'
 import { clearConfirmed, markConfirmed } from './today/justConfirmed'
 
 const mocks = vi.hoisted(() => ({
+  confirmExtraMeal: vi.fn(),
+  undoExtraMeal: vi.fn(),
   useAuth: vi.fn(),
   fetchMembers: vi.fn(),
   fetchInviteCode: vi.fn(),
@@ -27,6 +30,11 @@ const mocks = vi.hoisted(() => ({
   fetchStockScraps: vi.fn(),
 }))
 
+vi.mock('@/lib/extraMealsApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/extraMealsApi')>()),
+  confirmExtraMeal: mocks.confirmExtraMeal,
+  undoExtraMeal: mocks.undoExtraMeal,
+}))
 vi.mock('@/lib/mealAdditions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mealAdditions')>()),
   addMealAddition: mocks.addMealAddition,
@@ -2171,6 +2179,139 @@ describe('TodayPage', () => {
       await screen.findByText('Desayuno · 8:00')
       expect(mocks.fetchMealNeeds).not.toHaveBeenCalled()
       expect(screen.queryByRole('link', { name: /Descongela/ })).not.toBeInTheDocument()
+    })
+  })
+  describe('comida puntual (issue 448)', () => {
+    const snackTime = (confirmedAt: string | null): ExtraMeal => ({
+      id: 'e1',
+      date: DAY,
+      time: '12:00',
+      name: 'Yogur con nueces',
+      away: false,
+      createdBy: 'u1',
+      people: [
+        {
+          userId: 'u1',
+          source: 'foods',
+          items: [{ foodId: FOODS.pollo.id, grams: 150 }],
+          macros: { kcal: 165, protein: 31, carbs: 0, fat: 3.6 },
+          estimate: null,
+          missing: [],
+          confirmedAt,
+        },
+      ],
+    })
+    const withExtra = (confirmedAt: string | null = null, more: Parameters<typeof dayData>[0] = {}) =>
+      mocks.fetchDayData.mockResolvedValue({ data: dayData({ extraMeals: [snackTime(confirmedAt)], ...more }), error: null })
+    const extraArticle = () => screen.getByText('Yogur con nueces').closest('article')!
+
+    const clock = (hours: number, minutes = 0) => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(`${DAY}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`))
+    }
+
+    it('con una puntual en «Ahora» se va a ella y la comida siguiente no sale desplegada', async () => {
+      const scroll = vi.fn()
+      Element.prototype.scrollIntoView = scroll
+      clock(12, 0)
+      withExtra()
+      setup('/', 'mia')
+
+      await screen.findByText('Desayuno · 8:00', undefined, { timeout: 3000 })
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
+      expect(scroll.mock.contexts[0]).toHaveTextContent('Yogur con nueces')
+      expect(extraArticle()).toHaveAttribute('aria-current', 'time')
+      expect(document.querySelectorAll('article [aria-expanded="true"]')).toHaveLength(1)
+      expect(extraArticle().querySelector('[aria-expanded="true"]')).not.toBeNull()
+    })
+
+    it.each([
+      ['lenta', true],
+      ['rápida', false],
+    ])('con todo confirmado y carga %s acaba arriba', async (_, slow) => {
+      const scroll = vi.fn()
+      Element.prototype.scrollIntoView = scroll
+      const top = vi.fn()
+      window.scrollTo = top
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+      vi.setSystemTime(new Date(`${DAY}T13:00:00`))
+      const log = { userId: 'u1', status: 'eaten' as const, awaySize: null, macros: null }
+      const meals = ['breakfast', 'mid_morning', 'lunch', 'snack', 'dinner'] as const
+      const data = dayData({ confirmations: meals.map((meal) => ({ date: DAY, meal, missing: [], logs: [log] })) })
+      let resolveDay: (value: unknown) => void = () => {}
+      mocks.fetchDayData.mockReturnValue(new Promise((resolve) => (resolveDay = resolve)))
+      setup('/', 'mia')
+
+      if (slow) await act(async () => vi.advanceTimersByTime(200))
+      await act(async () => resolveDay({ data, error: null }))
+      vi.useRealTimers()
+      await screen.findByText('Desayuno · 8:00')
+      expect(scroll).toHaveBeenCalledTimes(slow ? 1 : 0)
+      if (slow) expect(top).toHaveBeenCalledWith({ top: 0, behavior: 'auto' })
+      else expect(top).not.toHaveBeenCalled()
+    })
+
+    it('al confirmar cae la tapa, las barras suben después y el aviso trae «Deshacer»', async () => {
+      clock(12, 0)
+      let done: string | null = null
+      mocks.fetchDayData.mockImplementation(async () => ({ data: dayData({ extraMeals: [snackTime(done)] }), error: null }))
+      mocks.confirmExtraMeal.mockImplementation(async () => {
+        done = `${DAY}T12:00:00Z`
+        return { data: [], error: null }
+      })
+      mocks.undoExtraMeal.mockImplementation(async () => {
+        done = null
+        return { data: null, error: null }
+      })
+      setup(`/?dia=${DAY}`, 'mia')
+      await screen.findByText('Yogur con nueces', undefined, { timeout: 3000 })
+      // Nace desplegada por ser «Ahora»: se pliega para usar las fichas.
+      await userEvent.click(within(extraArticle()).getByRole('button', { name: /^Plegar Puntual/ }))
+      const eaten = () => screen.getByText(/^comido /).textContent
+      const before = eaten()
+
+      await userEvent.click(within(extraArticle()).getByRole('button', { name: 'Comido' }))
+      expect(extraArticle()).toHaveAttribute('data-celebrating', 'cover')
+      expect(extraArticle().querySelector('[data-confirm-lid]')).not.toBeNull()
+      // Los datos ya han llegado, pero las barras esperan a la tapa.
+      expect(eaten()).toBe(before)
+
+      await waitFor(() => expect(eaten()).not.toBe(before), { timeout: 2000 })
+      expect(await screen.findByText('Apuntada. Sale del stock.')).toBeInTheDocument()
+      await waitFor(() => expect(extraArticle().querySelector('[data-confirm-lid]')).toBeNull(), { timeout: 2000 })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+      expect(mocks.undoExtraMeal).toHaveBeenCalledWith('h1', 'e1', 'u1')
+      expect(await within(extraArticle()).findByRole('button', { name: 'Comido' })).toBeInTheDocument()
+      await waitFor(() => expect(eaten()).toBe(before))
+    })
+
+    it('tocar la cabecera corta el gesto y deja el estado final', async () => {
+      clock(12, 0)
+      withExtra()
+      mocks.confirmExtraMeal.mockResolvedValue({ data: [], error: null })
+      setup(`/?dia=${DAY}`, 'mia')
+      await screen.findByText('Yogur con nueces', undefined, { timeout: 3000 })
+      const header = within(extraArticle()).getByRole('button', { name: /^Plegar Puntual/ })
+      await userEvent.click(header)
+      await userEvent.click(within(extraArticle()).getByRole('button', { name: 'Comido' }))
+      await userEvent.click(within(extraArticle()).getByRole('button', { name: /Yogur con nueces/ }))
+
+      expect(extraArticle().querySelector('[data-confirm-lid]')).toBeNull()
+      expect(within(extraArticle()).getByRole('button', { name: /Yogur con nueces/ })).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.getByText('Apuntada. Sale del stock.')).toBeInTheDocument()
+    })
+
+    it('si falla no hay gesto y el error sale en la tarjeta', async () => {
+      clock(12, 0)
+      withExtra()
+      mocks.confirmExtraMeal.mockResolvedValue({ data: null, error: { message: 'Sin conexión' } })
+      setup(`/?dia=${DAY}`, 'mia')
+      await screen.findByText('Yogur con nueces', undefined, { timeout: 3000 })
+      await userEvent.click(within(extraArticle()).getByRole('button', { name: 'He comido esto' }))
+
+      expect(within(extraArticle()).getByRole('alert')).toHaveTextContent('Sin conexión')
+      expect(extraArticle().querySelector('[data-confirm-lid]')).toBeNull()
     })
   })
 })

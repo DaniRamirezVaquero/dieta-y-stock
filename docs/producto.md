@@ -465,4 +465,4 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de ambos 
 | Puntual a la hora de una comida del plan (#324, 01-01-2027) | Avisa de que se suma y deja apuntarla en lugar de la comida | Solo avisar | Se sumaban las dos sin decirlo |
 
 ---
-
+| Comida puntual en «Hoy» (#448, 01-01-2027) | Plegada y pendiente ofrece «Comido» (apunta al momento, con «Deshacer») y «Editar» desde 30 min antes de su hora; si «Ahora» es una puntual, «Hoy» se abre en ella, y sin nada pendiente, arriba | Solo «He comido esto»; añadir «Borrar» a las fichas | Había que desplegar para confirmarla y la pantalla se abría descolocada |

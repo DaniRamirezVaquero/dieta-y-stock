@@ -1,6 +1,7 @@
-import { isValidISODate } from '@/lib/dates'
+import { isValidISODate, todayISO } from '@/lib/dates'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { EXTRA_DEFAULT_TITLE, type ExtraMeal, type ExtraSize } from '@/lib/extraMeals'
+import { CONFIRM_EARLY_MIN } from '@/lib/pendingMeals'
 import { NOW_WINDOW_MIN, mealTimeOf, type MealTimes } from '@/lib/mealSchedule'
 import type { AwaySize } from '@/lib/mealLogs'
 
@@ -19,6 +20,13 @@ export const timeText = (time: string): string => time.replace(/^0/, '')
 // una tarjeta sin título).
 export function extraCardTitle(extra: Pick<ExtraMeal, 'name' | 'people'>): string {
   return extra.name || extra.people.find((person) => person.estimate?.text)?.estimate?.text || EXTRA_DEFAULT_TITLE
+}
+
+// ¿Ofrece ya sus fichas plegada? Como las comidas fijas: días pasados siempre y hoy desde 30 min antes de su hora.
+export function extraConfirmable(extra: Pick<ExtraMeal, 'date' | 'time'>, now: Date): boolean {
+  const today = todayISO(now)
+  if (extra.date !== today) return extra.date < today
+  return now.getHours() * MINUTES_PER_HOUR + now.getMinutes() >= minutesOf(extra.time) - CONFIRM_EARLY_MIN
 }
 
 type NowInput = {

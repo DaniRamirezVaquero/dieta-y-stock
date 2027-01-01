@@ -214,7 +214,8 @@ describe('PendingSummary', () => {
     it('está inerte y vacía mientras la lista se ve', async () => {
       setup([], thawOf('Salmón'))
       const section = await list()
-      const line = section.previousElementSibling as HTMLElement
+      // La sección va envuelta para plegarse (issue 461): la línea es hermana del envoltorio.
+      const line = section.parentElement!.parentElement!.parentElement!.previousElementSibling as HTMLElement
       expect(line).toHaveAttribute('inert')
       expect(line).toBeEmptyDOMElement()
     })

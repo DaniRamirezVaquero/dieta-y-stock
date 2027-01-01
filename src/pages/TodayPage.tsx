@@ -1,5 +1,5 @@
 import { CalendarCheck, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { InviteCode } from '@/components/InviteCode'
@@ -39,6 +39,7 @@ import { FitNowSheet } from './today/FitNowSheet'
 import { useFitNow } from './today/useFitNow'
 import { extraIsNow } from './today/extraMealView'
 import { DroppedMealCard } from './today/Lightened'
+import { MealSlot } from './today/MealSlot'
 import { PendingSummary } from './today/PendingSummary'
 import { RecordedMealCard } from './today/RecordedMealCard'
 import { ReviewNotice } from './today/ReviewNotice'
@@ -232,6 +233,17 @@ export function TodayPage() {
                 !entry.isFree &&
                 shown.some((person) => !isDropped(person, entry.meal) && !hasLog(confirmations, date, entry.meal, person.member.userId)),
             )
+            .map((entry) => entry.meal),
+          now,
+          mealTimes,
+        )
+      : null
+  // Para colocar el aviso, la recién quitada sigue contando como «Ahora»: así no cambia de sitio al aceptar.
+  const noticeNowMeal =
+    day.status === 'ready' && date === today
+      ? currentMeal(
+          day.menu
+            .filter((entry) => !entry.isFree && shown.some((person) => !hasLog(confirmations, date, entry.meal, person.member.userId)))
             .map((entry) => entry.meal),
           now,
           mealTimes,
@@ -500,8 +512,19 @@ export function TodayPage() {
               const entry = day.menu.find((candidate) => candidate.meal === row.meal)
               if (!entry) return [recordedCard(row.meal)]
               const here = entry.meal === noticeMeal && notice ? [notice] : []
-              const before = entry.meal === nowMeal ? [] : here
-              const after = entry.meal === nowMeal ? here : []
+              const before = entry.meal === noticeNowMeal ? [] : here
+              const after = entry.meal === noticeNowMeal ? here : []
+              // Quién la tiene aligerada, sustituida o quitada: al crecer, la tarjeta espera 160 ms al aviso.
+              const lightKey = shown
+                .filter(
+                  (person) =>
+                    person.lightened?.includes(entry.meal) || person.substituted?.includes(entry.meal) || isDropped(person, entry.meal),
+                )
+                .map((person) => person.member.userId)
+                .join(',')
+              const slot = (isGone: boolean, render: (switched: boolean) => ReactNode) => (
+                <MealSlot key={entry.meal} view={shownIds.join(',')} lightKey={lightKey} dropped={isGone} render={render} />
+              )
               // Quitada para quienes se ven y sin nada más en ella (batido o añadidos): solo dice que no hace falta.
               const dropped = shown.every(
                 (person) => eatsNothing(person, entry.meal) && !hasLog(confirmations, date, entry.meal, person.member.userId),
@@ -510,63 +533,67 @@ export function TodayPage() {
                 const original = day.uncompensated?.people.find((person) => person.member.userId === shown[0].member.userId)
                 return [
                   ...before,
-                  <DroppedMealCard
-                    key={entry.meal}
-                    meal={entry.meal}
-                    date={date}
-                    label={mealHeading(entry.meal, mealTimes, date)}
-                    dish={(original?.menu.find((item) => item.meal === entry.meal) ?? entry).option?.name ?? ''}
-                    light={light}
-                    mine={mine}
-                    people={shown}
-                    confirmable={isConfirmable(date, entry.meal, now, mealTimes)}
-                  />,
+                  slot(true, (switched) => (
+                    <DroppedMealCard
+                      switched={switched}
+                      meal={entry.meal}
+                      date={date}
+                      label={mealHeading(entry.meal, mealTimes, date)}
+                      dish={(original?.menu.find((item) => item.meal === entry.meal) ?? entry).option?.name ?? ''}
+                      light={light}
+                      mine={mine}
+                      people={shown}
+                      confirmable={isConfirmable(date, entry.meal, now, mealTimes)}
+                    />
+                  )),
                   ...after,
                 ]
               }
               return [
                 ...before,
-              <MealCard
-                takenShakes={takenShakes}
-                key={entry.meal}
-                entry={entry}
-                menu={day.menu}
-                people={shown}
-                mine={mine}
-                scope={scope}
-                catalog={day.catalog}
-                ref={entry.meal === scrollMeal ? nowCard : undefined}
-                isNow={entry.meal === nowMeal && nowExtraId === null}
-                date={date}
-                // Solo de lo que come quien se ve: en «Mi día», no lo de la opción de la otra persona (#366). Las
-                // cantidades siguen siendo las de toda la casa.
-                notices={stockNotices(
-                  entry,
-                  { ...day, people: shown },
-                  day.stock,
-                  today,
-                  mealUsage(entry, day, date),
-                  mealUsage(entry, day, date, { onlyPending: true }),
-                  date === today,
-                )}
-                finishPack={finishPack}
-                times={mealTimes}
-                householdId={householdId ?? ''}
-                now={now}
-                confirmation={confirmations.find((item) => item.meal === entry.meal)}
-                view={day}
-                dayConfirmations={confirmations}
-                onNotice={showAdded}
-                onChanged={day.reload}
-                origin={switches.originOf(entry.meal)}
-                onSwitch={(origin) => switches.remember(entry.meal, origin)}
-                rotation={userId ? { batches: day.batches, perPerson: mine && day.people.length > 1, userId } : undefined}
-                celebrating={celebration?.meal === entry.meal ? { phase: celebration.phase, onEnd: endCelebration } : undefined}
-                open={isMealOpen(entry.meal)}
-                onToggle={() => toggleMeal(entry.meal)}
-                light={light}
-              />,
-              ...after,
+                slot(false, (switched) => (
+                  <MealCard
+                    restored={switched}
+                    takenShakes={takenShakes}
+                    entry={entry}
+                    menu={day.menu}
+                    people={shown}
+                    mine={mine}
+                    scope={scope}
+                    catalog={day.catalog}
+                    ref={entry.meal === scrollMeal ? nowCard : undefined}
+                    isNow={entry.meal === nowMeal && nowExtraId === null}
+                    date={date}
+                    // Solo de lo que come quien se ve: en «Mi día», no lo de la opción de la otra persona (#366). Las
+                    // cantidades siguen siendo las de toda la casa.
+                    notices={stockNotices(
+                      entry,
+                      { ...day, people: shown },
+                      day.stock,
+                      today,
+                      mealUsage(entry, day, date),
+                      mealUsage(entry, day, date, { onlyPending: true }),
+                      date === today,
+                    )}
+                    finishPack={finishPack}
+                    times={mealTimes}
+                    householdId={householdId ?? ''}
+                    now={now}
+                    confirmation={confirmations.find((item) => item.meal === entry.meal)}
+                    view={day}
+                    dayConfirmations={confirmations}
+                    onNotice={showAdded}
+                    onChanged={day.reload}
+                    origin={switches.originOf(entry.meal)}
+                    onSwitch={(origin) => switches.remember(entry.meal, origin)}
+                    rotation={userId ? { batches: day.batches, perPerson: mine && day.people.length > 1, userId } : undefined}
+                    celebrating={celebration?.meal === entry.meal ? { phase: celebration.phase, onEnd: endCelebration } : undefined}
+                    open={isMealOpen(entry.meal)}
+                    onToggle={() => toggleMeal(entry.meal)}
+                    light={light}
+                  />
+                )),
+                ...after,
               ]
             })}
             {noticeMeal === null && notice}

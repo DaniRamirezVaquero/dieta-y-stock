@@ -31,7 +31,7 @@ export function useThawDone({ householdId, date, today, reminders, onDone }: Inp
     void (async () => {
       const moved: string[] = []
       for (const reminder of due.filter(canMoveDirectly)) {
-        if (!(await moveThawReminder(householdId, reminder))) return onDone(THAW_DONE_FAILED)
+        if (!(await moveThawReminder(householdId, reminder)).ok) return onDone(THAW_DONE_FAILED)
         moved.push(reminder.name)
       }
       const rest = due.length - moved.length

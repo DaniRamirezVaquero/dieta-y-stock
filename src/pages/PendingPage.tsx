@@ -3,6 +3,8 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
+import { Fold } from '@/components/Fold'
+import { useLeaving } from '@/components/useLeaving'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { Notice } from '@/components/Notice'
 import { PendingMealsSkeleton, PendingSkeleton } from '@/components/screenSkeletons'
@@ -17,14 +19,17 @@ import { formatDecimal } from '@/lib/decimal'
 import { shownWarnings } from '@/lib/shownWarnings'
 import { withAutoAway } from '@/lib/mealAutoAway'
 import { MEAL_LABEL, MEAL_ORDER } from '@/lib/dietLabels'
+import { thawKey } from '@/lib/thawReminders'
 import { missingDetail, missingListPath, type MissingItem } from '@/lib/missingShopping'
 import { pendingOf, type PendingMeal } from '@/lib/pendingMeals'
+import { putBack } from '@/lib/stockPutBack'
 import { DAY_LOAD_FAILED } from '@/lib/today'
 import { THAWED_PARAM, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
 import { DayWarnings } from './today/DayWarnings'
 import { ScopeSwitch } from './today/ScopeSwitch'
 import { ScrapSection } from './today/ScrapSection'
 import { ThawNotice } from './today/ThawNotice'
+import type { ThawMovedRow } from './today/ThawRow'
 import { useDayPortions, type DayPerson } from './today/useDayPortions'
 import { scopedPeople, useDayScope } from './today/useDayScope'
 import { useMealTimes } from './today/useMealTimes'
@@ -217,10 +222,6 @@ export function PendingPage() {
     // Solo al montar: el estado que importa es el de la llegada.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const handleMoved = (name: string) => {
-    setAnnouncement(`En la nevera: ${name}.`)
-    if (day.status === 'ready') day.reload()
-  }
   // «Ya lo saqué» de la notificación (?sacado=fecha).
   const [params, setParams] = useSearchParams()
   useThawDone({
@@ -234,6 +235,17 @@ export function PendingPage() {
       if (day.status === 'ready') day.reload()
     },
   })
+  const thawRows = useLeaving(thaw, (reminder) => [thawKey(reminder)])
+  // El aviso de «Pasar a la nevera», con «Deshacer» para lo último que se movió.
+  const [thawNotice, setThawNotice] = useState<{ name: string; message: string; ids: string[]; error: string | null } | null>(null)
+  const [undone, setUndone] = useState(0)
+  const noticeRef = useRef<HTMLDivElement>(null)
+  // El foco pasa al aviso al desaparecer el botón.
+  useEffect(() => {
+    if (!thawNotice || thawNotice.ids.length === 0) return
+    const focused = document.activeElement
+    if (focused === document.body || focused?.closest('[data-thaw-row]')) noticeRef.current?.focus({ preventScroll: true })
+  }, [thawNotice])
   const meals = usePendingMeals(householdId, today, 0)
   const [scope, setScope] = useDayScope()
   const { choosable, mine, shown } = scopedPeople(day.status === 'ready' ? day.people : [], scope, userId)
@@ -264,6 +276,33 @@ export function PendingPage() {
     if (day.status === 'ready') day.reload()
   })
   const scrapRows = scrapAnswers.visible(scraps.groups)
+  const handleMoved = ({ key, name, ids, partial }: ThawMovedRow) => {
+    const row = thawRows.rows.find((candidate) => candidate.key === key)
+    if (row) thawRows.touch(key, row.item)
+    // Solo hay un aviso: lo contestado de un resto se da por bueno.
+    scrapAnswers.commit()
+    setThawNotice({
+      name,
+      message: partial ? `En la nevera: parte de ${name}.` : `En la nevera: ${name}.`,
+      ids,
+      error: partial ? 'No se ha podido pasar todo a la nevera. Revisa la lista.' : null,
+    })
+    if (day.status === 'ready') day.reload()
+  }
+  const undoThaw = async () => {
+    if (!householdId || !thawNotice) return
+    const { ids, name, message } = thawNotice
+    setThawNotice({ name, message, ids: [], error: null })
+    const { error } = await putBack(householdId, ids, 'freezer')
+    setUndone((count) => count + 1)
+    setThawNotice(
+      error
+        ? { name, message, ids: [], error: 'No se ha podido devolver todo al congelador. Revísalo en Stock.' }
+        : { name, message: `${name}: vuelve al congelador.`, ids: [], error: null },
+    )
+    if (day.status === 'ready') day.reload()
+  }
+  const thawLeaving = thawRows.rows.every((row) => row.leaving)
   // El exceso de kcal que «Hoy» propone aligerar: aquí se dice y se lleva allí.
   const offer = day.status === 'ready' && userId ? compensationState(day, userId, today, now).offer : null
   const hasWarnings = warnings.length > 0 || offer !== null
@@ -292,7 +331,7 @@ export function PendingPage() {
   const upToDate =
     unchecked === null &&
     thawLoaded &&
-    thaw.length === 0 &&
+    thawRows.rows.length === 0 &&
     !hasWarnings &&
     missingLoaded &&
     missingCount === 0 &&
@@ -336,13 +375,28 @@ export function PendingPage() {
               </Button>
             </Card>
           )}
-          {thaw.length > 0 && householdId && (
-            <section className="flex flex-col gap-2" aria-labelledby="pending-thaw">
-              <h2 id="pending-thaw" className={SECTION_CLASS}>
-                Descongelar
-              </h2>
-              <ThawNotice reminders={thaw} today={today} householdId={householdId} onMoved={handleMoved} />
-            </section>
+          {thawRows.rows.length > 0 && householdId && (
+            <Fold
+              out={thawLeaving}
+              enter={thawRows.rows.every((row) => row.enter)}
+              onGone={() => thawRows.done(...thawRows.rows.map((row) => row.key))}
+              outClassName="-mb-4"
+            >
+              <section className="flex flex-col" aria-labelledby="pending-thaw">
+                <h2 id="pending-thaw" className={SECTION_CLASS}>
+                  Descongelar
+                </h2>
+                <ThawNotice
+                  rows={thawRows.rows}
+                  today={today}
+                  householdId={householdId}
+                  onMoved={handleMoved}
+                  onGone={thawRows.done}
+                  undone={undone}
+                  leaving={thawLeaving}
+                />
+              </section>
+            </Fold>
           )}
           {missingCount > 0 && <MissingSection todayItems={missing.today} tomorrowItems={missing.tomorrow} date={today} />}
           {/* Antes que los avisos: es lo que cambia con «Mi día · Casa» y tiene que verse al cambiar. */}
@@ -354,7 +408,10 @@ export function PendingPage() {
             scope={scope}
             people={wholeHouse ? shown : []}
           />
-          {scrapRows.length > 0 && <ScrapSection groups={scrapRows} today={today} onAnswer={scrapAnswers.request} titleClassName={SECTION_CLASS} />}
+          {scrapRows.length > 0 && <ScrapSection groups={scrapRows} today={today} onAnswer={(group, answer) => {
+            setThawNotice(null)
+            scrapAnswers.request(group, answer)
+          }} titleClassName={SECTION_CLASS} />}
           {hasWarnings && (
             <section className="flex flex-col gap-2" aria-labelledby="pending-warnings">
               <h2 id="pending-warnings" className={SECTION_CLASS}>
@@ -401,10 +458,16 @@ export function PendingPage() {
           )}
         </div>
       )}
-      <FloatingNotice message={scrapAnswers.message} onDismiss={scrapAnswers.commit} onUndo={scrapAnswers.undo} className="mt-2">
-        {scrapAnswers.error && (
+      <FloatingNotice
+        ref={noticeRef}
+        message={thawNotice ? thawNotice.message : scrapAnswers.message}
+        onDismiss={thawNotice ? () => setThawNotice(null) : scrapAnswers.commit}
+        onUndo={thawNotice ? (thawNotice.ids.length > 0 ? () => void undoThaw() : undefined) : scrapAnswers.undo}
+        className="mt-2"
+      >
+        {(thawNotice ? thawNotice.error : scrapAnswers.error) && (
           <p role="alert" className="rounded-card bg-card p-3 text-body text-destructive shadow-flotante dark:ring-1 dark:ring-border">
-            {scrapAnswers.error}
+            {thawNotice ? thawNotice.error : scrapAnswers.error}
           </p>
         )}
       </FloatingNotice>

@@ -32,12 +32,12 @@ beforeEach(() => {
 describe('pasar a la nevera lo del aviso', () => {
   it('con paquetes numerados pasa justo esos', async () => {
     const packs = [{ itemId: 'p1', no: 1, grams: 200, cut: null }]
-    expect(await moveThawReminder('h', reminder({ packs }))).toBe(true)
+    expect((await moveThawReminder('h', reminder({ packs }))).ok).toBe(true)
     expect(moveStock).toHaveBeenCalledWith('h', 'p1', 'fridge')
   })
 
   it('con cantidad conocida parte lo justo', async () => {
-    expect(await moveThawReminder('h', reminder({ missingGrams: 200 }))).toBe(true)
+    expect((await moveThawReminder('h', reminder({ missingGrams: 200 }))).ok).toBe(true)
     expect(moveStockPart).toHaveBeenCalledWith('h', 'a', 200, 'fridge')
   })
 
@@ -50,7 +50,7 @@ describe('pasar a la nevera lo del aviso', () => {
 
   it('avisa si el movimiento falla', async () => {
     vi.mocked(moveStock).mockResolvedValue({ data: null, error: { message: 'x' } })
-    expect(await moveThawReminder('h', reminder({}))).toBe(false)
+    expect((await moveThawReminder('h', reminder({}))).ok).toBe(false)
   })
 })
 

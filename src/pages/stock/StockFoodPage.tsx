@@ -4,6 +4,9 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
 import { ConfirmFinish } from '@/components/ConfirmFinish'
+import { Fold } from '@/components/Fold'
+import { SwapContent } from '@/components/SwapContent'
+import { useLeaving } from '@/components/useLeaving'
 import { backFrom, useBackTarget } from '@/components/useBackTarget'
 import { StockFoodSkeleton } from '@/components/screenSkeletons'
 import { ProductThumb } from '@/components/ProductThumb'
@@ -13,8 +16,8 @@ import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
 import { setFoodPresence } from '@/lib/foodPresence'
 import type { StockItem } from '@/lib/stock'
-import { stockRowGroups } from '@/lib/stockRows'
-import { groupByFood } from '@/lib/stockView'
+import { stockRowGroups, type StockRowGroup } from '@/lib/stockRows'
+import { groupByFood, type FoodStockGroup } from '@/lib/stockView'
 import { ROUTES, foodPath, newStockPath, stockLocationPath } from '@/routes/paths'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { emptyFoodRequest } from './finishItem'
@@ -22,7 +25,7 @@ import { foodAmount, foodAmountText } from './foodAmount'
 import { FinishNoticeBar } from './FinishNoticeBar'
 import { FoodTotal } from './FoodTotal'
 import { FoodUsesFold } from './FoodUsesFold'
-import { LOCATION_ICON, fromText, whereText } from './locationView'
+import { FOOD_LOCATION_ORDER, LOCATION_ICON, fromText, whereText } from './locationView'
 import { PackCard } from './PackCard'
 import { UseInsteadOf } from './UseInsteadOf'
 import { useFoodUses } from './useFoodUses'
@@ -75,25 +78,35 @@ export function StockFoodPage() {
     if (notice && document.activeElement === document.body) noticeRef.current?.focus({ preventScroll: true })
   }, [notice])
 
+  const food = data?.foods.get(foodId)
+  const [group] = data ? groupByFood(data.items.filter((item) => item.foodId === foodId), data.foods) : []
+  const rows = (group?.items ?? []).toSorted(byState)
+  const packs = stockRowGroups(rows, food)
+  // Lo que se acaba o se tira se sigue pintando, con lo que enseñaba, hasta plegarse (issue 464).
+  const leaving = useLeaving<{ row: StockRowGroup; group: FoodStockGroup }>(
+    group ? packs.map((row) => ({ row, group })) : [],
+    ({ row }) => row.items.map((item) => item.id),
+  )
+
   const back = <BackLink to={target.to} label={target.label} />
   if (!data) return <>{back}{loadError ? <PlanLoadError message={loadError} onRetry={() => void reload()} /> : <StockFoodSkeleton />}</>
 
-  const food = data.foods.get(foodId)
   if (!food) return <>{back}<p className="text-body text-muted-foreground">Este alimento ya no existe.</p></>
 
-  const [group] = groupByFood(
-    data.items.filter((item) => item.foodId === foodId),
-    data.foods,
-  )
-  const rows = (group?.items ?? []).toSorted(byState)
   // «Hay / no hay» no tiene envases: se dice si hay, no que no queda.
   const byPresence = food.stockMode === 'presence'
   const present = data.presence.get(foodId)?.inStock === true
-  const packs = stockRowGroups(rows, food)
-  const single = packs.length === 1
-  const first = packs.find((row) => row.items[0].openedOn !== null) ?? packs.find((row) => row.location === group?.locations[0])
+  const shown = leaving.rows
+  const shownGroup = group ?? shown[0]?.item.group
+  const locations = FOOD_LOCATION_ORDER.filter((location) => shown.some(({ item }) => item.row.location === location))
+  // Después de quitar una fila las demás no cambian de forma: siguen plegables y no se abre otra sola.
+  const single = shown.length === 1 && !leaving.removed
+  const first =
+    shown.find(({ item }) => item.row.items[0].openedOn !== null) ??
+    shown.find(({ item }) => item.row.location === group?.locations[0])
   // Sin tocar nada, o si la fila desplegada ya no está, la primera abierta o la primera.
-  const openRow = expanded === null || packs.some((row) => row.key === expanded) ? expanded : (first?.key ?? null)
+  const openRow =
+    expanded === null || shown.some((row) => row.key === expanded) ? expanded : leaving.removed ? null : (first?.key ?? null)
   // Desde la ficha del alimento se vuelve aquí.
   const backHere = backFrom(`${here.pathname}${here.search}`, food.name)
 
@@ -117,7 +130,7 @@ export function StockFoodPage() {
     )
   }
 
-  const nothing = !group && !byPresence
+  const nothing = !shownGroup && !byPresence
   // Abierto queda en la URL: al volver del plan el desglose sigue como estaba.
   const usesOpen = params.get('gastos') === '1'
   const uses = !food.household && (
@@ -151,7 +164,7 @@ export function StockFoodPage() {
             <h1 title={food.name} className="text-title line-clamp-2 break-words">
               {food.name}
             </h1>
-            {group && <Whereabouts locations={group.locations} />}
+            {shownGroup && <Whereabouts locations={shownGroup.locations} />}
           </div>
           {/* La ficha (cómo se gasta, cuánto dura abierto, paquete) sin pasar por Más; al volver, aquí. */}
           <Button asChild variant="outline" size="icon">
@@ -161,10 +174,12 @@ export function StockFoodPage() {
           </Button>
         </header>
         {loadError && <PlanLoadError message={loadError} onRetry={() => void reload()} />}
-        {group && (
-          <FoodTotal group={group} food={food} today={today}>
-            {uses}
-          </FoodTotal>
+        {shownGroup && (
+          <Fold out={!group} outClassName="-mb-4">
+            <FoodTotal group={shownGroup} food={food} today={today}>
+              {uses}
+            </FoodTotal>
+          </Fold>
         )}
         {nothing && (
           <Card className="overflow-hidden">
@@ -179,55 +194,79 @@ export function StockFoodPage() {
             {uses}
           </Card>
         )}
-        {!group && byPresence && (
+        {!shownGroup && byPresence && (
           <Card className="overflow-hidden">
             <p>{present ? 'Hay en casa.' : 'No hay en casa.'}</p>
             {uses}
           </Card>
         )}
-        {group &&
+        {shownGroup &&
           householdId &&
-          group.locations.map((location) => {
-            const here = packs.filter((row) => row.location === location)
+          locations.map((location) => {
+            const here = shown.filter(({ item }) => item.row.location === location)
             const items = rows.filter((item) => item.location === location)
+            const sectionLeaving = here.every((row) => row.leaving)
+            const sum = foodAmountText(shownGroup, food, sectionLeaving ? here.flatMap(({ item }) => item.row.items) : items)
             const Icon = LOCATION_ICON[location]
             const titleId = `packs-${location}`
             return (
-              <section key={location} aria-labelledby={titleId} className="flex flex-col gap-2">
-                <div className="flex items-center gap-2 pr-3.5 pl-1">
-                  {!single && <Icon className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />}
-                  <h2 id={titleId} className="min-w-0 flex-1 text-section">
-                    {single ? 'Envase' : LOCATION_LABEL[location]}
-                  </h2>
-                  {here.length > 1 && (
-                    <span className="text-body font-[650] tabular-nums text-muted-foreground">{foodAmountText(group, food, items)}</span>
-                  )}
-                </div>
-                <ul className="rounded-card bg-card shadow-recipiente dark:ring-1 dark:ring-border">
-                  {here.map((row) => (
-                    <PackCard
-                      key={row.key}
-                      row={row}
-                      food={food}
-                      name={food.name}
-                      amount={foodAmount(group, food, row.items)}
-                      today={today}
-                      householdId={householdId}
-                      busy={busy.has(row.key)}
-                      finish={finish}
-                      reload={reload}
-                      toggle={
-                        single
-                          ? undefined
-                          : { expanded: openRow === row.key, onToggle: () => setExpanded(openRow === row.key ? null : row.key) }
-                      }
-                    />
-                  ))}
-                </ul>
-              </section>
+              <Fold
+                key={location}
+                out={sectionLeaving}
+                enter={here.every((row) => row.enter)}
+                onGone={() => leaving.done(...here.map((row) => row.key))}
+                outClassName="-mb-4"
+              >
+                <section aria-labelledby={titleId} className="flex flex-col gap-2">
+                  <div className="flex items-center gap-2 pr-3.5 pl-1">
+                    {!single && <Icon className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />}
+                    <h2 id={titleId} className="min-w-0 flex-1 text-section">
+                      {single ? 'Envase' : LOCATION_LABEL[location]}
+                    </h2>
+                    {here.length > 1 && (
+                      <span className="text-body font-[650] tabular-nums text-muted-foreground">
+                        <SwapContent swapKey={sum}>{sum}</SwapContent>
+                      </span>
+                    )}
+                  </div>
+                  <ul className="rounded-card bg-card shadow-recipiente dark:ring-1 dark:ring-border">
+                    {here.map(({ key, item, leaving: rowLeaving, enter }) => (
+                      <PackCard
+                        key={key}
+                        row={item.row}
+                        food={food}
+                        name={food.name}
+                        amount={foodAmount(item.group, food, item.row.items)}
+                        today={today}
+                        householdId={householdId}
+                        busy={busy.has(item.row.key)}
+                        finish={(action, done, run, onUndo) => {
+                          // Solo lo que quita (lleva «Deshacer»); deshacer no vuelve a marcar la fila.
+                          if (onUndo) {
+                            leaving.touch(key, item)
+                            setExpanded(openRow)
+                          }
+                          return finish(action, done, run, onUndo)
+                        }}
+                        reload={reload}
+                        leaving={rowLeaving}
+                        withSection={sectionLeaving}
+                        enter={enter}
+                        onGone={() => {
+                          leaving.done(key)
+                          if (openRow === key) setExpanded(null)
+                        }}
+                        toggle={
+                          single ? undefined : { expanded: openRow === key, onToggle: () => setExpanded(openRow === key ? null : key) }
+                        }
+                      />
+                    ))}
+                  </ul>
+                </section>
+              </Fold>
             )
           })}
-        {group && (
+        {shownGroup && (
           <Button asChild variant="outline">
             <Link to={addPath}>
               <Plus strokeWidth={1.9} aria-hidden />

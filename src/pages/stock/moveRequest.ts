@@ -1,6 +1,7 @@
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import type { Food } from '@/lib/foods'
 import type { Result } from '@/lib/result'
+import { putBack } from '@/lib/stockPutBack'
 import { keepStockScraps } from '@/lib/stockScraps'
 import { clearStockThawed, moveStock, moveStockPart, moveStockRefrozen, type StockItem } from '@/lib/stock'
 import { takeFrom } from '@/lib/stockRows'
@@ -52,17 +53,12 @@ export function moveWithUndo(finish: Finish, { householdId, items, food, name, t
     }
     return done(null)
   }
-  const undo = async (): Promise<Result<null>> => {
-    for (const id of moved) {
-      // Deshacer quita también la marca de recongelado.
-      const { error } = thawed ? await moveStockRefrozen(householdId, id, from, false) : await moveStock(householdId, id, from)
-      if (error) return done(error)
-      // Sacarlo del congelador al deshacer lo marcaría como descongelado sin haberlo estado.
-      // Si falla solo esto, ya ha vuelto: se cuenta como hecho (y se recarga) diciendo lo que ha quedado.
+  // Sacarlo del congelador al deshacer lo marcaría como descongelado sin haberlo estado.
+  // Si falla solo esto, ya ha vuelto: se cuenta como hecho (y se recarga) diciendo lo que ha quedado.
+  const undo = (): Promise<Result<null>> =>
+    putBack(householdId, moved, from, thawed, async (id) => {
       if (to === 'freezer') stillThawed = (await clearStockThawed(householdId, id)).error !== null || stillThawed
-    }
-    return done(null)
-  }
+    })
   const message =
     grams === undefined
       ? `${name}: ahora en ${LOCATION_LABEL[to].toLowerCase()}.`

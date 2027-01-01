@@ -179,3 +179,6 @@ export function thawHeadline(reminders: ThawReminder[]): string {
   if (names.length <= 2) return `Descongela ${names.join(' y ')}`
   return `Descongela ${names[0]} y ${names.length - 1} más`
 }
+
+// La misma fila de «Descongelar» entre recargas.
+export const thawKey = (reminder: Pick<ThawReminder, 'kind' | 'id'>) => `${reminder.kind}-${reminder.id}`

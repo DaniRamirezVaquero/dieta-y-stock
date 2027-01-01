@@ -3,23 +3,51 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import { formatNumber } from '@/lib/nutrition'
+import { DrawnCheck } from '@/components/DrawnCheck'
+import { Fold } from '@/components/Fold'
 import { ScrapQuestion } from '@/components/ScrapQuestion'
+import { SwapContent } from '@/components/SwapContent'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { thawAmountDetail, thawAmountFor, thawAmountMain } from '@/lib/thawAmount'
 import { canMoveDirectly, moveThawReminder, thawScrap } from '@/lib/thawMove'
+import { thawKey } from '@/lib/thawReminders'
 import type { ThawReminder } from '@/lib/thawReminders'
 import { dishPath, stockFoodPath, stockLocationPath } from '@/routes/paths'
 
 const MOVE_FAILED = 'No se ha podido pasar a la nevera. Prueba otra vez.'
 
-type RowProps = { reminder: ThawReminder; when: string; householdId: string; onMoved: (name: string) => void }
+export type ThawMovedRow = { key: string; name: string; ids: string[]; partial: boolean }
+
+type RowProps = {
+  reminder: ThawReminder
+  when: string
+  householdId: string
+  onMoved: (moved: ThawMovedRow) => void
+  // Ya se ha ido de la lista: se pliega. `enter`: ha vuelto al deshacer. `undone` cambia con cada «Deshacer».
+  leaving: boolean
+  enter: boolean
+  undone: number
+  onGone: () => void
+}
+
+// Si al recargar queda lo mismo en el congelador, el envío sigue siendo el que se hizo.
+const freezerSignature = (reminder: ThawReminder) => reminder.freezerItems.map((item) => `${item.id}:${item.quantity}`).join()
 
 // Una tarea de la lista «Descongelar»: qué sacar (en grande), el total y lo que queda (en secundario) y una sola
 // acción. Se saca siempre lo justo; para otra cantidad está «Mover» en la ficha del envase.
-export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
+export function ThawRow({ reminder, when, householdId, onMoved, leaving, enter, undone, onGone }: RowProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const amount = thawAmountFor(reminder)
+  // Guardado: el botón dice «En la nevera» hasta que la fila se pliega o la recarga trae otra cosa.
+  const [sent, setSent] = useState<string | null>(null)
+  const [seen, setSeen] = useState(undone)
+  if (seen !== undone) {
+    setSeen(undone)
+    setSent(null)
+  }
+  const done = sent !== null && (leaving || sent === freezerSignature(reminder))
   // Issue 420: al tocar «Pasar a la nevera», si quedaría un resto se pregunta aquí mismo antes de mover.
   const [asking, setAsking] = useState(false)
   const scrap = asking ? thawScrap(reminder) : null
@@ -31,23 +59,51 @@ export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
   const cutLabel = reminder.cuts.length === 1 ? reminder.cuts[0].prep : packCuts.length === 1 ? packCuts[0] : null
   const packGrams = packs.map((pack) => `${formatNumber(Math.round(pack.grams))} g`).join(' + ')
 
-  const fail = () => {
-    setBusy(false)
-    setError(MOVE_FAILED)
-  }
-
   const move = async (answer?: { takeAll?: string; keep?: string }) => {
     setBusy(true)
     setError(null)
-    if (!(await moveThawReminder(householdId, reminder, answer))) return fail()
+    const { ok, ids } = await moveThawReminder(householdId, reminder, answer)
     setBusy(false)
-    onMoved(reminder.name)
+    if (!ok) setError(MOVE_FAILED)
+    else {
+      setAsking(false)
+      setSent(freezerSignature(reminder))
+    }
+    // Lo que sí se movió se puede deshacer aunque otro envase fallara.
+    if (ok || ids.length > 0) onMoved({ key: thawKey(reminder), name: reminder.name, ids, partial: !ok })
   }
 
   const start = () => (thawScrap(reminder) ? setAsking(true) : void move())
   const gramsText = (grams: number) => `${formatNumber(Math.round(grams))} g`
 
-  const action = scrap ? (
+  const button = (
+    <Button
+      type="button"
+      variant="outline"
+      className={cn(
+        'min-h-11 w-full [transition:background-color_200ms_ease-out,color_200ms_ease-out,border-color_200ms_ease-out]',
+        done && 'border-transparent bg-secondary text-primary',
+      )}
+      disabled={busy}
+      aria-disabled={done || undefined}
+      aria-label={done ? `En la nevera: ${reminder.name}` : `Pasar a la nevera: ${reminder.name}`}
+      onClick={done ? undefined : start}
+    >
+      <span className="grid place-items-center">
+        <span className={cn('col-start-1 row-start-1 transition-opacity duration-200', done && 'opacity-0')} aria-hidden={done || undefined}>
+          {busy ? 'Pasando…' : 'Pasar a la nevera'}
+        </span>
+        {done && (
+          <span className="col-start-1 row-start-1 inline-flex items-center gap-2 transition-opacity duration-200 starting:opacity-0">
+            <DrawnCheck className="[&_path]:[animation-duration:220ms]" />
+            En la nevera
+          </span>
+        )}
+      </span>
+    </Button>
+  )
+  const asked = scrap && !done
+  const action = asked ? (
     <ScrapQuestion
       fact={`Quedarían ${gramsText(scrap.rest)} en el congelador.`}
       question="¿Los sacas también?"
@@ -56,22 +112,27 @@ export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
       subject={reminder.name}
       disabled={busy}
     />
-  ) :
-    canMoveDirectly(reminder) ? (
-      <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} aria-label={`Pasar a la nevera: ${reminder.name}`} onClick={start}>
-        {busy ? 'Pasando…' : 'Pasar a la nevera'}
-      </Button>
-    ) : (
-      <Link
-        to={stockLocationPath('freezer')}
-        className="inline-flex min-h-11 items-center self-start underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
-      >
-        Elegir en el congelador
-      </Link>
-    )
+  ) : canMoveDirectly(reminder) || done ? (
+    button
+  ) : (
+    <Link
+      to={stockLocationPath('freezer')}
+      className="inline-flex min-h-11 items-center self-start underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+    >
+      Elegir en el congelador
+    </Link>
+  )
 
   return (
-    <li className="flex flex-col gap-1.5 py-3">
+    <Fold
+      as="li"
+      data-thaw-row
+      out={leaving}
+      enter={enter}
+      onGone={onGone}
+      className="group/thaw"
+      innerClassName="flex flex-col gap-1.5 border-t border-border py-3 group-first/thaw:border-t-0"
+    >
       <div className="flex flex-col">
         <Link
           to={reminder.kind === 'food' ? stockFoodPath(reminder.id) : dishPath(reminder.id)}
@@ -117,12 +178,12 @@ export function ThawRow({ reminder, when, householdId, onMoved }: RowProps) {
           {detail && <span className="text-label text-muted-foreground tabular-nums">{detail}</span>}
         </div>
       )}
-      {action}
+      <SwapContent swapKey={asked ? 'ask' : 'button'}>{action}</SwapContent>
       {error && (
         <p role="alert" className="text-destructive">
           {error}
         </p>
       )}
-    </li>
+    </Fold>
   )
 }

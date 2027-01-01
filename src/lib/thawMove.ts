@@ -31,28 +31,39 @@ export function thawScrap(reminder: ThawReminder): ThawScrap | null {
 // `takeAll`: ese envase sale entero. `keep`: se saca lo justo y lo que queda no se vuelve a preguntar.
 type ScrapAnswer = { takeAll?: string; keep?: string }
 
-// Pasa a la nevera lo que pide el aviso: lo usan «Pasar a la nevera» y «Ya lo saqué» de la notificación. false si algo
-// falló; lo ya movido se queda (al recargar, el aviso desaparece porque ya hay algo fuera).
-export async function moveThawReminder(householdId: string, reminder: ThawReminder, { takeAll, keep }: ScrapAnswer = {}): Promise<boolean> {
+// `ids`: los envases que han quedado en la nevera, para poder deshacerlo (también si algo falló a medias).
+export type ThawMoved = { ok: boolean; ids: string[] }
+
+// Pasa a la nevera lo que pide el aviso: lo usan «Pasar a la nevera» y «Ya lo saqué» de la notificación. `ok` false si
+// algo falló; lo ya movido se queda (al recargar, el aviso desaparece porque ya hay algo fuera).
+export async function moveThawReminder(householdId: string, reminder: ThawReminder, { takeAll, keep }: ScrapAnswer = {}): Promise<ThawMoved> {
   const { packs, freezerItems } = reminder
+  const ids: string[] = []
+  const whole = async (itemId: string): Promise<boolean> => {
+    if ((await moveStock(householdId, itemId, 'fridge')).error) return false
+    ids.push(itemId)
+    return true
+  }
   // Con paquetes numerados de esa comida se pasan justo esos envases, enteros. En serie: si uno falla se para.
   for (const pack of packs) {
-    if ((await moveStock(householdId, pack.itemId, 'fridge')).error) return false
+    if (!(await whole(pack.itemId))) return { ok: false, ids }
   }
-  if (packs.length > 0) return true
+  if (packs.length > 0) return { ok: true, ids }
   const amount = thawAmountFor(reminder)
   if (amount) {
     for (const part of pickFreezerItems(freezerItems, amount.grams)) {
-      const moved =
-        part.itemId === takeAll
-          ? await moveStock(householdId, part.itemId, 'fridge')
-          : await moveStockPart(householdId, part.itemId, part.grams, 'fridge')
-      if (moved.error) return false
+      if (part.itemId === takeAll) {
+        if (!(await whole(part.itemId))) return { ok: false, ids }
+      } else {
+        const { data, error } = await moveStockPart(householdId, part.itemId, part.grams, 'fridge')
+        if (error) return { ok: false, ids }
+        ids.push(data ?? part.itemId)
+      }
     }
     // Si no se puede recordar, ya se preguntará en «Pendientes»: no es un fallo del movimiento.
     if (keep) await keepStockScraps(householdId, [keep])
-    return true
+    return { ok: true, ids }
   }
-  if (freezerItems.length !== 1) return true
-  return !(await moveStock(householdId, freezerItems[0].id, 'fridge')).error
+  if (freezerItems.length !== 1) return { ok: true, ids }
+  return { ok: await whole(freezerItems[0].id), ids }
 }

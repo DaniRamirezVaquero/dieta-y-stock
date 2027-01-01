@@ -362,7 +362,26 @@ describe('PendingPage', () => {
     await vi.waitFor(() => expect(mocks.fetchDayData.mock.calls.length).toBeGreaterThan(calls))
     await vi.waitFor(() => expect(screen.queryByText('Para hoy')).not.toBeInTheDocument())
     expect(await screen.findByText('Todo al día')).toBeInTheDocument()
-    expect(screen.getAllByRole('status')[0]).toHaveTextContent('En la nevera: Salmón.')
+    expect(screen.getByText('En la nevera: Salmón.')).toBeInTheDocument()
+  })
+
+  it('«Deshacer» devuelve al congelador lo movido y la fila vuelve', async () => {
+    const user = userEvent.setup()
+    mocks.fetchMealNeeds.mockResolvedValue({ data: needs, error: null })
+    withStock(frozen('s1'))
+    setup()
+    await screen.findByText('Para hoy', undefined, { timeout: 3000 })
+    withStock(frozen('s1', { location: 'fridge' }))
+    await user.click(screen.getByRole('button', { name: /Pasar a la nevera/ }))
+    const undo = await screen.findByRole('button', { name: 'Deshacer' })
+
+    withStock(frozen('s1'))
+    await user.click(undo)
+
+    await vi.waitFor(() => expect(mocks.moveStock).toHaveBeenLastCalledWith('h1', 's1', 'freezer'))
+    expect(await screen.findByText('Salmón: vuelve al congelador.')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Pasar a la nevera: Salmón' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
   })
 
   it('el aviso de descongelar no es una región «status» y es una lista sin tinte de aviso', async () => {

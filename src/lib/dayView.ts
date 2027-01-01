@@ -305,7 +305,7 @@ export function buildDayView(data: DayData, date: string): DayView {
     return { member, profile, status: targetFor(profile, measurements, localNoon(date), data.activity, data.periods) }
   })
   const menuOf = (houseMenu: MenuEntry[], userId: string) =>
-    personMenu(houseMenu, data.plan.personChoices, date, userId).map((entry) => personalEntry(entry, exclusionsOf(userId), catalog))
+    personMenu(houseMenu, data.plan.personChoices, date, userId, data.dietsById).map((entry) => personalEntry(entry, exclusionsOf(userId), catalog))
   const readyMenus = statuses.filter((item) => item.status.status === 'ready').map((item) => menuOf(dietMenu, item.member.userId))
 
   // Primero las cantidades sobre el menú de la dieta: de ahí sale si el batido de alguien crea su comida (mejora 103).

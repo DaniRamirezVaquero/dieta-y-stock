@@ -1,12 +1,11 @@
-import { findOption } from '@/lib/dietOptions'
 import type { PlannedChoice } from '@/lib/dietChoicesPlan'
 import { DELETE_FAILED, LOAD_FAILED, SAVE_FAILED, catalogErrorMessage } from '@/lib/catalogErrors'
-import { addDays, daysBetween, todayInMadrid } from '@/lib/dates'
+import { addDays, daysBetween, mondayOf, todayInMadrid } from '@/lib/dates'
 import { MEAL_ORDER, type MealType, type Weekday } from '@/lib/dietLabels'
 import { fetchDiet, fetchDiets } from '@/lib/diets'
 import { RANGE_MAX_DAYS } from '@/lib/mealRange'
 import { effectiveAway, removalFor, type AwayRule, type AwayRuleInput } from '@/lib/planAwayRules'
-import { dietForMeal, slotFor } from '@/lib/dayMenu'
+import { chosenOption, dietForMeal, relevantDietIds, slotFor } from '@/lib/dayMenu'
 import type { ChoiceChange } from '@/lib/planBatches'
 import {
   optionHasDish,
@@ -25,9 +24,9 @@ const DAYS_PER_WEEK = 7
 const AWAY_RANGE_INVALID = `Elige de 1 a ${RANGE_MAX_DAYS} días, de hoy en adelante.`
 const RULE_COLUMNS = 'id, user_id, meal, weekdays, starts_on, ends_on'
 
-type ChoiceRow = { plan_date: string; meal: MealType; option_id: string }
+type ChoiceRow = { plan_date: string; meal: MealType; option_id: string; from_date?: string | null }
 type AwayRow = { plan_date: string; meal: MealType; user_id: string }
-type PersonChoiceRow = AwayRow & { option_id: string }
+type PersonChoiceRow = AwayRow & { option_id: string; from_date?: string | null }
 type RuleRow = {
   id: string
   user_id: string
@@ -50,6 +49,7 @@ const toPersonChoice = (row: PersonChoiceRow): PersonChoice => ({
   meal: row.meal,
   userId: row.user_id,
   optionId: row.option_id,
+  ...(row.from_date ? { fromDate: row.from_date } : {}),
 })
 
 const toRule = (row: RuleRow): AwayRule => ({
@@ -90,7 +90,8 @@ export function fetchPlanRecords(householdId: string, monday: string): Promise<R
 // Lo elegido en «Plan» de `from` en adelante, de la casa y de cada persona (para «Elige tus opciones»).
 export async function fetchUpcomingChoices(householdId: string, from: string): Promise<Result<PlannedChoice[]>> {
   const upcoming = (table: 'plan_choices' | 'plan_person_choices') =>
-    supabase.from(table).select('plan_date, option_id').eq('household_id', householdId).gte('plan_date', from).order('plan_date')
+    // Lo traído de otro día no es una elección para «Elige tus opciones» (#453).
+    supabase.from(table).select('plan_date, option_id').eq('household_id', householdId).gte('plan_date', from).is('from_date', null).order('plan_date')
   const [house, personal] = await Promise.all([upcoming('plan_choices'), upcoming('plan_person_choices')])
   if (house.error || personal.error) return failure(LOAD_FAILED)
   const toChoices = (rows: unknown, isPersonal: boolean): PlannedChoice[] =>
@@ -110,8 +111,8 @@ export async function fetchPlanRange(householdId: string, from: string, to: stri
   ) => query.eq('household_id', householdId).gte('plan_date', from).lte('plan_date', to)
 
   const [choices, personChoices, away, batchMeals, rules, skips] = await Promise.all([
-    inRange(supabase.from('plan_choices').select('plan_date, meal, option_id')),
-    inRange(supabase.from('plan_person_choices').select('plan_date, meal, user_id, option_id')),
+    inRange(supabase.from('plan_choices').select('plan_date, meal, option_id, from_date')),
+    inRange(supabase.from('plan_person_choices').select('plan_date, meal, user_id, option_id, from_date')),
     inRange(supabase.from('plan_away').select('plan_date, meal, user_id')),
     inRange(supabase.from('cooking_batch_meals').select('plan_date, meal, cooking_batches(id, dish_id, cook_on)')),
     supabase
@@ -134,6 +135,7 @@ export async function fetchPlanRange(householdId: string, from: string, to: stri
         date: row.plan_date,
         meal: row.meal,
         optionId: row.option_id,
+        ...(row.from_date ? { fromDate: row.from_date } : {}),
       })),
       personChoices: (personChoices.data as unknown as PersonChoiceRow[]).map(toPersonChoice),
       away: effectiveAway(
@@ -153,7 +155,12 @@ export async function fetchPlanRange(householdId: string, from: string, to: stri
 export async function savePlan(householdId: string, changes: ChoiceChange[], dropped: BatchMeal[]): Promise<Result<null>> {
   const { error } = await supabase.rpc('save_plan', {
     hid: householdId,
-    choices: changes.map((change) => ({ plan_date: change.date, meal: change.meal, option_id: change.optionId })),
+    choices: changes.map((change) => ({
+      plan_date: change.date,
+      meal: change.meal,
+      option_id: change.optionId,
+      ...(change.fromDate ? { from_date: change.fromDate } : {}),
+    })),
     dropped_batch_meals: dropped.map((meal) => ({ plan_date: meal.date, meal: meal.meal })),
   })
   if (error) return failure(catalogErrorMessage(error, SAVE_FAILED))
@@ -319,7 +326,7 @@ export async function deleteBatch(batchId: string): Promise<Result<null>> {
   return { data: null, error: null }
 }
 
-export type PersonChoiceChange = { date: string; meal: MealType; userId: string; optionId: string | null }
+export type PersonChoiceChange = { date: string; meal: MealType; userId: string; optionId: string | null; fromDate?: string }
 
 // Opción por persona; optionId null = vuelve a la de la casa.
 export async function setPersonChoices(householdId: string, changes: PersonChoiceChange[]): Promise<Result<null>> {
@@ -330,7 +337,35 @@ export async function setPersonChoices(householdId: string, changes: PersonChoic
       meal: change.meal,
       user_id: change.userId,
       option_id: change.optionId,
+      ...(change.fromDate ? { from_date: change.fromDate } : {}),
     })),
+  })
+  if (error) return failure(catalogErrorMessage(error, SAVE_FAILED))
+  markPlanChanged()
+  return { data: null, error: null }
+}
+
+export type BringInput = {
+  date: string
+  meal: MealType
+  fromDate: string
+  optionId: string
+  // null = para toda la casa (borra las elecciones personales de esa comida).
+  userId: string | null
+  // La comida sale de su tanda (solo para la casa).
+  leavesBatch: boolean
+}
+
+// Issue 453: la comida de otro día, en una transacción.
+export async function bringMeal(householdId: string, input: BringInput): Promise<Result<null>> {
+  const { error } = await supabase.rpc('bring_meal', {
+    hid: householdId,
+    to_date: input.date,
+    which_meal: input.meal,
+    source_date: input.fromDate,
+    picked: input.optionId,
+    ...(input.userId ? { for_person: input.userId } : {}),
+    leaves_batch: input.leavesBatch,
   })
   if (error) return failure(catalogErrorMessage(error, SAVE_FAILED))
   markPlanChanged()
@@ -342,7 +377,7 @@ export async function setPersonChoices(householdId: string, changes: PersonChoic
 async function fetchBatchOptOuts(householdId: string, dishId: string, meals: BatchMeal[]): Promise<Result<PlanAway[]>> {
   const choices = await supabase
     .from('plan_person_choices')
-    .select('plan_date, meal, user_id, option_id')
+    .select('plan_date, meal, user_id, option_id, from_date')
     .eq('household_id', householdId)
     .in('plan_date', [...new Set(meals.map((meal) => meal.date))])
   if (choices.error) return failure(LOAD_FAILED)
@@ -354,14 +389,19 @@ async function fetchBatchOptOuts(householdId: string, dishId: string, meals: Bat
   const summaries = await fetchDiets(householdId)
   if (summaries.error) return failure(LOAD_FAILED)
   const dietIdOf = (choice: PersonChoice) => dietForMeal(summaries.data, choice.date, choice.meal)?.id
-  const loaded = await Promise.all([...new Set(own.flatMap((choice) => dietIdOf(choice) ?? []))].map((id) => fetchDiet(id)))
+  // Lo traído de otro día puede venir de otra dieta de su semana.
+  const ids = own.flatMap((choice) => [
+    ...(dietIdOf(choice) ? [dietIdOf(choice)!] : []),
+    ...(choice.fromDate ? relevantDietIds(summaries.data, mondayOf(choice.date)) : []),
+  ])
+  const loaded = await Promise.all([...new Set(ids)].map((id) => fetchDiet(id)))
   if (loaded.some((result) => result.error)) return failure(LOAD_FAILED)
   const diets = new Map(loaded.flatMap((result) => (result.data ? [[result.data.id, result.data] as const] : [])))
 
   const out = own.filter((choice) => {
     const diet = diets.get(dietIdOf(choice) ?? '')
     const slot = diet ? slotFor(diet, choice.date, choice.meal) : null
-    const option = findOption(slot?.options ?? [], choice.optionId)
+    const option = slot ? chosenOption(slot, choice, diets.values()) : undefined
     return option !== undefined && !optionHasDish(option, dishId)
   })
   return { data: out.map(({ date, meal, userId }) => ({ date, meal, userId })), error: null }

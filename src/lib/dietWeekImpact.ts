@@ -9,7 +9,7 @@ export function dietsWithPlanRecords(days: PlanDay[]): string[] {
   const ids = new Set<string>()
   for (const day of days) {
     for (const meal of day.meals) {
-      if (!meal.isDefault || meal.batchId || Object.keys(meal.personOptions).length > 0) ids.add(meal.diet.id)
+      if ((!meal.isDefault && !meal.option?.broughtFrom) || meal.batchId || Object.keys(meal.personOptions).length > 0) ids.add(meal.diet.id)
     }
   }
   return [...ids]

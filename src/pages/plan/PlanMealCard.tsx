@@ -1,4 +1,10 @@
-import { ChevronDown, ChevronUp, CookingPot, Plane, Repeat2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, CookingPot, Plane, Repeat2, Undo2 } from 'lucide-react'
+import { useRef, type CSSProperties } from 'react'
+import { useHeightTransition } from '@/components/useHeightTransition'
+import type { BringScope } from '@/lib/bringMeal'
+import { blockOptions } from '@/lib/dayMenu'
+import { SECONDARY_ACTION } from './secondaryAction'
+import type { Swap } from './useBringMeal'
 import { PersonalChoices, type PersonalChoicesProps } from './PersonalChoices'
 import { ChoiceInput } from '@/components/ChoiceInput'
 import { Badge } from '@/components/ui/badge'
@@ -46,6 +52,31 @@ type PlanMealCardProps = {
   logged?: LoggedLine[]
   // Cantidades y stock de cada opción de esta comida (`comida|opción`).
   optionInfo?: Map<string, OptionInfo>
+  // Traer la comida de otro día (#453): para quién se ofrece (null = no), quién mira y el plato que está cambiando.
+  bringScope?: BringScope
+  viewerId?: string
+  onBring?: (meal: PlannedMeal) => void
+  onRevert?: (meal: PlannedMeal, userId: string | null) => void
+  swap?: Swap | null
+}
+
+const plateClass = (swap: Swap | null | undefined, scope: string): string | undefined =>
+  swap && swap.scope === scope ? `swap-${swap.phase}-${swap.phase === 'out' ? swap.outDir : swap.inDir}` : undefined
+
+// «Volver a «…»»: quita lo traído y vuelve a lo que tocaba.
+function RevertButton({ name, onClick, swap, scope }: { name: string; onClick: () => void; swap?: Swap | null; scope: string }) {
+  const moving = swap && swap.scope === scope
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className={cn(SECONDARY_ACTION, '-ml-0.5 h-auto min-h-11 max-w-full flex-none justify-start self-start px-0.5 text-left whitespace-normal', moving && (swap.phase === 'out' ? 'swap-gone' : 'swap-late'))}
+      onClick={onClick}
+    >
+      <Undo2 className="size-5" strokeWidth={1.9} aria-hidden />
+      <span className="min-w-0 break-words">Volver a «{name}»</span>
+    </Button>
+  )
 }
 
 function OptionChoice({
@@ -55,23 +86,29 @@ function OptionChoice({
   onChoose,
   optionInfo,
   awayTexts,
-}: Pick<PlanMealCardProps, 'meal' | 'people' | 'busy' | 'onChoose' | 'optionInfo'> & { awayTexts: Record<string, string> }) {
+  swap,
+}: Pick<PlanMealCardProps, 'meal' | 'people' | 'busy' | 'onChoose' | 'optionInfo' | 'swap'> & { awayTexts: Record<string, string> }) {
   const { slot, option } = meal
   if (!option) return null
-  if (slot.options.length === 1) {
+  const block = blockOptions(slot.options)
+  const plate = plateClass(swap, 'house')
+  const entering = plate !== undefined && swap?.phase === 'in'
+  if (block.length === 1) {
     return (
-      <span className="flex flex-col">
-        <OptionName option={option} />
-        <OptionInfoLine info={optionInfo?.get(`${meal.meal}|${option.id}`)} people={people} awayUserIds={meal.awayUserIds} awayTexts={awayTexts} />
+      <span className={cn('flex flex-col', plate)}>
+        <OptionName option={option} entering={entering} />
+        <OptionInfoLine info={optionInfo?.get(`${meal.meal}|${option.id}`)} people={people} awayUserIds={meal.awayUserIds} awayTexts={awayTexts} counting={plate !== undefined} />
       </span>
     )
   }
+  // Lo traído va primero, como un radio más.
+  const options = option.broughtFrom ? [option, ...block.filter((item) => item.id !== option.id)] : block
 
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="sr-only">{`${MEAL_LABEL[meal.meal]} del ${formatDayLong(meal.date)}`}</legend>
-      {slot.options.map((candidate) => (
-        <label key={candidate.id} className="flex min-h-11 items-start gap-3 py-2">
+      {options.map((candidate) => (
+        <label key={candidate.id} className={cn('flex min-h-11 items-start gap-3 py-2', candidate.id === option.id && candidate.broughtFrom && plate)}>
           <ChoiceInput
             type="radio"
             name={`${meal.date}-${meal.meal}`}
@@ -80,11 +117,11 @@ function OptionChoice({
             className="mt-0.5"
           />
           <span className="flex min-w-0 flex-col">
-            <OptionName option={candidate} />
+            <OptionName option={candidate} entering={entering && candidate.id === option.id} />
             {candidate.description && (
               <span className="text-label font-normal text-muted-foreground">{candidate.description}</span>
             )}
-            <OptionInfoLine info={optionInfo?.get(`${meal.meal}|${candidate.id}`)} people={people} awayUserIds={meal.awayUserIds} awayTexts={awayTexts} />
+            <OptionInfoLine info={optionInfo?.get(`${meal.meal}|${candidate.id}`)} people={people} awayUserIds={meal.awayUserIds} awayTexts={awayTexts} counting={plate !== undefined && candidate.id === option.id} />
           </span>
         </label>
       ))}
@@ -206,16 +243,33 @@ export function PlanMealCard(props: PlanMealCardProps) {
   }))
   if (!slot.isFree && option) {
     const extra: RowMenuItem[] = []
-    if (slot.options.length >= 2 && props.wholeWeekReach >= 2) {
+    if (blockOptions(slot.options).length >= 2 && props.wholeWeekReach >= 2 && !option.broughtFrom) {
       extra.push({ label: 'Para toda la semana', srName: `«${option.name}»`, onSelect: () => !busy && props.onWholeWeek(meal) })
+    }
+    if (props.bringScope) {
+      extra.push({ label: 'Traer la comida de otro día', srName: '', onSelect: () => !busy && props.onBring?.(meal) })
     }
     extra.push({ label: 'Añadir opción', srName: '', onSelect: () => !busy && props.onAddOption(meal) })
     extra[0].separatorBefore = items.length > 0
     items.push(...extra)
   }
 
+  const card = useRef<HTMLDivElement>(null)
+  const swap = props.swap
+  useHeightTransition(card, swap ? `${swap.id}-${swap.phase}` : 'idle')
+  const revert = (userId: string | null, name: string | undefined) =>
+    name !== undefined && (
+      <RevertButton name={name} swap={swap} scope={userId ?? 'house'} onClick={() => !busy && props.onRevert?.(meal, userId)} />
+    )
+  const canRevert = (userId: string) => props.bringScope === 'all' || (props.bringScope === 'mine' && userId === props.viewerId)
+
   return (
-    <Card aria-busy={busy} className={nobody ? 'bg-secondary shadow-none' : undefined}>
+    <Card
+      ref={card}
+      aria-busy={busy}
+      className={nobody ? 'bg-secondary shadow-none' : undefined}
+      style={swap?.delayed ? ({ '--swap-delay': '40ms' } as CSSProperties) : undefined}
+    >
       <div className="-my-1.5 flex items-center justify-between gap-2">
         <h3 className="min-w-0 text-section">{MEAL_LABEL[meal.meal]}</h3>
         <div className="flex flex-wrap items-center justify-end gap-x-1.5">
@@ -275,7 +329,22 @@ export function PlanMealCard(props: PlanMealCardProps) {
             onSameForAll={props.onSameForAll}
             onRestore={props.onRestore}
             optionInfo={props.optionInfo}
-            house={<OptionChoice meal={meal} people={pending} busy={busy} onChoose={onChoose} optionInfo={props.optionInfo} awayTexts={awayTexts} />}
+            plateOf={(userId) => {
+              const plate = plateClass(swap, userId)
+              return {
+                plate,
+                entering: plate !== undefined && swap?.phase === 'in',
+                revert: meal.personOptions[userId]?.broughtFrom && canRevert(userId) ? revert(userId, option.name) : undefined,
+              }
+            }}
+            house={
+              <>
+                <OptionChoice meal={meal} people={pending} busy={busy} onChoose={onChoose} optionInfo={props.optionInfo} awayTexts={awayTexts} swap={swap} />
+                {option.broughtFrom &&
+                  (props.bringScope === 'all' || (props.bringScope === 'mine' && !meal.personOptions[props.viewerId ?? ''])) &&
+                  revert(null, meal.defaultOption?.name)}
+              </>
+            }
           />
           <BatchNotes meal={meal} people={people} batchDishId={props.batchDishId} />
         </>

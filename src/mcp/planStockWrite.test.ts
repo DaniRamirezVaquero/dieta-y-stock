@@ -3,7 +3,8 @@ import type { DayData } from '@/lib/today'
 import type { StockItem } from '@/lib/stock'
 import { DAY, dayData } from '@/test/dayData'
 import { confirmMealWrite } from './tools/confirmMealWrite'
-import { changeMeal } from './tools/planWrite'
+import { addDays, isoWeekday } from '@/lib/dates'
+import { bringMealWrite, changeMeal } from './tools/planWrite'
 import { addStockByHand, moveStockByHand, removeStockByHand, type StockWriteData } from './tools/stockWrite'
 
 const rpc = vi.fn()
@@ -172,6 +173,39 @@ describe('confirmar con otros gramos por el MCP', () => {
       hecho: false,
       motivo: expect.stringContaining('Se pueden cambiar'),
     })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('traer la comida de otro día por el MCP (#453)', () => {
+  const week = (extra: Partial<DayData> = {}) => {
+    const data = withTwoDinners(extra)
+    const diet = data.dietsById.get(data.diets[0].id)!
+    const base = diet.slots.find((item) => item.meal === 'dinner')!
+    // El día anterior tiene su propio bloque de cena con otro plato.
+    const other = { ...base, id: 'cena-de-ayer', week: 1 as const, weekday: isoWeekday(addDays(DAY, -1)), options: [{ ...base.options[0], id: 'ayer', name: 'Salmón' }] }
+    return { ...data, dietsById: new Map([[diet.id, { ...diet, slots: [...diet.slots, { ...other, allOptions: other.options }] }]]) }
+  }
+  const yesterday = addDays(DAY, -1)
+  const input = { comida: 'dinner' as const, desde: yesterday, para: 'yo' as const }
+
+  it('trae la cena de ayer solo para mí', async () => {
+    const out = await bringMealWrite(OWNER, input, NOW, load(week()))
+    expect(out).toMatchObject({ hecho: true, detalle: { ahora: 'Salmón', desde: yesterday, para: 'solo yo' } })
+    expect(rpc).toHaveBeenCalledWith('mcp_bring_meal', expect.objectContaining({ for_house: false, picked: 'ayer', source_date: yesterday, on_date: DAY }))
+  })
+
+  it('deshacer sin nada traído no escribe; con algo traído quita lo traído', async () => {
+    expect(await bringMealWrite(OWNER, { ...input, para: 'casa', deshacer: true }, NOW, load(week()))).toMatchObject({ hecho: false })
+    expect(rpc).not.toHaveBeenCalled()
+    const brought = week({ plan: { choices: [{ date: DAY, meal: 'dinner', optionId: 'ayer', fromDate: yesterday }], personChoices: [], away: [], batches: [] } })
+    expect(await bringMealWrite(OWNER, { ...input, para: 'casa', deshacer: true }, NOW, load(brought))).toMatchObject({ hecho: true })
+    expect(rpc).toHaveBeenCalledWith('mcp_bring_meal', expect.objectContaining({ picked: null, source_date: null, for_house: true }))
+  })
+
+  it('ni fuera de la semana ni a un día pasado', async () => {
+    expect(await bringMealWrite(OWNER, { ...input, desde: addDays(DAY, -14) }, NOW, load(week()))).toMatchObject({ hecho: false })
+    expect(await bringMealWrite(OWNER, { ...input, fecha: yesterday, desde: DAY }, NOW, load(week()))).toMatchObject({ hecho: false })
     expect(rpc).not.toHaveBeenCalled()
   })
 })

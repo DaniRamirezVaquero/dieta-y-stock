@@ -1,5 +1,6 @@
 import { ArrowLeftRight, Check } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Appear } from "@/components/Appear";
 import { Button } from "@/components/ui/button";
 import type { MenuEntry } from "@/lib/dayMenu";
 import { MEAL_LABEL } from "@/lib/dietLabels";
@@ -30,6 +31,12 @@ export type MealSwitchProps = {
 // Dónde va el botón: en la tarjeta desplegada, entre las fichas de la plegada o solo a lo ancho.
 export type SwitchVariant = "ghost" | "tile" | "wide";
 
+// Lo elegido se ve un momento antes de plegarse la lista.
+const HOLD_MS = 120;
+
+const isStill = () =>
+  Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+
 // «Cambiar desayuno»: las marcadas de la comida, apiladas; un toque guarda la elegida para este día.
 // El botón y la lista van por separado porque en la tarjeta plegada el botón es una ficha de una fila.
 // Sin `props` no se ofrece cambiar.
@@ -37,21 +44,47 @@ export function useMealSwitch(
   props: MealSwitchProps | null
 ): { trigger: (variant: SwitchVariant) => ReactNode; panel: ReactNode } | null {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // Lo último elegido, desde el toque hasta que llega el día recargado.
+  const [pending, setPending] = useState<{ id: string; saving: boolean } | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const listId = useId();
+  // Los guardados van en fila: el último toque es el que queda.
+  const queue = useRef(Promise.resolve());
+  const latest = useRef(0);
+  const written = useRef(false);
+
+  const arrived =
+    pending !== null && !pending.saving && props?.shown.id === pending.id;
+  useEffect(() => {
+    if (!arrived) return;
+    const timer = window.setTimeout(
+      () => {
+        setOpen(false);
+        setPending(null);
+        // Solo si el foco sigue en la lista (o se ha perdido): si ya está en otro sitio, no se le quita.
+        const focused = document.activeElement;
+        if (focused === document.body || document.getElementById(listId)?.contains(focused)) button.current?.focus();
+      },
+      isStill() ? 0 : HOLD_MS
+    );
+    return () => window.clearTimeout(timer);
+  }, [arrived, listId]);
+
   if (!props) return null;
   const { entry, shown, defaultOption, date, householdId, userId, perPerson, batches, onChanged } = props;
   const mealName = MEAL_LABEL[entry.meal].toLowerCase();
+  const marked = pending?.id ?? shown.id;
 
-  const choose = async (picked: DietOption) => {
-    if (busy) return;
-    if (picked.id === shown.id) {
+  const choose = (picked: DietOption) => {
+    if (picked.id === marked) {
       setOpen(false);
       return;
     }
-    setBusy(true);
+    const turn = ++latest.current;
+    setPending({ id: picked.id, saving: true });
     setError(null);
     const houseOption = entry.option ?? picked;
     const result = mealSwitch({
@@ -64,18 +97,24 @@ export function useMealSwitch(
       userId,
       batches,
     });
-    const saved =
-      result.kind === "house"
-        ? await savePlan(householdId, [result.change], result.dropped)
-        : await setPersonChoices(householdId, [result.change]);
-    setBusy(false);
-    if (saved.error) {
-      setError(saved.error.message);
-      return;
-    }
-    setOpen(false);
-    button.current?.focus();
-    onChanged();
+    queue.current = queue.current.then(async () => {
+      const saved =
+        result.kind === "house"
+          ? await savePlan(householdId, [result.change], result.dropped)
+          : await setPersonChoices(householdId, [result.change]);
+      if (!saved.error) written.current = true;
+      if (turn !== latest.current) return;
+      if (saved.error) {
+        setPending(null);
+        setError(saved.error.message);
+        // Si un toque anterior sí se guardó, la tarjeta tiene que enseñarlo.
+        if (written.current) onChanged();
+      } else {
+        setPending({ id: picked.id, saving: false });
+        onChanged();
+      }
+      written.current = false;
+    });
   };
 
   const trigger = (variant: SwitchVariant) => (
@@ -100,52 +139,54 @@ export function useMealSwitch(
     </Button>
   );
 
-  const panel = open && (
-    <div id={listId} className="flex flex-col gap-2">
-      <div
-        role="group"
-        aria-label={`${MEAL_LABEL[entry.meal]} de hoy`}
-        aria-busy={busy}
-        className="flex flex-col gap-2"
-      >
-        {entry.slot.options.map((option) => {
-          const current = option.id === shown.id;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={current}
-              onClick={() => void choose(option)}
-              className={cn(
-                "flex min-h-11 w-full items-center gap-2.5 rounded-control px-3.5 py-2 text-left text-body font-medium",
-                current
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-secondary text-foreground"
-              )}
-            >
-              {current && (
-                <Check
-                  className="size-5 shrink-0"
-                  strokeWidth={2.2}
-                  aria-hidden
-                />
-              )}
-              <span className="min-w-0 text-balance">{option.name}</span>
-            </button>
-          );
-        })}
+  const panel = (
+    <Appear show={open} slow className="-mt-2.5" innerClassName="pt-2.5">
+      <div id={listId} className="flex flex-col gap-2">
+        <div
+          role="group"
+          aria-label={`${MEAL_LABEL[entry.meal]} de hoy`}
+          aria-busy={pending !== null}
+          className="flex flex-col gap-2"
+        >
+          {entry.slot.options.map((option) => {
+            const current = option.id === marked;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={current}
+                onClick={() => choose(option)}
+                className={cn(
+                  "flex min-h-11 w-full items-center gap-2.5 rounded-control px-3.5 py-2 text-left text-body font-medium [transition:background-color_120ms_ease-out,color_0s_50ms]",
+                  current
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-secondary text-foreground"
+                )}
+              >
+                {current && (
+                  <Check
+                    className="size-5 shrink-0"
+                    strokeWidth={2.2}
+                    aria-hidden
+                  />
+                )}
+                <span className="min-w-0 text-balance break-words">{option.name}</span>
+              </button>
+            );
+          })}
+        </div>
+        {perPerson && (
+          <p className="text-label font-normal text-muted-foreground">
+            Solo para ti. Para los dos, cámbialo en «Casa».
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-body text-destructive">
+            {error}
+          </p>
+        )}
       </div>
-      {perPerson && (
-        <p className="text-label font-normal text-muted-foreground">
-          Solo para ti. Para los dos, cámbialo en «Casa».
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+    </Appear>
   );
 
   return { trigger, panel };

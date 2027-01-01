@@ -1,3 +1,4 @@
+import { blockOptions } from '@/lib/dayMenu'
 import { DROPPED_OPTION_ID } from '@/lib/compensationApply'
 import type { DayPerson, DayView } from '@/lib/dayView'
 import { fixedLines } from '@/lib/dayPortions'
@@ -59,7 +60,7 @@ export function proteinSuggestions(
     for (const line of fixedLines(entry, view.catalog)) {
       ownMeals.set(line.foodId, [...(ownMeals.get(line.foodId) ?? []), meal])
     }
-    for (const option of entry.slot.options) {
+    for (const option of blockOptions(entry.slot.options)) {
       for (const item of option.items) {
         const ids = item.foodId ? [item.foodId] : item.dishId ? (view.catalog.dishes.get(item.dishId)?.ingredients ?? []).map((ingredient) => ingredient.foodId) : []
         for (const id of ids) dietMeals.set(id, [...(dietMeals.get(id) ?? []), meal])

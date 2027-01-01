@@ -1,5 +1,6 @@
 // «Para toda la semana»: la misma opción en esa comida los días de la semana visible que la ofrecen, de hoy en
 // adelante: lo que ya pasó o ya está confirmado no se reescribe.
+import { blockOptions } from '@/lib/dayMenu'
 import type { MealType } from '@/lib/dietLabels'
 import type { DietOption } from '@/lib/diets'
 import type { ChoiceChange } from '@/lib/planBatches'
@@ -14,7 +15,7 @@ function offers(days: PlanDay[], meal: MealType, option: DietOption, today: stri
   return days.filter((day) => day.date >= today).flatMap((day) =>
     day.meals.flatMap((planned) => {
       if (planned.meal !== meal || !planned.option) return []
-      const { options } = planned.slot
+      const options = blockOptions(planned.slot.options)
       const match =
         options.find((candidate) => candidate.id === option.id) ??
         options.find((candidate) => normalizeSearch(candidate.name) === name)

@@ -133,11 +133,10 @@ export function WeekToolsPage() {
     }
     const dropped = batchMealsBrokenBy(current.days, current.records.batches, changes)
     // Lo que había elegido la casa en cada comida reescrita (null = nada guardado), para «Deshacer».
-    const previous = changes.map((change) => ({
-      date: change.date,
-      meal: change.meal,
-      optionId: current.records.choices.find((choice) => choice.date === change.date && choice.meal === change.meal)?.optionId ?? null,
-    }))
+    const previous = changes.map((change) => {
+      const saved = current.records.choices.find((choice) => choice.date === change.date && choice.meal === change.meal)
+      return { date: change.date, meal: change.meal, optionId: saved?.optionId ?? null, fromDate: saved?.fromDate }
+    })
     const saved = await savePlan(householdId, changes, dropped)
     if (saved.error) setCopyError(saved.error.message)
     else {

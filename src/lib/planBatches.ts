@@ -23,7 +23,7 @@ export type BatchSummary = {
   validMeals: PlannedMeal[]
   isStale: boolean
 }
-export type ChoiceChange = { date: string; meal: MealType; optionId: string | null }
+export type ChoiceChange = { date: string; meal: MealType; optionId: string | null; fromDate?: string }
 
 // Raciones de una comida. Con el plato de una tanda (`dishId`) no cuentan quienes comen otra opción que no lo lleva.
 export function mealServings(meal: PlannedMeal, peopleCount: number, dishId?: string): number {

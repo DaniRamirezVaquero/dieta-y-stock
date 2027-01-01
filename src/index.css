@@ -93,6 +93,35 @@
 @keyframes account-fade {
     from { opacity: 0; }
 }
+@keyframes swap-in-left {
+    from { opacity: 0; transform: translateX(-14px); }
+}
+@keyframes swap-in-right {
+    from { opacity: 0; transform: translateX(14px); }
+}
+@keyframes swap-out-left {
+    to { opacity: 0; transform: translateX(-14px); }
+}
+@keyframes swap-out-right {
+    to { opacity: 0; transform: translateX(14px); }
+}
+@keyframes swap-fade {
+    from { opacity: 0; }
+}
+@keyframes swap-fade-out {
+    to { opacity: 0; }
+}
+/* Traer la comida de otro día (#453): el plato sale hacia el lado contrario a su día y el nuevo entra desde él. */
+.swap-in-left { animation: swap-in-left 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.swap-in-right { animation: swap-in-right 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.swap-out-left { animation: swap-out-left 100ms ease-in var(--swap-delay, 0ms) forwards; }
+.swap-out-right { animation: swap-out-right 100ms ease-in var(--swap-delay, 0ms) forwards; }
+.swap-late { animation: swap-fade 200ms ease-out 120ms backwards; }
+.swap-gone { animation: swap-fade-out 100ms ease-in var(--swap-delay, 0ms) forwards; }
+@media (prefers-reduced-motion: reduce) {
+    .swap-in-left, .swap-in-right { animation-name: swap-fade; }
+    .swap-out-left, .swap-out-right { animation-name: swap-fade-out; }
+}
 @keyframes shake {
     25% { transform: translateX(-4px); }
     50% { transform: translateX(3px); }

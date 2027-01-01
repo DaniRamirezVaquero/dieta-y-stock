@@ -22,7 +22,8 @@ import { removeAbsence, restoreAbsence, RESTORED_TEXT } from './removeAbsence'
 
 export const mealKey = (meal: { date: string; meal: string }) => `${meal.date}|${meal.meal}`
 
-export type PlanNotice = { text: string; undo?: () => void; action?: { label: string; to: string } }
+// `animated`: lo que se deshace ya tiene su animación; el día no pulsa además.
+export type PlanNotice = { text: string; undo?: () => void; action?: { label: string; to: string }; animated?: boolean }
 
 type Saved = { error: { message: string } | null }
 
@@ -112,7 +113,7 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
   }
 
   // Opciones propias de una comida; optionId null = esa persona vuelve a la de la casa.
-  const savePersonal = (meal: PlannedMeal, byUser: Array<{ userId: string; optionId: string | null }>) => {
+  const savePersonal = (meal: PlannedMeal, byUser: Array<{ userId: string; optionId: string | null; fromDate?: string }>) => {
     if (!current || !householdId || busyKeys.includes(mealKey(meal))) return
     const changes: PersonChoiceChange[] = byUser.map((item) => ({ date: meal.date, meal: meal.meal, ...item }))
     clearMessages()
@@ -130,7 +131,8 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
   const sameForAll = (meal: PlannedMeal) =>
     savePersonal(meal, (current?.people ?? []).map(({ userId }) => ({ userId, optionId: null })))
 
-  const restorePersons = (meal: PlannedMeal, byUser: Array<{ userId: string; optionId: string }>) => savePersonal(meal, byUser)
+  const restorePersons = (meal: PlannedMeal, byUser: Array<{ userId: string; optionId: string; fromDate?: string }>) =>
+    savePersonal(meal, byUser)
 
   // Mantiene al día lo marcado a mano (de ahí salen los tramos), como hace set_plan_away en la base de datos.
   const setManual = (monday: string, entry: PlanAway, present: boolean) =>
@@ -238,11 +240,10 @@ export function usePlanActions({ householdId, current, setWeek, reload }: Option
     }
     const dropped = batchMealsBrokenBy(current.days, current.records.batches, changes)
     // Lo que había elegido la casa en cada día reescrito (null = ninguna elección guardada), para «Deshacer».
-    const previous: ChoiceChange[] = changes.map((change) => ({
-      date: change.date,
-      meal: change.meal,
-      optionId: current.records.choices.find((choice) => choice.date === change.date && choice.meal === change.meal)?.optionId ?? null,
-    }))
+    const previous: ChoiceChange[] = changes.map((change) => {
+      const saved = current.records.choices.find((choice) => choice.date === change.date && choice.meal === change.meal)
+      return { date: change.date, meal: change.meal, optionId: saved?.optionId ?? null, fromDate: saved?.fromDate }
+    })
     const undo = async () => {
       setNotice(null)
       await withBusy(keys, async () => {

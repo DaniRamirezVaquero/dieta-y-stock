@@ -140,7 +140,8 @@ describe('dietIdsForDay', () => {
   it('devuelve 2 ids el día de solape y 1 el resto', () => {
     const diets = [summary('a', '2026-10-26'), summary('b', MONDAY, { firstMeal: 'dinner' })]
     expect(dietIdsForDay(diets, MONDAY).sort()).toEqual(['a', 'b'])
-    expect(dietIdsForDay(diets, '2026-11-03')).toEqual(['b'])
+    expect(dietIdsForDay(diets, '2026-11-03').sort()).toEqual(['a', 'b']) // la semana de ese día (#453)
+    expect(dietIdsForDay(diets, '2026-11-10')).toEqual(['b'])
     expect(dietIdsForDay([], MONDAY)).toEqual([])
   })
 })

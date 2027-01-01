@@ -3,6 +3,7 @@ import { useCallback, useRef, useState, type ReactNode, type Ref } from 'react'
 import { ChoiceInput } from '@/components/ChoiceInput'
 import { PersonDot } from '@/components/PersonDot'
 import { Button } from '@/components/ui/button'
+import { blockOptions } from '@/lib/dayMenu'
 import type { DietOption } from '@/lib/diets'
 import type { PlannedMeal } from '@/lib/planResolve'
 import type { PlanPerson } from '@/lib/planWeek'
@@ -10,6 +11,7 @@ import { OptionName } from './OptionName'
 import { OptionInfoLine } from './OptionInfoLine'
 import type { OptionInfo } from '@/lib/planOptionInfo'
 import { SECONDARY_ACTION } from './secondaryAction'
+import { cn } from '@/lib/utils'
 
 export type PersonalChoicesProps = {
   meal: PlannedMeal
@@ -18,7 +20,11 @@ export type PersonalChoicesProps = {
   onChoosePerson: (meal: PlannedMeal, userId: string, option: DietOption | null) => void
   onSameForAll: (meal: PlannedMeal) => Promise<boolean | undefined> | undefined
   // Devuelve a cada persona la opción propia que tenía (para «Deshacer»); true si se guardó.
-  onRestore: (meal: PlannedMeal, byUser: Array<{ userId: string; optionId: string }>) => Promise<boolean | undefined> | undefined
+  onRestore: (
+    meal: PlannedMeal,
+    byUser: Array<{ userId: string; optionId: string; fromDate?: string }>,
+  ) => Promise<boolean | undefined> | undefined
+  plateOf?: (userId: string) => { plate?: string; entering: boolean; revert?: ReactNode }
   // Cantidades y stock por opción: en cada lista, los de su persona.
   optionInfo?: Map<string, OptionInfo>
   // La elección de la casa.
@@ -28,11 +34,20 @@ export type PersonalChoicesProps = {
 type PersonChoiceProps = Pick<PersonalChoicesProps, 'meal' | 'busy' | 'onChoosePerson' | 'optionInfo'> & {
   person: PlanPerson
   ref?: Ref<HTMLDivElement>
+  // Traer la comida de otro día (#453): cómo se mueve su plato y el «Volver a…» de lo traído.
+  plate?: string
+  entering?: boolean
+  revert?: ReactNode
 }
 
 // Lo que come una persona; elegir la de la casa le quita la opción propia.
-function PersonChoice({ meal, person, busy, onChoosePerson, optionInfo, ref }: PersonChoiceProps) {
+function PersonChoice({ meal, person, busy, onChoosePerson, optionInfo, ref, plate, entering, revert }: PersonChoiceProps) {
   const chosen = meal.personOptions[person.userId] ?? meal.option
+  // Lo traído (suyo o de la casa) va primero; el resto, las del bloque.
+  const options = [chosen, meal.option]
+    .filter((option): option is DietOption => Boolean(option?.broughtFrom))
+    .concat(blockOptions(meal.slot.options))
+    .filter((option, index, all) => all.findIndex((other) => other.id === option.id) === index)
   return (
     <div ref={ref} className="rounded-inner bg-secondary px-3 py-1">
       <fieldset className="flex flex-col">
@@ -44,8 +59,8 @@ function PersonChoice({ meal, person, busy, onChoosePerson, optionInfo, ref }: P
           )}
         </legend>
         <div className="clear-left flex flex-col">
-          {meal.slot.options.map((option) => (
-            <label key={option.id} className="flex min-h-11 items-start gap-3 py-2">
+          {options.map((option) => (
+            <label key={option.id} className={cn('flex min-h-11 items-start gap-3 py-2', option.id === chosen?.id && option.broughtFrom && plate)}>
               <ChoiceInput
                 type="radio"
                 name={`${meal.date}-${meal.meal}-${person.userId}`}
@@ -54,13 +69,14 @@ function PersonChoice({ meal, person, busy, onChoosePerson, optionInfo, ref }: P
                 className="mt-0.5"
               />
               <span className="min-w-0">
-                <OptionName option={option} />
-                <OptionInfoLine info={optionInfo?.get(`${meal.meal}|${option.id}`)} userId={person.userId} />
+                <OptionName option={option} entering={entering} />
+                <OptionInfoLine info={optionInfo?.get(`${meal.meal}|${option.id}`)} userId={person.userId} counting={plate !== undefined} />
               </span>
             </label>
           ))}
         </div>
       </fieldset>
+      {revert}
     </div>
   )
 }
@@ -71,7 +87,7 @@ export function PersonalChoices(props: PersonalChoicesProps) {
   const { meal, people, busy, house } = props
   const [asked, setAsked] = useState(false)
   // Lo que comía cada uno antes de «Igual para todos», para deshacerlo.
-  const [undo, setUndo] = useState<{ houseId: string | undefined; byUser: Array<{ userId: string; optionId: string }> } | null>(null)
+  const [undo, setUndo] = useState<{ houseId: string | undefined; byUser: Array<{ userId: string; optionId: string; fromDate?: string }> } | null>(null)
   // El botón pulsado desaparece al abrir y al cerrar: al abrir, el foco pasa a lo que come la primera persona; al
   // cerrar, vuelve al botón que abre.
   const focusNext = useRef(false)
@@ -86,7 +102,7 @@ export function PersonalChoices(props: PersonalChoicesProps) {
     node.querySelector<HTMLInputElement>('input:checked')?.focus()
   }, [])
 
-  const canSplit = meal.slot.options.length > 1 && people.length > 1
+  const canSplit = (blockOptions(meal.slot.options).length > 1 || Object.keys(meal.personOptions).length > 0) && people.length > 1
   const open = canSplit && (asked || Object.keys(meal.personOptions).length > 0)
   const sameText = people.length === 2 ? 'Igual para los dos' : 'Igual para todos'
 
@@ -123,6 +139,7 @@ export function PersonalChoices(props: PersonalChoicesProps) {
             person={person}
             busy={busy}
             optionInfo={props.optionInfo}
+            {...props.plateOf?.(person.userId)}
             onChoosePerson={(...choice) => {
               // Sigue abierto aunque esta elección deje a todos con la de la casa.
               setAsked(true)
@@ -157,7 +174,11 @@ export function PersonalChoices(props: PersonalChoicesProps) {
             className={SECONDARY_ACTION}
             onClick={async () => {
               if (busy) return
-              const before = Object.entries(meal.personOptions).map(([userId, option]) => ({ userId, optionId: option.id }))
+              const before = Object.entries(meal.personOptions).map(([userId, option]) => ({
+                userId,
+                optionId: option.id,
+                fromDate: option.broughtFrom,
+              }))
               focusNext.current = true
               setAsked(false)
               const saved = await props.onSameForAll(meal)

@@ -120,7 +120,7 @@ export function mealNeedsFor({ dates, dietsById, diets, plan, catalog, memberIds
       // Las opciones que de verdad se comen: la de la casa o la propia de cada comensal.
       const entriesOf = (userIds: string[]) =>
         userIds.flatMap((userId) => {
-          const own = personMenu([entry], plan.personChoices, date, userId)[0]
+          const own = personMenu([entry], plan.personChoices, date, userId, dietsById)[0]
           return own.option ? [personalEntry(own, exclusionsOf(userId), catalog)] : []
         })
       const entries = entriesOf(dinerIds)

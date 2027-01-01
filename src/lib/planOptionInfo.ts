@@ -45,7 +45,10 @@ function withOption(data: DayData, date: string, meal: MealType, option: DietOpt
     confirmations: data.confirmations.filter((item) => !(item.date === date && item.meal === meal)),
     plan: {
       ...data.plan,
-      choices: [...data.plan.choices.filter((item) => !(item.date === date && item.meal === meal)), { date, meal, optionId: option.id }],
+      choices: [
+        ...data.plan.choices.filter((item) => !(item.date === date && item.meal === meal)),
+        { date, meal, optionId: option.id, ...(option.broughtFrom ? { fromDate: option.broughtFrom } : {}) },
+      ],
       personChoices: data.plan.personChoices.filter((item) => !(item.date === date && item.meal === meal)),
     },
   }

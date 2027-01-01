@@ -29,6 +29,16 @@ describe('MealToggle', () => {
     expect(onToggle).toHaveBeenCalledOnce()
   })
 
+  it('el título largo se recorta a dos líneas solo plegada (#469)', () => {
+    const title = 'Un cruasán a la plancha y un café con leche. '.repeat(11)
+    const props = { expanded: false, label: 'Almuerzo · 14:30', isNow: false, title, clampTitle: true, controls: 'body', onToggle: vi.fn() }
+    const { rerender } = render(<MealToggle {...props} />)
+    expect(screen.getByRole('heading').querySelector('.line-clamp-2')).toHaveTextContent(title.trim())
+    rerender(<MealToggle {...props} expanded />)
+    expect(screen.getByRole('heading').querySelector('.line-clamp-2')).toBeNull()
+    expect(screen.getByRole('heading')).toHaveTextContent(title.trim())
+  })
+
   it('tacha el plato que nadie comió', () => {
     setup({ struck: true })
     expect(screen.getByRole('heading')).toHaveClass('line-through')

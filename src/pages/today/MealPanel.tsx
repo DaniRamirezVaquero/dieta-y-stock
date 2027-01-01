@@ -1,12 +1,17 @@
-import { Check, GlassWater, Pencil, TriangleAlert } from 'lucide-react'
-import { Fragment } from 'react'
+import { Check, Pencil, TriangleAlert } from 'lucide-react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
+import { Appear } from '@/components/Appear'
+import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { MISSING_TEXT } from '@/components/TargetSummary'
 import { backFrom } from '@/components/useBackTarget'
+import { useCountUp } from '@/components/useCountUp'
+import { todayISO } from '@/lib/dates'
+import { mealWithArticle } from '@/lib/dietLabels'
 import { formatDecimal } from '@/lib/decimal'
 import { isByEye } from '@/lib/foods'
 import { changeLines, lowerFirst, mealChanges } from '@/lib/foodExclusionsView'
-import { additionsOf, eatenAdditions, leftShakeOut, shakeLineKey, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
+import { additionsOf, eatenAdditions, leftShakeOut, shakeAdditionOf, shakeGramsIn, shakeLineKey, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
 import type { MenuEntry } from '@/lib/dayMenu'
 import { shakeFallbackText, type FixedLine, type MainPortion, type ShakePortion } from '@/lib/dayPortions'
 import { isNoPlanDay } from '@/lib/dayView'
@@ -14,14 +19,15 @@ import type { MealConfirmation } from '@/lib/mealLogs'
 import { addMacros, macrosOfGrams, ZERO_MACROS, type Macros } from '@/lib/nutrition'
 import { hasLog } from '@/lib/pendingMeals'
 import { missingWithoutAddedShake, recalculatedDose } from '@/lib/proteinForecast'
+import { shakeSwitch } from '@/lib/shakeChoices'
 import { shakeMarkKey } from '@/lib/shakeMarks'
 import { pendingShake } from '@/lib/shakeMove'
 import { cn } from '@/lib/utils'
 import { profilePath, ROUTES } from '@/routes/paths'
-import { AddedRows, AddShakeButton, LoggedAddedRows } from './AddedRows'
+import { AddedRows, AddShakeButton, LoggedAddedRows, ShakeGlass } from './AddedRows'
 import { eatsNothing, fromGramsOf, isDropped, lineKeyOf } from './compensationView'
 import { FixedSummary } from './FixedSummary'
-import { KcalText } from './KcalText'
+import { CountedKcal } from './KcalText'
 import { BackToNormal, type Lightened } from './Lightened'
 import { MacroParts } from './MacroParts'
 import { PanelLines } from './PanelLines'
@@ -30,7 +36,7 @@ import { personMealState } from './personState'
 import { Quantity } from './Quantity'
 import { MoveShakeButton } from './ShakeActions'
 import { STRUCK } from './struck'
-import type { useAdditions } from './useAdditions'
+import { doseText, type useAdditions } from './useAdditions'
 import type { DayPerson, DayView } from './useDayPortions'
 
 // Lo que necesitan los paneles de una tarjeta de comida (añadir cosas, fase 36 C).
@@ -131,14 +137,15 @@ function MainRow({ main, eaten, before }: { main: MainPortion; eaten?: number; b
 }
 
 // `alone`: el batido sustituye a la comida, así que no se pinta como algo que se suma («+»).
-function ShakeRow({ shake, alone, note }: { shake: Pick<ShakePortion, 'grams'>; alone?: boolean; note?: string }) {
+function ShakeRow({ shake, alone, note, swapItem }: { shake: Pick<ShakePortion, 'grams'>; alone?: boolean; note?: string; swapItem?: RowMenuItem | null }) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-1 text-body">
-          <GlassWater className="size-4 shrink-0 self-center" strokeWidth={1.9} aria-hidden />
+        <span className="flex min-w-0 flex-1 items-center gap-1 text-body">
+          <ShakeGlass />
           {alone ? 'Batido' : '+ Batido'}
         </span>
+        {swapItem && <RowMenu name="Batido" label="Opciones de Batido" items={[swapItem]} />}
         <Quantity grams={shake.grams} units={null} unitName={null} />
       </div>
       {note && <p className="text-label font-normal text-muted-foreground">{note}</p>}
@@ -188,9 +195,9 @@ function takenAddedShake(dayPerson: DayPerson, meal: MenuEntry['meal'], extras: 
 
 // Lo planificado de la comida con lo añadido a mano, y las filas de lo añadido: las del plan o, ya confirmada, lo que
 // se comió de ellas y lo añadido al confirmar. «Añadir batido» va aparte, bajo las líneas.
-function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: PanelContext) {
+function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: PanelContext, shakeGrams: number, onSwitch: () => void) {
   const { view, confirmations, date, now, additions } = extras
-  const { userId } = dayPerson.member
+  const { userId, displayName } = dayPerson.member
   const meal = dayPerson.portions?.meals[entry.meal]
   const open = !hasLog(confirmations, date, entry.meal, userId)
   const hasShakeAdded = additionsOf(dayPerson, entry.meal).some((item) => item.kind === 'shake')
@@ -208,16 +215,21 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: PanelContext)
   const move = open && !marked ? (
     <MoveShakeButton view={view} person={dayPerson} meal={entry.meal} confirmations={confirmations} date={date} now={now} additions={additions} />
   ) : null
+  // Issue 364: «⋯ › Sustituir la merienda» o «Comer también la merienda».
+  const choice = open && !marked ? shakeSwitch(view, dayPerson, entry.meal, confirmations, date, todayISO(now)) : null
+  const swapItem: RowMenuItem | null = choice && {
+    label: `${choice.replacesMeal ? 'Sustituir' : 'Comer también'} ${mealWithArticle(entry.meal)} · ${doseText(choice.grams)}`,
+    onSelect: () => {
+      onSwitch()
+      additions.switchShake({ name: displayName, meal: entry.meal, self: extras.mine }, choice, shakeAdditionOf(dayPerson), date, userId)
+    },
+  }
   const withAdditions = meal ? addMacros(meal.macros, dayPerson.addedMacros[entry.meal] ?? ZERO_MACROS) : null
   const whey = leftOut ? view.catalog.foods.get(leftOut.foodId) : undefined
   const planned = withAdditions && leftOut && whey ? addMacros(withAdditions, macrosOfGrams(whey, -leftOut.grams)) : withAdditions
   const macros = log?.macros && planned ? log.macros : planned
   const rows = open ? (
-      <AddedRows person={dayPerson} meal={entry.meal} catalog={view.catalog} additions={additions}
-        shakeAction={move}
-        missingWithout={(addition) => missingWithoutAddedShake(view, dayPerson, confirmations, date, addition)}
-        recalculate={(addition) => recalculatedDose(view, dayPerson, confirmations, date, addition)}
-      />
+      <AddedRows person={dayPerson} meal={entry.meal} catalog={view.catalog} additions={additions} only="others" />
   ) : (
     <LoggedAddedRows
       items={log ? [...eatenAdditions(dayPerson, entry.meal, log), ...addedOnConfirm] : []}
@@ -231,11 +243,24 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: PanelContext)
   const fallbackNote = fallback ? shakeFallbackText(fallback, entry.meal) : undefined
   const planRow = comodin ? (
     <>
-      <ShakeRow shake={comodin} alone={meal?.replacedByShake} note={fallbackNote} />
+      <ShakeRow shake={{ grams: shakeGrams || comodin.grams }} alone={meal?.replacedByShake} note={fallbackNote} swapItem={swapItem} />
       {move}
     </>
   ) : taken > 0 ? (
     <ShakeRow shake={{ grams: taken }} alone={meal?.replacedByShake} />
+  ) : open && hasShakeAdded ? (
+    <AddedRows
+      person={dayPerson}
+      meal={entry.meal}
+      catalog={view.catalog}
+      additions={additions}
+      only="shake"
+      shakeAction={move}
+      swapItem={swapItem}
+      shakeGrams={shakeGrams || undefined}
+      missingWithout={() => missingWithoutAddedShake(view, dayPerson, confirmations, date)}
+      recalculate={(addition) => recalculatedDose(view, dayPerson, confirmations, date, addition)}
+    />
   ) : null
   const shakeRow = marked ? (
     <>
@@ -248,10 +273,16 @@ function addedBits(entry: MenuEntry, dayPerson: DayPerson, extras: PanelContext)
   ) : (
     planRow
   )
+  // Al confirmar cambia de qué filas se trata: sin animación.
+  const shakeSlot = (
+    <Appear key={open ? 'open' : 'logged'} show={shakeRow !== null} className="py-0!" innerClassName="py-[5px]">
+      {shakeRow}
+    </Appear>
+  )
   const addShake = open ? (
-    <AddShakeButton view={view} person={dayPerson} meal={entry.meal} confirmations={confirmations} date={date} now={now} additions={additions} />
+    <AddShakeButton view={view} person={dayPerson} meal={entry.meal} confirmations={confirmations} date={date} now={now} additions={additions} mine={extras.mine} />
   ) : null
-  return { meal, macros, shakeRow, rows, addShake, eaten: log?.detail?.mains }
+  return { meal, macros, shakeSlot, rows, addShake, eaten: log?.detail?.mains }
 }
 
 type PanelProps = {
@@ -271,6 +302,10 @@ export function MealPanel({ entry, dayPerson, context, dish, fixed, paired }: Pa
   const log = logOf(dayPerson, entry.meal, context)
   const state = personMealState({ person: dayPerson, entry, menu: view.menu, log, first: mine })
   const shell = { name: member.displayName, person, state, mine, tinted }
+  // La dosis cuenta hasta la nueva (antes de los `return`: es un hook).
+  const shakeGrams = Math.round(useCountUp(shakeGramsIn(dayPerson, entry.meal)?.grams ?? 0, { fromZero: false, ms: 300, jumpFromZero: true }))
+  // El fallo es del hook de toda la tarjeta: solo lo enseña el panel donde se intentó cambiar o añadir el batido.
+  const [tried, setTried] = useState(false)
   const dishLine = dish && <p className={cn('text-body font-[650] break-words', dish.struck && STRUCK)}>{dish.name}</p>
 
   if (isNotEaten(log?.status)) {
@@ -299,7 +334,7 @@ export function MealPanel({ entry, dayPerson, context, dish, fixed, paired }: Pa
     return <PanelShell {...shell}>{!isNoPlanDay(dayPerson, view.menu) && <Muted>No sale del stock</Muted>}</PanelShell>
   }
 
-  const { meal, macros, shakeRow, rows, addShake, eaten } = addedBits(entry, dayPerson, context)
+  const { meal, macros, shakeSlot, rows, addShake, eaten } = addedBits(entry, dayPerson, context, shakeGrams, () => setTried(true))
   const before = beforeOf(entry, dayPerson, context)
   const lightened = dayPerson.lightened?.includes(entry.meal)
   // Si el plato ya es una de sus filas, no se repite encima.
@@ -313,19 +348,36 @@ export function MealPanel({ entry, dayPerson, context, dish, fixed, paired }: Pa
   return (
     <PanelShell
       {...shell}
-      kcal={macros ? <KcalText kcal={macros.kcal} estimated={state.estimated} /> : undefined}
+      kcal={macros ? <CountedKcal kcal={macros.kcal} estimated={state.estimated} /> : undefined}
       hideText={paired && !mine && state.kind === 'pending'}
     >
       {!listed && dishLine}
       {isDropped(dayPerson, entry.meal) && <Muted>Quitada</Muted>}
       <PanelLines>
-        {meal?.mains.map((main) => (
-          <MainRow key={main.ingredientId} main={main} eaten={eaten?.[main.ingredientId]} before={before?.get(lineKeyOf(main))} />
-        ))}
-        {meal && macros && shakeRow && <div>{shakeRow}</div>}
+        {/* Sustituida por el batido, los alimentos se recogen a la vez que entra él. */}
+        <Appear show={(meal?.mains.length ?? 0) > 0} className="py-0!">
+          <PanelLines>
+            {meal?.mains.map((main) => (
+              <MainRow key={main.ingredientId} main={main} eaten={eaten?.[main.ingredientId]} before={before?.get(lineKeyOf(main))} />
+            ))}
+          </PanelLines>
+        </Appear>
+        {meal && macros && shakeSlot}
         {meal && macros && rows}
       </PanelLines>
-      {meal && macros ? addShake : <MissingTarget member={member} status={status} />}
+      {meal && macros ? (
+        // El toque en «Añadir» o «Sustituir» también cuenta como intento.
+        <div className="flex flex-col empty:hidden" onClickCapture={() => setTried(true)}>
+          {addShake}
+        </div>
+      ) : (
+        <MissingTarget member={member} status={status} />
+      )}
+      {tried && context.additions.error && (
+        <p role="alert" className="text-body text-destructive">
+          {context.additions.error}
+        </p>
+      )}
       {changes.map((line) => (
         <p key={line} className="text-label font-normal break-words text-muted-foreground">
           {line}

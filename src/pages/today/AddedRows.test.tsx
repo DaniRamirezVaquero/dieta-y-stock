@@ -13,7 +13,7 @@ const catalog = { foods: new Map([[egg.id, egg], [whey.id, whey]]) } as unknown 
 const base = { date: '2026-12-05', meal: 'breakfast' as const, userId: 'u1' }
 const food: MealAddition = { ...base, id: 'a1', foodId: 'f-egg', grams: 120, kind: 'protein' }
 const shake: MealAddition = { ...base, id: 'a2', foodId: 'f-whey', grams: 45, kind: 'shake' }
-const api = (): AdditionApi => ({ busy: false, error: null, add: vi.fn(), raiseShake: vi.fn(), resize: vi.fn(), remove: vi.fn(), move: vi.fn() })
+const api = (): AdditionApi => ({ busy: false, error: null, add: vi.fn(), switchShake: vi.fn(), raiseShake: vi.fn(), resize: vi.fn(), remove: vi.fn(), move: vi.fn() })
 const personWith = (additions: MealAddition[], plannedShake: boolean, replacedByShake = false) =>
   ({
     member: { userId: 'u1', displayName: 'Daniel' },

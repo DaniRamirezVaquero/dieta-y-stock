@@ -85,26 +85,21 @@ describe('useAdditions', () => {
     expect(addMealAddition).toHaveBeenCalledWith('h1', input)
   })
 
-  it('move con otra dosis la cambia al pasar y deshacer devuelve comida y dosis', async () => {
+  it('move cambia comida, dosis y modo en una escritura, y deshacer los devuelve', async () => {
     vi.mocked(moveMealAddition).mockResolvedValue(success(stored))
-    vi.mocked(setAdditionGrams).mockResolvedValue(success(stored))
     const { result, notices } = setup()
-    const move = { from: 'mid_morning' as const, to: 'snack' as const, grams: 45, foodId: 'f1', addition: stored }
+    const move = { from: 'mid_morning' as const, to: 'snack' as const, grams: 45, foodId: 'f1', replacesMeal: true, addition: stored }
     await act(() => result.current.move(who, move, input.date, 'u1'))
-    expect(moveMealAddition).toHaveBeenCalledWith('h1', 'a1', 'snack')
-    expect(setAdditionGrams).toHaveBeenCalledWith('h1', 'a1', 45)
+    expect(moveMealAddition).toHaveBeenCalledWith('h1', 'a1', 'snack', { grams: 45, replacesMeal: true })
     await notices[0].undo!()
-    expect(moveMealAddition).toHaveBeenLastCalledWith('h1', 'a1', 'mid_morning')
-    expect(setAdditionGrams).toHaveBeenLastCalledWith('h1', 'a1', 30)
+    expect(moveMealAddition).toHaveBeenLastCalledWith('h1', 'a1', 'mid_morning', { grams: 30, replacesMeal: null })
   })
 
-  it('move: si falla la nueva dosis, devuelve el batido a su comida y avisa del error', async () => {
-    vi.mocked(moveMealAddition).mockResolvedValue(success(stored))
-    vi.mocked(setAdditionGrams).mockResolvedValue(failure('No se ha podido guardar.'))
+  it('move: si falla, avisa del error y no enseña nada', async () => {
+    vi.mocked(moveMealAddition).mockResolvedValue(failure('No se ha podido guardar.'))
     const { result, notices } = setup()
-    const move = { from: 'mid_morning' as const, to: 'snack' as const, grams: 45, foodId: 'f1', addition: stored }
+    const move = { from: 'mid_morning' as const, to: 'snack' as const, grams: 45, foodId: 'f1', replacesMeal: false, addition: stored }
     await act(() => result.current.move(who, move, input.date, 'u1'))
-    expect(moveMealAddition).toHaveBeenLastCalledWith('h1', 'a1', 'mid_morning')
     expect(result.current.error).toBe('No se ha podido guardar.')
     expect(notices).toEqual([])
   })
@@ -112,22 +107,22 @@ describe('useAdditions', () => {
   it('move cambia de comida un batido añadido y deshacer lo devuelve', async () => {
     vi.mocked(moveMealAddition).mockResolvedValue(success(stored))
     const { result, onChanged, notices } = setup()
-    const move = { from: 'mid_morning' as const, to: 'snack' as const, grams: 30, foodId: 'f1', addition: stored }
+    const move = { from: 'mid_morning' as const, to: 'snack' as const, grams: 30, foodId: 'f1', replacesMeal: false, addition: stored }
     await act(() => result.current.move({ name: 'Daniel', meal: 'snack' }, move, input.date, 'u1'))
-    expect(moveMealAddition).toHaveBeenCalledWith('h1', 'a1', 'snack')
+    expect(moveMealAddition).toHaveBeenCalledWith('h1', 'a1', 'snack', { grams: 30, replacesMeal: false })
     expect(onChanged).toHaveBeenCalledOnce()
     expect(notices[0].message).toBe('Batido de Daniel pasado a la merienda.')
     await notices[0].undo!()
-    expect(moveMealAddition).toHaveBeenLastCalledWith('h1', 'a1', 'mid_morning')
+    expect(moveMealAddition).toHaveBeenLastCalledWith('h1', 'a1', 'mid_morning', { grams: 30, replacesMeal: null })
   })
 
   it('move del batido del plan lo escribe en la comida de destino y deshacer lo borra', async () => {
     vi.mocked(addMealAddition).mockResolvedValue(success(stored))
     vi.mocked(removeMealAddition).mockResolvedValue(success(null))
     const { result, notices } = setup()
-    const move = { from: 'mid_morning' as const, to: 'snack' as const, grams: 30, foodId: 'f1', addition: null }
+    const move = { from: 'mid_morning' as const, to: 'snack' as const, grams: 30, foodId: 'f1', replacesMeal: false, addition: null }
     await act(() => result.current.move({ name: 'Daniel', meal: 'snack' }, move, input.date, 'u1'))
-    expect(addMealAddition).toHaveBeenCalledWith('h1', { ...input, meal: 'snack' })
+    expect(addMealAddition).toHaveBeenCalledWith('h1', { ...input, meal: 'snack', replacesMeal: false })
     await notices[0].undo!()
     expect(removeMealAddition).toHaveBeenCalledWith('h1', 'a1')
   })

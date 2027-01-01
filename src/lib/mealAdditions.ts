@@ -17,11 +17,13 @@ export type MealAddition = {
   kind: MealAdditionKind
   // Mejora 80: nació de la propuesta automática (se puede ofrecer recalcular su dosis), no de un añadido manual.
   proposed?: boolean
+  // Issue 364: solo en el batido. true = sustituye a la comida, false = la acompaña, null = manda el perfil.
+  replacesMeal?: boolean | null
 }
 export type NewMealAddition = Omit<MealAddition, 'id'>
 
 // Para volver a escribir lo que se quitó (deshacer).
-export const withoutId = ({ date, meal, userId, foodId, grams, kind, proposed }: MealAddition): NewMealAddition => ({
+export const withoutId = ({ date, meal, userId, foodId, grams, kind, proposed, replacesMeal }: MealAddition): NewMealAddition => ({
   date,
   meal,
   userId,
@@ -29,14 +31,15 @@ export const withoutId = ({ date, meal, userId, foodId, grams, kind, proposed }:
   grams,
   kind,
   proposed,
+  replacesMeal,
 })
 
-const COLUMNS = 'id, plan_date, meal, user_id, food_id, grams, kind, proposed'
+const COLUMNS = 'id, plan_date, meal, user_id, food_id, grams, kind, proposed, replaces_meal'
 const ONE_SHAKE = 'meal_additions_one_shake'
 const ONE_FOOD = 'meal_additions_one_food'
 export const SHAKE_TAKEN = 'Ya hay un batido ese día.'
 
-type Row = Pick<Database['public']['Tables']['meal_additions']['Row'], 'id' | 'plan_date' | 'meal' | 'user_id' | 'food_id' | 'grams' | 'kind' | 'proposed'>
+type Row = Pick<Database['public']['Tables']['meal_additions']['Row'], 'id' | 'plan_date' | 'meal' | 'user_id' | 'food_id' | 'grams' | 'kind' | 'proposed' | 'replaces_meal'>
 
 const toAddition = (row: Row): MealAddition => ({
   id: row.id,
@@ -47,6 +50,7 @@ const toAddition = (row: Row): MealAddition => ({
   grams: Number(row.grams),
   kind: row.kind,
   proposed: row.proposed,
+  replacesMeal: row.replaces_meal,
 })
 
 export async function fetchMealAdditions(householdId: string, from: string, to: string): Promise<Result<MealAddition[]>> {
@@ -76,6 +80,7 @@ export async function addMealAddition(householdId: string, input: NewMealAdditio
       grams: input.grams,
       kind: input.kind,
       proposed: input.proposed ?? false,
+      replaces_meal: input.kind === 'shake' ? (input.replacesMeal ?? null) : null,
     })
     .select(COLUMNS)
     .single()
@@ -102,24 +107,12 @@ async function addToExisting(householdId: string, input: NewMealAddition): Promi
   return setAdditionGrams(householdId, current.id, current.grams + input.grams)
 }
 
-export async function setAdditionGrams(householdId: string, id: string, grams: number): Promise<Result<MealAddition>> {
-  const { data, error } = await supabase
-    .from('meal_additions')
-    .update({ grams })
-    .eq('household_id', householdId)
-    .eq('id', id)
-    .select(COLUMNS)
-    .single()
-  if (error) return failure(catalogErrorMessage(error, SAVE_FAILED))
-  markPlanChanged()
-  return { data: toAddition(data as Row), error: null }
-}
+type Patch = { grams?: number; meal?: MealType; replaces_meal?: boolean | null }
 
-// Cambia de comida lo añadido, solo ese día (fase 46: el batido que pasa a la merienda).
-export async function moveMealAddition(householdId: string, id: string, meal: MealType): Promise<Result<MealAddition>> {
+async function update(householdId: string, id: string, patch: Patch): Promise<Result<MealAddition>> {
   const { data, error } = await supabase
     .from('meal_additions')
-    .update({ meal })
+    .update(patch)
     .eq('household_id', householdId)
     .eq('id', id)
     .select(COLUMNS)
@@ -129,6 +122,17 @@ export async function moveMealAddition(householdId: string, id: string, meal: Me
   markPlanChanged()
   return { data: toAddition(data as Row), error: null }
 }
+
+export const setAdditionGrams = (householdId: string, id: string, grams: number) => update(householdId, id, { grams })
+
+// Issue 364: cambia a la vez si el batido sustituye a la comida y su dosis.
+export const setShakeChoice = (householdId: string, id: string, choice: { grams: number; replacesMeal: boolean | null }) =>
+  update(householdId, id, { grams: choice.grams, replaces_meal: choice.replacesMeal })
+
+// Cambia de comida lo añadido, solo ese día (fase 46: el batido que pasa a la merienda), y si hace falta su dosis y si
+// sustituye a la comida, en la misma escritura.
+export const moveMealAddition = (householdId: string, id: string, meal: MealType, choice?: { grams: number; replacesMeal: boolean | null }) =>
+  update(householdId, id, { meal, ...(choice ? { grams: choice.grams, replaces_meal: choice.replacesMeal } : {}) })
 
 export async function removeMealAddition(householdId: string, id: string): Promise<Result<null>> {
   const { error } = await supabase.from('meal_additions').delete().eq('household_id', householdId).eq('id', id)

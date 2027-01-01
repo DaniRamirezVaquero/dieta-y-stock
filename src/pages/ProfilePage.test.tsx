@@ -412,16 +412,15 @@ describe('ProfilePage', () => {
     )
   })
 
-  it('«El batido sustituye a la comida» sale con el batido, empieza desactivado y se guarda activado', async () => {
+  it('«Prefiero el batido» sale con el batido, empieza en «Además de la comida» y se guarda el cambio', async () => {
     mocks.saveProfile.mockResolvedValue({ data: PROFILE, error: null })
     setup('u1', 'u1')
 
     await openGroup('Comidas y batido')
-    expect(screen.queryByRole('checkbox', { name: 'El batido sustituye a la comida' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Prefiero el batido' })).not.toBeInTheDocument()
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Usar el batido de whey' }))
-    const replaces = screen.getByRole('checkbox', { name: 'El batido sustituye a la comida' })
-    expect(replaces).not.toBeChecked()
-    await userEvent.click(replaces)
+    expect(screen.getByRole('button', { name: 'Además de la comida' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'En vez de la comida' }))
     await saveGroup()
 
     expect(mocks.saveProfile).toHaveBeenCalledWith('h1', expect.objectContaining({ shakeReplacesMeal: true }), expect.any(String), false)

@@ -1,16 +1,22 @@
 import { useState } from 'react'
 import { mealWithArticle, mealWithDe, type MealType } from '@/lib/dietLabels'
-import { addMealAddition, moveMealAddition, removeMealAddition, setAdditionGrams, withoutId, type MealAddition, type NewMealAddition } from '@/lib/mealAdditions'
+import { addMealAddition, moveMealAddition, removeMealAddition, setAdditionGrams, setShakeChoice, withoutId, type MealAddition, type NewMealAddition } from '@/lib/mealAdditions'
 import { success, type Result } from '@/lib/result'
+import type { ShakeSwitch } from '@/lib/shakeChoices'
 import type { ShakeMove } from '@/lib/shakeMove'
 
 // Lo que «Hoy» enseña tras añadir o quitar algo de una comida (o deshacerla): el mensaje y, si se puede, cómo deshacerlo.
 export type AdditionNotice = { message: string; undo?: () => Promise<Result<unknown>> }
 
 type Options = { householdId: string; onChanged: () => void; onNotice: (notice: AdditionNotice) => void }
-type Who = { name: string; meal: MealType }
+// `self`: es quien mira en «Mi día», así que el mensaje no le nombra.
+type Who = { name: string; meal: MealType; self?: boolean }
 
-const inMeal = ({ name, meal }: Who) => `en ${mealWithArticle(meal)} de ${name}`
+const inMeal = ({ name, meal, self }: Who) => `en ${mealWithArticle(meal)}${self ? '' : ` de ${name}`}`
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+// «Merienda sustituida.» (con el nombre en «Casa»): media mañana y merienda son femeninas.
+const replacedText = ({ name, meal, self }: Who) =>
+  `${capitalized(mealWithArticle(meal).replace(/^la /, ''))}${self ? '' : ` de ${name}`} sustituida.`
 const fromMeal = ({ name, meal }: Who) => `${mealWithDe(meal)} de ${name}`
 
 // «35 g»: la dosis del batido, siempre en gramos.
@@ -40,7 +46,28 @@ export function useAdditions({ householdId, onChanged, onNotice }: Options) {
       const result = await addMealAddition(householdId, input)
       if (result.error) return result
       const { id } = result.data
-      return success({ message: `${item} añadido ${inMeal(who)}.`, undo: () => removeMealAddition(householdId, id) })
+      const message = input.replacesMeal ? replacedText(who) : `${item} añadido ${inMeal(who)}.`
+      return success({ message, undo: () => removeMealAddition(householdId, id) })
+    })
+
+  // Issue 364: de «además de la comida» a «en vez de ella» y al revés, con la dosis del nuevo modo. El del plan no tiene
+  // fila: se crea una.
+  const switchShake = (who: Who, choice: ShakeSwitch, addition: MealAddition | null, date: string, userId: string) =>
+    perform(async () => {
+      const message = choice.replacesMeal ? replacedText(who) : `Batido añadido ${inMeal(who)}.`
+      if (addition) {
+        const result = await setShakeChoice(householdId, addition.id, choice)
+        if (result.error) return result
+        return success({
+          message,
+          undo: () => setShakeChoice(householdId, addition.id, { grams: addition.grams, replacesMeal: addition.replacesMeal ?? null }),
+        })
+      }
+      const { meal, foodId, grams, replacesMeal } = choice
+      const result = await addMealAddition(householdId, { date, meal, userId, foodId, grams, replacesMeal, kind: 'shake' })
+      if (result.error) return result
+      const { id } = result.data
+      return success({ message, undo: () => removeMealAddition(householdId, id) })
     })
 
   // Sube el batido que ya llevaba esa persona (el añadido, si lo hay) a `dose` gramos en total.
@@ -78,32 +105,22 @@ export function useAdditions({ householdId, onChanged, onNotice }: Options) {
 
   // Pasa el batido de media mañana a la merienda o al revés, solo ese día, con la dosis de `grams` (la del destino).
   // El del plan no tiene fila: se crea una.
-  const move = (who: Who, { addition, from, to, foodId, grams }: ShakeMove, date: string, userId: string) =>
+  const move = (who: Who, { addition, from, to, foodId, grams, replacesMeal }: ShakeMove, date: string, userId: string) =>
     perform(async () => {
       const message = `Batido de ${who.name} pasado a ${mealWithArticle(to)}.`
       if (addition) {
-        const moved = await moveMealAddition(householdId, addition.id, to)
+        const moved = await moveMealAddition(householdId, addition.id, to, { grams, replacesMeal })
         if (moved.error) return moved
-        const resized = addition.grams === grams ? moved : await setAdditionGrams(householdId, addition.id, grams)
-        if (resized.error) {
-          await moveMealAddition(householdId, addition.id, from)
-          return resized
-        }
-        return success({
-          message,
-          undo: async () => {
-            const back = await moveMealAddition(householdId, addition.id, from)
-            return back.error || addition.grams === grams ? back : setAdditionGrams(householdId, addition.id, addition.grams)
-          },
-        })
+        const before = { grams: addition.grams, replacesMeal: addition.replacesMeal ?? null }
+        return success({ message, undo: () => moveMealAddition(householdId, addition.id, from, before) })
       }
-      const result = await addMealAddition(householdId, { date, meal: to, userId, foodId, grams, kind: 'shake' })
+      const result = await addMealAddition(householdId, { date, meal: to, userId, foodId, grams, replacesMeal, kind: 'shake' })
       if (result.error) return result
       const { id } = result.data
       return success({ message, undo: () => removeMealAddition(householdId, id) })
     })
 
-  return { busy, error, add, raiseShake, resize, remove, move }
+  return { busy, error, add, switchShake, raiseShake, resize, remove, move }
 }
 
 export type AdditionApi = ReturnType<typeof useAdditions>

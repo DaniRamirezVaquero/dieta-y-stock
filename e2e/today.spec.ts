@@ -266,7 +266,7 @@ async function setupBatidoDay(page: Page, testInfo: { project: { name: string } 
   await expect(page.getByRole('button', { name: /^Proteína del batido/ })).toContainText('Proteína whey')
   if (opts.replacesMidMorning) {
     await page.getByRole('button', { name: 'Media mañana' }).click()
-    await page.getByRole('checkbox', { name: 'El batido sustituye a la comida' }).check()
+    await page.getByRole('button', { name: 'En vez de la comida' }).click()
     await shotBoth(page, testInfo, 'perfil-ajuste')
   }
   await saveProfileGroup(page)
@@ -365,7 +365,7 @@ test('Sin batido en el plan, el aviso propone «Añadir batido» y la comida lo 
   await shotBoth(page, testInfo, 'anadir-batido-hecho')
 })
 
-test('Con «El batido sustituye a la comida», la media mañana de «Hoy» es solo el batido', async ({ page }, testInfo) => {
+test('Con el batido «En vez de la comida», la media mañana de «Hoy» es solo el batido', async ({ page }, testInfo) => {
   await setupBatidoDay(page, testInfo, { target: '3', min: '2', pollo: false, replacesMidMorning: true })
 
   await page.getByRole('link', { name: 'Hoy', exact: true }).click()

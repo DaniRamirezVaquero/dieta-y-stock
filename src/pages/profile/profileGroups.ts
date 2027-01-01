@@ -48,7 +48,7 @@ function shakeLine(profile: Profile, proteinFoods: ProteinFood[]): string {
   return [
     `Batido en la ${MEAL_LABEL[profile.shakeMeal].toLowerCase()}`,
     food,
-    profile.shakeReplacesMeal ? 'sustituye a la comida' : undefined,
+    profile.shakeReplacesMeal ? 'en vez de la comida' : undefined,
   ]
     .filter(Boolean)
     .join(' · ')

@@ -126,7 +126,13 @@ const dinersOf = (menu: MenuEntry[], planned: MenuEntry[], others: MenuEntry[][]
 
 // La persona sin «el batido sustituye a la comida»: para calcular la ración de un plato que sí se come en esa comida.
 export const withoutShakeSwap = (person: DayPerson): DayPerson =>
-  person.profile ? { ...person, profile: { ...person.profile, shakeReplacesMeal: false } } : person
+  person.profile
+    ? {
+        ...person,
+        profile: { ...person.profile, shakeReplacesMeal: false },
+        additions: person.additions.map((item) => (item.kind === 'shake' ? { ...item, replacesMeal: false } : item)),
+      }
+    : person
 
 // Lo aceptado al aligerar vale también al recalcular el día.
 const lighten = (view: DayView, person: DayPerson): DayPerson =>
@@ -171,22 +177,44 @@ export function eatingAtHome(view: DayView, person: DayPerson, meal: MealType): 
   })
 }
 
-// La dosis del batido si pasa a `to`: con «el batido sustituye a la comida» esa comida deja de cubrir su parte, así que
-// se calcula con el día sin ella (la del comodín, que ya lo hace). null sin ajuste, sin objetivo o sin dosis posible.
-export function shakeDoseAt(view: DayView, person: DayPerson, to: ShakeMeal): { foodId: string; grams: number } | null {
+export type HypotheticalShake = { meal: ShakeMeal; foodId: string; grams: number; replacesMeal: boolean }
+
+// La persona con ese batido puesto en lugar del que tuviera (null = sin ninguno añadido), recalculando su día. Es como se
+// prueban las opciones antes de guardarlas (issue 364). `forceShake`: pide la dosis del comodín aunque no haga falta.
+export function withShake(view: DayView, person: DayPerson, shake: HypotheticalShake | null, { forceShake = false } = {}): DayPerson {
   const { profile } = person
-  if (person.status.status !== 'ready' || !profile?.shakeEnabled || !profile.shakeReplacesMeal || !profile.shakeFoodId) return null
-  const foodId = profile.shakeFoodId
+  if (person.status.status !== 'ready' || !profile) return person
   const { userId } = person.member
+  const others = person.additions.filter((item) => item.kind !== 'shake')
+  const additions: MealAddition[] = shake ? [...others, { ...shake, id: 'hypothetical', date: '', userId, kind: 'shake' }] : others
+  // La comida que crea el batido no es de la dieta: la vuelve a crear el motor si toca.
+  const planned = (menu: MenuEntry[]) => menu.filter((entry) => !entry.shakeCreated)
+  const own = planned(person.planMenu)
   const ready = view.people.filter((item) => item.portions !== null || item.member.userId === userId)
   const portions = computeDayPortions(
-    menuFor(person.planMenu, person.awayMeals),
-    { userId, target: person.status.target, profile, shakeAddition: { meal: to, foodId, grams: 0 }, awayMeals: person.awayMeals, exclusions: person.exclusions },
+    menuFor(own, person.awayMeals),
+    { userId, target: person.status.target, profile, shakeAddition: shake, awayMeals: person.awayMeals, exclusions: person.exclusions },
     view.catalog,
-    dinersOf(person.planMenu, person.planMenu, ready.map((item) => item.planMenu)),
-    { forceShake: true },
+    dinersOf(own, own, ready.map((item) => planned(item.planMenu))),
+    { forceShake },
   )
-  return portions.shake?.meal === to ? { foodId, grams: portions.shake.grams } : null
+  return lighten(view, {
+    ...person,
+    portions,
+    menu: withoutReplaced(person.planMenu, portions),
+    additions,
+    addedMacros: addedMacrosByMeal(additions, portions.shake, view.catalog),
+  })
+}
+
+// La dosis que el motor daría al comodín del plan puesto en `to`, sustituyendo o no a esa comida. null sin dosis posible.
+export function shakeDoseAt(view: DayView, person: DayPerson, to: ShakeMeal, replacesMeal: boolean): { foodId: string; grams: number } | null {
+  const foodId = person.profile?.shakeFoodId
+  if (!person.profile?.shakeEnabled || !foodId) return null
+  // `to` como comida del batido: si la del perfil es libre ese día, el motor no lo pondría en ninguna.
+  const there = { ...person, profile: { ...person.profile, shakeMeal: to } }
+  const { portions } = withShake(view, there, { meal: to, foodId, grams: 0, replacesMeal }, { forceShake: true })
+  return portions?.shake?.meal === to ? { foodId, grams: portions.shake.grams } : null
 }
 
 export type MealGroup = { entry: MenuEntry; people: DayPerson[] }

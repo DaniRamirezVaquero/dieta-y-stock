@@ -1,3 +1,4 @@
+import { shakeReplaces } from '@/lib/dayPortions'
 import { buildDayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import { shakeAdditionOf, shakeGramsIn } from '@/lib/mealAdditionsView'
@@ -31,7 +32,9 @@ export function shakeDosesFor(data: DayData, dates: string[]): ShakeDoseUpload[]
       const found = meals.find((item) => item.date === date && item.userId === person.member.userId)
       const shake = found ? shakeGramsIn(person, found.meal) : null
       if (!found || !shake || shake.grams <= 0) return []
-      const only = Boolean(person.profile?.shakeReplacesMeal || person.portions?.meals[found.meal]?.replacedByShake)
+      const only = Boolean(
+        (person.profile && shakeReplaces(person.profile, found.meal, shakeAdditionOf(person))) || person.portions?.meals[found.meal]?.replacedByShake,
+      )
       return [{ date, meal: found.meal, user_id: found.userId, food_id: shake.foodId, grams: shake.grams, only }]
     })
   })

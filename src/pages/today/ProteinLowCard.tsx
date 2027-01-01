@@ -1,10 +1,12 @@
 import { Beef, Plus } from 'lucide-react'
 import { useContext, useEffect, useId, useState } from 'react'
+import { Appear } from '@/components/Appear'
 import { FitNowNoticeSkeleton } from '@/components/screenSkeletons'
 import { Button } from '@/components/ui/button'
 import { todayISO } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
 import { fitNow, shortfallOf } from '@/lib/fitNow'
+import { shakeReplaces } from '@/lib/dayPortions'
 import { SHORTFALL_SHOW_G } from '@/lib/dayWarnings'
 import type { DayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
@@ -16,6 +18,7 @@ import { belowProteinTarget } from '@/lib/targetTolerance'
 import { cn } from '@/lib/utils'
 import { FitNowContext } from './fitNowContext'
 import { FitNowProposals } from './FitNowProposals'
+import { ShakeChoiceButtons } from './ShakeChoiceButtons'
 import { MealNoticeRow, ROW_ACTION_CLASS } from './MealNoticeRow'
 import { leftText } from './proteinLeftText'
 import { proteinLowTitle } from './proteinLowTitle'
@@ -34,12 +37,14 @@ type Props = {
   additions: AdditionApi
   // La tarjeta ya está teñida (terminada).
   tinted?: boolean
+  // Vista «Mi día»: los mensajes no nombran a la persona.
+  mine?: boolean
 }
 
 // Aviso del mismo día (fase 36 C): la previsión de proteína queda por debajo del objetivo. Propone el batido (o subir el
 // que ya llevaba el plan) y, si ni así llega, qué añadir de lo que hay en casa. Un solo botón principal: el aviso usa «outline».
 // Es una fila de la tarjeta de comida: el batido se añade desde ella y, al tocarla, sale el resto.
-export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, date, now, additions, tinted }: Props) {
+export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, date, now, additions, tinted, mine }: Props) {
   const { userId, displayName } = person.member
   const fit = useContext(FitNowContext)
   // Plegado al salir: ocupa una fila y quien quiera ignorarlo no tiene que pasar por las opciones.
@@ -54,8 +59,9 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
   useEffect(() => {
     if (wanted) request?.()
   }, [wanted, request])
-  if (!low || !shown) return null
+  if (!low || !shown) return <Appear show={false}>{null}</Appear>
   const { dose, meal } = low
+  const swap = dose && !low.upgrade ? (low.swap ?? null) : null
   const stillMissing = low.missingAfterShakeG >= SHORTFALL_SHOW_G
   const suggestions = stillMissing ? proteinSuggestions(view, person, confirmations, date, low.missingAfterShakeG) : null
   const current = shakeAdditionOf(person)
@@ -87,16 +93,27 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
 
   const addShake = () => {
     if (!dose) return
-    const who = { name: displayName, meal }
-    const input = { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' as const, proposed: true }
+    // Subir conserva el modo del batido puesto; uno nuevo sin elección posible acompaña a la comida.
+    const replacesMeal = low.upgrade && person.profile ? shakeReplaces(person.profile, meal, current) : false
+    const input = { date, meal, userId, foodId: dose.foodId, grams: dose.grams, kind: 'shake' as const, proposed: true, replacesMeal }
+    const who = { name: displayName, meal, self: mine }
     if (low.upgrade) additions.raiseShake(who, input, current, doseText(dose.grams))
     else additions.add(who, input, 'Batido')
   }
-  const shakeDetail = dose
+  const pickShake = (picked: { foodId: string; grams: number }, replacesMeal: boolean) =>
+    additions.add(
+      { name: displayName, meal, self: mine },
+      { date, meal, userId, foodId: picked.foodId, grams: picked.grams, kind: 'shake', proposed: true, replacesMeal },
+      'Batido',
+    )
+  const shakeDetail = swap
+    ? `Elige cómo tomar un batido para ${shakeReaches ? 'llegar' : 'acercarte'}`
+    : dose
     ? `${low.upgrade ? 'Subiendo el batido a' : 'Con un batido de'} ${doseText(dose.grams)} ${shakeResult}`
     : 'Cómo solucionarlo'
 
   return (
+    <Appear show>
     <div role="group" aria-label="Aviso de proteína" className="flex flex-col">
       <MealNoticeRow
         icon={Beef}
@@ -107,7 +124,7 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
         controls={panelId}
         onToggle={() => setOpen((value) => !value)}
         action={
-          dose && (
+          dose && !swap && (
             <Button
               type="button"
               variant="ghost"
@@ -128,13 +145,23 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
           )
         }
       />
+      {dose && swap && (
+        <ShakeChoiceButtons
+          choices={{ add: dose, swap }}
+          meal={meal}
+          prefersSwap={person.profile?.shakeReplacesMeal ?? false}
+          name={mine ? undefined : displayName}
+          disabled={additions.busy}
+          onPick={pickShake}
+        />
+      )}
       <div id={panelId} hidden={!open} className={cn(open && 'mb-2 flex flex-col gap-2 rounded-inner p-2.5 text-body', tinted ? 'bg-card' : 'bg-secondary')}>
         {open && (
           <>
             <p className="text-label font-normal tabular-nums text-muted-foreground">
               {forecast}. {self ? 'Tu' : 'Su'} objetivo es {formatDecimal(low.targetG, 0)}.
             </p>
-            {dose && (
+            {dose && !swap && (
               <p className="text-label font-normal tabular-nums text-muted-foreground">
                 El batido suma +{formatDecimal(low.addedG, 0)} g de proteína · {leftText(missingG - low.addedG).toLowerCase()}
               </p>
@@ -166,5 +193,6 @@ export function ProteinLowCard({ view, person, meal: cardMeal, confirmations, da
         </p>
       )}
     </div>
+    </Appear>
   )
 }

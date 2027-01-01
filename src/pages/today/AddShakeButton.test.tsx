@@ -6,9 +6,9 @@ import { AddShakeButton } from './AddedRows'
 import type { AdditionApi } from './useAdditions'
 import type { DayPerson } from './useDayPortions'
 
-const mocks = vi.hoisted(() => ({ low: vi.fn(), expected: vi.fn(), dose: vi.fn() }))
+const mocks = vi.hoisted(() => ({ low: vi.fn(), expected: vi.fn(), choices: vi.fn() }))
 vi.mock('@/lib/proteinForecast', () => ({ proteinLow: mocks.low, expectedProtein: mocks.expected }))
-vi.mock('@/lib/shakeDose', () => ({ shakeDoseFor: mocks.dose }))
+vi.mock('@/lib/shakeChoices', () => ({ shakeChoices: mocks.choices }))
 
 const TODAY = '2026-12-10'
 const view = { catalog: { foods: new Map([['f-whey', { id: 'f-whey', units: [] }]]) } } as unknown as DayView
@@ -22,7 +22,7 @@ const person = {
   portions: { meals: { snack: {} }, shake: null },
 } as unknown as DayPerson
 
-const api = (): AdditionApi => ({ busy: false, error: null, add: vi.fn(), raiseShake: vi.fn(), resize: vi.fn(), remove: vi.fn(), move: vi.fn() })
+const api = (): AdditionApi => ({ busy: false, error: null, add: vi.fn(), switchShake: vi.fn(), raiseShake: vi.fn(), resize: vi.fn(), remove: vi.fn(), move: vi.fn() })
 const setup = (additions = api()) =>
   render(
     <AddShakeButton view={view} person={person} meal="snack" confirmations={[]} date={TODAY} now={new Date(`${TODAY}T18:00:00`)} additions={additions} />,
@@ -31,7 +31,7 @@ const setup = (additions = api()) =>
 beforeEach(() => {
   mocks.low.mockReset().mockReturnValue(null)
   mocks.expected.mockReset().mockReturnValue(80)
-  mocks.dose.mockReset().mockReturnValue({ foodId: 'f-whey', grams: 30 })
+  mocks.choices.mockReset().mockReturnValue({ add: { foodId: 'f-whey', grams: 30 }, swap: null })
 })
 
 describe('AddShakeButton', () => {
@@ -56,20 +56,31 @@ describe('AddShakeButton', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('con el día corto, la dosis se pide para lo que falta', () => {
-    setup()
-    expect(screen.getByRole('button', { name: /Añadir batido/ })).toBeInTheDocument()
-    expect(mocks.dose).toHaveBeenCalledWith(person.profile, expect.anything(), 40)
+  it('si sustituir también vale, salen los dos botones y cada uno guarda su elección', async () => {
+    mocks.choices.mockReturnValue({ add: { foodId: 'f-whey', grams: 15 }, swap: { foodId: 'f-whey', grams: 30 } })
+    const additions = api()
+    setup(additions)
+    await userEvent.click(screen.getByRole('button', { name: 'Añadir batido de 15 g, con la merienda' }))
+    expect(additions.add).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ grams: 15, replacesMeal: false }), 'Batido')
+    await userEvent.click(screen.getByRole('button', { name: 'Sustituir por batido de 30 g, sin la merienda' }))
+    expect(additions.add).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ grams: 30, replacesMeal: true }), 'Batido')
+  })
+
+  it('con la preferencia de sustituir, esa opción va primero', () => {
+    mocks.choices.mockReturnValue({ add: { foodId: 'f-whey', grams: 15 }, swap: { foodId: 'f-whey', grams: 30 } })
+    const swapper = { ...person, profile: { ...person.profile, shakeReplacesMeal: true } } as DayPerson
+    render(<AddShakeButton view={view} person={swapper} meal="snack" confirmations={[]} date={TODAY} now={new Date(`${TODAY}T18:00:00`)} additions={api()} />)
+    expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(/^Sustituir/)
   })
 
   it('si ni la dosis propuesta llega, lo dice antes de pulsar', () => {
-    mocks.dose.mockReturnValue({ foodId: 'f-whey', grams: 50, protein: 28 })
+    mocks.choices.mockReturnValue({ add: { foodId: 'f-whey', grams: 50, protein: 28 }, swap: null })
     setup()
     expect(screen.getByText('Aun así faltarán 12 g de proteína')).toBeInTheDocument()
   })
 
   it('si la dosis llega, no dice nada', () => {
-    mocks.dose.mockReturnValue({ foodId: 'f-whey', grams: 50, protein: 40 })
+    mocks.choices.mockReturnValue({ add: { foodId: 'f-whey', grams: 50, protein: 40 }, swap: null })
     setup()
     expect(screen.queryByText(/Aun así faltarán/)).not.toBeInTheDocument()
   })

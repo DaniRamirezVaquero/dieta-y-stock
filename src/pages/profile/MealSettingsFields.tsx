@@ -15,6 +15,11 @@ const SHAKE_MEAL_OPTIONS: ReadonlyArray<{ value: ShakeMeal; label: string }> = [
   { value: 'snack', label: MEAL_LABEL.snack },
 ]
 
+const SHAKE_MODE_OPTIONS: ReadonlyArray<{ value: 'add' | 'swap'; label: string }> = [
+  { value: 'add', label: 'Además de la comida' },
+  { value: 'swap', label: 'En vez de la comida' },
+]
+
 type MealSettingsFieldsProps = {
   value: MealSettings
   onChange: (change: Partial<MealSettings>) => void
@@ -85,14 +90,16 @@ export function MealSettingsFields({ value, onChange, proteinFoods, foodsFailed 
               No se han podido cargar los alimentos. Vuelve a abrir el perfil para elegir otra proteína.
             </p>
           )}
-          <CheckboxRow
-            label="El batido sustituye a la comida"
-            checked={value.shakeReplacesMeal}
-            onChange={(shakeReplacesMeal) => onChange({ shakeReplacesMeal })}
+          <Segmented
+            label="Prefiero el batido"
+            showLabel
+            inPanel
+            options={SHAKE_MODE_OPTIONS}
+            value={value.shakeReplacesMeal ? 'swap' : 'add'}
+            onChange={(mode) => onChange({ shakeReplacesMeal: mode === 'swap' })}
           />
           <p className="-mt-2 text-label font-normal text-muted-foreground">
-            Los días con batido, la opción del plan de ese momento no se come: queda solo el batido y sus calorías se
-            reparten entre la comida y la cena.
+            Es lo que te propondremos primero. Cada día puedes elegir lo otro desde la comida, en Hoy.
           </p>
         </>
       )}

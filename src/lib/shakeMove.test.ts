@@ -51,7 +51,7 @@ describe('shakeMove', () => {
   it('el batido del plan pasa a la merienda sin fila que cambiar', () => {
     const person = daniel()
     const { grams } = person.portions!.shake!
-    expect(move(person)).toEqual({ from: 'mid_morning', to: 'snack', grams, foodId: FOODS.whey.id, addition: null })
+    expect(move(person)).toEqual({ from: 'mid_morning', to: 'snack', grams, foodId: FOODS.whey.id, replacesMeal: false, addition: null })
   })
 
   it('un batido añadido se mueve en los dos sentidos', () => {

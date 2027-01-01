@@ -1,6 +1,7 @@
+import { shakeReplaces } from '@/lib/dayPortions'
 import type { DayPerson, DayView } from '@/lib/dayView'
 import { eatingAtHome } from '@/lib/dayView'
-import { shakeGramsIn, shakeLogged } from '@/lib/mealAdditionsView'
+import { shakeGramsIn, shakeLogged, shakeAdditionOf } from '@/lib/mealAdditionsView'
 import { needsConfirmation } from '@/lib/pendingMeals'
 import { confirmationConsumption } from '@/lib/mealConfirm'
 import { consumptionProposal } from '@/lib/mealConsumption'
@@ -38,7 +39,7 @@ function withoutShake(view: DayView, person: DayPerson, meal: MealType, planned:
 // comida sustituida por el batido y para la creada por él (mejora 103), que también es solo el batido.
 function waitsForShake(view: DayView, person: DayPerson, meal: MealType, date: string): boolean {
   const { profile } = person
-  const onlyShake = profile?.shakeReplacesMeal || person.portions?.meals[meal]?.replacedByShake
+  const onlyShake = (profile && shakeReplaces(profile, meal, shakeAdditionOf(person))) || person.portions?.meals[meal]?.replacedByShake
   if (!profile?.shakeEnabled || !onlyShake || !shakeGramsIn(person, meal)) return false
   return !shakeLogged(person, view.confirmations.filter((confirmation) => confirmation.date === date))
 }

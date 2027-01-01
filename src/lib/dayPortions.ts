@@ -19,13 +19,13 @@ import { DEFAULT_STEP_G, roundPortion } from '@/lib/portionRounding'
 import { normalizeSearch } from '@/lib/text'
 import type { Profile, ShakeMeal } from '@/lib/profiles'
 import type { DailyTarget } from '@/lib/targets'
-import { SHAKE_NEEDED_G, shakeDoses, type ShakeDose } from '@/lib/shakeDose'
+import { SHAKE_COVERED_G, SHAKE_NEEDED_G, shakeDoses, type ShakeDose } from '@/lib/shakeDose'
 
 // no_main: ninguna comida tiene principal de ese macro; at_max: están en su tope; rounds: se agotaron las rondas de traspaso.
 export type ShortfallReason = 'no_main' | 'at_max' | 'rounds' | 'capped'
 // Batido añadido a mano (o subido de dosis). Al motor solo le dice que esa comida ya lleva batido: sus gramos no entran
 // en el reparto (si entrasen, bajarían las principales y añadirlo no subiría la proteína).
-export type ShakeAddition = { meal: MealType; foodId: string; grams: number }
+export type ShakeAddition = { meal: MealType; foodId: string; grams: number; replacesMeal?: boolean | null }
 export type PersonInput = {
   userId: string
   target: DailyTarget
@@ -101,8 +101,6 @@ export type Catalog = { foods: Map<string, Food>; dishes: Map<string, Dish> }
 
 // Por debajo de esto (g) no se avisa de que falta un macro: es ruido de redondeo.
 export const SHORTFALL_SHOW_G = 5
-// Con menos proteína sin cubrir que esto, el batido ya vale y no hace falta uno mayor.
-const SHAKE_COVERED_G = 5
 // Veces que se pasa a otras comidas lo que una no puede absorber.
 export const REDISTRIBUTION_ROUNDS = 2
 // Lo que no llega a esta cantidad (g) no merece pasarse a otra comida.
@@ -504,6 +502,14 @@ export const isShakeMeal = (meal: MealType): meal is ShakeMeal => meal === 'mid_
 export const shakeMealOf = (profile: Pick<Profile, 'shakeMeal'>, shakeAddition: Pick<ShakeAddition, 'meal'> | null | undefined): MealType =>
   shakeAddition?.meal ?? profile.shakeMeal
 
+// ¿El batido de esa comida la sustituye (issue 364)? Lo elegido en el batido añadido ahí y, si no hay elección, lo del
+// perfil; siempre solo a media mañana o en la merienda. Es la única que lo decide.
+export const shakeReplaces = (
+  profile: Pick<Profile, 'shakeReplacesMeal'>,
+  meal: MealType,
+  added?: Pick<ShakeAddition, 'meal' | 'replacesMeal'> | null,
+): boolean => isShakeMeal(meal) && ((added?.meal === meal ? added.replacesMeal : null) ?? profile.shakeReplacesMeal)
+
 // El batido solo vale si está activado, hay proteína elegida y la comida existe y no es libre.
 function shakeFor(profile: Profile, shakeMeal: MealType, composed: Composed[], catalog: Catalog): ShakeCandidate {
   const food = profile.shakeFoodId === null ? undefined : catalog.foods.get(profile.shakeFoodId)
@@ -653,10 +659,10 @@ export function computeDayPortions(
   const shakeMeal = profileMeal && !profileMeal.free ? shakeMealOf(person.profile, person.shakeAddition) : (fallback?.meal ?? person.profile.shakeMeal)
   const { doses, food, skipped } = shakeFor(person.profile, shakeMeal, dayComposed, catalog)
   // Un almuerzo o una cena no se sustituyen nunca: ahí el batido solo llega como remedio a la proteína baja.
-  const replaces = person.profile.shakeEnabled && person.profile.shakeReplacesMeal && isShakeMeal(shakeMeal)
+  const replaces = person.profile.shakeEnabled && shakeReplaces(person.profile, shakeMeal, person.shakeAddition)
   // La sustitución de la comida de un batido añadido a mano sí vale aunque no mueva el comodín.
   const addedMeal = person.shakeAddition?.meal
-  const replacesAdded = person.profile.shakeEnabled && person.profile.shakeReplacesMeal && addedMeal !== undefined && isShakeMeal(addedMeal)
+  const replacesAdded = person.profile.shakeEnabled && addedMeal !== undefined && shakeReplaces(person.profile, addedMeal, person.shakeAddition)
   const addedAt = replacesAdded ? mealWithAddedShake(person, addedMeal, composed, catalog) : null
   const evaluate = (shake: ShakePlan | null) => {
     // Cada candidato se evalúa ya con la comida sustituida: al quitarla cambia la proteína que falta. La comida

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(22);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -91,6 +91,11 @@ select is((select column_default from information_schema.columns where table_sch
   'false', 'lo añadido no es propuesto por defecto');
 select is((select is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'meal_additions' and column_name = 'proposed'),
   'NO', 'proposed no admite nulos');
+
+-- Issue 364: sustituir o acompañar, elegible por fila; null = manda el perfil
+select col_is_null('public', 'meal_additions', 'replaces_meal', 'replaces_meal admite nulos');
+select col_hasnt_default('public', 'meal_additions', 'replaces_meal', 'replaces_meal no tiene valor por defecto');
+select ok(has_column_privilege('authenticated', 'public.meal_additions', 'replaces_meal', 'update'), 'se puede cambiar de idea');
 
 select * from finish();
 rollback;

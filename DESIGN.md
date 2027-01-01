@@ -332,6 +332,8 @@ Un solo esqueleto para todas las tarjetas de «Hoy»: línea de hora, título y 
 
 **Elegir por persona en «Plan»:** la elección de la tarjeta es de la casa; «Distinta para cada uno» (botón fantasma) la rotula «Para la casa» y abre debajo un panel tintado por persona (punto y nombre en su color, sus radios a lo ancho). Van apilados, como en «Hoy»: los nombres de las opciones no caben en media pantalla. «Igual para los dos» lo cierra. Al abrir, el foco va a la opción de la primera persona; al cerrar, vuelve al botón.
 
+**Añadir o sustituir (#364):** cuando las dos formas valen, el aviso (y el panel, si no hay aviso) lleva dos botones iguales a lo ancho, siempre a la vista: «Añadir · 15 g» / «con la merienda» y «Sustituir · 30 g» / «sin la merienda» (≥ 56px, `rounded-control`, título 14px 650 y segunda línea en Label). La preferida del perfil va primero, con borde `primary` de 2px y título `primary`; la otra, borde `field-border` de 1px. Al guardar, todo a la vez y sin bloquear toques (`ease-enter`): el aviso se recoge (220ms), la fila del batido se abre (300ms), el vaso se llena una vez (`primary` al 45 %, 420ms), las kcal y la dosis cuentan (300ms), los alimentos sustituidos se recogen y el título cruza. La primera carga no anima nada; con «reducir movimiento», solo el fundido.
+
 **El batido se ofrece una vez:** si la tarjeta ya lleva el aviso de proteína baja con su botón, el panel de esa persona no repite «Batido». En el panel el botón es texto albahaca con `Plus` («Batido · 25 g»), corto y claro. En la fila de lo añadido, la cantidad queda a la derecha y «Batido» nunca se parte. En una tarjeta terminada (teñida), los paneles por persona y las etiquetas pasan a `surface` para no fundirse con ella.
 
 ### Cómo repartirlo (ficha de cocina, issue 365)

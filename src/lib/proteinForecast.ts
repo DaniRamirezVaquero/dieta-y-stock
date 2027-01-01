@@ -1,6 +1,6 @@
-import { SHORTFALL_SHOW_G } from '@/lib/dayPortions'
+import { SHORTFALL_SHOW_G, shakeReplaces } from '@/lib/dayPortions'
 import { projectedDay } from '@/lib/dayProjection'
-import { isNoPlanDay, type DayPerson, type DayView } from '@/lib/dayView'
+import { isNoPlanDay, withShake, type DayPerson, type DayView } from '@/lib/dayView'
 import { MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import { eatenOn } from '@/lib/freeMealIntake'
 import { shakeAdditionOf, shakeGramsIn, shakeLogged, unmarkedShake } from '@/lib/mealAdditionsView'
@@ -11,7 +11,8 @@ import { macrosOfGrams, ZERO_MACROS } from '@/lib/nutrition'
 import { hasLog } from '@/lib/pendingMeals'
 import { proteinSuggestions } from '@/lib/proteinSuggestions'
 import { belowProteinTarget } from '@/lib/targetTolerance'
-import { SHAKE_NEEDED_G, shakeDoseFor, type ShakeDose } from '@/lib/shakeDose'
+import { hasPlanShake, shakeChoices } from '@/lib/shakeChoices'
+import { addShakeDose, SHAKE_NEEDED_G, shakeDoseFor, type ShakeDose } from '@/lib/shakeDose'
 
 export type ProteinForecast = { eatenG: number; pendingG: number; forecastG: number; pending: MealType[] }
 export type ProteinLow = {
@@ -23,6 +24,8 @@ export type ProteinLow = {
   // Dosis TOTAL del batido propuesto; null si no se propone batido (falta muy poco, o el del plan ya está en el máximo
   // o ya pasó).
   dose: ShakeDose | null
+  // Issue 364: el batido que sustituiría a la comida, si llega a cubrir el día. `dose` es entonces el que la acompaña.
+  swap?: ShakeDose | null
   // true = sube el batido que ya llevaba el plan (el comodín o uno añadido) en lugar de poner uno nuevo.
   upgrade: boolean
   // Lo que falta aun con esa dosis (≥ 0).
@@ -129,8 +132,10 @@ export function proteinLow(
     const meal = skipped ? forecast.pending[0] : forecast.pending.includes(profile.shakeMeal) ? profile.shakeMeal : after[0]
     if (!meal) return null
     if (Math.round(missing) < SHAKE_NEEDED_G) return withoutShake(view, person, confirmations, date, { ...base, meal }, missing)
-    const dose = shakeDoseFor(profile, food, missing)
-    return dose ? { ...base, meal, dose, upgrade: false, missingAfterShakeG: Math.max(0, missing - dose.protein), addedG: dose.protein } : null
+    const choices = shakeChoices(view, person, meal, confirmations, date)
+    if (!choices) return null
+    const { add: dose, swap } = choices
+    return { ...base, meal, dose, swap, upgrade: false, missingAfterShakeG: Math.max(0, missing - dose.protein), addedG: dose.protein }
   }
 
   // Con batido en el plan solo se sube, y solo mientras su comida siga pendiente.
@@ -147,41 +152,36 @@ export function proteinLow(
   return { ...base, meal, dose, upgrade: true, missingAfterShakeG: Math.max(0, missing - addedG), addedG }
 }
 
-// Mejora 81: lo que faltaría de proteína si se quitara el batido añadido (el motor pondría su comodín, si lo hay). Es una
-// estimación sobre la previsión actual; null sin objetivo o sin alimento de batido, 0 si seguiría llegando.
-export function missingWithoutAddedShake(
-  view: DayView,
-  person: DayPerson,
-  confirmations: MealConfirmation[],
-  date: string,
-  addition: Pick<MealAddition, 'foodId' | 'grams'>,
-): number | null {
+// Mejora 81: lo que faltaría de proteína si se quitara el batido añadido (el motor pondría su comodín, si lo hay, y
+// vuelve la comida que sustituyera). null sin objetivo, 0 si seguiría llegando.
+export function missingWithoutAddedShake(view: DayView, person: DayPerson, confirmations: MealConfirmation[], date: string): number | null {
   if (person.status.status !== 'ready') return null
-  const expected = expectedProtein(view, confirmations, date, person.member.userId)
-  const food = view.catalog.foods.get(addition.foodId)
-  if (expected === null || !food) return null
-  const left = person.portions?.shakeWithoutAddition
-  const leftProtein = left ? macrosOfGrams(view.catalog.foods.get(left.foodId) ?? food, left.grams).protein : 0
-  const after = expected - macrosOfGrams(food, addition.grams).protein + leftProtein
+  const after = projectedDay(view, withShake(view, person, null), confirmations, date).protein
   return Math.max(0, person.status.target.proteinG - after)
 }
 
-// Mejora 80: la dosis que la propuesta daría ahora para un batido añadido desde ella (total, no lo que falta por encima).
-// null si la dosis ya es la que toca (o no hay objetivo, comida ni alimento); `grams: null` si ya no hace falta batido.
+// Mejora 80: la dosis que la propuesta daría ahora para un batido añadido desde ella (total, no lo que falta por encima),
+// en su mismo modo. null si la dosis ya es la que toca (o no hay objetivo, comida ni alimento); `grams: null` si ya no
+// hace falta batido.
 export function recalculatedDose(
   view: DayView,
   person: DayPerson,
   confirmations: MealConfirmation[],
   date: string,
-  addition: Pick<MealAddition, 'foodId' | 'grams'>,
+  addition: Pick<MealAddition, 'meal' | 'foodId' | 'grams' | 'replacesMeal'>,
 ): { grams: number | null } | null {
   const { profile } = person
   if (!profile || person.status.status !== 'ready') return null
   const expected = expectedProtein(view, confirmations, date, person.member.userId)
   const food = view.catalog.foods.get(addition.foodId)
   if (expected === null || !food) return null
+  const plan = hasPlanShake(person)
+  if (!plan && shakeReplaces(profile, addition.meal, addition)) {
+    const swap = shakeChoices(view, person, addition.meal, confirmations, date)?.swap
+    return swap && swap.grams !== addition.grams ? { grams: swap.grams } : null
+  }
   const needed = person.status.target.proteinG - (expected - macrosOfGrams(food, addition.grams).protein)
   if (Math.round(needed) < SHAKE_NEEDED_G) return { grams: null }
-  const dose = shakeDoseFor(profile, food, needed)
+  const dose = plan ? shakeDoseFor(profile, food, needed) : addShakeDose(profile, food, needed)
   return dose && dose.grams !== addition.grams ? { grams: dose.grams } : null
 }

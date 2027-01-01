@@ -430,6 +430,7 @@ export function MealCard({
                 now={now}
                 additions={additions}
                 tinted={finished}
+                mine={mine}
               />
             ))}
             {unmarked}

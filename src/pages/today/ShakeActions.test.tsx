@@ -31,7 +31,7 @@ const api = (extra: Partial<AdditionApi> = {}): AdditionApi => ({
   busy: false,
   error: null,
   add: vi.fn(),
-  raiseShake: vi.fn(),
+  switchShake: vi.fn(), raiseShake: vi.fn(),
   resize: vi.fn(),
   remove: vi.fn(),
   move: vi.fn(),

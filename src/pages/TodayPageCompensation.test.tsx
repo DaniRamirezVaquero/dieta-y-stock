@@ -138,7 +138,7 @@ describe('TodayPage · aligerar un exceso', () => {
     expect(compensation.meals.find((meal) => meal.meal === 'snack')?.dropped).toBe(true)
     setup(data)
     const card = (await screen.findByText('Quitada')).closest('article')!
-    expect(within(card).getByText('Yogur')).toHaveClass('line-through')
+    expect(within(card).getByText('Yogur').closest('h2')).toHaveClass('line-through')
     expect(card).not.toHaveTextContent('He comido esto')
     expect(screen.getByText(/kcal sin compensar/)).toBeInTheDocument()
     await userEvent.click(within(card).getByRole('button', { name: /Merienda/ }))

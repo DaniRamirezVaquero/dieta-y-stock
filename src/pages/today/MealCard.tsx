@@ -1,6 +1,8 @@
 import { CookingPot } from 'lucide-react'
 import { useImperativeHandle, useRef, type Ref } from 'react'
 import { Link } from 'react-router'
+import { Appear } from '@/components/Appear'
+import { SwapContent } from '@/components/SwapContent'
 import { useHeightTransition } from '@/components/useHeightTransition'
 import { Button } from '@/components/ui/button'
 import { MEAL_LABEL } from '@/lib/dietLabels'
@@ -324,7 +326,9 @@ export function MealCard({
     >
       {celebrating && celebrating.phase !== 'arrive' && stamped && <ConfirmLid />}
       {stamped && <span className="sr-only">Confirmada</span>}
+      {/* Con la clave, al pasar de «Mi día» a «Casa» el título no se anima. */}
       <MealToggle
+        key={scope}
         expanded={open}
         label={label}
         isNow={isNow}
@@ -360,7 +364,11 @@ export function MealCard({
       {open && (
         <div id={bodyId} className="flex flex-col gap-2.5">
           {switching && <MealSwitch {...switching} />}
-          {fixedList.length > 0 && <p className="text-body">{fixedList.join(' · ')}</p>}
+          <Appear show={fixedList.length > 0} slow className="-mt-2.5" innerClassName="pt-2.5">
+            <SwapContent swapKey={fixedList.join(' · ')}>
+              <p className="text-body break-words">{fixedList.join(' · ')}</p>
+            </SwapContent>
+          </Appear>
           {entry.isFree ? (
             <>
               {!finished && (
@@ -396,7 +404,11 @@ export function MealCard({
               ))}
             </div>
           )}
-          {scalable && <FixedSummary lines={fixed} />}
+          {scalable && (
+            <SwapContent swapKey={fixed.map(sharedFixedText).join(' · ')}>
+              <FixedSummary lines={fixed} />
+            </SwapContent>
+          )}
           {hasDish && !finished && (
             <Button asChild variant="outline" className="w-full">
               <Link to={cookingCardPath(date, entry.meal, scope)}>

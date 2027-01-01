@@ -2,6 +2,7 @@ import { Check, Pencil, TriangleAlert } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { Appear } from '@/components/Appear'
+import { AppearList } from '@/components/AppearList'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { MISSING_TEXT } from '@/components/TargetSummary'
 import { backFrom } from '@/components/useBackTarget'
@@ -78,10 +79,13 @@ const isNotEaten = (status: string | undefined): status is keyof typeof NOT_EATE
 const Muted = ({ children }: { children: string }) => <p className="text-body text-muted-foreground">{children}</p>
 
 function MacrosLine({ macros }: { macros: Macros }) {
+  const protein = useCountUp(macros.protein, { fromZero: false, ms: 300 })
+  const carbs = useCountUp(macros.carbs, { fromZero: false, ms: 300 })
+  const fat = useCountUp(macros.fat, { fromZero: false, ms: 300 })
   const parts: ReadonlyArray<[string, string, number]> = [
-    ['P', 'proteína', macros.protein],
-    ['H', 'hidratos', macros.carbs],
-    ['G', 'grasa', macros.fat],
+    ['P', 'proteína', protein],
+    ['H', 'hidratos', carbs],
+    ['G', 'grasa', fat],
   ]
   return (
     <p className="flex gap-x-1.5 text-label font-normal whitespace-nowrap tabular-nums text-muted-foreground">
@@ -100,13 +104,31 @@ function MacrosLine({ macros }: { macros: Macros }) {
   )
 }
 
+// Por alimento y no por ingrediente: el que está en los dos platos no se vuelve a montar al cambiar (issue 460).
+function rowKeys(mains: MainPortion[]): Array<[string, MainPortion]> {
+  const seen = new Map<string, number>()
+  return mains.map((main) => {
+    const count = seen.get(main.foodId) ?? 0
+    seen.set(main.foodId, count + 1)
+    return [count === 0 ? main.foodId : `${main.foodId}#${count}`, main]
+  })
+}
+
+// Una cantidad que cuenta hasta la nueva cuando cambia; mientras cuenta, en pasos enteros (o de cuartos).
+function useCounted(value: number, step: number): number {
+  const counted = useCountUp(value, { fromZero: false, ms: 300 })
+  return counted === value ? value : Math.round(counted / step) * step
+}
+
 // Con la comida confirmada, la cantidad que se comió de verdad (`detail.mains`); si difiere del plan, se marca con un
 // lápiz y el plan queda en el título y para lectores de pantalla.
 // `before`: los gramos de antes de aligerar, solo los de quien mira.
 function MainRow({ main, eaten, before }: { main: MainPortion; eaten?: number; before?: number }) {
   const changed = eaten !== undefined && Math.abs(eaten - main.grams) >= 0.05
-  const units = changed && main.units !== null && main.grams > 0 ? (main.units * eaten) / main.grams : main.units
-  const grams = changed ? eaten : main.grams
+  const targetUnits = changed && main.units !== null && main.grams > 0 ? (main.units * eaten) / main.grams : main.units
+  const grams = useCounted(changed ? eaten : main.grams, 1)
+  const countedUnits = useCounted(targetUnits ?? 0, 0.25)
+  const units = targetUnits === null ? null : countedUnits
   const was = before !== undefined && before > main.grams ? before : undefined
   const wasUnits = was !== undefined && main.units !== null && main.grams > 0 ? (main.units * was) / main.grams : null
   return (
@@ -357,9 +379,14 @@ export function MealPanel({ entry, dayPerson, context, dish, fixed, paired }: Pa
         {/* Sustituida por el batido, los alimentos se recogen a la vez que entra él. */}
         <Appear show={(meal?.mains.length ?? 0) > 0} className="py-0!">
           <PanelLines>
-            {meal?.mains.map((main) => (
-              <MainRow key={main.ingredientId} main={main} eaten={eaten?.[main.ingredientId]} before={before?.get(lineKeyOf(main))} />
-            ))}
+            <AppearList
+              className="py-0!"
+              innerClassName="py-[5px]"
+              items={rowKeys(meal?.mains ?? []).map(([key, main]) => ({
+                key,
+                node: <MainRow main={main} eaten={eaten?.[main.ingredientId]} before={before?.get(lineKeyOf(main))} />,
+              }))}
+            />
           </PanelLines>
         </Appear>
         {meal && macros && shakeSlot}

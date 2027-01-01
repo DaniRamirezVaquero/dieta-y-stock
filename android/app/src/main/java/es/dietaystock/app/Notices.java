@@ -1,6 +1,7 @@
 package es.dietaystock.app;
 
 import android.annotation.SuppressLint;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -8,8 +9,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.service.notification.StatusBarNotification;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
+import java.util.ArrayList;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -30,6 +35,10 @@ final class Notices {
     /** Aviso que se retira al abrir la app desde uno de sus botones. */
     static final String EXTRA_CANCEL_TAG = "cancelTag";
 
+    /** Grupo de todos los avisos: sin cabecera propia, Android pone la suya con un icono genérico. */
+    private static final String GROUP = "es.dietaystock.app.NOTICES";
+    private static final String SUMMARY_TAG = "taper-grupo";
+
     private Notices() {}
 
     static Bundle toBundle(java.util.Map<String, String> data) {
@@ -39,7 +48,10 @@ final class Notices {
     }
 
     static void cancel(Context context, String tag) {
-        NotificationManagerCompat.from(context).cancel(tag, 0);
+        NotificationManagerCompat manager = NotificationManagerCompat.from(context);
+        manager.cancel(tag, 0);
+        // Sin avisos debajo, la cabecera se quedaría sola.
+        if (groupedExcept(context, tag).isEmpty()) manager.cancel(SUMMARY_TAG, 0);
     }
 
     static void handle(Context context, Bundle data, boolean alert) {
@@ -88,6 +100,7 @@ final class Notices {
     private static NotificationCompat.Builder base(Context context, String channel, String color) {
         ensureChannel(context, channel);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channel)
+            .setGroup(GROUP)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
         try {
@@ -190,7 +203,50 @@ final class Notices {
     @SuppressLint("MissingPermission")
     private static void notify(Context context, String tag, NotificationCompat.Builder builder) {
         NotificationManagerCompat manager = NotificationManagerCompat.from(context);
-        if (manager.areNotificationsEnabled()) manager.notify(tag, 0, builder.build());
+        if (!manager.areNotificationsEnabled()) return;
+        Notification notification = builder.build();
+        manager.notify(tag, 0, notification);
+        updateSummary(context, tag, notification.getTimeoutAfter());
+    }
+
+    /**
+     * Cabecera del grupo con el icono de Táper. Solo hace falta con dos avisos o más, y nunca suena. Si todos los de
+     * debajo caducan, caduca con el último: el sistema no la retira sola.
+     */
+    @SuppressLint("MissingPermission")
+    private static void updateSummary(Context context, String tag, long timeout) {
+        List<StatusBarNotification> others = groupedExcept(context, tag);
+        if (others.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        long longest = timeout;
+        for (StatusBarNotification other : others) {
+            long after = other.getNotification().getTimeoutAfter();
+            // 0 es «no caduca».
+            if (longest == 0 || after == 0) longest = 0;
+            else longest = Math.max(longest, other.getPostTime() + after - now);
+        }
+        ensureChannel(context, "avisos");
+        NotificationCompat.Builder summary = new NotificationCompat.Builder(context, "avisos")
+            .setSmallIcon(R.drawable.ic_stat_taper)
+            .setColor(ContextCompat.getColor(context, R.color.aviso_color))
+            .setGroup(GROUP)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setOnlyAlertOnce(true);
+        if (longest > 0) summary.setTimeoutAfter(longest);
+        NotificationManagerCompat.from(context).notify(SUMMARY_TAG, 0, summary.build());
+    }
+
+    /** Avisos del grupo que hay en la barra, sin la cabecera ni el del tag dado (puede que aún no figure o siga). */
+    private static List<StatusBarNotification> groupedExcept(Context context, String tag) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        List<StatusBarNotification> grouped = new ArrayList<>();
+        for (StatusBarNotification active : manager.getActiveNotifications()) {
+            Notification notification = active.getNotification();
+            boolean summary = (notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
+            if (!summary && GROUP.equals(notification.getGroup()) && !tag.equals(active.getTag())) grouped.add(active);
+        }
+        return grouped;
     }
 
     private static long parseLong(String value) {

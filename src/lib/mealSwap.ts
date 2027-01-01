@@ -1,6 +1,6 @@
 import type { Food } from '@/lib/foods'
 import type { IngredientRole } from '@/lib/catalogLabels'
-import { MAX_GRAMS } from '@/lib/mealConsumption'
+import { PERSON_MAX_GRAMS } from '@/lib/amountLimits'
 import { gramsOf, macrosOfGrams } from '@/lib/nutrition'
 
 export type SwapMacro = 'carbs' | 'protein' | 'kcal'
@@ -21,7 +21,7 @@ export function equivalentGrams({ from, grams, to, macro }: {
   const target = macrosOfGrams(from, grams)[macro]
   const raw = gramsOf(target * 100 / to[macro], null)
   const step = to.portionStepG !== null && to.portionStepG > 0 ? to.portionStepG : 5
-  return Math.min(MAX_GRAMS, Math.max(step, Math.round(raw / step) * step))
+  return Math.min(PERSON_MAX_GRAMS, Math.max(step, Math.round(raw / step) * step))
 }
 
 export function compensation({ planned, eaten, from, to, macro }: {

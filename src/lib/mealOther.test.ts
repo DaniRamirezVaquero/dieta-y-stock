@@ -208,10 +208,11 @@ describe('validación', () => {
   const pollo: OtherItem = { key: 'a', kind: 'food', foodId: FOODS.pollo.id, grams: 150 }
   const sobras: OtherItem = { key: 'b', kind: 'leftover', dishId: LENTEJAS_CON_POLLO.id, servings: 1 }
 
-  it('los gramos van de 0 a 100000 y las raciones son enteras de 0 a 100', () => {
+  it('los gramos van de 0 a 5000 y las raciones son enteras de 0 a 100', () => {
     expect(invalidOtherKeys([pollo, sobras]).size).toBe(0)
+    expect(invalidOtherKeys([{ ...pollo, grams: 5000 }]).size).toBe(0)
     expect([...invalidOtherKeys([{ ...pollo, grams: -1 }])]).toEqual(['a'])
-    expect([...invalidOtherKeys([{ ...pollo, grams: 100001 }])]).toEqual(['a'])
+    expect([...invalidOtherKeys([{ ...pollo, grams: 5001 }])]).toEqual(['a'])
     expect([...invalidOtherKeys([{ ...sobras, servings: 1.5 }])]).toEqual(['b'])
     expect([...invalidOtherKeys([{ ...sobras, servings: 101 }])]).toEqual(['b'])
   })

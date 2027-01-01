@@ -5,12 +5,13 @@ import { Button } from '@/components/ui/button'
 import { GRAMS_UNIT, type UnitChoice } from '@/lib/amountUnits'
 import { isByEye, type Food } from '@/lib/foods'
 import { formatDecimal } from '@/lib/decimal'
-import { fieldUnit, gramsFromText, unitLabel, type FieldUnit } from '@/lib/mealUnits'
-import { MAX_GRAMS } from '@/lib/mealConsumption'
+import { fieldUnit, gramsFromText, personGrams, unitLabel, type FieldUnit } from '@/lib/mealUnits'
+import { PERSON_MAX_GRAMS } from '@/lib/amountLimits'
 import { fieldMaximum, proposedText, unitWord, writtenGrams, type MainField } from '@/lib/mealMains'
 import { cn } from '@/lib/utils'
 import { lowerFirst } from '@/lib/foodExclusionsView'
 import { AmountField } from './AmountField'
+import { BigAmountNote } from './BigAmountNote'
 import { FruitChips, type FruitChoices } from './FruitChips'
 import { RemovedNote, RowButtons, useRestoreFocus, type RowEdit } from './RowActions'
 import type { MainError } from './useMains'
@@ -193,6 +194,7 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
           De 0 a {formatDecimal(maximum, 0)} {unitWord(field, maximum).toLowerCase()}.
         </span>
       )}
+      <BigAmountNote grams={grams} />
     </li>
   )
 }
@@ -318,7 +320,7 @@ function LooseRowView({ item, name }: { item: LooseRow; name: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
   useRestoreFocus(item.edit.removed, inputRef)
   const label = `${item.name} · ${name}`
-  const grams = gramsFromText(item.text, item.unit)
+  const grams = personGrams(item.text, item.unit)
   const count = item.unit && grams !== null ? grams / item.unit.grams : 0
   const shown = useShownUnit({ food: item.food, base: item.unit, text: item.text, onText: item.onText })
   if (item.edit.removed) {
@@ -355,9 +357,10 @@ function LooseRowView({ item, name }: { item: LooseRow; name: string }) {
       )}
       {item.invalid && (
         <span id={errorId} className="text-label font-normal text-destructive">
-          De 0 a {formatDecimal(MAX_GRAMS, 0)} g.
+          De 0 a {formatDecimal(PERSON_MAX_GRAMS, 0)} g.
         </span>
       )}
+      <BigAmountNote grams={grams} />
     </li>
   )
 }
@@ -398,8 +401,9 @@ function AddedRowView({ item, name, finished }: { item: AddedRow; name: string; 
         </span>
       )}
       {item.invalid && (
-        <span className="text-label font-normal text-destructive">De 0 a {formatDecimal(MAX_GRAMS, 0)} g.</span>
+        <span className="text-label font-normal text-destructive">De 0 a {formatDecimal(PERSON_MAX_GRAMS, 0)} g.</span>
       )}
+      <BigAmountNote grams={personGrams(item.text, null)} />
     </li>
   )
 }
@@ -407,7 +411,7 @@ function AddedRowView({ item, name, finished }: { item: AddedRow; name: string; 
 function EyeRowView({ item, name, byEye }: { item: EyeRow; name: string; byEye: boolean }) {
   const id = useId()
   const byEyeId = `${id}-eye`
-  const grams = gramsFromText(item.text, item.unit)
+  const grams = personGrams(item.text, item.unit)
   const count = item.unit && grams !== null ? grams / item.unit.grams : 0
   const eyeUnit: UnitChoice = item.unit ? { key: 'eye-unit', label: unitLabel(item.unit, count), grams: item.unit.grams } : GRAMS_UNIT
   if (item.edit?.removed) {
@@ -439,7 +443,8 @@ function EyeRowView({ item, name, byEye }: { item: EyeRow; name: string; byEye: 
         />
       </div>
       {item.fruit && <FruitChips choices={item.fruit} label={`${item.name} · ${name}`} />}
-      {item.invalid && <span className="text-label font-normal text-destructive">De 0 a {formatDecimal(MAX_GRAMS, 0)} g.</span>}
+      {item.invalid && <span className="text-label font-normal text-destructive">De 0 a {formatDecimal(PERSON_MAX_GRAMS, 0)} g.</span>}
+      <BigAmountNote grams={grams} />
     </li>
   )
 }

@@ -1,7 +1,8 @@
 import type { Catalog, MealPortion } from '@/lib/dayPortions'
 import { isByEye } from '@/lib/foods'
-import { MAX_GRAMS, type ProposalLine } from '@/lib/mealConsumption'
-import { amountText, fieldUnit, gramsFromText, unitLabel, type FieldUnit } from '@/lib/mealUnits'
+import { PERSON_MAX_GRAMS } from '@/lib/amountLimits'
+import type { ProposalLine } from '@/lib/mealConsumption'
+import { amountText, fieldUnit, personGrams, unitLabel, type FieldUnit } from '@/lib/mealUnits'
 
 // Las principales de una persona al confirmar: lo propuesto, lo que escribe y con qué línea de stock sale.
 
@@ -63,12 +64,12 @@ export const proposedText = (field: MainField): string =>
 
 // El máximo que admite el campo, en su unidad.
 export const fieldMaximum = (field: MainField): number =>
-  field.unit ? Math.floor(MAX_GRAMS / field.unit.grams) : MAX_GRAMS
+  field.unit ? Math.floor(PERSON_MAX_GRAMS / field.unit.grams) : PERSON_MAX_GRAMS
 
 // Los gramos de lo escrito en el campo (sin escribir nada, lo propuesto); null si no vale.
 export function writtenGrams(field: MainField, text: string | undefined): number | null {
   if (text === undefined) return field.grams
-  return gramsFromText(text, field.unit)
+  return personGrams(text, field.unit)
 }
 
 const isChanged = (field: MainField, grams: number) => Math.abs(grams - field.grams) > SAME_GRAMS

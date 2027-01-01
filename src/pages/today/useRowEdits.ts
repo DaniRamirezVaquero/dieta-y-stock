@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { parseDecimal } from '@/lib/decimal'
 import type { AddedItem } from '@/lib/mealDetail'
-import { MAX_GRAMS } from '@/lib/mealConsumption'
+import { PERSON_MAX_GRAMS } from '@/lib/amountLimits'
 import { formatNumber } from '@/lib/nutrition'
 
 
@@ -23,7 +23,7 @@ export function useRowEdits({ removed: initialRemoved = [], added: initialAdded 
   // Los gramos escritos; null si no valen.
   const gramsOf = (item: AddedItem): number | null => {
     const value = parseDecimal(textOf(item))
-    return value === null || value < 0 || value > MAX_GRAMS ? null : value
+    return value === null || value < 0 || value > PERSON_MAX_GRAMS ? null : value
   }
 
   return {

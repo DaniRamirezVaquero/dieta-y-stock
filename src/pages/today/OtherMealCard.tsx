@@ -27,7 +27,8 @@ type Props = {
   applied: OtherItem[]
   // Lo que se está escribiendo en cada cantidad (por clave).
   texts: Record<string, string>
-  kcal: number
+  // null con una cantidad mal escrita.
+  kcal: number | null
   error: OtherError | null
   removed: Removed | null
   // Lo que ofrece el buscador: alimentos por grupo y, como extras, sobras y platos.
@@ -151,7 +152,7 @@ export function OtherMealCard(props: Props) {
           {!single && <span aria-hidden className={cn('mt-[5px] size-2.5 shrink-0 rounded-full', DOT_COLOR[person.person])} />}
           {single ? '¿Qué comiste?' : `Qué comió ${name}`}
         </CardTitle>
-        {items.length > 0 && (
+        {items.length > 0 && kcal !== null && (
           <span className="text-body tabular-nums text-muted-foreground">{`≈ ${formatDecimal(kcal, 0)} kcal`}</span>
         )}
       </div>

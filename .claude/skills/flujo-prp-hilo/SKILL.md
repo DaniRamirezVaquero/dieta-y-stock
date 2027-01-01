@@ -33,7 +33,7 @@ En N2 y N3, antes de tocar código, escribe un plan corto como comentario de la 
 
 ## 4. Validación
 
-Local y solo de lo tocado, como dice la sección «CI» del `CLAUDE.md`. La suite completa, pgTAP y E2E los ejecuta el CI de la PR: espera a que esté en verde y arregla solo lo que falle. Lo que no se pueda ejecutar se dice tal cual, no se da por bueno. Después, `/code-review high` y se aplica lo que se sostenga, con un test por cada arreglo de lógica.
+Local y solo de lo tocado, como dice la sección «CI» del `CLAUDE.md`. La suite completa, pgTAP y E2E los ejecuta el CI de la PR: espera a que esté en verde y arregla solo lo que falle. Lo que no se pueda ejecutar se dice tal cual, no se da por bueno. Después, `/code-review high` y se aplica lo que se sostenga, con un test por cada arreglo de lógica. Si cambia la UI, pasa además la comprobación de `.claude/rules/break-ui.md` (datos incómodos): un caso que rompa lo que cambia se arregla antes de marcar la PR como lista.
 
 ## 5. PR y mensaje final
 

@@ -12,6 +12,7 @@ import { mealTimeOf } from '@/lib/mealSchedule'
 import { addMacros, ZERO_MACROS } from '@/lib/nutrition'
 import { fetchDayData, type DayData } from '@/lib/today'
 import { dataOf, macrosOut, ownerIn, round, type Owner } from '../shared'
+import { extrasOut } from './extraList'
 import { kitchenOut } from './kitchen'
 import { logOf, logOut } from './log'
 
@@ -79,6 +80,7 @@ export function dayOut(data: DayData, date: string, owner: Owner, now: Date) {
     planificado: ready ? macrosOut(noPlan ? ZERO_MACROS : planned) : null,
     comido_hasta_ahora: macrosOut(eatenOn(view, confirmations, date, now, owner.userId)),
     prevision_fin_del_dia: ready ? macrosOut(projectedDay(view, person, confirmations, date)) : null,
+    ...(view.extraMeals?.length ? { comidas_puntuales: extrasOut(view, owner) } : {}),
     comidas: person.menu.map((entry): DayMealOut => {
       const away = person.awayMeals.includes(entry.meal)
       const log = logOf(confirmations, date, entry.meal, owner.userId)

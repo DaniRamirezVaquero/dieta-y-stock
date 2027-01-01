@@ -5,17 +5,18 @@ import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { todayISO } from '@/lib/dates'
 import { formatDecimal } from '@/lib/decimal'
 import { SHORTFALL_SHOW_G } from '@/lib/dayPortions'
-import { isShakeMeal, type Catalog } from '@/lib/dayPortions'
+import type { Catalog } from '@/lib/dayPortions'
 import type { DayView } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import type { Food } from '@/lib/foods'
 import { roundToQuarter } from '@/lib/fractions'
-import { additionsOf, hasShakeOn } from '@/lib/mealAdditionsView'
+import { additionsOf } from '@/lib/mealAdditionsView'
 import type { MealAddition } from '@/lib/mealAdditions'
 import type { AddedItem } from '@/lib/mealDetail'
 import type { MealConfirmation } from '@/lib/mealLogs'
 import { expectedProtein, proteinLow } from '@/lib/proteinForecast'
 import { shakeChoices } from '@/lib/shakeChoices'
+import { canAddShake } from '@/lib/shakeOffers'
 import { belowProteinTarget } from '@/lib/targetTolerance'
 import { Quantity } from './Quantity'
 import { ShakeChoiceButtons } from './ShakeChoiceButtons'
@@ -145,17 +146,6 @@ type ButtonProps = {
   now: Date
   additions: AdditionApi
   mine?: boolean
-}
-
-// ¿Se puede añadir un batido a esta comida? Solo a media mañana o a la merienda (fase 46), con el batido activado, sin
-// otro ya hoy y con la comida aún por hacer en casa.
-function canAddShake(view: DayView, person: DayPerson, meal: MealType, confirmations: MealConfirmation[], date: string): boolean {
-  const { profile } = person
-  const entry = person.menu.find((item) => item.meal === meal)
-  if (!isShakeMeal(meal) || !profile?.shakeEnabled || !profile.shakeFoodId || !entry || entry.isFree || entry.option === null) return false
-  const pending = !person.awayMeals.includes(meal) && !confirmations.some((item) => item.date === date && item.meal === meal && item.logs.some((log) => log.userId === person.member.userId))
-  const hasMeals = person.portions?.meals[meal] !== undefined
-  return pending && hasMeals && !hasShakeOn(person, confirmations) && view.catalog.foods.has(profile.shakeFoodId)
 }
 
 // «Añadir batido» (fase 36 C): solo si el día no llega al objetivo de proteína (ofrecido de más se lee como

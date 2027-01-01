@@ -60,6 +60,7 @@ const TOOLS = [
   'plan_de_varios_dias',
   'plan_del_dia',
   'previsualizar_comida',
+  'propuesta_aligerar',
   'stock_de_casa',
 ]
 const WRITE_TOKEN = 'w'.repeat(43)
@@ -138,6 +139,10 @@ describe('servidor MCP', () => {
     expect(await names(TOKEN)).not.toContain('marcar_comprado')
     expect(await names(TOKEN)).not.toContain('anadir_comida_puntual')
     expect(await names(TOKEN)).not.toContain('confirmar_comida')
+    expect(await names(TOKEN)).not.toContain('batido_del_dia')
+    expect(await names(TOKEN)).not.toContain('aligerar_dia')
+    expect(await names(WRITE_TOKEN)).toContain('batido_del_dia')
+    expect(await names(WRITE_TOKEN)).toContain('aligerar_dia')
     expect(await names(TOKEN)).not.toContain('corregir_comida')
     expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'guardar_comida_puntual', 'comida_puntual', 'confirmar_comida', 'corregir_comida', 'deshacer_confirmacion', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)

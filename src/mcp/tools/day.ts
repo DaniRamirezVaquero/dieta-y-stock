@@ -15,6 +15,7 @@ import { dataOf, macrosOut, ownerIn, round, type Owner } from '../shared'
 import { extrasOut } from './extraList'
 import { kitchenOut } from './kitchen'
 import { logOf, logOut } from './log'
+import { shakeOut } from './shakeWrite'
 
 const MISSING_TARGET = {
   missingProfile: 'Sin objetivo: falta completar el perfil',
@@ -71,6 +72,7 @@ export function dayOut(data: DayData, date: string, owner: Owner, now: Date) {
     (sum, entry) => addMacros(sum, plannedMealMacros(person, entry.meal, person.menu) ?? ZERO_MACROS),
     ZERO_MACROS,
   )
+  const shake = shakeOut(view, owner.userId, date, now)
   return {
     fecha: date,
     dia: WEEKDAY_LABEL[isoWeekday(date)],
@@ -81,6 +83,7 @@ export function dayOut(data: DayData, date: string, owner: Owner, now: Date) {
     comido_hasta_ahora: macrosOut(eatenOn(view, confirmations, date, now, owner.userId)),
     prevision_fin_del_dia: ready ? macrosOut(projectedDay(view, person, confirmations, date)) : null,
     ...(view.extraMeals?.length ? { comidas_puntuales: extrasOut(view, owner) } : {}),
+    ...(shake ? { batido: shake } : {}),
     comidas: person.menu.map((entry): DayMealOut => {
       const away = person.awayMeals.includes(entry.meal)
       const log = logOf(confirmations, date, entry.meal, owner.userId)

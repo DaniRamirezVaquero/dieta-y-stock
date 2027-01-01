@@ -4,9 +4,9 @@ import { buildDayView } from '@/lib/dayView'
 import type { BatchContext } from '@/lib/mealBatch'
 import { mealDefaults, type DefaultMeal } from '@/lib/mealDefaults'
 import type { ConsumptionLine, MealLog } from '@/lib/mealLogs'
+import { appSend, type SyncSend } from '@/lib/mealNeedsSync'
 import { fetchBatchPlan } from '@/lib/plan'
 import { failure, type Result } from '@/lib/result'
-import { supabase } from '@/lib/supabase'
 import { fetchDayData } from '@/lib/today'
 
 export const DEFAULTS_SYNC_FAILED = 'No se han podido preparar las comidas que se apuntan solas.'
@@ -51,7 +51,7 @@ const defaultPayload = (item: DefaultMeal) => ({
   basis: item.basis,
 })
 
-export async function syncMealDefaults(householdId: string, today: string): Promise<Result<null>> {
+export async function syncMealDefaults(householdId: string, today: string, send: SyncSend = appSend): Promise<Result<null>> {
   const dates = Array.from({ length: DEFAULTS_HORIZON_DAYS }, (_, index) => addDays(today, index))
   const days = await Promise.all(dates.map((date) => fetchDayData(householdId, date)))
   if (days.some((day) => !day.data)) return failure(DEFAULTS_SYNC_FAILED)
@@ -81,7 +81,7 @@ export async function syncMealDefaults(householdId: string, today: string): Prom
     defaults.push(...mealDefaults({ view, date, batches }))
   }
 
-  const { error } = await supabase.rpc('sync_meal_defaults', {
+  const { error } = await send('sync_meal_defaults', {
     hid: householdId,
     from_date: dates[0],
     to_date: dates[dates.length - 1],

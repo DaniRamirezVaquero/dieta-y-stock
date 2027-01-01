@@ -12,6 +12,11 @@ import { markNeedsSynced } from '@/lib/scheduleSignal'
 import { supabase } from '@/lib/supabase'
 import type { DayData } from '@/lib/today'
 
+// Quien guarda lo calculado: la app llama a la RPC con su sesión; el MCP, a la suya de escritura (issue 477).
+export type SyncSend = (name: 'sync_meal_needs' | 'sync_shake_doses' | 'sync_meal_defaults', args: Record<string, unknown>) => PromiseLike<{ error: unknown }>
+
+export const appSend: SyncSend = (name, args) => supabase.rpc(name, args as never)
+
 export const NEEDS_SYNC_FAILED = 'No se han podido actualizar los avisos.'
 
 // El nombre de la opción de cada comida (issue 286) no se sube: `meal_needs` no tiene dónde guardarlo y la spec no
@@ -100,9 +105,9 @@ function shakesOrNone(needs: MealNeed[], data: DayData, dates: string[]): MealNe
 }
 
 // Sin las dosis el aviso del batido sale sin «Tomado»: un fallo aquí no es un fallo de la sincronización.
-async function syncShakeDoses(householdId: string, data: DayData, dates: string[]): Promise<void> {
+async function syncShakeDoses(send: SyncSend, householdId: string, data: DayData, dates: string[]): Promise<void> {
   try {
-    await supabase.rpc('sync_shake_doses', {
+    await send('sync_shake_doses', {
       hid: householdId,
       from_date: dates[0],
       to_date: dates[dates.length - 1],
@@ -127,7 +132,7 @@ export function withoutDroppedMeals(needs: MealNeed[], lightenings: Lightening[]
 }
 
 // Calcula qué lleva cada comida de hoy … hoy + 7 y lo sube. El servidor lo cruza con el stock en el momento del envío.
-export async function syncMealNeeds(householdId: string, today: string): Promise<Result<null>> {
+export async function syncMealNeeds(householdId: string, today: string, send: SyncSend = appSend): Promise<Result<null>> {
   const horizon = await loadHorizon(householdId, today)
   if (!horizon) return failure(NEEDS_SYNC_FAILED)
   const { dates, members, profiles, measurements, activity, periods, diets, foods, dishes, plan, dietsById, additions, compensations, exclusions } = horizon
@@ -179,7 +184,7 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
   // Lo calculado se queda en memoria con el nombre de cada opción, que es lo único que no viaja al servidor.
   lastComputed = { householdId, needs: upload }
 
-  const { error } = await supabase.rpc('sync_meal_needs', {
+  const { error } = await send('sync_meal_needs', {
     hid: householdId,
     from_date: dates[0],
     to_date: dates[dates.length - 1],
@@ -194,7 +199,7 @@ export async function syncMealNeeds(householdId: string, today: string): Promise
     })),
   })
   if (error) return failure(NEEDS_SYNC_FAILED)
-  if (data) await syncShakeDoses(householdId, data, dates)
+  if (data) await syncShakeDoses(send, householdId, data, dates)
   markNeedsSynced()
   return { data: null, error: null }
 }

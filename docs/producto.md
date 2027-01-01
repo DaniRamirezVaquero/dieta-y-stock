@@ -463,6 +463,7 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de ambos 
 | Ficha de cocina con raciones hechas (#324, 01-01-2027) | Si las raciones llegan para todos los platos de la opción, dice «Ya está hecho» y la receta nace plegada; lo abierto dice si se gasta hoy, cuánto sobra o su último día | Cambiar solo los textos | Decía que había raciones y debajo mandaba cocinar; «gástalo mañana» se leía como «hoy no» |
 | Compra que no cambia al cambiar el plan (#324, 01-01-2027) | «Ya lo tienes en casa» enseña los platos ya cocinados y, bajo cada alimento, las comidas que lo piden | Un aviso tras cada cambio en Plan | La explicación va donde se busca lo que falta en la lista |
 | Puntual a la hora de una comida del plan (#324, 01-01-2027) | Avisa de que se suma y deja apuntarla en lugar de la comida | Solo avisar | Se sumaban las dos sin decirlo |
+| Traer la comida de otro día (#453, 01-01-2027) | En «⋯» de almuerzo y cena de «Plan», de hoy al domingo: una hoja con los otros días de la semana, para «Los dos» o «Solo yo»; lo traído se marca «Del jueves» solo en «Plan», con «Volver a…» y «Deshacer» exacto; también por MCP | Intercambiar los dos días; marcarlo en «Hoy»; un selector de días en la tarjeta | Lo que no se comió un día se aprovecha otro sin tocar la dieta ni la semana de origen |
 
 ---
 

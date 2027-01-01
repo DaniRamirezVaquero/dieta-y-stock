@@ -37,6 +37,9 @@ export type MainItemRole = 'main_protein' | 'main_carb'
 export type ItemGroup = { group: number; alternatives: DietItem[]; selectedId: string }
 // items = lo que se come: el elegido de cada «o» y, en el desayuno, el café con leche.
 export type DietOption = {
+  // Issue 453: traída de otro día (la fecha de origen). `outOfSlot`: además no es del bloque de ese día.
+  broughtFrom?: string
+  outOfSlot?: true
   id: string
   name: string
   description: string | null

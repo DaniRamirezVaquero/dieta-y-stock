@@ -1,5 +1,5 @@
 import { Printer, Search } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { FloatingNotice } from '@/components/FloatingNotice'
@@ -13,7 +13,7 @@ import { addDays, formatDayLong, mondayOf, todayISO } from '@/lib/dates'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import { eligibleDiets } from '@/lib/dietWeekImpact'
 import { batchSummary, proposeBatches } from '@/lib/planBatches'
-import { weekDates } from '@/lib/planResolve'
+import { weekDates, type PlannedMeal } from '@/lib/planResolve'
 import { loadPlanWeek, type PlanWeek } from '@/lib/planWeek'
 import { watchWrites } from '@/lib/dataCache'
 import { recall, remember } from '@/lib/screenMemory'
@@ -23,11 +23,13 @@ import { currentDiet, latestDiet, needsNewDiet } from '@/lib/planDiet'
 import { dismissDietNotice, dismissedDietNotice } from '@/lib/dietNoticeDismissed'
 import { doneMeal, isConfirmedByAll, loggedLines } from '@/lib/planDone'
 import { removeAwayEntries } from '@/lib/plan'
+import { bringDays, bringScope } from '@/lib/bringMeal'
 import { awayRuns, plannedMealsOn } from '@/lib/planAway'
 import { dietChoicesPath, ownOptionPath, planSearchPath, planWeekPath, printPlanPath, ROUTES } from '@/routes/paths'
 import { DietEndingCard, DietLine, NoDietWeekCard } from './DietNotices'
 import { DoneMealCard } from './DoneMealCard'
 import { BatchEditor } from './BatchEditor'
+import { BringSheet } from './BringSheet'
 import { BatchSection, type SavedBatch } from './BatchSection'
 import { cn } from '@/lib/utils'
 import { DayStrip } from './DayStrip'
@@ -45,6 +47,7 @@ import { markedAwayText } from './planText'
 import { RESTORED_TEXT } from './removeAbsence'
 import { mealKey, usePlanActions } from './usePlanActions'
 import { mealParam, useOwnOption } from './useOwnOption'
+import { useBringMeal } from './useBringMeal'
 import { usePlanOptionInfo } from './usePlanOptionInfo'
 import { WeekNav } from './WeekNav'
 import { useAppNow } from '../today/useAppNow'
@@ -189,7 +192,30 @@ export function PlanPage() {
     actions.resetMessages()
   }
 
-  const optionInfo = usePlanOptionInfo(householdId, monday, current, activeDate, reloads)
+  const bringing = useBringMeal({
+    householdId,
+    current,
+    today,
+    viewerId,
+    setWeek,
+    setNotice: actions.setNotice,
+    reload,
+  })
+  const sheetMeal = bringing.sheet
+    ? current?.days.flatMap((candidate) => candidate.meals).find((meal) => mealKey(meal) === bringing.sheet?.key)
+    : undefined
+  const sheetDays = useMemo(
+    () => (current && sheetMeal ? bringDays(current.days, sheetMeal, today, current.confirmations ?? []) : []),
+    [current, sheetMeal, today],
+  )
+  const sheetExtra = useMemo(
+    () =>
+      sheetMeal
+        ? { meal: sheetMeal.meal, options: sheetDays.flatMap((item) => (item.option && !item.disabled ? [{ ...item.option, broughtFrom: item.date }] : [])) }
+        : null,
+    [sheetMeal, sheetDays],
+  )
+  const optionInfo = usePlanOptionInfo(householdId, monday, current, activeDate, reloads, sheetExtra)
   if (!householdId) return null
   const thisMonday = mondayOf(today)
 
@@ -350,6 +376,13 @@ export function PlanPage() {
     )
   }
 
+  // Dónde se ofrece traer (o deshacer) la comida de otro día.
+  const scopeOf = (meal: PlannedMeal) => {
+    const userIds = current.people.map((person) => person.userId)
+    const logged = (current.confirmations ?? []).find((item) => item.date === meal.date && item.meal === meal.meal)?.logs ?? []
+    return bringScope(meal, today, userIds, logged.filter((log) => !log.auto).map((log) => log.userId), viewerId)
+  }
+
   const day = current.days.find((candidate) => candidate.date === activeDate)
   const runs = awayRuns(current.manualAway ?? [], (date) => plannedMealsOn(current.diets, date))
   const saved: SavedBatch[] = current.records.batches.flatMap((batch) => {
@@ -427,7 +460,7 @@ export function PlanPage() {
                   meal={meal}
                   people={current.people}
                   logged={loggedLines(meal, userIds, current.confirmations ?? [], names)}
-                  busy={actions.busyKeys.includes(mealKey(meal))}
+                  busy={actions.busyKeys.includes(mealKey(meal)) || bringing.busyKey === mealKey(meal)}
                   error={actions.mealErrors[mealKey(meal)] ?? null}
                   onChoose={actions.choose}
                   onChoosePerson={actions.choosePerson}
@@ -450,6 +483,18 @@ export function PlanPage() {
                         )
                       : 0}
                   onWholeWeek={actions.wholeWeek}
+                  bringScope={scopeOf(meal)}
+                  viewerId={viewerId}
+                  swap={bringing.swap?.key === mealKey(meal) ? bringing.swap : null}
+                  onBring={(target) => {
+                    const scope = scopeOf(target)
+                    actions.clearMessages()
+                    if (scope) bringing.open(target, scope)
+                  }}
+                  onRevert={(target, userId) => {
+                    const scope = scopeOf(target)
+                    if (scope) void bringing.revert(target, userId, scope)
+                  }}
                   onAway={actions.away}
                   onEatHome={actions.eatHome}
                   ruleUserIds={current.records.ruleAway
@@ -479,6 +524,28 @@ export function PlanPage() {
           />
         </div>
       )}
+      {bringing.sheet && sheetMeal && (
+        <BringSheet
+          key={bringing.sheet.id}
+          open={bringing.sheet.open}
+          meal={sheetMeal}
+          days={sheetDays}
+          scope={bringing.sheet.scope}
+          people={current.people}
+          viewerId={viewerId}
+          today={today}
+          optionInfo={optionInfo}
+          batchDishId={current.records.batches.find((batch) => batch.id === sheetMeal.batchId)?.dishId}
+          dishes={current.dishes}
+          saving={bringing.saving}
+          error={bringing.error}
+          onBring={(source, userId) => void bringing.bring(sheetMeal, source, userId)}
+          onClose={bringing.close}
+          onCloseFocus={() =>
+            document.querySelector<HTMLElement>(`[data-add-option="${mealParam(sheetMeal)}"]`)?.focus({ preventScroll: true })
+          }
+        />
+      )}
       <FloatingNotice
         ref={noticeRegion}
         message={actions.notice?.text ?? null}
@@ -487,7 +554,7 @@ export function PlanPage() {
         onUndo={
           actions.notice?.undo
             ? () => {
-                pulseDay()
+                if (!actions.notice?.animated) pulseDay()
                 actions.notice?.undo?.()
                 noticeRegion.current?.focus({ preventScroll: true })
               }

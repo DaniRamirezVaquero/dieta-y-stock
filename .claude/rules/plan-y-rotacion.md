@@ -1,6 +1,8 @@
 ---
 paths:
   - "src/lib/plan*"
+  - "src/lib/bringMeal*"
+  - "supabase/{migrations,tests}/*bring_meal*"
   - "src/lib/{diets,dietOptions,dietChoices,dietChoicesConfirmed,dietProposedChoices,dietWeekImpact,dates,today,dayView,dayMenu,fridgeSheet,ownOption,mealSwitch}*"
   - "src/pages/plan/**"
   - "src/pages/ownOptions/**"
@@ -20,6 +22,7 @@ paths:
 - **Café con leche**: no se materializa; `drinkItems` lo añade a cada desayuno. `breakfast_drink_chosen` separa «sin elegir» de «sin café/leche». Si la opción ya trae el café como alimento suelto (mismo alimento o nombre) solo se añade la leche, o nada si también la trae; la leche sola no quita nada (#322).
 - **Elección por persona** (`plan_person_choices`, RPC `set_person_choices`; `null` = la de la casa). `view.menu` es el de la casa; lo que dependa de **qué se come** va por `mealGroups`/`optionGroups`. Quien elige una opción sin el plato sale de la tanda (`batchOptOuts`). «Para toda la semana», «Copiar semana» y «Añadir opción» solo tocan la de la casa.
 - Plan, Hoy, Pendientes, compra, avisos y ficha usan `diets`/`planResolve`: `DIET_COLUMNS` trae los cambios de semana embebidos.
+- **Comida traída de otro día** (#453, `bringMeal.ts`, RPC `bring_meal`): es una elección normal con `from_date` en `plan_choices`/`plan_person_choices`. La resuelve solo `chosenOption` (`dayMenu.ts`): sin `from_date`, en el bloque del día; con él, por id en esa comida de las dietas cargadas (si no está, la de por defecto). Sin la marca, las elecciones viejas de otro bloque reaparecerían. La traída se añade a una copia de `slot.options` (`broughtFrom`, `outOfSlot`): lo que enseña o copia opciones del bloque usa `blockOptions`. Los cargadores por día necesitan las dietas de toda la semana (`dietIdsForDay`). Una elección normal encima escribe `from_date` a `null`; «Copiar semana» y «Para toda la semana» no la copian, y `dietWeekImpact` no la cuenta. «Hoy» no la marca. «Deshacer» repone lo anterior exacto (`useBringMeal.ts`); «Volver a…» solo quita lo traído.
 
 ## Ausencias («Fuera»)
 

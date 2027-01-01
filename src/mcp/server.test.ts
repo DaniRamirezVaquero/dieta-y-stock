@@ -138,7 +138,7 @@ describe('servidor MCP', () => {
     expect(await names(TOKEN)).not.toContain('anadir_comida_puntual')
     expect(await names(TOKEN)).not.toContain('confirmar_comida')
     expect(await names(TOKEN)).not.toContain('corregir_comida')
-    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'confirmar_comida', 'corregir_comida', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia'])))
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'confirmar_comida', 'corregir_comida', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
     expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
     const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
@@ -180,6 +180,7 @@ describe('servidor MCP', () => {
       crear_opcion_propia: { nombre: 'Opción de prueba', comida: 'almuerzo', elementos: [{ plato: 'Plato de prueba' }] },
       asignar_opcion_propia: { comida: 'almuerzo', opcion: 'Opción de prueba' },
       cambiar_comida: { comida: 'cena', opcion: 'Otra' },
+      traer_comida: { comida: 'cena', desde: '2026-11-02' },
       anadir_stock: { alimento: 'Arroz', gramos: 100 },
       quitar_stock: { alimento: 'Arroz', gramos: 100 },
       mover_stock: { nombre: 'Arroz', a: 'nevera' },

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { addDays, mondayOf, todayISO } from '@/lib/dates'
+import type { MealType } from '@/lib/dietLabels'
 import type { DietOption } from '@/lib/diets'
 import { fetchExtraMeals } from '@/lib/extraMealsApi'
 import { fetchMealAdditions } from '@/lib/mealAdditions'
@@ -13,7 +14,15 @@ import { useDataVersion } from '@/lib/useDataVersion'
 // Lo que hace falta para calcular las cantidades y el stock de las opciones: se carga a la vez que la semana y se
 // recalcula con los registros de Plan (que pueden ir por delante de la base de datos mientras se guarda).
 // Si falla la carga, Plan sigue sin esos datos.
-export function usePlanOptionInfo(householdId: string | undefined, monday: string, week: PlanWeek | null, date: string, reloads: number) {
+export function usePlanOptionInfo(
+  householdId: string | undefined,
+  monday: string,
+  week: PlanWeek | null,
+  date: string,
+  reloads: number,
+  // Las de la hoja «Traer la comida de otro día» (#453): su stock, contando con que se comen ese día.
+  extra: { meal: MealType; options: DietOption[] } | null = null,
+) {
   const [base, setBase] = useState<{ monday: string; data: DayData; current: DayData | null } | null>(() => recall(`planInfo|${householdId}|${monday}`))
   const version = useDataVersion()
 
@@ -68,12 +77,25 @@ export function usePlanOptionInfo(householdId: string | undefined, monday: strin
     const sameWeek = current !== null && mondayOf(todayISO()) === week.monday
     if (sameWeek) data.confirmations = current.confirmations
     const day = week.days.find((candidate) => candidate.date === date)
-    const meals = (day?.meals ?? []).filter((meal) => !meal.slot.isFree).map((meal) => ({ meal: meal.meal, options: meal.slot.options as DietOption[] }))
+    const meals = (day?.meals ?? [])
+      .filter((meal) => !meal.slot.isFree)
+      .map((meal) => {
+        // También lo que alguien se ha traído para sí, que no está en el bloque.
+        const own = Object.values(meal.personOptions).filter((option) => !meal.slot.options.some((item) => item.id === option.id))
+        return { meal: meal.meal, options: [...meal.slot.options, ...own] as DietOption[] }
+      })
     try {
       const today = todayISO()
-      return dayOptionInfo(data, date, meals, today, sameWeek ? null : current)
+      const info = dayOptionInfo(data, date, meals, today, sameWeek ? null : current)
+      if (extra) {
+        // Lo que ya está en la tarjeta manda: es lo mismo.
+        for (const [key, value] of dayOptionInfo(data, date, [extra], today, sameWeek ? null : current)) {
+          if (!info.has(key)) info.set(key, value)
+        }
+      }
+      return info
     } catch {
       return none
     }
-  }, [week, base, date])
+  }, [week, base, date, extra])
 }

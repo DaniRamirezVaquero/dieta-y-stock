@@ -1,4 +1,5 @@
 import { PersonDot } from '@/components/PersonDot'
+import { useCountUp } from '@/components/useCountUp'
 import { lowText, macrosText, stockText, type OptionInfo } from '@/lib/planOptionInfo'
 import type { PlanPerson } from '@/lib/planWeek'
 import { cn } from '@/lib/utils'
@@ -12,13 +13,15 @@ type OptionInfoLineProps = {
   awayUserIds?: string[]
   // Qué decir de quien falta, si no es «Fuera en esta comida» (p. ej. «Fuera cada viernes»).
   awayTexts?: Record<string, string>
+  // Mientras cambia el plato (#453), las cifras cuentan del valor que se veía al nuevo.
+  counting?: boolean
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 // Bajo el nombre de una opción: si hay en casa lo que pide y la proteína y kcal de la ración de cada persona. Una
 // opción muy por debajo de lo que le toca a la comida lo dice, pero no se bloquea.
-export function OptionInfoLine({ info, userId, people = [], awayUserIds = [], awayTexts }: OptionInfoLineProps) {
+export function OptionInfoLine({ info, userId, people = [], awayUserIds = [], awayTexts, counting = false }: OptionInfoLineProps) {
   // La info llega después que el plan: mientras tanto se reserva su alto para que la tarjeta no salte.
   if (!info) {
     return (
@@ -38,7 +41,7 @@ export function OptionInfoLine({ info, userId, people = [], awayUserIds = [], aw
           {capitalize(stockText(stock))}
         </span>
       )}
-      {own && <Macros macros={own} />}
+      {own && <Macros macros={own} counting={counting} />}
       {shown.length > 0 && (
         <span className="grid grid-cols-[minmax(0,max-content)_1fr] items-start gap-x-3 gap-y-0.5 pt-0.5">
           {shown.map((person) => {
@@ -48,7 +51,7 @@ export function OptionInfoLine({ info, userId, people = [], awayUserIds = [], aw
                 <span className="max-w-32">
                   <PersonDot name={person.name} person={person.person} small />
                 </span>
-                {awayUserIds.includes(person.userId) ? <span>{awayTexts?.[person.userId] ?? 'Fuera en esta comida'}</span> : macros && <Macros macros={macros} />}
+                {awayUserIds.includes(person.userId) ? <span>{awayTexts?.[person.userId] ?? 'Fuera en esta comida'}</span> : macros && <Macros macros={macros} counting={counting} />}
               </span>
             )
           })}
@@ -58,11 +61,13 @@ export function OptionInfoLine({ info, userId, people = [], awayUserIds = [], aw
   )
 }
 
-function Macros({ macros }: { macros: NonNullable<ReturnType<OptionInfo['macros']['get']>> }) {
+function Macros({ macros, counting }: { macros: NonNullable<ReturnType<OptionInfo['macros']['get']>>; counting: boolean }) {
   const warning = lowText(macros)
+  const protein = useCountUp(macros.protein, { fromZero: false, ms: 300 })
+  const kcal = useCountUp(macros.kcal, { fromZero: false, ms: 300 })
   return (
     <span className="flex flex-col tabular-nums">
-      <span>{macrosText(macros)}</span>
+      <span>{macrosText(counting ? { protein, kcal } : macros)}</span>
       {warning && <span className="font-[650] text-warning-foreground dark:text-warning">{capitalize(warning)}</span>}
     </span>
   )

@@ -18,7 +18,7 @@ export function personExclusions(data: Data, house: MenuEntry[], date: string, c
     const cached = menusByDay.get(day)
     if (cached) return cached
     const ofHouse = day === date ? house : buildDayMenu(data.dietsById, data.diets, day, plannedOption(data.plan.choices, day))
-    const menus = data.members.map(({ userId }) => ({ userId, menu: personMenu(ofHouse, data.plan.personChoices, day, userId) }))
+    const menus = data.members.map(({ userId }) => ({ userId, menu: personMenu(ofHouse, data.plan.personChoices, day, userId, data.dietsById) }))
     menusByDay.set(day, menus)
     return menus
   }

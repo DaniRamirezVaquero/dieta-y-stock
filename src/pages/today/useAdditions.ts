@@ -7,7 +7,7 @@ import type { ShakeMove } from '@/lib/shakeMove'
 
 // Lo que «Hoy» enseña tras añadir o quitar algo de una comida (o deshacerla): el mensaje y, si se puede, cómo deshacerlo.
 // `ownPulse`: quien lo deshace pulsa su propia tarjeta; «Hoy» no pulsa las demás.
-export type AdditionNotice = { message: string; undo?: () => Promise<Result<unknown>>; ownPulse?: boolean }
+export type AdditionNotice = { message: string; undo?: () => Promise<Result<unknown>>; ownPulse?: boolean; extraId?: string }
 
 type Options = { householdId: string; onChanged: () => void; onNotice: (notice: AdditionNotice) => void }
 // `self`: es quien mira en «Mi día», así que el mensaje no le nombra.

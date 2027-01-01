@@ -1,7 +1,8 @@
 import { Package, Plus, Snowflake, TriangleAlert, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
-import { useContext, useEffect } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { Link } from 'react-router'
+import { SHEET_MOTION, SHEET_OVERLAY } from '@/components/motion'
 import { FitNowSheetSkeleton } from '@/components/screenSkeletons'
 import { Button } from '@/components/ui/button'
 import { formatDecimal } from '@/lib/decimal'
@@ -19,6 +20,8 @@ type Props = {
   confirmations: MealConfirmation[]
   scope: DayScope
   onClose: () => void
+  // La hoja ya se ha ido del todo.
+  onClosed?: () => void
 }
 
 function Missing({ who, proteinG, kcal, pending }: { who: string | null; proteinG: number; kcal: number; pending: string }) {
@@ -137,16 +140,21 @@ function Body({ fit, view, person, confirmations, scope }: { fit: FitNowApi; vie
 }
 
 // Hoja inferior «Qué encaja ahora» de una persona.
-export function FitNowSheet({ view, person, confirmations, scope, onClose }: Props) {
+export function FitNowSheet({ view, person, confirmations, scope, onClose, onClosed }: Props) {
   const fit = useContext(FitNowContext)
+  // Al salir conserva lo que enseñaba, aunque ya no haya persona y el día se esté recargando.
+  const last = useRef<{ person: DayPerson; view: DayView; confirmations: MealConfirmation[]; fit: FitNowApi } | null>(null)
+  if (fit && person) last.current = { person, view, confirmations, fit }
   if (!fit) return null
+  const body = last.current
   return (
     <Dialog.Root open={person !== null} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
+        <Dialog.Overlay className={SHEET_OVERLAY} />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] max-w-[560px] flex-col gap-3 overflow-y-auto rounded-t-sheet bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-flotante"
+          onCloseAutoFocus={onClosed}
+          className={`${SHEET_MOTION} fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] max-w-[560px] flex-col gap-3 overflow-y-auto rounded-t-sheet bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-flotante`}
         >
           <div className="flex items-center gap-2">
             <Dialog.Title className="min-w-0 flex-1 text-section">Qué encaja ahora</Dialog.Title>
@@ -156,7 +164,7 @@ export function FitNowSheet({ view, person, confirmations, scope, onClose }: Pro
               </Button>
             </Dialog.Close>
           </div>
-          {person && <Body fit={fit} view={view} person={person} confirmations={confirmations} scope={scope} />}
+          {body && <Body {...body} scope={scope} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

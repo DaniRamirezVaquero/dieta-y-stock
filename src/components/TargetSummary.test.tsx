@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, todayISO } from '@/lib/dates'
 import { recommendTarget } from '@/lib/recommendedTarget'
 import type { DailyTarget } from '@/lib/targets'
@@ -39,6 +39,15 @@ const chips = () =>
   [...document.querySelectorAll('span.flex.flex-col.items-center')].map((node) => (node.textContent ?? '').replace(/\s+/g, ' '))
 
 describe('TargetBreakdown', () => {
+  // Las medidas de los casos son de octubre de 2026 y las fechas de otro año se escriben con el año: se fija «hoy».
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-01T12:00:00'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('muestra el objetivo grande, los macros en columnas y la fórmula en fichas', () => {
     breakdown({ target: KATCH })
 

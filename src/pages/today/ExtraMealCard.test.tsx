@@ -46,7 +46,9 @@ const extra = (people: ExtraMealPerson[], more: Partial<ExtraMeal> = {}): ExtraM
 })
 
 const onChanged = vi.fn()
-function renderCard(item: ExtraMeal, props: { people?: typeof view.people; isNow?: boolean; today?: string } = {}) {
+const onConfirmed = vi.fn()
+const onUndo = vi.fn()
+function renderCard(item: ExtraMeal, props: { people?: typeof view.people; isNow?: boolean; today?: string; now?: Date } = {}) {
   return render(
     <MemoryRouter>
       <ExtraMealCard
@@ -55,9 +57,12 @@ function renderCard(item: ExtraMeal, props: { people?: typeof view.people; isNow
         catalog={view.catalog}
         householdId="h1"
         today={props.today ?? DAY}
+        now={props.now ?? new Date(`${DAY}T20:00:00`)}
         isNow={props.isNow ?? false}
         scope={(props.people?.length ?? 1) > 1 ? 'house' : 'mine'}
         onChanged={onChanged}
+        onConfirmed={onConfirmed}
+        onUndo={onUndo}
       />
     </MemoryRouter>,
   )
@@ -70,6 +75,8 @@ describe('ExtraMealCard', () => {
       mock.mockResolvedValue({ data: [], error: null })
     })
     onChanged.mockReset()
+    onConfirmed.mockReset()
+    onUndo.mockReset()
   })
   afterEach(cleanup)
 
@@ -182,5 +189,62 @@ describe('ExtraMealCard', () => {
     const card = within(document.querySelector('article') as HTMLElement)
     expect(card.queryByText(/otra cosa/i)).not.toBeInTheDocument()
     expect(card.queryByRole('button', { name: /Fuera/ })).not.toBeInTheDocument()
+  })
+
+  describe('fichas de la tarjeta plegada (issue 448)', () => {
+    const at = (time: string) => new Date(`${DAY}T${time}:00`)
+    const quick = () => screen.queryByRole('button', { name: 'Comido' })
+
+    it.each([
+      ['antes del margen', { now: at('15:59') }, false],
+      ['desde 30 min antes de su hora', { now: at('16:00') }, true],
+      ['un día pasado', { today: '2026-11-04', now: new Date('2026-11-04T07:00:00') }, true],
+      ['un día futuro', { today: '2026-11-02', now: new Date('2026-11-02T20:00:00') }, false],
+    ])('%s', (_, props, shown) => {
+      renderCard(extra([foods('u1')]), props)
+      expect(quick() !== null).toBe(shown)
+      expect(screen.queryByRole('link', { name: 'Editar' }) !== null).toBe(shown)
+    })
+
+    it('«Comido» confirma sin desplegar y entrega el aviso con su «Deshacer»', async () => {
+      renderCard(extra([foods('u1')]))
+      expect(screen.getByRole('link', { name: 'Editar' })).toHaveAttribute('href', expect.stringContaining('e1'))
+      await userEvent.click(screen.getByRole('button', { name: 'Comido' }))
+      expect(mocks.confirmExtraMeal).toHaveBeenCalledWith('h1', 'e1', 'u1')
+      const confirmed = onConfirmed.mock.calls[0][0]
+      expect(confirmed).toMatchObject({ userIds: ['u1'], wasOpen: false, notice: { message: 'Apuntada. Sale del stock.' } })
+
+      await confirmed.notice.undo()
+      expect(onUndo).toHaveBeenCalled()
+      expect(mocks.undoExtraMeal).toHaveBeenCalledWith('h1', 'e1', 'u1')
+    })
+
+    it('en «Casa» con alguien ya confirmado: filas y un botón para quien falta, sin «Editar»', async () => {
+      renderCard(extra([foods('u1', DONE), foods('u2')]), { people: [daniel, laura] })
+      expect(screen.getAllByRole('listitem')).toHaveLength(2)
+      expect(screen.queryByRole('link', { name: 'Editar' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Confirmar lo de Laura' }))
+      expect(mocks.confirmExtraMeal).toHaveBeenCalledWith('h1', 'e1', 'u2')
+    })
+
+    it('mientras guarda dice «Guardando…» y las dos quedan inactivas; si falla, sale el error sin gesto', async () => {
+      let resolve: (value: unknown) => void = () => {}
+      mocks.confirmExtraMeal.mockReturnValue(new Promise((done) => (resolve = done)))
+      renderCard(extra([foods('u1')]))
+      await userEvent.click(screen.getByRole('button', { name: 'Comido' }))
+      expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Editar' })).toBeDisabled()
+
+      resolve({ data: null, error: { message: 'Sin conexión' } })
+      expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión')
+      expect(onConfirmed).not.toHaveBeenCalled()
+    })
+
+    it('con la pregunta de borrar abierta no salen las fichas', async () => {
+      renderCard(extra([foods('u1')]))
+      await userEvent.click(screen.getByRole('button', { name: /Más acciones/ }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Borrar comida' }))
+      expect(quick()).not.toBeInTheDocument()
+    })
   })
 })

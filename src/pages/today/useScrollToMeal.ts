@@ -9,10 +9,12 @@ import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
 // invoca antes de pintar, sin flash): al llegar los datos la vista ya está donde toca y el scroll final solo
 // corrige unos píxeles, también en useLayoutEffect para que ni en cargas rápidas se vea un frame arriba.
 // Si la persona toca o hace scroll durante la carga, se cancela todo: no se la arrastra de donde está mirando.
+// Sin comida marcada al llegar (no queda nada pendiente), se vuelve arriba si el esqueleto se había desplazado.
 // `block`: tras confirmar, `nearest` mueve solo lo justo para que se vea el gesto.
 export function useScrollToMeal(target: RefObject<HTMLElement | null>, ready: boolean, key: string, block: ScrollLogicalPosition = 'start') {
   const scrolledKey = useRef<string | null>(null)
   const cancelledKey = useRef<string | null>(null)
+  const skeletonScrolled = useRef<string | null>(null)
 
   // Cancelación por interacción mientras el scroll final aún no ha ocurrido. No se escucha «scroll»:
   // el desplazamiento programático también lo dispara y se cancelaría a sí mismo.
@@ -37,6 +39,7 @@ export function useScrollToMeal(target: RefObject<HTMLElement | null>, ready: bo
   const skeletonCardRef = useCallback(
     (node: HTMLElement | null) => {
       if (!node || cancelledKey.current === key || scrolledKey.current === key) return
+      skeletonScrolled.current = key
       node.scrollIntoView?.({ block: 'start', behavior: 'auto' })
     },
     [key],
@@ -46,7 +49,8 @@ export function useScrollToMeal(target: RefObject<HTMLElement | null>, ready: bo
     if (!ready || scrolledKey.current === key) return
     scrolledKey.current = key
     if (cancelledKey.current === key) return
-    target.current?.scrollIntoView?.({ block, behavior: 'auto' })
+    if (target.current) target.current.scrollIntoView?.({ block, behavior: 'auto' })
+    else if (skeletonScrolled.current === key) window.scrollTo?.({ top: 0, behavior: 'auto' })
   }, [ready, key, target, block])
 
   return skeletonCardRef

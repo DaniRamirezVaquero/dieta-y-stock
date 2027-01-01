@@ -466,4 +466,4 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de ambos 
 | Traer la comida de otro día (#453, 01-01-2027) | En «⋯» de almuerzo y cena de «Plan», de hoy al domingo: una hoja con los otros días de la semana, para «Los dos» o «Solo yo»; lo traído se marca «Del jueves» solo en «Plan», con «Volver a…» y «Deshacer» exacto; también por MCP | Intercambiar los dos días; marcarlo en «Hoy»; un selector de días en la tarjeta | Lo que no se comió un día se aprovecha otro sin tocar la dieta ni la semana de origen |
 
 ---
-
+| Comida puntual en «Hoy» (#448, 01-01-2027) | Plegada y pendiente ofrece «Comido» (apunta al momento, con «Deshacer») y «Editar» desde 30 min antes de su hora; si «Ahora» es una puntual, «Hoy» se abre en ella, y sin nada pendiente, arriba | Solo «He comido esto»; añadir «Borrar» a las fichas | Había que desplegar para confirmarla y la pantalla se abría descolocada |

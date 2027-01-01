@@ -3,7 +3,8 @@
 // badge, actions) y, al tocarlos, abre la ruta del aviso en la app.
 const DEFAULT_TITLE = 'Táper'
 const ICON = '/pwa-192x192.png'
-const BADGE = '/pwa-64x64.png'
+// Badge de reserva: silueta monocroma (Android solo usa el canal alfa; el icono en color saldría mancha sólida).
+const BADGE = '/monochrome-icon-512x512.png'
 
 // Solo rutas de la propia app: se resuelve contra el origen y se acepta si sigue siendo el mismo
 // («//x», «/\x», «https://otro» y «javascript:» acaban en otro origen o esquema).

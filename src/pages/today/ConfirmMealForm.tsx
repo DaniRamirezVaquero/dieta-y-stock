@@ -31,6 +31,7 @@ import { logText, SIZE_TEXT } from '@/lib/mealConfirmationText'
 import { MEAL_ORDER } from '@/lib/dietLabels'
 import { consumptionProposal, freshKey, maxLineGrams, MAX_SERVINGS, mealUsage, type ProposalLine } from '@/lib/mealConsumption'
 import { adjustMacros, byEyeRows } from '@/lib/mealByEye'
+import { restItems, restKey, type RestItem } from '@/lib/mealRest'
 import { buildMealDetail } from '@/lib/mealDetail'
 import { packCount } from '@/lib/mealFinish'
 import { byEyeKey, editStart, EYE_ROW_PREFIX, eyeRowKey, lineKey, mainKey, type ShakeStart } from '@/lib/mealEditState'
@@ -38,7 +39,7 @@ import { ateAtHome, intakeFor, plannedMealMacros, type MealExtra } from '@/lib/m
 import { confirmMeal, replaceMealConfirmation, type ConsumptionLine, type MealLog, type MealStatus } from '@/lib/mealLogs'
 import { writtenGrams, type MainField } from '@/lib/mealMains'
 import { amountText, fieldUnit, gramsFromText, lineAmount, personGrams, type FieldUnit } from '@/lib/mealUnits'
-import { formatNumber } from '@/lib/nutrition'
+import { formatNumber, macrosOfGrams } from '@/lib/nutrition'
 import { compensation, equivalentGrams, portionUnitOf, swapMacro, type SwapMacro } from '@/lib/mealSwap'
 import { withArticle } from '@/lib/foodArticle'
 import { leftShakeOut, shakeGramsIn, shakeLineKey, shakeLogged, shakeTakenElsewhere } from '@/lib/mealAdditionsView'
@@ -497,6 +498,8 @@ export function ConfirmMealForm(props: FormProps) {
     setByEyeEdits((current) => keep(current, ofChanged))
     stale.forEach((key) => culillos.drop(key))
     rows.clearLines(stale)
+    // «Resto del plato» vuelve con sus líneas.
+    rows.unmark([...changed].map(restKey))
     if (shakeOut) rows.mark([lineKey(shakeOut.key)])
     setPlanError(null)
     mains.clearError()
@@ -896,6 +899,65 @@ export function ConfirmMealForm(props: FormProps) {
       })
   }
 
+  // Issue 299: lo que suma kcal sin fila propia. Sus líneas de stock (las suyas, no las de la olla) se van con él.
+  const restOf = (item: DayPerson) => {
+    const { userId } = item.member
+    const own = eatingAtHome(day, item, meal).menu.find((candidate) => candidate.meal === meal)
+    const removed = rows.isRemoved(restKey(userId))
+    const diners = day.people.filter(
+      (other) =>
+        eaters.includes(other.member.userId) &&
+        eatingAtHome(day, other, meal).menu.find((candidate) => candidate.meal === meal)?.option?.id === own?.option?.id,
+    ).length
+    const shown = new Set(eyeRows.filter((row) => row.people.some((person) => person.userId === userId)).map((row) => row.foodId))
+    const linesOf = ({ foodId }: RestItem) =>
+      planned.filter((line) => line.key === `fixed:${foodId}:${userId}` || line.key === `fixed:${foodId}:${userId}:swap`)
+    // Lo quitado o corregido en «Sale del stock» cuenta con lo que queda escrito allí.
+    const items = (own ? restItems({ entry: own, catalog: day.catalog, diners, shown }) : []).flatMap((rest) => {
+      const lines = linesOf(rest)
+      if (!removed && lines.length > 0 && lines.every((line) => rows.isRemoved(lineKey(line.key)))) return []
+      const delta = removed ? 0 : lines.reduce((sum, line) => sum + ((lineAmount(line, textOf(line)) ?? line.quantity) - line.quantity), 0)
+      return [{ ...rest, current: Math.max(0, rest.grams + delta), lines }]
+    })
+    return { items, removed }
+  }
+  const restRowOf = (item: DayPerson) => {
+    const { userId } = item.member
+    const { items, removed } = restOf(item)
+    const kcal = items.reduce((sum, rest) => {
+      const food = foods.get(rest.foodId)
+      return food ? sum + macrosOfGrams(food, rest.current).kcal : sum
+    }, 0)
+    if (items.length === 0 || (!removed && kcal < 0.5)) return undefined
+    const lines = items.flatMap((rest) => rest.lines)
+    const edit = rowEdit(restKey(userId), {
+      also: lines.map((line) => lineKey(line.key)),
+      zero: () => lines.forEach((line) => setLine(line.key, '0')),
+      reset: () => lines.forEach((line) => dropLineEdit(line.key)),
+    })
+    return { names: items.map((rest) => rest.name.toLowerCase()).join(', '), kcal, edit }
+  }
+
+  // ¿Se ha quitado todo lo de su plato? Entonces no «comió»: es otra cosa o se la saltó (issue 299).
+  const emptied = (item: DayPerson): boolean => {
+    const { userId } = item.member
+    const textOfMain = mains.textsOf(userId)
+    const rest = restOf(item)
+    const cardRows = [
+      ...mains.fieldsOf(item).map((field) => ({ grams: writtenGrams(field, textOfMain(field)), planned: field.grams })),
+      ...planned
+        .filter((line) => line.owner === userId && (line.loose || line.role === 'shake' || line.role === 'dish'))
+        .map((line) => ({ grams: lineAmount(line, textOf(line)), planned: line.quantity })),
+      ...eyeRowsOf(item).map((row) => ({
+        grams: gramsFromText(row.text, row.unit),
+        planned: eyeRows.find((candidate) => candidate.foodId === row.key)?.people.find((person) => person.userId === userId)?.grams ?? 0,
+      })),
+      ...rest.items.map((entryItem) => ({ grams: rest.removed ? 0 : entryItem.current, planned: entryItem.grams })),
+    ]
+    const added = activeAdded.some((entryAdded) => entryAdded.userId === userId && (rows.gramsOf(entryAdded) ?? 0) > 0)
+    return !added && cardRows.some((row) => row.grams === 0 && row.planned > 0) && cardRows.every((row) => row.grams === 0)
+  }
+
   // Un fijo o batido quitado resta sus macros (si cuentan en kcal) y lo añadido los suma.
   const extrasOf = (item: DayPerson): MealExtra[] => {
     const { userId } = item.member
@@ -927,7 +989,12 @@ export function ConfirmMealForm(props: FormProps) {
       .map((added): MealExtra => ({ foodId: added.foodId, planned: 0, eaten: rows.gramsOf(added) ?? 0 }))
     const spare = spareShake(item)
     const takenBefore: MealExtra[] = spare ? [{ foodId: spare.foodId, planned: spare.grams, eaten: 0 }] : []
-    return [...takenBefore, ...removedLines, ...addedFoods]
+    // Del «Resto del plato» quitado, lo que no tiene línea propia (aceite, olla, ración hecha).
+    const rest = restOf(item)
+    const restLeft: MealExtra[] = rest.removed
+      ? rest.items.filter((entryItem) => entryItem.lines.length === 0).map((entryItem) => ({ foodId: entryItem.foodId, planned: entryItem.grams, eaten: 0 }))
+      : []
+    return [...takenBefore, ...removedLines, ...addedFoods, ...restLeft]
   }
 
   // Quien come aquí cuenta con sus cantidades en casa, aunque el plan le tuviera fuera, y con sus principales
@@ -991,6 +1058,7 @@ export function ConfirmMealForm(props: FormProps) {
       mains.isChanged(item) ||
       eyeChangesOf(userId).length > 0 ||
       activeAdded.some((added) => added.userId === userId) ||
+      rows.isRemoved(restKey(userId)) ||
       parsed.some(({ line, value }) => {
         // Las líneas de principales solo cambian desde su panel, ya contado.
         const theirs = line.owner === userId || (line.owner === null && proposal.sharers.includes(userId))
@@ -1077,7 +1145,10 @@ export function ConfirmMealForm(props: FormProps) {
         const prefer = food ? fieldUnit(food, entryAdded.grams) : null
         return { added: true, replaces: entryAdded.replaces, name: food?.name ?? 'Alimento', grams, planned: 0, shown: shown(food, null, grams, prefer) }
       })
-    return [...fields, ...loose, ...eye, ...added]
+    const rest: CardRow[] = rows.isRemoved(restKey(userId))
+      ? [{ key: restKey(userId), name: 'Resto del plato', grams: 0, planned: 0, removed: true, shown: '' }]
+      : []
+    return [...fields, ...loose, ...eye, ...added, ...rest]
   }
 
   // Lo que dice la cabecera plegada de una tarjeta.
@@ -1129,6 +1200,7 @@ export function ConfirmMealForm(props: FormProps) {
         eye={eyeRowsOf(item)}
         loose={looseRowsOf(item)}
         finished={new Set(finishedIds)}
+        rest={restRowOf(item)}
         onAdd={() => setSwap({ userId: item.member.userId })}
       />
     </UnitMemoryScope>
@@ -1157,7 +1229,8 @@ export function ConfirmMealForm(props: FormProps) {
       .filter((entryAdded) => entryAdded.userId === userId)
       .map((entryAdded) => ({ ...entryAdded, grams: rows.gramsOf(entryAdded) ?? entryAdded.grams }))
     const byEye = eyeChangesOf(userId).map((change) => ({ foodId: change.food.id, userId, grams: change.grams }))
-    return buildMealDetail({ mains: mains.changesOf(item), lines, other: [], added, finished: ended, byEye })
+    const restRemoved = rows.isRemoved(restKey(userId))
+    return buildMealDetail({ mains: mains.changesOf(item), lines, other: [], added, finished: ended, byEye, restRemoved })
   }
 
   const logs = (fromPot: ReadonlySet<string>): MealLog[] =>
@@ -1263,6 +1336,15 @@ export function ConfirmMealForm(props: FormProps) {
     }
     if (eyeInvalid) {
       return invalid(`Revisa la cantidad de ${eyeInvalid.name}.`)
+    }
+    const nothing = cards.find((item) => choiceOf(item) === 'eaten' && emptied(item))
+    if (nothing) {
+      openCards([nothing.member.userId], true)
+      return invalid(
+        firstPerson && cards.length === 1
+          ? 'Has quitado todo lo de tu plato. Marca «Otra cosa» o «Saltada».'
+          : `Se ha quitado todo lo de ${nothing.member.displayName}. Marca «Otra cosa» o «Se la saltó».`,
+      )
     }
     // Issue 298: guardar una edición sin tocar nada no reescribe lo apuntado. El formulario parte
     // del plan (sin `detail`, o con el plan cambiado desde que se confirmó), así que reenviarlo

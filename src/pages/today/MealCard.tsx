@@ -366,7 +366,7 @@ export function MealCard({
           {switching && <MealSwitch {...switching} />}
           <Appear show={fixedList.length > 0} slow className="-mt-2.5" innerClassName="pt-2.5">
             <SwapContent swapKey={fixedList.join(' · ')}>
-              <p className="text-body">{fixedList.join(' · ')}</p>
+              <p className="text-body break-words">{fixedList.join(' · ')}</p>
             </SwapContent>
           </Appear>
           {entry.isFree ? (

@@ -1,5 +1,8 @@
 import { ArrowLeftRight, ChevronDown, ChevronUp, Clock, PackageCheck, Pencil, Trash2, Utensils, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { DrawnCheck } from '@/components/DrawnCheck'
+import { Fold } from '@/components/Fold'
+import { SwapContent } from '@/components/SwapContent'
 import { formatDayRecent } from '@/lib/dates'
 import type { Food } from '@/lib/foods'
 import { mealText } from '@/lib/packDraft'
@@ -32,6 +35,12 @@ type PackCardProps = {
   // Con varios envases la tarjeta se despliega al tocar su cabecera; sin esto, siempre desplegada.
   toggle?: { expanded: boolean; onToggle: () => void }
   onOpened?: (openedId: string) => void
+  // Se ha acabado o tirado entero: tic, nombre tachado y la fila se pliega. `enter`: ha vuelto al deshacer.
+  leaving?: boolean
+  enter?: boolean
+  // Se pliega toda su sección: la fila enseña el tic, pero no se pliega por su cuenta.
+  withSection?: boolean
+  onGone?: () => void
 }
 
 // Qué dice bajo el nombre: desde cuándo lleva abierto, cuánto pesa cada uno o para qué comida es.
@@ -53,7 +62,7 @@ function statusText(row: StockRowGroup, food: Food | undefined, today: string): 
 
 // La tarjeta de un envase (#362), la misma en la ficha del alimento y en la del envase: cómo está, cuánto queda y,
 // desplegada, «Usar» (o «Se acabó»), «Mover», «Tirar» y «Corregir», cada uno con su panel.
-export function PackCard({ row, food, name, amount, today, householdId, busy, finish, reload, toggle, onOpened }: PackCardProps) {
+export function PackCard({ row, food, name, amount, today, householdId, busy, finish, reload, toggle, onOpened, leaving = false, enter = false, withSection = false, onGone }: PackCardProps) {
   const [action, setAction] = useState<Action | null>(null)
   const panelId = useId()
   const titleId = useId()
@@ -76,6 +85,12 @@ export function PackCard({ row, food, name, amount, today, householdId, busy, fi
     setSeen(version)
     setAction(null)
   }
+  // Al deshacer a mitad, la fila vuelve recogida, no con el panel de antes.
+  const [wasLeaving, setWasLeaving] = useState(leaving)
+  if (wasLeaving !== leaving) {
+    setWasLeaving(leaving)
+    if (!leaving) setAction(null)
+  }
 
   const actions: { key: Action; label: string; icon: LucideIcon }[] = [
     ...(food && byPack ? [{ key: 'use' as const, label: 'Se acabó', icon: PackageCheck }] : []),
@@ -91,8 +106,15 @@ export function PackCard({ row, food, name, amount, today, householdId, busy, fi
     <>
       {urgent && <Clock className="size-[18px] shrink-0 text-warning" strokeWidth={1.9} aria-hidden />}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span id={titleId} className="text-body font-[650] break-words">
-          {rowName(row, food)}
+        <span className="flex min-w-0 items-center">
+          {leaving && (
+            <span className="inline-block w-6 shrink-0 overflow-hidden text-primary transition-[width] duration-220 ease-enter motion-reduce:transition-none starting:w-0">
+              <DrawnCheck className="[&_path]:[animation-duration:220ms]" />
+            </span>
+          )}
+          <span id={titleId} className={cn('min-w-0 text-body font-[650] break-words', leaving && 'strike-in text-muted-foreground line-through')}>
+            {rowName(row, food)}
+          </span>
         </span>
         {status && (
           <span className={cn('text-label font-normal break-words', urgent ? 'text-warning-foreground' : 'text-muted-foreground')}>
@@ -101,14 +123,26 @@ export function PackCard({ row, food, name, amount, today, householdId, busy, fi
         )}
       </span>
       {urgent && <span className="sr-only">Toca gastarlo</span>}
-      <QuantityAmount quantity={amount} />
+      <span className="shrink-0">
+        <SwapContent swapKey={`${amount.primary}|${amount.secondary}`}>
+          <QuantityAmount quantity={amount} />
+        </SwapContent>
+      </span>
       {toggle && <Chevron className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden />}
     </>
   )
   const headingClass = 'flex min-h-14 w-full items-center gap-1.5 rounded-card px-3.5 py-2 text-left'
 
   return (
-    <li data-pack className="flex flex-col border-b border-border last:border-b-0">
+    <Fold
+      as="li"
+      data-pack
+      out={leaving && !withSection}
+      enter={enter}
+      onGone={onGone}
+      className="group/pack"
+      innerClassName="flex flex-col border-b border-border group-last/pack:border-b-0"
+    >
       {toggle ? (
         <button
           type="button"
@@ -122,7 +156,7 @@ export function PackCard({ row, food, name, amount, today, householdId, busy, fi
         <div className={headingClass}>{heading}</div>
       )}
       {expanded && (
-        <div className="flex flex-col gap-2 px-3 pb-3">
+        <Fold out={leaving} quick innerClassName="flex flex-col gap-2 px-3 pb-3">
           <div role="group" aria-labelledby={titleId} className="flex gap-1.5">
             {actions.map(({ key, label, icon: Icon }) => (
               <button
@@ -159,8 +193,8 @@ export function PackCard({ row, food, name, amount, today, householdId, busy, fi
               {action === 'fix' && <FixPanel {...panelProps} reload={reload} onOpened={onOpened} />}
             </div>
           )}
-        </div>
+        </Fold>
       )}
-    </li>
+    </Fold>
   )
 }

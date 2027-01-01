@@ -40,7 +40,15 @@ const onMoved = vi.fn()
 const setup = (reminders: ThawReminder[]) =>
   render(
     <MemoryRouter>
-      <ThawNotice reminders={reminders} today={TODAY} householdId="h1" onMoved={onMoved} />
+      <ThawNotice
+        rows={reminders.map((item) => ({ key: `${item.kind}-${item.id}`, item, leaving: false, enter: false }))}
+        today={TODAY}
+        householdId="h1"
+        onMoved={onMoved}
+        onGone={vi.fn()}
+        undone={0}
+        leaving={false}
+      />
     </MemoryRouter>,
   )
 
@@ -78,7 +86,7 @@ describe('ThawNotice', () => {
 
     expect(mocks.moveStockPart).toHaveBeenCalledTimes(1)
     expect(mocks.moveStockPart).toHaveBeenCalledWith('h1', 's1', 200, 'fridge')
-    expect(onMoved).toHaveBeenCalledWith('Gambas peladas')
+    expect(onMoved).toHaveBeenCalledWith(expect.objectContaining({ name: 'Gambas peladas', partial: false }))
   })
 
   it('450 g con paquetes de 360: un paquete entero y 90 g de otro', async () => {
@@ -115,7 +123,8 @@ describe('ThawNotice', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido pasar a la nevera')
     expect(mocks.moveStockPart).toHaveBeenCalledTimes(2)
-    expect(onMoved).not.toHaveBeenCalled()
+    // Lo que sí se movió llega para poder deshacerlo.
+    expect(onMoved).toHaveBeenCalledWith(expect.objectContaining({ ids: expect.arrayContaining([expect.any(String)]), partial: true }))
   })
 
   it('con paquetes numerados: chapas, pesos sumados y mueve justo esos envases', async () => {
@@ -136,7 +145,7 @@ describe('ThawNotice', () => {
 
     expect(mocks.moveStock.mock.calls.map((call) => call[1])).toEqual(['s1', 's2'])
     expect(mocks.moveStockPart).not.toHaveBeenCalled()
-    expect(onMoved).toHaveBeenCalledWith('Gambas peladas')
+    expect(onMoved).toHaveBeenCalledWith(expect.objectContaining({ name: 'Gambas peladas', partial: false }))
   })
 
   it('un paquete: chapa en singular y su peso', () => {

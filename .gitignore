@@ -42,6 +42,7 @@ android/app/google-services.json
 
 # Capturas de revisión visual
 .ui-review/
+.impeccable/review/
 
 # Paquete de la Edge Function del MCP (npm run mcp:build)
 supabase/functions/mcp/server.bundle.js

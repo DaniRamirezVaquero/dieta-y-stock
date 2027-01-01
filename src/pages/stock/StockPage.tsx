@@ -117,7 +117,6 @@ export function StockPage() {
   const query = search.trim()
   const searching = query !== ''
   const [focused, setFocused] = useState(false)
-  const wide = focused || search !== ''
   const { busy, notice, finish, clear } = useFinish(reload)
   const noticeRef = useRef<HTMLDivElement>(null)
   // La fila acabada desaparece con su botón enfocado: el foco pasa al aviso en lugar de perderse.
@@ -168,55 +167,51 @@ export function StockPage() {
   return (
     <>
       <div className={cn('flex flex-col gap-2', firstLoad && 'stagger-in')}>
-        {/* Título, buscador, «⋯» y «+». Buscando, el campo ocupa toda la fila; el input no se vuelve a montar. */}
         <header className="flex min-h-11 items-center gap-2">
-          <h1 className={cn('text-display', wide && 'sr-only')}>Stock</h1>
-          <div
-            className="flex min-w-0 flex-1 items-center gap-2"
-            onFocus={() => setFocused(true)}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
-            }}
-          >
-            <div className="min-w-0 flex-1">
-              <SearchBox label="¿Tengo…?" value={search} onChange={setSearch} />
-            </div>
-            {wide && (
-              <Button
-                type="button"
-                variant="ghost"
-                className="shrink-0 px-2"
-                // Sin esto, el campo pierde el foco y el botón desaparece antes del clic.
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  setSearch('')
-                  setFocused(false)
-                  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-                }}
-              >
-                Cancelar
-              </Button>
-            )}
-          </div>
-          {!wide && (
-            <>
-              <RowMenu
-                name="Stock"
-                label="Más acciones de Stock"
-                triggerVariant="outline"
-                items={[
-                  { label: 'Repasar', srName: 'el stock', hint: 'Cuadrar lo que hay en casa', to: ROUTES.reviewStock },
-                  { label: 'Ticket', srName: 'de Mercadona', hint: 'Meter la compra desde el ticket', to: ROUTES.receipt },
-                ]}
-              />
-              <Button asChild size="icon" variant="outline">
-                <Link to={ROUTES.newStock} aria-label="Añadir al stock">
-                  <Plus strokeWidth={1.9} aria-hidden />
-                </Link>
-              </Button>
-            </>
-          )}
+          <h1 className="min-w-0 flex-1 text-display">Stock</h1>
+          <RowMenu
+            name="Stock"
+            label="Más acciones de Stock"
+            triggerVariant="outline"
+            items={[
+              { label: 'Repasar', srName: 'el stock', hint: 'Cuadrar lo que hay en casa', to: ROUTES.reviewStock },
+              { label: 'Ticket', srName: 'de Mercadona', hint: 'Meter la compra desde el ticket', to: ROUTES.receipt },
+            ]}
+          />
+          <Button asChild size="icon" variant="outline">
+            <Link to={ROUTES.newStock} aria-label="Añadir al stock">
+              <Plus strokeWidth={1.9} aria-hidden />
+            </Link>
+          </Button>
         </header>
+        {/* El buscador, solo en su línea. «Cancelar» sale al usarlo; el input no se vuelve a montar. */}
+        <div
+          className="flex min-w-0 items-center gap-2"
+          onFocus={() => setFocused(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
+          }}
+        >
+          <div className="min-w-0 flex-1">
+            <SearchBox label="¿Tengo…?" value={search} onChange={setSearch} />
+          </div>
+          {(focused || search !== '') && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="shrink-0 px-2"
+              // Sin esto, el campo pierde el foco y el botón desaparece antes del clic.
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setSearch('')
+                setFocused(false)
+                if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+              }}
+            >
+              Cancelar
+            </Button>
+          )}
+        </div>
         {/* La misma altura buscando y sin buscar: nada salta. */}
         {searching ? (
           <p className="flex min-h-[52px] items-center justify-between gap-2 px-1 text-label text-muted-foreground">

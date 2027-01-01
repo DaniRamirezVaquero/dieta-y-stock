@@ -1,6 +1,7 @@
 import type { AddedItem } from '@/lib/mealDetail'
 import type { MealLog } from '@/lib/mealLogs'
 import type { OtherItem } from '@/lib/mealOther'
+import { restKey } from '@/lib/mealRest'
 
 // Claves de lo quitado: una principal es «main:persona:ingrediente»; una línea de «Sale del stock», «line:clave».
 export const mainKey = (userId: string, ingredientId: string) => `main:${userId}:${ingredientId}`
@@ -59,6 +60,7 @@ function savedStart(log: MealLog | undefined): EditStart {
       ...zeroed(detail.mains).map((id) => mainKey(log.userId, id)),
       ...zeroed(detail.lines).map(lineKey),
       ...detail.byEye.filter((change) => change.grams === 0).map((change) => eyeRowKey(change.foodId, log.userId)),
+      ...(detail.restRemoved ? [restKey(log.userId)] : []),
     ],
     added: detail.added,
     other: detail.other.length > 0 ? { [log.userId]: detail.other } : {},

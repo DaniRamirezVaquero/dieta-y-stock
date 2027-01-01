@@ -44,6 +44,8 @@ export const mealDetailSchema = z.object({
   finished: z.array(keySchema).default([]),
   // Lo «a ojo» cuya cantidad se cambió al confirmar (solo lo cambiado; el stock no se toca).
   byEye: z.array(byEyeChangeSchema).default([]),
+  // Issue 299: se quitó el «Resto del plato».
+  restRemoved: z.boolean().optional(),
 })
 
 export type AddedItem = z.infer<typeof addedItemSchema>
@@ -61,6 +63,7 @@ export function buildMealDetail(input: {
   added?: AddedItem[]
   finished?: string[]
   byEye?: ByEyeChange[]
+  restRemoved?: boolean
 }): MealDetail {
   return {
     v: 1,
@@ -70,5 +73,6 @@ export function buildMealDetail(input: {
     added: input.added ?? [],
     finished: input.finished ?? [],
     byEye: input.byEye ?? [],
+    ...(input.restRemoved ? { restRemoved: true } : {}),
   }
 }

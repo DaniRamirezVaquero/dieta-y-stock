@@ -58,6 +58,8 @@ type Props = {
   // Issue 290: los alimentos sueltos de una opción sin plato, con sus gramos del plan o estimados.
   loose?: LooseRow[]
   onAdd?: () => void
+  // Issue 299: lo que suma kcal sin fila propia.
+  rest?: { names: string; kcal: number; edit: RowEdit }
   // Alimentos marcados como acabados en esta comida.
   finished?: ReadonlySet<string>
 }
@@ -209,7 +211,7 @@ function MainRow({ name, field, food, fruit, text, onText, warned, note, sharedN
 }
 
 // Lo que de verdad comió una persona de sus principales, cada una con la cantidad propuesta.
-export function MainsEditor({ name, own, untitled = false, fields, foods, textOf, error, onText, editOf, fruitOf, added = [], eye = [], loose = [], onAdd, finished }: Props) {
+export function MainsEditor({ name, own, untitled = false, fields, foods, textOf, error, onText, editOf, fruitOf, added = [], eye = [], loose = [], rest, onAdd, finished }: Props) {
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
   // Lo añadido después de montar se abre en altura; lo que ya estaba, no.
@@ -222,7 +224,7 @@ export function MainsEditor({ name, own, untitled = false, fields, foods, textOf
     target?.scrollIntoView?.({ block: 'center' })
   }, [error])
 
-  if (fields.length === 0 && added.length === 0 && eye.length === 0 && loose.length === 0 && !onAdd) return null
+  if (fields.length === 0 && added.length === 0 && eye.length === 0 && loose.length === 0 && !rest && !onAdd) return null
   // El aviso general nombra solo la primera cantidad mal escrita: las demás conservan el suyo a la vista.
   const firstBad = error ? fields.find((field) => writtenGrams(field, textOf(field)) === null)?.ingredientId : undefined
   // Si todas solo cuentan en los macros por lo mismo, se dice una vez debajo.
@@ -231,7 +233,7 @@ export function MainsEditor({ name, own, untitled = false, fields, foods, textOf
   const shared = first !== null && fields.every((field) => reasonOf(field) === first) ? first : null
   const sharedId = `${titleId}-note`
   // Sin nada que enseñar queda solo «Añadir alimento»: un rótulo sin filas parece que no ha cargado.
-  const hasRows = fields.length + added.length + eye.length + loose.length > 0
+  const hasRows = fields.length + added.length + eye.length + loose.length + (rest ? 1 : 0) > 0
   return (
     <div ref={ref} className="flex flex-col gap-1.5">
       {hasRows && (
@@ -275,6 +277,21 @@ export function MainsEditor({ name, own, untitled = false, fields, foods, textOf
             <EyeRowView key={item.key} item={item} name={name} byEye={!finished?.has(item.key)} />
           ))}
         </ul>
+      )}
+      {rest && (
+        <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border py-1.5">
+          <div className="flex min-w-0 flex-[1_1_7rem] flex-col">
+            <span className={cn('text-[14.5px] font-[650]', rest.edit.removed && 'text-muted-foreground line-through')}>Resto del plato</span>
+            <span className="text-label font-normal break-words tabular-nums text-muted-foreground">
+              {rest.edit.removed ? rest.names : `≈ ${formatDecimal(rest.kcal, 0)} kcal · ${rest.names}`}
+            </span>
+          </div>
+          {rest.edit.removed ? (
+            <RemovedNote name={`Resto del plato · ${name}`} edit={rest.edit} />
+          ) : (
+            <RowButtons name={`Resto del plato · ${name}`} edit={rest.edit} />
+          )}
+        </div>
       )}
       {added.length > 0 && (
         <ul className="flex flex-col divide-y divide-border" aria-label={`Añadido${own ? '' : ` por ${name}`}`}>

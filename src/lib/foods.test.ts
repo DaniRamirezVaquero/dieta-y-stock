@@ -181,9 +181,12 @@ describe('foods', () => {
       expect(thaw({ thawNeeded: false })).toBe(false)
     })
 
-    it('un alimento «hay / no hay» no manda días aunque se hayan escrito', () => {
-      const { data } = validateFoodDraft(validDraft({ stockMode: 'presence', openDays: '4' }))
-      expect((data?.food as { open_days: number | null }).open_days).toBeNull()
+    it('en «hay / no hay» los días son «Dura en casa» y se guardan aunque no sea un envase que se abre', () => {
+      const days = (over: Parameters<typeof validDraft>[0]) =>
+        (validateFoodDraft(validDraft({ stockMode: 'presence', ...over })).data?.food as { open_days: number | null }).open_days
+      expect(days({ openDays: '4', opens: false })).toBe(4)
+      expect(days({ openDays: '', openExpires: true })).toBeNull()
+      expect(messageOf(validDraft({ stockMode: 'presence', openDays: '400' }))).toBe('Los días que dura en casa van de 1 a 365.')
     })
 
     it('valida las unidades', () => {

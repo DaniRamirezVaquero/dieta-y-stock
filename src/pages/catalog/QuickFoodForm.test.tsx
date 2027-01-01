@@ -54,8 +54,8 @@ describe('QuickFoodForm', () => {
     await user.type(screen.getByLabelText(/^hidratos/i), '1')
     await user.type(screen.getByLabelText(/^grasa/i), '0')
     await user.click(screen.getByRole('button', { name: 'Guardar y usar' }))
-    // «hay / no hay» no manda «Abierto dura» aunque la nevera lo proponga
-    expect(onSubmit.mock.calls[0][1].food).toMatchObject({ stock_mode: 'presence', open_days: null })
+    // En «hay / no hay» los días son los de «Dura en casa»
+    expect(onSubmit.mock.calls[0][1].food).toMatchObject({ stock_mode: 'presence', open_days: 7 })
   })
 
   it('«Volver…» cancela y se muestra el error del padre', async () => {

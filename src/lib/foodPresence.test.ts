@@ -54,8 +54,8 @@ describe('fetchFoodPresence', () => {
   it('devuelve un mapa por alimento, filtrado por casa', async () => {
     const chain = queryChain({
       data: [
-        { food_id: 'f1', in_stock: true, list_week: '2026-11-09', want_qty: null },
-        { food_id: 'f2', in_stock: false, list_week: null, want_qty: 2 },
+        { food_id: 'f1', in_stock: true, list_week: '2026-11-09', want_qty: null, changed_at: '2026-11-09T10:00:00Z' },
+        { food_id: 'f2', in_stock: false, list_week: null, want_qty: 2, changed_at: null },
       ],
       error: null,
     })
@@ -65,7 +65,7 @@ describe('fetchFoodPresence', () => {
 
     expect(from).toHaveBeenCalledWith('food_presence')
     expect(chain.eq).toHaveBeenCalledWith('household_id', 'h1')
-    expect(data?.get('f1')).toEqual({ foodId: 'f1', inStock: true, listWeek: '2026-11-09', wantQty: null })
+    expect(data?.get('f1')).toEqual({ foodId: 'f1', inStock: true, listWeek: '2026-11-09', wantQty: null, changedAt: '2026-11-09T10:00:00Z' })
     expect(data?.get('f2')?.wantQty).toBe(2)
     expect(isPresent(data!, 'f1')).toBe(true)
     expect(isPresent(data!, 'f2')).toBe(false)
@@ -89,6 +89,12 @@ describe('setFoodPresence', () => {
     rpc.mockResolvedValue({ error: null })
     await setFoodPresence('h1', 'f1', true, '2026-11-09')
     expect(rpc).toHaveBeenCalledWith('set_food_presence', { hid: 'h1', food: 'f1', present: true, week: '2026-11-09' })
+  })
+
+  it('manda la fecha anterior al deshacer', async () => {
+    rpc.mockResolvedValue({ error: null })
+    await setFoodPresence('h1', 'f1', true, null, '2026-11-01T10:00:00Z')
+    expect(rpc).toHaveBeenCalledWith('set_food_presence', { hid: 'h1', food: 'f1', present: true, since: '2026-11-01T10:00:00Z' })
   })
 
   it('traduce el error del servidor', async () => {

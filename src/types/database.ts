@@ -1771,7 +1771,7 @@ isOneToOne: false
 { Args: { "diet": string,"from_monday": string,"hid": string,"week": number }; Returns: undefined
                            },
 "set_food_presence":
-{ Args: { "food": string,"hid": string,"present": boolean,"week"?: string }; Returns: undefined
+{ Args: { "food": string,"hid": string,"present": boolean,"since"?: string,"week"?: string }; Returns: undefined
                            },
 "set_household_quantity":
 { Args: { "food": string,"hid": string,"qty"?: number }; Returns: undefined

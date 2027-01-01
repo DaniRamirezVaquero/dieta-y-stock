@@ -39,6 +39,7 @@ import { FitNowSheet } from './today/FitNowSheet'
 import { useFitNow } from './today/useFitNow'
 import { extraIsNow } from './today/extraMealView'
 import { DroppedMealCard } from './today/Lightened'
+import { staleFoods } from '@/lib/presenceAge'
 import { PendingSummary } from './today/PendingSummary'
 import { RecordedMealCard } from './today/RecordedMealCard'
 import { ReviewNotice } from './today/ReviewNotice'
@@ -354,6 +355,7 @@ export function TodayPage() {
         missing={missing}
         thaw={thaw}
         scraps={scraps.groups.map((group) => group.name)}
+        stale={staleFoods(day.catalog.foods.values(), day.presence, today).map(({ food, days }) => ({ name: food.name, days }))}
         warnings={day.menu.length > 0 ? shownWarnings(day, confirmations, date, now, { userId, mine }).filter(needsAttention) : []}
         scope={scope}
         userId={mine ? userId : null}

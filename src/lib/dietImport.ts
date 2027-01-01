@@ -9,7 +9,7 @@ import { evenShares, withFoodRangeUnit, type Dish, type DishDraft, type Ingredie
 import type { Food, FoodDraft, FoodUnit } from '@/lib/foods'
 import { formatNumber, parseDecimal } from '@/lib/nutrition'
 import { foodKey } from '@/lib/foodNames'
-import { proposeOpenDays, proposeStockMode } from '@/lib/stockDefaults'
+import { proposeHomeDays, proposeOpenDays, proposeStockMode } from '@/lib/stockDefaults'
 import { normalizeSearch } from '@/lib/text'
 import { sameUnit } from '@/lib/unitNames'
 
@@ -246,7 +246,7 @@ export function buildImportDraft(file: DietFile, catalog: Catalog, context: Buil
     const location = LOCATION_FROM_JSON[item.ubicacion]
     // El archivo no trae «Cómo se gasta» ni «Abierto dura»: se proponen como al crear un alimento a mano.
     const stockInput = { name: item.nombre, category, store, location }
-    const openDays = proposeOpenDays(stockInput)
+    const openDays = proposeStockMode(stockInput) === 'presence' ? proposeHomeDays(stockInput) : proposeOpenDays(stockInput)
     newFoods.push({
       id,
       name: item.nombre,

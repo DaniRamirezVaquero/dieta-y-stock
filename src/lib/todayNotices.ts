@@ -5,13 +5,14 @@ import { formatDecimal } from '@/lib/decimal'
 import { MEAL_ORDER, mealWithArticle, type MealType } from '@/lib/dietLabels'
 import { missingFragment, missingListPath, type MissingShopping } from '@/lib/missingShopping'
 import { targetFit } from '@/lib/targetTolerance'
+import { staleText } from '@/lib/presenceAge'
 import { thawGrams } from '@/lib/thawAmount'
 import { thawHeadline, type ThawReminder } from '@/lib/thawReminders'
 import { pendingPath, type DayScope } from '@/routes/paths'
 
 // Los avisos de «Hoy», uno por asunto y por orden de urgencia. Puro.
 
-export type NoticeKind = 'thaw' | 'missing' | 'excess' | 'protein' | 'shake' | 'meals' | 'scraps'
+export type NoticeKind = 'thaw' | 'missing' | 'excess' | 'protein' | 'shake' | 'meals' | 'scraps' | 'stale'
 
 // A dónde lleva: a otra pantalla, a la propuesta de aligerar o a una tarjeta de comida de esta.
 export type NoticeTarget = { type: 'path'; to: string } | { type: 'compensation' } | { type: 'meal'; meal: MealType }
@@ -35,6 +36,8 @@ type Input = {
   mealCount: number
   // Nombre de cada resto por revisar (issue 420), el más antiguo primero.
   scraps?: string[]
+  // Lo «hay / no hay» pasado de días (#280), lo que más lleva primero.
+  stale?: Array<{ name: string; days: number }>
   selfId: string | null
   today: string
   scope: DayScope
@@ -118,7 +121,7 @@ function warningNotice(warning: DayWarning, selfId: string | null, scope: DaySco
   return { ...base, kind: 'shake', title: shakeTitle(self, warning.name), detail: capitalize(shakeReason(warning, true)), target: toPending }
 }
 
-export function todayNotices({ thaw, missing, offer, warnings, mealCount, scraps = [], selfId, today, scope }: Input): TodayNotice[] {
+export function todayNotices({ thaw, missing, offer, warnings, mealCount, scraps = [], stale = [], selfId, today, scope }: Input): TodayNotice[] {
   const pending = pendingPath(scope)
   // El batido de quien ya sale por la proteína no se repite: es su causa, y «Pendientes» lo explica.
   const short = new Set(warnings.filter((warning) => warning.kind !== 'shake').map((warning) => warning.userId))
@@ -151,6 +154,22 @@ export function todayNotices({ thaw, missing, offer, warnings, mealCount, scraps
           },
         ]
       : []
+  const review: TodayNotice[] =
+    stale.length > 0
+      ? [
+          {
+            key: 'stale',
+            level: 'note',
+            kind: 'stale',
+            title: stale.length === 1 ? `Revisa: ${stale[0].name}` : `${stale.length} alimentos por revisar`,
+            detail:
+              stale.length === 1
+                ? staleText(stale[0].days)
+                : `${stale[0].name} lleva ${stale[0].days} días sin renovarse, y ${stale.length - 1} más`,
+            target: { type: 'path', to: `${pending}#pending-review` },
+          },
+        ]
+      : []
   const leftovers: TodayNotice[] =
     scraps.length > 0
       ? [
@@ -171,6 +190,7 @@ export function todayNotices({ thaw, missing, offer, warnings, mealCount, scraps
     ...warnings
       .filter((warning) => warning.kind !== 'shake' || !short.has(warning.userId))
       .map((warning) => warningNotice(warning, selfId, scope)),
+    ...review,
     ...meals,
     ...leftovers,
   ]

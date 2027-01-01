@@ -15,6 +15,8 @@ import { Card } from '@/components/ui/card'
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { todayISO } from '@/lib/dates'
 import { setFoodPresence } from '@/lib/foodPresence'
+import { presenceAge } from '@/lib/presenceAge'
+import { PresenceBadge, RenewButtons } from './PresenceRenew'
 import type { StockItem } from '@/lib/stock'
 import { stockRowGroups, type StockRowGroup } from '@/lib/stockRows'
 import { groupByFood, type FoodStockGroup } from '@/lib/stockView'
@@ -125,10 +127,31 @@ export function StockFoodPage() {
         return result
       },
       rows.length === 0
-        ? () => void finish(EMPTY_KEY, `${food.name}: vuelve a estar en casa.`, () => setFoodPresence(householdId, foodId, true))
+        ? () => void finish(EMPTY_KEY, `${food.name}: vuelve a estar en casa.`, () => {
+            const before = data.presence.get(foodId)
+            return setFoodPresence(householdId, foodId, true, before?.listWeek ?? null, before?.changedAt ?? null)
+          })
         : undefined,
     )
   }
+
+  const presence = data.presence.get(foodId)
+  const age = presenceAge(food, presence, today)
+  // «Sigue habiendo» y «He comprado más» (#280): renuevan la fecha sin apagar el «hay».
+  const renew = (done: string) => {
+    if (!householdId) return
+    const week = presence?.listWeek ?? null
+    const since = presence?.changedAt ?? null
+    void finish(EMPTY_KEY, `${food.name}: ${done}.`, () => setFoodPresence(householdId, foodId, true, week), () =>
+      void finish(EMPTY_KEY, `${food.name}: como estaba.`, () => setFoodPresence(householdId, foodId, true, week, since)),
+    )
+  }
+  const freshness = age && (
+    <div className="flex flex-col items-start gap-2">
+      <PresenceBadge age={age} />
+      <RenewButtons name={food.name} stale={age.stale} busy={busy.has(EMPTY_KEY)} onRenew={renew} />
+    </div>
+  )
 
   const nothing = !shownGroup && !byPresence
   // Abierto queda en la URL: al volver del plan el desglose sigue como estaba.
@@ -194,9 +217,11 @@ export function StockFoodPage() {
             {uses}
           </Card>
         )}
+        {shownGroup && byPresence && freshness}
         {!shownGroup && byPresence && (
           <Card className="overflow-hidden">
             <p>{present ? 'Hay en casa.' : 'No hay en casa.'}</p>
+            {freshness}
             {uses}
           </Card>
         )}

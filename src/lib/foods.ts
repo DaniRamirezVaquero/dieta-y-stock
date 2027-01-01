@@ -11,7 +11,7 @@ import { failure, type FailureDetail, type Result } from '@/lib/result'
 import { supabase } from '@/lib/supabase'
 import type { Json } from '@/types/database'
 import { markPlanChanged } from '@/lib/scheduleSignal'
-import { proposeOpenDays, proposeOpenedLocation, proposeStaple, proposeStockMode } from '@/lib/stockDefaults'
+import { proposeHomeDays, proposeOpenDays, proposeOpenedLocation, proposeStaple, proposeStockMode } from '@/lib/stockDefaults'
 import { unitProblem } from '@/lib/unitProblems'
 
 export type FoodUnit = { id: string; name: string; grams: number }
@@ -362,16 +362,19 @@ function validateThawYield(draft: FoodDraft): Result<number | null> {
   return { data: pct / THAW_YIELD_PERCENT, error: null }
 }
 
-// «Abierto dura»: días enteros; vacío (o un alimento «hay / no hay») = no caduca al abrirse.
+// «Abierto dura»: días enteros; vacío = no caduca al abrirse. En «hay / no hay» es «Dura en casa» (#280): vacío = no
+// se avisa de revisarlo.
 function validateOpenDays(draft: FoodDraft): Result<number | null> {
   const text = draft.openDays.trim()
-  if (draft.stockMode === 'presence' || draft.opens === false) return { data: null, error: null }
+  const presence = draft.stockMode === 'presence'
+  if (!presence && draft.opens === false) return { data: null, error: null }
   if (text === '') {
+    if (presence) return { data: null, error: null }
     return draft.openExpires ? failure('Pon cuántos días dura abierto o desmarca la casilla.', 'openDays') : { data: null, error: null }
   }
   const days = Number(text)
   if (!Number.isInteger(days) || days < 1 || days > OPEN_DAYS_MAX) {
-    return failure(`Los días que dura abierto van de 1 a ${OPEN_DAYS_MAX}.`, 'openDays')
+    return failure(`Los días que dura ${presence ? 'en casa' : 'abierto'} van de 1 a ${OPEN_DAYS_MAX}.`, 'openDays')
   }
   return { data: days, error: null }
 }
@@ -398,7 +401,7 @@ export function withStockProposal(draft: FoodDraft, change: Partial<FoodDraft>):
     if (mode !== merged.stockMode) proposal.stockMode = mode
   }
   if (!merged.openDaysTouched) {
-    const days = proposeOpenDays(input)
+    const days = merged.stockMode === 'presence' ? proposeHomeDays(input) : proposeOpenDays(input)
     const text = days === null ? '' : String(days)
     if (text !== merged.openDays) proposal.openDays = text
   }

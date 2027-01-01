@@ -55,6 +55,7 @@ function keepSummary(draft: FoodDraft): string {
     KEEPING_SHORT[shownKeeping(draft)],
     !presence && !draft.thawNeeded && 'sin descongelar',
     !presence && draft.thawNeeded && yieldPct && `rinde ${yieldPct} %`,
+    presence && draft.openDays.trim() !== '' && `dura ${draft.openDays.trim()} ${draft.openDays.trim() === '1' ? 'día' : 'días'} en casa`,
   ])
 }
 

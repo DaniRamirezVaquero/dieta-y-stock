@@ -303,6 +303,21 @@ describe('StockPage: lo que se usa a ojo', () => {
     expect(screen.queryByRole('heading', { name: 'A ojo (hay o no hay)' })).not.toBeInTheDocument()
   })
 
+  it('pasado de «Dura en casa», avisa; «He comprado más» renueva y «Deshacer» devuelve la fecha', async () => {
+    mocks.fetchFoods.mockResolvedValue(ok([{ ...fruit, openDays: 4 }]))
+    const changedAt = '2020-01-01T10:00:00Z'
+    mocks.fetchFoodPresence.mockResolvedValue(ok(new Map([[fruit.id, { foodId: fruit.id, inStock: true, listWeek: null, changedAt }]])))
+    setup()
+    expect(await screen.findByText(/sin renovarse, revísalo/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sigue habiendo: Fruta' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'He comprado más: Fruta' }))
+    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', fruit.id, true, null)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Deshacer' }))
+    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', fruit.id, true, null, changedAt)
+  })
+
   it('«hay / no hay» se puede deshacer y vuelve con la semana de compra que tenía', async () => {
     mocks.fetchFoodPresence.mockResolvedValue(
       ok(new Map([[fruit.id, { foodId: fruit.id, inStock: true, listWeek: '2026-11-23' }]])),
@@ -316,7 +331,7 @@ describe('StockPage: lo que se usa a ojo', () => {
 
     await userEvent.click(undo)
 
-    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', fruit.id, true, '2026-11-23')
+    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', fruit.id, true, '2026-11-23', null)
     expect(await screen.findByText('Fruta: vuelve a «hay».')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Se acabó: Fruta' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()

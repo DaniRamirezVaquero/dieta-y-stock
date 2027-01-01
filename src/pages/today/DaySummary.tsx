@@ -138,6 +138,8 @@ type RowProps = {
   confirmations: MealConfirmation[]
   date: string
   now: Date
+  // Lo que tardan en contar las cifras cuando cambian (por defecto, el de `useCountUp`).
+  countMs?: number
 }
 
 // El «día queda por debajo» de quien tiene plan.
@@ -201,12 +203,13 @@ function ProteinMealsLine({ entry, menu, confirmations, date }: { entry: DayPers
 }
 
 // Lo que se pinta de quien tiene objetivo, igual en las dos vistas.
-function useTargetFigures({ view, entry, portions, menu, people, confirmations, date, now }: RowProps) {
+function useTargetFigures({ view, entry, portions, menu, people, confirmations, date, now, countMs }: RowProps) {
   const userId = entry.member.userId
   const eaten = eatenOn({ menu, people, extraMeals: view.extraMeals }, confirmations, date, now, userId)
   const eatenKcal = eaten?.kcal ?? 0
   // Lo que se ve cuenta hasta el total nuevo; el lector de pantalla oye el final.
-  const countedKcal = useCountUp(eatenKcal)
+  const countedKcal = useCountUp(eatenKcal, { ms: countMs })
+  const countedProtein = useCountUp(eaten?.protein ?? 0, { fromZero: false, ms: countMs ?? 300 })
   const { target } = portions
   // Hasta dónde llegará el día si se come lo que queda del plan (lo añadido a mano cuenta como plan, fase 36 C).
   const planned = projectedDay(view, entry, confirmations, date)
@@ -216,7 +219,7 @@ function useTargetFigures({ view, entry, portions, menu, people, confirmations, 
   const estimated = estimatedEatenOn(view, confirmations, date, now, userId)
   const estimatedKcal = estimated && estimated.kcal > 0 ? estimated.kcal : null
   const minimum = unrecordedCount(confirmations, userId) > 0
-  return { eaten, eatenKcal, countedKcal, target, planned, noPlan, kcalGap, estimatedKcal, minimum }
+  return { eaten, eatenKcal, countedKcal, countedProtein, target, planned, noPlan, kcalGap, estimatedKcal, minimum }
 }
 
 type Figures = ReturnType<typeof useTargetFigures>
@@ -261,13 +264,13 @@ function TargetRow(props: RowProps) {
   const [open, setOpen] = usePersistedState(`today:macros-open:${entry.member.userId}`, false, { parse: asBoolean })
   const panelId = useId()
   const figures = useTargetFigures(props)
-  const { eaten, target, planned, noPlan, kcalGap, estimatedKcal } = figures
+  const { eaten, countedProtein, target, planned, noPlan, kcalGap, estimatedKcal } = figures
   return (
     <>
       <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)} className={ROW_BUTTON}>
         <RowHead entry={entry} figures={figures} open={open} />
         <span className={MACRO_LINE}>
-          <MacroParts intake={eaten ?? ZERO_MACROS} target={target} />{' '}
+          <MacroParts intake={{ ...(eaten ?? ZERO_MACROS), protein: countedProtein }} target={target} />{' '}
           {noPlan ? (
             <span className="whitespace-nowrap">día sin plan</span>
           ) : (
@@ -295,7 +298,7 @@ function FoldedRow({ children, ...props }: RowProps & { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
   const figures = useTargetFigures(props)
-  const { eaten, target, planned, noPlan, kcalGap, estimatedKcal } = figures
+  const { eaten, countedProtein, target, planned, noPlan, kcalGap, estimatedKcal } = figures
   return (
     <>
       <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)} className={ROW_BUTTON}>
@@ -304,7 +307,7 @@ function FoldedRow({ children, ...props }: RowProps & { children: ReactNode }) {
           <span className="flex items-baseline justify-between gap-2 text-label font-normal tabular-nums text-muted-foreground">
             Proteína
             <span>
-              <b className="text-foreground">{formatDecimal(eaten?.protein ?? 0, 0)}</b> / {formatDecimal(target.protein, 0)} g
+              <b className="text-foreground">{formatDecimal(countedProtein, 0)}</b> / {formatDecimal(target.protein, 0)} g
             </span>
           </span>
         )}
@@ -360,9 +363,10 @@ type Props = {
   userId?: string | null
   // Vista «Casa»: cada persona, plegada.
   folded?: boolean
+  countMs?: number
 }
 
-export function DaySummary({ view, people, menu, confirmations, date, now, isToday, userId = null, folded = false }: Props) {
+export function DaySummary({ view, people, menu, confirmations, date, now, isToday, userId = null, folded = false, countMs }: Props) {
   // Hoy los avisos van a la lista de avisos y a «Pendientes»; en un día futuro, dentro de la tarjeta (con la misma
   // previsión que las tarjetas de comida). Lo pasado ya no se puede arreglar: no avisa.
   const warnings = date > todayISO(now) ? todayWarnings({ ...view, people, menu }, confirmations, date, now) : []
@@ -379,7 +383,7 @@ export function DaySummary({ view, people, menu, confirmations, date, now, isTod
               {isToday && entry.trend && canSeeProgress(member, userId) && <TrendLink trend={entry.trend} userId={member.userId} />}
             </>
           )
-          const row = portions && { view, entry, portions, menu, people, confirmations, date, now }
+          const row = portions && { view, entry, portions, menu, people, confirmations, date, now, countMs }
           return (
             <li key={member.userId} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
               {row && folded ? (

@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils'
 const LEAVE_MS = 220
 const SLOW_LEAVE_MS = 300
 const LONG_MS = 420
+// Espera de 120 ms más los 300 de abrir el hueco (`arriving`).
+const ARRIVE_MS = 440
 
 type Props = {
   show: boolean
@@ -17,12 +19,15 @@ type Props = {
   shadow?: boolean
   // Aparece ya montado y aun así entra abriéndose (una fila nueva de una lista).
   enter?: boolean
+  // Algo que llega a una lista tras una acción (issue 463): el hueco espera 120 ms y lo de dentro crece de 0,94 a 1
+  // desde arriba. Solo recorta mientras se abre o se recoge.
+  arriving?: boolean
   children: ReactNode
 }
 
 // Algo que entra y sale abriéndose y recogiéndose en altura (issue 364). Lo que ya está al montar no se anima. Al irse,
 // enseña lo último que tuvo hasta recogerse. Son transiciones: otro cambio a mitad parte de lo que se ve.
-export function Appear({ show, className, innerClassName, slow = false, long = false, shadow = false, enter = false, children }: Props) {
+export function Appear({ show, className, innerClassName, slow = false, long = false, shadow = false, enter = false, arriving = false, children }: Props) {
   const [first] = useState(show)
   const [changed, setChanged] = useState(enter)
   const [present, setPresent] = useState(show)
@@ -30,6 +35,16 @@ export function Appear({ show, className, innerClassName, slow = false, long = f
   if (show !== first && !changed) setChanged(true)
   if (show && !present) setPresent(true)
   if (show) last.current = children
+
+  const [arrived, setArrived] = useState(false)
+  useEffect(() => {
+    if (!arriving || !show) return
+    const timer = window.setTimeout(() => setArrived(true), ARRIVE_MS)
+    return () => {
+      window.clearTimeout(timer)
+      setArrived(false)
+    }
+  }, [arriving, show])
 
   // Lo que se va no se queda con el foco: quien espera que caiga en `body` lo recoge.
   const node = useRef<HTMLDivElement>(null)
@@ -62,12 +77,18 @@ export function Appear({ show, className, innerClassName, slow = false, long = f
                 : '[transition:grid-template-rows_220ms_var(--ease-enter),opacity_140ms_ease-out]',
             ),
         long && 'motion-safe:[transition-duration:420ms,200ms]',
+        arriving && show && 'motion-safe:[transition-delay:120ms,120ms]',
         changed && 'starting:grid-rows-[0fr] starting:opacity-0',
         className,
       )}
     >
-      <div className={cn('min-h-0 min-w-0', !(shadow && show) && 'overflow-hidden')}>
-        <div className={innerClassName}>{show ? children : last.current}</div>
+      <div className={cn('min-h-0 min-w-0', !((shadow || (arriving && arrived)) && show) && 'overflow-hidden')}>
+        <div
+          className={cn(
+            arriving && 'origin-top motion-safe:[transition:scale_420ms_var(--ease-enter)_120ms] motion-safe:starting:scale-[0.94]',
+            innerClassName,
+          )}
+        >{show ? children : last.current}</div>
       </div>
     </div>
   )

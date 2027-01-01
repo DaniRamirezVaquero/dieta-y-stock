@@ -2,6 +2,7 @@ import { CalendarCheck, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
+import { Appear } from '@/components/Appear'
 import { InviteCode } from '@/components/InviteCode'
 import { FloatingNotice } from '@/components/FloatingNotice'
 import { usePulseOnChange } from '@/components/usePulseOnChange'
@@ -36,6 +37,7 @@ import { ExtraMealButton } from './today/ExtraMealButton'
 import { ExtraMealCard } from './today/ExtraMealCard'
 import { FitNowContext } from './today/fitNowContext'
 import { FitNowSheet } from './today/FitNowSheet'
+import { useFitArrivals } from './today/useFitArrivals'
 import { useFitNow } from './today/useFitNow'
 import { extraIsNow } from './today/extraMealView'
 import { DroppedMealCard } from './today/Lightened'
@@ -177,7 +179,9 @@ export function TodayPage() {
     if (day.status !== 'loading') day.reload()
   })
   // Los avisos de «hecho» salen en el mismo sitio: el nuevo sustituye al anterior.
+  const arrivals = useFitArrivals(date)
   const showAdded = (notice: AdditionNotice) => {
+    if (notice.extraId) arrivals.add(notice.extraId)
     dismissPack()
     setRejectedOn(null)
     setAdded(notice)
@@ -277,7 +281,7 @@ export function TodayPage() {
   const recorded = day.status === 'ready' ? recordedMeals(day.menu, confirmations, date, shownIds) : []
   const dayMeals =
     day.status === 'ready' ? MEAL_ORDER.filter((meal) => recorded.includes(meal) || day.menu.some((entry) => entry.meal === meal)) : []
-  const dayRows = day.status === 'ready' ? placeExtraMeals(dayMeals, visibleExtras, date, mealTimes) : []
+  const dayRows = day.status === 'ready' ? placeExtraMeals(dayMeals, arrivals.rows(visibleExtras), date, mealTimes) : []
   // Sin menú pero con algo apuntado por alguien de la casa (en «Mi día» puede ser solo de la otra persona).
   const hasHistory =
     day.status === 'ready' &&
@@ -488,7 +492,8 @@ export function TodayPage() {
             {/* Con la clave, al pasar de «Mi día» a «Casa» el resumen se funde en vez de saltar. */}
             <div key={scope} className={choosable ? 'animate-in fade-in-0 duration-250 ease-enter' : undefined}>
               <DaySummary
-                view={{ ...day, extraMeals: extraGesture.summaryExtras(day.extraMeals) }}
+                view={{ ...day, extraMeals: extraGesture.summaryExtras(day.extraMeals)?.filter((extra) => !arrivals.isOut(extra.id)) }}
+                countMs={arrivals.any ? 300 : undefined}
                 people={shown}
                 menu={day.menu}
                 confirmations={summaryConfirmations}
@@ -508,7 +513,16 @@ export function TodayPage() {
               </Button>
             )}
             {dayRows.flatMap((row) => {
-              if (row.kind === 'extra') return [extraCard(row.extra)]
+              if (row.kind === 'extra') {
+                const { id } = row.extra
+                if (!arrivals.has(id)) return [extraCard(row.extra)]
+                // El hueco de la lista va dentro, para que se abra y se cierre con la tarjeta.
+                return [
+                  <Appear key={id} show={!arrivals.isOut(id)} enter arriving slow className="-mt-2" innerClassName="pt-2">
+                    {extraCard(row.extra)}
+                  </Appear>,
+                ]
+              }
               const entry = day.menu.find((candidate) => candidate.meal === row.meal)
               if (!entry) return [recordedCard(row.meal)]
               const here = entry.meal === noticeMeal && notice ? [notice] : []
@@ -605,6 +619,10 @@ export function TodayPage() {
             confirmations={confirmations}
             scope={scope}
             onClose={fitNow.closeSheet}
+            // Tras apuntar, el foco pasa al aviso.
+            onClosed={() => {
+              if (added?.extraId) addedNotice.current?.focus({ preventScroll: true })
+            }}
           />
         </FitNowContext>
       )}
@@ -628,10 +646,14 @@ export function TodayPage() {
             ? () => {
                 setAdded(null)
                 if (!added?.ownPulse) pulseCards()
+                const extraId = added?.extraId
+                if (extraId) arrivals.remove(extraId, visibleExtras.find((extra) => extra.id === extraId))
                 undoAdded().then((result) => {
                   // Si deshacer falla se dice y se puede reintentar, en vez de dejar la comida como no estaba.
-                  if (result.error) setAdded({ message: result.error.message, undo: undoAdded })
-                  else if (day.status !== 'loading') day.reload()
+                  if (result.error) {
+                    if (extraId) arrivals.restore(extraId)
+                    setAdded({ message: result.error.message, undo: undoAdded, extraId, ownPulse: added?.ownPulse })
+                  } else if (day.status !== 'loading') day.reload()
                 })
               }
             : undefined

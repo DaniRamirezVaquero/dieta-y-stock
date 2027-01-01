@@ -148,4 +148,59 @@ describe('Qué encaja ahora en «Hoy»', () => {
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('No se ha podido apuntar')
     await act(async () => {})
   })
+
+  // Lo apuntado vuelve en la siguiente carga, ya confirmado, hasta que se borra.
+  const withApuntada = () => {
+    let saved = false
+    mocks.saveExtraMeal.mockImplementation(async () => {
+      saved = true
+      return { data: { id: 'x1', missing: [], confirmed: false, confirmError: null }, error: null }
+    })
+    mocks.fetchDayData.mockImplementation(async () => ({ data: { ...day(), extraMeals: saved ? [apuntada] : [] }, error: null }))
+    return () => {
+      saved = false
+    }
+  }
+  const apuntada = { id: 'x1', date: DAY, time: '17:00', name: 'Pavo apuntado', away: false, createdBy: null, people: [{ userId: 'u1', source: 'estimate' as const, items: [], macros: { kcal: 100, protein: 20, carbs: 0, fat: 0 }, estimate: null, missing: [], confirmedAt: `${DAY}T17:00:00Z` }] }
+  const accept = async () => {
+    const sheet = await openSheet()
+    await userEvent.click(await within(sheet).findByRole('button', { name: /de Pavo/ }))
+  }
+  const card = () => document.querySelector('[data-extra-meal="x1"]')
+  const slot = () => card()?.closest('.grid') as HTMLElement
+
+  it('lo apuntado entra abriéndose y al deshacer se recoge sin esperar a los datos', async () => {
+    const remove = withApuntada()
+    let done: (value: unknown) => void = () => {}
+    mocks.deleteExtraMeal.mockImplementation(() => new Promise((resolve) => (done = resolve)))
+    setup()
+    await accept()
+    await screen.findByText('Pavo apuntado')
+    expect(slot()).toHaveAttribute('data-enter')
+    // Con «reducir movimiento» la altura no se anima: solo queda el fundido.
+    expect(slot().className).toContain('motion-reduce:[transition:opacity_150ms_ease-out]')
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(slot()).toHaveAttribute('inert')
+    remove()
+    await act(async () => done({ data: null, error: null }))
+    await vi.waitFor(() => expect(card()).toBeNull())
+  })
+
+  it('si deshacer falla, la tarjeta vuelve', async () => {
+    withApuntada()
+    mocks.deleteExtraMeal.mockResolvedValue({ data: null, error: { message: 'No se ha podido borrar.' } })
+    setup()
+    await accept()
+    await screen.findByText('Pavo apuntado')
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    expect(await screen.findByText('No se ha podido borrar.')).toBeInTheDocument()
+    expect(slot()).not.toHaveAttribute('inert')
+  })
+
+  it('las puntuales que ya estaban no se animan', async () => {
+    mocks.fetchDayData.mockImplementation(async () => ({ data: { ...day(), extraMeals: [apuntada] }, error: null }))
+    setup()
+    await screen.findByText('Pavo apuntado')
+    expect(card()!.closest('[data-enter]')).toBeNull()
+  })
 })

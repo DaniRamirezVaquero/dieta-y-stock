@@ -86,6 +86,9 @@ export function useFitNow({ householdId, userId, day, today, now, onNotice }: Op
       onNotice({
         message: `Apuntado${whose} a las ${time}: ${amountText(proposal)} de ${proposal.foodName.toLowerCase()}.`,
         undo: () => deleteExtraMeal(householdId, id),
+        // «Hoy» anima esta puntual al llegar y al deshacerla.
+        extraId: id,
+        ownPulse: true,
       })
       setSheetUser(null)
       day.reload()

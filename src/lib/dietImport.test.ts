@@ -309,10 +309,11 @@ describe('buildImportDraft: alternativas y conservación', () => {
       }),
     )
     expect(draft.newFoods.map((item) => [item.stockMode, item.openDays])).toEqual([
-      ['presence', '4'],
+      // En «hay / no hay», los días de «Dura en casa» (#280).
+      ['presence', '7'],
       ['weighed', '2'],
       ['by_pack', ''],
-      ['presence', ''],
+      ['presence', '5'],
     ])
   })
 

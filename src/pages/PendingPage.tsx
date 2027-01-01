@@ -22,9 +22,11 @@ import { MEAL_LABEL, MEAL_ORDER } from '@/lib/dietLabels'
 import { thawKey } from '@/lib/thawReminders'
 import { missingDetail, missingListPath, type MissingItem } from '@/lib/missingShopping'
 import { pendingOf, type PendingMeal } from '@/lib/pendingMeals'
+import { staleFoods } from '@/lib/presenceAge'
 import { putBack } from '@/lib/stockPutBack'
 import { DAY_LOAD_FAILED } from '@/lib/today'
 import { THAWED_PARAM, resolveRangePath, todayPath, type DayScope } from '@/routes/paths'
+import { PresenceReview } from './today/PresenceReview'
 import { DayWarnings } from './today/DayWarnings'
 import { ScopeSwitch } from './today/ScopeSwitch'
 import { ScrapSection } from './today/ScrapSection'
@@ -306,6 +308,8 @@ export function PendingPage() {
   // El exceso de kcal que «Hoy» propone aligerar: aquí se dice y se lleva allí.
   const offer = day.status === 'ready' && userId ? compensationState(day, userId, today, now).offer : null
   const hasWarnings = warnings.length > 0 || offer !== null
+  // Lo «hay / no hay» que lleva demasiado sin renovarse (#280): es de la casa.
+  const stale = day.status === 'ready' ? staleFoods(day.catalog.foods.values(), day.presence, today) : []
   // «Casa» en una casa de varios: se dice a quién le falta cada comida.
   const wholeHouse = choosable && !mine
   // Las secciones salen a la vez: una que llega tarde empujaría a las de debajo (issue 354).
@@ -337,6 +341,7 @@ export function PendingPage() {
     missingCount === 0 &&
     scraps.loaded &&
     scrapRows.length === 0 &&
+    stale.length === 0 &&
     meals.status === 'ready' &&
     pendingOf(meals.meals, onlyUserId).length === 0
 
@@ -403,7 +408,7 @@ export function PendingPage() {
           <MealsSection
             state={meals}
             userId={onlyUserId}
-            sayWhenDone={thaw.length > 0 || hasWarnings || missingCount > 0 || scrapRows.length > 0}
+            sayWhenDone={thaw.length > 0 || hasWarnings || missingCount > 0 || scrapRows.length > 0 || stale.length > 0}
             today={today}
             scope={scope}
             people={wholeHouse ? shown : []}
@@ -412,6 +417,15 @@ export function PendingPage() {
             setThawNotice(null)
             scrapAnswers.request(group, answer)
           }} titleClassName={SECTION_CLASS} />}
+          {householdId && (
+            <PresenceReview
+              householdId={householdId}
+              stale={stale}
+              presence={day.presence}
+              titleClassName={SECTION_CLASS}
+              onChanged={day.reload}
+            />
+          )}
           {hasWarnings && (
             <section className="flex flex-col gap-2" aria-labelledby="pending-warnings">
               <h2 id="pending-warnings" className={SECTION_CLASS}>

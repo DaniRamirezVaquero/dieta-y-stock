@@ -86,7 +86,20 @@ export function FoodMoreSettings({ draft, onChange, invalid, extra }: FoodMoreSe
   return (
     <div className="flex flex-col border-t border-border pt-5">
       <h2 className="text-section">Más ajustes</h2>
-      <FoldGroup {...group('keep', 'Conservar')}>
+      <FoldGroup {...group('keep', 'Conservar')} {...(presence && invalid('openDays') ? { open: true } : {})}>
+        {presence && (
+          <Field
+            label="Dura en casa (días)"
+            hint="Pasados sin comprar más, avisa de revisarlo. Vacío: no avisa."
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={3}
+            className="tabular-nums"
+            errorId={invalid('openDays')}
+            value={draft.openDays}
+            onChange={(event) => onChange({ openDays: event.target.value, openDaysTouched: true })}
+          />
+        )}
         <div className="flex flex-col gap-1.5">
           <Segmented label="Conservación" showLabel options={keepingOptions} value={keeping} onChange={(value) => onChange({ keeping: value })} />
           <p aria-live="polite" className="text-label font-normal text-muted-foreground">

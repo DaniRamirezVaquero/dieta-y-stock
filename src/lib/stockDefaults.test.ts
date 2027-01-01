@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { proposeOpenDays, proposeOpenedLocation, proposeStockMode, type StockDefaultsInput } from '@/lib/stockDefaults'
+import { proposeHomeDays, proposeOpenDays, proposeOpenedLocation, proposeStockMode, type StockDefaultsInput } from '@/lib/stockDefaults'
 
 describe('stock defaults', () => {
   const cases: Array<{ input: StockDefaultsInput; mode: string; days: number | null }> = [
@@ -48,5 +48,21 @@ describe('stock defaults', () => {
 
   it('no propone nevera para productos de la casa', () => {
     expect(proposeOpenedLocation({ name: 'Leche', category: 'other', store: 'mercadona', location: 'pantry', household: true })).toBeNull()
+  })
+})
+
+describe('proposeHomeDays', () => {
+  const days = (name: string, over: object = {}) =>
+    proposeHomeDays({ name, category: 'other', store: 'greengrocer', location: 'fridge', ...over })
+
+  it('da días por alimento y, si no lo conoce, una semana', () => {
+    expect([days('Lechuga romana'), days('Tomates cherry'), days('Cebolla', { location: 'pantry' }), days('Plátanos')]).toEqual([4, 7, 30, 5])
+    expect(days('Mango')).toBe(7)
+  })
+
+  it('no propone nada a lo congelado, lo de despensa de otra tienda ni lo de casa', () => {
+    expect(days('Espinacas', { location: 'freezer' })).toBeNull()
+    expect(days('Tomate frito', { store: 'mercadona', location: 'pantry' })).toBeNull()
+    expect(days('Lejía', { household: true })).toBeNull()
   })
 })

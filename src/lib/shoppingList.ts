@@ -1,6 +1,7 @@
 import type { StoreKind } from '@/lib/catalogLabels'
 import { equivalentsOf, wholeMealsCovered, type FoodSwap } from '@/lib/foodEquivalence'
 import type { FoodPresence } from '@/lib/foodPresence'
+import { coversNeed, presenceAge } from '@/lib/presenceAge'
 import type { Food } from '@/lib/foods'
 import { wantedQuantity, type WantedQuantity } from '@/lib/householdUnits'
 import type { MercadonaAisle } from '@/lib/mercadona'
@@ -81,7 +82,7 @@ export type PendingStore = { store: StoreKind; rows: ShoppingRow[]; aisles?: Sho
 export type FreshWeek = { monday: string; week: RotationWeek | null; rows: ShoppingRow[]; checked: number }
 // `present`: hay en casa un alimento «hay / no hay», sin gramos que enseñar.
 // `uses`: las comidas que lo piden (ausente si no lo pide ninguna).
-export type CoveredFood = { foodId: string; name: string; inStock: number; present?: boolean; via?: RowSwap; uses?: NeedUse[] }
+export type CoveredFood = { foodId: string; name: string; inStock: number; present?: boolean; renewable?: boolean; via?: RowSwap; uses?: NeedUse[] }
 export type ShoppingList = {
   stores: ShoppingStore[]
   freshWeeks: FreshWeek[]
@@ -192,11 +193,14 @@ const withUses = (covered: CoveredFood, uses: NeedUse[]): CoveredFood => (uses.l
 
 // Un alimento «hay / no hay» nunca se reparte por semanas ni lleva cantidad: marcado si lo puso comprado esta lista,
 // en casa si se apuntó de otra forma y pendiente si no hay.
-function presenceRow(need: FoodNeed, food: Food, presence: FoodPresence | undefined, mondays: string[]): RowResult {
+function presenceRow(need: FoodNeed, food: Food, presence: FoodPresence | undefined, mondays: string[], today?: string): RowResult {
+  // Pasado de días sin renovarse (#280) no cuenta como que hay: vuelve a estar pendiente.
+  const age = today === undefined ? null : presenceAge(food, presence, today)
+  const have = today === undefined ? presence?.inStock === true : coversNeed(food, presence, today)
   const fromList = presence?.listWeek != null && mondays.includes(presence.listWeek)
   // Lo añadido a mano sale aunque haya.
-  if (presence?.inStock && !fromList && !need.notes.includes('extra')) {
-    return { covered: { foodId: food.id, name: food.name, inStock: 0, present: true }, leftover: 0, margin: false }
+  if (have && !fromList && !need.notes.includes('extra')) {
+    return { covered: { foodId: food.id, name: food.name, inStock: 0, present: true, ...(age ? { renewable: true } : {}) }, leftover: 0, margin: false }
   }
   const portion = food.units.find((unit) => unit.id === food.portionUnitId)
   const row: ShoppingRow = {
@@ -208,7 +212,7 @@ function presenceRow(need: FoodNeed, food: Food, presence: FoodPresence | undefi
     toBuy: null,
     bought: 0,
     inStock: 0,
-    checked: presence?.inStock === true,
+    checked: have,
     notes: need.notes,
     uses: need.uses,
     presence: { pieces: portion && portion.grams > 0 && need.grams > 0 ? Math.ceil(need.grams / portion.grams) : null },
@@ -336,7 +340,7 @@ export function buildShoppingList({ needs, foods, stock, purchases, mondays, wee
     const food = foods.get(total.foodId)
     if (!food) continue
     if (food.stockMode === 'presence') {
-      const result = presenceRow(total, food, presence?.get(food.id), mondays)
+      const result = presenceRow(total, food, presence?.get(food.id), mondays, today)
       if (result.row) mainRows.push(result.row)
       if (result.covered) covered.push(withUses(result.covered, total.uses))
       continue

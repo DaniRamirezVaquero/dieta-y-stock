@@ -6,9 +6,9 @@ import { clearConfirmed, peekConfirmed } from './justConfirmed'
 const ARRIVE_MS = 350
 // Contado desde que la tapa se pinta: cuándo se recoge la tarjeta (con ella puesta), cuándo suben las barras y cuándo
 // acaba el gesto. El final va con margen sobre los 640 ms de la tapa (index.css) para no cortarla.
-const FOLD_MS = 240
-const BARS_MS = 380
-const END_MS = 720
+export const FOLD_MS = 240
+export const BARS_MS = 380
+export const END_MS = 720
 
 // El gesto de la comida recién confirmada (issue 109): 'arrive' con la tarjeta abierta esperando a verse, 'cover'
 // mientras cae la tapa, 'fold' mientras se recoge y 'bars' cuando las barras del día ya cuentan lo comido. null = no

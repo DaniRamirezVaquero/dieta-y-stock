@@ -1,22 +1,28 @@
 import { Package, PencilLine, TriangleAlert, Utensils } from 'lucide-react'
-import { useId, useState } from 'react'
-import { FloatingNotice } from '@/components/FloatingNotice'
+import { useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { Link } from 'react-router'
 import { Notice } from '@/components/Notice'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
+import { useHeightTransition } from '@/components/useHeightTransition'
+import { usePulseOnChange } from '@/components/usePulseOnChange'
 import { Button } from '@/components/ui/button'
 import { EXTRA_TAG, extraDateKind, type ExtraMeal, type ExtraMealPerson } from '@/lib/extraMeals'
 import { confirmExtraMeal, deleteExtraMeal, undoExtraMeal } from '@/lib/extraMealsApi'
 import type { Catalog } from '@/lib/dayPortions'
+import { success, type Result } from '@/lib/result'
 import { cn } from '@/lib/utils'
 import { extraMealPath, type DayScope } from '@/routes/paths'
+import { ConfirmLid } from './ConfirmLid'
 import { ExtraPanel } from './ExtraPanel'
 import { extraState } from './extraMealRows'
-import { extraCardTitle, timeText } from './extraMealView'
+import { extraCardTitle, extraConfirmable, timeText } from './extraMealView'
 import { MEAL_NOTICE_CLASS } from './mealNoticeClass'
 import { MealToggle } from './MealToggle'
 import { PersonCircle } from './PersonCircle'
 import { PersonRows } from './PersonRows'
+import { TILE, TILE_COMPACT } from './tileClass'
 import type { DayPerson } from './useDayPortions'
+import type { ExtraConfirmed, ExtraGesturePhase } from './useExtraGesture'
 
 type Props = {
   extra: ExtraMeal
@@ -26,10 +32,20 @@ type Props = {
   householdId: string
   // Hoy: una puntual de un día futuro no se confirma.
   today: string
+  // Para saber si ya toca ofrecer las fichas.
+  now: Date
   isNow: boolean
   scope: DayScope
   // Se cambió algo (confirmar, deshacer, borrar): «Hoy» recarga el día.
   onChanged: () => void
+  // Confirmada bien: «Hoy» hace el gesto y enseña el aviso.
+  onConfirmed: (confirmed: ExtraConfirmed) => void
+  // «Deshacer»: corta cualquier gesto.
+  onUndo: () => void
+  // Recién confirmada: la tapa cae encima (issue 448).
+  gesture?: { phase: ExtraGesturePhase; wasOpen: boolean; onEnd: () => void }
+  // La puntual marcada «Ahora»: a ella se desplaza «Hoy» al abrirse.
+  ref?: Ref<HTMLElement>
 }
 
 // De dónde sale lo de esta comida, en una línea.
@@ -54,17 +70,18 @@ function deleteText(extra: ExtraMeal): string {
 }
 
 // La comida puntual en «Hoy» (fase 48): un hueco con su hora entre las comidas del plan. Pendiente se confirma a mano con
-// «He comido esto»; plegada, una fila por persona con su círculo. Nunca ofrece «Comí otra cosa» ni «Comí fuera».
-export function ExtraMealCard({ extra, people, catalog, householdId, today, isNow, scope, onChanged }: Props) {
+// «He comido esto» o, plegada, con la ficha «Comido» (issue 448); con alguien ya confirmado, una fila por persona con su
+// círculo. Nunca ofrece «Comí otra cosa» ni «Comí fuera».
+export function ExtraMealCard({ extra, people, catalog, householdId, today, now, isNow, scope, onChanged, onConfirmed, onUndo, gesture, ref }: Props) {
   const titleId = useId()
   const bodyId = useId()
-  const [open, setOpen] = useState(isNow)
+  const [wanted, setOpen] = useState(isNow)
   const [deleting, setDeleting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [missing, setMissing] = useState<string | null>(null)
-  // Lo recién confirmado, para poder deshacerlo de un toque.
-  const [justConfirmed, setJustConfirmed] = useState<string[] | null>(null)
+  const card = useRef<HTMLElement>(null)
+  useImperativeHandle(ref, () => card.current as HTMLElement, [])
 
   const shownIds = new Set(people.map((item) => item.member.userId))
   const byId = new Map(people.map((item) => [item.member.userId, item]))
@@ -79,6 +96,12 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
   // En «Casa», una puntual de una sola persona es su única fila.
   const solo = people.length > 1 && extra.people.length === 1
   const editable = extra.people.every((person) => person.confirmedAt === null)
+  // Bajo la tapa sigue como estaba; al recogerse, plegada.
+  const open = gesture?.phase === 'cover' ? gesture.wasOpen : wanted
+  useHeightTransition(card, `${open}|${finished}|${deleting}|${scope}`)
+  const armPulse = usePulseOnChange(card, finished)
+  // Las fichas de la tarjeta plegada.
+  const quick = !open && !finished && !deleting && extraConfirmable(extra, now)
 
   const run = async (action: () => Promise<{ error: { message: string } | null }>, after?: () => void) => {
     if (busy) return
@@ -107,21 +130,34 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
       },
       () => {
         setOpen(false)
-        setJustConfirmed(pending.map((item) => item.userId))
+        const ids = pending.map((item) => item.userId)
+        onConfirmed({
+          userIds: ids,
+          wasOpen: open,
+          notice: {
+            message: extra.away ? 'Apuntada.' : 'Apuntada. Sale del stock.',
+            ownPulse: true,
+            undo: () => undoConfirm(ids),
+          },
+        })
       },
     )
   }
 
-  const undoConfirm = (ids: string[]) => {
-    setJustConfirmed(null)
+  const undoing = () => {
+    onUndo()
+    armPulse()
     setMissing(null)
-    return run(async () => {
-      for (const id of ids) {
-        const result = await undoExtraMeal(householdId, extra.id, id)
-        if (result.error) return result
-      }
-      return { error: null }
-    })
+  }
+
+  // El aviso de «Hoy» es quien recarga el día y enseña el fallo.
+  const undoConfirm = async (ids: string[]): Promise<Result<unknown>> => {
+    undoing()
+    for (const id of ids) {
+      const result = await undoExtraMeal(householdId, extra.id, id)
+      if (result.error) return result
+    }
+    return success(null)
   }
 
   const rows = shown.flatMap((person) => {
@@ -147,7 +183,10 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
             icon: <PersonCircle person={dayPerson.person} kind={extraState(person, extra.away, mine).kind} />,
           },
         }),
-        onSelect: () => void run(() => undoExtraMeal(householdId, extra.id, person.userId)),
+        onSelect: () => {
+          undoing()
+          void run(() => undoExtraMeal(householdId, extra.id, person.userId))
+        },
       }
     }),
     ...(editable ? [{ label: 'Editar comida', srName: '', to: extraMealPath({ date: extra.date, edit: extra.id, scope }) }] : []),
@@ -159,14 +198,18 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
 
   return (
     <article
+      ref={card}
+      data-celebrating={gesture?.phase}
+      aria-current={isNow ? 'time' : undefined}
       aria-labelledby={titleId}
       data-extra-meal={extra.id}
       className={cn(
-        'relative flex flex-col gap-2.5 rounded-card p-3.5',
+        'relative flex scroll-mb-24 scroll-mt-[calc(var(--notice-top)+68px)] flex-col gap-2.5 rounded-card p-3.5',
         finished ? 'bg-secondary dark:ring-1 dark:ring-border' : 'bg-card dark:ring-1 dark:ring-border',
         isNow ? 'shadow-ahora' : finished ? 'shadow-none' : 'shadow-recipiente',
       )}
     >
+      {gesture && <ConfirmLid />}
       {finished && <span className="sr-only">Confirmada</span>}
       <MealToggle
         expanded={open}
@@ -175,7 +218,11 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
         title={title}
         titleId={titleId}
         controls={bodyId}
-        onToggle={() => setOpen((value) => !value)}
+        onToggle={() => {
+          // A mitad del gesto, el toque solo lo acaba.
+          if (gesture) gesture.onEnd()
+          else setOpen((value) => !value)
+        }}
         menu={<RowMenu name="la comida puntual" label="Más acciones de esta comida" items={items} />}
       />
 
@@ -199,6 +246,34 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
         </div>
       )}
       {!deleting && !open && showRows && <PersonRows rows={rows} mine={mine} />}
+      {quick &&
+        (confirmed.length > 0 ? (
+          <Button type="button" className="h-auto min-h-11 w-full whitespace-normal" disabled={busy} onClick={() => void confirm()}>
+            <Utensils aria-hidden />
+            {busy ? 'Guardando…' : `Confirmar ${pending.length === 1 ? `lo de ${names.get(pending[0].userId)}` : 'lo que falta'}`}
+          </Button>
+        ) : (
+          <div role="group" aria-label="Acciones de la comida puntual" className="flex gap-1.5">
+            <Button type="button" className={cn(TILE, TILE_COMPACT, 'flex-1')} disabled={busy} onClick={() => void confirm()}>
+              <Utensils aria-hidden />
+              {busy ? 'Guardando…' : 'Comido'}
+            </Button>
+            {editable &&
+              (busy ? (
+                <Button type="button" variant="outline" className={cn(TILE, TILE_COMPACT, 'flex-1')} disabled>
+                  <PencilLine aria-hidden />
+                  Editar
+                </Button>
+              ) : (
+                <Button asChild variant="outline" className={cn(TILE, TILE_COMPACT, 'flex-1')}>
+                  <Link to={extraMealPath({ date: extra.date, edit: extra.id, scope })}>
+                    <PencilLine aria-hidden />
+                    Editar
+                  </Link>
+                </Button>
+              ))}
+          </div>
+        ))}
 
       {!deleting && open && (
         <div id={bodyId} className="flex flex-col gap-2.5">
@@ -247,14 +322,6 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, isNo
         <p role="alert" className="text-body text-destructive">
           {error}
         </p>
-      )}
-      {justConfirmed && (
-        <FloatingNotice
-          className="static"
-          message={extra.away ? 'Apuntada.' : 'Apuntada. Sale del stock.'}
-          onDismiss={() => setJustConfirmed(null)}
-          onUndo={() => void undoConfirm(justConfirmed)}
-        />
       )}
     </article>
   )

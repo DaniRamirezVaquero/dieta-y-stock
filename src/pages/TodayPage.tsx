@@ -48,6 +48,7 @@ import { useShakeMarks } from './today/useShakeMarks'
 import type { AdditionNotice } from './today/useAdditions'
 import { ScopeSwitch } from './today/ScopeSwitch'
 import { useDayPortions } from './today/useDayPortions'
+import { useExtraGesture } from './today/useExtraGesture'
 import { useReservedStock } from './today/useReservedStock'
 import { useStockScraps } from './today/useStockScraps'
 import { scopedPeople, useDayScope } from './today/useDayScope'
@@ -268,19 +269,23 @@ export function TodayPage() {
     day.menu.length === 0 &&
     (recordedMeals([], confirmations, date, day.people.map((person) => person.member.userId)).length > 0 ||
       (day.extraMeals?.length ?? 0) > 0)
+  // La puntual recién confirmada (issue 448): mientras cae la tapa sigue contando como pendiente.
+  const extraGesture = useExtraGesture(visibleExtras, showAdded)
   // «Ahora» es la primera puntual pendiente cuya hora ha llegado y va antes de la comida que toca.
   const nowExtraId =
-    dayRows.flatMap((row) => (row.kind === 'extra' && extraIsNow({ extra: row.extra, today, now, nowMeal, times: mealTimes }) ? [row.extra.id] : []))[0] ?? null
+    dayRows.flatMap((row) => (row.kind === 'extra' && extraIsNow({ extra: extraGesture.cardExtra(row.extra), today, now, nowMeal, times: mealTimes }) ? [row.extra.id] : []))[0] ?? null
   const { isOpen: isMealOpen, toggle: toggleMeal } = useOpenMeals(
     `${date}|${requestedMeal ?? ''}`,
     day.status === 'ready',
-    requestedMeal ?? nowMeal,
+    // Con una puntual en «Ahora» no se despliega la comida que viene detrás.
+    requestedMeal ?? (nowExtraId ? null : nowMeal),
   )
   // Con una comida pedida en la dirección (desde «Pendientes») se va a ella, también en días pasados; si no, a «Ahora».
   // La recién confirmada manda: cae la tapa sobre ella, se recoge y luego suben las barras (issue 109).
   const [arrived] = useState(() => peekConfirmed(date))
   const celebrated = arrived?.date === date ? arrived.meal : null
-  const scrollMeal: MealType | null = celebrated ?? requestedMeal ?? nowMeal
+  const scrollMeal: MealType | null = celebrated ?? requestedMeal ?? (nowExtraId ? null : nowMeal)
+  const scrollExtraId = celebrated || requestedMeal ? null : nowExtraId
   // «Ahora» estimada sin datos del día, para que el esqueleto nazca ya desplazado a su tarjeta: la pedida
   // en la dirección o, hoy, la que toca por hora y horario propio (con el de por defecto mientras llega).
   // Puede fallar si las confirmaciones cambian la real; el scroll final corrige unos píxeles.
@@ -360,12 +365,17 @@ export function TodayPage() {
     day.status === 'ready' && (
       <ExtraMealCard
         key={extra.id}
-        extra={extra}
+        extra={extraGesture.cardExtra(extra)}
         people={shown}
         catalog={day.catalog}
         householdId={householdId ?? ''}
         today={today}
+        now={now}
         isNow={extra.id === nowExtraId}
+        ref={extra.id === scrollExtraId ? nowCard : undefined}
+        gesture={extraGesture.gestureOf(extra.id)}
+        onConfirmed={(confirmed) => extraGesture.start(extra.id, confirmed)}
+        onUndo={extraGesture.cancel}
         scope={scope}
         onChanged={day.reload}
       />
@@ -463,7 +473,7 @@ export function TodayPage() {
             {/* Con la clave, al pasar de «Mi día» a «Casa» el resumen se funde en vez de saltar. */}
             <div key={scope} className={choosable ? 'animate-in fade-in-0 duration-250 ease-enter' : undefined}>
               <DaySummary
-                view={day}
+                view={{ ...day, extraMeals: extraGesture.summaryExtras(day.extraMeals) }}
                 people={shown}
                 menu={day.menu}
                 confirmations={summaryConfirmations}
@@ -585,7 +595,7 @@ export function TodayPage() {
           undoAdded
             ? () => {
                 setAdded(null)
-                pulseCards()
+                if (!added?.ownPulse) pulseCards()
                 undoAdded().then((result) => {
                   // Si deshacer falla se dice y se puede reintentar, en vez de dejar la comida como no estaba.
                   if (result.error) setAdded({ message: result.error.message, undo: undoAdded })

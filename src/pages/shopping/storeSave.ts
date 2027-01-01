@@ -3,22 +3,22 @@ import type { StoreLine } from '@/lib/shoppingStore'
 import { clearStockThawed, moveStock, repackPurchase, type StockPackInput } from '@/lib/stock'
 
 // Guarda una línea de «Dónde guardar»: la traslada, o, si va al congelador con paquetes numerados, mete los paquetes
-// con la misma semana de compra y quita el envase entero, en una sola operación (o entra todo o nada).
+// con la misma semana de compra (y el total que se haya corregido) y quita el envase entero, en una sola operación (o entra todo o nada).
 // Devuelve el mensaje de error, o null si fue bien.
 export async function saveStoreLine(
   householdId: string,
   line: StoreLine,
   to: StorageLocation,
-  packs: StockPackInput[] | null,
+  packed: { grams: number; packs: StockPackInput[] } | null,
 ): Promise<string | null> {
-  if (packs) {
+  if (packed) {
     const repacked = await repackPurchase(householdId, line.itemId, {
       kind: 'purchase',
       foodId: line.foodId,
-      quantity: line.grams,
+      quantity: packed.grams,
       location: 'freezer',
       listWeek: line.listWeek,
-      packs,
+      packs: packed.packs,
     })
     return repacked.error?.message ?? null
   }

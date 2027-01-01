@@ -1,106 +1,84 @@
-import { Trash2, Undo2 } from 'lucide-react'
-import { gramsOf, isChanged, mealText, type DraftPack } from '@/lib/packDraft'
+import { useState } from 'react'
+import { Fold } from '@/components/Fold'
+import { mealText, type DraftPack } from '@/lib/packDraft'
 import { formatNumber } from '@/lib/nutrition'
 import { cn } from '@/lib/utils'
+import { GramsField } from './GramsField'
 
 type PackRowProps = {
   draft: DraftPack
-  // Número que llevará el paquete en el congelador.
-  number: number
-  onGrams: (grams: string) => void
-  onReset: () => void
-  // Sin ella no se ofrece «Quitar».
-  onRemove?: () => void
+  // Número que llevará el paquete en el congelador; null si está a 0 y no se guarda.
+  number: number | null
+  spare: number
+  // Lo que tenía antes de recortarlo al bajar el total.
+  trimmed: number | undefined
+  onGrams: (grams: number) => boolean
 }
 
-// Un paquete: número, plato y comida con su fecha y corte (issue 286), y su peso. Solo el peso se edita. Los textos
-// se truncan con elipsis en una línea: nunca empujan el campo de peso ni parten la fecha.
-export function PackRow({ draft, number, onGrams, onReset, onRemove }: PackRowProps) {
-  const { proposal } = draft
-  const changed = isChanged(draft)
-  const empty = gramsOf(draft) === null
+function noteOf({ grams, proposal }: DraftPack, trimmed: number | undefined): { text: string; warn: boolean } | null {
+  if (grams <= 0) return { text: 'No se guarda paquete', warn: false }
+  if (trimmed !== undefined) return { text: `Recortado, era ${formatNumber(trimmed)} g`, warn: true }
+  if (grams < proposal.wanted) return { text: `El plan pide ${formatNumber(proposal.wanted)} g`, warn: false }
+  return null
+}
+
+// Un paquete: número, plato y comida con su fecha y corte (issue 286), y su peso. Los textos se truncan con elipsis
+// en una línea: nunca empujan el campo de peso ni parten la fecha.
+export function PackRow({ draft, number, spare, trimmed, onGrams }: PackRowProps) {
+  const { proposal, grams } = draft
+  const zero = grams <= 0
+  const name = proposal.dishName ?? mealText(proposal)
+  const detail = proposal.dishName
+    ? [mealText(proposal), proposal.cut].filter(Boolean).join(' · ')
+    : (proposal.cut ?? '')
+  const note = noteOf(draft, trimmed)
+  const [kept, setKept] = useState(note)
+  if (note && (kept?.text !== note.text || kept.warn !== note.warn)) setKept(note)
+  const [lastNumber, setLastNumber] = useState(number)
+  if (number !== null && number !== lastNumber) setLastNumber(number)
+
   return (
-    <li className="flex flex-col border-b border-border py-2 last:border-b-0">
-      <div className="flex items-start gap-2.5">
+    <li className="border-b border-border py-2.5">
+      <GramsField
+        value={grams}
+        label={number === null ? `Peso del paquete: ${name}, gramos` : `Peso del paquete ${number}, gramos`}
+        what={name}
+        hint={spare > 0 ? `Hasta ${formatNumber(grams + spare, 2)} g con el sobrante` : 'Sin sobrante para subirlo'}
+        canRaise={spare > 0}
+        back={grams !== proposal.grams && grams + spare >= proposal.grams ? proposal.grams : null}
+        onCommit={onGrams}
+      >
         <span
           aria-hidden
-          className="mt-1.5 grid size-9 shrink-0 place-items-center rounded-check border-[1.5px] border-foreground text-body font-bold tabular-nums"
+          className={cn(
+            'grid size-8 shrink-0 place-items-center rounded-check border-[1.5px] text-body font-bold tabular-nums transition-colors duration-200',
+            zero ? 'border-dashed border-field-border text-muted-foreground' : 'border-foreground',
+          )}
         >
-          {number}
+          {number ?? (zero ? '–' : lastNumber)}
         </span>
         <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
-          {proposal ? (
-            proposal.dishName ? (
-              <>
-                <span className="min-w-0 truncate text-body font-[650]">{proposal.dishName}</span>
-                <span className="min-w-0 truncate text-label font-normal text-muted-foreground">
-                  {mealText(proposal)}
-                  {proposal.cut ? ` · ${proposal.cut}` : ''}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="min-w-0 truncate text-body font-[650]">{mealText(proposal)}</span>
-                {proposal.cut && (
-                  <span className="min-w-0 truncate text-label font-normal text-muted-foreground">{proposal.cut}</span>
-                )}
-              </>
-            )
-          ) : (
-            <>
-              <span className="min-w-0 truncate text-body font-[650]">{draft.label}</span>
-              <span className="min-w-0 truncate text-label font-normal text-muted-foreground">Sin comida asignada</span>
-            </>
-          )}
-        </div>
-        <div className="flex w-[136px] shrink-0 flex-col items-end gap-0.5">
-          <div
+          <span
             className={cn(
-              'flex h-11 w-full items-center gap-1 rounded-control border bg-card px-2.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-solid focus-within:outline-ring',
-              empty ? 'border-destructive' : changed ? 'border-primary ring-1 ring-primary' : 'border-field-border',
+              'min-w-0 truncate text-body font-[650] line-through decoration-[1.5px] transition-[text-decoration-color,color] duration-[280ms] motion-reduce:transition-none',
+              zero ? 'text-muted-foreground decoration-current' : 'decoration-transparent',
             )}
           >
-            {changed && (
-              <button
-                type="button"
-                aria-label={`Volver al peso propuesto, ${formatNumber(proposal?.grams ?? 0)} g`}
-                onClick={onReset}
-                className="grid size-[30px] shrink-0 place-items-center rounded-inner bg-secondary text-primary"
-              >
-                <Undo2 className="size-4" strokeWidth={2.2} aria-hidden />
-              </button>
-            )}
-            <input
-              inputMode="decimal"
-              autoComplete="off"
-              value={draft.grams}
-              aria-label={`Peso del paquete ${number}, gramos`}
-              aria-invalid={empty || undefined}
-              onChange={(event) => onGrams(event.target.value)}
-              onFocus={(event) => event.target.select()}
+            {name}
+          </span>
+          {detail && <span className="min-w-0 truncate text-label font-normal text-muted-foreground">{detail}</span>}
+          <Fold out={!note} quick>
+            <span
               className={cn(
-                'min-w-0 flex-1 border-0 bg-transparent p-0 text-right text-[16px] tabular-nums outline-none',
-                changed ? 'font-bold text-foreground' : 'font-[650] text-muted-foreground',
+                'block text-label tabular-nums',
+                kept?.warn ? 'font-[650] text-warning-foreground' : 'font-normal text-muted-foreground',
               )}
-            />
-            <span className="text-label text-muted-foreground">g</span>
-          </div>
-          {empty && <span className="text-label font-normal text-destructive">Escribe el peso</span>}
-          {changed && proposal && (
-            <span className="text-label tabular-nums text-muted-foreground">era {formatNumber(proposal.grams)} g</span>
-          )}
+            >
+              {kept?.text}
+            </span>
+          </Fold>
         </div>
-      </div>
-      {!proposal && onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          className="ml-[46px] inline-flex min-h-11 w-fit items-center gap-1.5 text-label text-muted-foreground"
-        >
-          <Trash2 className="size-4" strokeWidth={1.9} aria-hidden />
-          Quitar
-        </button>
-      )}
+      </GramsField>
     </li>
   )
 }

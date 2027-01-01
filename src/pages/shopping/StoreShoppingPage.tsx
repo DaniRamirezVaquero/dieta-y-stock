@@ -16,13 +16,16 @@ import type { ListScope } from '@/lib/shoppingRange'
 import { storeLines, storeMoves, splitStoreLines, type StoreLine } from '@/lib/shoppingStore'
 import { loadShoppingStatic, loadShoppingStock, type ShoppingStatic, type ShoppingStock } from '@/lib/shoppingWeek'
 import { shoppingPath } from '@/routes/paths'
+import { GramsField } from '../stock/GramsField'
 import { PacksFold } from '../stock/PacksFold'
 import { PlanLoadError } from '../plan/PlanLoadError'
 import { saveStoreLine } from './storeSave'
 import { useStorePacks } from './useStorePacks'
+import { formatNumber } from '@/lib/nutrition'
+import { spareGrams } from '@/lib/packDraft'
 
 const LOCATION_OPTIONS = options(LOCATION_LABEL)
-const CHECK_PACKS = 'Revisa los pesos de los paquetes.'
+const NO_TOTAL = 'Pon lo que has comprado.'
 
 const PLACE_TEXT: Record<StorageLocation, string> = { fridge: 'en la nevera', pantry: 'en la despensa', freezer: 'en el congelador' }
 const LIST_FORMAT = new Intl.ListFormat('es')
@@ -136,12 +139,41 @@ export function StoreShoppingPage() {
     const linePacks = packs.packsOf(line)
     return (
       <li key={line.itemId} className="flex flex-col gap-2 rounded-card bg-card p-3 shadow-recipiente dark:ring-1 dark:ring-border">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-body font-[650]">{line.name}</span>
-          <span className="text-body font-[650] tabular-nums text-muted-foreground">
-            {purchaseAmountText({ grams: line.grams, units: null, unitName: null })}
-          </span>
-        </div>
+        {linePacks ? (
+          <GramsField
+            big
+            value={linePacks.view.total}
+            label={`Comprado: ${line.name}, gramos`}
+            what="comprado"
+            hint={spareGrams(linePacks.view.drafts, linePacks.view.total) > 0 ? 'Cambia el sobrante' : 'Lo que añadas será sobrante'}
+            canRaise
+            // Con el recorte a la vista ya está «Deshacer».
+            back={linePacks.view.total !== line.grams && linePacks.view.note?.kind !== 'trim' ? line.grams : null}
+            onCommit={(grams) => {
+              linePacks.setTotal(grams)
+              clearError(line.itemId)
+            }}
+          >
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="text-body font-[650] break-words">{line.name}</span>
+              <span className="text-label font-normal tabular-nums text-muted-foreground">
+                {linePacks.view.total === line.grams ? 'Comprado hoy' : `En Compra eran ${formatNumber(line.grams, 2)} g`}
+              </span>
+            </div>
+          </GramsField>
+        ) : (
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-body font-[650]">{line.name}</span>
+            <span className="text-body font-[650] tabular-nums text-muted-foreground">
+              {purchaseAmountText({ grams: line.grams, units: null, unitName: null })}
+            </span>
+          </div>
+        )}
+        {linePacks && errors[line.itemId] === NO_TOTAL && (
+          <p role="alert" className="text-label text-destructive">
+            {NO_TOTAL}
+          </p>
+        )}
         {line.atHome.length > 0 && <p className="-mt-1 text-label text-muted-foreground">{atHomeText(line)}</p>}
         <Segmented
           label={`Dónde guardar ${line.name}`}
@@ -149,22 +181,18 @@ export function StoreShoppingPage() {
           value={chosen.get(line.itemId) ?? line.proposed}
           onChange={(location) => {
             setChosen((now) => new Map(now).set(line.itemId, location))
+            packs.discard(line.itemId)
             clearError(line.itemId)
           }}
         />
         {linePacks && (
           <PacksFold
-            drafts={linePacks.drafts}
+            view={linePacks.view}
             numbers={linePacks.numbers}
-            bought={line.grams}
-            reveal={linePacks.reveal}
-            onChange={(next) => {
-              packs.setDrafts(line.itemId, next)
-              clearError(line.itemId)
-            }}
+            actions={linePacks.actions}
           />
         )}
-        {errors[line.itemId] && (
+        {errors[line.itemId] && errors[line.itemId] !== NO_TOTAL && (
           <p role="alert" className="text-label text-destructive">
             {errors[line.itemId]}
           </p>
@@ -175,9 +203,9 @@ export function StoreShoppingPage() {
 
   async function save() {
     if (!householdId || saving) return
-    const invalid = packs.revealInvalid()
-    if (invalid.length > 0) {
-      setErrors(Object.fromEntries(invalid.map((id) => [id, CHECK_PACKS])))
+    const empty = toSave.filter((line) => packs.saveOf(line)?.grams === 0)
+    if (empty.length > 0) {
+      setErrors(Object.fromEntries(empty.map((line) => [line.itemId, NO_TOTAL])))
       return
     }
     setSaving(true)
@@ -185,7 +213,7 @@ export function StoreShoppingPage() {
     // En serie: cada traslado es una llamada a la base y así los fallos se ven uno a uno en su línea. Los números de
     // los paquetes los da la base por orden, el mismo en que se han repartido en pantalla.
     for (const line of toSave) {
-      const error = await saveStoreLine(householdId, line, chosen.get(line.itemId) ?? line.proposed, packs.inputsFor(line))
+      const error = await saveStoreLine(householdId, line, chosen.get(line.itemId) ?? line.proposed, packs.saveOf(line))
       if (error) failures[line.itemId] = error
     }
     setErrors(failures)
@@ -230,7 +258,14 @@ export function StoreShoppingPage() {
               <ul className="flex flex-col gap-3 pt-1">{placed.map(renderLine)}</ul>
             </FoldSection>
           )}
-          <Button type="button" className="w-full" disabled={saving} onClick={() => void save()}>
+          <Button
+            type="button"
+            className="w-full"
+            disabled={saving}
+            // En iOS el botón no quita el foco: así lo escrito en un peso se aplica antes de guardar.
+            onPointerDown={() => (document.activeElement as HTMLElement | null)?.blur()}
+            onClick={() => void save()}
+          >
             {moves.length === 0 && !hasPacks ? 'Listo' : 'Guardar en su sitio'}
           </Button>
         </div>

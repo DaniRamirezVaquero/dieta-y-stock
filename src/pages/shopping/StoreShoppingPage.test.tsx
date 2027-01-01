@@ -179,8 +179,8 @@ describe('StoreShoppingPage', () => {
   describe('paquetes de la carnicería (fase 54)', () => {
     const PROPOSAL = {
       packs: [
-        { mealDate: '2026-11-04', meal: 'lunch' as const, cut: 'en filetes', grams: 250, dishName: 'Lentejas con pollo' },
-        { mealDate: '2026-11-05', meal: 'dinner' as const, cut: null, grams: 300, dishName: 'Fajitas de pollo' },
+        { mealDate: '2026-11-04', meal: 'lunch' as const, cut: 'en filetes', grams: 250, wanted: 250, dishName: 'Lentejas con pollo' },
+        { mealDate: '2026-11-05', meal: 'dinner' as const, cut: null, grams: 300, wanted: 300, dishName: 'Fajitas de pollo' },
       ],
       leftover: 50,
     }
@@ -194,6 +194,7 @@ describe('StoreShoppingPage', () => {
       mocks.proposePacks.mockReturnValue(PROPOSAL)
     }
     const weight = (no: number) => screen.getByLabelText(`Peso del paquete ${no}, gramos`)
+    const bought = () => screen.getByLabelText('Comprado: Pechuga de pollo, gramos')
 
     it('un alimento de la carnicería al congelador enseña «Paquetes» con la propuesta y los números libres', async () => {
       await withPollo({ store: 'butcher' }, [STORED])
@@ -204,12 +205,13 @@ describe('StoreShoppingPage', () => {
       await user.click(screen.getByRole('button', { name: 'Congelador' }))
 
       const fold = screen.getByRole('button', { name: /Paquetes/ })
-      expect(fold).toHaveTextContent('2 paquetes (nº 2–3) · confirma los pesos')
+      expect(fold).toHaveTextContent('2 paquetes y sobrante (nº 2–4)')
       expect(mocks.proposePacks).toHaveBeenLastCalledWith(expect.objectContaining({ foodId: FOODS.pollo.id, quantity: 600, purchaseDate: '2026-11-02' }))
-      // Sobra poco: se despliega sola para preguntar.
       expect(fold).toHaveAttribute('aria-expanded', 'true')
       expect(weight(2)).toHaveValue('250')
-      expect(screen.getByRole('group', { name: '¿Qué haces con ellos?' })).toHaveTextContent('Sobran 50 g.')
+      await waitFor(() => expect(screen.getByTestId('sobrante')).toHaveTextContent('50 g'))
+      expect(bought()).toHaveValue('600')
+      expect(screen.getByText('Comprado hoy')).toBeInTheDocument()
     })
 
     it('guarda los paquetes y quita el envase entero en una sola operación, sin moverlo', async () => {
@@ -219,7 +221,6 @@ describe('StoreShoppingPage', () => {
       await user.click(screen.getByRole('button', { name: 'Congelador' }))
       await user.clear(weight(2))
       await user.type(weight(2), '288')
-      expect(screen.getByText('era 300 g')).toBeInTheDocument()
 
       await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
 
@@ -233,47 +234,60 @@ describe('StoreShoppingPage', () => {
         packs: [
           { grams: 250, mealDate: '2026-11-04', meal: 'lunch', cut: 'en filetes' },
           { grams: 288, mealDate: '2026-11-05', meal: 'dinner', cut: null },
-          // Sin contestar, lo que sobra se guarda en su paquete.
-          { grams: 62, mealDate: null, meal: null, cut: 'Restos' },
+          { grams: 62, mealDate: null, meal: null, cut: 'Sobrante' },
         ],
       })
       expect(mocks.moveStock).not.toHaveBeenCalled()
     })
 
-    it('si los paquetes pesan más de lo comprado avisa y no guarda nada', async () => {
+    it('el total corregido es lo que entra en stock, sin perder lo editado', async () => {
       await withPollo({ store: 'butcher' })
       const { user } = setup()
       await screen.findByRole('group', { name: 'Dónde guardar Pechuga de pollo' })
       await user.click(screen.getByRole('button', { name: 'Congelador' }))
-      await user.click(screen.getByRole('button', { name: /Paquetes/ }))
-      await user.clear(weight(1))
-      await user.type(weight(1), '400')
-
-      expect(screen.getByText('Pesan 100 g más de lo comprado')).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
-
-      expect(mocks.repackPurchase).not.toHaveBeenCalled()
-      expect(screen.getByText('Revisa los pesos de los paquetes.')).toBeInTheDocument()
-
-      // Al corregir el peso, el aviso se va (#310).
       await user.clear(weight(1))
       await user.type(weight(1), '200')
-      expect(screen.queryByText('Revisa los pesos de los paquetes.')).not.toBeInTheDocument()
+      await user.clear(bought())
+      await user.type(bought(), '680')
+      await user.tab()
+      expect(screen.getByText('En Compra eran 600 g')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
+
+      await waitFor(() => expect(mocks.repackPurchase).toHaveBeenCalledTimes(1))
+      expect(mocks.repackPurchase.mock.calls[0][2]).toMatchObject({
+        quantity: 680,
+        packs: [{ grams: 200 }, { grams: 300 }, { grams: 180, cut: 'Sobrante' }],
+      })
     })
 
-    it('un paquete sin peso se despliega y no guarda', async () => {
+    it('bajar el total recorta desde el último, despliega la fila y se puede deshacer', async () => {
       await withPollo({ store: 'butcher' })
       const { user } = setup()
       await screen.findByRole('group', { name: 'Dónde guardar Pechuga de pollo' })
       await user.click(screen.getByRole('button', { name: 'Congelador' }))
       await user.click(screen.getByRole('button', { name: /Paquetes/ }))
-      await user.clear(weight(1))
-      await user.click(screen.getByRole('button', { name: /Paquetes/ }))
+      await user.clear(bought())
+      await user.type(bought(), '500{Enter}')
+
+      expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText('No llega para todo: se recorta el paquete del jueves.')).toBeInTheDocument()
+      await waitFor(() => expect(weight(2)).toHaveValue('250'))
+      await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+      await waitFor(() => expect(weight(2)).toHaveValue('300'))
+      await waitFor(() => expect(bought()).toHaveValue('600'))
+    })
+
+    it('con el total a 0 no guarda y lo dice junto al campo', async () => {
+      await withPollo({ store: 'butcher' })
+      const { user } = setup()
+      await screen.findByRole('group', { name: 'Dónde guardar Pechuga de pollo' })
+      await user.click(screen.getByRole('button', { name: 'Congelador' }))
+      await user.clear(bought())
+      await user.type(bought(), '0')
       await user.click(screen.getByRole('button', { name: 'Guardar en su sitio' }))
 
       expect(mocks.repackPurchase).not.toHaveBeenCalled()
-      expect(screen.getByRole('button', { name: /Paquetes/ })).toHaveAttribute('aria-expanded', 'true')
-      expect(screen.getByText('Escribe el peso')).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('Pon lo que has comprado.')
     })
 
     it('si falla el reparto en paquetes, el error queda en la línea', async () => {

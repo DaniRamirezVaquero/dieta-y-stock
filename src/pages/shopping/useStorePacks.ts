@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Dish } from '@/lib/dishes'
 import type { Food } from '@/lib/foods'
-import { draftsToSave, freeNumbers, packsAreValid, toPackInputs, type DraftPack } from '@/lib/packDraft'
+import { draftsToSave, freeNumbers, toPackInputs } from '@/lib/packDraft'
 import { proposePacks, type ProposedPack } from '@/lib/packProposal'
 import type { StoreLine } from '@/lib/shoppingStore'
 import type { StockItem, StockPackInput } from '@/lib/stock'
 import { useMealNeeds } from '@/pages/stock/useMealNeeds'
-import { usePackDraft } from '@/pages/stock/usePackDraft'
+import { usePackDraft, type PackActions, type PackView } from '@/pages/stock/usePackDraft'
 
 type Inputs = {
   householdId: string | null
@@ -20,7 +20,7 @@ type Inputs = {
   stock: StockItem[] | undefined
 }
 
-export type LinePacks = { drafts: DraftPack[]; numbers: number[]; reveal: number }
+export type LinePacks = { view: PackView; numbers: number[]; actions: PackActions; setTotal: (grams: number) => void }
 
 const destinationOf = (line: StoreLine, chosen: ReadonlyMap<string, StorageLocation>): StorageLocation => chosen.get(line.itemId) ?? line.proposed
 
@@ -28,7 +28,6 @@ const destinationOf = (line: StoreLine, chosen: ReadonlyMap<string, StorageLocat
 // comida del plan. Los números se asignan en el orden de las líneas, que es el orden en que se guardan.
 export function useStorePacks({ householdId, today, lines, chosen, foods, dishes, stock }: Inputs) {
   const needs = useMealNeeds(householdId, today)
-  const [reveals, setReveals] = useState<Record<string, number>>({})
 
   const proposals = useMemo<Record<string, ProposedPack[]>>(() => {
     if (!lines || !needs || !foods || !dishes) return {}
@@ -39,35 +38,31 @@ export function useStorePacks({ householdId, today, lines, chosen, foods, dishes
         .map((line) => [line.itemId, proposePacks({ needs, catalog, foodId: line.foodId, purchaseDate: today, quantity: line.grams }).packs]),
     )
   }, [lines, chosen, needs, foods, dishes, today])
-  const { draftsOf, setDrafts } = usePackDraft(proposals)
+  const { viewOf, actionsOf, setTotal, discard } = usePackDraft(proposals)
 
   // Líneas con paquetes a la vista, con su número y los pesos escritos.
   const byLine = new Map<string, LinePacks>()
   const taken = new Set((stock ?? []).flatMap((item) => (item.pack ? [item.pack.no] : [])))
   for (const line of lines ?? []) {
     if (!(line.itemId in proposals)) continue
-    const drafts = draftsOf(line.itemId)
-    if (drafts.length === 0) continue
-    // Sin contestar qué pasa con lo que sobra se guarda un paquete más: su número cuenta para la línea siguiente.
-    const numbers = freeNumbers(taken, draftsToSave(drafts, line.grams).length)
+    const view = viewOf(line.itemId, line.grams)
+    if (view.drafts.length === 0) continue
+    // El sobrante lleva su propio número: cuenta para la línea siguiente.
+    const numbers = freeNumbers(taken, draftsToSave(view.drafts, view.total).length)
     numbers.forEach((no) => taken.add(no))
-    byLine.set(line.itemId, { drafts, numbers, reveal: reveals[line.itemId] ?? 0 })
-  }
-
-  // Lo que se manda a `add_stock` para esa línea, o null si se guarda sin paquetes.
-  const inputsFor = (line: StoreLine): StockPackInput[] | null => {
-    const packs = byLine.get(line.itemId)
-    return packs ? toPackInputs(draftsToSave(packs.drafts, line.grams)) : null
-  }
-  // Las líneas cuyos pesos no valen (sin peso o por encima de lo comprado); las despliega para que se vean.
-  const revealInvalid = (): string[] => {
-    const invalid = (lines ?? []).filter((line) => {
-      const packs = byLine.get(line.itemId)
-      return packs !== undefined && !packsAreValid(packs.drafts, line.grams)
+    byLine.set(line.itemId, {
+      view,
+      numbers,
+      actions: actionsOf(line.itemId, line.grams),
+      setTotal: (grams) => setTotal(line.itemId, grams, line.grams),
     })
-    if (invalid.length > 0) setReveals((now) => Object.fromEntries([...Object.entries(now), ...invalid.map((line) => [line.itemId, (now[line.itemId] ?? 0) + 1])]))
-    return invalid.map((line) => line.itemId)
   }
 
-  return { packsOf: (line: StoreLine): LinePacks | undefined => byLine.get(line.itemId), setDrafts, inputsFor, revealInvalid }
+  // Lo que entra en stock de esa línea y sus paquetes, o null si se guarda sin paquetes. El total puede estar corregido.
+  const saveOf = (line: StoreLine): { grams: number; packs: StockPackInput[] } | null => {
+    const found = byLine.get(line.itemId)
+    return found ? { grams: found.view.total, packs: toPackInputs(draftsToSave(found.view.drafts, found.view.total)) } : null
+  }
+
+  return { packsOf: (line: StoreLine): LinePacks | undefined => byLine.get(line.itemId), saveOf, discard }
 }

@@ -386,7 +386,7 @@ La fila llega hasta los bordes de la tarjeta (para que las acciones queden a ras
 
 ### Cabecera de Stock
 
-Dos filas, iguales cargando, vacío y con error (#362). Fila 1: «Stock», el buscador «¿Tengo…?» en el hueco que queda, «⋯» (contorno; «Repasar» y «Ticket», cada uno con su línea) y «+». Al enfocar o escribir, el campo ocupa toda la fila con «Cancelar». Fila 2: un solo segmentado, Nevera · Despensa · Congelador · Hogar (este solo si hay productos de casa), con cada opción tan ancha como su texto; buscando, a la misma altura, «En todos los sitios» y el recuento.
+Tres filas, iguales cargando, vacío y con error. Fila 1: «Stock», «⋯» (contorno; «Repasar» y «Ticket», cada uno con su línea) y «+»; no se esconden al buscar. Fila 2: el buscador «¿Tengo…?» solo, a todo el ancho; al enfocar o escribir sale «Cancelar» a su derecha. Fila 3: un solo segmentado, Nevera · Despensa · Congelador · Hogar (este solo si hay productos de casa), con cada opción tan ancha como su texto; buscando, a la misma altura, «En todos los sitios» y el recuento.
 
 **Fila de un alimento:** foto de 56 px, nombre, los envases de ese sitio («1 abierto · 2 cerrados», «Paquete 2», «Suelto», y «a ojo» si lo es), el aviso calabaza si urge y, si hay en otro sitio, «y 900 g en el congelador» con su icono. La cifra es lo de ese sitio; buscando, el total y debajo el desglose por sitio.
 

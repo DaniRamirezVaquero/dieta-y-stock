@@ -160,6 +160,8 @@ describe('StockPage', () => {
     expect(screen.queryByRole('button', { name: 'Nevera' })).not.toBeInTheDocument()
     expect(screen.getByText('En todos los sitios')).toBeInTheDocument()
     expect(screen.getByText('1 alimento')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Añadir al stock' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Más acciones de Stock' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Arroz/ })).toHaveAttribute('href', '/stock/alimento/f-arroz')
     await view.router.navigate('/stock/nuevo')
     await view.router.navigate('/stock')

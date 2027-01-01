@@ -534,6 +534,7 @@ export function TodayPage() {
                   today,
                   mealUsage(entry, day, date),
                   mealUsage(entry, day, date, { onlyPending: true }),
+                  date === today,
                 )}
                 finishPack={finishPack}
                 times={mealTimes}

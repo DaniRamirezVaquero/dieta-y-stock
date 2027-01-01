@@ -13,7 +13,7 @@ import type { StockItem, WeekPurchase } from '@/lib/stock'
 import type { DayData } from '@/lib/today'
 import { dayData } from '@/test/dayData'
 import type { MercadonaProduct } from '@/lib/mercadonaFormat'
-import { FOODS, makeFood } from '@/test/dayFixtures'
+import { FOODS, makeFood, LENTEJAS_CON_POLLO } from '@/test/dayFixtures'
 import { openManualFood } from '@/test/openManualFood'
 import { ShoppingPage } from './ShoppingPage'
 
@@ -493,6 +493,16 @@ describe('ShoppingPage lista', () => {
     const covered = screen.getByText(/Ya lo tienes en casa \(\d+\)/)
     expect(covered).toBeInTheDocument()
     expect(within(covered.closest('section') as HTMLElement).getByText('Lentejas')).toBeInTheDocument()
+  })
+
+  it('«Ya lo tienes en casa» enseña los platos ya cocinados (#324)', async () => {
+    stock = [item({ id: 'p', foodId: null, dishId: LENTEJAS_CON_POLLO.id, quantity: 2 })]
+    const { user } = setup()
+
+    await user.click(await screen.findByRole('button', { name: /^Ya lo tienes en casa/ }))
+
+    const cooked = screen.getByRole('list', { name: 'Platos ya cocinados' })
+    expect(within(cooked).getByRole('listitem')).toHaveTextContent(/Lentejas con pollo · almuerzo del .+ · 2 raciones/)
   })
 
   it('lo marcado sale de su tienda y va a «Comprado», cerrado, con el recuento de la tienda', async () => {

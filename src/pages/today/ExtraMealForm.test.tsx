@@ -466,4 +466,25 @@ describe('ExtraMealForm', () => {
     expect(screen.queryByRole('heading', { name: 'Para quién' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('group', { name: 'Daniel' })).getByLabelText(/Añadir alimento/)).toBeInTheDocument()
   })
+
+  it('a la hora de una comida pendiente avisa de que se suma y deja sustituirla (#324)', async () => {
+    setup(`?fecha=${DAY}`)
+
+    fireEvent.change(await screen.findByLabelText('Hora'), { target: { value: DEFAULT_MEAL_TIMES.workday.snack.slice(0, 5) } })
+
+    expect(screen.getByText(/A esa hora tienes la merienda .*Esto se suma\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Es en lugar de la merienda' })).toHaveAttribute('href', `/comida/${DAY}/snack?como=otra&para=u1`)
+
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '03:00' } })
+    expect(screen.queryByText(/Esto se suma/)).not.toBeInTheDocument()
+  })
+
+  it('en una comida futura solo avisa, sin botón', async () => {
+    setup(`?fecha=${FUTURE}`)
+
+    fireEvent.change(await screen.findByLabelText('Hora'), { target: { value: DEFAULT_MEAL_TIMES.workday.snack.slice(0, 5) } })
+
+    expect(await screen.findByText(/Esto se suma/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Es en lugar/ })).not.toBeInTheDocument()
+  })
 })

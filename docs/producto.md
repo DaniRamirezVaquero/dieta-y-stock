@@ -459,6 +459,9 @@ Ciclo completo para una quincena real: importar la dieta → objetivos de ambos 
 | Revisión saltada entera (#336, 31-12-2026) | Si al acabar no se ha guardado ni una medida ni una foto, la última pantalla lo dice y pregunta qué hacer con la fecha; solo se mueve si se elige | Fijar siempre la siguiente en hoy + 14 | Saltarlo todo daba la revisión por hecha y quitaba el aviso de «Hoy» |
 | Rediseño de Stock (#362, 31-12-2026) | Cabecera de dos filas, envases iguales juntos y una tarjeta de envase con los botones solo en el que se toca; tirar o acabar un envase se deshace 10 minutos | Botones siempre a la vista; preguntar antes de cada cosa irreversible | Paquetes y desechar eran liosos; deshacer sustituye a la pregunta |
 | En qué comidas se gasta un alimento (#359, 31-12-2026) | Desglose plegado en la ficha de Stock y buscador en el Plan; cuenta de hoy al domingo, como la compra; lo de después va aparte; cada comida abre su día en Plan | Solo Stock; previsión más larga | Hay que poder decidir un cambio sin mirar comida a comida y con las mismas cifras que la compra |
+| Ficha de cocina con raciones hechas (#324, 01-01-2027) | Si las raciones llegan para todos los platos de la opción, dice «Ya está hecho» y la receta nace plegada; lo abierto dice si se gasta hoy, cuánto sobra o su último día | Cambiar solo los textos | Decía que había raciones y debajo mandaba cocinar; «gástalo mañana» se leía como «hoy no» |
+| Compra que no cambia al cambiar el plan (#324, 01-01-2027) | «Ya lo tienes en casa» enseña los platos ya cocinados y, bajo cada alimento, las comidas que lo piden | Un aviso tras cada cambio en Plan | La explicación va donde se busca lo que falta en la lista |
+| Puntual a la hora de una comida del plan (#324, 01-01-2027) | Avisa de que se suma y deja apuntarla en lugar de la comida | Solo avisar | Se sumaban las dos sin decirlo |
 
 ---
 

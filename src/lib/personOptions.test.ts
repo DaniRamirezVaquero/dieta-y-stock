@@ -208,7 +208,7 @@ describe('compra y avisos', () => {
       prepared: new Map([[LENTEJAS_CON_POLLO.id, 1]]),
       today: MONDAY,
     })
-    expect(coveredMeals).toEqual([{ date: DAY, meal: 'lunch', dishId: LENTEJAS_CON_POLLO.id }])
+    expect(coveredMeals).toEqual([{ date: DAY, meal: 'lunch', dishId: LENTEJAS_CON_POLLO.id, servings: 1 }])
   })
 
   const lunchNeed = (plan: PlanRecords) => {

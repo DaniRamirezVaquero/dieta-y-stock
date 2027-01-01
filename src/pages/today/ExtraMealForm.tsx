@@ -19,6 +19,7 @@ import { QuickFoodForm } from '@/pages/catalog/QuickFoodForm'
 import { useNewFood } from '@/pages/catalog/useNewFood'
 import { quickFoodDraft } from '@/lib/foods'
 import { todayPath, type DayScope } from '@/routes/paths'
+import { ExtraClashNotice } from './ExtraClashNotice'
 import { ExtraDayPreview, ExtraStockCard } from './ExtraDayPreview'
 import { ExtraPersonCard } from './ExtraPersonCard'
 import { formatExtraDay, timeText } from './extraMealView'
@@ -217,6 +218,16 @@ export function ExtraMealForm({ householdId, day, date, editing, userId, times, 
           </p>
         )}
         {where && <p className="text-label font-normal text-muted-foreground">{where}</p>}
+        <ExtraClashNotice
+          householdId={householdId}
+          day={day}
+          loadedDate={date}
+          date={state.date}
+          time={state.time}
+          userIds={state.selected}
+          times={form.times}
+          editing={editing !== null}
+        />
         <div className="-mx-3.5 border-t border-border" />
         <SwitchRow label="Fuera de casa" hint="Se escribe qué se comió y no sale nada del stock." checked={state.away} onChange={form.setAway} />
       </Card>

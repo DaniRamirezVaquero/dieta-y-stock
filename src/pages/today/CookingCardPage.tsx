@@ -1,6 +1,8 @@
+import { useId, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BackLink } from '@/components/BackLink'
+import { FoldSection } from '@/components/FoldSection'
 import { CookingCardSkeleton } from '@/components/screenSkeletons'
 import { PageHeader } from '@/components/PageHeader'
 import { PersonDot } from '@/components/PersonDot'
@@ -15,9 +17,11 @@ import { MEAL_LABEL, MEAL_ORDER, type MealType } from '@/lib/dietLabels'
 import type { MenuEntry } from '@/lib/dayMenu'
 import type { DayPortions } from '@/lib/dayPortions'
 import { mealGroups, personEntry } from '@/lib/dayView'
+import { readyDishes } from '@/lib/readyDishes'
 import { buildServingSplit, type ServingSplit } from '@/lib/servingShares'
 import { stockNotices } from '@/lib/stockView'
 import { editDishPath, foodPath, ROUTES, DAY_PARAM, scopeFrom, withScope } from '@/routes/paths'
+import { ReadyNotices } from './ReadyNotices'
 import { ServingCard } from './serving/ServingCard'
 import { StockNotices } from './StockNotices'
 import type { DayPerson, DayState } from './useDayPortions'
@@ -38,65 +42,90 @@ function useTodayLink(date: string): string {
 const dayText = (date: string) => DAY_FORMAT.format(new Date(`${date}T12:00:00`)).replace(/[.,]/g, '')
 
 type Cook = DayPerson & { portions: DayPortions }
-type Recipe = { optionId: string; card: CookingCard; split: ServingSplit; cooks: Cook[]; changes: CookChanges[] }
+// `loose`: los alimentos sueltos de la opción (no van en las raciones preparadas).
+type Recipe = { optionId: string; card: CookingCard; split: ServingSplit; cooks: Cook[]; changes: CookChanges[]; loose: Set<string> }
+
+// Una tarjeta de la receta; dentro de la receta plegada va sin tarjeta propia.
+function Block({ title, flat, children }: { title: string; flat: boolean; children: ReactNode }) {
+  if (!flat) {
+    return (
+      <Card>
+        <CardTitle>{title}</CardTitle>
+        {children}
+      </Card>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-3 pt-2">
+      <h3 className="text-body font-[650]">{title}</h3>
+      {children}
+    </div>
+  )
+}
+
+// Con la comida ya hecha, la receta nace plegada.
+function FoldedRecipe({ children }: { children: ReactNode }) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  return (
+    <FoldSection id={id} title="Receta, por si lo cocinas de nuevo" open={open} onToggle={() => setOpen(!open)}>
+      <div className="flex flex-col gap-3">{children}</div>
+    </FoldSection>
+  )
+}
 
 // Ingredientes, pasos y cómo repartir una opción, para quienes la comen.
-function RecipeCards({ recipe }: { recipe: Recipe }) {
+function RecipeCards({ recipe, ready }: { recipe: Recipe; ready: boolean }) {
   const { card, split, cooks, changes } = recipe
   const notices = cookNotices(changes)
   const location = useLocation()
   // «Atrás» en la ficha del alimento vuelve aquí.
   const backState = { back: { to: `${location.pathname}${location.search}`, label: 'Ficha' } }
-  return (
-    <>
-      {notices.map((notice) => (
-        <div
-          key={notice.key}
-          role="note"
-          className={cn('flex flex-col gap-0.5 rounded-card px-3 py-2.5', notice.warning ? 'bg-warning-soft text-warning-foreground' : 'bg-secondary')}
-        >
-          <p className="text-body font-[650] break-words">{notice.title}</p>
-          <p className="text-label font-normal break-words">{notice.text}</p>
-        </div>
+  const loose = ready ? card.lines.filter((line) => recipe.loose.has(line.foodId)) : []
+  const cooked = card.lines.filter((line) => !loose.includes(line))
+  const ingredients = (lines: CookingCard['lines']) => (
+    <ul className="flex flex-col gap-2.5">
+      {lines.map((line) => (
+        <li key={line.key} className="flex flex-col gap-1">
+          <p className="flex items-baseline justify-between gap-2">
+            <Link
+              to={foodPath(line.foodId)}
+              state={backState}
+              className="min-w-0 break-words text-body underline decoration-muted-foreground/40 underline-offset-4"
+            >
+              {line.name}
+            </Link>
+            <span className="text-body font-[650] tabular-nums">
+              <ShownQuantityText quantity={line.total} />
+              {line.note === 'batch' && <small className="text-label font-normal text-muted-foreground"> (para varios días)</small>}
+            </span>
+          </p>
+          {line.perPerson && (
+            <p className="flex flex-wrap gap-x-3 gap-y-1 text-label font-normal tabular-nums text-muted-foreground">
+              {personCells(line, changes).map((item) => {
+                const { member, person } = cooks.find((cook) => cook.member.userId === item.userId) as DayPerson
+                return (
+                  <span key={item.userId} className="inline-flex flex-wrap items-center gap-1.5">
+                    <PersonDot name={member.displayName} person={person} />{' '}
+                    {item.quantity ? <ShownQuantityText quantity={item.quantity} align="start" /> : (item.note ?? '–')}
+                    {item.replaces && <span>, en vez de {item.replaces}</span>}
+                  </span>
+                )
+              })}
+            </p>
+          )}
+        </li>
       ))}
-      <Card>
-        <CardTitle>Ingredientes</CardTitle>
-        <ul className="flex flex-col gap-2.5">
-          {card.lines.map((line) => (
-            <li key={line.key} className="flex flex-col gap-1">
-              <p className="flex items-baseline justify-between gap-2">
-                <Link
-                  to={foodPath(line.foodId)}
-                  state={backState}
-                  className="text-body underline decoration-muted-foreground/40 underline-offset-4"
-                >
-                  {line.name}
-                </Link>
-                <span className="text-body font-[650] tabular-nums">
-                  <ShownQuantityText quantity={line.total} />
-                  {line.note === 'batch' && <small className="text-label font-normal text-muted-foreground"> (para varios días)</small>}
-                </span>
-              </p>
-              {line.perPerson && (
-                <p className="flex flex-wrap gap-x-3 gap-y-1 text-label font-normal tabular-nums text-muted-foreground">
-                  {personCells(line, changes).map((item) => {
-                    const { member, person } = cooks.find((cook) => cook.member.userId === item.userId) as DayPerson
-                    return (
-                      <span key={item.userId} className="inline-flex flex-wrap items-center gap-1.5">
-                        <PersonDot name={member.displayName} person={person} />{' '}
-                        {item.quantity ? <ShownQuantityText quantity={item.quantity} align="start" /> : (item.note ?? '–')}
-                        {item.replaces && <span>, en vez de {item.replaces}</span>}
-                      </span>
-                    )
-                  })}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <Card>
-        <CardTitle>Pasos</CardTitle>
+    </ul>
+  )
+  const recipeBlocks = (
+    <>
+      {cooked.length > 0 && (
+        <Block title="Ingredientes" flat={ready}>
+          {ingredients(cooked)}
+        </Block>
+      )}
+      <Block title="Pasos" flat={ready}>
         {card.steps.map((group) => (
           <div key={group.dish} className="flex flex-col gap-1.5">
             {card.steps.length > 1 && <p className="text-label">{group.dish}</p>}
@@ -116,9 +145,10 @@ function RecipeCards({ recipe }: { recipe: Recipe }) {
             )}
           </div>
         ))}
-      </Card>
+      </Block>
       {cooks.length >= SHARED_DINERS && (
         <ServingCard
+          flat={ready}
           dishKey={recipe.optionId || card.steps[0]?.dishId || ''}
           dishNames={card.steps.map((group) => group.dish)}
           split={split}
@@ -127,6 +157,27 @@ function RecipeCards({ recipe }: { recipe: Recipe }) {
           apart={notices.length > 0}
         />
       )}
+    </>
+  )
+  return (
+    <>
+      {notices.map((notice) => (
+        <div
+          key={notice.key}
+          role="note"
+          className={cn('flex flex-col gap-0.5 rounded-card px-3 py-2.5', notice.warning ? 'bg-warning-soft text-warning-foreground' : 'bg-secondary')}
+        >
+          <p className="text-body font-[650] break-words">{notice.title}</p>
+          <p className="text-label font-normal break-words">{notice.text}</p>
+        </div>
+      ))}
+      {loose.length > 0 && (
+        <Card>
+          <CardTitle>Además de la ración</CardTitle>
+          {ingredients(loose)}
+        </Card>
+      )}
+      {ready ? <FoldedRecipe>{recipeBlocks}</FoldedRecipe> : recipeBlocks}
     </>
   )
 }
@@ -147,7 +198,8 @@ function CookingCardContent({ day, date, meal }: ContentProps) {
       const portions = cooks.map((item) => item.portions)
       const card = buildCookingCard(group.entry, portions, day.catalog, entries)
       const split = buildServingSplit(group.entry, portions, day.catalog, entries)
-      return [{ optionId: group.entry.option?.id ?? '', card, split, cooks, changes: cookChanges(cooks, entries, day.catalog) }]
+      const loose = new Set(entries.flatMap((own) => (own.option?.items ?? []).flatMap((item) => (item.foodId ? [item.foodId] : []))))
+      return [{ optionId: group.entry.option?.id ?? '', card, split, cooks, changes: cookChanges(cooks, entries, day.catalog), loose }]
     })
   // Con todos fuera sigue habiendo receta (la de lo que comería cada uno): lo que falta son cantidades para alguien.
   const atHome = mealGroups(day, meal)
@@ -165,6 +217,8 @@ function CookingCardContent({ day, date, meal }: ContentProps) {
   }
 
   const single = recipes.length === 1
+  const ready = readyDishes(day, meal, date)
+  const noticeClass = 'rounded-card bg-card px-3 shadow-recipiente dark:ring-1 dark:ring-border'
   const total = recipes.reduce((sum, recipe) => sum + recipe.cooks.length, 0)
   const diners = total === SHARED_DINERS ? 'los 2' : String(total)
 
@@ -177,7 +231,7 @@ function CookingCardContent({ day, date, meal }: ContentProps) {
       />
       <div className="flex flex-col gap-2">
         <StockNotices
-          className="rounded-card bg-card px-3 shadow-recipiente dark:ring-1 dark:ring-border"
+          className={noticeClass}
           notices={stockNotices(
             entry,
             day,
@@ -185,11 +239,15 @@ function CookingCardContent({ day, date, meal }: ContentProps) {
             todayISO(),
             mealUsage(entry, day, date),
             mealUsage(entry, day, date, { onlyPending: true }),
+            date === todayISO(),
           )}
         />
         {recipes.map((recipe) =>
           single ? (
-            <RecipeCards key={recipe.optionId} recipe={recipe} />
+            <div key={recipe.optionId} className="flex flex-col gap-2">
+              <ReadyNotices option={ready.get(recipe.optionId)} className={noticeClass} />
+              <RecipeCards recipe={recipe} ready={ready.get(recipe.optionId)?.allReady ?? false} />
+            </div>
           ) : (
             <section key={recipe.optionId} aria-label={recipe.card.title} className="flex flex-col gap-2">
               <div className="flex flex-col gap-1 pt-2">
@@ -200,7 +258,8 @@ function CookingCardContent({ day, date, meal }: ContentProps) {
                   ))}
                 </p>
               </div>
-              <RecipeCards recipe={recipe} />
+              <ReadyNotices option={ready.get(recipe.optionId)} className={noticeClass} />
+              <RecipeCards recipe={recipe} ready={ready.get(recipe.optionId)?.allReady ?? false} />
             </section>
           ),
         )}

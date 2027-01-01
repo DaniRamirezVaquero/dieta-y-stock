@@ -1,16 +1,10 @@
-import { CookingPot, PackageOpen } from 'lucide-react'
+import { PackageOpen } from 'lucide-react'
 import { useLocation } from 'react-router'
 import { Notice } from '@/components/Notice'
 import { formatDecimal } from '@/lib/decimal'
 import { LOCATION_IN, type StockNotice } from '@/lib/stockView'
 import { cn } from '@/lib/utils'
-import { stockItemPath, stockLocationPath } from '@/routes/paths'
-
-type Prepared = Extract<StockNotice, { kind: 'prepared' }>
-
-// Con un solo envase el aviso lleva a él; con varios, a la lista de ese sitio.
-const preparedPath = (notice: Prepared) =>
-  notice.itemIds.length === 1 ? stockItemPath(notice.itemIds[0]) : stockLocationPath(notice.location)
+import { stockItemPath } from '@/routes/paths'
 
 type Opened = Extract<StockNotice, { kind: 'opened' }>
 
@@ -42,27 +36,16 @@ function OpenedNotice({ notice }: { notice: Opened }) {
   )
 }
 
-// Avisos derivados del stock en la ficha de cocina: envases abiertos y platos ya preparados. La tarjeta de comida de
-// «Hoy» tiene sus propias filas (`MealStockRows`).
+// Envases abiertos en la ficha de cocina; las raciones preparadas van por opción (`ReadyNotices`). La tarjeta de comida
+// de «Hoy» tiene sus propias filas (`MealStockRows`).
 export function StockNotices({ notices, className }: { notices: StockNotice[]; className?: string }) {
-  if (notices.length === 0) return null
+  const opened = notices.filter((notice): notice is Opened => notice.kind === 'opened')
+  if (opened.length === 0) return null
   return (
     <div className={cn('flex flex-col divide-y divide-border', className)}>
-      {notices.map((notice) =>
-        notice.kind === 'opened' ? (
-          <OpenedNotice key={notice.itemId} notice={notice} />
-        ) : (
-          <Notice
-            key={`${notice.dishId}-${notice.location}`}
-            icon={CookingPot}
-            level="note"
-            to={preparedPath(notice)}
-            title={`Tienes ${notice.servings} ${notice.servings === 1 ? 'ración preparada' : 'raciones preparadas'}`}
-            detail={capitalize(LOCATION_IN[notice.location])}
-            className="py-3"
-          />
-        ),
-      )}
+      {opened.map((notice) => (
+        <OpenedNotice key={notice.itemId} notice={notice} />
+      ))}
     </div>
   )
 }

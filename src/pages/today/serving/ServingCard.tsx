@@ -62,7 +62,7 @@ function ServingContent({ dishKey, dishNames, split, share, people, apart }: Ser
 }
 
 // «Cómo repartirlo»: siempre plegado al entrar; los dibujos no se construyen hasta abrirlo.
-export function ServingCard(props: ServingCardProps) {
+export function ServingCard({ flat = false, ...props }: ServingCardProps & { flat?: boolean }) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const [opened, setOpened] = useState(false)
@@ -70,6 +70,8 @@ export function ServingCard(props: ServingCardProps) {
     <FoldSection
       id={id}
       title="Cómo repartirlo"
+      flat={flat}
+      headingLevel={flat ? 'h3' : 'h2'}
       open={open}
       onToggle={() => {
         setOpen(!open)

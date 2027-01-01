@@ -53,7 +53,7 @@ export type NeedLine = {
   batch?: CookingBatch
   replaces?: string
 }
-export type CoveredMeal = { date: string; meal: MealType; dishId: string }
+export type CoveredMeal = { date: string; meal: MealType; dishId: string; servings: number }
 export type NeedsResult = {
   needs: Map<string, FoodNeed>
   // Lo mismo repartido por semana: lunes → alimento → necesidad de esa semana (`firstDate` dentro de ella).
@@ -197,7 +197,7 @@ export function computeNeeds({ days, batches, prepared, today, from = today, unt
       if ((isAfter(date) && !batchOfMeal(dishId, date, entry.meal)) || (servingsLeft.get(dishId) ?? 0) < present.length) continue
       servingsLeft.set(dishId, (servingsLeft.get(dishId) ?? 0) - present.length)
       coveredDishes.add(dishId)
-      if (!isAfter(date)) coveredMeals.push({ date, meal: entry.meal, dishId })
+      if (!isAfter(date)) coveredMeals.push({ date, meal: entry.meal, dishId, servings: present.length })
     }
     const dishOfIngredient = new Map<string, string>()
     for (const dishId of dishIds) {

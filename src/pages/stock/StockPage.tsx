@@ -140,10 +140,12 @@ export function StockPage() {
   const renewFood = (foodId: string, name: string, done: string) => {
     if (!householdId) return
     const before = data?.presence.get(foodId)
-    const week = before?.listWeek ?? null
     const undo = () =>
-      void finish(foodId, `${name}: como estaba.`, () => setFoodPresence(householdId, foodId, true, week, before?.changedAt ?? null))
-    void finish(foodId, `${name}: ${done}.`, () => setFoodPresence(householdId, foodId, true, week), undo)
+      void finish(foodId, `${name}: como estaba.`, () =>
+        setFoodPresence(householdId, foodId, true, before?.listWeek ?? null, before?.changedAt ?? null),
+      )
+    // Sin semana: renovar no es comprar desde la lista y no borra lo añadido a mano.
+    void finish(foodId, `${name}: ${done}.`, () => setFoodPresence(householdId, foodId, true), undo)
   }
 
   const setHave = (item: Food, have: boolean) => {

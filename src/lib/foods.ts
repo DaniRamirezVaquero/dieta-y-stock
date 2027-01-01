@@ -382,7 +382,17 @@ function validateOpenDays(draft: FoodDraft): Result<number | null> {
 // Lo que se propone para un alimento nuevo mientras la persona no haya elegido «Básico», «Cómo se gasta» ni «Abierto dura»:
 // devuelve el cambio con la propuesta añadida. Un alimento que ya existe no cambia solo.
 export function withStockProposal(draft: FoodDraft, change: Partial<FoodDraft>): Partial<FoodDraft> {
-  if (draft.id !== undefined) return change
+  // Los días significan otra cosa a cada lado de «hay / no hay» (abierto o en casa): al cruzar, no se heredan.
+  const crossed = change.stockMode !== undefined && (change.stockMode === 'presence') !== (draft.stockMode === 'presence')
+  if (draft.id !== undefined) {
+    if (!crossed) return change
+    const merged = { ...draft, ...change }
+    const days =
+      change.stockMode === 'presence'
+        ? proposeHomeDays({ name: merged.name, category: merged.category, store: merged.store, location: merged.location })
+        : null
+    return { ...change, openDays: days === null ? '' : String(days), openExpires: undefined }
+  }
   const merged = { ...draft, ...change }
   const input = {
     name: merged.name,
@@ -401,7 +411,7 @@ export function withStockProposal(draft: FoodDraft, change: Partial<FoodDraft>):
     if (mode !== merged.stockMode) proposal.stockMode = mode
   }
   if (!merged.openDaysTouched) {
-    const days = merged.stockMode === 'presence' ? proposeHomeDays(input) : proposeOpenDays(input)
+    const days = (proposal.stockMode ?? merged.stockMode) === 'presence' ? proposeHomeDays(input) : proposeOpenDays(input)
     const text = days === null ? '' : String(days)
     if (text !== merged.openDays) proposal.openDays = text
   }

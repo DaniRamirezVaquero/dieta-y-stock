@@ -512,14 +512,14 @@ export function ShoppingPage() {
   async function renewPresence(foodId: string, name: string) {
     if (!householdId) return
     const before = stockState?.presence.get(foodId)
-    const week = before?.listWeek ?? null
-    const apply = async (since: string | null) => {
+    // Sin semana: renovar no es comprar desde la lista y no borra lo añadido a mano.
+    const apply = async (week: string | null, since: string | null) => {
       const { error } = await setFoodPresence(householdId, foodId, true, week, since)
       if (error) setNotice(error.message)
       else await refreshStock()
       return !error
     }
-    if (await apply(null)) setRenewed({ name, undo: () => void apply(before?.changedAt ?? null) })
+    if (await apply(null, null)) setRenewed({ name, undo: () => void apply(before?.listWeek ?? null, before?.changedAt ?? null) })
   }
 
   // Una fila «hay / no hay» no mete envases: marcarla apunta que hay (de esta lista) y desmarcarla, que no.
@@ -527,8 +527,11 @@ export function ShoppingPage() {
     return withRow(rowKey(row), present, async () => {
       if (!householdId) return { error: null, refreshed: true }
       const current = stockState?.presence.get(row.foodId)
-      if (present && current?.inStock) presenceBefore.current.set(rowKey(row), current)
-      const before = present ? undefined : presenceBefore.current.get(rowKey(row))
+      const key = rowKey(row)
+      const before = present ? undefined : presenceBefore.current.get(key)
+      // Solo vale lo de la última marca: una anterior no puede devolver un «hay» que ya no existe.
+      presenceBefore.current.delete(key)
+      if (present && current?.inStock) presenceBefore.current.set(key, current)
       const { error } = before
         ? await setFoodPresence(householdId, row.foodId, true, before.listWeek, before.changedAt ?? null)
         : await setFoodPresence(householdId, row.foodId, present, present ? row.listWeek : null)

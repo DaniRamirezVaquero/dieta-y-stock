@@ -312,7 +312,7 @@ describe('StockPage: lo que se usa a ojo', () => {
     expect(screen.getByRole('button', { name: 'Sigue habiendo: Fruta' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'He comprado más: Fruta' }))
-    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', fruit.id, true, null)
+    expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', fruit.id, true)
 
     await userEvent.click(await screen.findByRole('button', { name: 'Deshacer' }))
     expect(mocks.setFoodPresence).toHaveBeenLastCalledWith('h1', fruit.id, true, null, changedAt)

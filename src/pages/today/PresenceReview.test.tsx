@@ -24,7 +24,7 @@ describe('PresenceReview', () => {
     expect(screen.getByText('Lleva 6 días sin renovarse, revísalo')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Sigue habiendo: Lechuga' }))
-    expect(setFoodPresence).toHaveBeenLastCalledWith('h1', 'f1', true, null)
+    expect(setFoodPresence).toHaveBeenLastCalledWith('h1', 'f1', true)
     expect(onChanged).toHaveBeenCalled()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Deshacer' }))
@@ -34,7 +34,7 @@ describe('PresenceReview', () => {
   it('«No queda» apaga el «hay»', async () => {
     view()
     await userEvent.click(screen.getByRole('button', { name: 'No queda: Lechuga' }))
-    expect(setFoodPresence).toHaveBeenLastCalledWith('h1', 'f1', false, null)
+    expect(setFoodPresence).toHaveBeenLastCalledWith('h1', 'f1', false)
   })
 
   it('un fallo se dice', async () => {

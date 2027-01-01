@@ -142,7 +142,8 @@ export function StockFoodPage() {
     if (!householdId) return
     const week = presence?.listWeek ?? null
     const since = presence?.changedAt ?? null
-    void finish(EMPTY_KEY, `${food.name}: ${done}.`, () => setFoodPresence(householdId, foodId, true, week), () =>
+    // Sin semana: renovar no es comprar desde la lista y no borra lo añadido a mano.
+    void finish(EMPTY_KEY, `${food.name}: ${done}.`, () => setFoodPresence(householdId, foodId, true), () =>
       void finish(EMPTY_KEY, `${food.name}: como estaba.`, () => setFoodPresence(householdId, foodId, true, week, since)),
     )
   }

@@ -36,6 +36,19 @@ before insert or update on public.foods
 for each row when (new.opens is false and new.open_days is not null and new.stock_mode <> 'presence')
 execute function private.drop_open_days();
 
+-- `food_is_loose` (como `isLooseFood`): en «hay / no hay» los días no dicen nada de abrir.
+do $migration$
+declare
+  old constant text := 'f.open_days is null and f.open_unit_id is null';
+  definition text := pg_get_functiondef('private.food_is_loose(uuid, uuid)'::regprocedure);
+begin
+  if strpos(definition, old) = 0 then
+    raise exception 'no se encuentra el formato en food_is_loose';
+  end if;
+  execute replace(definition, old, '(f.open_days is null or f.stock_mode = ''presence'') and f.open_unit_id is null');
+end;
+$migration$;
+
 -- Deshacer una comida devuelve el «hay» con la fecha que tenía (no cuenta como compra); el aviso «Falta» deja de dar
 -- por cubierto lo pasado de días, como la lista de la compra (`presenceAge.ts`).
 do $migration$
@@ -48,6 +61,10 @@ begin
       ('private.confirm_meal_core(uuid, date, public.meal_type, jsonb, jsonb, jsonb, jsonb, uuid)',
        $a$'list_week', prev.list_week, 'changed_at', stamp));$a$,
        $b$'list_week', prev.list_week, 'changed_at', stamp, 'prev_changed_at', prev.changed_at));$b$),
+      -- Devolver una fecha anterior (deshacer) no es una compra: no borra lo añadido a mano a la lista.
+      ('private.presence_purchase_clears_extras()',
+       $a$if new.in_stock and new.list_week is not null then$a$,
+       $b$if new.in_stock and new.list_week is not null and (tg_op = 'INSERT' or new.changed_at >= old.changed_at) then$b$),
       ('private.restore_finished(uuid, jsonb)',
        $a$changed_at = now(), changed_by = null$a$,
        $b$changed_at = coalesce((e->>'prev_changed_at')::timestamptz, now()), changed_by = null$b$),

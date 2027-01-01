@@ -596,7 +596,7 @@ describe('foods', () => {
 
     it('un alimento nuevo de frutería en la nevera propone «hay / no hay» y 4 días', () => {
       const draft = fresh({ name: 'Calabacín', store: 'greengrocer', location: 'fridge' })
-      expect(withStockProposal(draft, { name: 'Calabacín' })).toMatchObject({ stockMode: 'presence', openDays: '4' })
+      expect(withStockProposal(draft, { name: 'Calabacín' })).toMatchObject({ stockMode: 'presence', openDays: '7' })
     })
 
     it('un envase de peso aproximado de Mercadona propone «por envase»', () => {
@@ -625,5 +625,20 @@ describe('foods', () => {
     it('si no cambia nada respecto al borrador, no añade nada', () => {
       expect(withStockProposal(fresh(), { name: 'Arroz' })).toEqual({ name: 'Arroz' })
     })
+  })
+})
+
+describe('«Dura en casa» en la propuesta (#280)', () => {
+  const draft = (over: object) => ({ ...emptyFoodDraft(), ...over })
+
+  it('al proponer «hay / no hay» usa los días de casa, no los de abierto', () => {
+    const change = withStockProposal(draft({ name: 'Plátano' }), { store: 'greengrocer' })
+    expect(change).toMatchObject({ stockMode: 'presence', openDays: '5' })
+  })
+
+  it('al cambiar de modo un alimento que ya existe, los días no se heredan', () => {
+    const existing = draft({ id: 'f1', name: 'Mayonesa', location: 'fridge', openDays: '3' })
+    expect(withStockProposal(existing, { stockMode: 'presence' }).openDays).toBe('7')
+    expect(withStockProposal({ ...existing, stockMode: 'presence' }, { stockMode: 'weighed' }).openDays).toBe('')
   })
 })

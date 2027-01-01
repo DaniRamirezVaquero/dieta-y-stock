@@ -28,7 +28,8 @@ export function PresenceReview({ householdId, stale, presence, titleClassName, o
     running.current = true
     setBusy(foodId)
     const before = presence.get(foodId)
-    const { error } = await setFoodPresence(householdId, foodId, present, present ? (before?.listWeek ?? null) : null)
+    // Sin semana: renovar no borra lo añadido a mano a la lista.
+    const { error } = await setFoodPresence(householdId, foodId, present)
     running.current = false
     setBusy(null)
     if (error) return setNotice({ text: error.message, failed: true })
@@ -75,13 +76,16 @@ export function PresenceReview({ householdId, stale, presence, titleClassName, o
           </Card>
         </section>
       )}
-      <FloatingNotice message={notice && !notice.failed ? notice.text : null} onUndo={notice?.undo} onDismiss={() => setNotice(null)} className="mt-2">
-        {notice?.failed && (
-          <p role="alert" className="rounded-card bg-card p-3 text-body text-destructive shadow-flotante dark:ring-1 dark:ring-border">
-            {notice.text}
-          </p>
-        )}
-      </FloatingNotice>
+      {/* Solo con algo que decir: vacío ocuparía hueco en la columna. */}
+      {notice && (
+        <FloatingNotice message={notice.failed ? null : notice.text} onUndo={notice.undo} onDismiss={() => setNotice(null)}>
+          {notice.failed && (
+            <p role="alert" className="rounded-card bg-card p-3 text-body text-destructive shadow-flotante dark:ring-1 dark:ring-border">
+              {notice.text}
+            </p>
+          )}
+        </FloatingNotice>
+      )}
     </>
   )
 }

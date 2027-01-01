@@ -1,6 +1,8 @@
 import { ChevronRight, Feather, Flame, Undo2, UtensilsCrossed } from 'lucide-react'
-import { useRef, useState, type Ref } from 'react'
+import { useRef, useState, type ReactNode, type Ref } from 'react'
+import { Appear } from '@/components/Appear'
 import { Notice } from '@/components/Notice'
+import { SwapContent } from '@/components/SwapContent'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { remainingKcal, type CompensatedMeal, type Compensation } from '@/lib/compensation'
@@ -154,28 +156,14 @@ type OfferProps = Props & {
   chooseRef: Ref<HTMLButtonElement>
 }
 
-function Offer({ offer, choice, failed, onFailed, onChooseDinner, chooseRef, compensation, view, person, date, now, times, onRejected }: OfferProps) {
+function OfferBody({ offer, choice, failed, onFailed, onChooseDinner, chooseRef, compensation, view, person, date, now, times, onRejected }: OfferProps) {
   const { low, protein, targetProtein } = dayWith(offer, view, person, date, now)
   const fits = targetFit(offer.afterKcal, offer.targetKcal) !== 'above'
-  const count = offer.meals.length
-  const many = count >= COUNTED_MEALS
+  const many = offer.meals.length >= COUNTED_MEALS
   const light = offer.meals.some((meal) => meal.light)
-  // Lo que la propuesta tiene de particular; lo corriente ya lo dicen la lista y el botón.
-  const intro = light
-    ? ' Aligerar no basta, así que la cena pasa a una ligera con lo que hay en casa:'
-    : !fits
-      ? ' Aligerar lo que queda no llega a cuadrarlo, pero lo acerca:'
-      : many
-        ? ` Puedes aligerar las ${count} comidas que quedan:`
-        : ''
-  const action = light ? 'Aligerar y cenar ligero' : many ? `Aligerar las ${count} comidas` : 'Aligerar lo que queda'
+  const action = light ? 'Aligerar y cenar ligero' : many ? `Aligerar las ${offer.meals.length} comidas` : 'Aligerar lo que queda'
   return (
-    <div className="flex flex-col gap-3 rounded-card bg-card p-3.5 text-foreground shadow-recipiente dark:ring-1 dark:ring-border">
-      <Notice
-        icon={Flame}
-        title={`Hoy vas a pasarte ~${kcal(offer.forecastKcal - offer.targetKcal)} kcal`}
-        detail={`Acabarías en ${kcal(offer.forecastKcal)} y tu objetivo es ${kcal(offer.targetKcal)}.${intro}`}
-      />
+    <div className="flex flex-col gap-3 pt-3">
       <div className="rounded-inner bg-secondary px-2.5 py-0.5">
         <ul>
           {offer.meals.map((meal) => (
@@ -257,9 +245,26 @@ function Offer({ offer, choice, failed, onFailed, onChooseDinner, chooseRef, com
   )
 }
 
-// Ya respondido: cómo queda el día y, si se puede, «Deshacer».
-function Status({ compensation, view, person, date, now, others }: Props) {
-  const { accepted, uncompensatedKcal, undoable, noLongerNeeded } = compensation
+// Lo que la propuesta dice arriba: cuánto sobra y lo que tiene de particular.
+function offerText(offer: Compensation): { title: string; detail: string } {
+  const count = offer.meals.length
+  // Lo corriente ya lo dicen la lista y el botón.
+  const intro = offer.meals.some((meal) => meal.light)
+    ? ' Aligerar no basta, así que la cena pasa a una ligera con lo que hay en casa:'
+    : targetFit(offer.afterKcal, offer.targetKcal) === 'above'
+      ? ' Aligerar lo que queda no llega a cuadrarlo, pero lo acerca:'
+      : count >= COUNTED_MEALS
+        ? ` Puedes aligerar las ${count} comidas que quedan:`
+        : ''
+  return {
+    title: `Hoy vas a pasarte ~${kcal(offer.forecastKcal - offer.targetKcal)} kcal`,
+    detail: `Acabarías en ${kcal(offer.forecastKcal)} y tu objetivo es ${kcal(offer.targetKcal)}.${intro}`,
+  }
+}
+
+// Ya respondido: cómo queda el día.
+function statusText({ compensation, view, person, date, now, others }: Props): { title: string; detail: string } {
+  const { accepted, uncompensatedKcal, noLongerNeeded } = compensation
   const forecast = projectedDay(view, person, withAutoAway(view, date, now), date).kcal
   const summary = accepted ? lightenedSummary(accepted, view.catalog) : null
   const shared = others.length > 0
@@ -273,21 +278,87 @@ function Status({ compensation, view, person, date, now, others }: Props) {
       : 'No hay nada más que aligerar. Mañana sigues con tu plan normal.'
   }
   if (noLongerNeeded) text = 'Ya no hace falta aligerar: puedes deshacerlo.'
+  return { title, detail: text }
+}
+
+// La llama se funde y la pluma cae en su círculo (issue 461).
+function LightMark({ lit }: { lit: boolean }) {
   return (
-    <div className="flex items-center gap-2 rounded-card bg-secondary py-2 pr-1.5 pl-3 dark:ring-1 dark:ring-border">
-      <Notice icon={Feather} level="note" onCard title={title} detail={text} className="min-w-0 flex-1 py-1" />
-      {undoable.length > 0 && (
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11 shrink-0 px-2.5 text-primary"
-          disabled={compensation.busy}
-          onClick={() => void compensation.undoAll()}
-        >
-          <Undo2 strokeWidth={1.9} aria-hidden />
-          Deshacer
-        </Button>
+    <span className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card text-muted-foreground">
+      <span
+        className={cn(
+          'absolute inset-0 flex items-center justify-center bg-warning-soft text-warning [transition:opacity_200ms_ease-out] motion-reduce:[transition:none]',
+          lit && 'opacity-0',
+        )}
+      >
+        <Flame className="size-5" strokeWidth={1.9} aria-hidden />
+      </span>
+      <span
+        className={cn(
+          'flex motion-reduce:[transition:none]',
+          lit
+            ? '[transition:opacity_200ms_ease-out_80ms,translate_520ms_var(--ease-enter)_80ms,rotate_520ms_var(--ease-enter)_80ms]'
+            : 'opacity-0 [transition:opacity_100ms_ease-out,translate_0ms_100ms,rotate_0ms_100ms] motion-safe:-translate-y-4 motion-safe:-rotate-50',
+        )}
+      >
+        <Feather className="size-5" strokeWidth={1.9} aria-hidden />
+      </span>
+    </span>
+  )
+}
+
+function Text({ title, detail }: { title: ReactNode; detail: ReactNode }) {
+  return (
+    <span className="flex min-h-9 min-w-0 flex-1 flex-col justify-center gap-px tabular-nums">
+      <span className="text-body leading-snug font-[650] break-words text-foreground">{title}</span>
+      {detail && <span className="text-label font-normal break-words text-muted-foreground">{detail}</span>}
+    </span>
+  )
+}
+
+// La propuesta y el resultado son la misma tarjeta: el texto cambia en su hueco y la lista se pliega (issue 461).
+function Card({ offer, children, ...props }: Props & { offer: Compensation | null; children: ReactNode }) {
+  const { compensation } = props
+  const { title, detail } = offer ? offerText(offer) : statusText(props)
+  return (
+    <div
+      className={cn(
+        'flex flex-col rounded-card p-3.5 text-foreground dark:ring-1 dark:ring-border',
+        '[transition:background-color_300ms_ease-out,box-shadow_300ms_ease-out] motion-reduce:[transition:background-color_150ms_ease-out]',
+        offer ? 'bg-card shadow-recipiente' : 'bg-secondary',
       )}
+    >
+      <div className="flex items-start gap-2.5">
+        <LightMark lit={!offer} />
+        <div className="min-w-0 flex-1">
+          <SwapContent swapKey={offer ? 'offer' : 'status'}>
+            {offer ? (
+              <span className="flex">
+                <Text title={title} detail={detail} />
+              </span>
+            ) : (
+              <span className="-mr-2 flex items-center gap-2">
+                <Text title={title} detail={detail} />
+                {compensation.undoable.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11 shrink-0 px-2.5 text-primary"
+                    disabled={compensation.busy}
+                    onClick={() => void compensation.undoAll()}
+                  >
+                    <Undo2 strokeWidth={1.9} aria-hidden />
+                    Deshacer
+                  </Button>
+                )}
+              </span>
+            )}
+          </SwapContent>
+        </div>
+      </div>
+      <Appear show={offer !== null} long>
+        {children}
+      </Appear>
     </div>
   )
 }
@@ -320,18 +391,23 @@ export function CompensationNotice(props: Props) {
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      {offer ? (
-        <Offer
-          {...props}
-          offer={offer}
-          choice={choice}
-          failed={failed}
-          onFailed={setFailed}
-          onChooseDinner={() => setChoosing(true)}
-          chooseRef={chooseButton}
-        />
-      ) : (
-        answered && <Status {...props} />
+      {/* Con «Hoy no» se va sin más; si al recargar ya no hay nada que decir, se pliega. */}
+      {compensation.record?.choice !== 'rejected' && (
+        <Appear show={Boolean(offer) || answered} slow shadow>
+          <Card {...props} offer={offer ?? null}>
+            {offer && (
+              <OfferBody
+                {...props}
+                offer={offer}
+                choice={choice}
+                failed={failed}
+                onFailed={setFailed}
+                onChooseDinner={() => setChoosing(true)}
+                chooseRef={chooseButton}
+              />
+            )}
+          </Card>
+        </Appear>
       )}
       {choosing && (
         <LightDinnerSheet

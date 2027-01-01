@@ -15,6 +15,8 @@ type Props = {
   titleId?: string
   // Nadie de la casa que se ve comió este plato.
   struck?: boolean
+  // La tarjeta acaba de quitarse o de recuperarse (issue 461): el tachado se funde al entrar ('in') o al salir ('out').
+  strikeMotion?: 'in' | 'out'
   // Lo que faltó al confirmar, en una etiqueta corta (null si no faltó nada).
   missingBadge?: string | null
   // Id del cuerpo que abre y cierra; solo existe cuando la tarjeta está desplegada.
@@ -24,9 +26,15 @@ type Props = {
   menu?: ReactNode
 }
 
+const STRIKE_FADE = '[transition:text-decoration-color_280ms_ease-out,color_280ms_ease-out] motion-reduce:[transition:none]'
+const STRIKE_MOTION = {
+  in: cn(STRIKE_FADE, 'starting:decoration-transparent starting:text-foreground'),
+  out: cn(STRIKE_FADE, 'line-through decoration-transparent starting:decoration-current starting:text-muted-foreground'),
+}
+
 // Cabecera de toda tarjeta de «Hoy», idéntica plegada y abierta: hora, título, el «⋯» y el chevron en la esquina.
 // El botón cubre la cabecera entera sin envolver el título, que sigue siendo un encabezado.
-export function MealToggle({ expanded, label, isNow, title, titleId, struck = false, missingBadge = null, controls, onToggle, menu }: Props) {
+export function MealToggle({ expanded, label, isNow, title, titleId, struck = false, strikeMotion, missingBadge = null, controls, onToggle, menu }: Props) {
   const labelId = useId()
   const ownTitleId = useId()
   const badgeId = useId()
@@ -39,7 +47,7 @@ export function MealToggle({ expanded, label, isNow, title, titleId, struck = fa
           {isNow && <span className="text-primary"> · Ahora</span>}
         </span>
         {title !== null && (
-          <h2 id={headingId} className={cn('min-w-0 text-body font-[650] break-words', struck && STRUCK)}>
+          <h2 id={headingId} className={cn('min-w-0 text-body font-[650] break-words', struck && STRUCK, strikeMotion && STRIKE_MOTION[strikeMotion])}>
             <SwapContent swapKey={title}>{title}</SwapContent>
           </h2>
         )}

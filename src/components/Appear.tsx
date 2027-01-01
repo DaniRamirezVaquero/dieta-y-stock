@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 
 const LEAVE_MS = 220
 const SLOW_LEAVE_MS = 300
+const LONG_MS = 420
 
 type Props = {
   show: boolean
@@ -10,6 +11,10 @@ type Props = {
   innerClassName?: string
   // Recoger en 300 ms, como al abrir (familia «transformación en el sitio», issue 460).
   slow?: boolean
+  // Abrir y recoger en 420 ms (la propuesta de aligerar, issue 461).
+  long?: boolean
+  // No recorta mientras está a la vista: para no comerse la sombra de lo de dentro.
+  shadow?: boolean
   // Aparece ya montado y aun así entra abriéndose (una fila nueva de una lista).
   enter?: boolean
   children: ReactNode
@@ -17,7 +22,7 @@ type Props = {
 
 // Algo que entra y sale abriéndose y recogiéndose en altura (issue 364). Lo que ya está al montar no se anima. Al irse,
 // enseña lo último que tuvo hasta recogerse. Son transiciones: otro cambio a mitad parte de lo que se ve.
-export function Appear({ show, className, innerClassName, slow = false, enter = false, children }: Props) {
+export function Appear({ show, className, innerClassName, slow = false, long = false, shadow = false, enter = false, children }: Props) {
   const [first] = useState(show)
   const [changed, setChanged] = useState(enter)
   const [present, setPresent] = useState(show)
@@ -35,9 +40,9 @@ export function Appear({ show, className, innerClassName, slow = false, enter = 
 
   useEffect(() => {
     if (show || !present) return
-    const timer = window.setTimeout(() => setPresent(false), slow ? SLOW_LEAVE_MS : LEAVE_MS)
+    const timer = window.setTimeout(() => setPresent(false), long ? LONG_MS : slow ? SLOW_LEAVE_MS : LEAVE_MS)
     return () => window.clearTimeout(timer)
-  }, [show, present, slow])
+  }, [show, present, slow, long])
 
   if (!show && !present) return null
   return (
@@ -56,11 +61,12 @@ export function Appear({ show, className, innerClassName, slow = false, enter = 
                 ? '[transition:grid-template-rows_300ms_var(--ease-enter),opacity_140ms_ease-out]'
                 : '[transition:grid-template-rows_220ms_var(--ease-enter),opacity_140ms_ease-out]',
             ),
+        long && 'motion-safe:[transition-duration:420ms,200ms]',
         changed && 'starting:grid-rows-[0fr] starting:opacity-0',
         className,
       )}
     >
-      <div className="min-h-0 min-w-0 overflow-hidden">
+      <div className={cn('min-h-0 min-w-0', !(shadow && show) && 'overflow-hidden')}>
         <div className={innerClassName}>{show ? children : last.current}</div>
       </div>
     </div>

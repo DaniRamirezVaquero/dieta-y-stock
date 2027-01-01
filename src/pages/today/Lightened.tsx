@@ -69,10 +69,12 @@ type CardProps = {
   // Quienes se ven: todos la tienen quitada.
   people: DayPerson[]
   confirmable: boolean
+  // Se acaba de quitar estando a la vista: se tinta y se tacha.
+  switched?: boolean
 }
 
 // La merienda quitada para todos los que se ven: la misma tarjeta, con su fila y lo que aún se puede hacer en el «⋯».
-export function DroppedMealCard({ meal, date, label, dish, light, mine, people, confirmable }: CardProps) {
+export function DroppedMealCard({ meal, date, label, dish, light, mine, people, confirmable, switched = false }: CardProps) {
   const [open, setOpen] = useState(false)
   const card = useRef<HTMLElement>(null)
   useHeightTransition(card, String(open))
@@ -93,13 +95,21 @@ export function DroppedMealCard({ meal, date, label, dish, light, mine, people, 
     state: { ...state, text: mine ? 'Quitada' : 'quitada' },
   }))
   return (
-    <article ref={card} id={cardId} className="relative flex flex-col gap-2.5 rounded-card bg-secondary p-3.5 dark:ring-1 dark:ring-border">
+    <article
+      ref={card}
+      id={cardId}
+      className={cn(
+        'relative flex flex-col gap-2.5 rounded-card bg-secondary p-3.5 dark:ring-1 dark:ring-border',
+        switched && 'transition-colors duration-300 ease-out starting:bg-card motion-reduce:transition-none',
+      )}
+    >
       <MealToggle
         expanded={open}
         label={label}
         isNow={false}
         title={dish}
         struck
+        strikeMotion={switched ? 'in' : undefined}
         controls={bodyId}
         onToggle={() => setOpen((current) => !current)}
         menu={items.length > 0 ? <RowMenu name={label} label="Más acciones de esta comida" items={items} /> : undefined}

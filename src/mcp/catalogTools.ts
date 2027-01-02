@@ -51,13 +51,15 @@ export function registerMercadonaSearchTool(server: McpServer, { answer }: Pick<
   )
 }
 
-const unit = z.object({
+export const unit = z.object({
   nombre: z.string().trim().min(1).max(30),
   gramos: z.number().positive().max(5000).describe('Gramos de una unidad'),
 })
-const place = z.enum(['despensa', 'nevera', 'congelador'])
+export const place = z.enum(['despensa', 'nevera', 'congelador'])
 const PLACES = { despensa: 'pantry', nevera: 'fridge', congelador: 'freezer' } as const
 const STORES = { fruteria: 'greengrocer', carniceria: 'butcher', mercadona: 'mercadona', otra: 'other' } as const
+
+export const mainKind = z.enum(['magra', 'grasa', 'conserva', 'huevo', 'claras', 'embutido', 'lacteo', 'queso_graso', 'con_hueso', 'seco', 'tuberculo', 'pan'])
 
 export function registerCatalogWriteTools(server: McpServer, { answer, mealDay, meals, confirmed, date }: Shared) {
   server.registerTool(
@@ -92,9 +94,7 @@ export function registerCatalogWriteTools(server: McpServer, { answer, mealDay, 
           .optional()
           .describe('Solo «por_envases»: con esos envases o menos, la compra pide los indicados'),
         maximo_racion_g: z.number().positive().max(2000).optional().describe('Solo proteínas'),
-        tipo_principal: z
-          .enum(['magra', 'grasa', 'conserva', 'huevo', 'claras', 'embutido', 'lacteo', 'queso_graso', 'con_hueso', 'seco', 'tuberculo', 'pan'])
-          .optional(),
+        tipo_principal: mainKind.optional(),
         unidades_caseras: z.array(unit).max(12).optional(),
         mercadona_producto_id: z.string().regex(/^[0-9]{1,10}$/).optional().describe('Id de buscar_mercadona, tras ver su foto'),
         usar_formato_mercadona: z.boolean().optional().describe('Poner el formato de compra del producto vinculado'),

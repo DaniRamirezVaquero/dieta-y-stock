@@ -3,7 +3,7 @@ import type { MenuEntry } from '@/lib/dayMenu'
 import type { DayView } from '@/lib/dayView'
 import { mealGroups, personEntry } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
-import { addMacros, macrosOfGrams, subtractMacros, type Macros } from '@/lib/nutrition'
+import { addMacros, asInDish, macrosOfGrams, subtractMacros, type Macros } from '@/lib/nutrition'
 import { isPresent } from '@/lib/foodPresence'
 import type { Food } from '@/lib/foods'
 
@@ -31,7 +31,7 @@ export function byEyeOfMeal({
     if (!food || food.stockMode !== 'presence' || line.grams === null || line.isStaple || mainFoodIds.has(food.id)) continue
 
     const grams = line.grams / (line.basis === 'batch' ? Math.max(1, diners) : 1)
-    const macros = macrosOfGrams(food, grams)
+    const macros = macrosOfGrams(line.dishId === null ? food : asInDish(food), grams)
     const current = items.get(food.id) ?? { name: food.name, grams: 0, kcal: 0, counts: false }
     current.grams += grams
     current.kcal += macros.kcal
@@ -48,18 +48,19 @@ export function byEyeOfMeal({
   })).sort((a, b) => collator.compare(a.name, b.name))
 }
 
-export type ByEyePerson = { userId: string; grams: number; unit: { name: string; gramsPer: number } | null }
+export type ByEyePerson = { userId: string; grams: number; dishGrams: number; unit: { name: string; gramsPer: number } | null }
 export type ByEyeRow = { foodId: string; name: string; stockMode: 'presence' | 'by_pack'; canFinish: boolean; people: ByEyePerson[] }
 
 export function byEyeRows(view: DayView, meal: MealType, eaters: string[], excluded: ReadonlySet<string> = new Set()): ByEyeRow[] {
   const grouped = new Map<string, { name: string; stockMode: 'presence' | 'by_pack'; people: Map<string, ByEyePerson> }>()
   for (const group of mealGroups(view, meal, eaters)) {
-    const add = (userId: string, foodId: string, grams: number, unit: ByEyePerson['unit']) => {
+    const add = (userId: string, foodId: string, grams: number, unit: ByEyePerson['unit'], inDish: boolean) => {
       const food = view.catalog.foods.get(foodId)
       if (!food || (food.stockMode !== 'presence' && food.stockMode !== 'by_pack') || food.isStaple || excluded.has(foodId)) return
       const row = grouped.get(foodId) ?? { name: food.name, stockMode: food.stockMode, people: new Map<string, ByEyePerson>() }
-      const person = row.people.get(userId) ?? { userId, grams: 0, unit }
+      const person = row.people.get(userId) ?? { userId, grams: 0, dishGrams: 0, unit }
       person.grams += grams
+      if (inDish) person.dishGrams += grams
       if (person.unit === null && unit !== null) person.unit = unit
       row.people.set(userId, person)
       grouped.set(foodId, row)
@@ -75,13 +76,13 @@ export function byEyeRows(view: DayView, meal: MealType, eaters: string[], exclu
         const unit = line.unitName && line.amount !== null && line.amount > 0 && line.grams !== null ? { name: line.unitName, gramsPer: line.grams / line.amount } : null
         // Las tandas se reparten entre todos los que confirman esta comida, igual que diners de ConfirmMealForm.
         const grams = planned / (line.basis === 'batch' ? Math.max(1, eaters.length) : 1)
-        add(person.member.userId, food.id, grams, unit)
+        add(person.member.userId, food.id, grams, unit, line.dishId !== null)
       }
     }
     for (const person of group.people) {
       for (const main of person.portions?.meals[meal]?.mains ?? []) {
         const unit = main.unitName && main.units !== null && main.units > 0 ? { name: main.unitName, gramsPer: main.grams / main.units } : null
-        add(person.member.userId, main.foodId, main.grams, unit)
+        add(person.member.userId, main.foodId, main.grams, unit, !main.loose)
       }
     }
   }
@@ -92,7 +93,7 @@ export function byEyeRows(view: DayView, meal: MealType, eaters: string[], exclu
   })).sort((a, b) => collator.compare(a.name, b.name))
 }
 
-export function adjustMacros(macros: Macros, food: Food, plannedGrams: number, grams: number): Macros {
-  const delta = macrosOfGrams(food, Math.abs(grams - plannedGrams))
+export function adjustMacros(macros: Macros, food: Food, plannedGrams: number, grams: number, dishShare = 0): Macros {
+  const delta = macrosOfGrams(asInDish(food, dishShare), Math.abs(grams - plannedGrams))
   return grams >= plannedGrams ? addMacros(macros, delta) : subtractMacros(macros, delta)
 }

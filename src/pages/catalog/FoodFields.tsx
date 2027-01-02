@@ -1,11 +1,13 @@
 import { TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { CheckboxRow } from '@/components/CheckboxRow'
 import { Field } from '@/components/Field'
 import { Segmented } from '@/components/Segmented'
 import { CATEGORY_LABEL, KEEPING_LABEL, LOCATION_LABEL, STORE_LABEL, options } from '@/lib/catalogLabels'
 import { isBlankMacros } from '@/lib/foodData'
 import { withStockProposal, type FoodDraft, type FoodField } from '@/lib/foods'
 import { kcalFromMacros, kcalMismatch, parseDecimal } from '@/lib/nutrition'
+import { isAlcoholName } from '@/lib/stockDefaults'
 import { FoodMoreSettings } from './FoodMoreSettings'
 import { FoodNameSearch } from './FoodNameSearch'
 import { MacroFields } from './MacroFields'
@@ -28,13 +30,32 @@ const FICHA_FIELDS = ['kcal', 'protein', 'carbs', 'fat', 'packName', 'packGrams'
 const SEARCH_HINT = 'Lo buscamos en tus alimentos y en Mercadona.'
 
 // Aviso (no bloqueo) si las kcal no cuadran con las macros escritas.
-function kcalWarning(draft: FoodDraft): number | null {
+function kcalWarning(draft: FoodDraft, hasAlcohol: boolean): number | null {
   const kcal = parseDecimal(draft.kcal)
   const protein = parseDecimal(draft.protein)
   const carbs = parseDecimal(draft.carbs)
   const fat = parseDecimal(draft.fat)
   if (kcal === null || protein === null || carbs === null || fat === null) return null
-  return kcalMismatch({ kcal, protein, carbs, fat }) ? kcalFromMacros({ protein, carbs, fat }) : null
+  return kcalMismatch({ kcal, protein, carbs, fat }, hasAlcohol) ? kcalFromMacros({ protein, carbs, fat }) : null
+}
+
+// «Lleva alcohol» (#473): lo marcado, o lo que propone el nombre mientras no se toque. Solo se ofrece si está marcado,
+// si el nombre lo propone o si las kcal pasan de las de los macros y no cuadran.
+function alcoholField(draft: FoodDraft) {
+  const byName = isAlcoholName(draft.name)
+  const checked = draft.hasAlcohol ?? byName
+  const kcal = parseDecimal(draft.kcal)
+  const protein = parseDecimal(draft.protein)
+  const carbs = parseDecimal(draft.carbs)
+  const fat = parseDecimal(draft.fat)
+  const cooked = protein === null || carbs === null || fat === null ? null : kcalFromMacros({ protein, carbs, fat })
+  const over =
+    kcal !== null && cooked !== null && kcal > cooked && kcalMismatch({ kcal, protein: protein!, carbs: carbs!, fat: fat! })
+  const detail =
+    cooked === null
+      ? 'En una receta no cuenta el alcohol'
+      : `En una receta no cuenta: ${Math.min(cooked, Math.round(kcal ?? cooked))} kcal por 100 g`
+  return { checked, visible: checked || byName || over, detail }
 }
 
 type FoodFieldsProps = {
@@ -88,7 +109,8 @@ export function FoodFields({
   // Un alimento nuevo propone «Cómo se gasta» y «Abierto dura» mientras la persona no los toque.
   const defaults = useFoodDefaults(draft, (patch) => onChange(withStockProposal(draft, patch)))
   const change = defaults.change
-  const calculated = kcalWarning(draft)
+  const alcohol = alcoholField(draft)
+  const calculated = kcalWarning(draft, alcohol.checked)
   const mercadona = useMercadonaProduct(draft, change)
   // Una sola vez al abrir (StrictMode monta dos): después manda lo que haga la persona.
   const macrosAsked = useRef(false)
@@ -145,6 +167,14 @@ export function FoodFields({
               />
               <p className="text-label font-normal text-muted-foreground">Los cuatro son obligatorios. En gramos, salvo las kcal.</p>
               <MacroFields draft={draft} onChange={change} invalid={invalid} />
+              {alcohol.visible && (
+                <CheckboxRow
+                  label="Lleva alcohol"
+                  detail={alcohol.detail}
+                  checked={alcohol.checked}
+                  onChange={(hasAlcohol) => change({ hasAlcohol })}
+                />
+              )}
               <Proposed show live>
                 {macrosProposal(draft, defaults.categoryProposed, defaults.locationProposed)}
               </Proposed>

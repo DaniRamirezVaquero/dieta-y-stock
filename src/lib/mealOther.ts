@@ -9,7 +9,7 @@ import { PERSON_MAX_GRAMS } from '@/lib/amountLimits'
 import { MAX_SERVINGS } from '@/lib/mealConsumption'
 import type { Food } from '@/lib/foods'
 import type { ConsumptionLine } from '@/lib/mealLogs'
-import { addMacros, gramsOf, macrosOfGrams, scaleMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
+import { addMacros, asInDish, gramsOf, macrosOfGrams, scaleMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
 import type { SearchOption } from '@/lib/optionSearch'
 import { availableByFood, displayUnit, preparedByDish } from '@/lib/stockView'
 import { pluralizeUnit } from '@/lib/text'
@@ -118,7 +118,7 @@ export function dishServing(view: DayView, person: DayPerson, entry: MenuEntry, 
 function macrosOfLines(lines: OtherLine[], view: DayView): Macros {
   return lines.reduce((sum, line) => {
     const food = view.catalog.foods.get(line.foodId)
-    return line.counts && food && Number.isFinite(line.grams) ? addMacros(sum, macrosOfGrams(food, line.grams)) : sum
+    return line.counts && food && Number.isFinite(line.grams) ? addMacros(sum, macrosOfGrams(asInDish(food), line.grams)) : sum
   }, ZERO_MACROS)
 }
 

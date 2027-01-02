@@ -2,7 +2,7 @@ import type { Dish, DishIngredient } from '@/lib/dishes'
 import { isMainRole } from '@/lib/dishes'
 import { portionRange } from '@/lib/dishSolver'
 import type { Food } from '@/lib/foods'
-import { gramsOf } from '@/lib/nutrition'
+import { asInDish, gramsOf } from '@/lib/nutrition'
 
 // Platos de proporción fija (fase 53 C): purés, bizcochos, tortillas, salsas. El motor escala el plato entero como
 // una unidad a partir de su única principal (el «líder»): los periféricos con cantidad por ración (los «seguidores»)
@@ -43,16 +43,18 @@ export function proportionPlan(dish: Dish, foods: ReadonlyMap<string, Food>): Pr
 
   // Macros por gramo del líder, sumando los seguidores que cuentan en los macros (counts_kcal) a su proporción.
   const perLeaderGram = (macro: 'kcal' | 'protein' | 'carbs' | 'fat') =>
-    leaderFood[macro] +
+    asInDish(leaderFood)[macro] +
     followers
       .filter((follower) => follower.ingredient.countsKcal)
-      .reduce((sum, follower) => sum + (follower.food[macro] * follower.referenceG) / proportion.referenceG, 0)
+      .reduce((sum, follower) => sum + (asInDish(follower.food)[macro] * follower.referenceG) / proportion.referenceG, 0)
   const food: Food = {
     ...leaderFood,
     kcal: perLeaderGram('kcal'),
     protein: perLeaderGram('protein'),
     carbs: perLeaderGram('carbs'),
     fat: perLeaderGram('fat'),
+    // Las kcal ya vienen sin el alcohol (#473).
+    hasAlcohol: false,
   }
 
   // La ración total (líder + seguidores) pasa a gramos del líder según la receta.

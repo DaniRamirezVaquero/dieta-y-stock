@@ -3,7 +3,7 @@ import { mealWeight, targetMacros, type Catalog, type MealPortion } from '@/lib/
 import type { DayPerson } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import type { AwaySize, MealConfirmation, MealStatus } from '@/lib/mealLogs'
-import { addMacros, macrosOfGrams, scaleMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
+import { addMacros, asInDish, macrosOfGrams, scaleMacros, ZERO_MACROS, type Macros } from '@/lib/nutrition'
 
 // Cuánto cuenta una comida hecha fuera de casa según lo que se estime (PRD).
 export const AWAY_FACTOR: Record<AwaySize, number> = { light: 0.75, normal: 1, heavy: 1.5 }
@@ -37,7 +37,8 @@ const loggable = (macros: Macros): Macros => ({
 
 // Algo fuera de las principales que cambia lo comido: un fijo o batido quitado (eaten 0), o un alimento añadido
 // (planned 0). Gramos planificados y comidos de ese alimento.
-export type MealExtra = { foodId: string; planned: number; eaten: number }
+// `dishShare`: parte de esos gramos que iba en un plato (dishShare de dayPortions), para restar lo mismo que se sumó.
+export type MealExtra = { foodId: string; planned: number; eaten: number; dishShare?: number }
 
 // Lo que de verdad comió: lo planificado (con su parte de lo fijo y el batido), cambiando cada principal corregida
 // (ingrediente → gramos comidos) por su cantidad real. Sin objetivo: null.
@@ -51,11 +52,11 @@ export function actualMealMacros(
   const corrected = portion.mains.reduce((sum, main) => {
     const eaten = grams.get(main.ingredientId)
     const food = catalog.foods.get(main.foodId)
-    return eaten === undefined || !food || main.countsKcal === false ? sum : addMacros(sum, macrosOfGrams(food, eaten - main.grams))
+    return eaten === undefined || !food || main.countsKcal === false ? sum : addMacros(sum, macrosOfGrams(main.loose ? food : asInDish(food), eaten - main.grams))
   }, portion.macros)
   const total = extras.reduce((sum, extra) => {
     const food = catalog.foods.get(extra.foodId)
-    return food ? addMacros(sum, macrosOfGrams(food, extra.eaten - extra.planned)) : sum
+    return food ? addMacros(sum, macrosOfGrams(asInDish(food, extra.dishShare ?? 0), extra.eaten - extra.planned)) : sum
   }, corrected)
   return loggable(total)
 }

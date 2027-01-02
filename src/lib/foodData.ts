@@ -5,6 +5,7 @@ import { foodKey } from '@/lib/foodNames'
 import { UNIT_GRAMS_MAX, type FoodDraft } from '@/lib/foods'
 import { formatNumber, kcalMismatch } from '@/lib/nutrition'
 import { failure, type Result } from '@/lib/result'
+import { isAlcoholName } from '@/lib/stockDefaults'
 import { normalizeSearch } from '@/lib/text'
 
 // Datos que una IA propone de un alimento: solo macros por 100 g y gramos de unidades. Nada más del alimento cambia.
@@ -85,7 +86,7 @@ const gramsSchema = z.preprocess(
 
 const pick = (item: Record<string, unknown>, keys: string[]): unknown => keys.map((key) => item[key]).find((value) => value !== undefined)
 
-function macrosOf(item: Record<string, unknown>): FoodMacros | null {
+function macrosOf(item: Record<string, unknown>, hasAlcohol: boolean): FoodMacros | null {
   const kcal = amount(KCAL_MAX).safeParse(pick(item, ['kcal']))
   const protein = amount(MACRO_MAX).safeParse(pick(item, ['proteina', 'proteinas']))
   const carbs = amount(MACRO_MAX).safeParse(pick(item, ['hidratos', 'carbohidratos']))
@@ -93,7 +94,7 @@ function macrosOf(item: Record<string, unknown>): FoodMacros | null {
   if (!kcal.success || !protein.success || !carbs.success || !fat.success) return null
   if (protein.data + carbs.data + fat.data > MACRO_TOTAL_MAX) return null
   const macros = { kcal: kcal.data, protein: protein.data, carbs: carbs.data, fat: fat.data }
-  return kcalMismatch(macros) ? null : macros
+  return kcalMismatch(macros, hasAlcohol) ? null : macros
 }
 
 function unitGramsOf(item: Record<string, unknown>): Map<string, number> {
@@ -134,7 +135,7 @@ export function parseFoodDataAnswer(answer: string, names: string[]): Result<Map
     const item = raw as Record<string, unknown>
     const key = typeof item.nombre === 'string' ? foodKey(item.nombre) : ''
     if (!wanted.has(key) || found.has(key)) continue
-    found.set(key, { macros: macrosOf(item), unitGrams: unitGramsOf(item) })
+    found.set(key, { macros: macrosOf(item, isAlcoholName(key)), unitGrams: unitGramsOf(item) })
   }
   return found.size > 0 ? { data: found, error: null } : failure(NO_DATA_MESSAGE)
 }

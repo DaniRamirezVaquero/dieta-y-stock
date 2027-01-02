@@ -3,6 +3,7 @@ import { nameTokens } from '@/lib/foodNames'
 import { kcalMismatch } from '@/lib/nutrition'
 import { searchOffFoods, type OffMacros } from '@/lib/openFoodFacts'
 import { failure, type Result } from '@/lib/result'
+import { isAlcoholName } from '@/lib/stockDefaults'
 import { supabase } from '@/lib/supabase'
 import { normalizeSearch } from '@/lib/text'
 
@@ -61,8 +62,8 @@ async function usdaCandidates(name: string): Promise<FoodCandidate[]> {
 
 // Open Food Facts lo rellenan voluntarios (a veces los kJ como kcal): sus calorías tienen que cuadrar con sus macros.
 // USDA no se comprueba: son datos de laboratorio y la fibra de frutas y verduras descuadra la cuenta.
-function isTrustworthy({ source, macros }: FoodCandidate): boolean {
-  return source === 'usda' || !kcalMismatch(macros)
+function isTrustworthy(query: string, { source, macros }: FoodCandidate): boolean {
+  return source === 'usda' || !kcalMismatch(macros, isAlcoholName(query))
 }
 
 // Macros por 100 g de un alimento por su nombre: USDA primero (genéricos crudos) y, si no hay nada, Open Food Facts.
@@ -75,7 +76,7 @@ export async function lookupFoodMacros(name: string): Promise<Result<FoodCandida
   const off = await searchOffFoods(query)
   if (off.error) return failure(LOOKUP_FAILED)
   const candidates = off.data.map((food) => ({ source: 'off' as const, name: food.name, macros: food.macros }))
-  return { data: rankCandidates(query, candidates.filter(isTrustworthy)), error: null }
+  return { data: rankCandidates(query, candidates.filter((candidate) => isTrustworthy(query, candidate))), error: null }
 }
 
 const MAX_PRODUCT_VARIANTS = 3

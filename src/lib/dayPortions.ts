@@ -8,6 +8,7 @@ import { portionRange, solveMains, type MainInput, type SolveResult } from '@/li
 import type { Food } from '@/lib/foods'
 import {
   addMacros,
+  asInDish,
   gramsOf,
   macrosOfGrams,
   scaleMacros,
@@ -98,6 +99,19 @@ export type DayPortions = {
   shakeWithoutAddition?: ShakePortion | null
 }
 export type Catalog = { foods: Map<string, Food>; dishes: Map<string, Dish> }
+
+// Qué parte de los gramos fijos de ese alimento en la comida va en un plato (#473): 1 todo, 0 todo suelto.
+export function dishShare(entry: MenuEntry, catalog: Catalog, foodId: string, diners = 1): number {
+  let inDish = 0
+  let total = 0
+  for (const line of fixedLines(entry, catalog)) {
+    if (line.foodId !== foodId) continue
+    const grams = (line.grams ?? line.estimatedG ?? 0) / (line.basis === 'batch' ? Math.max(1, diners) : 1)
+    total += grams
+    if (line.dishId !== null) inDish += grams
+  }
+  return total > 0 ? inDish / total : 0
+}
 
 // Por debajo de esto (g) no se avisa de que falta un macro: es ruido de redondeo.
 export const SHORTFALL_SHOW_G = 5
@@ -274,7 +288,7 @@ function dishMains(dish: Dish, catalog: Catalog): MainSpec[] {
         ingredientId: ingredient.id,
         dishId: dish.id,
         role,
-        food,
+        food: asInDish(food),
         share: ingredient.share,
         ...portionRange(ingredient, food),
         ...(ingredient.replaces ? { replaces: ingredient.replaces } : {}),
@@ -334,12 +348,14 @@ export function estimatedServingG(food: Food): number | null {
 const fixedMacros = (lines: FixedLine[], catalog: Catalog, diners: number): Macros =>
   lines.reduce((sum, line) => {
     if (!line.counts && line.estimatedG !== null && line.grams === null) {
-      return addMacros(sum, macrosOfGrams(catalog.foods.get(line.foodId) as Food, line.estimatedG))
+      const food = catalog.foods.get(line.foodId) as Food
+      return addMacros(sum, macrosOfGrams(line.dishId === null ? food : asInDish(food), line.estimatedG))
     }
     if (!line.counts || line.grams === null) return sum
     // Lo de la tanda se reparte entre los comensales; fixedLines solo incluye alimentos del catálogo.
     const food = catalog.foods.get(line.foodId) as Food
-    return addMacros(sum, macrosOfGrams(food, line.grams / (line.basis === 'batch' ? Math.max(1, diners) : 1)))
+    const grams = line.grams / (line.basis === 'batch' ? Math.max(1, diners) : 1)
+    return addMacros(sum, macrosOfGrams(line.dishId === null ? food : asInDish(food), grams))
   }, ZERO_MACROS)
 
 // Entre cuántos se reparte lo de la tanda: el mismo número todo el día o uno por comida (quienes comen esa opción).

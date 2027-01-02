@@ -4,6 +4,7 @@ import { isMainRole, type Dish, type DishIngredient } from '@/lib/dishes'
 import { proportionPlan, type ProportionPlan } from '@/lib/dishProportion'
 import { dishOf } from '@/lib/foodExclusions'
 import { portionRange } from '@/lib/dishSolver'
+import { asInDish } from '@/lib/nutrition'
 import type { Food } from '@/lib/foods'
 import { DEFAULT_STEP_G, FINE_STEP_G, roundPortion } from '@/lib/portionRounding'
 
@@ -57,7 +58,7 @@ export function cutLines(entry: MenuEntry, portion: MealPortion, catalog: Catalo
     const own = catalog.foods.get(main.foodId)
     if (!found || !own) return []
     const { ingredient, proportion } = found
-    const food = proportion?.food ?? own
+    const food = proportion?.food ?? (main.loose ? own : asInDish(own))
     const min = proportion ? proportion.min : portionRange(ingredient, food).min
     const unitGrams = food.units.find((unit) => unit.id === food.portionUnitId)?.grams ?? null
     const followers = (proportion?.followers ?? []).flatMap((follower) => {

@@ -279,3 +279,16 @@ describe('plato preparado y envases por el MCP (#475)', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 })
+
+describe('volver al turno por el MCP', () => {
+  it('sin elección guardada no escribe; con ella, la quita', async () => {
+    const input = { comida: 'dinner' as const, para: 'casa' as const, volver_al_turno: true }
+    expect(await changeMeal(OWNER, input, NOW, load())).toMatchObject({ hecho: false })
+    expect(rpc).not.toHaveBeenCalled()
+    const chosen = withTwoDinners({
+      plan: { choices: [{ date: DAY, meal: 'dinner', optionId: 'otra-cena' }], personChoices: [], away: [], batches: [] },
+    })
+    expect(await changeMeal(OWNER, input, NOW, load(chosen))).toMatchObject({ hecho: true })
+    expect(rpc).toHaveBeenCalledWith('mcp_set_plan_choice', expect.objectContaining({ option_id: null, for_house: true }))
+  })
+})

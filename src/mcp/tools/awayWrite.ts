@@ -6,20 +6,13 @@ import { ruleCovers, ruleInputError, ruleSummary, type AwayRule } from '@/lib/pl
 import type { PlanAway } from '@/lib/planResolve'
 import type { Owner } from '../shared'
 import { writeRpc } from '../writeClient'
-import { loadAway, membersFor, whoOf, type AwayData, type LoadAway } from './planAwayData'
+import { loadAway, MEAL_NAME, membersFor, whoOf, type AwayData, type LoadAway } from './planAwayData'
 
 // Ausencias (#476): «Fuera» de una comida, «Fuera varios días» y «Fuera cada semana», con las reglas de la app.
 
 export type Outcome = { hecho: boolean; motivo?: string; detalle?: unknown }
 const fail = (motivo: string): Outcome => ({ hecho: false, motivo })
 
-const MEAL_NAME: Record<MealType, string> = {
-  breakfast: 'desayuno',
-  mid_morning: 'media_manana',
-  lunch: 'almuerzo',
-  snack: 'merienda',
-  dinner: 'cena',
-}
 const MEAL_BY_NAME = Object.fromEntries(Object.entries(MEAL_NAME).map(([meal, name]) => [name, meal])) as Record<string, MealType>
 
 const REASONS: Record<string, string> = {

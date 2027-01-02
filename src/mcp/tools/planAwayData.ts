@@ -3,6 +3,7 @@ import { fetchMealConfirmations, type MealConfirmation } from '@/lib/mealLogs'
 import { fetchAwayRules, fetchManualAway, fetchPlanRange } from '@/lib/plan'
 import type { AwayRule } from '@/lib/planAwayRules'
 import type { PlanAway } from '@/lib/planResolve'
+import type { MealType } from '@/lib/dietLabels'
 import { dataOf, type Owner } from '../shared'
 
 export type AwayData = {
@@ -44,4 +45,13 @@ export function membersFor(owner: Owner, members: Member[], who: 'yo' | 'otra' |
   if (who === 'casa') return members
   if (others.length === 1) return others
   return others.length === 0 ? 'No hay nadie más en la casa.' : 'Hay varias personas más en la casa: eso se hace en la app.'
+}
+
+// Los nombres de las comidas en la entrada y salida del MCP.
+export const MEAL_NAME: Record<MealType, 'desayuno' | 'media_manana' | 'almuerzo' | 'merienda' | 'cena'> = {
+  breakfast: 'desayuno',
+  mid_morning: 'media_manana',
+  lunch: 'almuerzo',
+  snack: 'merienda',
+  dinner: 'cena',
 }

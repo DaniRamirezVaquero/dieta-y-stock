@@ -3,6 +3,8 @@ import * as z from 'zod'
 import type { MealType } from '@/lib/dietLabels'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Owner } from './shared'
+import { todayISO } from '@/lib/dates'
+import { sameForAll } from './tools/sameForAll'
 import { withResync } from './tools/planResync'
 import { bringMealWrite, changeMeal } from './tools/planWrite'
 import { addPreparedDish, addStockByHand, fixStock, moveStockByHand, removeStockByHand } from './tools/stockWrite'
@@ -35,20 +37,34 @@ export function registerPlanStockTools(server: McpServer, { answer, mealDay, mea
     {
       title: 'Cambiar una comida del plan por otra',
       description:
-        'Elige otra opción de la dieta para una comida de hoy o de las próximas cuatro semanas, como «Cambiar» en la app; las opciones de cada comida están en dieta_vigente. Por defecto solo para el dueño del token («yo»); «casa» cambia la de todos y solo si la persona lo dice expresamente. Una comida ya confirmada no se cambia. Para deshacer, vuelve a llamar con la opción de antes. Propón primero (comida, día, opción y para quién) y llama solo tras el sí.',
+        'Elige otra opción de la dieta para una comida de hoy o de las próximas cuatro semanas, como «Cambiar» en la app; las opciones de cada comida están en dieta_vigente. Por defecto solo para el dueño del token («yo»); «casa» cambia la de todos y solo si la persona lo dice expresamente. Exactamente una de: «opcion»; «volver_al_turno» (quita la elección: «casa» vuelve a la del turno, «yo» a la de la casa); o «igual_para_todos» (quita las elecciones personales de todos, solo si se pide expresamente y con la «clave» de previsualizar_igual_para_todos). Una comida ya confirmada no se cambia. Para deshacer, vuelve a llamar con la opción de antes. Propón primero (comida, día, opción y para quién) y llama solo tras el sí.',
       inputSchema: z.object({
         comida: z.enum(['desayuno', 'media_manana', 'almuerzo', 'merienda', 'cena']),
         fecha: date('Día; por defecto, hoy'),
-        opcion: z.string().min(2).max(200).describe('Nombre de la opción de la dieta'),
+        opcion: z.string().min(2).max(200).optional().describe('Nombre de la opción de la dieta'),
+        volver_al_turno: z.boolean().optional(),
+        igual_para_todos: z.boolean().optional(),
+        clave: z.string().max(32).optional().describe('La de previsualizar_igual_para_todos'),
         para: z.enum(['yo', 'casa']).default('yo'),
         confirmado: confirmed,
       }),
       annotations: write,
     },
-    ({ comida, fecha, opcion, para }) =>
-      answer('cambiar_comida', async (owner, { now }) =>
-        withResync(owner, now, changeMeal(owner, { comida: meals[comida], fecha, opcion, para }, (await mealDay(owner, now)).now)),
-      ),
+    ({ comida, fecha, opcion, volver_al_turno, igual_para_todos, clave, para }) =>
+      answer('cambiar_comida', async (owner, { now }) => {
+        if ([opcion !== undefined, volver_al_turno === true, igual_para_todos === true].filter(Boolean).length !== 1) {
+          return { hecho: false, motivo: 'Di una sola: la opción, volver_al_turno o igual_para_todos.' }
+        }
+        const day = (await mealDay(owner, now)).now
+        const meal = meals[comida]
+        return withResync(
+          owner,
+          now,
+          igual_para_todos
+            ? sameForAll(owner, { comida: meal, fecha, clave }, todayISO(day))
+            : changeMeal(owner, { comida: meal, fecha, opcion, volver_al_turno, para }, day),
+        )
+      }),
   )
   server.registerTool(
     'traer_comida',

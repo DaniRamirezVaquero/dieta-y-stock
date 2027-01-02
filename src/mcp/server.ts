@@ -55,7 +55,7 @@ const INSTRUCTIONS =
   'para marcar la compra, dejar una dieta como borrador, añadir, editar, confirmar o borrar comidas puntuales, confirmar una comida ' +
   'del plan (comida, saltada, fuera, otra cosa en casa o libre, también con otros gramos o alimentos), corregir una ya ' +
   'confirmada o deshacerla (previsualizar_comida calcula las cifras antes del sí), cambiar una comida del plan ' +
-  'por otra opción, marcar o quitar quién come fuera y las reglas semanales de fuera (organizacion_del_plan es de lectura), cambiar el batido del día, aligerar un exceso de hoy (propuesta_aligerar es de lectura), añadir, quitar o mover stock, crear alimentos, platos y opciones propias y asignarlas al plan, editar y borrar alimentos, platos y opciones propias (consulta antes con ver_alimento, ver_plato o ver_opcion_propia), y todas ' +
+  'por otra opción, marcar o quitar quién come fuera y las reglas semanales de fuera, preparar o deshacer tandas, cambiar la semana de la dieta o las elecciones de toda la semana (organizacion_del_plan es de lectura), cambiar el batido del día, aligerar un exceso de hoy (propuesta_aligerar es de lectura), añadir, quitar o mover stock, crear alimentos, platos y opciones propias y asignarlas al plan, editar y borrar alimentos, platos y opciones propias (consulta antes con ver_alimento, ver_plato o ver_opcion_propia), y todas ' +
   'exigen que la persona lo confirme antes. Buscar en Mercadona es de lectura: enseña la foto del candidato antes de ' +
   'proponer vincularlo, y nunca inventes macros ni cantidades que no consten. Las cantidades del plan son ' +
   'por ración del dueño, en gramos y en crudo salvo que se diga otra cosa; para cocinar para toda la casa, cada comida de ' +
@@ -344,7 +344,7 @@ export function createServer(userId: string, canWrite = false): McpServer {
   registerMealPreviewTool(server, { answer, mealDay, meals: MEALS, date })
   registerLightenPreviewTool(server, { answer, mealDay })
   registerSwapTicketReadTools(server, { answer })
-  registerPlanManageReadTool(server, { answer, mealDay, date })
+  registerPlanManageReadTool(server, { answer, mealDay, date, meals: MEALS })
   if (canWrite) {
     registerWriteTools(server, answer)
     registerMealWriteTools(server, { answer, mealDay, meals: MEALS, confirmed: CONFIRMED, date })

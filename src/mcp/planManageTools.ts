@@ -4,6 +4,7 @@ import type { MealType } from '@/lib/dietLabels'
 import type { Owner } from './shared'
 import { awayRule, markAway, unmarkAway } from './tools/awayWrite'
 import { readPlanOrganization } from './tools/planOrganization'
+import { previewExclusion, setExclusion } from './tools/exclusions'
 import { previewSameForAll } from './tools/sameForAll'
 import { batch, rotationWeek, weekChoices } from './tools/weekWrite'
 import { withResync } from './tools/planResync'
@@ -51,6 +52,23 @@ export function registerPlanManageReadTool(server: McpServer, { answer, mealDay,
     ({ comida, fecha }) =>
       answer('previsualizar_igual_para_todos', async (owner, { now }) =>
         previewSameForAll(owner, { comida: meals[comida], fecha }, (await mealDay(owner, now)).today),
+      ),
+  )
+  server.registerTool(
+    'previsualizar_no_lo_como',
+    {
+      title: 'Cómo quedan los platos sin un alimento',
+      description:
+        'Antes de no_lo_como con «guardar»: los platos afectados, los gramos y la diferencia de kcal para quien habla, o por qué no se puede. No escribe.',
+      inputSchema: z.object({
+        alimento: z.string().min(2).max(80),
+        sustituto: z.string().min(2).max(80).optional().describe('Lo que come en su lugar; sin él, nada'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    ({ alimento, sustituto }) =>
+      answer('previsualizar_no_lo_como', async (owner, { now }) =>
+        previewExclusion(owner, { alimento, sustituto }, (await mealDay(owner, now)).today),
       ),
   )
 }
@@ -221,5 +239,24 @@ export function registerPlanManageWriteTools(
               : { accion, antes: antes?.map((item) => ({ ...item, comida: meals[item.comida] })) }
         return withResync(owner, now, weekChoices(owner, input, today))
       }),
+  )
+  server.registerTool(
+    'no_lo_como',
+    {
+      title: 'No lo como',
+      description:
+        'Como «No lo como» en la app, solo para quien habla: «guardar» marca un alimento (o cambia lo que va en su lugar) y «quitar» vuelve a comerlo. Si es principal en algún plato, el sustituto es obligatorio y debe estar en el catálogo (si no, créalo antes con crear_alimento). Enseña previsualizar_no_lo_como antes y llama solo tras el sí.',
+      inputSchema: z.object({
+        accion: z.enum(['guardar', 'quitar']),
+        alimento: z.string().min(2).max(80),
+        sustituto: z.string().min(2).max(80).optional(),
+        confirmado: confirmed,
+      }),
+      annotations: { ...write, destructiveHint: true },
+    },
+    ({ accion, alimento, sustituto }) =>
+      answer('no_lo_como', async (owner, { now }) =>
+        withResync(owner, now, setExclusion(owner, { accion, alimento, sustituto }, (await mealDay(owner, now)).today)),
+      ),
   )
 }

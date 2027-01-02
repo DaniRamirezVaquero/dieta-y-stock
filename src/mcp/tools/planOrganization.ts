@@ -11,10 +11,12 @@ import { batchSummary, cookDaysFor, proposeBatches } from '@/lib/planBatches'
 import type { BatchMeal } from '@/lib/planResolve'
 import type { PlanWeek } from '@/lib/planWeek'
 import { loadWeek, type LoadWeek } from './planWeekData'
+import { listOwnExclusions, type ListExclusions } from './exclusions'
 import { dataOf, type Owner } from '../shared'
 import { loadAway, MEAL_NAME, whoOf, type LoadAway } from './planAwayData'
 
-// Lo que hay organizado en «Plan» una semana (#476): ausencias, reglas semanales, tandas y semana de la rotación.
+// Lo que hay organizado en «Plan» una semana (#476): ausencias, reglas semanales, tandas, semana de la rotación y lo que
+// no come el dueño del token.
 
 const weekDates = (monday: string) => Array.from({ length: 7 }, (_, index) => addDays(monday, index))
 
@@ -33,6 +35,7 @@ export async function readPlanOrganization(
   load: LoadAway = loadAway,
   diets: LoadDiets = loadDiets,
   loadPlan: LoadWeek = loadWeek,
+  exclusions: ListExclusions = listOwnExclusions,
 ) {
   const monday = mondayOf(input.semana ?? today)
   const dates = weekDates(monday)
@@ -68,6 +71,8 @@ export async function readPlanOrganization(
         hasta: rule.endsOn,
       })),
     ...batchesOf(week, today),
+    // Solo lo del dueño del token.
+    no_como: (await exclusions(owner)).map((item) => ({ alimento: item.alimento, sustituto: item.sustituto })),
     semana_de_la_dieta: eligibleDiets(week.diets, monday).map((diet) => ({
       dieta: diet.name,
       semana: rotationWeekOn(diet, monday),

@@ -17,7 +17,7 @@ const isStill = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: redu
 
 // Una cifra que cuenta hasta su nuevo valor (#287). `from(n)` le dice que lo que se ve ahora es `n` (lo recién escrito),
 // para contar desde ahí. Con «reducir movimiento», salta.
-export function useTween(value: number, ms = 360): { shown: number; from: (seen: number) => void } {
+export function useTween(value: number, ms = 260): { shown: number; from: (seen: number) => void } {
   const [shown, setShown] = useState(value)
   const [kick, setKick] = useState(0)
   const current = useRef(value)

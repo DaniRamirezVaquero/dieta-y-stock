@@ -28,7 +28,7 @@ export function ChoiceInput({ type, className, ...props }: ChoiceInputProps) {
         <Check
           aria-hidden
           strokeWidth={3}
-          className="pointer-events-none absolute inset-0 m-auto size-3.5 scale-50 text-primary-foreground opacity-0 transition-[opacity,scale] duration-200 ease-standard peer-checked:scale-100 peer-checked:opacity-100 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-0 m-auto size-3.5 scale-50 text-primary-foreground opacity-0 transition-[opacity,scale] duration-150 ease-standard peer-checked:scale-100 peer-checked:opacity-100 motion-reduce:transition-none"
         />
       )}
     </span>

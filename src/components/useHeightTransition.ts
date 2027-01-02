@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 
 const EASE_ENTER = 'cubic-bezier(0.16, 1, 0.3, 1)'
 // Recoger es más rápido que abrir.
-const OPEN_MS = 340
-const CLOSE_MS = 220
+const OPEN_MS = 260
+const CLOSE_MS = 200
 
 // Cuando cambia `signal` (plegar, desplegar, cambiar de vista), la altura pasa de la anterior a la nueva en vez de
 // saltar. Tocar a mitad parte de la altura que se ve. Con «reducir movimiento» no se anima.

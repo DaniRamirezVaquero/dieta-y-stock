@@ -1,8 +1,8 @@
 // El movimiento de los paneles de «Compra» (issue 283): la fila tocada no se mueve aunque se cierre otro panel por
 // encima, y si el suyo no cabe sobre la barra inferior la lista sube lo justo en el mismo movimiento.
-export const OPEN_MS = 340
-export const CLOSE_MS = 220
-export const SWAP_MS = 300
+export const OPEN_MS = 260
+export const CLOSE_MS = 200
+export const SWAP_MS = 240
 export const EASE_ENTER = 'cubic-bezier(0.16, 1, 0.3, 1)'
 // Aire que queda entre el panel y la barra de abajo, y entre la fila y el borde de arriba.
 const GAP = 12

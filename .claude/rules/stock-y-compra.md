@@ -65,7 +65,7 @@ La lista de la compra y el ticket, en `lista-de-la-compra.md`.
 - Solo `store = 'butcher'` y al congelador. `add_stock` acepta `entry.packs` (peso y etiqueta: comida o texto ≤ 24). `pack_no` = menor libre del hogar; no se recalcula si cambia el plan. `proposePacks` es puro; `freeNumbers` replica el reparto del servidor.
 - **Sobrante (#287):** lo comprado que no va a un paquete no es un borrador: se calcula (`spareGrams`) y se guarda como paquete sin comida «Sobrante» (un pico de menos de 1 g va al último). Los borradores llevan `grams` numérico (0 = no se guarda) y nunca suman más que el total: `setPack` topa en peso + sobrante, `fitTotal` recorta desde el último. No hay estado inválido salvo total 0. `ProposedPack.wanted` = lo que pide el plan.
 - El estado (total corregido, recorte, repartir y sus «Deshacer») vive en `usePackDraft`. Corregir el total no descarta lo editado; cambiar de alimento o de sitio, sí (`discard`). En «Añadir al stock» el total es el campo de cantidad: mientras se escribe el ajuste solo se ve, y se fija al salir del campo.
-- `GramsField` aplica al salir, con Intro (sin enviar el formulario) o con − / +. La barra (`PacksBar`) y las cifras (`useTween`) comparten curva y 360 ms.
+- `GramsField` aplica al salir, con Intro (sin enviar el formulario) o con − / +. La barra (`PacksBar`) y las cifras (`useTween`) comparten curva y 260 ms.
 - En «Dónde guardar», meter los paquetes y quitar lo marcado es **una** RPC (`repack_purchase`): en dos llamadas, reintentar tras un fallo duplicaba los paquetes.
 
 ## Pantallas

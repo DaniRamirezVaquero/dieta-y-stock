@@ -20,7 +20,7 @@ export function SlidingPill({ index, count, columns = count, pad, gap = 0, class
     <span
       aria-hidden
       data-sliding-pill={index}
-      className={cn('pointer-events-none absolute transition-transform duration-250 ease-enter motion-reduce:transition-none', className)}
+      className={cn('pointer-events-none absolute transition-transform duration-200 ease-enter motion-reduce:transition-none', className)}
       style={{
         left: pad,
         top: pad,

@@ -28,10 +28,10 @@ describe('useSlideDirection', () => {
 
     rerender('2026-12-25')
     expect(result.current).toBe('forward')
-    expect(slideIn(result.current)).toContain('slide-in-from-right-6')
+    expect(slideIn(result.current)).toContain('slide-in-from-right-4')
 
     rerender('2026-12-23')
     expect(result.current).toBe('back')
-    expect(slideIn(result.current)).toContain('slide-in-from-left-6')
+    expect(slideIn(result.current)).toContain('slide-in-from-left-4')
   })
 })

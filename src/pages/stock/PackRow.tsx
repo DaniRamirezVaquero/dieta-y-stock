@@ -60,7 +60,7 @@ export function PackRow({ draft, number, spare, trimmed, onGrams }: PackRowProps
         <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
           <span
             className={cn(
-              'min-w-0 truncate text-body font-[650] line-through decoration-[1.5px] transition-[text-decoration-color,color] duration-[280ms] motion-reduce:transition-none',
+              'min-w-0 truncate text-body font-[650] line-through decoration-[1.5px] transition-[text-decoration-color,color] duration-[180ms] motion-reduce:transition-none',
               zero ? 'text-muted-foreground decoration-current' : 'decoration-transparent',
             )}
           >

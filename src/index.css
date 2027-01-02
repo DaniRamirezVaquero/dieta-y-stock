@@ -129,7 +129,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
     .strike-in {
-        animation: strike-in 280ms ease-out;
+        animation: strike-in 180ms ease-out;
     }
     .account-line,
     .account-rule,
@@ -148,17 +148,17 @@
     /* Las barras se llenan al aparecer. */
     .bar-grow {
         transform-origin: left;
-        animation: bar-grow 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: bar-grow 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     /* Las tarjetas de la primera carga entran una detrás de otra. */
     .stagger-in > * {
-        animation: rise 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+        animation: rise 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
     }
-    .stagger-in > :nth-child(2) { animation-delay: 40ms; }
-    .stagger-in > :nth-child(3) { animation-delay: 80ms; }
-    .stagger-in > :nth-child(4) { animation-delay: 120ms; }
-    .stagger-in > :nth-child(5) { animation-delay: 160ms; }
-    .stagger-in > :nth-child(n + 6) { animation-delay: 200ms; }
+    .stagger-in > :nth-child(2) { animation-delay: 30ms; }
+    .stagger-in > :nth-child(3) { animation-delay: 60ms; }
+    .stagger-in > :nth-child(4) { animation-delay: 90ms; }
+    .stagger-in > :nth-child(5) { animation-delay: 120ms; }
+    .stagger-in > :nth-child(n + 6) { animation-delay: 120ms; }
     /* Nada de esto empieza mientras la pantalla de carga lo tapa (src/lib/splash.ts). */
     body:has(> #splash:not(.s-open)) :is(.bar-grow, .stagger-in > *, .chart-line, .chart-points) {
         animation-play-state: paused;

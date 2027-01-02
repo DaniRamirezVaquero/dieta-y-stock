@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef } from 'react'
 import { whenUncovered } from '@/lib/splash'
 
 const EASE_ENTER = 'cubic-bezier(0.16, 1, 0.3, 1)'
-const MS = 280
-const STAGGER_MS = 40
-const MAX_DELAY_MS = 200
+const MS = 240
+const STAGGER_MS = 30
+const MAX_DELAY_MS = 120
 
 // Lo que ya tiene su propia entrada (escalonado, cambio de día, tapa al confirmar) o sigue cargando no se anima otra vez.
 const hasOwnEntrance = (element: Element) =>

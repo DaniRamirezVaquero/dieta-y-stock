@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { whenUncovered } from '@/lib/splash'
 
-const MS = 500
+const MS = 400
 
 const isStill = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 

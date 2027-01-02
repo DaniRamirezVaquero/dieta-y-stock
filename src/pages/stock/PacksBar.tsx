@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 // Por debajo de esta parte del ancho, el número no cabe en su tramo.
 const MIN_LABEL_SHARE = 0.08
 const pct = (share: number): string => `${(share * 100).toFixed(2)}%`
-const MOVE = 'transition-[clip-path] duration-[360ms] ease-enter motion-reduce:transition-none'
+const MOVE = 'transition-[clip-path] duration-[260ms] ease-enter motion-reduce:transition-none'
 
 type Part = { key: string; start: number; size: number; number: number | null; gap: boolean }
 
@@ -17,8 +17,8 @@ function Tag({ part, spare }: { part: Part; spare: boolean }) {
   return (
     <span
       className={cn(
-        'absolute inset-0 flex items-center ease-enter [transition:transform_360ms_var(--ease-enter),opacity_160ms_ease-out] motion-reduce:[transition:opacity_150ms_ease-out]',
-        visible ? 'opacity-100' : 'opacity-0 [transition:transform_360ms_var(--ease-enter),opacity_80ms_ease-out]',
+        'absolute inset-0 flex items-center ease-enter [transition:transform_260ms_var(--ease-enter),opacity_160ms_ease-out] motion-reduce:[transition:opacity_150ms_ease-out]',
+        visible ? 'opacity-100' : 'opacity-0 [transition:transform_260ms_var(--ease-enter),opacity_80ms_ease-out]',
       )}
       style={{ transform: `translateX(${pct(part.start + part.size / 2)})` }}
     >

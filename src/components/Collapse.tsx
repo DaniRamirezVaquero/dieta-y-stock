@@ -19,7 +19,7 @@ export function Collapse({ id, open, instant = false, className, children }: Col
       inert={!open}
       aria-hidden={!open}
       className={cn(
-        'grid ease-out motion-reduce:transition-none',
+        'grid ease-enter motion-reduce:transition-none',
         !instant && 'transition-[grid-template-rows] duration-200',
         open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
         className,

@@ -8,8 +8,8 @@ export const slideIn = (direction: SlideDirection): string | undefined =>
   direction === null
     ? undefined
     : cn(
-        'animate-in fade-in-0 duration-250 ease-enter',
-        direction === 'forward' ? 'motion-safe:slide-in-from-right-6' : 'motion-safe:slide-in-from-left-6',
+        'animate-in fade-in-0 duration-180 ease-enter',
+        direction === 'forward' ? 'motion-safe:slide-in-from-right-4' : 'motion-safe:slide-in-from-left-4',
       )
 
 // Fondo de una hoja inferior: se oscurece a la vez que la hoja sube.

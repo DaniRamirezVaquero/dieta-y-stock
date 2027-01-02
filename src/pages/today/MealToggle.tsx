@@ -28,7 +28,7 @@ type Props = {
   menu?: ReactNode
 }
 
-const STRIKE_FADE = '[transition:text-decoration-color_280ms_ease-out,color_280ms_ease-out] motion-reduce:[transition:none]'
+const STRIKE_FADE = '[transition:text-decoration-color_180ms_ease-out,color_180ms_ease-out] motion-reduce:[transition:none]'
 const STRIKE_MOTION = {
   in: cn(STRIKE_FADE, 'starting:decoration-transparent starting:text-foreground'),
   out: cn(STRIKE_FADE, 'line-through decoration-transparent starting:decoration-current starting:text-muted-foreground'),

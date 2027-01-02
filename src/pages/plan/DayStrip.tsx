@@ -41,7 +41,7 @@ export function DayStrip({ days, selected, onSelect, people = [], today = todayI
             title={marksText(marks).join(', ') || undefined}
             onClick={() => onSelect(day.date)}
             className={cn(
-              'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-inner text-muted-foreground transition-colors duration-200 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
+              'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-inner text-muted-foreground transition-colors duration-150 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring motion-reduce:transition-none',
               isSelected && 'text-foreground',
             )}
           >

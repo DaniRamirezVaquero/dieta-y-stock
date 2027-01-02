@@ -1,7 +1,7 @@
 -- Issue 474: consultar, editar y borrar platos y opciones propias por el MCP.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -61,6 +61,10 @@ reset role;
 create function pg_temp.hid() returns uuid language sql as $$ select current_setting('test.hid_a')::uuid $$;
 create function pg_temp.me() returns uuid language sql as $$ select '11111111-1111-1111-1111-111111111111'::uuid $$;
 
+-- El plato 3, puesto en un bloque de la dieta.
+insert into public.diet_option_items (household_id, option_id, dish_id, position)
+values (pg_temp.hid(), pg_temp.id(1, 100), pg_temp.id(1, 3), 5);
+
 -- Un plato que no usa nadie, con raciones guardadas.
 insert into public.dishes (id, household_id, name, fridge_days) values (pg_temp.id(1, 40), pg_temp.hid(), 'Guiso de prueba', 3);
 insert into public.dish_ingredients (household_id, dish_id, food_id, role, position)
@@ -102,7 +106,7 @@ select is((select name from public.dishes where id = pg_temp.id(1, 40)), 'Guiso 
 select is(pg_temp.edit(40, 'tostada 1')->>'duplicate', 'true', 'no toma el nombre de otro');
 select is(pg_temp.edit(3, 'Tostada nueva')->>'updated', 'true', 'renombra un plato que usa la dieta');
 select is((select count(*)::int from public.diet_option_items i join public.dishes d on d.id = i.dish_id
-  where d.name = 'Tostada nueva'), 0 + (select count(*)::int from public.diet_option_items where dish_id = pg_temp.id(1, 3)),
+  where d.name = 'Tostada nueva'), 1,
   'y sigue enlazado');
 select is((select tool from public.mcp_audit where household_id = pg_temp.hid() order by created_at desc, tool limit 1),
   'editar_plato', 'queda auditado');
@@ -120,6 +124,9 @@ select ok(exists (select 1 from public.dishes where id = pg_temp.id(1, 40)), 'si
 select is(public.mcp_delete_dish(pg_temp.me(), pg_temp.hid(), pg_temp.id(1, 40), pg_temp.dstate(40)->>'key')->>'deleted',
   'true', 'con la clave actual borra');
 select ok(not exists (select 1 from public.dishes where id = pg_temp.id(1, 40)), 'ya no está');
+
+-- Una dieta puede conservar un plato puesto por una opción propia que ya no lo lleva: también impide borrarlo.
+select ok(pg_temp.dstate(3)->'blockers'->'diets' ? 'Dieta 1', 'la dieta que usa el plato sale como impedimento');
 
 -- Una opción propia de desayuno, puesta en un bloque que ya tiene otra opción.
 select pg_temp.login('11111111-1111-1111-1111-111111111111');

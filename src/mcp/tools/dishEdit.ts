@@ -110,6 +110,7 @@ export type EditDishInput = {
   dias_nevera?: number
   proporcion_fija?: { gramos_referencia: number; racion_min_g?: number; racion_max_g?: number }
   quitar_proporcion_fija?: boolean
+  quitar_limites_racion?: Array<'minimo' | 'maximo'>
   pasos?: string[]
   ingredientes_anadir?: DishIngredientInput[]
   ingredientes_cambiar?: IngredientChange[]
@@ -139,7 +140,8 @@ function changedIngredient(item: IngredientDraft, change: IngredientChange, food
   const kept = <T,>(value: T): T | undefined => (switched ? undefined : value)
   const amount = quitar.has('cantidad') ? undefined : (change.cantidad ?? (isMain(role) ? undefined : kept(number(item.amount))))
   const currentUnit = food.units.find((unit) => unit.id === item.unitId)?.name
-  const unidad = quitar.has('unidad') ? undefined : (change.unidad ?? (isMain(role) ? undefined : kept(currentUnit)))
+  const sameFood = food.id === item.foodId
+  const unidad = quitar.has('unidad') ? undefined : (change.unidad ?? (isMain(role) || !sameFood ? undefined : kept(currentUnit)))
   const base = change.base ?? (role === 'peripheral' && item.role === 'peripheral' ? item.basis : undefined)
   const share = change.porcentaje ?? (isMain(role) ? kept(number(item.share)) : undefined)
   const min = quitar.has('minimo_racion_g')
@@ -148,6 +150,13 @@ function changedIngredient(item: IngredientDraft, change: IngredientChange, food
   const max = quitar.has('maximo_racion_g')
     ? undefined
     : (change.maximo_racion_g ?? (isMain(role) ? kept(number(item.maxG)) : undefined))
+
+  // Con otra unidad u otro alimento, el número de antes ya no dice lo mismo: hay que volver a decirlo.
+  const remeasured =
+    food.id !== item.foodId || (change.unidad !== undefined && unidad !== currentUnit) || quitar.has('unidad')
+  if (remeasured && !isMain(role) && !switched && item.amount !== '' && change.cantidad === undefined && !quitar.has('cantidad')) {
+    return `Di la cantidad de «${food.name}»${unidad ? ` en ${unidad}` : ' en gramos'}: al cambiar de alimento o de unidad no se conserva la de antes.`
+  }
 
   const full: DishIngredientInput = {
     alimento: food.name,
@@ -174,7 +183,8 @@ function changedIngredient(item: IngredientDraft, change: IngredientChange, food
     amount: text(amount),
     unitId,
     basis: base ?? 'serving',
-    countsKcal: change.cuenta_kcal ?? item.countsKcal,
+    // Las principales se guardan sin esta marca: al dejar de serlo, cuentan salvo que se diga lo contrario.
+    countsKcal: change.cuenta_kcal ?? (switched ? true : item.countsKcal),
     share: share === undefined ? '100' : String(share),
     minG: text(min),
     maxG: text(max),
@@ -199,6 +209,14 @@ function applyDishChanges(dish: Dish, foods: Food[], input: EditDishInput): Dish
     })
   }
   if (input.quitar_proporcion_fija) draft.fixedProportion = false
+  for (const limit of input.quitar_limites_racion ?? []) {
+    const [sent, field] =
+      limit === 'minimo'
+        ? ([input.proporcion_fija?.racion_min_g, 'totalMinG'] as const)
+        : ([input.proporcion_fija?.racion_max_g, 'totalMaxG'] as const)
+    if (sent !== undefined) return `El ${limit} de la ración va con valor y quitado a la vez: elige una cosa.`
+    draft[field] = ''
+  }
 
   let ingredients = [...draft.ingredients]
   for (const name of input.ingredientes_quitar ?? []) {

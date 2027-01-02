@@ -182,6 +182,7 @@ export function registerCatalogEditTools(server: McpServer, {
           })
           .optional(),
         quitar_proporcion_fija: z.boolean().optional(),
+        quitar_limites_racion: z.array(z.enum(['minimo', 'maximo'])).max(2).optional().describe('Quita un tope de la ración en proporción fija'),
         pasos: z.array(z.string().trim().min(1).max(200)).max(8).optional(),
         ingredientes_anadir: z.array(z.object({ alimento: foodName, rol: role, ...ingredientFields })).max(30).optional(),
         ingredientes_cambiar: z

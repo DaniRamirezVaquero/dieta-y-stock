@@ -113,6 +113,22 @@ describe('editar_plato', () => {
     expect((sent().ingredients as object[])[2]).toMatchObject({ food_id: FOODS.zanahoria.id, amount: 120, basis: 'serving', prep: 'en dados' })
   })
 
+  it('no reinterpreta la cantidad al cambiar de unidad o de alimento', async () => {
+    for (const change of [{ alimento: 'zanahoria', unidad: 'ud' }, { alimento: 'zanahoria', otro_alimento: 'pan' }]) {
+      const out = await editDishTool(OWNER, { plato: 'pollo', ingredientes_cambiar: [change] }, NOW, dishDeps())
+      expect(out).toMatchObject({ hecho: false, motivo: expect.stringContaining('Di la cantidad') })
+    }
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('una principal que pasa a periférico cuenta sus kcal', async () => {
+    const dish = { ...DISH, ingredients: DISH.ingredients.map((row) => (row.id === 'i2' ? { ...row, countsKcal: false } : row)) }
+    await editDishTool(OWNER, { plato: 'pollo', ingredientes_cambiar: [{ alimento: 'arroz', rol: 'peripheral', cantidad: 50, base: 'serving' }] }, NOW, {
+      ...dishDeps(), load: async () => ({ dishes: [dish], foods: Object.values(FOODS) }),
+    })
+    expect((sent().ingredients as object[])[1]).toMatchObject({ role: 'peripheral', counts_kcal: true, amount: 50 })
+  })
+
   it('sin cambio real no escribe', async () => {
     const out = await editDishTool(OWNER, { plato: 'pollo', dias_nevera: 3 }, NOW, dishDeps())
     expect(out).toMatchObject({ hecho: false, motivo: expect.stringContaining('No hay ningún cambio') })
@@ -180,6 +196,13 @@ describe('opciones propias', () => {
         { food_id: FOODS.zanahoria.id, amount: null },
       ],
     })
+  })
+
+  it('renombrar no tropieza con una cantidad en gramos con decimales', async () => {
+    const own = option('breakfast', [item('a', { foodId: FOODS.arroz.id, name: FOODS.arroz.name, amount: 12.5 })])
+    const out = await editOwnOptionTool(OWNER, { opcion: 'tazón', nombre_nuevo: 'Otro tazón' }, NOW, ownDeps([own]))
+    expect(out.hecho).toBe(true)
+    expect(sent()).toMatchObject({ items: [{ amount: 12.5 }] })
   })
 
   it('en el almuerzo no deja añadir alimentos sueltos ni quedarse sin principales', async () => {

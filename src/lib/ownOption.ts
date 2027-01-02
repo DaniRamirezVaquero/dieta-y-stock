@@ -363,7 +363,13 @@ export function ownOptionDraft(option: OwnOption, newKey: () => string, allDays 
     items: option.items.map((item) => ({
       key: newKey(),
       target: item.dishId ? `dish:${item.dishId}` : `food:${item.foodId ?? ''}`,
-      amount: item.amount === null ? '' : (formatQuarter(item.amount) ?? String(item.amount)),
+      // En gramos, con decimales; las fracciones («½») solo se entienden en una unidad casera.
+      amount:
+        item.amount === null
+          ? ''
+          : item.unitId
+            ? (formatQuarter(item.amount) ?? String(item.amount))
+            : String(item.amount).replace('.', ','),
       unitId: item.unitId ?? '',
       ...(item.mainRole ? { role: item.mainRole } : {}),
     })),

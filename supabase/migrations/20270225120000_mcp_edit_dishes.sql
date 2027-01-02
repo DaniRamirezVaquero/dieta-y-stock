@@ -46,7 +46,8 @@ begin
       join public.diet_options o on o.household_id = hid and o.id = i.option_id
       join public.diet_slots s on s.household_id = hid and s.id = o.slot_id
       join public.diets d on d.household_id = hid and d.id = s.diet_id
-      where i.household_id = hid and i.dish_id = did and o.own_option_id is null),
+      -- También las que vienen de una opción propia: una dieta terminada conserva el plato aunque la opción ya no.
+      where i.household_id = hid and i.dish_id = did),
     'own_options', (select coalesce(jsonb_agg(distinct o.name order by o.name), '[]') from public.own_option_items i
       join public.own_options o on o.household_id = hid and o.id = i.option_id
       where i.household_id = hid and i.dish_id = did),
@@ -59,7 +60,7 @@ begin
     'version', private.mcp_dish_version(hid, did),
     'lose', lose,
     'blockers', blockers,
-    'key', md5(dish_name || lose::text || blockers::text));
+    'key', md5(did::text || dish_name || lose::text || blockers::text));
 end;
 $$;
 
@@ -110,7 +111,7 @@ begin
     'version', private.mcp_own_option_version(hid, oid),
     'lose', lose,
     'blockers', blockers,
-    'key', md5(option_name || lose::text || blockers::text));
+    'key', md5(oid::text || option_name || lose::text || blockers::text));
 end;
 $$;
 

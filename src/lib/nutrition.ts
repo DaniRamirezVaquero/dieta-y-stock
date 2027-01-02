@@ -22,8 +22,10 @@ export function kcalFromMacros(macros: Omit<Macros, 'kcal'>): number {
   )
 }
 
-export function kcalMismatch(macros: Macros): boolean {
+// Con alcohol (#473) es normal que la ficha tenga más kcal que sus macros; menos sigue sin cuadrar.
+export function kcalMismatch(macros: Macros, hasAlcohol = false): boolean {
   const calculated = kcalFromMacros(macros)
+  if (hasAlcohol && macros.kcal > calculated) return false
   if (Math.max(macros.kcal, calculated) < KCAL_MIN_CHECK) return false
   return Math.abs(macros.kcal - calculated) > KCAL_TOLERANCE * Math.max(macros.kcal, calculated)
 }
@@ -62,4 +64,14 @@ const GRAMS_PER_SERVING_BASE = 100
 // Macros de `grams` gramos de un alimento (los valores del alimento son por 100 g).
 export function macrosOfGrams(food: Macros, grams: number): Macros {
   return scaleMacros(food, grams / GRAMS_PER_SERVING_BASE)
+}
+
+// Un alimento tal como cuenta dentro de un plato (#473): si lleva alcohol, sus kcal son las de sus macros (el alcohol
+// se evapora al cocinar), nunca más que las de la ficha. `share` es la parte de los gramos que va en un plato, cuando
+// el mismo alimento también va suelto. Es la única que lo decide.
+export function asInDish<T extends Macros & { hasAlcohol?: boolean }>(food: T, share = 1): T {
+  if (!food.hasAlcohol || share <= 0) return food
+  const cooked = Math.min(food.kcal, kcalFromMacros(food))
+  // Ya resuelto del todo: así aplicarlo dos veces no cambia nada.
+  return { ...food, kcal: food.kcal + (cooked - food.kcal) * share, hasAlcohol: share < 1 }
 }

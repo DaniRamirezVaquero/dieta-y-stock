@@ -22,7 +22,7 @@ import { roundToQuarter } from '@/lib/fractions'
 import { GENERIC_FOODS, GENERIC_UNITS, groupOf } from '@/lib/genericFoods'
 import { allocationText, stockPerLine } from '@/lib/mealAllocation'
 import type { MenuEntry } from '@/lib/dayMenu'
-import { fixedLines } from '@/lib/dayPortions'
+import { fixedLines, dishShare } from '@/lib/dayPortions'
 import { eatingAtHome, isNoPlanDay, shownEntry } from '@/lib/dayView'
 import { MEAL_LABEL } from '@/lib/dietLabels'
 import type { BatchContext } from '@/lib/mealBatch'
@@ -39,7 +39,7 @@ import { ateAtHome, intakeFor, plannedMealMacros, type MealExtra } from '@/lib/m
 import { confirmMeal, replaceMealConfirmation, type ConsumptionLine, type MealLog, type MealStatus } from '@/lib/mealLogs'
 import { writtenGrams, type MainField } from '@/lib/mealMains'
 import { amountText, fieldUnit, gramsFromText, lineAmount, personGrams, type FieldUnit } from '@/lib/mealUnits'
-import { formatNumber, macrosOfGrams } from '@/lib/nutrition'
+import { asInDish, formatNumber, macrosOfGrams } from '@/lib/nutrition'
 import { compensation, portionUnitOf, type SwapMacro } from '@/lib/mealSwap'
 import { addedExtras, addedStockLines, leavesStock, macroOfFood, potChanged, replacementGrams } from '@/lib/mealAdded'
 import { withArticle } from '@/lib/foodArticle'
@@ -553,7 +553,8 @@ export function ConfirmMealForm(props: FormProps) {
       if (!person || !food || mainOf(userId, row.foodId)) return []
       const unit = eyeUnit(person.unit)
       const grams = personGrams(eyeText(byEyeKey(row.foodId, userId), person.grams, unit), unit)
-      return grams !== null && Math.abs(grams - person.grams) > 0.05 ? [{ food, planned: person.grams, grams }] : []
+      const share = person.grams > 0 ? person.dishGrams / person.grams : 0
+      return grams !== null && Math.abs(grams - person.grams) > 0.05 ? [{ food, planned: person.grams, grams, share }] : []
     })
   const finishRows = eyeRows
     .filter((row) => row.canFinish || finished.has(row.foodId))
@@ -920,7 +921,7 @@ export function ConfirmMealForm(props: FormProps) {
     const { items, removed } = restOf(item)
     const kcal = items.reduce((sum, rest) => {
       const food = foods.get(rest.foodId)
-      return food ? sum + macrosOfGrams(food, rest.current).kcal : sum
+      return food ? sum + macrosOfGrams(asInDish(food), rest.current).kcal : sum
     }, 0)
     if (items.length === 0 || (!removed && kcal < 0.5)) return undefined
     const lines = items.flatMap((rest) => rest.lines)
@@ -962,6 +963,9 @@ export function ConfirmMealForm(props: FormProps) {
       const matching = fixedLines(own, day.catalog).filter((fixed) => 'foodId' in line.target && fixed.foodId === line.target.foodId)
       return matching.length === 0 || matching.some((fixed) => fixed.counts || (line.estimated === true && fixed.estimatedG !== null))
     }
+    // Lo fijo de un plato se resta como se sumó (#473); el batido y lo añadido van sueltos.
+    const shareOf = (line: ProposalLine) =>
+      line.role === 'fixed' && own && 'foodId' in line.target ? dishShare(own, day.catalog, line.target.foodId) : 0
     // Una línea fija o de batido quitada resta todo; una con otra cantidad escrita suma la diferencia.
     const removedLines = parsed.flatMap(({ line, value }): MealExtra[] => {
       if (
@@ -972,10 +976,10 @@ export function ConfirmMealForm(props: FormProps) {
       ) {
         return []
       }
-      if (rows.isRemoved(lineKey(line.key))) return [{ foodId: line.target.foodId, planned: line.quantity, eaten: 0 }]
+      if (rows.isRemoved(lineKey(line.key))) return [{ foodId: line.target.foodId, planned: line.quantity, eaten: 0, dishShare: shareOf(line) }]
       const base = culillos.baseOf(line)
       return line.unit !== 'servings' && value !== null && Math.abs(value - base) > 0.05
-        ? [{ foodId: line.target.foodId, planned: base, eaten: value }]
+        ? [{ foodId: line.target.foodId, planned: base, eaten: value, dishShare: shareOf(line) }]
         : []
     })
     const addedFoods = addedExtras(
@@ -986,7 +990,7 @@ export function ConfirmMealForm(props: FormProps) {
     // Del «Resto del plato» quitado, lo que no tiene línea propia (aceite, olla, ración hecha).
     const rest = restOf(item)
     const restLeft: MealExtra[] = rest.removed
-      ? rest.items.filter((entryItem) => entryItem.lines.length === 0).map((entryItem) => ({ foodId: entryItem.foodId, planned: entryItem.grams, eaten: 0 }))
+      ? rest.items.filter((entryItem) => entryItem.lines.length === 0).map((entryItem) => ({ foodId: entryItem.foodId, planned: entryItem.grams, eaten: 0, dishShare: 1 }))
       : []
     return [...takenBefore, ...removedLines, ...addedFoods, ...restLeft]
   }
@@ -999,7 +1003,7 @@ export function ConfirmMealForm(props: FormProps) {
     const macros = actual ?? plannedMealMacros(eats ? eatingAtHome(day, item, meal) : item, meal, item.menu)
     // Lo «a ojo» que comió de más o de menos cambia sus macros (no el stock).
     return macros && eats && included.includes(item)
-      ? eyeChangesOf(item.member.userId).reduce((sum, change) => adjustMacros(sum, change.food, change.planned, change.grams), macros)
+      ? eyeChangesOf(item.member.userId).reduce((sum, change) => adjustMacros(sum, change.food, change.planned, change.grams, change.share), macros)
       : macros
   }
 

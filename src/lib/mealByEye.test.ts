@@ -80,7 +80,7 @@ describe('byEyeRows', () => {
     const { view, users } = setup()
     const rows = byEyeRows(view, 'breakfast', users)
     expect(rows.map(({ foodId, people, canFinish }) => [foodId, people.length, canFinish])).toEqual([['avo', 2, false], ['ham', 2, false], ['bread', 2, true]])
-    expect(rows.find((row) => row.foodId === 'bread')?.people[0]).toEqual({ userId: 'u1', grams: 60, unit: { name: 'rebanadas', gramsPer: 30 } })
+    expect(rows.find((row) => row.foodId === 'bread')?.people[0]).toEqual({ userId: 'u1', grams: 60, dishGrams: expect.any(Number), unit: { name: 'rebanadas', gramsPer: 30 } })
     expect(rows.find((row) => row.foodId === 'avo')?.people[0].unit).toEqual({ name: 'aguacate', gramsPer: 80 })
     expect(rows.some((row) => row.foodId === 'staple')).toBe(false)
     expect(byEyeRows(view, 'breakfast', users, new Set(['ham'])) .some((row) => row.foodId === 'ham')).toBe(false)

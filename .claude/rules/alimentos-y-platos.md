@@ -45,3 +45,9 @@ paths:
 
 - Las pantallas que montan estos hooks deben mockear `@/lib/foodSearch`, `@/lib/dietFoodSearch` y `@/lib/mercadona` (`searchMercadonaProducts`, y `fetchProductEan`/`fetchOffMacros`/`lookupByProductName` al crear desde producto). Ayudante `openManualFood`.
 - Mejora 79: el contramuslo va por gramos; `load_history_catalog` ya no le pone ración por unidades (la unidad «ud» queda para comprar).
+
+## Alcohol (#473)
+
+- `foods.has_alcohol`: la ficha guarda las kcal de la etiqueta. Dentro de un plato cuenta `asInDish` (`nutrition.ts`: kcal de los macros); suelto, completas. Toda línea nueva que venga de un plato pasa por ahí, también al restar (`MealExtra.dishShare`). No se corrigen kcal a mano.
+- El nombre la propone con la misma regla en `isAlcoholName` y `private.is_alcohol_name` (un trigger la pone al insertar; `save_food` manda si llega la clave). Añadir una bebida = tocar las dos y sus dos tests.
+- Limitación aceptada: en platos sin cocinar (sangría, tiramisú) tampoco cuenta el alcohol.

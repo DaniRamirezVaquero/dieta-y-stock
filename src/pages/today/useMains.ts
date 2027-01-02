@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { MealPortion } from '@/lib/dayPortions'
+import { dishShare, type MealPortion } from '@/lib/dayPortions'
 import { eatingAtHome } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import type { ProposalLine } from '@/lib/mealConsumption'
@@ -71,12 +71,18 @@ export function useMains({ day, meal, lines, batchDishId, eaters, saved: initial
   }
   const changesOf = (item: DayPerson) => changedGrams(fieldsOf(item), textsOf(item.member.userId))
 
+  // Lo «a ojo» va en un plato, suelto o las dos cosas (#473).
+  const shareOf = (item: DayPerson, foodId: string): number => {
+    const entry = eatingAtHome(day, item, meal).menu.find((candidate) => candidate.meal === meal)
+    return entry ? dishShare(entry, day.catalog, foodId) : 0
+  }
+
   // Lo «a ojo» corregido (o quitado) cambia los macros: lo propuesto ya está en la comida planificada.
   const byEyeExtras = (item: DayPerson): MealExtra[] => {
     const textOf = textsOf(item.member.userId)
     return byEyeFields(item).flatMap((field): MealExtra[] => {
       const eaten = writtenGrams(field, textOf(field))
-      return eaten === null || Math.abs(eaten - field.grams) <= 0.05 ? [] : [{ foodId: field.foodId, planned: field.grams, eaten }]
+      return eaten === null || Math.abs(eaten - field.grams) <= 0.05 ? [] : [{ foodId: field.foodId, planned: field.grams, eaten, dishShare: shareOf(item, field.foodId) }]
     })
   }
 

@@ -52,6 +52,15 @@ export function isStapleName(name: string): boolean {
   })
 }
 
+// «Lleva alcohol» (#473) por el nombre. Espejo de private.is_alcohol_name (migración 20270223120000).
+const ALCOHOL_NAME = /^(vino|cerveza|sidra|cava|champan|vermut|licor|brandy|conac|ron|whisky|vodka|ginebra|tequila|jerez|oporto|sake|mirin)(?![a-z0-9])/
+const NO_ALCOHOL = /sin alcohol|0[,.]0/
+
+export function isAlcoholName(name: string): boolean {
+  const normalized = normalizeSearch(name)
+  return ALCOHOL_NAME.test(normalized) && !NO_ALCOHOL.test(normalized)
+}
+
 // Lo de la frutería queda fuera: unas hierbas frescas sí se compran cada vez.
 export function proposeStaple(input: StockDefaultsInput): boolean {
   return !input.household && input.store !== 'greengrocer' && isStapleName(input.name)

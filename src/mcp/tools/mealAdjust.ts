@@ -1,5 +1,5 @@
 import type { Catalog } from '@/lib/dayPortions'
-import { fixedLines } from '@/lib/dayPortions'
+import { fixedLines, dishShare } from '@/lib/dayPortions'
 import type { DayPerson } from '@/lib/dayView'
 import type { MealType } from '@/lib/dietLabels'
 import type { Food } from '@/lib/foods'
@@ -112,6 +112,10 @@ export function adjustMeal({ person, atHome, meal, proposed, catalog, changes }:
     return matching.length === 0 || matching.some((fixed) => fixed.counts || (line.estimated === true && fixed.estimatedG !== null))
   }
 
+  // Lo fijo de un plato se resta como se sumó (#473).
+  const shareOf = (line: ProposalLine, foodId: string) =>
+    line.role === 'fixed' && own ? dishShare(own, catalog, foodId) : 0
+
   const values = new Map<string, number>()
   const mains = new Map<string, number>()
   const lines = new Map<string, number>()
@@ -156,7 +160,7 @@ export function adjustMeal({ person, atHome, meal, proposed, catalog, changes }:
       } else {
         values.set(target.line.key, 0)
         lines.set(target.line.key, 0)
-        if (counts(target.line, target.foodId)) extras.push({ foodId: target.foodId, planned: target.line.quantity, eaten: 0 })
+        if (counts(target.line, target.foodId)) extras.push({ foodId: target.foodId, planned: target.line.quantity, eaten: 0, dishShare: shareOf(target.line, target.foodId) })
         add(to, grams, lineKey(target.line.key))
       }
       continue
@@ -184,7 +188,7 @@ export function adjustMeal({ person, atHome, meal, proposed, catalog, changes }:
       values.set(target.line.key, change.gramos)
       lines.set(target.line.key, change.gramos)
       if (counts(target.line, target.foodId)) {
-        extras.push({ foodId: target.foodId, planned: target.line.quantity, eaten: change.gramos })
+        extras.push({ foodId: target.foodId, planned: target.line.quantity, eaten: change.gramos, dishShare: shareOf(target.line, target.foodId) })
       }
     }
   }

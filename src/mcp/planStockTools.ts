@@ -4,7 +4,7 @@ import type { MealType } from '@/lib/dietLabels'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Owner } from './shared'
 import { bringMealWrite, changeMeal } from './tools/planWrite'
-import { addStockByHand, moveStockByHand, removeStockByHand } from './tools/stockWrite'
+import { addPreparedDish, addStockByHand, fixStock, moveStockByHand, removeStockByHand } from './tools/stockWrite'
 
 // Las herramientas de escritura de plan y stock (issue 69). Como las demás: solo con el token de escritura, con
 // `confirmado: true` y auditadas en `mcp_audit`.
@@ -75,7 +75,7 @@ export function registerPlanStockTools(server: McpServer, { answer, mealDay, mea
     {
       title: 'Añadir stock a mano',
       description:
-        'Apunta en casa un alimento del catálogo que no viene de la lista de la compra (para la lista está marcar_comprado). Sin sitio, el habitual del alimento. Lo que se lleva a ojo solo apunta que hay. Propón primero y llama solo tras el sí.',
+        'Apunta en casa un alimento del catálogo que no viene de la lista de la compra (para la lista está marcar_comprado). Sin sitio, el habitual del alimento. Lo que se lleva a ojo y los productos de casa solo apuntan que hay. Un plato ya cocinado, con guardar_plato_preparado. Propón primero y llama solo tras el sí.',
       inputSchema: z.object({ alimento: name, gramos: grams.optional(), sitio: place.optional(), confirmado: confirmed }),
       annotations: write,
     },
@@ -87,10 +87,11 @@ export function registerPlanStockTools(server: McpServer, { answer, mealDay, mea
     {
       title: 'Quitar stock a mano',
       description:
-        'Quita de casa un alimento gastado fuera del plan o tirado; las comidas del plan ya descuentan solas al confirmarlas. Con gramos, o todo: true si es todo lo que hay. Lo que se lleva a ojo pasa a «no hay». Propón primero y llama solo tras el sí.',
+        'Quita de casa un alimento o un plato preparado, gastado fuera del plan o tirado; las comidas del plan ya descuentan solas al confirmarlas. Alimento con gramos, plato con raciones, o todo: true si es todo lo que hay («no queda nada»: todos los envases de todos los sitios). Lo que se lleva a ojo y los productos de casa pasan a «no hay». Propón primero y llama solo tras el sí.',
       inputSchema: z.object({
-        alimento: name,
+        alimento: name.describe('Alimento o plato preparado'),
         gramos: grams.optional(),
+        raciones: z.number().int().min(1).max(100).optional().describe('Solo platos preparados'),
         todo: z.boolean().optional(),
         motivo: z.enum(['gastado', 'tirado']).default('gastado'),
         sitio: place.optional().describe('Solo de este sitio'),
@@ -98,10 +99,46 @@ export function registerPlanStockTools(server: McpServer, { answer, mealDay, mea
       }),
       annotations: { ...write, destructiveHint: true },
     },
-    ({ alimento, gramos, todo, motivo, sitio }) =>
+    ({ alimento, gramos, raciones, todo, motivo, sitio }) =>
       answer('quitar_stock', (owner) =>
-        removeStockByHand(owner, { alimento, gramos, todo, motivo, sitio: sitio && places[sitio] }),
+        removeStockByHand(owner, { alimento, gramos, raciones, todo, motivo, sitio: sitio && places[sitio] }),
       ),
+  )
+  server.registerTool(
+    'guardar_plato_preparado',
+    {
+      title: 'Guardar un plato preparado en stock',
+      description:
+        'Apunta en casa raciones de un plato de la casa ya cocinado (las sobras), como «Añadir al stock» en la app. Sin sitio, la nevera. El plato que no exista se crea antes con crear_plato. Propón primero (plato, raciones, sitio) y llama solo tras el sí.',
+      inputSchema: z.object({
+        plato: name,
+        raciones: z.number().int().min(1).max(100),
+        sitio: place.optional(),
+        confirmado: confirmed,
+      }),
+      annotations: write,
+    },
+    ({ plato, raciones, sitio }) =>
+      answer('guardar_plato_preparado', (owner) => addPreparedDish(owner, { plato, raciones, sitio: sitio && places[sitio] })),
+  )
+  server.registerTool(
+    'corregir_envase',
+    {
+      title: 'Corregir un envase del stock',
+      description:
+        'Como «Corregir» en la app: la cantidad exacta que queda de un envase (gramos, o raciones en un plato), si está abierto o cerrado y cuántos días lleva abierto; lo que no se diga no se toca y se guarda todo o nada. Para dejarlo a 0 usa quitar_stock. Si hay varios envases, se piden por su id («envase», en stock_de_casa). Al abrir uno de un lote puede separarse una unidad y quedar con otro id. Propón primero y llama solo tras el sí.',
+      inputSchema: z.object({
+        alimento: name.describe('Alimento o plato preparado'),
+        envase: z.string().uuid().optional(),
+        cantidad: grams.optional(),
+        abierto: z.boolean().optional(),
+        dias_abierto: z.number().int().min(0).max(3650).optional(),
+        confirmado: confirmed,
+      }),
+      annotations: write,
+    },
+    ({ alimento, envase, cantidad, abierto, dias_abierto }) =>
+      answer('corregir_envase', (owner, { today }) => fixStock(owner, { alimento, envase, cantidad, abierto, dias_abierto }, today)),
   )
   server.registerTool(
     'mover_stock',

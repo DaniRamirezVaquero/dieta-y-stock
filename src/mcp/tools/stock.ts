@@ -13,6 +13,7 @@ export type StockData = { stock: StockItem[]; foods: Food[]; dishes: Dish[]; pre
 const packOut = (item: StockItem, openDays: number | null, today: string) => {
   const { deadline } = spoilState(item, openDays, today)
   return {
+    id: item.id,
     sitio: LOCATION_LABEL[item.location],
     gramos: round(item.quantity),
     ...(item.openedOn ? { abierto_desde: item.openedOn } : {}),
@@ -45,7 +46,7 @@ export function stockOut({ stock, foods, dishes, presence }: StockData, filter: 
     platos_preparados: items.flatMap((item) => {
       if (item.dishId === null) return []
       const plato = dishNames.get(item.dishId) ?? 'plato borrado'
-      return matches(plato) ? [{ plato, raciones: round(item.quantity, 1), sitio: LOCATION_LABEL[item.location] }] : []
+      return matches(plato) ? [{ id: item.id, plato, raciones: round(item.quantity, 1), sitio: LOCATION_LABEL[item.location] }] : []
     }),
     a_ojo_hay: byEyeNames(true, false),
     a_ojo_no_hay: byEyeNames(false, false),

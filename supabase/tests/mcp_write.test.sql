@@ -2,7 +2,7 @@
 -- ejecuta y actúan como la persona del token.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(87);
+select plan(97);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -342,7 +342,40 @@ select set_config('role', 'service_role', true);
 select is((select count(*)::int from public.mcp_audit where tool = 'batido_del_dia'), 3, 'el batido queda auditado');
 select is((select count(*)::int from public.mcp_audit where tool = 'aligerar_dia'), 2, 'aligerar queda auditado');
 
-select is((select count(*)::int from public.mcp_audit), 24, 'cada escritura dejó su fila de auditoría');
+-- 88-97. Stock (issue 475): plato preparado, raciones y corregir envase
+reset role;
+insert into public.dishes (household_id, name) values (pg_temp.hid(), 'Lentejas de prueba');
+select set_config('test.dish', (select id::text from public.dishes where name = 'Lentejas de prueba'), true);
+update public.foods set opens = true where id = pg_temp.food('pollo');
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select throws_ok(format($f$select public.mcp_add_prepared('11111111-1111-1111-1111-111111111111', %L, %L, 2, 'fridge')$f$,
+  pg_temp.hid(), pg_temp.food('dish')), '42501', null, 'un usuario normal no guarda platos por el MCP');
+reset role;
+select set_config('role', 'service_role', true);
+select lives_ok(format($f$select public.mcp_add_prepared('11111111-1111-1111-1111-111111111111', %L, %L, 3, 'fridge')$f$,
+  pg_temp.hid(), pg_temp.food('dish')), 'guarda tres raciones');
+select is((select public.mcp_remove_dish_stock('11111111-1111-1111-1111-111111111111', pg_temp.hid(),
+  pg_temp.food('dish'), 1, 'consume', null))::int, 1, 'quita una ración');
+select is((select public.mcp_remove_dish_stock('11111111-1111-1111-1111-111111111111', pg_temp.hid(),
+  pg_temp.food('dish'), null, 'discard', null))::int, 2, 'y después todas las que quedan');
+select public.mcp_add_stock('11111111-1111-1111-1111-111111111111', pg_temp.hid(), pg_temp.food('pollo'), 1234, 'fridge');
+select set_config('test.item', (select id::text from public.stock_levels
+  where food_id = pg_temp.food('pollo') and household_id = pg_temp.hid() and quantity = 1234), true);
+select lives_ok(format($f$select public.mcp_fix_stock('11111111-1111-1111-1111-111111111111', %L, %L, 600, true, 2)$f$,
+  pg_temp.hid(), pg_temp.food('item')), 'corrige cantidad, abre y pone los días');
+select is((select quantity::int || ':' || ((now() at time zone 'Europe/Madrid')::date - opened_on)::text
+  from public.stock_levels where id = pg_temp.food('item')), '600:2', 'queda lo pedido');
+select throws_ok(format($f$select public.mcp_fix_stock('11111111-1111-1111-1111-111111111111', %L, %L, 0, null, null)$f$,
+  pg_temp.hid(), pg_temp.food('item')), 'P0001', 'invalid_stock', 'a 0 se rechaza');
+select throws_ok(format($f$select public.mcp_fix_stock('33333333-3333-3333-3333-333333333333', %L, %L, 10, null, null)$f$,
+  pg_temp.hid(), pg_temp.food('item')), 'P0001', 'not_member', 'el intruso no corrige envases');
+select public.mcp_remove_stock('11111111-1111-1111-1111-111111111111', pg_temp.hid(), pg_temp.food('pollo'), null, 'consume', null);
+select is((select coalesce(sum(quantity), 0)::int from public.stock_levels
+  where food_id = pg_temp.food('pollo') and household_id = pg_temp.hid()), 0, '«todo» vacía todos los sitios');
+select is((select count(*)::int from public.mcp_audit where tool in ('guardar_plato_preparado', 'corregir_envase')), 2,
+  'quedan auditadas');
+
+select is((select count(*)::int from public.mcp_audit), 30, 'cada escritura dejó su fila de auditoría');
 
 select * from finish();
 rollback;

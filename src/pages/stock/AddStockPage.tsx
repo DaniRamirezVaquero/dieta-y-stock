@@ -34,7 +34,7 @@ import type { FoodPrefill } from '@/lib/productDraft'
 import type { SearchOption } from '@/lib/optionSearch'
 import { parseDecimal } from '@/lib/nutrition'
 import type { FailureDetail, Result } from '@/lib/result'
-import { addStock, setStockOpenedOn } from '@/lib/stock'
+import { addStock, DEFAULT_DISH_LOCATION, setStockOpenedOn } from '@/lib/stock'
 import { foodPack, isLooseFood } from '@/lib/foodPack'
 import { displayUnit } from '@/lib/stockView'
 import { packEntryText } from '@/lib/stockPacks'
@@ -63,7 +63,6 @@ const PACKS_KEY = 'add'
 const STOCK_FOOD_KEY = 'stock'
 const STAPLE_NOT_STOCKED = 'Los básicos de despensa no van al stock.'
 const SAVED_NOT_RELOADED = 'Se ha guardado, pero no hemos podido recargar el catálogo. Vuelve a intentarlo.'
-const DEFAULT_DISH_LOCATION: StorageLocation = 'fridge'
 const MAX_GRAMS = 100000
 const MAX_SERVINGS = 100
 const GRAM_DECIMALS = 100

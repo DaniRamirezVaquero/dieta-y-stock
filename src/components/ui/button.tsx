@@ -9,6 +9,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        // Acción principal que no manda en la pantalla (issue 471): opaco, para que valga sobre cualquier recipiente.
+        tinted:
+          "bg-[color-mix(in_srgb,var(--primary)_15%,var(--card))] text-primary hover:bg-[color-mix(in_srgb,var(--primary)_22%,var(--card))]",
         outline:
           "border-border bg-card hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         secondary:

@@ -219,6 +219,7 @@ function OfferBody({ offer, choice, failed, onFailed, onChooseDinner, chooseRef,
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
+          variant="tinted"
           className="min-h-11 flex-auto"
           disabled={compensation.busy}
           onClick={async () => {

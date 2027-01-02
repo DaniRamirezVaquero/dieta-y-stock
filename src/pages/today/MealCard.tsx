@@ -22,6 +22,7 @@ import { rotates, rotationOption } from '@/lib/planRotation'
 import type { CookingBatch } from '@/lib/planResolve'
 import { rebalance, type SwitchOrigin } from '@/lib/switchKcal'
 import { cookingCardPath, type DayScope } from '@/routes/paths'
+import { NowCardContext } from './cardActionContext'
 import { CollapsedActions } from './CollapsedActions'
 import { ConfirmLid } from './ConfirmLid'
 import { ConfirmedMenu, useConfirmedActions } from './ConfirmedMeal'
@@ -329,148 +330,150 @@ export function MealCard({
   const thawed = ownSubstitution(people, entry.meal, light)?.thawed.length ?? 0
 
   return (
-    <article
-      ref={card}
-      id={cardId}
-      aria-current={isNow ? 'time' : undefined}
-      // Mientras dura el gesto de recién confirmada la tarjeta se va a recoger sola (el E2E espera a que acabe).
-      data-celebrating={celebrating?.phase}
-      className={cardClass}
-    >
-      {celebrating && celebrating.phase !== 'arrive' && stamped && <ConfirmLid />}
-      {stamped && <span className="sr-only">Confirmada</span>}
-      {/* Con la clave, al pasar de «Mi día» a «Casa» el título no se anima. */}
-      <MealToggle
-        key={scope}
-        expanded={open}
-        label={label}
-        isNow={isNow}
-        title={mixed ? null : dish}
-        struck={nobodyAte && !emptyNoPlan}
-        strikeMotion={restored ? 'out' : undefined}
-        missingBadge={missingBadgeText(missing, catalog)}
-        controls={bodyId}
-        onToggle={toggle}
-        menu={actions.items.length > 0 ? <ConfirmedMenu actions={actions} /> : undefined}
-      />
-      {actions.undo}
-      {myChanges.map((line) => (
-        <p key={line} className="text-label font-normal break-words text-muted-foreground">
-          {line}
-        </p>
-      ))}
-      {!open && (
-        <Appear show={showRows} slow className="-mt-2.5" innerClassName="pt-2.5">
-          <PersonRows rows={rows} mine={mine} />
-        </Appear>
-      )}
-      {!open && <MealNoticeBlock>{unmarked}</MealNoticeBlock>}
-      {quickCollapsed && (
-        <CollapsedActions
-          entry={entry}
-          menu={menu}
-          people={people}
-          mine={mine}
-          date={date}
-          now={now}
-          times={times}
-          confirmation={confirmation}
-          quick={{ householdId, view, onNotice, onChanged }}
-          switching={switching}
+    <NowCardContext value={isNow}>
+      <article
+        ref={card}
+        id={cardId}
+        aria-current={isNow ? 'time' : undefined}
+        // Mientras dura el gesto de recién confirmada la tarjeta se va a recoger sola (el E2E espera a que acabe).
+        data-celebrating={celebrating?.phase}
+        className={cardClass}
+      >
+        {celebrating && celebrating.phase !== 'arrive' && stamped && <ConfirmLid />}
+        {stamped && <span className="sr-only">Confirmada</span>}
+        {/* Con la clave, al pasar de «Mi día» a «Casa» el título no se anima. */}
+        <MealToggle
+          key={scope}
+          expanded={open}
+          label={label}
+          isNow={isNow}
+          title={mixed ? null : dish}
+          struck={nobodyAte && !emptyNoPlan}
+          strikeMotion={restored ? 'out' : undefined}
+          missingBadge={missingBadgeText(missing, catalog)}
+          controls={bodyId}
+          onToggle={toggle}
+          menu={actions.items.length > 0 ? <ConfirmedMenu actions={actions} /> : undefined}
         />
-      )}
-      {!open && rebalanceLine}
-      {open && (
-        <div id={bodyId} className="flex flex-col gap-2.5">
-          {switching && <MealSwitch {...switching} />}
-          <Appear show={fixedList.length > 0} slow className="-mt-2.5" innerClassName="pt-2.5">
-            <SwapContent swapKey={fixedList.join(' · ')}>
-              <p className="text-body break-words">{fixedList.join(' · ')}</p>
-            </SwapContent>
+        {actions.undo}
+        {myChanges.map((line) => (
+          <p key={line} className="text-label font-normal break-words text-muted-foreground">
+            {line}
+          </p>
+        ))}
+        {!open && (
+          <Appear show={showRows} slow className="-mt-2.5" innerClassName="pt-2.5">
+            <PersonRows rows={rows} mine={mine} />
           </Appear>
-          {entry.isFree ? (
-            <>
-              {!finished && (
-                <p className="text-body text-muted-foreground">Come lo que quieras: esta comida no cuenta en el reparto.</p>
-              )}
-              <FreeMealSizes
+        )}
+        {!open && <MealNoticeBlock>{unmarked}</MealNoticeBlock>}
+        {quickCollapsed && (
+          <CollapsedActions
+            entry={entry}
+            menu={menu}
+            people={people}
+            mine={mine}
+            date={date}
+            now={now}
+            times={times}
+            confirmation={confirmation}
+            quick={{ householdId, view, onNotice, onChanged }}
+            switching={switching}
+          />
+        )}
+        {!open && rebalanceLine}
+        {open && (
+          <div id={bodyId} className="flex flex-col gap-2.5">
+            {switching && <MealSwitch {...switching} />}
+            <Appear show={fixedList.length > 0} slow className="-mt-2.5" innerClassName="pt-2.5">
+              <SwapContent swapKey={fixedList.join(' · ')}>
+                <p className="text-body break-words">{fixedList.join(' · ')}</p>
+              </SwapContent>
+            </Appear>
+            {entry.isFree ? (
+              <>
+                {!finished && (
+                  <p className="text-body text-muted-foreground">Come lo que quieras: esta comida no cuenta en el reparto.</p>
+                )}
+                <FreeMealSizes
+                  entry={entry}
+                  menu={menu}
+                  people={people}
+                  mine={mine}
+                  confirmation={confirmation}
+                  date={date}
+                  now={now}
+                  times={times}
+                  householdId={householdId}
+                  onChanged={onChanged}
+                  tinted={finished}
+                  confirmed={stamped}
+                />
+              </>
+            ) : emptyNoPlan && shownLogs.length === 0 ? null : (
+              <div className="flex flex-col gap-2">
+                {people.map((item) => (
+                  <MealPanel
+                    key={item.member.userId}
+                    entry={entry}
+                    dayPerson={item}
+                    context={context}
+                    paired={people.length > 1}
+                    dish={mixed ? dishOf(item) : undefined}
+                    fixed={mixed && !hasDishIn(ownEntry(item)) ? fixedLines(ownEntry(item), catalog) : undefined}
+                  />
+                ))}
+              </div>
+            )}
+            {rebalanceLine}
+            {scalable && (
+              <SwapContent swapKey={fixed.map(sharedFixedText).join(' · ')}>
+                <FixedSummary lines={fixed} />
+              </SwapContent>
+            )}
+            {hasDish && !finished && (
+              <Button asChild variant="outline" className="w-full">
+                <Link to={cookingCardPath(date, entry.meal, scope)}>
+                  <CookingPot strokeWidth={1.9} aria-hidden />
+                  Ver ficha
+                </Link>
+              </Button>
+            )}
+            {!entry.isFree && (
+              <MealConfirmation
                 entry={entry}
                 menu={menu}
+                quick={{ householdId, view, onNotice, onChanged }}
                 people={people}
                 mine={mine}
-                confirmation={confirmation}
                 date={date}
                 now={now}
                 times={times}
-                householdId={householdId}
-                onChanged={onChanged}
-                tinted={finished}
-                confirmed={stamped}
+                confirmation={confirmation}
               />
-            </>
-          ) : emptyNoPlan && shownLogs.length === 0 ? null : (
-            <div className="flex flex-col gap-2">
-              {people.map((item) => (
-                <MealPanel
+            )}
+            <MealNoticeBlock info={info} hasUrgent={urgentOpened.length > 0 || thawed > 0}>
+              {proteinPeople.map((item) => (
+                <ProteinLowCard
                   key={item.member.userId}
-                  entry={entry}
-                  dayPerson={item}
-                  context={context}
-                  paired={people.length > 1}
-                  dish={mixed ? dishOf(item) : undefined}
-                  fixed={mixed && !hasDishIn(ownEntry(item)) ? fixedLines(ownEntry(item), catalog) : undefined}
+                  view={view}
+                  person={item}
+                  meal={entry.meal}
+                  confirmations={dayConfirmations}
+                  date={date}
+                  now={now}
+                  additions={additions}
+                  tinted={finished}
+                  mine={mine}
                 />
               ))}
-            </div>
-          )}
-          {rebalanceLine}
-          {scalable && (
-            <SwapContent swapKey={fixed.map(sharedFixedText).join(' · ')}>
-              <FixedSummary lines={fixed} />
-            </SwapContent>
-          )}
-          {hasDish && !finished && (
-            <Button asChild variant="outline" className="w-full">
-              <Link to={cookingCardPath(date, entry.meal, scope)}>
-                <CookingPot strokeWidth={1.9} aria-hidden />
-                Ver ficha
-              </Link>
-            </Button>
-          )}
-          {!entry.isFree && (
-            <MealConfirmation
-              entry={entry}
-              menu={menu}
-              quick={{ householdId, view, onNotice, onChanged }}
-              people={people}
-              mine={mine}
-              date={date}
-              now={now}
-              times={times}
-              confirmation={confirmation}
-            />
-          )}
-          <MealNoticeBlock info={info} hasUrgent={urgentOpened.length > 0 || thawed > 0}>
-            {proteinPeople.map((item) => (
-              <ProteinLowCard
-                key={item.member.userId}
-                view={view}
-                person={item}
-                meal={entry.meal}
-                confirmations={dayConfirmations}
-                date={date}
-                now={now}
-                additions={additions}
-                tinted={finished}
-                mine={mine}
-              />
-            ))}
-            {unmarked}
-            {urgentOpened.map(openedRow)}
-            <ThawedLeftover people={people} meal={entry.meal} light={light} />
-          </MealNoticeBlock>
-        </div>
-      )}
-    </article>
+              {unmarked}
+              {urgentOpened.map(openedRow)}
+              <ThawedLeftover people={people} meal={entry.meal} light={light} />
+            </MealNoticeBlock>
+          </div>
+        )}
+      </article>
+    </NowCardContext>
   )
 }

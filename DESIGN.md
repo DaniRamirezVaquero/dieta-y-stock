@@ -290,6 +290,7 @@ Las esquinas son generosas y van de fuera hacia dentro: la barra flotante usa 24
 ### Buttons
 - **Shape:** esquinas suaves (16px), altura mínima de 44px.
 - **Primary:** fondo albahaca con texto `on-albahaca`, peso 650, a 14px. Puede llevar un icono a la izquierda. Solo hay uno por recipiente («Hemos comido esto»).
+- **Tinted** (`tinted`): albahaca al 15 % sobre `surface` (opaco) con texto albahaca. Es la acción principal de un recipiente cuando no manda en la pantalla: en «Hoy» solo la comida «Ahora» lleva el botón primario sólido (las demás, «Aligerar» incluido, van tintadas); en la revisión de la importación, el sólido es el de guardar.
 - **Icon button:** 44×44px, fondo `surface`, borde de 1px en `line` y `aria-label` obligatorio.
 - **Hover / Focus / Active:** anillo de foco de 2px en albahaca con 2px de separación. Al pulsar, ligera reducción de escala (0,97–0,98) o de opacidad, sin mover el diseño. Las transiciones duran unos 200ms con `cubic-bezier(.2,.8,.2,1)`.
 

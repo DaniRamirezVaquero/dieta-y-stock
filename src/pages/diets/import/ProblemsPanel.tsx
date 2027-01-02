@@ -72,7 +72,7 @@ export function ProblemsPanel({ problems, draft, catalog, onChange, showNotice =
             )}
           </p>
           {similar && (
-            <Button type="button" className="h-auto min-h-11 w-full whitespace-normal py-2" onClick={() => use(similar.id)}>
+            <Button type="button" variant="tinted" className="h-auto min-h-11 w-full whitespace-normal py-2" onClick={() => use(similar.id)}>
               Usar «{similar.name}»
             </Button>
           )}

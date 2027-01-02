@@ -8,6 +8,7 @@ import { undoMealConfirmation } from '@/lib/mealLogs'
 import { success } from '@/lib/result'
 import { cn } from '@/lib/utils'
 import { confirmMealPath, FOR_ME } from '@/routes/paths'
+import { useCardActionVariant } from './cardActionContext'
 import { DirectConfirm, type DirectStatus } from './DirectConfirm'
 import { TILE, TILE_COMPACT } from './tileClass'
 import type { AdditionNotice } from './useAdditions'
@@ -45,6 +46,7 @@ export function QuickConfirm({ householdId, view, entry, date, only, forMe, pers
   const [sending, setSending] = useState<DirectStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const { meal } = entry
+  const mainVariant = useCardActionVariant()
   const mine = forMe ?? only !== null
   const person = mine ? FOR_ME : (only ?? undefined)
   const review = confirmMealPath(date, meal, { person })
@@ -123,7 +125,7 @@ export function QuickConfirm({ householdId, view, entry, date, only, forMe, pers
           aria-label={`Acciones de ${MEAL_LABEL[meal].toLowerCase()}`}
           className="grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-4"
         >
-          <Button asChild className={tile}>
+          <Button asChild variant={mainVariant} className={tile}>
             <Link to={review} aria-label={reviewText}>
               <Utensils aria-hidden />
               Comido
@@ -140,7 +142,7 @@ export function QuickConfirm({ householdId, view, entry, date, only, forMe, pers
             <>
               {/* En la práctica casi siempre se ajusta algo (quitar un alimento, retocar una cantidad), así que lo habitual
                   abre la revisión en vez de confirmar a ciegas. */}
-              <Button asChild className="w-full">
+              <Button asChild variant={mainVariant} className="w-full">
                 <Link to={review}>{reviewText}</Link>
               </Button>
               <p className="text-label text-muted-foreground">Si no fue así:</p>

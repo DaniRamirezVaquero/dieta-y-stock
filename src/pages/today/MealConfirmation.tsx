@@ -8,6 +8,7 @@ import type { MealTimes } from '@/lib/mealSchedule'
 import { isConfirmable, needsConfirmation } from '@/lib/pendingMeals'
 import { confirmMealPath } from '@/routes/paths'
 import { eatsNothing } from './compensationView'
+import { useCardActionVariant } from './cardActionContext'
 import { QuickConfirm, type QuickConfirmContext } from './QuickConfirm'
 import type { DayPerson } from './useDayPortions'
 import type { SwitchVariant } from './useMealSwitch'
@@ -41,6 +42,7 @@ export function MealConfirmation(props: Props) {
   const normalPending = eaters.filter((item) => !isNoPlanDay(item, menu))
   const mixed = noPlanPending.length > 0 && normalPending.length > 0
   const skipsSomeone = eaters.length < pending.length
+  const mainVariant = useCardActionVariant()
 
   // En «Casa» mixto cada persona tiene sus opciones: confirmar lo del plan de una no apunta nada de la que
   // tiene un día sin plan, y al revés.
@@ -106,7 +108,7 @@ export function MealConfirmation(props: Props) {
       )
     }
     return (
-      <Button asChild className="w-full">
+      <Button asChild variant={mainVariant} className="w-full">
         {/* Con una sola persona se pregunta solo por ella: quien se resolvió solo no se guarda de paso. */}
         <Link to={confirmMealPath(date, entry.meal, { person: pending.length === 1 ? pending[0].member.userId : undefined })}>
           Confirmar {pending.length === 1 ? `lo de ${pending[0].member.displayName}` : 'lo que falta'}

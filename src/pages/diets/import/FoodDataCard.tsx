@@ -135,7 +135,7 @@ export function FoodDataCard({ draft, catalog, card, onReview }: FoodDataCardPro
               Cancelar
             </Button>
           ) : (
-            <Button type="button" disabled={blocked} onClick={() => ask(requests)}>
+            <Button type="button" variant="tinted" disabled={blocked} onClick={() => ask(requests)}>
               <Sparkles strokeWidth={1.9} aria-hidden />
               Completar con Gemini
             </Button>
@@ -190,7 +190,7 @@ export function FoodDataCard({ draft, catalog, card, onReview }: FoodDataCardPro
                 {error}
               </p>
             )}
-            <Button type="button" disabled={answer.trim() === ''} onClick={handleApplyAnswer}>
+            <Button type="button" variant="tinted" disabled={answer.trim() === ''} onClick={handleApplyAnswer}>
               Aplicar respuesta
             </Button>
           </li>

@@ -2,7 +2,7 @@
 -- ejecuta y actúan como la persona del token.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(97);
+select plan(110);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -375,7 +375,45 @@ select is((select coalesce(sum(quantity), 0)::int from public.stock_levels
 select is((select count(*)::int from public.mcp_audit where tool in ('guardar_plato_preparado', 'corregir_envase')), 2,
   'quedan auditadas');
 
-select is((select count(*)::int from public.mcp_audit), 30, 'cada escritura dejó su fila de auditoría');
+-- 98-. Productos de casa y ajustes de la compra (issue 475)
+reset role;
+select set_config('role', 'authenticated', true);
+select throws_ok(format($f$select public.mcp_household_item('11111111-1111-1111-1111-111111111111', %L, 'crear', null,
+  'Servilletas', null, 'other', null, null)$f$, pg_temp.hid()), '42501', null, 'un usuario normal no usa estas RPC');
+reset role;
+select set_config('role', 'service_role', true);
+select set_config('test.serv', public.mcp_household_item('11111111-1111-1111-1111-111111111111', pg_temp.hid(), 'crear',
+  null, 'Servilletas de prueba', 'pack', 'other', null, 2)::text, true);
+select is((select in_stock::text || ':' || want_qty::int from public.food_presence where food_id = pg_temp.food('serv')),
+  'false:2', 'crear lo deja en la lista con su cantidad');
+select public.mcp_household_item('11111111-1111-1111-1111-111111111111', pg_temp.hid(), 'cantidad', pg_temp.food('serv'),
+  null, null, null, null, 5);
+select is((select want_qty::int from public.food_presence where food_id = pg_temp.food('serv')), 5, 'cambia la cantidad');
+select lives_ok(format($f$select public.mcp_household_item('11111111-1111-1111-1111-111111111111', %L, 'pedir', %L,
+  null, null, null, null, null)$f$, pg_temp.hid(), pg_temp.food('serv')), 'pedir sin cantidad mantiene la recordada');
+select throws_ok(format($f$select public.mcp_household_item('11111111-1111-1111-1111-111111111111', %L, 'borrar', %L,
+  null, null, null, null, null)$f$, pg_temp.hid(), pg_temp.food('pollo')), 'P0001', 'invalid_item',
+  'la comida no se borra por aquí');
+select public.mcp_household_item('11111111-1111-1111-1111-111111111111', pg_temp.hid(), 'borrar', pg_temp.food('serv'),
+  null, null, null, null, null);
+select is((select count(*)::int from public.foods where id = pg_temp.food('serv')), 0, 'borra el producto');
+select is(public.mcp_set_margin('11111111-1111-1111-1111-111111111111', pg_temp.hid(), 12), 5, 'el margen devuelve el de antes');
+select is(public.mcp_adjust_shopping('11111111-1111-1111-1111-111111111111', pg_temp.hid(), 'esta_vez_no',
+  pg_temp.food('pollo'), '2026-12-07', null, null), 1, 'salta la fila');
+select is(public.mcp_adjust_shopping('11111111-1111-1111-1111-111111111111', pg_temp.hid(), 'volver_a_pedir',
+  pg_temp.food('pollo'), '2026-12-07', null, null), 1, 'y la vuelve a pedir');
+select public.mcp_add_shopping_extra('11111111-1111-1111-1111-111111111111', pg_temp.hid(), pg_temp.food('pollo'), '2026-12-07', 100);
+select cmp_ok(public.mcp_adjust_shopping('11111111-1111-1111-1111-111111111111', pg_temp.hid(), 'quitar_extra',
+  pg_temp.food('pollo'), '2026-12-14', null, null), '>=', 1, 'quita lo añadido a mano');
+select public.mcp_adjust_shopping('11111111-1111-1111-1111-111111111111', pg_temp.hid(), 'usar_equivalente',
+  pg_temp.food('pollo'), null, pg_temp.food('perejil'), 100);
+select is((select accepted from public.food_swaps where food_id = pg_temp.food('pollo')), true, 'acepta el equivalente');
+select throws_ok(format($f$select public.mcp_adjust_shopping('33333333-3333-3333-3333-333333333333', %L, 'esta_vez_no',
+  %L, '2026-12-07', null, null)$f$, pg_temp.hid(), pg_temp.food('pollo')), 'P0001', 'not_member', 'el intruso no ajusta');
+select is((select count(*)::int from public.mcp_audit where tool in ('producto_de_casa', 'ajustar_compra', 'margen_compra')),
+  9, 'quedan auditadas');
+
+select is((select count(*)::int from public.mcp_audit), 40, 'cada escritura dejó su fila de auditoría');
 
 select * from finish();
 rollback;

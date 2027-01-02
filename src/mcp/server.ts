@@ -17,6 +17,7 @@ import { registerDayWriteTools, registerLightenPreviewTool } from './dayTools'
 import { registerExtraMealTools } from './extraTools'
 import { registerMealPreviewTool, registerMealWriteTools } from './mealTools'
 import { registerPlanStockTools } from './planStockTools'
+import { registerShoppingTools } from './shoppingTools'
 import { registerCatalogEditTools, registerCatalogReadTools } from './catalogEditTools'
 import { registerCatalogWriteTools, registerMercadonaSearchTool } from './catalogTools'
 import { leaveDietDraft } from './tools/dietDraft'
@@ -346,6 +347,7 @@ export function createServer(userId: string, canWrite = false): McpServer {
     registerExtraMealTools(server, { answer, confirmed: CONFIRMED })
     registerDayWriteTools(server, { answer, mealDay, meals: MEALS, confirmed: CONFIRMED, date })
     registerPlanStockTools(server, { answer, mealDay, meals: MEALS, places: PLACES, confirmed: CONFIRMED, date })
+    registerShoppingTools(server, { answer, confirmed: CONFIRMED })
     registerCatalogWriteTools(server, { answer, mealDay, meals: MEALS, confirmed: CONFIRMED, date })
     registerCatalogEditTools(server, { answer, confirmed: CONFIRMED, meals: MEALS })
   }

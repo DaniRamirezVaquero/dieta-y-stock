@@ -30,6 +30,9 @@ export type StockItem = {
 // Un paquete sin comida (lo que sobra) viaja sin fecha ni comida.
 export type StockPackInput = { grams: number; mealDate: string | null; meal: MealType | null; cut: string | null }
 
+// Dónde se propone guardar un plato preparado.
+export const DEFAULT_DISH_LOCATION: StorageLocation = 'fridge'
+
 export type StockEntry =
   | {
       kind: 'purchase' | 'entry'

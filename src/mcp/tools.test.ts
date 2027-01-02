@@ -231,12 +231,12 @@ describe('stock_de_casa', () => {
         cantidad: '1 kg',
         gramos: 1000,
         envases: [
-          { sitio: 'Nevera', gramos: 400, abierto_desde: '2026-11-01', gastar_hasta: '2026-11-03' },
-          { sitio: 'Congelador', gramos: 600 },
+          { id: 's1', sitio: 'Nevera', gramos: 400, abierto_desde: '2026-11-01', gastar_hasta: '2026-11-03' },
+          { id: 's2', sitio: 'Congelador', gramos: 600 },
         ],
       }),
     ])
-    expect(out.platos_preparados).toEqual([{ plato: 'Lentejas estofadas', raciones: 2, sitio: 'Nevera' }])
+    expect(out.platos_preparados).toEqual([{ id: 's4', plato: 'Lentejas estofadas', raciones: 2, sitio: 'Nevera' }])
     expect(out.a_ojo_hay).toEqual(['Fruta'])
   })
 

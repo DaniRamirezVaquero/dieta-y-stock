@@ -5,7 +5,7 @@ import { DAY, dayData } from '@/test/dayData'
 import { confirmMealWrite } from './tools/confirmMealWrite'
 import { addDays, isoWeekday } from '@/lib/dates'
 import { bringMealWrite, changeMeal } from './tools/planWrite'
-import { addStockByHand, moveStockByHand, removeStockByHand, type StockWriteData } from './tools/stockWrite'
+import { addPreparedDish, addStockByHand, fixStock, moveStockByHand, removeStockByHand, type StockWriteData } from './tools/stockWrite'
 
 const rpc = vi.fn()
 vi.mock('./writeClient', () => ({ writeRpc: (...args: unknown[]) => rpc(...args) }))
@@ -206,6 +206,76 @@ describe('traer la comida de otro día por el MCP (#453)', () => {
   it('ni fuera de la semana ni a un día pasado', async () => {
     expect(await bringMealWrite(OWNER, { ...input, desde: addDays(DAY, -14) }, NOW, load(week()))).toMatchObject({ hecho: false })
     expect(await bringMealWrite(OWNER, { ...input, fecha: yesterday, desde: DAY }, NOW, load(week()))).toMatchObject({ hecho: false })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('plato preparado y envases por el MCP (#475)', () => {
+  const DISH = { id: 'd-1', name: 'Lentejas estofadas', batchFriendly: true, fridgeDays: 3, steps: [], ingredients: [] }
+  const cooked = (id: string, quantity = 2, location: StockItem['location'] = 'fridge'): StockItem => ({
+    id, foodId: null, dishId: DISH.id, location, openedOn: null, listWeek: null, createdAt: '', quantity,
+  })
+  const withDish = (stock: StockItem[] = []) => async () => ({ ...stockData(stock), dishes: [DISH] })
+  const PACK_FOOD = { ...FOOD, id: 'f-brick', name: 'Caldo de brick', opens: true }
+  const withPack = (stock: StockItem[]) => async () => ({ foods: [PACK_FOOD], dishes: [DISH], stock })
+  const brick = (id: string, extra: Partial<StockItem> = {}): StockItem => ({
+    ...item('fridge', 1000), id, foodId: PACK_FOOD.id, ...extra,
+  })
+
+  it('guarda raciones en la nevera por defecto y dice antes y después', async () => {
+    const out = await addPreparedDish(OWNER, { plato: 'lentejas', raciones: 3 }, withDish([cooked('c1', 1)]))
+    expect(out).toMatchObject({ hecho: true, detalle: { raciones_en_casa_antes: 1, raciones_en_casa_ahora: 4, sitio: 'Nevera' } })
+    expect(rpc).toHaveBeenCalledWith('mcp_add_prepared', { person: 'u1', hid: 'h1', dish: DISH.id, servings: 3, loc: 'fridge' })
+  })
+
+  it('un plato que no existe no se escribe', async () => {
+    expect(await addPreparedDish(OWNER, { plato: 'paella', raciones: 1 }, withDish())).toMatchObject({
+      hecho: false,
+      motivo: expect.stringContaining('crear_plato'),
+    })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('quita raciones, o todas, y no acepta gramos en un plato', async () => {
+    const stock = withDish([cooked('c1', 2), cooked('c2', 2, 'freezer')])
+    rpc.mockResolvedValue({ data: 1, error: null })
+    expect(await removeStockByHand(OWNER, { alimento: 'lentejas', raciones: 1, motivo: 'tirado' }, stock)).toMatchObject({
+      hecho: true,
+      detalle: { raciones_antes: 4, raciones_ahora: 3 },
+    })
+    expect(rpc).toHaveBeenCalledWith('mcp_remove_dish_stock', expect.objectContaining({ servings: 1, reason: 'discard' }))
+    rpc.mockResolvedValue({ data: 4, error: null })
+    await removeStockByHand(OWNER, { alimento: 'lentejas', todo: true, motivo: 'gastado' }, stock)
+    expect(rpc).toHaveBeenLastCalledWith('mcp_remove_dish_stock', expect.objectContaining({ servings: null, reason: 'consume' }))
+    rpc.mockClear()
+    expect(await removeStockByHand(OWNER, { alimento: 'estofadas', gramos: 100, motivo: 'gastado' }, stock)).toMatchObject({
+      hecho: false,
+      motivo: expect.stringContaining('raciones'),
+    })
+    expect(await removeStockByHand(OWNER, { alimento: 'lentejas', motivo: 'gastado' }, stock)).toMatchObject({ hecho: false })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('con dos envases pide cuál; con el id corrige cantidad, abre y pone los días', async () => {
+    const stock = withPack([brick('e1'), brick('e2')])
+    const ask = await fixStock(OWNER, { alimento: 'brick', cantidad: 500 }, DAY, stock)
+    expect(ask).toMatchObject({ hecho: false, detalle: { envases: [{ envase: 'e1' }, { envase: 'e2' }] } })
+    expect(rpc).not.toHaveBeenCalled()
+    rpc.mockResolvedValue({ data: 'e3', error: null })
+    const out = await fixStock(OWNER, { alimento: 'brick', envase: 'e2', cantidad: 500, abierto: true, dias_abierto: 2 }, DAY, stock)
+    expect(rpc).toHaveBeenCalledWith('mcp_fix_stock', { person: 'u1', hid: 'h1', item: 'e2', quantity: 500, opened: true, days: 2 })
+    expect(out).toMatchObject({
+      hecho: true,
+      detalle: { envase: 'e3', antes: { gramos: 1000 }, ahora: { separado_de: 'e2', abierto_desde: addDays(DAY, -2) } },
+    })
+  })
+
+  it('rechaza días en un envase cerrado, cantidad 0 y abrir un plato', async () => {
+    const one = withPack([brick('e1')])
+    expect(await fixStock(OWNER, { alimento: 'brick', dias_abierto: 1 }, DAY, one)).toMatchObject({ hecho: false })
+    expect(await fixStock(OWNER, { alimento: 'brick', cantidad: 0 }, DAY, one)).toMatchObject({ hecho: false })
+    expect(await fixStock(OWNER, { alimento: 'lentejas', abierto: true }, DAY, withDish([cooked('c1')]))).toMatchObject({ hecho: false })
+    expect(await fixStock(OWNER, { alimento: 'lentejas', cantidad: 1.5 }, DAY, withDish([cooked('c1')]))).toMatchObject({ hecho: false })
     expect(rpc).not.toHaveBeenCalled()
   })
 })

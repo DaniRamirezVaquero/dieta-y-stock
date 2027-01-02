@@ -5,7 +5,12 @@ import { DAY, DANIEL_PROFILE, dayData, LAURA_PROFILE, measurement } from '@/test
 import { standardDiet } from '@/test/dayFixtures'
 import { createHandler } from './server'
 
-vi.mock('@/lib/supabase', () => ({ supabase: { rpc: async () => ({ data: [], error: null }) } }))
+vi.mock('@/lib/supabase', () => {
+  // Lo que leen las pocas consultas sin función de `src/lib` mockeada (ticket): nada.
+  const query: Record<string, unknown> = { then: (done: (value: unknown) => void) => done({ data: [], error: null }) }
+  for (const method of ['select', 'eq', 'in', 'order']) query[method] = () => query
+  return { supabase: { rpc: async () => ({ data: [], error: null }), from: () => query } }
+})
 vi.mock('@/lib/targetPeriods', async (original) => ({
   ...(await original<object>()),
   fetchTargetPeriods: async () => ({ data: [], error: null }),
@@ -61,7 +66,9 @@ const TOOLS = [
   'plan_de_varios_dias',
   'plan_del_dia',
   'previsualizar_comida',
+  'previsualizar_sustitucion',
   'propuesta_aligerar',
+  'revisar_ticket',
   'stock_de_casa',
   'ver_alimento',
   'ver_opcion_propia',
@@ -148,7 +155,7 @@ describe('servidor MCP', () => {
     expect(await names(WRITE_TOKEN)).toContain('batido_del_dia')
     expect(await names(WRITE_TOKEN)).toContain('aligerar_dia')
     expect(await names(TOKEN)).not.toContain('corregir_comida')
-    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'guardar_comida_puntual', 'comida_puntual', 'confirmar_comida', 'corregir_comida', 'deshacer_confirmacion', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'guardar_plato_preparado', 'corregir_envase', 'producto_de_casa', 'ajustar_compra', 'margen_compra', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida', 'editar_alimento', 'borrar_alimento', 'editar_plato', 'borrar_plato', 'editar_opcion_propia', 'borrar_opcion_propia'])))
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'guardar_comida_puntual', 'comida_puntual', 'confirmar_comida', 'corregir_comida', 'deshacer_confirmacion', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'guardar_plato_preparado', 'corregir_envase', 'producto_de_casa', 'ajustar_compra', 'margen_compra', 'sustituir_en_dieta', 'importar_ticket', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida', 'editar_alimento', 'borrar_alimento', 'editar_plato', 'borrar_plato', 'editar_opcion_propia', 'borrar_opcion_propia'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
     expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
     const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
@@ -205,6 +212,8 @@ describe('servidor MCP', () => {
       producto_de_casa: { accion: 'borrar', nombre: 'Papel' },
       ajustar_compra: { accion: 'esta_vez_no', alimento: 'Arroz' },
       margen_compra: { porcentaje: 5 },
+      sustituir_en_dieta: { de: 'Arroz', por: 'Pasta', dieta: '00000000-0000-4000-8000-000000000001' },
+      importar_ticket: { codigo: '0000-000-000001', fecha: '2026-11-02', lineas: [{ descripcion: 'ARROZ', ignorar: true }] },
       deshacer_confirmacion: { comida: 'cena' },
       comida_puntual: { id: '00000000-0000-4000-8000-000000000001', accion: 'borrar' },
       guardar_comida_puntual: { fecha: '2026-11-03', hora: '10:00' },
@@ -220,6 +229,8 @@ describe('servidor MCP', () => {
   const SAMPLE_ARGS: Record<string, Record<string, unknown>> = {
     buscar_mercadona: { texto: 'hamburguesa' },
     ver_alimento: { alimento: 'pollo' },
+    previsualizar_sustitucion: { de: 'Arroz', por: 'Pasta' },
+    revisar_ticket: { codigo: '0000-000-000001', fecha: '2026-11-02', lineas: [{ descripcion: 'ARROZ' }] },
     ver_plato: { plato: 'pollo' },
     ver_opcion_propia: { opcion: 'tostada' },
     previsualizar_comida: { comida: 'cena', estado: 'saltada', personas: [{ quien: 'yo' }] },

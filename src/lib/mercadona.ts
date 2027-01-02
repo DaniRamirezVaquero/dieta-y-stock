@@ -46,11 +46,17 @@ export async function searchMercadonaProducts(
 export async function suggestMercadonaProducts(
   descriptions: readonly string[],
   scope: MercadonaSearchScope = 'food',
+  // `get`: la misma RPC por GET (la función del MCP solo lee así). El array viaja como «{a,b}»: sin comas ni llaves.
+  options: { get?: boolean } = {},
 ): Promise<Result<Map<string, MercadonaProduct[]>>> {
   const aliases = [...new Set(descriptions.map(receiptAlias).filter((alias) => alias.length >= MIN_QUERY_LENGTH))]
   if (aliases.length === 0) return { data: new Map(), error: null }
 
-  const { data: picks, error } = await supabase.rpc('suggest_mercadona_products', { queries: aliases, scope })
+  const sent = new Map(aliases.map((alias) => [options.get ? alias.replace(/[,{}"\\]/g, ' ').replace(/\s+/g, ' ').trim() : alias, alias]))
+  const args = { queries: [...sent.keys()], scope }
+  const { data: picks, error } = await (options.get
+    ? supabase.rpc('suggest_mercadona_products', args, { get: true })
+    : supabase.rpc('suggest_mercadona_products', args))
   if (error) return failure(MERCADONA_UNAVAILABLE)
   if (picks.length === 0) return { data: new Map(), error: null }
 
@@ -66,7 +72,8 @@ export async function suggestMercadonaProducts(
   for (const pick of [...picks].sort((a, b) => a.rank - b.rank)) {
     const product = byId.get(pick.product_id)
     if (!product) continue
-    out.set(pick.query, [...(out.get(pick.query) ?? []), product])
+    const key = sent.get(pick.query) ?? pick.query
+    out.set(key, [...(out.get(key) ?? []), product])
   }
   return { data: out, error: null }
 }

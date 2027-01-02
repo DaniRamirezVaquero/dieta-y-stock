@@ -39,6 +39,7 @@ vi.mock('@/lib/plan', async (original) => ({
   fetchManualAway: async () => success([]),
   fetchPlanRange: async () => success({ choices: [], personChoices: [], away: [], batches: [] }),
   fetchAwayRules: async () => success([]),
+  fetchPlanRecords: async () => success({ choices: [], personChoices: [], away: [], batches: [] }),
 }))
 vi.mock('@/lib/mealLogs', async (original) => ({ ...(await original<object>()), fetchMealConfirmations: async () => success([]) }))
 vi.mock('@/lib/stock', () => ({ fetchStock: async () => success([]) }))
@@ -77,6 +78,7 @@ const TOOLS = [
   'plan_de_varios_dias',
   'plan_del_dia',
   'previsualizar_comida',
+  'previsualizar_igual_para_todos',
   'previsualizar_sustitucion',
   'propuesta_aligerar',
   'revisar_ticket',
@@ -166,7 +168,7 @@ describe('servidor MCP', () => {
     expect(await names(WRITE_TOKEN)).toContain('batido_del_dia')
     expect(await names(WRITE_TOKEN)).toContain('aligerar_dia')
     expect(await names(TOKEN)).not.toContain('corregir_comida')
-    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'guardar_comida_puntual', 'comida_puntual', 'confirmar_comida', 'corregir_comida', 'deshacer_confirmacion', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'guardar_plato_preparado', 'corregir_envase', 'producto_de_casa', 'ajustar_compra', 'margen_compra', 'sustituir_en_dieta', 'importar_ticket', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida', 'editar_alimento', 'borrar_alimento', 'editar_plato', 'borrar_plato', 'editar_opcion_propia', 'borrar_opcion_propia', 'marcar_fuera', 'quitar_fuera', 'regla_fuera'])))
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'guardar_comida_puntual', 'comida_puntual', 'confirmar_comida', 'corregir_comida', 'deshacer_confirmacion', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'guardar_plato_preparado', 'corregir_envase', 'producto_de_casa', 'ajustar_compra', 'margen_compra', 'sustituir_en_dieta', 'importar_ticket', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida', 'editar_alimento', 'borrar_alimento', 'editar_plato', 'borrar_plato', 'editar_opcion_propia', 'borrar_opcion_propia', 'marcar_fuera', 'quitar_fuera', 'regla_fuera', 'tanda', 'cambiar_semana_rotacion', 'elecciones_semana'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
     expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
     const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
@@ -218,6 +220,9 @@ describe('servidor MCP', () => {
       marcar_fuera: { comidas: ['cena'] },
       quitar_fuera: { comidas: ['cena'] },
       regla_fuera: { accion: 'crear', comida: 'cena', dias: [1] },
+      tanda: { accion: 'preparar', plato: 'Lentejas' },
+      cambiar_semana_rotacion: { semana: 2 },
+      elecciones_semana: { accion: 'copiar' },
       anadir_stock: { alimento: 'Arroz', gramos: 100 },
       quitar_stock: { alimento: 'Arroz', gramos: 100 },
       mover_stock: { nombre: 'Arroz', a: 'nevera' },
@@ -248,6 +253,7 @@ describe('servidor MCP', () => {
     ver_plato: { plato: 'pollo' },
     ver_opcion_propia: { opcion: 'tostada' },
     previsualizar_comida: { comida: 'cena', estado: 'saltada', personas: [{ quien: 'yo' }] },
+    previsualizar_igual_para_todos: { comida: 'cena' },
   }
   it.each(TOOLS)('%s responde con datos', async (name) => {
     const result = await callTool(name, SAMPLE_ARGS[name] ?? {})

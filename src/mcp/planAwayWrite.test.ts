@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MEAL_ORDER } from '@/lib/dietLabels'
 import type { AwayRule } from '@/lib/planAwayRules'
+import type { PlanWeek } from '@/lib/planWeek'
 import { DANIEL, DAY, LAURA, dayData } from '@/test/dayData'
 import { awayRule, markAway, unmarkAway } from './tools/awayWrite'
 import type { AwayData } from './tools/planAwayData'
@@ -11,6 +12,14 @@ const rpc = vi.fn()
 vi.mock('./writeClient', () => ({ writeRpc: (...args: unknown[]) => rpc(...args) }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
+const emptyWeek: PlanWeek = {
+  monday: '2026-11-02',
+  days: [],
+  diets: [],
+  records: { choices: [], personChoices: [], away: [], batches: [] },
+  people: [],
+  dishes: new Map(),
+}
 const OWNER = { userId: 'u1', householdId: 'h1' }
 const OTHER = { userId: 'u2', householdId: 'h1' }
 // DAY es martes.
@@ -150,6 +159,7 @@ describe('organización del plan', () => {
         ],
       }),
       async () => dayData().diets.map((summary) => dayData().dietsById.get(summary.id)!),
+      async () => emptyWeek,
     )
     expect(out.ausencias_marcadas.tramos).toEqual([expect.objectContaining({ quien: 'otra', desde: DAY, hasta: DAY })])
     expect(out.ausencias_marcadas.comidas_sueltas).toEqual([expect.objectContaining({ quien: 'yo', comida: 'Cena' })])

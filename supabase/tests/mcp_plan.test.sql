@@ -2,7 +2,7 @@
 -- la persona del token y repiten los permisos de la app.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(25);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -79,6 +79,36 @@ select is((select count(*)::int from public.mcp_audit where household_id = pg_te
   and tool in ('marcar_fuera', 'quitar_fuera')), 2, 'las ausencias quedan auditadas, sin lo que no cambió');
 select is((select count(*)::int from public.mcp_audit where household_id = pg_temp.hid() and tool = 'regla_fuera'), 3,
   'las reglas también');
+
+-- PR 2: tandas, semana de la rotación, elecciones de la semana e «igual para todos»
+reset role;
+insert into public.dishes (household_id, name, batch_friendly) values (pg_temp.hid(), 'Lentejas de prueba', true);
+select set_config('test.dish', (select id::text from public.dishes where household_id = pg_temp.hid()), true);
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select throws_ok(format($f$select public.mcp_batch('11111111-1111-1111-1111-111111111111', %L, 'deshacer')$f$, pg_temp.hid()),
+  '42501', null, 'un usuario no usa las RPC de tandas');
+select throws_ok(format($f$select public.mcp_save_week('11111111-1111-1111-1111-111111111111', %L, '[]')$f$, pg_temp.hid()),
+  '42501', null, 'ni las de elecciones');
+reset role;
+select set_config('role', 'service_role', true);
+
+select set_config('test.batch', public.mcp_batch('22222222-2222-2222-2222-222222222222', pg_temp.hid(), 'preparar',
+  current_setting('test.dish')::uuid, pg_temp.today(), jsonb_build_array(
+    jsonb_build_object('plan_date', pg_temp.today() + 1, 'meal', 'dinner'),
+    jsonb_build_object('plan_date', pg_temp.today() + 2, 'meal', 'dinner')))::text, true);
+select is((select count(*)::int from public.cooking_batch_meals where household_id = pg_temp.hid()), 2, 'prepara la tanda');
+select throws_ok(format($f$select public.mcp_batch('33333333-3333-3333-3333-333333333333', %L, 'deshacer', null, null, null, %L)$f$,
+  pg_temp.hid(), current_setting('test.batch')), 'P0001', 'not_member', 'el intruso no la deshace');
+select public.mcp_batch('22222222-2222-2222-2222-222222222222', pg_temp.hid(), 'deshacer', null, null, null,
+  current_setting('test.batch')::uuid);
+select is((select count(*)::int from public.cooking_batches where household_id = pg_temp.hid()), 0, 'y la deshace');
+select lives_ok(format($f$select public.mcp_save_week('11111111-1111-1111-1111-111111111111', %L, %L)$f$, pg_temp.hid(),
+  jsonb_build_array(jsonb_build_object('plan_date', pg_temp.today() + 1, 'meal', 'dinner', 'option_id', null))),
+  'repone elecciones');
+select throws_ok(format($f$select public.mcp_same_for_all('11111111-1111-1111-1111-111111111111', %L, %L, 'dinner', '[]')$f$,
+  pg_temp.hid(), pg_temp.today()), 'P0001', 'stale', 'sin lo que se vio, no quita nada');
+select is((select count(*)::int from public.mcp_audit where household_id = pg_temp.hid()
+  and tool in ('tanda', 'elecciones_semana')), 3, 'quedan auditadas');
 
 select * from finish();
 rollback;

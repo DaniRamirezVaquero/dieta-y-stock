@@ -53,7 +53,7 @@ const REASONS: Record<string, string> = {
 
 export async function changeMeal(
   owner: Owner,
-  input: { comida: MealType; fecha?: string; opcion: string; para: 'yo' | 'casa' },
+  input: { comida: MealType; fecha?: string; opcion?: string; para: 'yo' | 'casa'; volver_al_turno?: boolean },
   now: Date,
   loadDay: LoadDay = fetchDayData,
 ): Promise<Outcome> {
@@ -75,9 +75,27 @@ export async function changeMeal(
   const current = perPerson ? (me.planMenu.find((item) => item.meal === meal)?.option ?? entry.option) : entry.option
   // Lo traído de otro día no es una opción de esa comida (para eso está traer_comida).
   const options = entry.slot.options.filter((option) => !option.outOfSlot && (!option.archived || option.id === current?.id))
-  const picked = pick(options, input.opcion, 'entre las opciones de esa comida')
-  if (typeof picked === 'string') return fail(`${picked} Opciones: ${options.map((option) => option.name).join(' · ')}.`)
-  if (picked.id === current?.id) {
+  let picked: (typeof options)[number]
+  if (input.volver_al_turno) {
+    // Quitar mi elección (vuelvo a la de la casa) o la de la casa (vuelve a la del turno).
+    const here = (item: { date: string; meal: MealType }) => item.date === fecha && item.meal === meal
+    const saved = perPerson
+      ? data.plan.personChoices.find((item) => here(item) && item.userId === owner.userId)
+      : data.plan.choices.find(here)
+    const back = perPerson ? entry.option : rotationOption(entry.slot, entry.diet.startsOn, fecha)
+    if (!saved || !back) {
+      return fail(
+        `No hay ninguna elección que quitar: ${mealWithArticle(meal)} ese día ya va ${perPerson ? 'con lo de la casa' : 'por el turno'}.`,
+      )
+    }
+    picked = back
+  } else {
+    if (!input.opcion) return fail('Di la opción.')
+    const found = pick(options, input.opcion, 'entre las opciones de esa comida')
+    if (typeof found === 'string') return fail(`${found} Opciones: ${options.map((option) => option.name).join(' · ')}.`)
+    picked = found
+  }
+  if (!input.volver_al_turno && picked.id === current?.id) {
     const kept = perPerson || view.people.length < 2 ? null : keptOwnOption(data, fecha, meal, owner.userId, entry, picked.id)
     return fail(
       `Esa ya es la opción de ${mealWithArticle(meal)} ese día.${kept ? ` Sigo teniendo elegida solo para mí «${kept.name}».` : ''}`,

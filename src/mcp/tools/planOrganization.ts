@@ -5,10 +5,16 @@ import { MEAL_LABEL } from '@/lib/dietLabels'
 import type { Diet } from '@/lib/diets'
 import { awayRuns, plannedMealsOn, runOn } from '@/lib/planAway'
 import { ruleSummary } from '@/lib/planAwayRules'
+import { dietsWithPlanRecords, eligibleDiets } from '@/lib/dietWeekImpact'
+import { rotationWeekOn } from '@/lib/diets'
+import { batchSummary, cookDaysFor, proposeBatches } from '@/lib/planBatches'
+import type { BatchMeal } from '@/lib/planResolve'
+import type { PlanWeek } from '@/lib/planWeek'
+import { loadWeek, type LoadWeek } from './planWeekData'
 import { dataOf, type Owner } from '../shared'
-import { loadAway, whoOf, type LoadAway } from './planAwayData'
+import { loadAway, MEAL_NAME, whoOf, type LoadAway } from './planAwayData'
 
-// Lo que hay organizado en «Plan» una semana (#476): de momento, las ausencias y las reglas semanales.
+// Lo que hay organizado en «Plan» una semana (#476): ausencias, reglas semanales, tandas y semana de la rotación.
 
 const weekDates = (monday: string) => Array.from({ length: 7 }, (_, index) => addDays(monday, index))
 
@@ -26,11 +32,16 @@ export async function readPlanOrganization(
   today: string,
   load: LoadAway = loadAway,
   diets: LoadDiets = loadDiets,
+  loadPlan: LoadWeek = loadWeek,
 ) {
   const monday = mondayOf(input.semana ?? today)
   const dates = weekDates(monday)
   const sunday = dates[6]
-  const [data, active] = await Promise.all([load(owner.householdId, monday, sunday), diets(owner.householdId, dates)])
+  const [data, active, week] = await Promise.all([
+    load(owner.householdId, monday, sunday),
+    diets(owner.householdId, dates),
+    loadPlan(owner.householdId, monday),
+  ])
   const person = (userId: string) => ({
     quien: whoOf(owner, userId),
     nombre: data.members.find((member) => member.userId === userId)?.displayName,
@@ -56,5 +67,41 @@ export async function readPlanOrganization(
         desde: rule.startsOn,
         hasta: rule.endsOn,
       })),
+    ...batchesOf(week, today),
+    semana_de_la_dieta: eligibleDiets(week.diets, monday).map((diet) => ({
+      dieta: diet.name,
+      semana: rotationWeekOn(diet, monday),
+      semanas: diet.rotationWeeks,
+      cambiada: diet.weekShifts.some((shift) => shift.fromMonday === monday),
+      // Si tiene elecciones o tandas, al cambiarla dejan de verse (volver al orden normal las recupera).
+      tiene_elecciones_o_tandas: dietsWithPlanRecords(week.days).includes(diet.id),
+    })),
+  }
+}
+
+function batchesOf(week: PlanWeek, today: string) {
+  const people = week.people.length
+  const meal = (item: BatchMeal) => ({ fecha: item.date, comida: MEAL_NAME[item.meal] })
+  return {
+    tandas: week.records.batches.flatMap((batch) => {
+      const dish = week.dishes.get(batch.dishId)
+      if (!dish) return []
+      const summary = batchSummary(batch, week.days, dish, people)
+      return [
+        {
+          id: batch.id,
+          plato: dish.name,
+          dia_cocinar: batch.cookOn,
+          comidas: batch.meals.map(meal),
+          raciones: summary.servings,
+          cambio_el_plan: summary.isStale,
+        },
+      ]
+    }),
+    tandas_que_se_pueden_preparar: proposeBatches(week.days, week.dishes, people, today).map((proposal) => ({
+      plato: proposal.dish.name,
+      comidas: proposal.meals.map(meal),
+      dias_de_cocinar: cookDaysFor(proposal.meals, proposal.cookOn, today).options,
+    })),
   }
 }

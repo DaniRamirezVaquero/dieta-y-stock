@@ -392,6 +392,17 @@ export function rotationWeekOn(
 export const weekShiftAt = (diet: Pick<DietSummary, 'weekShifts'>, monday: string): WeekShift | null =>
   diet.weekShifts.find((shift) => shift.fromMonday === monday) ?? null
 
+// Lo que se guarda al elegir una semana: la que tocaría sin el cambio de ese lunes es quitarlo (null), no guardar uno
+// que no hace nada.
+export function rotationShiftFor(
+  diet: Pick<DietSummary, 'startsOn' | 'rotationWeeks' | 'weekShifts'>,
+  monday: string,
+  week: RotationWeek,
+): RotationWeek | null {
+  const natural = rotationWeekOn({ ...diet, weekShifts: diet.weekShifts.filter((shift) => shift.fromMonday !== monday) }, monday)
+  return week === natural ? null : week
+}
+
 // «Tomate · a gusto», «Pan integral · 1 tostada», «Pavo · 40 g»; un plato, su nombre.
 export function formatItem(item: DietItem): string {
   // Con papel, los gramos los calcula la app para cada persona: no es «a gusto».

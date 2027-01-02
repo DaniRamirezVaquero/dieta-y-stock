@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { formatDayInline } from '@/lib/dates'
 import { ROTATION_WEEKS, type RotationWeek } from '@/lib/dietLabels'
 import { eligibleDiets } from '@/lib/dietWeekImpact'
-import { rotationWeekOn, weekShiftAt, type DietSummary } from '@/lib/diets'
+import { rotationShiftFor, rotationWeekOn, weekShiftAt, type DietSummary } from '@/lib/diets'
 import { useOnOpenedByPerson } from '@/lib/useOnOpenedByPerson'
 
 type DietWeekPickerProps = {
@@ -43,9 +43,7 @@ export function DietWeekPicker({
     if (busy) return
     const week = ROTATION_WEEKS.find((candidate) => String(candidate) === value)
     if (!week || week === shown) return
-    // Elegir la semana que tocaría sin el cambio de este lunes es quitarlo, no guardar uno que no hace nada.
-    const natural = rotationWeekOn({ ...diet, weekShifts: diet.weekShifts.filter((s) => s.fromMonday !== monday) }, monday)
-    onChange(diet, week === natural ? null : week)
+    onChange(diet, rotationShiftFor(diet, monday, week))
   }
 
   return (

@@ -134,6 +134,9 @@ describe('editar_alimento', () => {
     ['reposición sin ir por envases', { reposicion: { cuando_queden: 1, pedir: 2 } }, 'por envases'],
     ['macros que no caben', { proteina_g: 90, hidratos_g: 50 }, 'no pueden pasar de 100'],
     ['unidad que no existe', { unidades: [{ accion: 'quitar' as const, nombre: 'bote' }] }, 'No hay ninguna unidad'],
+    ['otro peso para una unidad que ya existe', { unidad_compra: { nombre: 'tarrina', gramos: 500 } }, '«cambiar»'],
+    ['«por unidades» sin unidad que se cuente', { como_se_gasta: 'por_unidades' as const }, 'que se cuente'],
+    ['formato de Mercadona y paso a la vez', { paso_compra_g: 250, usar_formato_mercadona: true }, 'no va con'],
     ['producto que ya no está', { mercadona_producto_id: '999' }, 'ya no está publicado'],
   ])('%s: no escribe', async (_case, change, reason) => {
     const out = await editFoodTool(OWNER, { alimento: 'yogur', ...change }, NOW, deps())
@@ -148,6 +151,18 @@ describe('editar_alimento', () => {
     const out = await editFoodTool(OWNER, { alimento: 'yogur', sitio: 'nevera' }, NOW, with_)
     expect(out.motivo).toContain('ha cambiado')
     expect(with_.resync).not.toHaveBeenCalled()
+  })
+
+  it('si releer falla después de guardar, no dice que no se guardó', async () => {
+    let loads = 0
+    const out = await editFoodTool(OWNER, { alimento: 'yogur', sitio: 'nevera' }, NOW, {
+      ...deps(),
+      load: async () => {
+        if (++loads > 2) throw new Error('sin red')
+        return catalog()
+      },
+    })
+    expect(out).toEqual({ hecho: true, detalle: { alimento: 'Yogur griego' } })
   })
 
   it('une equivalentes sin reescribir la ficha', async () => {

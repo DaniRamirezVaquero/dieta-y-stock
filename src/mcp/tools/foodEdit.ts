@@ -1,11 +1,12 @@
 import { catalogErrorMessage } from '@/lib/catalogErrors'
 import type { FoodKeeping, StorageLocation, StoreKind } from '@/lib/catalogLabels'
 import { equivalentsOf } from '@/lib/foodEquivalence'
-import { usesUnitsPreset } from '@/lib/foodUnitsPreset'
+import { isCountableUnitName, usesUnitsPreset } from '@/lib/foodUnitsPreset'
 import { fetchFoods, foodToDraft, validateFoodDraft, withStockProposal, type Food, type FoodDraft } from '@/lib/foods'
 import { MAIN_KIND_FROM_JSON, type MainKindJson } from '@/lib/mainKinds'
 import { productGrams, type MercadonaProduct } from '@/lib/mercadonaFormat'
 import { ownNameKey } from '@/lib/ownName'
+import { parseDecimal } from '@/lib/nutrition'
 import { formatBlocker, purchaseFormatChange } from '@/lib/productDraft'
 import { supabase } from '@/lib/supabase'
 import { dataOf, type Owner } from '../shared'
@@ -254,14 +255,18 @@ function renameRefs(draft: FoodDraft, from: string, to: string): FoodDraft {
   }
 }
 
-// La unidad de ración, compra o interior que se nombra con sus gramos: la crea o le pone esos gramos.
-function upsertUnit(draft: FoodDraft, unit: UnitInput): { draft: FoodDraft; name: string } {
+// La unidad de ración, compra o interior que se nombra con sus gramos: la crea si no está. Una que ya existe no cambia
+// de peso por aquí (la pueden usar platos y dietas): eso se pide con «unidades: cambiar».
+function upsertUnit(draft: FoodDraft, unit: UnitInput): { draft: FoodDraft; name: string } | string {
   const existing = findUnit(draft.units, unit.nombre)
-  const name = existing?.name ?? unit.nombre.trim()
-  const units = existing
-    ? draft.units.map((other) => (other === existing ? { ...other, grams: String(unit.gramos) } : other))
-    : [...draft.units, { key: `u-${ownNameKey(name)}`, name, grams: String(unit.gramos) }]
-  return { draft: { ...draft, units }, name }
+  if (existing) {
+    if (parseDecimal(existing.grams) !== unit.gramos) {
+      return `La unidad «${existing.name}» pesa ${existing.grams} g y pones ${unit.gramos} g: si cambia su peso, dilo con «unidades» (accion «cambiar»).`
+    }
+    return { draft, name: existing.name }
+  }
+  const name = unit.nombre.trim()
+  return { draft: { ...draft, units: [...draft.units, { key: `u-${ownNameKey(name)}`, name, grams: String(unit.gramos) }] }, name }
 }
 
 function applyUnitChanges(draft: FoodDraft, changes: UnitChange[]): FoodDraft | string {
@@ -270,7 +275,9 @@ function applyUnitChanges(draft: FoodDraft, changes: UnitChange[]): FoodDraft | 
     const existing = findUnit(next.units, change.nombre)
     if (change.accion === 'anadir') {
       if (existing) return `Ya hay una unidad «${existing.name}»: usa «cambiar».`
-      next = upsertUnit(next, { nombre: change.nombre, gramos: change.gramos }).draft
+      const added = upsertUnit(next, { nombre: change.nombre, gramos: change.gramos })
+      if (typeof added === 'string') return added
+      next = added.draft
       continue
     }
     if (!existing) {
@@ -294,6 +301,10 @@ function clashes(input: EditFoodInput): string | null {
   if (both.length > 0) return `${both.join(', ')}: va con valor y en «quitar» a la vez. Elige una cosa.`
   if (input.usar_formato_mercadona && (input.quitar ?? []).includes('mercadona_producto_id')) {
     return 'No se puede quitar el producto y usar su formato a la vez.'
+  }
+  if (input.usar_formato_mercadona) {
+    const own = input.paso_compra_g !== undefined || (input.quitar ?? []).some((field) => field === 'unidad_compra' || field === 'paso_compra_g')
+    if (own) return 'usar_formato_mercadona pone el formato de compra: no va con paso_compra_g ni quitando el formato.'
   }
   if (input.equivalente_unir && input.equivalente_salir) return 'Unir y salir de equivalentes a la vez no: elige una cosa.'
   return null
@@ -328,6 +339,7 @@ function applyChanges(food: Food, input: EditFoodInput): FoodDraft | string {
 
   if (input.unidad_racion) {
     const unit = upsertUnit(draft, input.unidad_racion)
+    if (typeof unit === 'string') return unit
     draft = { ...unit.draft, portionUnit: unit.name, portionStepG: '' }
   }
   if (quitar.has('unidad_racion')) draft.portionUnit = ''
@@ -335,6 +347,7 @@ function applyChanges(food: Food, input: EditFoodInput): FoodDraft | string {
   if (quitar.has('paso_racion_g')) draft.portionStepG = ''
   if (input.unidad_compra) {
     const unit = upsertUnit(draft, input.unidad_compra)
+    if (typeof unit === 'string') return unit
     draft = { ...unit.draft, purchaseUnit: unit.name, purchaseStepG: '' }
   }
   if (quitar.has('unidad_compra')) Object.assign(draft, { purchaseUnit: '', openUnit: '' })
@@ -344,6 +357,7 @@ function applyChanges(food: Food, input: EditFoodInput): FoodDraft | string {
   if (quitar.has('paso_compra_g')) draft.purchaseStepG = ''
   if (input.unidad_interior) {
     const unit = upsertUnit(draft, input.unidad_interior)
+    if (typeof unit === 'string') return unit
     draft = { ...unit.draft, openUnit: unit.name }
   }
   if (quitar.has('unidad_interior')) draft.openUnit = ''
@@ -415,6 +429,13 @@ export async function editFoodTool(owner: Owner, input: EditFoodInput, now: Date
 
   const problem = foodInputConflict(input, draft.stockMode)
   if (problem) return fail(problem)
+  // «Por unidades» no se guarda aparte: lo decide el nombre de la unidad de ración.
+  if (input.como_se_gasta === 'por_unidades' && !isCountableUnitName(draft.portionUnit)) {
+    return fail('«Por unidades» necesita una unidad de ración que se cuente (ud, huevo, rebanada, loncha, pieza…): dila o renombra la que hay.')
+  }
+  if (input.como_se_gasta === 'se_pesa' && isCountableUnitName(draft.portionUnit)) {
+    return fail(`Mientras la ración sea «${draft.portionUnit}» se cuenta por unidades: para pesarlo, quita unidad_racion.`)
+  }
   if (input.unidad_interior && draft.purchaseUnit === '' && !input.usar_formato_mercadona) {
     return fail('La unidad interior va dentro de un envase: di también la unidad de compra.')
   }
@@ -460,6 +481,9 @@ export async function editFoodTool(owner: Owner, input: EditFoodInput, now: Date
     const found = await getProduct(id)
     if (!found || !found.published) return fail('Ese producto de Mercadona ya no está publicado en la copia. Busca otro.')
     add.push(id)
+  }
+  if (add.length > 0 && !newProduct) {
+    return fail('Sin producto preferido no se pueden añadir otros que sirvan: pasa antes mercadona_producto_id.')
   }
   const remove: string[] = []
   for (const id of input.tambien_sirven_quitar ?? []) {
@@ -512,7 +536,11 @@ export async function editFoodTool(owner: Owner, input: EditFoodInput, now: Date
   if (result.product_linked) return fail(`Ese producto ya es el preferido de «${result.linked_food_name}»: no se ha cambiado nada.`)
 
   const synced = await (deps.resync ?? resyncPlan)(owner, now)
-  const after = (await load(owner.householdId)).filter((item) => !item.household)
+  // Ya está guardado: si releer falla, se responde sin el antes y después, nunca como si no se hubiera guardado.
+  const after = await load(owner.householdId).then(
+    (items) => items.filter((item) => !item.household),
+    () => [],
+  )
   const saved = after.find((item) => item.id === food.id)
   return done({
     alimento: saved?.name ?? food.name,

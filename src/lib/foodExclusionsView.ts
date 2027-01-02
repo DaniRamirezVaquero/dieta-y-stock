@@ -54,6 +54,27 @@ export function exclusionUse(diets: Diet[], catalog: Catalog, foodId: string): {
   return { dishCount: found.length, isMain: mains.length > 0, role: mains[0]?.role ?? null, mainCount: mains.length }
 }
 
+type Own = ReadonlyArray<{ foodId: string; substituteFoodId: string | null }>
+// Las reglas de «No lo como» para un alimento y su sustituto, las mismas en la hoja y en el MCP. `own`: lo que ya no
+// come esa persona.
+export function exclusionCheck(diets: Diet[], catalog: Catalog, own: Own, foodId: string, substituteId: string | null) {
+  const use = exclusionUse(diets, catalog, foodId)
+  const macro: 'carbs' | 'protein' = use.role === 'main_carb' ? 'carbs' : 'protein'
+  const excluded = new Set(own.map((item) => item.foodId))
+  const substitute = substituteId === null ? null : (catalog.foods.get(substituteId) ?? null)
+  return {
+    use,
+    macro,
+    macroWord: macro === 'carbs' ? 'hidratos' : 'proteína',
+    // Ya es lo que come en lugar de otra cosa: primero hay que cambiar aquello.
+    standsFor: own.find((item) => item.substituteFoodId === foodId && item.foodId !== foodId) ?? null,
+    // Lo que se puede poner en su lugar.
+    options: [...catalog.foods.values()].filter((item) => !item.household && item.id !== foodId && !excluded.has(item.id)),
+    // Un principal exige un sustituto que lleve su macro.
+    lacksMacro: use.isMain && substitute !== null && substitute[macro] <= 0,
+  }
+}
+
 export const lowerFirst = (text: string): string => text.charAt(0).toLocaleLowerCase('es') + text.slice(1)
 
 const joined = (names: string[], last: string) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} ${last} ${names[names.length - 1]}` : (names[0] ?? ''))

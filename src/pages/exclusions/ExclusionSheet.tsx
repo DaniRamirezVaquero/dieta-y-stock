@@ -9,7 +9,7 @@ import { Segmented } from '@/components/Segmented'
 import { Button } from '@/components/ui/button'
 import type { FoodExclusion } from '@/lib/foodExclusions'
 import { deleteFoodExclusion, saveFoodExclusion } from '@/lib/foodExclusionsData'
-import { exclusionPreview, exclusionUse, lowerFirst } from '@/lib/foodExclusionsView'
+import { exclusionCheck, exclusionPreview, lowerFirst } from '@/lib/foodExclusionsView'
 import { foodPath } from '@/routes/paths'
 import { previewLines } from './exclusionText'
 import type { ExclusionDataState } from './useExclusionData'
@@ -44,16 +44,17 @@ function ExclusionForm({ householdId, userId, name, mine, foodId, data, onRepick
   const food = foods.get(foodId)
   if (!food) return <p className="text-body text-muted-foreground">Este alimento ya no existe.</p>
 
-  const use = exclusionUse(data.diets, data.view.catalog, foodId)
   const own = data.exclusions.filter((item) => item.userId === userId)
-  // Ya es lo que come en lugar de otra cosa: primero hay que cambiar aquello.
-  const standsFor = own.find((item) => item.substituteFoodId === foodId && item.foodId !== foodId)
-  const excluded = new Set(own.map((item) => item.foodId))
-  const options = [...foods.values()].filter((item) => !item.household && item.id !== foodId && !excluded.has(item.id))
+  const chosenId = substituteId || null
+  const { use, macro, macroWord, standsFor, options, lacksMacro: substituteLacksMacro } = exclusionCheck(
+    data.diets,
+    data.view.catalog,
+    own,
+    foodId,
+    chosenId,
+  )
   const chosen = use.isMain || mode === 'other' ? (foods.get(substituteId) ?? null) : null
-  const macro = use.role === 'main_carb' ? 'carbs' : 'protein'
-  const macroWord = macro === 'carbs' ? 'hidratos' : 'proteína'
-  const lacksMacro = use.isMain && chosen !== null && chosen[macro] <= 0
+  const lacksMacro = substituteLacksMacro && chosen !== null
   const preview =
     standsFor || lacksMacro || (mode === 'other' && !chosen) || (use.isMain && !chosen)
       ? []

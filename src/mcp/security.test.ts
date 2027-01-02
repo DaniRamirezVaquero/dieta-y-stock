@@ -95,7 +95,7 @@ describe('readOnlyFetch', () => {
 describe('writeClient', () => {
   it('solo deja POST a las RPC de escritura del MCP', () => {
     const rpc = (name: string) => `https://x.supabase.co/rest/v1/rpc/${name}`
-    for (const name of ['mcp_buy', 'mcp_unbuy', 'mcp_add_shopping_extra', 'mcp_save_diet_draft', 'mcp_add_extra_meal', 'mcp_confirm_meal', 'mcp_replace_meal', 'mcp_set_plan_choice', 'mcp_add_stock', 'mcp_remove_stock', 'mcp_move_stock', 'mcp_create_food', 'mcp_create_dish', 'mcp_create_own_option', 'mcp_assign_own_option']) expect(() => assertWritable('POST', rpc(name))).not.toThrow()
+    for (const name of ['mcp_buy', 'mcp_unbuy', 'mcp_add_shopping_extra', 'mcp_save_diet_draft', 'mcp_add_extra_meal', 'mcp_confirm_meal', 'mcp_replace_meal', 'mcp_set_plan_choice', 'mcp_add_stock', 'mcp_remove_stock', 'mcp_move_stock', 'mcp_create_food', 'mcp_create_dish', 'mcp_create_own_option', 'mcp_assign_own_option', 'mcp_set_away', 'mcp_away_rule']) expect(() => assertWritable('POST', rpc(name))).not.toThrow()
     expect(() => assertWritable('POST', rpc('add_stock'))).toThrow()
     expect(() => assertWritable('POST', rpc('save_extra_meal'))).toThrow()
     expect(() => assertWritable('POST', rpc('save_food'))).toThrow()

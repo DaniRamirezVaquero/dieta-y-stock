@@ -24,3 +24,15 @@ export function resyncWith(send: (name: string, args: Record<string, unknown>) =
 export const resyncPlan: Resync = resyncWith(writeRpc)
 
 export const RESYNC_NOTE = 'Los avisos y lo que se apunta solo se actualizarán cuando se abra la app.'
+
+// Tras una escritura hecha, vuelve a subir lo que depende del plan; si falla, lo dice sin deshacer nada.
+export async function withResync<T extends { hecho: boolean; detalle?: unknown }>(
+  owner: Owner,
+  now: Date,
+  outcome: Promise<T>,
+  resync: Resync = resyncPlan,
+): Promise<T> {
+  const done = await outcome
+  if (!done.hecho || (await resync(owner, now))) return done
+  return { ...done, detalle: { ...(done.detalle as object), aviso_sincronizacion: RESYNC_NOTE } }
+}

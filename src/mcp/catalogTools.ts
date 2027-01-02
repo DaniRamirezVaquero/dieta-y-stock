@@ -10,6 +10,7 @@ import {
   MERCADONA_SEARCH_MAX,
 } from './tools/catalogWrite'
 import { assignOwnOption } from './tools/planWrite'
+import { withResync } from './tools/planResync'
 
 // Issue 285: buscar en Mercadona (lectura, también con el token de lectura) y crear alimento/plato/opción propia y
 // asignarla (escritura, cada una con su confirmación). Herramientas separadas: ninguna crea y asigna en una llamada.
@@ -280,7 +281,7 @@ export function registerCatalogWriteTools(server: McpServer, { answer, mealDay, 
     },
     ({ comida, fecha, opcion, para }) =>
       answer('asignar_opcion_propia', async (owner, { now }) =>
-        assignOwnOption(owner, { comida: meals[comida], fecha, opcion, para }, (await mealDay(owner, now)).now),
+        withResync(owner, now, assignOwnOption(owner, { comida: meals[comida], fecha, opcion, para }, (await mealDay(owner, now)).now)),
       ),
   )
 }

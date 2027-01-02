@@ -3,6 +3,7 @@ import * as z from 'zod'
 import type { MealType } from '@/lib/dietLabels'
 import type { StorageLocation } from '@/lib/catalogLabels'
 import type { Owner } from './shared'
+import { withResync } from './tools/planResync'
 import { bringMealWrite, changeMeal } from './tools/planWrite'
 import { addPreparedDish, addStockByHand, fixStock, moveStockByHand, removeStockByHand } from './tools/stockWrite'
 
@@ -46,7 +47,7 @@ export function registerPlanStockTools(server: McpServer, { answer, mealDay, mea
     },
     ({ comida, fecha, opcion, para }) =>
       answer('cambiar_comida', async (owner, { now }) =>
-        changeMeal(owner, { comida: meals[comida], fecha, opcion, para }, (await mealDay(owner, now)).now),
+        withResync(owner, now, changeMeal(owner, { comida: meals[comida], fecha, opcion, para }, (await mealDay(owner, now)).now)),
       ),
   )
   server.registerTool(
@@ -67,7 +68,11 @@ export function registerPlanStockTools(server: McpServer, { answer, mealDay, mea
     },
     ({ comida, fecha, desde, para, deshacer }) =>
       answer('traer_comida', async (owner, { now }) =>
-        bringMealWrite(owner, { comida: meals[comida], fecha, desde, para, deshacer }, (await mealDay(owner, now)).now),
+        withResync(
+          owner,
+          now,
+          bringMealWrite(owner, { comida: meals[comida], fecha, desde, para, deshacer }, (await mealDay(owner, now)).now),
+        ),
       ),
   )
   server.registerTool(

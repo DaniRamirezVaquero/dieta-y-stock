@@ -17,6 +17,7 @@ import { registerDayWriteTools, registerLightenPreviewTool } from './dayTools'
 import { registerExtraMealTools } from './extraTools'
 import { registerMealPreviewTool, registerMealWriteTools } from './mealTools'
 import { registerPlanStockTools } from './planStockTools'
+import { registerCatalogEditTools, registerCatalogReadTools } from './catalogEditTools'
 import { registerCatalogWriteTools, registerMercadonaSearchTool } from './catalogTools'
 import { leaveDietDraft } from './tools/dietDraft'
 import { addExtraMeal } from './tools/extraMealWrite'
@@ -51,7 +52,7 @@ const INSTRUCTIONS =
   'para marcar la compra, dejar una dieta como borrador, añadir, editar, confirmar o borrar comidas puntuales, confirmar una comida ' +
   'del plan (comida, saltada, fuera, otra cosa en casa o libre, también con otros gramos o alimentos), corregir una ya ' +
   'confirmada o deshacerla (previsualizar_comida calcula las cifras antes del sí), cambiar una comida del plan ' +
-  'por otra opción, cambiar el batido del día, aligerar un exceso de hoy (propuesta_aligerar es de lectura), añadir, quitar o mover stock, crear alimentos, platos y opciones propias y asignarlas al plan, y todas ' +
+  'por otra opción, cambiar el batido del día, aligerar un exceso de hoy (propuesta_aligerar es de lectura), añadir, quitar o mover stock, crear alimentos, platos y opciones propias y asignarlas al plan, editar y borrar alimentos (consulta antes con ver_alimento), y todas ' +
   'exigen que la persona lo confirme antes. Buscar en Mercadona es de lectura: enseña la foto del candidato antes de ' +
   'proponer vincularlo, y nunca inventes macros ni cantidades que no consten. Las cantidades del plan son ' +
   'por ración del dueño, en gramos y en crudo salvo que se diga otra cosa; para cocinar para toda la casa, cada comida de ' +
@@ -336,6 +337,7 @@ export function createServer(userId: string, canWrite = false): McpServer {
   registerPlanTools(server, answer)
   registerHouseTools(server, answer)
   registerMercadonaSearchTool(server, { answer })
+  registerCatalogReadTools(server, { answer })
   registerMealPreviewTool(server, { answer, mealDay, meals: MEALS, date })
   registerLightenPreviewTool(server, { answer, mealDay })
   if (canWrite) {
@@ -345,6 +347,7 @@ export function createServer(userId: string, canWrite = false): McpServer {
     registerDayWriteTools(server, { answer, mealDay, meals: MEALS, confirmed: CONFIRMED, date })
     registerPlanStockTools(server, { answer, mealDay, meals: MEALS, places: PLACES, confirmed: CONFIRMED, date })
     registerCatalogWriteTools(server, { answer, mealDay, meals: MEALS, confirmed: CONFIRMED, date })
+    registerCatalogEditTools(server, { answer, confirmed: CONFIRMED })
   }
   return server
 }

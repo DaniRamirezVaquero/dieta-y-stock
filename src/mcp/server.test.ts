@@ -62,6 +62,7 @@ const TOOLS = [
   'previsualizar_comida',
   'propuesta_aligerar',
   'stock_de_casa',
+  'ver_alimento',
 ]
 const WRITE_TOKEN = 'w'.repeat(43)
 const handler = createHandler({
@@ -144,7 +145,7 @@ describe('servidor MCP', () => {
     expect(await names(WRITE_TOKEN)).toContain('batido_del_dia')
     expect(await names(WRITE_TOKEN)).toContain('aligerar_dia')
     expect(await names(TOKEN)).not.toContain('corregir_comida')
-    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'guardar_comida_puntual', 'comida_puntual', 'confirmar_comida', 'corregir_comida', 'deshacer_confirmacion', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida'])))
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'guardar_comida_puntual', 'comida_puntual', 'confirmar_comida', 'corregir_comida', 'deshacer_confirmacion', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida', 'editar_alimento', 'borrar_alimento'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
     expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
     const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
@@ -174,6 +175,8 @@ describe('servidor MCP', () => {
     const fixReadOnly = await rpc('tools/call', { name: 'corregir_comida', arguments: { ...confirm, confirmado: true } }, TOKEN)
     expect(JSON.stringify(fixReadOnly)).toMatch(/not found|desconocid|unknown|Tool/i)
     const planStock = {
+      editar_alimento: { alimento: 'Arroz', sitio: 'nevera' },
+      borrar_alimento: { alimento: 'Arroz', clave: 'abc' },
       crear_alimento: {
         nombre: 'Hamburguesa de espinacas', categoria: 'proteina', kcal: 150, proteina_g: 12, hidratos_g: 8,
         grasa_g: 7, tienda: 'mercadona', sitio: 'nevera', basico_despensa: false, conservacion: 'semanal',
@@ -204,6 +207,7 @@ describe('servidor MCP', () => {
 
   const SAMPLE_ARGS: Record<string, Record<string, unknown>> = {
     buscar_mercadona: { texto: 'hamburguesa' },
+    ver_alimento: { alimento: 'pollo' },
     previsualizar_comida: { comida: 'cena', estado: 'saltada', personas: [{ quien: 'yo' }] },
   }
   it.each(TOOLS)('%s responde con datos', async (name) => {

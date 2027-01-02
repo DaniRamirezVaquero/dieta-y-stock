@@ -45,6 +45,7 @@ const KNOWN_ERRORS: ReadonlyArray<readonly [string, string]> = [
   ['dish_ingredients_dish_food_key', 'Ese alimento está dos veces en el plato.'],
   ['invalid_shares', 'Los porcentajes de las principales tienen que sumar 100.'],
   ['food_exclusions_substitute_fkey', 'Alguien de la casa lo toma en lugar de otra cosa. Cámbialo en lo que no come antes de borrarlo.'],
+  ['extra_meal_items_food_fkey', 'Está en alguna comida puntual. Quítalo de ella antes de borrarlo.'],
   ['dish_ingredients_food_fkey', 'Lo usa algún plato. Quítalo del plato antes de borrarlo.'],
   ['dish_ingredients_unit_fkey', 'Esa unidad la usa algún plato. Cámbiala allí antes de quitarla.'],
   ['diets_household_start_key', 'Ya tienes una dieta que empieza ese día. Elige otro día o borra la otra.'],

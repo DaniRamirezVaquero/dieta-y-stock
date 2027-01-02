@@ -29,8 +29,8 @@ import { pick } from './shoppingWrite'
 // inventadas: lo que no consta se pregunta antes, no se rellena aquí.
 
 export type Outcome = { hecho: boolean; motivo?: string; detalle?: unknown }
-const fail = (motivo: string, detalle?: unknown): Outcome => ({ hecho: false, motivo, ...(detalle ? { detalle } : {}) })
-const done = (detalle: Record<string, unknown>): Outcome => ({ hecho: true, detalle })
+export const fail = (motivo: string, detalle?: unknown): Outcome => ({ hecho: false, motivo, ...(detalle ? { detalle } : {}) })
+export const done = (detalle: Record<string, unknown>): Outcome => ({ hecho: true, detalle })
 
 export type CatalogData = { foods: Food[]; dishes: Dish[]; ownOptions: OwnOption[] }
 export type LoadCatalog = (householdId: string) => Promise<CatalogData>
@@ -119,7 +119,7 @@ export async function searchMercadonaTool(
 
 export type LoadProduct = (productId: string) => Promise<(MercadonaProduct & { published: boolean }) | null>
 
-const loadProduct: LoadProduct = async (productId) => {
+export const loadProduct: LoadProduct = async (productId) => {
   const { data, error } = await supabase
     .from('mercadona_products')
     .select(`${PRODUCT_COLUMNS}, published`)
@@ -167,6 +167,24 @@ export type CreateFoodInput = {
 }
 
 const numText = (value: number | undefined): string => (value === undefined ? '' : String(value))
+
+// Lo que se contradice dentro de una misma petición, igual al crear que al editar. `mode`: cómo se gasta al guardar.
+export function foodInputConflict(
+  input: Pick<CreateFoodInput, 'reposicion' | 'unidad_racion' | 'paso_racion_g' | 'unidad_compra' | 'paso_compra_g' | 'usar_formato_mercadona'>,
+  mode: CreateFoodInput['como_se_gasta'],
+): string | null {
+  if (input.reposicion && mode !== 'by_pack') return 'La reposición por mínimo solo va con «por envases».'
+  if (input.unidad_racion && input.paso_racion_g !== undefined) {
+    return 'La ración va por unidad o por paso en gramos, no por las dos cosas.'
+  }
+  if (input.unidad_compra && input.paso_compra_g !== undefined) {
+    return 'La compra va por unidad o por múltiplo en gramos, no por las dos cosas.'
+  }
+  if (input.usar_formato_mercadona && input.unidad_compra) {
+    return 'Elige una cosa: unidad_compra escrita por ti o usar_formato_mercadona, no las dos.'
+  }
+  return null
+}
 
 // Junta las unidades caseras con las de ración/compra/interior: mismo nombre normalizado y mismos gramos = una sola;
 // mismos nombre y gramos distintos = error claro, sin escribir.
@@ -230,19 +248,8 @@ export async function createFoodTool(
   } else if (input.usar_formato_mercadona) {
     return fail('usar_formato_mercadona necesita mercadona_producto_id: busca primero el producto y propón el candidato.')
   }
-  if (input.usar_formato_mercadona && input.unidad_compra) {
-    return fail('Elige una cosa: unidad_compra escrita por ti o usar_formato_mercadona, no las dos.')
-  }
-
-  if (input.reposicion && input.como_se_gasta !== 'by_pack') {
-    return fail('La reposición por mínimo solo va con «por envases».')
-  }
-  if (input.unidad_racion && input.paso_racion_g !== undefined) {
-    return fail('La ración va por unidad o por paso en gramos, no por las dos cosas.')
-  }
-  if (input.unidad_compra && input.paso_compra_g !== undefined) {
-    return fail('La compra va por unidad o por múltiplo en gramos, no por las dos cosas.')
-  }
+  const conflict = foodInputConflict(input, input.como_se_gasta)
+  if (conflict) return fail(conflict)
   if (input.unidad_interior && !input.unidad_compra && !input.usar_formato_mercadona) {
     return fail('La unidad interior va dentro de un envase: di también la unidad de compra.')
   }

@@ -101,6 +101,8 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, now,
   useHeightTransition(card, `${open}|${finished}|${deleting}|${scope}`)
   const armPulse = usePulseOnChange(card, finished)
   // Las fichas de la tarjeta plegada.
+  // Solo la de «Ahora» lleva el botón sólido (issue 471).
+  const mainVariant = isNow ? 'default' : 'tinted'
   const quick = !open && !finished && !deleting && extraConfirmable(extra, now)
 
   const run = async (action: () => Promise<{ error: { message: string } | null }>, after?: () => void) => {
@@ -249,13 +251,13 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, now,
       {!deleting && !open && showRows && <PersonRows rows={rows} mine={mine} />}
       {quick &&
         (confirmed.length > 0 ? (
-          <Button type="button" className="h-auto min-h-11 w-full whitespace-normal" disabled={busy} onClick={() => void confirm()}>
+          <Button type="button" variant={mainVariant} className="h-auto min-h-11 w-full whitespace-normal" disabled={busy} onClick={() => void confirm()}>
             <Utensils aria-hidden />
             {busy ? 'Guardando…' : `Confirmar ${pending.length === 1 ? `lo de ${names.get(pending[0].userId)}` : 'lo que falta'}`}
           </Button>
         ) : (
           <div role="group" aria-label="Acciones de la comida puntual" className="flex gap-1.5">
-            <Button type="button" className={cn(TILE, TILE_COMPACT, 'flex-1')} disabled={busy} onClick={() => void confirm()}>
+            <Button type="button" variant={mainVariant} className={cn(TILE, TILE_COMPACT, 'flex-1')} disabled={busy} onClick={() => void confirm()}>
               <Utensils aria-hidden />
               {busy ? 'Guardando…' : 'Comido'}
             </Button>
@@ -304,7 +306,7 @@ export function ExtraMealCard({ extra, people, catalog, householdId, today, now,
               {future ? (
                 <p className="text-label font-normal text-muted-foreground">Se podrá marcar como hecha ese día.</p>
               ) : (
-                <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void confirm()}>
+                <Button type="button" variant={mainVariant} className="min-h-11 w-full" disabled={busy} onClick={() => void confirm()}>
                   <Utensils aria-hidden />
                   {busy ? 'Confirmando…' : pending.length > 1 ? 'Hemos comido esto' : 'He comido esto'}
                 </Button>

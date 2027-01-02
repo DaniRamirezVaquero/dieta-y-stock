@@ -250,7 +250,12 @@ function LoosePhoto({ householdId, userId, today, measurements, saves, onSaved, 
           if (file && !dayProblem) void handleFile(file)
         }}
       />
-      <Button type="button" className="min-h-11" disabled={busy || dayProblem !== null} onClick={() => input.current?.click()}>
+      <Button
+        type="button"
+        // Con la foto recién subida sin vincular, manda «Vincular» (issue 471).
+        variant={saved && !saved.measurementId ? 'outline' : 'default'}
+        className="min-h-11"
+        disabled={busy || dayProblem !== null} onClick={() => input.current?.click()}>
         {busy ? 'Subiendo…' : 'Elegir foto'}
       </Button>
       {error && (

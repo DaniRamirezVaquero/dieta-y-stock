@@ -100,7 +100,7 @@ export function NewFoodsSection({ draft, catalog, onEditFood, onChange, onFocusR
         }}
       />
       {acceptable.length > 0 && (
-        <Button type="button" onClick={handleAccept}>
+        <Button type="button" variant="tinted" onClick={handleAccept}>
           <Check strokeWidth={1.9} aria-hidden />
           Aceptar los propuestos ({acceptable.length})
         </Button>

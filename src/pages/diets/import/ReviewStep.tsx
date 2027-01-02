@@ -165,7 +165,7 @@ export function ReviewStep({
           />
           {line && <p className="-mt-2 text-label font-normal text-muted-foreground">{line}</p>}
           {choicesWarning && (
-            <p role="status" className="rounded-inner bg-warning px-3 py-2 text-body text-warning-foreground">
+            <p role="status" className="rounded-inner bg-warning-soft px-3 py-2 text-body text-warning-foreground">
               {choicesWarning}
             </p>
           )}
@@ -178,7 +178,7 @@ export function ReviewStep({
             onChange={(weeks) => changeCycle({ ...draft, rotationWeeks: ROTATION_WEEKS.find((week) => String(week) === weeks) ?? draft.rotationWeeks })}
           />
           {weeksWarning && (
-            <p role="status" className="rounded-inner bg-warning px-3 py-2 text-body text-warning-foreground">
+            <p role="status" className="rounded-inner bg-warning-soft px-3 py-2 text-body text-warning-foreground">
               {weeksWarning}
             </p>
           )}

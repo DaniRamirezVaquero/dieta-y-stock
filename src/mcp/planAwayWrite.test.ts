@@ -160,6 +160,7 @@ describe('organización del plan', () => {
       }),
       async () => dayData().diets.map((summary) => dayData().dietsById.get(summary.id)!),
       async () => emptyWeek,
+      async () => [],
     )
     expect(out.ausencias_marcadas.tramos).toEqual([expect.objectContaining({ quien: 'otra', desde: DAY, hasta: DAY })])
     expect(out.ausencias_marcadas.comidas_sueltas).toEqual([expect.objectContaining({ quien: 'yo', comida: 'Cena' })])

@@ -2,7 +2,7 @@
 -- la persona del token y repiten los permisos de la app.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(31);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'admin@test.local'),
@@ -109,6 +109,29 @@ select throws_ok(format($f$select public.mcp_same_for_all('11111111-1111-1111-11
   pg_temp.hid(), pg_temp.today()), 'P0001', 'stale', 'sin lo que se vio, no quita nada');
 select is((select count(*)::int from public.mcp_audit where household_id = pg_temp.hid()
   and tool in ('tanda', 'elecciones_semana')), 3, 'quedan auditadas');
+
+-- PR 3: «no lo como» del dueño del token
+reset role;
+insert into public.foods (household_id, name, category, kcal_100g, protein_100g, carbs_100g, fat_100g, default_store, default_location)
+select pg_temp.hid(), n, 'other', 100, 10, 10, 1, 'other', 'pantry' from unnest(array['Seta de prueba', 'Tofu de prueba']) n;
+select set_config('test.seta', (select id::text from public.foods where name = 'Seta de prueba'), true),
+       set_config('test.tofu', (select id::text from public.foods where name = 'Tofu de prueba'), true);
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select throws_ok(format($f$select public.mcp_set_exclusion('11111111-1111-1111-1111-111111111111', %L, %L)$f$,
+  pg_temp.hid(), current_setting('test.seta')), '42501', null, 'un usuario no usa la RPC de exclusiones');
+reset role;
+select set_config('role', 'service_role', true);
+select public.mcp_set_exclusion('22222222-2222-2222-2222-222222222222', pg_temp.hid(), current_setting('test.seta')::uuid,
+  current_setting('test.tofu')::uuid);
+select is((select user_id::text from public.food_exclusions where household_id = pg_temp.hid()),
+  '22222222-2222-2222-2222-222222222222', 'queda a nombre de quien habla');
+select throws_ok(format($f$select public.mcp_set_exclusion('22222222-2222-2222-2222-222222222222', %L, %L)$f$,
+  pg_temp.hid(), current_setting('test.tofu')), 'P0001', 'invalid_food', 'lo que ya es sustituto no se marca');
+select throws_ok(format($f$select public.mcp_set_exclusion('11111111-1111-1111-1111-111111111111', %L, %L, null, true)$f$,
+  pg_temp.hid(), current_setting('test.seta')), 'P0001', 'not_found', 'nadie quita lo de otra persona');
+select public.mcp_set_exclusion('22222222-2222-2222-2222-222222222222', pg_temp.hid(), current_setting('test.seta')::uuid, null, true);
+select is((select count(*)::int from public.food_exclusions where household_id = pg_temp.hid()), 0, 'lo quita');
+select is((select count(*)::int from public.mcp_audit where household_id = pg_temp.hid() and tool = 'no_lo_como'), 2, 'auditado');
 
 select * from finish();
 rollback;

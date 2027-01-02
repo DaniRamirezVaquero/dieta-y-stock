@@ -8,7 +8,6 @@ import { productGrams, type MercadonaProduct } from '@/lib/mercadonaFormat'
 import { ownNameKey } from '@/lib/ownName'
 import { parseDecimal } from '@/lib/nutrition'
 import { formatBlocker, purchaseFormatChange } from '@/lib/productDraft'
-import { supabase } from '@/lib/supabase'
 import { dataOf, type Owner } from '../shared'
 import { writeRpc } from '../writeClient'
 import {
@@ -22,6 +21,7 @@ import {
   type UnitInput,
 } from './catalogWrite'
 import { resyncPlan, RESYNC_NOTE, type Resync } from './planResync'
+import { diff, loadState } from './catalogState'
 import { pick } from './shoppingWrite'
 
 // Issue 474: consultar, editar y borrar un alimento. La edición parte de la ficha real (`foodToDraft`), aplica solo lo
@@ -121,15 +121,7 @@ export type FoodState = {
 
 export type LoadFoodState = (owner: Owner, foodId: string) => Promise<FoodState>
 
-const loadFoodState: LoadFoodState = async (owner, foodId) => {
-  const { data, error } = await supabase.rpc(
-    'mcp_food_state' as never,
-    { person: owner.userId, hid: owner.householdId, fid: foodId } as never,
-    { get: true },
-  )
-  if (error) throw new Error(error.message)
-  return data as unknown as FoodState
-}
+const loadFoodState: LoadFoodState = (owner, foodId) => loadState('mcp_food_state', owner, { fid: foodId })
 
 export function deletionOut(state: FoodState) {
   const { lose, blockers } = state
@@ -547,14 +539,6 @@ export async function editFoodTool(owner: Owner, input: EditFoodInput, now: Date
     ...(saved ? { cambios: diff(foodOut(food, catalog), foodOut(saved, after)) } : {}),
     ...(synced ? {} : { aviso: RESYNC_NOTE }),
   })
-}
-
-function diff(before: Record<string, unknown>, after: Record<string, unknown>) {
-  return Object.fromEntries(
-    Object.keys(after)
-      .filter((field) => JSON.stringify(before[field]) !== JSON.stringify(after[field]))
-      .map((field) => [field, { antes: before[field], despues: after[field] }]),
-  )
 }
 
 // ── Borrar ──────────────────────────────────────────────────────────────────────────────────────────────────────────

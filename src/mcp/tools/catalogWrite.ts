@@ -35,7 +35,7 @@ export const done = (detalle: Record<string, unknown>): Outcome => ({ hecho: tru
 export type CatalogData = { foods: Food[]; dishes: Dish[]; ownOptions: OwnOption[] }
 export type LoadCatalog = (householdId: string) => Promise<CatalogData>
 
-const loadCatalog: LoadCatalog = async (householdId) => {
+export const loadCatalog: LoadCatalog = async (householdId) => {
   const [foods, dishes, ownOptions] = await Promise.all([
     fetchFoods(householdId, { withHousehold: true }),
     fetchDishes(householdId),
@@ -369,6 +369,36 @@ export type CreateDishInput = {
 
 const isMain = (rol: IngredientRole) => rol === 'main_protein' || rol === 'main_carb'
 
+// El id de la unidad casera con ese nombre, o por qué no vale.
+export function unitIdOf(food: Food, name: string): { id: string } | { error: string } {
+  const unit = food.units.find((candidate) => ownNameKey(candidate.name) === ownNameKey(name))
+  if (unit) return { id: unit.id }
+  const known = food.units.map((candidate) => candidate.name).join(', ')
+  return { error: `«${food.name}» no tiene una unidad «${name}»${known ? ` (tiene: ${known})` : ''}: usa gramos o crea la unidad en su ficha.` }
+}
+
+// Qué lleva cada papel de un ingrediente, igual al crear que al editar.
+export function ingredientProblem(item: DishIngredientInput, name: string): string | null {
+  if (isMain(item.rol)) {
+    if (item.cantidad !== undefined || item.unidad || item.base) {
+      return `«${name}» es principal: no lleva cantidad fija (la calcula la app); como mucho, rango por ración y porcentaje.`
+    }
+  } else if (item.rol === 'peripheral') {
+    if (item.cantidad === undefined || item.cantidad <= 0) {
+      return `Pon la cantidad de «${name}» (periférico): mayor que 0, en gramos o en su unidad.`
+    }
+    if (!item.base) return `Di la base de «${name}»: por ración o por tanda.`
+    if (item.porcentaje !== undefined || item.minimo_racion_g !== undefined || item.maximo_racion_g !== undefined) {
+      return `«${name}» es periférico: sin porcentaje ni rango por ración.`
+    }
+  } else {
+    if (item.base) return `«${name}» es básico de despensa: no lleva base por ración ni por tanda.`
+    if (item.cantidad !== undefined && item.cantidad <= 0) return `Revisa la cantidad de «${name}»: mayor que 0.`
+    if (item.unidad && item.cantidad === undefined) return `Pon la cantidad de «${name}» en su unidad, o quita la unidad.`
+  }
+  return null
+}
+
 export async function createDishTool(
   owner: Owner,
   input: CreateDishInput,
@@ -404,32 +434,12 @@ export async function createDishTool(
     }
     let unitId = ''
     if (item.unidad) {
-      const unit = food.units.find((candidate) => ownNameKey(candidate.name) === ownNameKey(item.unidad ?? ''))
-      if (!unit) {
-        const known = food.units.map((candidate) => candidate.name).join(', ')
-        return fail(
-          `«${food.name}» no tiene una unidad «${item.unidad}»${known ? ` (tiene: ${known})` : ''}: usa gramos o crea la unidad en su ficha.`,
-        )
-      }
+      const unit = unitIdOf(food, item.unidad)
+      if ('error' in unit) return fail(unit.error)
       unitId = unit.id
     }
-    if (isMain(item.rol)) {
-      if (item.cantidad !== undefined || item.unidad || item.base) {
-        return fail(`«${food.name}» es principal: no lleva cantidad fija (la calcula la app); como mucho, rango por ración y porcentaje.`)
-      }
-    } else if (item.rol === 'peripheral') {
-      if (item.cantidad === undefined || item.cantidad <= 0) {
-        return fail(`Pon la cantidad de «${food.name}» (periférico): mayor que 0, en gramos o en su unidad.`)
-      }
-      if (!item.base) return fail(`Di la base de «${food.name}»: por ración o por tanda.`)
-      if (item.porcentaje !== undefined || item.minimo_racion_g !== undefined || item.maximo_racion_g !== undefined) {
-        return fail(`«${food.name}» es periférico: sin porcentaje ni rango por ración.`)
-      }
-    } else {
-      if (item.base) return fail(`«${food.name}» es básico de despensa: no lleva base por ración ni por tanda.`)
-      if (item.cantidad !== undefined && item.cantidad <= 0) return fail(`Revisa la cantidad de «${food.name}»: mayor que 0.`)
-      if (item.unidad && item.cantidad === undefined) return fail(`Pon la cantidad de «${food.name}» en su unidad, o quita la unidad.`)
-    }
+    const problem = ingredientProblem(item, food.name)
+    if (problem) return fail(problem)
     ingredients.push({
       key: `i-${index}`,
       foodId: food.id,
@@ -538,13 +548,8 @@ export async function createOwnOptionTool(
       if (typeof food === 'string') return fail(`${food} Si falta, créalo antes con crear_alimento, con su propia confirmación.`)
       let unitId = ''
       if (element.unidad) {
-        const unit = food.units.find((candidate) => ownNameKey(candidate.name) === ownNameKey(element.unidad ?? ''))
-        if (!unit) {
-          const known = food.units.map((candidate) => candidate.name).join(', ')
-          return fail(
-            `«${food.name}» no tiene una unidad «${element.unidad}»${known ? ` (tiene: ${known})` : ''}: usa gramos o crea la unidad en su ficha.`,
-          )
-        }
+        const unit = unitIdOf(food, element.unidad)
+        if ('error' in unit) return fail(unit.error)
         unitId = unit.id
       }
       items.push({ key: `e-${index}`, target: `food:${food.id}`, amount: String(element.cantidad), unitId })

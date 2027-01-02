@@ -576,3 +576,24 @@ describe('FoodFields: propuestas a la vista', () => {
     expect(current.keeping).toBe('freezes')
   })
 })
+
+describe('FoodFields: «Lleva alcohol»', () => {
+  const box = () => screen.queryByRole('checkbox', { name: /Lleva alcohol/ })
+  const wine = { name: 'Vino blanco', kcal: '82', protein: '0,1', carbs: '2,6', fat: '0' }
+
+  it('se propone por el nombre, quita el aviso de kcal y se puede desmarcar', async () => {
+    render(<Harness initial={wine} />)
+    expect(box()).toBeChecked()
+    expect(screen.getByText('En una receta no cuenta: 11 kcal por 100 g')).toBeInTheDocument()
+    expect(screen.queryByText('Las kcal no cuadran')).not.toBeInTheDocument()
+    await userEvent.click(box()!)
+    expect(box()).not.toBeChecked()
+    expect(current.hasAlcohol).toBe(false)
+    expect(screen.getByText('Las kcal no cuadran')).toBeInTheDocument()
+  })
+
+  it('no sale en un alimento cuyas kcal cuadran', () => {
+    render(<Harness initial={{ name: 'Pechuga', kcal: '110', protein: '23', carbs: '0', fat: '1,5' }} />)
+    expect(box()).not.toBeInTheDocument()
+  })
+})

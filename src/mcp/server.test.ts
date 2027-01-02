@@ -30,6 +30,7 @@ vi.mock('@/lib/stock', () => ({ fetchStock: async () => success([]) }))
 vi.mock('@/lib/foodPresence', async (original) => ({ ...(await original<object>()), fetchFoodPresence: async () => success(new Map()) }))
 vi.mock('@/lib/foods', async (original) => ({ ...(await original<object>()), fetchFoods: async () => success([]) }))
 vi.mock('@/lib/dishes', async (original) => ({ ...(await original<object>()), fetchDishes: async () => success([]) }))
+vi.mock('@/lib/ownOption', async (original) => ({ ...(await original<object>()), fetchOwnOptions: async () => success([]) }))
 vi.mock('@/lib/activity', async (original) => ({ ...(await original<object>()), fetchDailyActivity: async () => success([]) }))
 vi.mock('@/lib/diets', async (original) => ({
   ...(await original<object>()),
@@ -63,6 +64,8 @@ const TOOLS = [
   'propuesta_aligerar',
   'stock_de_casa',
   'ver_alimento',
+  'ver_opcion_propia',
+  'ver_plato',
 ]
 const WRITE_TOKEN = 'w'.repeat(43)
 const handler = createHandler({
@@ -145,7 +148,7 @@ describe('servidor MCP', () => {
     expect(await names(WRITE_TOKEN)).toContain('batido_del_dia')
     expect(await names(WRITE_TOKEN)).toContain('aligerar_dia')
     expect(await names(TOKEN)).not.toContain('corregir_comida')
-    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'guardar_comida_puntual', 'comida_puntual', 'confirmar_comida', 'corregir_comida', 'deshacer_confirmacion', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida', 'editar_alimento', 'borrar_alimento'])))
+    expect(await names(WRITE_TOKEN)).toEqual(expect.arrayContaining(TOOLS.concat(['marcar_comprado', 'desmarcar_comprado', 'anadir_extra_compra', 'anadir_comida_puntual', 'guardar_comida_puntual', 'comida_puntual', 'confirmar_comida', 'corregir_comida', 'deshacer_confirmacion', 'importar_dieta', 'cambiar_comida', 'anadir_stock', 'quitar_stock', 'mover_stock', 'crear_alimento', 'crear_plato', 'crear_opcion_propia', 'asignar_opcion_propia', 'traer_comida', 'editar_alimento', 'borrar_alimento', 'editar_plato', 'borrar_plato', 'editar_opcion_propia', 'borrar_opcion_propia'])))
     const unconfirmed = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo' } }, WRITE_TOKEN)
     expect(JSON.stringify(unconfirmed)).toMatch(/confirmado|invalid/i)
     const readOnly = await rpc('tools/call', { name: 'marcar_comprado', arguments: { alimento: 'pollo', confirmado: true } }, TOKEN)
@@ -177,6 +180,10 @@ describe('servidor MCP', () => {
     const planStock = {
       editar_alimento: { alimento: 'Arroz', sitio: 'nevera' },
       borrar_alimento: { alimento: 'Arroz', clave: 'abc' },
+      editar_plato: { plato: 'Arroz con pollo', dias_nevera: 2 },
+      borrar_plato: { plato: 'Arroz con pollo', clave: 'abc' },
+      editar_opcion_propia: { opcion: 'Tostada', nombre_nuevo: 'Tostada con tomate' },
+      borrar_opcion_propia: { opcion: 'Tostada', clave: 'abc' },
       crear_alimento: {
         nombre: 'Hamburguesa de espinacas', categoria: 'proteina', kcal: 150, proteina_g: 12, hidratos_g: 8,
         grasa_g: 7, tienda: 'mercadona', sitio: 'nevera', basico_despensa: false, conservacion: 'semanal',
@@ -208,6 +215,8 @@ describe('servidor MCP', () => {
   const SAMPLE_ARGS: Record<string, Record<string, unknown>> = {
     buscar_mercadona: { texto: 'hamburguesa' },
     ver_alimento: { alimento: 'pollo' },
+    ver_plato: { plato: 'pollo' },
+    ver_opcion_propia: { opcion: 'tostada' },
     previsualizar_comida: { comida: 'cena', estado: 'saltada', personas: [{ quien: 'yo' }] },
   }
   it.each(TOOLS)('%s responde con datos', async (name) => {

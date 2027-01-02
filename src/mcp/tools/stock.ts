@@ -1,6 +1,7 @@
 import { LOCATION_LABEL, type StorageLocation } from '@/lib/catalogLabels'
 import { fetchDishes, type Dish } from '@/lib/dishes'
 import { fetchFoodPresence, type FoodPresence } from '@/lib/foodPresence'
+import { formatWanted, wantedQuantity } from '@/lib/householdUnits'
 import { fetchFoods, type Food } from '@/lib/foods'
 import { fetchStock, type StockItem } from '@/lib/stock'
 import { groupByFood, groupQuantityLabel, spoilState } from '@/lib/stockView'
@@ -52,6 +53,10 @@ export function stockOut({ stock, foods, dishes, presence }: StockData, filter: 
     a_ojo_no_hay: byEyeNames(false, false),
     productos_de_casa_hay: byEyeNames(true, true),
     productos_de_casa_no_hay: byEyeNames(false, true),
+    productos_de_casa_pedidos: byEye.flatMap((food) => {
+      const wanted = food.household && presence.get(food.id)?.inStock !== true ? wantedQuantity(food.householdUnit, presence.get(food.id)) : null
+      return wanted ? [{ producto: food.name, cantidad: formatWanted(wanted) }] : []
+    }),
   }
 }
 
